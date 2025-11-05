@@ -7,6 +7,7 @@
 #include "MobaMinionBarrack.generated.h"
 
 class AMobaMinion;
+class APlayerStart;
 
 UCLASS()
 class AMobaMinionBarrack : public AActor

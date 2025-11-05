@@ -320,3 +320,11 @@ RELEASE_MSG
 /Makefile
 /.ignore.githooks/
 .githooks
+
+# Builds packaged
+Packaged/
+WindowsNoEditor/
+LinuxNoEditor/
+Android_ASTC/
+Android_ETC2/
+Android_DXT/

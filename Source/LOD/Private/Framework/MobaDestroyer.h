@@ -21,8 +21,11 @@ class LOD_API AMobaDestroyer : public ACharacter
 
 public:
 	AMobaDestroyer();
-
+	
+#if WITH_EDITOR
 	virtual void PostEditChangeProperty(struct FPropertyChangedEvent& PropertyChangedEvent) override;
+#endif
+	
 	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void Tick(float DeltaSeconds) override;
 

@@ -53,7 +53,7 @@ void AMobaDestroyer::PossessedBy(AController* NewController)
 	OwnerAIController = Cast<AAIController>(NewController);
 }
 
-
+#if WITH_EDITOR
 void AMobaDestroyer::PostEditChangeProperty(struct FPropertyChangedEvent& PropertyChangedEvent)
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
@@ -65,6 +65,7 @@ void AMobaDestroyer::PostEditChangeProperty(struct FPropertyChangedEvent& Proper
 		GroundDecalComponent->DecalSize = FVector(UnitDetectionRadius);
 	}
 }
+#endif
 
 
 void AMobaDestroyer::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
