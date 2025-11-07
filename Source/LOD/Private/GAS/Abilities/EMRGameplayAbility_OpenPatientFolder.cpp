@@ -37,7 +37,7 @@ void UEMRGameplayAbility_OpenPatientFolder::ActivateAbility(const FGameplayAbili
 			return;
 		}
 
-		AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(ActorInfo->OwnerActor.Get());
+		AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get());
 		if (!PlayerController)
 		{
 			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);

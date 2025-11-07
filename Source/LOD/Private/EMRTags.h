@@ -22,7 +22,8 @@ namespace EMRTags
 
 		namespace Exam
 		{
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(ECG);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Triage);
+			
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(CTScan);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(XRay);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ultrasound);
@@ -88,12 +89,23 @@ namespace EMRTags
 		namespace Phase
 		{
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interaction);
+			
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Arriving);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingInReception);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Triage);
+			
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingExam);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(UnderExam);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(ExamCompleted);
+			
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingTreatment);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(UnderTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(TreatmentCompleted);
+			
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingToPay);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Paying);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Paid);
+			
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Leaving);
 		}
 
@@ -141,6 +153,11 @@ namespace EMRTags
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Level3); 
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Level4);   
 		}
+
+		namespace Queue
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForCTScan); 
+		}
 	}
 
 	
@@ -163,21 +180,7 @@ namespace EMRTags
 	// ------------------------------------------------------------------------
 	namespace Machine
 	{
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(CTScan);
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(XRay);
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ultrasound);
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(MRI);         
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(ECG);
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oximeter);
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(LabAnalyzer); 
-	}
-
-	// ------------------------------------------------------------------------
-	// Exam Results (Start / InProgress / Done / Failed)
-	// ------------------------------------------------------------------------
-	namespace Exam
-	{
-		namespace ECG
+		namespace CTScan
 		{
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
@@ -185,6 +188,52 @@ namespace EMRTags
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
 		}
 
+		namespace XRay
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace Ultrasound
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace Electrocardiogram
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace Oximeter
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace LabAnalyser
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+	}
+
+	// ------------------------------------------------------------------------
+	// Exam Results (Start / InProgress / Done / Failed)
+	// ------------------------------------------------------------------------
+	namespace Exam
+	{
 		namespace CTScan
 		{
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
@@ -227,10 +276,21 @@ namespace EMRTags
 
 		namespace BloodTest
 		{
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+			namespace Tropopin
+			{
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+			}
+
+			namespace Glucose
+			{
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+			}
 		}
 	}
 
@@ -304,6 +364,14 @@ namespace EMRTags
 		}
 
 		namespace Intravenous
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Succeeded);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace Oral
 		{
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);

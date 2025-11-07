@@ -15,6 +15,8 @@ class AEMRPatient : public AEMRBaseCharacter, public IEMRInteractableInterface
 	GENERATED_BODY()
 
 public:
+	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
+	
 	virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
 	
 	void InitializeFromPatientData(const UEMRPatientData* InPatientData);
@@ -34,6 +36,9 @@ protected:
 	virtual void OnDead() override;
 	virtual void OnRespawn() override;
 
+	UFUNCTION()
+	void OnRep_PatientDataID();
+
 	
 private:
 	void ApplyPatientVisuals();
@@ -42,6 +47,8 @@ private:
 	
 	void PickSkinBasedOnTeamID();
 	void OnRespawnCooldownEnded();
+
+	void LoadPatientDataFromID();
 
 	bool bReadyToRespawn = false;
 	
@@ -53,6 +60,8 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Visual")
 	TMap<FGenericTeamId, TObjectPtr<USkeletalMesh>> SkinMapping;
 
+	UPROPERTY(ReplicatedUsing = OnRep_PatientDataID)
+	FPrimaryAssetId PatientDataID;
 	
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Patient")
 	TObjectPtr<const UEMRPatientData> PatientData;

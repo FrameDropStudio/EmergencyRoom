@@ -74,6 +74,7 @@ public:
 	TSubclassOf<UGameplayEffect> GetInitializationEffectClass() const { return InitializationEffectClass; }
 	
 
+	
 private:
 	// Identity
 	UPROPERTY(EditAnywhere, Category = "EMR|Identity")

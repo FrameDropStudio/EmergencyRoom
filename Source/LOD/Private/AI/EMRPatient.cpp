@@ -7,6 +7,17 @@
 #include "EMRGameplayTags.h"
 #include "EMRTags.h"
 #include "Data/Patient/EMRPatientData.h"
+#include "Engine/StreamableManager.h"
+#include "Framework/EMRAssetManager.h"
+#include "Net/UnrealNetwork.h"
+
+
+void AEMRPatient::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, PatientDataID, COND_None, REPNOTIFY_Always);
+}
 
 
 FGameplayEventData AEMRPatient::GetInteractionEventData_Implementation(AActor* InterActor) const
@@ -34,9 +45,14 @@ void AEMRPatient::InitializeFromPatientData(const UEMRPatientData* InPatientData
 
 	PatientData = InPatientData;
 
-	ApplyPatientVisuals();
-	ApplyPatientAttributes();
-	GrantPatientAbilities();
+	if (HasAuthority())
+	{
+		PatientDataID = InPatientData->GetPrimaryAssetId();
+
+		ApplyPatientVisuals();
+		ApplyPatientAttributes();
+		GrantPatientAbilities();
+	}
 }
 
 
@@ -145,16 +161,19 @@ void AEMRPatient::OnRespawn()
 	bReadyToRespawn = false;
 }
 
+
 bool AEMRPatient::IsActive()
 {
 	// true if minion not dead
 	return !GetAbilitySystemComponent()->HasMatchingGameplayTag(MobaStatusTags::Status_Dead);
 }
 
+
 void AEMRPatient::Activate() const
 {
 	GetAbilitySystemComponent()->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(MobaStatusTags::Status_Dead));
 }
+
 
 void AEMRPatient::SetGoal(AActor* Goal)
 {
@@ -167,6 +186,7 @@ void AEMRPatient::SetGoal(AActor* Goal)
 	MinionBlackboardComponent->SetValueAsObject(GoalBlackboardKeyName, Goal);
 }
 
+
 void AEMRPatient::PickSkinBasedOnTeamID()
 {
 	USkeletalMesh* MeshSkin = SkinMapping.FindRef(GetGenericTeamId());
@@ -176,12 +196,53 @@ void AEMRPatient::PickSkinBasedOnTeamID()
 	}
 }
 
+
 bool AEMRPatient::IsReadyToRespawn()
 {
 	return bReadyToRespawn;
 }
 
+
 void AEMRPatient::OnRespawnCooldownEnded()
 {
 	bReadyToRespawn = true;
+}
+
+
+void AEMRPatient::LoadPatientDataFromID()
+{
+	if (!PatientDataID.IsValid()) return;
+
+	UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
+	
+	FStreamableDelegate LoadDelegate;
+	LoadDelegate.BindLambda([this]()
+	{
+		UObject* LoadedAsset = UEMRAssetManager::Get().GetPrimaryAssetObject(PatientDataID);
+		PatientData = Cast<UEMRPatientData>(LoadedAsset);
+
+		if (PatientData)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Client] PatientData loaded: %s"), *PatientData->GetName());
+			ApplyPatientVisuals();
+		}
+		else
+		{
+			UE_LOG(LogTemp, Error, TEXT("[Client] Failed to load PatientData from ID: %s"), *PatientDataID.ToString());
+		}
+	});
+
+	AssetManager.LoadPrimaryAsset(PatientDataID, TArray<FName>(), LoadDelegate);
+}
+
+
+void AEMRPatient::OnRep_PatientDataID()
+{
+	if (!PatientDataID.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Client] Received invalid PatientDataID"));
+		return;
+	}
+
+	LoadPatientDataFromID();
 }
