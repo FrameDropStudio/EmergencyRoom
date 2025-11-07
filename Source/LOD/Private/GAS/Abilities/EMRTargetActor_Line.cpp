@@ -6,7 +6,7 @@
 #include "Abilities/GameplayAbility.h"
 #include "Components/SphereComponent.h"
 #include "Kismet/KismetMathLibrary.h"
-#include "LOD/MobaCustomCollisionChannels.h"
+#include "LOD/EMRCollisionChannels.h"
 #include "Net/UnrealNetwork.h"
 
 

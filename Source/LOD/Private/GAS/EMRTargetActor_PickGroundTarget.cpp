@@ -7,7 +7,7 @@
 #include "Abilities/GameplayAbility.h"
 #include "Components/DecalComponent.h"
 #include "Engine/OverlapResult.h"
-#include "LOD/MobaCustomCollisionChannels.h"
+#include "LOD/EMRCollisionChannels.h"
 
 AEMRTargetActor_PickGroundTarget::AEMRTargetActor_PickGroundTarget()
 {

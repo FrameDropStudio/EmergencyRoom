@@ -12,7 +12,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Perception/AIPerceptionStimuliSourceComponent.h"
 #include "Perception/AISense_Sight.h"
-#include "LOD/MobaCustomCollisionChannels.h"
+#include "LOD/EMRCollisionChannels.h"
 
 AEMRBaseCharacter::AEMRBaseCharacter()
 {

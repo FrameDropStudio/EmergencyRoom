@@ -73,7 +73,7 @@ TArray<FHitResult> UEMRGameplayAbility::GetHitResultFromSweepTargetData(const FG
 	
 	for (const TSharedPtr<FGameplayAbilityTargetData>& LocationData : LocationTargetData.Data)
 	{
-		// This get the SourceLocation specified in AN_SendTargetsPositions, FGameplayAbilityTargetData_LocationInfo override the GetOrigin(), passing his SourceLocation to it.
+		// Get the SourceLocation specified in AN_SendTargetsPositions, FGameplayAbilityTargetData_LocationInfo override the GetOrigin(), passing his SourceLocation to it.
 		const FVector StartLocation = LocationData->GetOrigin().GetLocation();
 		const FVector EndLocation = LocationData->GetEndPoint();
 		
@@ -88,7 +88,7 @@ TArray<FHitResult> UEMRGameplayAbility::GetHitResultFromSweepTargetData(const FG
 				continue;
 			}
 			
-			// We compare Avatar and HitActor TeamAttitude to see if they are enemy, if not we don't hit them
+			// We compare Avatar and HitActor TeamAttitude to see if they are enemy, if not, we don't hit them
 			const IGenericTeamAgentInterface* ActorHitTeamInterface = Cast<IGenericTeamAgentInterface>(ActorHitBySweep);
 			if (!ActorHitTeamInterface)
 			{

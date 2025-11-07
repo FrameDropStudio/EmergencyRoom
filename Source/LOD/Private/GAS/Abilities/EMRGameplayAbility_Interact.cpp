@@ -3,8 +3,9 @@
 
 #include "LOD/Private/GAS/Abilities/EMRGameplayAbility_Interact.h"
 
-#include "EMRCollisionChannels" 
+
 #include "Interfaces/EMRInteractableInterface.h"
+#include "LOD/EMRCollisionChannels.h"
 #include "Player/EMRPlayerController.h"
 
 
@@ -26,12 +27,13 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 	
 	if (HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
 	{
-		AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(ActorInfo->OwnerActor.Get());
+		AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get());
 		if (!PlayerController)
 		{
 			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 			return;
 		}
+
 		
 		FHitResult HitResult = GetHitResultFromLineTrace(PlayerController);
 		if (HitResult.bBlockingHit == false)
@@ -39,9 +41,9 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 			return;	
 		}
-
-		UE_LOG(LogTemp, Warning, TEXT("[ER_InteractAbility]: Interactable Actor Hit: %s"), *HitResult.GetActor()->GetName())
+		
 		AActor* InteractableActor = HitResult.GetActor();
+		UE_LOG(LogTemp, Warning, TEXT("Hitresult.bLockinHit: %d, InteractableActor: %s"), HitResult.bBlockingHit, *InteractableActor->GetName())
 		if (!InteractableActor) return;
 		
 		IEMRInteractableInterface* Interactable = Cast<IEMRInteractableInterface>(InteractableActor);
@@ -77,7 +79,7 @@ FHitResult UEMRGameplayAbility_Interact::GetHitResultFromLineTrace(APlayerContro
 	
 	FHitResult HitResult;
 	GetWorld()->LineTraceSingleByChannel(HitResult,TraceStart,TraceEnd, ECC_Interactable, QueryParams);
-	
+
 	if (bDrawDebug)
 	{
 		DrawDebugLine(GetWorld(), TraceStart, TraceEnd, FColor::Red, false, 2.f, 0, 2.f);

@@ -13,7 +13,7 @@
 #include "EMRGameplayTags.h"
 #include "GAS/Attributes/MobaAttributeSet_Hero.h"
 #include "Inventory/EMRInventoryComponent.h"
-#include "LOD/MobaCustomCollisionChannels.h"
+#include "LOD/EMRCollisionChannels.h"
 
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
