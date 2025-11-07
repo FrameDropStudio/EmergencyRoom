@@ -1,0 +1,327 @@
+// ER_Tags.h
+#pragma once
+
+#include "CoreMinimal.h"
+#include "NativeGameplayTags.h"
+
+namespace EMRTags
+{
+	// ------------------------------------------------------------------------
+	// Abilities
+	// ------------------------------------------------------------------------
+	namespace Abilities
+	{
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(ActivateOnGiven)
+
+		namespace Player
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Primary);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Secondary)
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interact);
+		};
+
+		namespace Exam
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(ECG);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(CTScan);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(XRay);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ultrasound);
+			
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrocardiogram);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oximeter);
+			
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(BloodTest);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(UrineDipstick);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Troponin);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Glucose);
+		}
+
+		namespace Treatment
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Bandage);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Suture);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Reduction);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cast);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Sling);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Splint);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Hydration);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oxygen);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Observation);
+
+			
+			namespace Intravenous
+			{
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Thrombolysis);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(AntiInflammatory);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Antibiotic);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Diuretic);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Insulin);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Adrenaline);
+			}
+
+			namespace Oral
+			{
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Analgesic);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Anticoagulant);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(AntiInflammatory);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Antibiotic);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Corticosteroid);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Antimigraine);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Aspirin);
+			}
+		}
+	}
+
+	// ------------------------------------------------------------------------
+	// Patient
+	// ------------------------------------------------------------------------
+	namespace Patient
+	{
+		namespace Type
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Normal);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Impatient);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Drunk);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Prisoner);
+		}
+		
+		namespace Phase
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interaction);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Arriving);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Triage);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingExam);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(UnderExam);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(UnderTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Leaving);
+		}
+
+		namespace Pathology
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(IschemicStroke);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Concussion);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(PulmonaryEmbolism);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(RenalColic);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pneumonia);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pneumothorax);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(SimpleFracture);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Dislocation);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(AnkleSprain);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Appendicitis);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cholecystitis);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(CoronarySyndrome);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(AcuteAsthma);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Sepsis);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pyelonephritis);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cystitis);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(DiabeticKetoacidosis);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(SkinLaceration);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Hernia);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Migraine);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Anaphylaxis);
+		}
+
+		namespace BloodType
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(APositive);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(ANegative);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(BPositive);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(BNegative);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(ABPositive);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(ABNegative);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(OPositive);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(ONegative);
+		}
+
+		namespace Severity
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Level1); 
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Level2);  
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Level3); 
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Level4);   
+		}
+	}
+
+	
+	// ------------------------------------------------------------------------
+	// Stations / Rooms
+	// ------------------------------------------------------------------------
+	namespace Station
+	{
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Reception);   
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Imaging);     
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Treatment);   
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Lab);          
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Bathroom);     
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Storage);      
+	}
+
+	
+	// ------------------------------------------------------------------------
+	// Machines
+	// ------------------------------------------------------------------------
+	namespace Machine
+	{
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(CTScan);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(XRay);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ultrasound);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(MRI);         
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(ECG);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oximeter);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(LabAnalyzer); 
+	}
+
+	// ------------------------------------------------------------------------
+	// Exam Results (Start / InProgress / Done / Failed)
+	// ------------------------------------------------------------------------
+	namespace Exam
+	{
+		namespace ECG
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace CTScan
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace XRay
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace Ultrasound
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace Electrocardiogram
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace Oximeter
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace BloodTest
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+	}
+
+	// ------------------------------------------------------------------------
+	// Treatment Results
+	// ------------------------------------------------------------------------
+	namespace Treatment
+	{
+		namespace Bandage
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Succeeded);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace Suture
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Succeeded);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace Reduction
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Succeeded);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace Cast
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Succeeded);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace Sling
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Succeeded);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace Splint
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Succeeded);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace Oxygen
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Succeeded);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace Observation
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Succeeded);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+
+		namespace Intravenous
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Succeeded);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+	}
+
+	// ------------------------------------------------------------------------
+	// Resources / Consumables
+	// ------------------------------------------------------------------------
+	namespace Resource
+	{
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(BandageKit);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(SutureKit);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(CastKit);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(IVBag);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oxygen);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Medication);
+	}
+}

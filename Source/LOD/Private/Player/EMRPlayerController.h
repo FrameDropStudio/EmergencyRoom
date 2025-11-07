@@ -1,0 +1,81 @@
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/PlayerController.h"
+#include "GameplayTagContainer.h"
+#include "GenericTeamAgentInterface.h"
+#include "GAS/Abilities/EMRGameplayTypes.h"
+#include "EMRPlayerController.generated.h"
+
+
+class UInputAction;
+class UInputMappingContext;
+class UEMRGameplayWidget;
+class AEMRPlayerCharacter;
+
+
+
+UCLASS()
+class AEMRPlayerController : public APlayerController, public IGenericTeamAgentInterface
+{
+	GENERATED_BODY()
+public:
+	// Only called on the server
+	virtual void OnPossess(APawn* InPawn) override;
+	
+	// Only called on the client (or P2P listening server)
+	virtual void AcknowledgePossession(class APawn* InPawn) override;
+
+	virtual void SetGenericTeamId(const FGenericTeamId& NewTeamID) override;
+	virtual FGenericTeamId GetGenericTeamId() const override;
+
+	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
+
+	virtual void SetupInputComponent() override;
+
+	void MatchFinished(AActor* ViewTarget, EEMRTeam WinningTeam);
+
+private:
+	void SpawnGameplayWidget();
+	void ShowWinLoseState();
+
+	UFUNCTION()
+	void ToggleShopVisibility();
+
+	UFUNCTION()
+	void ToggleGameplayMenu();
+
+	UFUNCTION()
+	void OnRep_bHasWonMatch();
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Tag")
+	FGameplayTag PlayerControllerTag;
+	
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+	TSubclassOf<UEMRGameplayWidget> GameplayWidgetClass;
+
+	UPROPERTY(VisibleDefaultsOnly, Category = "EMR|Essential Variables")
+	TObjectPtr<AEMRPlayerCharacter> PlayerCharacter = nullptr;
+	
+	UPROPERTY(VisibleDefaultsOnly)
+	TObjectPtr<UEMRGameplayWidget> GameplayWidget = nullptr;
+
+	UPROPERTY(Replicated)
+	FGenericTeamId TeamID;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+	TObjectPtr<UInputMappingContext> UIInputMappingContext = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+	TObjectPtr<UInputAction> ToggleShopInputAction = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+	TObjectPtr<UInputAction> ToggleGameplayMenuInputAction = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|ViewTarget")
+	float MatchFinishedBlendTimeDuration = 2.f;
+
+	UPROPERTY(ReplicatedUsing = OnRep_bHasWonMatch)
+	bool bWonMatch = false;
+};

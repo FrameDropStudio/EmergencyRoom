@@ -1,0 +1,14 @@
+
+#pragma once
+
+
+#define EMR_CHECK(Condition, Format, ...) checkf(Condition, TEXT("[%s::%s]: " Format), *GetClass()->GetName(), ANSI_TO_TCHAR(__FUNCTION__), ##__VA_ARGS__)
+
+#define EMR_ENSURE(Condition, Format, ...) ensureMsgf(Condition, TEXT("[%s::%s]: " Format), *GetClass()->GetName(), ANSI_TO_TCHAR(__FUNCTION__), ##__VA_ARGS__)
+
+
+
+// For static functions
+#define EMR_CHECK_STATIC(ClassName, Condition, Format, ...) checkf(Condition, TEXT("[" #ClassName "::%s]: " Format), ANSI_TO_TCHAR(__FUNCTION__), ##__VA_ARGS__)
+
+#define EMR_ENSURE_STATIC(ClassName, Condition, Format, ...) ensureMsgf(Condition, TEXT("[" #ClassName "::%s]: " Format), ANSI_TO_TCHAR(__FUNCTION__), ##__VA_ARGS__)

@@ -1,0 +1,87 @@
+﻿// Fill out your copyright notice in the Description page of Project Settings.
+
+
+#include "LOD/Private/GAS/Abilities/EMRGameplayAbility_Interact.h"
+
+#include "EMRCollisionChannels" 
+#include "Interfaces/EMRInteractableInterface.h"
+#include "Player/EMRPlayerController.h"
+
+
+UEMRGameplayAbility_Interact::UEMRGameplayAbility_Interact()
+{
+	
+}
+
+
+void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
+{
+	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
+
+	if (!CommitAbility(Handle, ActorInfo, ActivationInfo) || !IsValid(GetAvatarActorFromActorInfo()))
+	{
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+	
+	if (HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
+	{
+		AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(ActorInfo->OwnerActor.Get());
+		if (!PlayerController)
+		{
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+			return;
+		}
+		
+		FHitResult HitResult = GetHitResultFromLineTrace(PlayerController);
+		if (HitResult.bBlockingHit == false)
+		{
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+			return;	
+		}
+
+		UE_LOG(LogTemp, Warning, TEXT("[ER_InteractAbility]: Interactable Actor Hit: %s"), *HitResult.GetActor()->GetName())
+		AActor* InteractableActor = HitResult.GetActor();
+		if (!InteractableActor) return;
+		
+		IEMRInteractableInterface* Interactable = Cast<IEMRInteractableInterface>(InteractableActor);
+		if (!Interactable) return;
+
+		FGameplayEventData InteractionData = Interactable->Execute_GetInteractionEventData(InteractableActor, GetAvatarActorFromActorInfo());
+
+		SendGameplayEvent(InteractionData.EventTag, InteractionData);
+
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+	}
+
+	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+}
+
+
+FHitResult UEMRGameplayAbility_Interact::GetHitResultFromLineTrace(APlayerController* InPlayerController) const
+{
+	AEMRPlayerController* PC = Cast<AEMRPlayerController>(InPlayerController);
+	if (!PC) return FHitResult();
+
+	FVector PlayerViewLocation;
+	FRotator PlayerViewRotation;
+	PC->GetPlayerViewPoint(PlayerViewLocation, PlayerViewRotation);
+
+	const float TraceDistance = 10000.f;
+	const FVector TraceStart = PlayerViewLocation;
+	const FVector TraceEnd = TraceStart + (PlayerViewRotation.Vector() * TraceDistance);
+
+	
+	FCollisionQueryParams QueryParams;
+	QueryParams.AddIgnoredActor(GetAvatarActorFromActorInfo());
+	
+	FHitResult HitResult;
+	GetWorld()->LineTraceSingleByChannel(HitResult,TraceStart,TraceEnd, ECC_Interactable, QueryParams);
+	
+	if (bDrawDebug)
+	{
+		DrawDebugLine(GetWorld(), TraceStart, TraceEnd, FColor::Red, false, 2.f, 0, 2.f);
+	}
+
+	return HitResult;
+}
