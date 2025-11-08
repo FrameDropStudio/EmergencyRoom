@@ -4,7 +4,7 @@
 #include "CoreMinimal.h"
 #include "AttributeSet.h"
 #include "Blueprint/UserWidget.h"
-#include "GAS/Attributes/MobaAttributeSet.h"
+#include "GAS/Attributes/EMRPatientAttributeSet.h"
 #include "EMRPlayerStatWidget.generated.h"
 
 

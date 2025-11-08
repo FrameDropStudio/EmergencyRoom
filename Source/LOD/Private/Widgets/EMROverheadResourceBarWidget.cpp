@@ -2,7 +2,7 @@
 #include "Widgets/EMROverheadResourceBarWidget.h"
 
 #include "EMRHUDResourceBarWidget.h"
-#include "GAS/Attributes/MobaAttributeSet.h"
+#include "GAS/Attributes/EMRPatientAttributeSet.h"
 
 
 
@@ -12,12 +12,5 @@ void UEMROverheadResourceBarWidget::BindToAbilitySystemComponent(UAbilitySystemC
 	{
 		return;
 	}
-	
-	const FGameplayAttribute& HealthAttribute = UMobaAttributeSet::GetHealthAttribute();
-	const FGameplayAttribute& HealthMaxAttribute = UMobaAttributeSet::GetMaxHealthAttribute();
-	HealthBar->InitializeAndBindToAttributes(InAbilitySystemComponent, HealthAttribute, HealthMaxAttribute);
-	
-	const FGameplayAttribute& ManaAttribute = UMobaAttributeSet::GetManaAttribute();
-	const FGameplayAttribute& ManaMaxAttribute = UMobaAttributeSet::GetMaxManaAttribute();
-	ManaBar->InitializeAndBindToAttributes(InAbilitySystemComponent, ManaAttribute, ManaMaxAttribute);
+
 }

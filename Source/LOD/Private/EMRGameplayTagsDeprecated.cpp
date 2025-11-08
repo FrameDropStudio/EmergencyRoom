@@ -1,5 +1,5 @@
 
-#include "EMRGameplayTags.h"
+#include "EMRGameplayTagsDeprecated.h"
 
 namespace MobaObjectTypeTags
 {

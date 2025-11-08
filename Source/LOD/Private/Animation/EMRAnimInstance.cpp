@@ -6,7 +6,7 @@
 #include "Character/EMRBaseCharacter.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "KismetAnimationLibrary.h"
-#include "EMRGameplayTags.h"
+#include "EMRGameplayTagsDeprecated.h"
 #include "Kismet/KismetMathLibrary.h"
 #include "Player/EMRPlayerCharacter.h"
 

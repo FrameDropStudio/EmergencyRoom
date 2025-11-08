@@ -5,7 +5,7 @@
 #include "AbilitySystemComponent.h"
 #include "Data/Inventory/EMRShopItemData.h"
 #include "GAS/EMRAbilitySystemStatics.h"
-#include "GAS/Attributes/MobaAttributeSet.h"
+#include "GAS/Attributes/EMRPatientAttributeSet.h"
 
 
 FInventoryItemHandle::FInventoryItemHandle()
@@ -57,12 +57,6 @@ void UEMRInventoryItem::InitializeItem(const FInventoryItemHandle& InItemHandle,
 	ShopItem = const_cast<UEMRShopItemData*>(InShopItem);
 	OwnerASC = InAbilitySystemComponent;
 	
-	
-	if (OwnerASC)
-	{
-		OwnerASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetManaAttribute()).AddUObject(this, &ThisClass::GrantedAbilityManaUpdated);
-	}
-
 	ApplyGASModifications();
 }
 
@@ -248,8 +242,7 @@ void UEMRInventoryItem::ApplyItemConsumeEffect()
 void UEMRInventoryItem::RemoveGASModifications()
 {
 	if (!OwnerASC) { return; }
-
-	OwnerASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetManaAttribute()).RemoveAll(this);
+	
 
 	if (OwnerASC->GetOwner()->HasAuthority())
 	{

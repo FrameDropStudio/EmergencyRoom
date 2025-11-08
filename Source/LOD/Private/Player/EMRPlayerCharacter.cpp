@@ -10,7 +10,7 @@
 #include "InputAction.h"
 #include "EMRCameraAimComponent.h"
 #include "GAS/EMRAbilitySystemComponent.h"
-#include "EMRGameplayTags.h"
+#include "EMRGameplayTagsDeprecated.h"
 #include "GAS/Attributes/MobaAttributeSet_Hero.h"
 #include "Inventory/EMRInventoryComponent.h"
 #include "LOD/EMRCollisionChannels.h"

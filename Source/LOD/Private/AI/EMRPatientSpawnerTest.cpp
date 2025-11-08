@@ -20,7 +20,7 @@ void AEMRPatientSpawnerTest::BeginPlay()
 void AEMRPatientSpawnerTest::OnPatientsDataLoaded()
 {
 	if (!HasAuthority()) return;
-	
+
     CreatePatientPool(PoolSize);
 }
 
@@ -49,8 +49,6 @@ void AEMRPatientSpawnerTest::CreatePatientPool(int32 InPoolSize)
             AvailablePatients.Add(Patient);
         }
     }
-
-    UE_LOG(LogTemp, Warning, TEXT("[Spawner] Pool created: %d patients"), PatientPool.Num());
 }
 
 

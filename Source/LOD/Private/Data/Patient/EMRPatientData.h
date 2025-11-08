@@ -65,7 +65,7 @@ public:
 
 	// GAS Getters
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	TArray<FER_AttributeValue> GetDefaultVitalStats() const { return DefaultVitalStats; }
+	const TArray<FER_AttributeValue>& GetDefaultVitalStats() const { return DefaultVitalStats; }
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	TArray<TSubclassOf<UGameplayAbility>> GetStartupAbilities() const { return StartupAbilities; }

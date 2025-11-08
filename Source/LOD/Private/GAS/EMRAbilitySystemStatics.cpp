@@ -3,7 +3,7 @@
 #include "EMRAbilitySystemStatics.h"
 
 #include "AbilitySystemGlobals.h"
-#include "EMRGameplayTags.h"
+#include "EMRGameplayTagsDeprecated.h"
 #include "Algo/MaxElement.h"
 #include "GAS/EMRAbilitySystemComponent.h"
 

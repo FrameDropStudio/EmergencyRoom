@@ -4,7 +4,7 @@
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
 #include "GameFramework/Character.h"
-#include "EMRGameplayTags.h"
+#include "EMRGameplayTagsDeprecated.h"
 #include "Kismet/KismetSystemLibrary.h"
 
 UEMRGameplayAbility::UEMRGameplayAbility()

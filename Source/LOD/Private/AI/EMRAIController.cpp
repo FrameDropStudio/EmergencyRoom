@@ -5,7 +5,7 @@
 #include "BrainComponent.h"
 #include "GAS/EMRAbilitySystemComponent.h"
 #include "BehaviorTree/BlackboardComponent.h"
-#include "EMRGameplayTags.h"
+#include "EMRGameplayTagsDeprecated.h"
 #include "Perception/AIPerceptionComponent.h"
 #include "Perception/AISenseConfig_Sight.h"
 

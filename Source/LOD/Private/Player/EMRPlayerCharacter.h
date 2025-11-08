@@ -12,7 +12,7 @@ struct FInputActionValue;
 struct FGameplayAbilityInputBinds;
 enum class EAbilityInputID : uint8;
 
-class UMobaAttributeSet;
+class UEMRPatientAttributeSet;
 class UEMRAbilitySystemComponent;
 class UInputMappingContext;
 class UCameraComponent;

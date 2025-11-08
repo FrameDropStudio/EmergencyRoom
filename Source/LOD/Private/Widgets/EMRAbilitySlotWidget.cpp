@@ -9,7 +9,7 @@
 #include "GAS/EMRAbilitySystemStatics.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
-#include "GAS/Attributes/MobaAttributeSet.h"
+#include "GAS/Attributes/EMRPatientAttributeSet.h"
 #include "GAS/Attributes/MobaAttributeSet_Hero.h"
 
 
@@ -28,8 +28,7 @@ void UEMRAbilitySlotWidget::NativeConstruct()
 	{
 		CachedOwnerAbilitySystemComponent->AbilityCommittedCallbacks.AddUObject(this, &ThisClass::OnAbilityCommitted);
 		CachedOwnerAbilitySystemComponent->AbilitySpecDirtiedCallbacks.AddUObject(this, &ThisClass::OnAbilitySpecUpdated);
-
-		CachedOwnerAbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetManaAttribute()).AddUObject(this,	&ThisClass::OnManaUpdated);
+		
 		CachedOwnerAbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet_Hero::GetUpgradePointAttribute()).AddUObject(this,	&ThisClass::OnUpgradePointUpdated);
 
 		InitializeAbilityUpgradePoints();

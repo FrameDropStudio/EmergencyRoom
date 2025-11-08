@@ -7,14 +7,14 @@
 #include "GenericTeamAgentInterface.h"
 #include "GameFramework/Character.h"
 #include "GAS/Abilities/EMRGameplayTypes.h"
-#include "GAS/Attributes/MobaAttributeSet.h"
+#include "GAS/Attributes/EMRPatientAttributeSet.h"
 #include "Interfaces/EMRRenderActorTargetInterface.h"
 #include "EMRBaseCharacter.generated.h"
 
 class UAIPerceptionStimuliSourceComponent;
 class UWidgetComponent;
 class UEMROverheadResourceBarWidget;
-class UMobaAttributeSet;
+class UEMRPatientAttributeSet;
 class UEMRAbilitySystemComponent;
 class UAbilitySystemComponent;
 
@@ -73,7 +73,7 @@ private:
 
 	
 	UPROPERTY(VisibleDefaultsOnly, Category = "EMR|Gameplay Ability System")
-	TObjectPtr<UMobaAttributeSet> AttributeSet = nullptr;
+	TObjectPtr<UEMRPatientAttributeSet> AttributeSet = nullptr;
 
 	
 	/**********************************************************************/

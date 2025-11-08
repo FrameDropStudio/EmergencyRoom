@@ -50,6 +50,8 @@ private:
 
 	void LoadPatientDataFromID();
 
+	FGameplayTag GetAttributeTag(const FGameplayAttribute& Attribute);
+
 	bool bReadyToRespawn = false;
 	
 	FTimerHandle RespawnCooldownTimer;

@@ -4,12 +4,13 @@
 #include "EMRAIController.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "GAS/EMRAbilitySystemComponent.h"
-#include "EMRGameplayTags.h"
+#include "EMRGameplayTagsDeprecated.h"
 #include "EMRTags.h"
 #include "Data/Patient/EMRPatientData.h"
 #include "Engine/StreamableManager.h"
 #include "Framework/EMRAssetManager.h"
 #include "Net/UnrealNetwork.h"
+
 
 
 void AEMRPatient::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
@@ -102,10 +103,11 @@ void AEMRPatient::ApplyPatientAttributes()
 		{
 			if (Stat.Attribute.IsValid())
 			{
-				FString AttributeTagString = FString::Printf(TEXT("EMR.Attribute.%s"), *Stat.Attribute.GetName());
-				FGameplayTag AttributeTag = FGameplayTag::RequestGameplayTag(FName(*AttributeTagString));
-
-				SpecHandle.Data->SetSetByCallerMagnitude(AttributeTag, Stat.Value);
+				FGameplayTag AttributeTag = GetAttributeTag(Stat.Attribute);
+				if (AttributeTag.IsValid())
+				{
+					SpecHandle.Data->SetSetByCallerMagnitude(AttributeTag, Stat.Value);
+				}
 			}
 		}
 
@@ -245,4 +247,26 @@ void AEMRPatient::OnRep_PatientDataID()
 	}
 
 	LoadPatientDataFromID();
+}
+
+
+FGameplayTag AEMRPatient::GetAttributeTag(const FGameplayAttribute& Attribute)
+{
+	static TMap<FGameplayAttribute, FGameplayTag> AttributeTagMap;
+
+	if (AttributeTagMap.Num() == 0)
+	{
+		AttributeTagMap.Add(UEMRPatientAttributeSet::GetHeartRateAttribute(), EMRTags::Attributes::Patient::HeartRate);
+		AttributeTagMap.Add(UEMRPatientAttributeSet::GetBloodPressureSystolicAttribute(), EMRTags::Attributes::Patient::BloodPressureSystolic);
+		AttributeTagMap.Add(UEMRPatientAttributeSet::GetBloodPressureDiastolicAttribute(), EMRTags::Attributes::Patient::BloodPressureDiastolic);
+		AttributeTagMap.Add(UEMRPatientAttributeSet::GetOxygenSaturationAttribute(), EMRTags::Attributes::Patient::OxygenSaturation);
+		AttributeTagMap.Add(UEMRPatientAttributeSet::GetRespiratoryRateAttribute(), EMRTags::Attributes::Patient::RespiratoryRate);
+		AttributeTagMap.Add(UEMRPatientAttributeSet::GetTemperatureAttribute(), EMRTags::Attributes::Patient::Temperature);
+		AttributeTagMap.Add(UEMRPatientAttributeSet::GetGlasgowScoreAttribute(), EMRTags::Attributes::Patient::GlasgowScore);
+		AttributeTagMap.Add(UEMRPatientAttributeSet::GetPatienceAttribute(), EMRTags::Attributes::Patient::Patience);
+		AttributeTagMap.Add(UEMRPatientAttributeSet::GetMaxPatienceAttribute(), EMRTags::Attributes::Patient::MaxPatience);
+	}
+
+	const FGameplayTag* Tag = AttributeTagMap.Find(Attribute);
+	return Tag ? *Tag : FGameplayTag::EmptyTag;
 }

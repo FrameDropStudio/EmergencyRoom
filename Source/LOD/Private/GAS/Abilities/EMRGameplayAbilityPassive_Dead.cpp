@@ -5,7 +5,7 @@
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
 #include "Engine/OverlapResult.h"
-#include "EMRGameplayTags.h"
+#include "EMRGameplayTagsDeprecated.h"
 #include "GAS/EMRAbilitySystemStatics.h"
 #include "GAS/Attributes/MobaAttributeSet_Hero.h"
 

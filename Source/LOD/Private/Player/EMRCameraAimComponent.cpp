@@ -8,7 +8,7 @@
 #include "Camera/CameraComponent.h"
 #include "Data/EMRCameraAimingProfile.h"
 #include "GAS/EMRAbilitySystemComponent.h"
-#include "EMRGameplayTags.h"
+#include "EMRGameplayTagsDeprecated.h"
 
 
 UEMRCameraAimComponent::UEMRCameraAimComponent()

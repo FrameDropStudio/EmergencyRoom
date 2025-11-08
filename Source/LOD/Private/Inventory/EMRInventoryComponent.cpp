@@ -7,7 +7,7 @@
 #include "Data/EMRAbilitySystemGenerics.h"
 #include "Data/Inventory/EMRShopItemData.h"
 #include "Framework/EMRAssetManager.h"
-#include "EMRGameplayTags.h"
+#include "EMRGameplayTagsDeprecated.h"
 #include "GAS/Attributes/MobaAttributeSet_Hero.h"
 #include "Interfaces/EMRAbilityInterface.h"
 #include "Net/UnrealNetwork.h"

@@ -8,7 +8,7 @@
 #include "Components/CanvasPanel.h"
 #include "Components/WidgetSwitcher.h"
 #include "GAS/EMRAbilitySystemComponent.h"
-#include "GAS/Attributes/MobaAttributeSet.h"
+#include "GAS/Attributes/EMRPatientAttributeSet.h"
 #include "Shop/EMRShopWidget.h"
 
 
@@ -30,11 +30,7 @@ void UEMRGameplayWidget::NativeConstruct()
 	GetOwningPlayer()->SetShowMouseCursor(false);
 	SetFocusToGameOnly();
 	
-	if (Widget_HealthBar)
-	{
-		Widget_HealthBar->InitializeAndBindToAttributes(OwnerAbilitySystemComponent, UMobaAttributeSet::GetHealthAttribute(), UMobaAttributeSet::GetMaxHealthAttribute());
-		Widget_ManaBar->InitializeAndBindToAttributes(OwnerAbilitySystemComponent, UMobaAttributeSet::GetManaAttribute(), UMobaAttributeSet::GetMaxManaAttribute());
-	}
+
 
 	if (Widget_Shop)
 	{

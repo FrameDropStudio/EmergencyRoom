@@ -2,7 +2,7 @@
 
 #include "EMRGameplayAbilityPassive_Push.h"
 
-#include "EMRGameplayTags.h"
+#include "EMRGameplayTagsDeprecated.h"
 
 
 UEMRGameplayAbilityPassive_Push::UEMRGameplayAbilityPassive_Push()

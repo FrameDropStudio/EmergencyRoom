@@ -170,3 +170,15 @@ void AEMRPlayerController::OnRep_bHasWonMatch()
 	FTimerHandle ShowWinLoseStateTimeHandle;
 	GetWorldTimerManager().SetTimer(ShowWinLoseStateTimeHandle, this, &ThisClass::ShowWinLoseState, MatchFinishedBlendTimeDuration);
 }
+
+
+void AEMRPlayerController::OpenPatientFolder(AEMRPatient* Patient)
+{
+	
+}
+
+
+void AEMRPlayerController::ClosePatientFolder()
+{
+	
+}

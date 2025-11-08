@@ -3,6 +3,21 @@
 
 namespace EMRTags
 {
+	namespace Attributes
+	{
+		namespace Patient
+		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(HeartRate, "EMR.Attributes.Patient.HeartRate", "Patient heart rate (bpm)");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(BloodPressureSystolic, "EMR.Attributes.Patient.BloodPressureSystolic", "Patient systolic blood pressure (mmHg)");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(BloodPressureDiastolic, "EMR.Attributes.Patient.BloodPressureDiastolic", "Patient diastolic blood pressure (mmHg)");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(OxygenSaturation, "EMR.Attributes.Patient.OxygenSaturation", "Patient oxygen saturation (%)");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(RespiratoryRate, "EMR.Attributes.Patient.RespiratoryRate", "Patient respiratory rate (breaths/min)");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Temperature, "EMR.Attributes.Patient.Temperature", "Patient body temperature (°C)");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(GlasgowScore, "EMR.Attributes.Patient.GlasgowScore", "Patient Glasgow coma score (3-15)");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Patience, "EMR.Attributes.Patient.Patience", "Current patience level");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(MaxPatience, "EMR.Attributes.Patient.MaxPatience", "Maximum patience level");
+		}
+	}
 	// ------------------------------------------------------------------------
 	// Abilities
 	// ------------------------------------------------------------------------
@@ -19,7 +34,7 @@ namespace EMRTags
 
 		namespace Exam
 		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(ECG, "EMR.Abilities.Exam.ECG", "Perform ECG exam");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Triage, "EMR.Abilities.Exam.Triage", "Perform Triage");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(CTScan, "EMR.Abilities.Exam.CTScan", "Perform CT scan");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(XRay, "EMR.Abilities.Exam.XRay", "Perform X-ray");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ultrasound, "EMR.Abilities.Exam.Ultrasound", "Perform ultrasound");
@@ -81,6 +96,8 @@ namespace EMRTags
 		
 		namespace Phase
 		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Patient.Phase", "Patient root phase");
+			
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Interaction, "EMR.Patient.Phase.Interaction", "Patient interaction phase");
 			
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Arriving, "EMR.Patient.Phase.Arriving", "Patient arriving");
@@ -149,7 +166,12 @@ namespace EMRTags
 
 		namespace Queue
 		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForCTScan , "EMR.Patient.Severity.Level1", "Green - Minor severity");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForCTScan , "EMR.Patient.Queue.WaitingForCTScan", "Wait in queue for CTScan");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForXRay , "EMR.Patient.Queue.WaitingForXRay", "Wait in queue for XRay");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForUltrasound , "EMR.Patient.Queue.WaitingForUltrasound", "Wait in queue for Ultrasound");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForElectrocardiogram , "EMR.Patient.Queue.WaitingForElectrocardiogram", "Wait in queue for Electrocardiogram");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForOximeter , "EMR.Patient.Queue.WaitingForOximeter", "Wait in queue for Oximeter");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForLabAnalyzer , "EMR.Patient.Queue.WaitingForLabAnalyzer", "Wait in queue for LabAnalyzer");
 		}
 	}
 
@@ -225,14 +247,6 @@ namespace EMRTags
 	// ------------------------------------------------------------------------
 	namespace Exam
 	{
-		namespace ECG
-		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Exam.ECG.Start", "ECG started");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Exam.ECG.InProgress", "ECG in progress");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Exam.ECG.Done", "ECG completed");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Exam.ECG.Failed", "ECG failed");
-		}
-
 		namespace CTScan
 		{
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Exam.CTScan.Start", "CT scan started");
@@ -275,10 +289,21 @@ namespace EMRTags
 
 		namespace BloodTest
 		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Exam.BloodTest.Start", "Blood test started");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Exam.BloodTest.InProgress", "Blood test in progress");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Exam.BloodTest.Done", "Blood test completed");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Exam.BloodTest.Failed", "Blood test failed");
+			namespace Tropopin
+			{
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Exam.BloodTest.Tropopin.Start", "Blood test started");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Exam.BloodTest.Tropopin.InProgress", "Blood test in progress");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Exam.BloodTest.Tropopin.Done", "Blood test completed");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Exam.BloodTest.Tropopin.Failed", "Blood test failed");
+			}
+
+			namespace Glucose
+			{
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Exam.BloodTest.Glucose.Start", "Blood test started");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Exam.BloodTest.Glucose.InProgress", "Blood test in progress");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Exam.BloodTest.Glucose.Done", "Blood test completed");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Exam.BloodTest.Glucose.Failed", "Blood test failed");
+			}
 		}
 	}
 

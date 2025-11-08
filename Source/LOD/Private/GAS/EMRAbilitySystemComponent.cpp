@@ -2,11 +2,9 @@
 #include "GAS/EMRAbilitySystemComponent.h"
 
 #include "AbilitySystemBlueprintLibrary.h"
-#include "GameplayEffectExtension.h"
 #include "EMRAbilitySystemStatics.h"
-#include "Attributes/MobaAttributeSet.h"
+#include "Attributes/EMRPatientAttributeSet.h"
 #include "Abilities/EMRGameplayTypes.h"
-#include "EMRGameplayTags.h"
 #include "Attributes/MobaAttributeSet_Hero.h"
 #include "Data/EMRAbilitySystemGenerics.h"
 #include "Net/UnrealNetwork.h"
@@ -14,9 +12,6 @@
 
 UEMRAbilitySystemComponent::UEMRAbilitySystemComponent()
 {
-	GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetHealthAttribute()).AddUObject(this, &UEMRAbilitySystemComponent::OnHealthUpdated);
-	GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetManaAttribute()).AddUObject(this, &UEMRAbilitySystemComponent::OnManaUpdated);
-
 	GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet_Hero::GetExperienceAttribute()).AddUObject(this, &UEMRAbilitySystemComponent::OnExperienceUpdated);
 	
 	GenericConfirmInputID = static_cast<int32>(EAbilityInputID::Confirm);
@@ -86,29 +81,7 @@ void UEMRAbilitySystemComponent::InitializeBaseAttributes()
 		}
 	}
 	
-
 	
-	if (HeroBaseStatsFound)
-	{
-		SetNumericAttributeBase(UMobaAttributeSet::GetMaxHealthAttribute(), HeroBaseStatsFound->MaxHealth);
-		SetNumericAttributeBase(UMobaAttributeSet::GetMaxManaAttribute(), HeroBaseStatsFound->MaxMana);
-		SetNumericAttributeBase(UMobaAttributeSet_Hero::GetStrengthAttribute(), HeroBaseStatsFound->Strength);
-		SetNumericAttributeBase(UMobaAttributeSet_Hero::GetIntelligenceAttribute(), HeroBaseStatsFound->Intelligence);
-		SetNumericAttributeBase(UMobaAttributeSet::GetArmorAttribute(), HeroBaseStatsFound->Armor);
-		SetNumericAttributeBase(UMobaAttributeSet::GetMagicResistanceAttribute(), HeroBaseStatsFound->MagicResistance);
-		
-		SetNumericAttributeBase(UMobaAttributeSet::GetAttackDamageAttribute(), HeroBaseStatsFound->AttackDamage);
-		SetNumericAttributeBase(UMobaAttributeSet::GetAbilityPowerAttribute(), HeroBaseStatsFound->AbilityPower);
-		SetNumericAttributeBase(UMobaAttributeSet::GetAttackSpeedAttribute(), HeroBaseStatsFound->AttackSpeed);
-		SetNumericAttributeBase(UMobaAttributeSet::GetArmorPenetrationAttribute(), HeroBaseStatsFound->ArmorPenetration);
-		SetNumericAttributeBase(UMobaAttributeSet::GetMagicResistancePenetrationAttribute(), HeroBaseStatsFound->MagicResistancePenetration);
-		SetNumericAttributeBase(UMobaAttributeSet::GetMoveSpeedAttribute(), HeroBaseStatsFound->MoveSpeed);
-		SetNumericAttributeBase(UMobaAttributeSet::GetCooldownReductionAttribute(), HeroBaseStatsFound->CooldownReduction);
-
-		SetNumericAttributeBase(UMobaAttributeSet::GetAttackDamageGrowthRateAttribute(), HeroBaseStatsFound->StrengthGrowthRate);
-		SetNumericAttributeBase(UMobaAttributeSet::GetAbilityPowerGrowthRateAttribute(), HeroBaseStatsFound->IntelligenceGrowthRate);
-	}
-
 
 	const FRealCurve* ExperienceCurve = CachedExperienceCurveHandle.GetCurve("GetExperienceCurve");
 	if (!ExperienceCurve) { return; }
@@ -241,85 +214,6 @@ void UEMRAbilitySystemComponent::AuthApplyGameplayEffectToSelf(const TSubclassOf
 	if (GameplayEffectSpecHandle.IsValid())
 	{
 		ApplyGameplayEffectSpecToSelf(*GameplayEffectSpecHandle.Data.Get());	
-	}
-}
-
-
-
-void UEMRAbilitySystemComponent::OnHealthUpdated(const FOnAttributeChangeData& HealthData)
-{
-	if (!GetOwner() || !GetOwner()->HasAuthority()) { return; }
-
-	bool bFound = false;
-	const float MaxHealth = GetGameplayAttributeValue(UMobaAttributeSet::GetMaxHealthAttribute(), bFound);
-
-	if (bFound && HealthData.NewValue >= MaxHealth)
-	{
-		if (!HasMatchingGameplayTag(MobaStatusTags::Status_Health_Full))
-		{
-			AddLooseGameplayTag(MobaStatusTags::Status_Health_Full);
-		}
-	}
-	else
-	{
-		RemoveLooseGameplayTag(MobaStatusTags::Status_Health_Full);
-	}
-	
-	
-	
-	
-	if (HealthData.NewValue <= 0.f)
-	{
-		if (!HasMatchingGameplayTag(MobaStatusTags::Status_Health_Empty) && CachedDeathEffect && HealthData.GEModData)
-		{
-			AddLooseGameplayTag(MobaStatusTags::Status_Health_Empty);
-
-			AuthApplyGameplayEffectToSelf(CachedDeathEffect);
-				
-			FGameplayEventData DeadAbilityEventData;
-			DeadAbilityEventData.ContextHandle = HealthData.GEModData->EffectSpec.GetContext();
-			UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(GetOwner(), MobaStatusTags::Status_Dead, DeadAbilityEventData);
-		}
-	}
-	else
-	{
-		RemoveLooseGameplayTag(MobaStatusTags::Status_Health_Empty);
-	}
-}
-
-
-
-void UEMRAbilitySystemComponent::OnManaUpdated(const FOnAttributeChangeData& ManaData)
-{
-	if (!GetOwner() || !GetOwner()->HasAuthority()) { return; }
-
-	bool bFound = false;
-	const float MaxMana = GetGameplayAttributeValue(UMobaAttributeSet::GetMaxManaAttribute(), bFound);
-
-	if (bFound && ManaData.NewValue >= MaxMana)
-	{
-		if (!HasMatchingGameplayTag(MobaStatusTags::Status_Mana_Full))
-		{
-			AddLooseGameplayTag(MobaStatusTags::Status_Mana_Full);
-		}
-	}
-	else
-	{
-		RemoveLooseGameplayTag(MobaStatusTags::Status_Mana_Full);
-	}
-	
-	
-	
-	if (ManaData.NewValue <= 0.f)
-	{
-		if (!HasMatchingGameplayTag(MobaStatusTags::Status_Mana_Empty))
-		{
-			AddLooseGameplayTag(MobaStatusTags::Status_Mana_Empty);
-		}
-	}
-	else
-	{
-		RemoveLooseGameplayTag(MobaStatusTags::Status_Mana_Empty);
 	}
 }
 

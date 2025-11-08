@@ -6,8 +6,8 @@
 #include "Components/WidgetComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GAS/EMRAbilitySystemComponent.h"
-#include "GAS/Attributes/MobaAttributeSet.h"
-#include "EMRGameplayTags.h"
+#include "GAS/Attributes/EMRPatientAttributeSet.h"
+#include "EMRGameplayTagsDeprecated.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Perception/AIPerceptionStimuliSourceComponent.h"
@@ -24,7 +24,7 @@ AEMRBaseCharacter::AEMRBaseCharacter()
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Target, ECR_Ignore);
 	
 	AbilitySystemComponent = CreateDefaultSubobject<UEMRAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
-	AttributeSet = CreateDefaultSubobject<UMobaAttributeSet>(TEXT("AttributeSet"));
+	AttributeSet = CreateDefaultSubobject<UEMRPatientAttributeSet>(TEXT("AttributeSet"));
 
 	OverheadWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("OverHeardWidgetComponent"));
 	OverheadWidgetComponent->SetupAttachment(GetRootComponent());
@@ -176,10 +176,6 @@ void AEMRBaseCharacter::BindToGASChangeDelegate()
 	{
 		AbilitySystemComponent->RegisterGameplayTagEvent(MobaStatusTags::Status_Dead, EGameplayTagEventType::NewOrRemoved).AddUObject(this, &ThisClass::DeathTagUpdated);
 		AbilitySystemComponent->RegisterGameplayTagEvent(MobaStatusTags::Status_Stun, EGameplayTagEventType::NewOrRemoved).AddUObject(this, &ThisClass::StunTagUpdated);
-
-		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMoveSpeedAttribute()).AddUObject(this, &ThisClass::OnMoveSpeedUpdated);
-		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMaxHealthAttribute()).AddUObject(this, &ThisClass::OnMaxHealthUpdated);
-		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMaxManaAttribute()).AddUObject(this, &ThisClass::OnMaxManaUpdated);
 	}
 }
 
@@ -481,28 +477,10 @@ void AEMRBaseCharacter::CancelAllAbilities()
 }
 
 
-void AEMRBaseCharacter::OnMaxHealthUpdated(const FOnAttributeChangeData& HealthData)
-{
-	if (IsValid(AttributeSet))
-	{
-		AttributeSet->RescaleHealth();
-	}	
-}
 
 
-void AEMRBaseCharacter::OnMaxManaUpdated(const FOnAttributeChangeData& ManaData)
-{
-	if (IsValid(AttributeSet))
-	{
-		AttributeSet->RescaleMana();
-	}	
-}
 
 
-void AEMRBaseCharacter::OnMoveSpeedUpdated(const FOnAttributeChangeData& MoveSpeedData)
-{
-	GetCharacterMovement()->MaxWalkSpeed = MoveSpeedData.NewValue;
-}
 
 
 

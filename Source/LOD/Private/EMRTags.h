@@ -6,6 +6,21 @@
 
 namespace EMRTags
 {
+	namespace Attributes
+	{
+		namespace Patient
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(HeartRate);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(BloodPressureSystolic);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(BloodPressureDiastolic);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(OxygenSaturation);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(RespiratoryRate);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Temperature);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(GlasgowScore);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Patience);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(MaxPatience);
+		}
+	}
 	// ------------------------------------------------------------------------
 	// Abilities
 	// ------------------------------------------------------------------------
@@ -88,6 +103,8 @@ namespace EMRTags
 		
 		namespace Phase
 		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
+			
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interaction);
 			
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Arriving);
@@ -156,7 +173,12 @@ namespace EMRTags
 
 		namespace Queue
 		{
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForCTScan); 
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForCTScan);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForXRay);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForUltrasound);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForElectrocardiogram);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForOximeter);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForLabAnalyzer);
 		}
 	}
 
@@ -220,7 +242,7 @@ namespace EMRTags
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
 		}
 
-		namespace LabAnalyser
+		namespace LabAnalyzer
 		{
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);

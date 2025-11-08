@@ -9,11 +9,14 @@
 #include "EMRPlayerController.generated.h"
 
 
+class UWBPPatientFolder;
+class AEMRPatient;
 class UInputAction;
 class UInputMappingContext;
 class UEMRGameplayWidget;
 class AEMRPlayerCharacter;
-
+class UEMRPatientUIController;
+class UEMRPatientFolderWidget;
 
 
 UCLASS()
@@ -35,6 +38,7 @@ public:
 	virtual void SetupInputComponent() override;
 
 	void MatchFinished(AActor* ViewTarget, EEMRTeam WinningTeam);
+
 
 private:
 	void SpawnGameplayWidget();
@@ -78,4 +82,26 @@ private:
 
 	UPROPERTY(ReplicatedUsing = OnRep_bHasWonMatch)
 	bool bWonMatch = false;
+
+
+	/**************************/
+	/*********PATIENT**********/
+	/**************************/
+
+public:
+	UFUNCTION(BlueprintCallable, Category = "EMR|UI|Patient")
+	void OpenPatientFolder(AEMRPatient* Patient);
+	
+	UFUNCTION(BlueprintCallable, Category = "EMR|UI|Patient")
+	void ClosePatientFolder();
+
+private:
+	UPROPERTY()
+	TObjectPtr<UEMRPatientUIController> PatientUIController;
+	
+	UPROPERTY()
+	TObjectPtr<UWBPPatientFolder> CurrentPatientWidget;
+	
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+	TSubclassOf<UWBPPatientFolder> PatientFolderWidgetClass;
 };
