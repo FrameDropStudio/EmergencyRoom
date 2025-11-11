@@ -71,6 +71,9 @@ public:
 	TArray<TSubclassOf<UGameplayAbility>> GetStartupAbilities() const { return StartupAbilities; }
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+	TArray<TSubclassOf<UGameplayEffect>> GetStartupEffects() const { return StartupEffects; }
+	
+	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	TSubclassOf<UGameplayEffect> GetInitializationEffectClass() const { return InitializationEffectClass; }
 	
 
@@ -112,6 +115,9 @@ private:
 
 	UPROPERTY(EditAnywhere, Category = "EMR|GAS")
 	TArray<TSubclassOf<UGameplayAbility>> StartupAbilities;
+
+	UPROPERTY(EditAnywhere, Category = "EMR|GAS")
+	TArray<TSubclassOf<UGameplayEffect>> StartupEffects;
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS", meta = (DisplayName = "Initialization Effect Class"))
 	TSubclassOf<UGameplayEffect> InitializationEffectClass;

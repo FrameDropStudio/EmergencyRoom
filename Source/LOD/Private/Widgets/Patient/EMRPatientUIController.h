@@ -63,7 +63,7 @@ private:
     FTimerHandle MonitoringTimerHandle;
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
-	float VitalStatsUpdateFrequency = 5.0f; 
+	float VitalStatsUpdateFrequency = 1.0f; 
 
     FDelegateHandle PhaseTagDelegateHandle;
 };

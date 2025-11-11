@@ -4,12 +4,9 @@
 
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
-#include "Data/EMRAbilitySystemGenerics.h"
 #include "Data/Inventory/EMRShopItemData.h"
 #include "Framework/EMRAssetManager.h"
-#include "EMRGameplayTagsDeprecated.h"
 #include "GAS/Attributes/MobaAttributeSet_Hero.h"
-#include "Interfaces/EMRAbilityInterface.h"
 #include "Net/UnrealNetwork.h"
 
 
@@ -303,7 +300,7 @@ void UEMRInventoryComponent::TryActivateItemInSlot(int32 SlotNumber)
 
 void UEMRInventoryComponent::Server_SellItem_Implementation(FInventoryItemHandle ItemToSellHandle)
 {
-	UEMRInventoryItem* InventoryItemToSell = GetInventoryItemByHandle(ItemToSellHandle);
+	/*UEMRInventoryItem* InventoryItemToSell = GetInventoryItemByHandle(ItemToSellHandle);
 	if (!InventoryItemToSell || !InventoryItemToSell->IsValid()) { return; }
 
 	const float SellPrice = InventoryItemToSell->GetShopItem()->GetItemSellPrice();
@@ -325,13 +322,13 @@ void UEMRInventoryComponent::Server_SellItem_Implementation(FInventoryItemHandle
 
 	OwnerASC->ApplyGameplayEffectSpecToSelf(*GrantGoldEffectSpecHandle.Data.Get());
 
-	RemoveItem(InventoryItemToSell);
+	RemoveItem(InventoryItemToSell);*/
 }
 
 
 void UEMRInventoryComponent::Server_PurchaseItem_Implementation(const UEMRShopItemData* ItemToPurchase)
 {
-	if (!ItemToPurchase || !OwnerASC) { return; }
+	/*if (!ItemToPurchase || !OwnerASC) { return; }
 
 	if (GetOwnerGoldAmount() < ItemToPurchase->GetItemPrice())
 	{
@@ -364,7 +361,7 @@ void UEMRInventoryComponent::Server_PurchaseItem_Implementation(const UEMRShopIt
 	if (TryItemCombination(ItemToPurchase))
 	{
 		OwnerASC->ApplyGameplayEffectSpecToSelf(*SpendGoldEffectSpecHandle.Data.Get());
-	}
+	}*/
 }
 
 

@@ -3,8 +3,10 @@
 
 #include "CoreMinimal.h"
 #include "Character/EMRBaseCharacter.h"
+
 #include "EMRPlayerCharacter.generated.h"
 
+class UEMRPlayerSystemGenerics;
 class UEMRInventoryComponent;
 class UMobaAttributeSet_Hero;
 class UEMRCameraAimComponent;
@@ -79,8 +81,8 @@ private:
 	void UpgradeAbilityLeaderUpInput(const FInputActionValue& InputActionValue);
 
 	void HandleUseInventoryItem(const FInputActionValue& InputActionValue);
-	
-	void HandleAbilityInput(const FInputActionValue& InputActionValue, const EAbilityInputID AbilityInputID);
+
+	void HandleAbilityInput(EAbilityInputID AbilityInputID);
 	void SetInputEnabled(const bool bIsEnabled);
 	
 	bool bUpgradeAbilityLeaderDown = false;
@@ -106,21 +108,29 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Gameplay Abilities")
 	TMap<EAbilityInputID, TObjectPtr<const UInputAction>> GameplayAbilityInputActions;
 
-
-
+	
 
 	/**********************************************************************/
 	/*                           GAMEPLAY ABILITY                         */
 	/**********************************************************************/
-
+public:
+	void GrantStartupAbilities();
+	void GrantStartupEffects();
+	
 private:
+
+	
 	UFUNCTION(Server, Reliable)
 	void Server_SendGameplayEvent(FGameplayTag EventTag);
 	
 	UPROPERTY(VisibleDefaultsOnly, Category = "EMR|Gameplay Ability System")
 	TObjectPtr<UMobaAttributeSet_Hero> HeroAttributeSet = nullptr;
 
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Gameplay Ability System")
+	TMap<EAbilityInputID, TSubclassOf<UGameplayAbility>> StartupAbilities;
 
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Gameplay Ability System")
+	TArray<TSubclassOf<UGameplayAbility>> PassiveAbilities;
 
 
 	

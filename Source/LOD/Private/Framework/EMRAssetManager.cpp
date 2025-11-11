@@ -2,10 +2,8 @@
 #include "EMRAssetManager.h"
 
 #include "Data/EMREconomySystemGenerics.h"
-#include "Data/EMRPlayerSystemGenerics.h"
 #include "Data/Inventory/EMRShopItemData.h"
 #include "Data/Patient/EMRPatientData.h"
-#include "Data/Patient/EMRPatientSystemGenerics.h"
 
 
 UEMRAssetManager& UEMRAssetManager::Get()
@@ -20,34 +18,6 @@ UEMRAssetManager& UEMRAssetManager::Get()
 	return (*NewObject<UEMRAssetManager>());
 }
 
-
-void UEMRAssetManager::LoadPlayerSystemGenerics(const FStreamableDelegate& LoadFinishedCallback)
-{
-	LoadPrimaryAssetsWithType(
-	UEMRPlayerSystemGenerics::GetPlayerSystemGenericsAssetType(),
-	TArray<FName>(),
-	FStreamableDelegate::CreateUObject(this, &UEMRAssetManager::OnPlayerSystemGenericsLoadFinished, LoadFinishedCallback)
-);
-}
-
-
-void UEMRAssetManager::OnPlayerSystemGenericsLoadFinished(FStreamableDelegate Callback)
-{
-	TArray<UObject*> LoadedObjects;
-	const bool bIsLoaded = GetPrimaryAssetObjectList(UEMRPlayerSystemGenerics::GetPlayerSystemGenericsAssetType(), LoadedObjects);
-
-	if (bIsLoaded && LoadedObjects.Num() > 0)
-	{
-		PlayerSystemGenerics = Cast<UEMRPlayerSystemGenerics>(LoadedObjects[0]);
-	}
-
-	if (!PlayerSystemGenerics)
-	{
-		UE_LOG(LogTemp, Error, TEXT("Failed to load PlayerSystemGenerics!"));
-	}
-
-	Callback.ExecuteIfBound();
-}
 
 
 
@@ -131,33 +101,8 @@ const UEMRPatientData* UEMRAssetManager::GetRandomPatientWithPathology(const FGa
 }
 
 
-void UEMRAssetManager::LoadPatientSystemGenerics(const FStreamableDelegate& LoadFinishedCallback)
-{
-	LoadPrimaryAssetsWithType(
-	UEMRPatientSystemGenerics::GetPatientSystemGenericsAssetType(),
-	TArray<FName>(),
-	FStreamableDelegate::CreateUObject(this, &UEMRAssetManager::OnPatientSystemGenericsLoadFinished, LoadFinishedCallback)
-	);
-}
 
 
-void UEMRAssetManager::OnPatientSystemGenericsLoadFinished(FStreamableDelegate Callback)
-{
-	TArray<UObject*> LoadedObjects;
-	const bool bIsLoaded = GetPrimaryAssetObjectList(UEMRPatientSystemGenerics::GetPatientSystemGenericsAssetType(), LoadedObjects);
-
-	if (bIsLoaded && LoadedObjects.Num() > 0)
-	{
-		PatientSystemGenerics = Cast<UEMRPatientSystemGenerics>(LoadedObjects[0]);
-	}
-
-	if (!PatientSystemGenerics)
-	{
-		UE_LOG(LogTemp, Error, TEXT("Failed to load PatientSystemGenerics!"));
-	}
-
-	Callback.ExecuteIfBound();
-}
 
 
 

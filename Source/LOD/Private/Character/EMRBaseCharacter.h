@@ -8,7 +8,6 @@
 #include "GameFramework/Character.h"
 #include "GAS/Abilities/EMRGameplayTypes.h"
 #include "GAS/Attributes/EMRPatientAttributeSet.h"
-#include "Interfaces/EMRRenderActorTargetInterface.h"
 #include "EMRBaseCharacter.generated.h"
 
 class UAIPerceptionStimuliSourceComponent;
@@ -19,7 +18,7 @@ class UEMRAbilitySystemComponent;
 class UAbilitySystemComponent;
 
 UCLASS(Abstract)
-class AEMRBaseCharacter : public ACharacter, public IAbilitySystemInterface, public IGenericTeamAgentInterface, public IEMRRenderActorTargetInterface
+class AEMRBaseCharacter : public ACharacter, public IAbilitySystemInterface, public IGenericTeamAgentInterface
 {
 	GENERATED_BODY()
 
@@ -79,10 +78,6 @@ private:
 	/**********************************************************************/
 	/*                           User Interface                         */
 	/**********************************************************************/
-
-public:
-	virtual FVector GetCaptureLocalPosition() const override;
-	virtual FRotator GetCaptureLocalRotation() const override;
 
 private:
 	void ConfigureOverheadWidget();

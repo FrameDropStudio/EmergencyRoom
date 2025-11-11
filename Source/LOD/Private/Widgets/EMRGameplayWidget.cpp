@@ -4,7 +4,6 @@
 #include "AbilitySystemBlueprintLibrary.h"
 #include "EMRAbilityListViewWidget.h"
 #include "EMRGameplayMenuWidget.h"
-#include "EMRHUDResourceBarWidget.h"
 #include "Components/CanvasPanel.h"
 #include "Components/WidgetSwitcher.h"
 #include "GAS/EMRAbilitySystemComponent.h"
@@ -19,13 +18,6 @@ void UEMRGameplayWidget::NativeConstruct()
 	OwnerAbilitySystemComponent = Cast<UEMRAbilitySystemComponent>(UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwningPlayerPawn()));
 	if (!IsValid(OwnerAbilitySystemComponent)) { return; }
 	
-	if (OwnerAbilitySystemComponent->GetClass()->ImplementsInterface(UEMRAbilityInterface::StaticClass()))
-	{
-		const IEMRAbilityInterface* OwnerAbilityInterface = Cast<IEMRAbilityInterface>(OwnerAbilitySystemComponent);
-		if (!OwnerAbilityInterface) { return; }
-
-		ConfigureAbilities(OwnerAbilityInterface->GetMainAbilities());
-	}
 
 	GetOwningPlayer()->SetShowMouseCursor(false);
 	SetFocusToGameOnly();

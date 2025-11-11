@@ -89,10 +89,7 @@ private:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRInventoryWidget> Widget_Inventory;
-
 	
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRSkeletalMeshSceneCaptureWidget> Widget_HeroPortrait;
 	
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRCrosshairWidget> Widget_Crosshair;

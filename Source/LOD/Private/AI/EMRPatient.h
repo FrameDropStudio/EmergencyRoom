@@ -3,7 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "Character/EMRBaseCharacter.h"
-#include "Interfaces/EMRInteractableInterface.h"
+
 #include "EMRPatient.generated.h"
 
 
@@ -41,7 +41,8 @@ protected:
 private:
 	void ApplyPatientVisuals();
 	void ApplyPatientAttributes();
-	void GrantPatientAbilities();
+	void GrantStartupAbilities();
+	void GrantStartupEffects();
 	
 	void PickSkinBasedOnTeamID();
 	void OnRespawnCooldownEnded();

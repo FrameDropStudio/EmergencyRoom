@@ -37,7 +37,8 @@ void AEMRPatient::InitializeFromPatientData(const UEMRPatientData* InPatientData
 
 		ApplyPatientVisuals();
 		ApplyPatientAttributes();
-		GrantPatientAbilities();
+		GrantStartupAbilities();
+		GrantStartupEffects();
 	}
 }
 
@@ -101,7 +102,7 @@ void AEMRPatient::ApplyPatientAttributes()
 }
 
 
-void AEMRPatient::GrantPatientAbilities()
+void AEMRPatient::GrantStartupAbilities()
 {
 	if (!PatientData || !GetAbilitySystemComponent() || !HasAuthority()) return;
 
@@ -112,6 +113,37 @@ void AEMRPatient::GrantPatientAbilities()
 		if (AbilityClass)
 		{
 			GetAbilitySystemComponent()->GiveAbility(FGameplayAbilitySpec(AbilityClass, 1, INDEX_NONE, this));
+		}
+	}
+}
+
+
+void AEMRPatient::GrantStartupEffects()
+{
+	if (!PatientData || !GetAbilitySystemComponent() || !HasAuthority())
+	{
+		return;
+	}
+
+	const TArray<TSubclassOf<UGameplayEffect>>& Effects = PatientData->GetStartupEffects();
+	for (const TSubclassOf<UGameplayEffect>& Effect : Effects)
+	{
+		if (Effect)
+		{
+			FGameplayEffectContextHandle EffectContext = GetAbilitySystemComponent()->MakeEffectContext();
+			EffectContext.AddSourceObject(this);
+
+			FGameplayEffectSpecHandle SpecHandle = GetAbilitySystemComponent()->MakeOutgoingSpec(
+				Effect,
+				1.0f,
+				EffectContext
+			);
+
+			if (SpecHandle.IsValid())
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[EMRPatientCharacter] Granting effect: %s"), *Effect->GetName());
+				GetAbilitySystemComponent()->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+			}
 		}
 	}
 }

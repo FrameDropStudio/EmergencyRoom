@@ -9,8 +9,6 @@
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
 #include "EMRCameraAimComponent.h"
-#include "GAS/EMRAbilitySystemComponent.h"
-#include "EMRGameplayTagsDeprecated.h"
 #include "GAS/Attributes/MobaAttributeSet_Hero.h"
 #include "Inventory/EMRInventoryComponent.h"
 #include "LOD/EMRCollisionChannels.h"
@@ -192,44 +190,15 @@ void AEMRPlayerCharacter::HandleUseInventoryItem(const FInputActionValue& InputA
 }
 
 
-void AEMRPlayerCharacter::HandleAbilityInput(const FInputActionValue& InputActionValue, const EAbilityInputID AbilityInputID)
+void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
 {
-	if (UAbilitySystemComponent* PlayerAbilitySystemComponent = GetAbilitySystemComponent())
+	if (!GetAbilitySystemComponent())
 	{
-		const bool bIsPressed = InputActionValue.Get<bool>();
-
-		if (bIsPressed && bUpgradeAbilityLeaderDown)
-		{
-			// On MobaCharacter
-			UpgradeAbilityWithInputID(AbilityInputID);
-			return;
-		}
-		
-		if (bIsPressed)
-		{
-			PlayerAbilitySystemComponent->AbilityLocalInputPressed(static_cast<int32>(AbilityInputID));
-			
-			if (AbilityInputID == EAbilityInputID::BasicAttack)
-			{
-				PlayerAbilitySystemComponent->LocalInputConfirm();
-				UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(this, MobaGameplayAbilityPressedTags::Ability_BasicAttack_Pressed, FGameplayEventData());
-				Server_SendGameplayEvent(MobaGameplayAbilityPressedTags::Ability_BasicAttack_Pressed);
-			}
-		}
-		else
-		{
-			if (AbilityInputID == EAbilityInputID::BasicAttack)
-			{
-				PlayerAbilitySystemComponent->LocalInputCancel();
-				UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(this, MobaGameplayAbilityReleasedTags::Ability_BasicAttack_Released, FGameplayEventData());
-				Server_SendGameplayEvent(MobaGameplayAbilityReleasedTags::Ability_BasicAttack_Released);
-			}
-			PlayerAbilitySystemComponent->AbilityLocalInputReleased(static_cast<int32>(AbilityInputID));
-		}
+		return;
 	}
+	
+	GetAbilitySystemComponent()->AbilityLocalInputPressed(static_cast<int32>(AbilityInputID));
 }
-
-
 
 
 void AEMRPlayerCharacter::SetInputEnabled(const bool bIsEnabled)
@@ -253,6 +222,52 @@ void AEMRPlayerCharacter::Server_SendGameplayEvent_Implementation(FGameplayTag E
 	UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(this, EventTag, FGameplayEventData());
 }
 
+
+
+void AEMRPlayerCharacter::GrantStartupAbilities()
+{
+	if (StartupAbilities.IsEmpty() || !GetAbilitySystemComponent() || !HasAuthority()) 
+	{
+		return;
+	}
+
+	for (const TPair<EAbilityInputID, TSubclassOf<UGameplayAbility>>& AbilityPair : StartupAbilities)
+	{
+		if (AbilityPair.Value)
+		{
+			const int32 InputID = static_cast<int32>(AbilityPair.Key);
+            
+			FGameplayAbilitySpec AbilitySpec(
+				AbilityPair.Value,  
+				1,                  
+				InputID,     
+				this 
+			);
+
+			GetAbilitySystemComponent()->GiveAbility(AbilitySpec);
+		}
+	}
+
+	for (const TSubclassOf<UGameplayAbility>& AbilityClass : PassiveAbilities)
+	{
+		if (AbilityClass)
+		{
+			FGameplayAbilitySpec AbilitySpec(
+				AbilityClass,
+				1,
+				INDEX_NONE,
+				this
+			);
+			GetAbilitySystemComponent()->GiveAbility(AbilitySpec);
+		}
+	}
+}
+
+
+void AEMRPlayerCharacter::GrantStartupEffects()
+{
+	
+}
 
 void AEMRPlayerCharacter::OnStun()
 {

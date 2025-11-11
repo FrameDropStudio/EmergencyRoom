@@ -28,16 +28,10 @@ class LOD_API UEMRAssetManager : public UAssetManager
 public:
 	static UEMRAssetManager& Get();
 	
-	UEMRPlayerSystemGenerics* GetPlayerSystemGenerics() const { return PlayerSystemGenerics; }
 	void LoadPlayerSystemGenerics(const FStreamableDelegate& LoadFinishedCallback);
 	
 private:
 	void OnPlayerSystemGenericsLoadFinished(FStreamableDelegate Callback);
-	
-	UPROPERTY()
-	TObjectPtr<UEMRPlayerSystemGenerics> PlayerSystemGenerics = nullptr;
-
-	
 
 	
 	/*******************************************/
@@ -49,8 +43,7 @@ public:
 	bool CollectLoadedPatients(TArray<const UEMRPatientData*>& OutLoadedPatients);
 	const UEMRPatientData* GetRandomPatient() const;
 	const UEMRPatientData* GetRandomPatientWithPathology(const FGameplayTag& PathologyTag) const;
-
-	UEMRPatientSystemGenerics* GetPatientSystemGenerics() const { return PatientSystemGenerics; }
+	
 	void LoadPatientSystemGenerics(const FStreamableDelegate& LoadFinishedCallback);
 	
 private:
@@ -60,8 +53,6 @@ private:
 	UPROPERTY()
 	TArray<const UEMRPatientData*> LoadedPatients;
 	
-	UPROPERTY()
-	TObjectPtr<UEMRPatientSystemGenerics> PatientSystemGenerics;
 
 
 

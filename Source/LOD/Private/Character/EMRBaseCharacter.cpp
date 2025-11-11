@@ -75,7 +75,6 @@ void AEMRBaseCharacter::InitializeAbilitySystemComponent_Server()
 		return;
 	}
 	AbilitySystemComponent->InitAbilityActorInfo(this, this);
-	AbilitySystemComponent->InitializeAbilitySystemComponent_Server();
 }
 
 
@@ -144,23 +143,6 @@ void AEMRBaseCharacter::RefreshAnimInstanceCache()
 }
 
 
-
-void AEMRBaseCharacter::UpgradeAbilityWithInputID(const EAbilityInputID AbilityInputID)
-{
-	if (AbilitySystemComponent && IsLocallyControlledByPlayer())
-	{
-		const FGameplayAbilitySpec* AbilitySpec = AbilitySystemComponent->FindAbilitySpecFromInputID(static_cast<int32>(AbilityInputID));
-		if (!AbilitySpec) { return; }
-		
-		const FGameplayAbilitySpecHandle AbilitySpecHandle = AbilitySpec->Handle;
-		if (!AbilitySpecHandle.IsValid()) { return; }
-		
-		AbilitySystemComponent->Server_UpgradeAbilityWithHandle(AbilitySpecHandle);	
-	}
-}
-
-
-
 UAbilitySystemComponent* AEMRBaseCharacter::GetAbilitySystemComponent() const
 {
 	return AbilitySystemComponent;
@@ -215,16 +197,6 @@ void AEMRBaseCharacter::StunTagUpdated(const FGameplayTag Tag, const int32 StunT
 	}
 }
 
-
-FVector AEMRBaseCharacter::GetCaptureLocalPosition() const
-{
-	return HeroPortraitCaptureLocalPosition;
-}
-
-FRotator AEMRBaseCharacter::GetCaptureLocalRotation() const
-{
-	return HeroPortraitCaptureLocalRotation;
-}
 
 void AEMRBaseCharacter::ConfigureOverheadWidget()
 {
@@ -354,11 +326,6 @@ void AEMRBaseCharacter::StartRespawnSequence()
 		{
 			SetActorTransform(StartSpot->GetTransform());
 		}
-	}
-
-	if (AbilitySystemComponent)
-	{
-		AbilitySystemComponent->ApplyRespawnEffects();
 	}
 }
 

@@ -16,7 +16,7 @@ class UInputMappingContext;
 class UEMRGameplayWidget;
 class AEMRPlayerCharacter;
 class UEMRPatientUIController;
-class UEMRPatientFolderWidget;
+
 
 
 UCLASS()

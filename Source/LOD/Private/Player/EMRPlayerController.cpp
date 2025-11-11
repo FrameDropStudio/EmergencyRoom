@@ -21,6 +21,8 @@ void AEMRPlayerController::OnPossess(APawn* InPawn)
 	{
 		PlayerCharacter->InitializeAbilitySystemComponent_Server();
 		PlayerCharacter->SetGenericTeamId(TeamID);
+		PlayerCharacter->GrantStartupAbilities();
+		PlayerCharacter->GrantStartupEffects();
 	}
 }
 
@@ -176,6 +178,11 @@ void AEMRPlayerController::OnRep_bHasWonMatch()
 void AEMRPlayerController::OpenReceptionUI(const AEMRPatient* Patient)
 {
 	if (!Patient) return;
+
+	if (CurrentPatientWidget && CurrentPatientWidget->IsInViewport())
+	{
+		return;
+	}
 	
 	if (!PatientUIController)
 	{
@@ -187,6 +194,7 @@ void AEMRPlayerController::OpenReceptionUI(const AEMRPatient* Patient)
 	PatientUIController->StartMonitoring();
 
 	if (!PatientFolderWidgetClass) return;
+	
 	CurrentPatientWidget = CreateWidget<UEMRPatientFolderWidget>(this, PatientFolderWidgetClass);
 	if (CurrentPatientWidget)
 	{
@@ -207,5 +215,6 @@ void AEMRPlayerController::CloseReceptionUI()
 	if (CurrentPatientWidget)
 	{
 		CurrentPatientWidget->RemoveFromParent();
+		CurrentPatientWidget = nullptr;
 	}
 }
