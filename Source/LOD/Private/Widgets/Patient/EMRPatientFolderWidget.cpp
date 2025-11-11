@@ -9,20 +9,20 @@
 #include "EMRTags.h"
 
 
-void UWBPPatientFolder::NativeConstruct()
+void UEMRPatientFolderWidget::NativeConstruct()
 {
     Super::NativeConstruct();
 }
 
 
-void UWBPPatientFolder::NativeDestruct()
+void UEMRPatientFolderWidget::NativeDestruct()
 {
     Cleanup();
     Super::NativeDestruct();
 }
 
 
-void UWBPPatientFolder::InitializePatientFolder(UEMRPatientUIController* InUIController)
+void UEMRPatientFolderWidget::InitializePatientFolder(UEMRPatientUIController* InUIController)
 {
     if (!InUIController)
     {
@@ -36,8 +36,8 @@ void UWBPPatientFolder::InitializePatientFolder(UEMRPatientUIController* InUICon
     UIController = InUIController;
 
     // Bind to UIController events
-    UIController->OnVitalStatsUpdated.AddDynamic(this, &UWBPPatientFolder::OnVitalStatsUpdated);
-    UIController->OnPhaseChanged.AddDynamic(this, &UWBPPatientFolder::OnPhaseChanged);
+    UIController->OnVitalStatsUpdated.AddDynamic(this, &UEMRPatientFolderWidget::OnVitalStatsUpdated);
+    UIController->OnPhaseChanged.AddDynamic(this, &UEMRPatientFolderWidget::OnPhaseChanged);
 
     // Initial update
     FEMRPatientUIData InitialData = UIController->GetPatientUIData();
@@ -45,18 +45,18 @@ void UWBPPatientFolder::InitializePatientFolder(UEMRPatientUIController* InUICon
 }
 
 
-void UWBPPatientFolder::Cleanup()
+void UEMRPatientFolderWidget::Cleanup()
 {
     if (UIController)
     {
-        UIController->OnVitalStatsUpdated.RemoveDynamic(this, &UWBPPatientFolder::OnVitalStatsUpdated);
-        UIController->OnPhaseChanged.RemoveDynamic(this, &UWBPPatientFolder::OnPhaseChanged);
+        UIController->OnVitalStatsUpdated.RemoveDynamic(this, &UEMRPatientFolderWidget::OnVitalStatsUpdated);
+        UIController->OnPhaseChanged.RemoveDynamic(this, &UEMRPatientFolderWidget::OnPhaseChanged);
         UIController = nullptr;
     }
 }
 
 
-void UWBPPatientFolder::OnVitalStatsUpdated(const FEMRPatientUIData& UIData)
+void UEMRPatientFolderWidget::OnVitalStatsUpdated(const FEMRPatientUIData& UIData)
 {
     if (!UIData.IsValid())
     {
@@ -170,7 +170,7 @@ void UWBPPatientFolder::OnVitalStatsUpdated(const FEMRPatientUIData& UIData)
     BP_OnPostVitalStatsUpdated(UIData);
 }
 
-void UWBPPatientFolder::OnPhaseChanged(FGameplayTag NewPhase)
+void UEMRPatientFolderWidget::OnPhaseChanged(FGameplayTag NewPhase)
 {
     UEMRLocalizationSubsystem* LocalizationSubsystem = GetGameInstance()->GetSubsystem<UEMRLocalizationSubsystem>();
     

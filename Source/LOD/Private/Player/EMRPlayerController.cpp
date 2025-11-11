@@ -8,7 +8,8 @@
 #include "Blueprint/UserWidget.h"
 #include "Net/UnrealNetwork.h"
 #include "Widgets/EMRGameplayWidget.h"
-
+#include "Widgets/Patient/EMRPatientFolderWidget.h"
+#include "Widgets/Patient/EMRPatientUIController.h"
 
 
 void AEMRPlayerController::OnPossess(APawn* InPawn)
@@ -172,9 +173,26 @@ void AEMRPlayerController::OnRep_bHasWonMatch()
 }
 
 
-void AEMRPlayerController::OpenPatientFolder(AEMRPatient* Patient)
+void AEMRPlayerController::OpenPatientFolder(const AEMRPatient* Patient)
 {
+	if (!Patient) return;
 	
+	if (!PatientUIController)
+	{
+		PatientUIController = NewObject<UEMRPatientUIController>(this);
+	}
+	if (!PatientUIController) return;
+	
+	PatientUIController->BindToPatient(Patient);
+	PatientUIController->StartMonitoring();
+
+	if (!PatientFolderWidgetClass) return;
+	UEMRPatientFolderWidget* PatientFolderWidget = CreateWidget<UEMRPatientFolderWidget>(this, PatientFolderWidgetClass);
+	if (PatientFolderWidget)
+	{
+		PatientFolderWidget->AddToViewport();
+		PatientFolderWidget->InitializePatientFolder(PatientUIController);
+	}
 }
 
 

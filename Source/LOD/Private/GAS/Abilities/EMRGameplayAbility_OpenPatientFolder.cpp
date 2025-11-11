@@ -4,6 +4,7 @@
 #include "EMRGameplayAbility_OpenPatientFolder.h"
 
 #include "EMRTags.h"
+#include "AI/EMRPatient.h"
 #include "Data/Patient/EMRPatientData.h"
 #include "Player/EMRPlayerController.h"
 
@@ -30,7 +31,7 @@ void UEMRGameplayAbility_OpenPatientFolder::ActivateAbility(const FGameplayAbili
 
 	if (HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
 	{
-		const AActor* PatientActor = TriggerEventData->Target.Get();
+		const AEMRPatient* PatientActor = Cast<AEMRPatient>(TriggerEventData->Target.Get());
 		if (!PatientActor)
 		{
 			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
@@ -51,34 +52,8 @@ void UEMRGameplayAbility_OpenPatientFolder::ActivateAbility(const FGameplayAbili
 			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 			return;
 		}
-		
-		// Afficher toutes les données
-		UE_LOG(LogTemp, Warning, TEXT("========== PATIENT DATA =========="));
-		UE_LOG(LogTemp, Warning, TEXT("Name: %s"), *PatientData->GetFullName().ToString());
-		UE_LOG(LogTemp, Warning, TEXT("Age: %d"), PatientData->GetAge());
-		UE_LOG(LogTemp, Warning, TEXT("Blood Type: %s"), *PatientData->GetBloodType().ToString());
-		UE_LOG(LogTemp, Warning, TEXT("Type: %s"), *PatientData->GetParticularity().ToString());
 
-		UE_LOG(LogTemp, Warning, TEXT("Pathologies:"));
-		for (const FGameplayTag& Pathology : PatientData->GetPathologies())
-		{
-			UE_LOG(LogTemp, Warning, TEXT("  - %s"), *Pathology.ToString());
-		}
-
-		UE_LOG(LogTemp, Warning, TEXT("Symptoms:"));
-		for (const FGameplayTag& Symptom : PatientData->GetSymptoms())
-		{
-			UE_LOG(LogTemp, Warning, TEXT("  - %s"), *Symptom.ToString());
-		}
-
-		UE_LOG(LogTemp, Warning, TEXT("Vital Stats:"));
-		for (const FER_AttributeValue& Stat : PatientData->GetDefaultVitalStats())
-		{
-			UE_LOG(LogTemp, Warning, TEXT("  - %s: %.2f"), *Stat.Attribute.GetName(), Stat.Value);
-		}
-
-		UE_LOG(LogTemp, Warning, TEXT("=================================="));
-		UE_LOG(LogTemp, Warning, TEXT("[EMR_OpenPatientFolderAbility]: PlayerController: %s"), *PlayerController->GetName())
+		PlayerController->OpenPatientFolder(PatientActor);
 	}
 
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);

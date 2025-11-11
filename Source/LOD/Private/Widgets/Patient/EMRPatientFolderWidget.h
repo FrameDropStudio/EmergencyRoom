@@ -18,7 +18,7 @@ struct FEMRPatientUIData;
  */
 
 UCLASS()
-class LOD_API UWBPPatientFolder : public UUserWidget
+class LOD_API UEMRPatientFolderWidget : public UUserWidget
 {
 	GENERATED_BODY()
 

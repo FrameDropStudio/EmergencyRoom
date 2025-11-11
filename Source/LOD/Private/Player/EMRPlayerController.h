@@ -9,7 +9,7 @@
 #include "EMRPlayerController.generated.h"
 
 
-class UWBPPatientFolder;
+class UEMRPatientFolderWidget;
 class AEMRPatient;
 class UInputAction;
 class UInputMappingContext;
@@ -90,7 +90,7 @@ private:
 
 public:
 	UFUNCTION(BlueprintCallable, Category = "EMR|UI|Patient")
-	void OpenPatientFolder(AEMRPatient* Patient);
+	void OpenPatientFolder(const AEMRPatient* Patient);
 	
 	UFUNCTION(BlueprintCallable, Category = "EMR|UI|Patient")
 	void ClosePatientFolder();
@@ -100,8 +100,8 @@ private:
 	TObjectPtr<UEMRPatientUIController> PatientUIController;
 	
 	UPROPERTY()
-	TObjectPtr<UWBPPatientFolder> CurrentPatientWidget;
+	TObjectPtr<UEMRPatientFolderWidget> CurrentPatientWidget;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
-	TSubclassOf<UWBPPatientFolder> PatientFolderWidgetClass;
+	TSubclassOf<UEMRPatientFolderWidget> PatientFolderWidgetClass;
 };

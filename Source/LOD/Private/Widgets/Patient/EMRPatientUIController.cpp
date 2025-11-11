@@ -9,7 +9,7 @@
 #include "EMRTags.h"
 
 
-void UEMRPatientUIController::BindToPatient(AEMRPatient* InPatient)
+void UEMRPatientUIController::BindToPatient(const AEMRPatient* InPatient)
 {
     if (!InPatient)
     {

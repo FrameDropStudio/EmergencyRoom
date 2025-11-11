@@ -26,7 +26,7 @@ class LOD_API UEMRPatientUIController : public UObject
 public:
     /** Bind to current patient and listen for Tags */
     UFUNCTION(BlueprintCallable, Category = "EMR|UI")
-    void BindToPatient(AEMRPatient* InPatient);
+    void BindToPatient(const AEMRPatient* InPatient);
 
     /** Start monitoring of VitalStats */
     UFUNCTION(BlueprintCallable, Category = "EMR|UI")
@@ -55,7 +55,7 @@ private:
     FGameplayTag GetCurrentPhase() const;
 
     UPROPERTY()
-    TObjectPtr<AEMRPatient> Patient;
+    TObjectPtr<const AEMRPatient> Patient;
 
     UPROPERTY()
     TObjectPtr<UAbilitySystemComponent> PatientASC;
