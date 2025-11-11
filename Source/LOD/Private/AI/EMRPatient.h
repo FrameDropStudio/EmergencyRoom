@@ -10,14 +10,12 @@
 class UEMRPatientData;
 
 UCLASS()
-class AEMRPatient : public AEMRBaseCharacter, public IEMRInteractableInterface
+class AEMRPatient : public AEMRBaseCharacter
 {
 	GENERATED_BODY()
 
 public:
 	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
-	
-	virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
 	
 	void InitializeFromPatientData(const UEMRPatientData* InPatientData);
 

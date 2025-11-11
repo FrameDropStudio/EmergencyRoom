@@ -34,23 +34,33 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 			return;
 		}
 
-		
+		UE_LOG(LogTemp, Warning, TEXT("HasAuthorityOrPredictionKey"))
 		FHitResult HitResult = GetHitResultFromLineTrace(PlayerController);
 		if (HitResult.bBlockingHit == false)
 		{
+			UE_LOG(LogTemp, Warning, TEXT("HitResult.bBlockingHit == false"))
 			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 			return;	
 		}
 		
 		AActor* InteractableActor = HitResult.GetActor();
 		UE_LOG(LogTemp, Warning, TEXT("Hitresult.bLockinHit: %d, InteractableActor: %s"), HitResult.bBlockingHit, *InteractableActor->GetName())
-		if (!InteractableActor) return;
+		if (!InteractableActor)
+		{
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+			return;
+		}
 		
 		IEMRInteractableInterface* Interactable = Cast<IEMRInteractableInterface>(InteractableActor);
-		if (!Interactable) return;
+		if (!Interactable)
+		{
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+			return;
+		}
 
 		FGameplayEventData InteractionData = Interactable->Execute_GetInteractionEventData(InteractableActor, GetAvatarActorFromActorInfo());
 
+		UE_LOG(LogTemp, Warning, TEXT("InteractionData.EventTag: %s"), *InteractionData.EventTag.ToString())
 		SendGameplayEvent(InteractionData.EventTag, InteractionData);
 
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);

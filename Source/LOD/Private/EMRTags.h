@@ -255,8 +255,18 @@ namespace EMRTags
 	// ------------------------------------------------------------------------
 	namespace Machine
 	{
+		namespace Reception
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failed);
+		}
+		
 		namespace CTScan
 		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
@@ -265,6 +275,7 @@ namespace EMRTags
 
 		namespace XRay
 		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
@@ -273,6 +284,7 @@ namespace EMRTags
 
 		namespace Ultrasound
 		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
@@ -281,6 +293,7 @@ namespace EMRTags
 
 		namespace Electrocardiogram
 		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
@@ -289,6 +302,7 @@ namespace EMRTags
 
 		namespace Oximeter
 		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);
@@ -297,6 +311,7 @@ namespace EMRTags
 
 		namespace LabAnalyzer
 		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Done);

@@ -90,10 +90,10 @@ private:
 
 public:
 	UFUNCTION(BlueprintCallable, Category = "EMR|UI|Patient")
-	void OpenPatientFolder(const AEMRPatient* Patient);
+	void OpenReceptionUI(const AEMRPatient* Patient);
 	
 	UFUNCTION(BlueprintCallable, Category = "EMR|UI|Patient")
-	void ClosePatientFolder();
+	void CloseReceptionUI();
 
 private:
 	UPROPERTY()

@@ -173,7 +173,7 @@ void AEMRPlayerController::OnRep_bHasWonMatch()
 }
 
 
-void AEMRPlayerController::OpenPatientFolder(const AEMRPatient* Patient)
+void AEMRPlayerController::OpenReceptionUI(const AEMRPatient* Patient)
 {
 	if (!Patient) return;
 	
@@ -187,16 +187,25 @@ void AEMRPlayerController::OpenPatientFolder(const AEMRPatient* Patient)
 	PatientUIController->StartMonitoring();
 
 	if (!PatientFolderWidgetClass) return;
-	UEMRPatientFolderWidget* PatientFolderWidget = CreateWidget<UEMRPatientFolderWidget>(this, PatientFolderWidgetClass);
-	if (PatientFolderWidget)
+	CurrentPatientWidget = CreateWidget<UEMRPatientFolderWidget>(this, PatientFolderWidgetClass);
+	if (CurrentPatientWidget)
 	{
-		PatientFolderWidget->AddToViewport();
-		PatientFolderWidget->InitializePatientFolder(PatientUIController);
+		CurrentPatientWidget->AddToViewport();
+		CurrentPatientWidget->InitializePatientFolder(PatientUIController);
 	}
 }
 
 
-void AEMRPlayerController::ClosePatientFolder()
+void AEMRPlayerController::CloseReceptionUI()
 {
-	
+	if (PatientUIController)
+	{
+		PatientUIController->StopMonitoring();
+		PatientUIController = nullptr;
+	}
+
+	if (CurrentPatientWidget)
+	{
+		CurrentPatientWidget->RemoveFromParent();
+	}
 }

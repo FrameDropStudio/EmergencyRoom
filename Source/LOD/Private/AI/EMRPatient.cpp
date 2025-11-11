@@ -21,21 +21,6 @@ void AEMRPatient::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& Ou
 }
 
 
-FGameplayEventData AEMRPatient::GetInteractionEventData_Implementation(AActor* InterActor) const
-{
-	FGameplayEventData EventData;
-	
-	EventData.EventTag = EMRTags::Patient::Phase::Interaction;
-    
-	EventData.Target = this;
-	EventData.Instigator = InterActor;
-	
-	EventData.OptionalObject = PatientData;
-
-	return EventData;
-}
-
-
 void AEMRPatient::InitializeFromPatientData(const UEMRPatientData* InPatientData)
 {
 	if (!InPatientData)

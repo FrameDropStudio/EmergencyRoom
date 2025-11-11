@@ -302,8 +302,18 @@ namespace EMRTags
 	// ------------------------------------------------------------------------
 	namespace Machine
 	{
+		namespace Reception
+		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Machine.Reception", "Reception");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Machine.Reception.Start", "Reception started");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Machine.Reception.InProgress", "Reception in progress");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Machine.Reception.Done", "Reception completed");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Machine.Reception.Failed", "Reception failed");
+		}
+		
 		namespace CTScan
 		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Machine.CTScan", "CTScan");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Machine.CTScan.Start", "CT scan started");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Machine.CTScan.InProgress", "CT scan in progress");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Machine.CTScan.Done", "CT scan completed");
@@ -312,6 +322,7 @@ namespace EMRTags
 
 		namespace XRay
 		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Machine.XRay", "XRay");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Machine.XRay.Start", "X-ray started");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Machine.XRay.InProgress", "X-ray in progress");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Machine.XRay.Done", "X-ray completed");
@@ -320,6 +331,7 @@ namespace EMRTags
 
 		namespace Ultrasound
 		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Machine.Ultrasound", "Ultrasound");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Machine.Ultrasound.Start", "Ultrasound started");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Machine.Ultrasound.InProgress", "Ultrasound in progress");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Machine.Ultrasound.Done", "Ultrasound completed");
@@ -328,6 +340,7 @@ namespace EMRTags
 
 		namespace Electrocardiogram
 		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Machine.Electrocardiogram", "Electrocardiogram");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Machine.Electrocardiogram.Start", "Electrocardiogram started");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Machine.Electrocardiogram.InProgress", "Electrocardiogram in progress");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Machine.Electrocardiogram.Done", "Electrocardiogram completed");
@@ -336,6 +349,7 @@ namespace EMRTags
 
 		namespace Oximeter
 		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Machine.Oximeter", "Oximeter");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Machine.Oximeter.Start", "Oximeter started");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Machine.Oximeter.InProgress", "Oximeter in progress");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Machine.Oximeter.Done", "Oximeter completed");
@@ -344,6 +358,7 @@ namespace EMRTags
 
 		namespace LabAnalyser
 		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Machine.LabAnalyser", "LabAnalyser");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Machine.LabAnalyser.Start", "Blood test started");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Machine.LabAnalyser.InProgress", "Blood test in progress");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Machine.LabAnalyser.Done", "Blood test completed");

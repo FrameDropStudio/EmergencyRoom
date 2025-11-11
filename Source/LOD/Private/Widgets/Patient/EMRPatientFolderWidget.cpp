@@ -170,6 +170,7 @@ void UEMRPatientFolderWidget::OnVitalStatsUpdated(const FEMRPatientUIData& UIDat
     BP_OnPostVitalStatsUpdated(UIData);
 }
 
+
 void UEMRPatientFolderWidget::OnPhaseChanged(FGameplayTag NewPhase)
 {
     UEMRLocalizationSubsystem* LocalizationSubsystem = GetGameInstance()->GetSubsystem<UEMRLocalizationSubsystem>();

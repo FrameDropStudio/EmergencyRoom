@@ -23,6 +23,7 @@ void UEMRPatientAttributeSet::GetLifetimeReplicatedProps(TArray<class FLifetimeP
     DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, MaxPatience, COND_None, REPNOTIFY_Always)
 }
 
+
 void UEMRPatientAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
 {
     Super::PreAttributeChange(Attribute, NewValue);
@@ -31,8 +32,8 @@ void UEMRPatientAttributeSet::PreAttributeChange(const FGameplayAttribute& Attri
     {
         NewValue = FMath::Clamp(NewValue, 0.f, GetMaxPatience());
     }
-	
 }
+
 
 void UEMRPatientAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data)
 {
