@@ -144,6 +144,115 @@ namespace EMRTags
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Anaphylaxis, "EMR.Patient.Pathology.Anaphylaxis", "Anaphylaxis");
 		}
 
+		
+		namespace Symptom
+		{
+		    // Ischemic stroke
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(FaceDroop, "EMR.Patient.Symptom.FaceDroop", "Face droop");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LimbWeakness, "EMR.Patient.Symptom.LimbWeakness", "Limb weakness");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(SpeechDifficulty, "EMR.Patient.Symptom.SpeechDifficulty", "Speech difficulty");
+
+		    // Concussion
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Headache, "EMR.Patient.Symptom.Headache", "Headache");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Dizziness, "EMR.Patient.Symptom.Dizziness", "Dizziness");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Nausea, "EMR.Patient.Symptom.Nausea", "Nausea");
+
+		    // Pulmonary embolism
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(ShortnessOfBreath, "EMR.Patient.Symptom.ShortnessOfBreath", "Shortness of breath");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(PleuriticChestPain, "EMR.Patient.Symptom.PleuriticChestPain", "Pleuritic chest pain");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Tachycardia, "EMR.Patient.Symptom.Tachycardia", "Fast heart rate");
+
+		    // Renal colic
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(FlankPain, "EMR.Patient.Symptom.FlankPain", "Flank pain");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(GroinRadiation, "EMR.Patient.Symptom.GroinRadiation", "Pain radiating to the groin");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Hematuria, "EMR.Patient.Symptom.Hematuria", "Blood in urine");
+
+		    // Pneumonia
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Fever, "EMR.Patient.Symptom.Fever", "Fever");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(ProductiveCough, "EMR.Patient.Symptom.ProductiveCough", "Productive cough");
+		    // ++ ShortnessOfBreath
+
+		    // Pneumothorax
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(UnilateralChestPain, "EMR.Patient.Symptom.UnilateralChestPain", "One-sided chest pain");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(DryCough, "EMR.Patient.Symptom.DryCough", "Dry cough");
+		    // ++ ShortnessOfBreath
+
+		    // Simple fracture
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Pain, "EMR.Patient.Symptom.Pain", "Pain");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Swelling, "EMR.Patient.Symptom.Swelling", "Swelling");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Deformity, "EMR.Patient.Symptom.Deformity", "Deformity");
+
+		    // Dislocation
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(JointDeformity, "EMR.Patient.Symptom.JointDeformity", "Joint deformity");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(SeverePain, "EMR.Patient.Symptom.SeverePain", "Severe pain");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LimitedMotion, "EMR.Patient.Symptom.LimitedMotion", "Limited range of motion");
+
+		    // Ankle sprain
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(PainOnWeightBearing, "EMR.Patient.Symptom.PainOnWeightBearing", "Pain on weight-bearing");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Instability, "EMR.Patient.Symptom.Instability", "Instability");
+			// ++ Swelling
+
+		    // Appendicitis
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(RLQPain, "EMR.Patient.Symptom.RLQPain", "Right lower-quadrant pain");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(PainMigration, "EMR.Patient.Symptom.PainMigration", "Pain migration to RLQ");
+		    // ++ Nausea
+
+		    // Cholecystitis
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(RUQPain, "EMR.Patient.Symptom.RUQPain", "Right upper-quadrant pain");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(MurphySign, "EMR.Patient.Symptom.MurphySign", "Murphy sign");
+		    // ++ Fever
+
+		    // Acute coronary syndrome
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(ChestPressure, "EMR.Patient.Symptom.ChestPressure", "Chest pressure");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(RadiationArmJawBack, "EMR.Patient.Symptom.RadiationArmJawBack", "Pain radiating to arm/jaw/back");
+		    // ++ ShortnessOfBreath
+
+		    // Acute asthma
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Wheeze, "EMR.Patient.Symptom.Wheeze", "Wheeze");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(ChestTightness, "EMR.Patient.Symptom.ChestTightness", "Chest tightness");
+			// ++ ShortnessOfBreath
+
+		    // Sepsis
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Tachypnea, "EMR.Patient.Symptom.Tachypnea", "Fast breathing");
+			// ++ Fever
+			// ++ Tachycardia
+
+		    // Pyelonephritis
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Dysuria, "EMR.Patient.Symptom.Dysuria", "Painful urination");
+			// ++ FlankPain
+			// ++ Fever
+
+		    // Cystitis
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Frequency, "EMR.Patient.Symptom.Frequency", "Urinary frequency");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Urgency, "EMR.Patient.Symptom.Urgency", "Urinary urgency");
+			// ++ Dysuria
+
+		    // Diabetic ketoacidosis
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Polyuria, "EMR.Patient.Symptom.Polyuria", "Frequent urination");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Polydipsia, "EMR.Patient.Symptom.Polydipsia", "Excessive thirst");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(KussmaulBreathing, "EMR.Patient.Symptom.KussmaulBreathing", "Kussmaul breathing");
+
+		    // Skin laceration
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Bleeding, "EMR.Patient.Symptom.Bleeding", "Bleeding");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(OpenWound, "EMR.Patient.Symptom.OpenWound", "Open wound");
+			// ++ Pain
+
+		    // Hernia
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(GroinBulge, "EMR.Patient.Symptom.GroinBulge", "Groin bulge");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(DiscomfortWithLifting, "EMR.Patient.Symptom.DiscomfortWithLifting", "Discomfort with lifting/coughing");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(ReducibleMass, "EMR.Patient.Symptom.ReducibleMass", "Reducible lump");
+
+		    // Migraine
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(UnilateralThrobbingHeadache, "EMR.Patient.Symptom.UnilateralThrobbingHeadache", "Unilateral throbbing headache");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Photophobia, "EMR.Patient.Symptom.Photophobia", "Photophobia");
+			// ++ Nausea
+
+		    // Anaphylaxis
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LipTongueThroatSwelling, "EMR.Patient.Symptom.LipTongueThroatSwelling", "Swelling of lips/tongue/throat");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Hives, "EMR.Patient.Symptom.Hives", "Hives");
+			// ++ ShortnessOfBreath
+		}
+
 		namespace BloodType
 		{
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(APositive, "EMR.Patient.BloodType.APositive", "APositive");
