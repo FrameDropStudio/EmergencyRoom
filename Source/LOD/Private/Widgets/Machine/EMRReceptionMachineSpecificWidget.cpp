@@ -5,6 +5,7 @@
 #include "AI/EMRPatient.h"
 #include "Components/Button.h"
 #include "Data/Patient/EMRPatientData.h"
+#include "Player/EMRPlayerController.h"
 
 
 void UEMRReceptionMachineSpecificWidget::NativeConstruct()
@@ -17,7 +18,7 @@ void UEMRReceptionMachineSpecificWidget::NativeConstruct()
 	ExamButtonMap.Add(EMRTags::Abilities::Exam::Ultrasound, Button_Ultrasound);
 	ExamButtonMap.Add(EMRTags::Abilities::Exam::Electrocardiogram, Button_Electrocardiogram);
 	ExamButtonMap.Add(EMRTags::Abilities::Exam::Oximeter, Button_Oximeter);
-	ExamButtonMap.Add(EMRTags::Abilities::Exam::BloodTest, Button_BloodTest);
+	//ExamButtonMap.Add(EMRTags::Abilities::Exam::BloodTest, Button_BloodTest);
 	ExamButtonMap.Add(EMRTags::Abilities::Exam::UrineDipstick, Button_UrineDipstick);
 	ExamButtonMap.Add(EMRTags::Abilities::Exam::Troponin, Button_Troponin);
 	ExamButtonMap.Add(EMRTags::Abilities::Exam::Glucose, Button_Glucose);
@@ -49,11 +50,11 @@ void UEMRReceptionMachineSpecificWidget::NativeConstruct()
 		Button_Oximeter->OnClicked.AddDynamic(this, &UEMRReceptionMachineSpecificWidget::OnOximeterButtonClicked);
 	}
 
-	// Bind lab exam buttons
-	if (Button_BloodTest)
+
+	/*if (Button_BloodTest)
 	{
 		Button_BloodTest->OnClicked.AddDynamic(this, &UEMRReceptionMachineSpecificWidget::OnBloodTestButtonClicked);
-	}
+	}*/
 
 	if (Button_UrineDipstick)
 	{
@@ -69,11 +70,15 @@ void UEMRReceptionMachineSpecificWidget::NativeConstruct()
 	{
 		Button_Glucose->OnClicked.AddDynamic(this, &UEMRReceptionMachineSpecificWidget::OnGlucoseButtonClicked);
 	}
-
-	// Bind validate button
+	
 	if (Button_Validate)
 	{
 		Button_Validate->OnClicked.AddDynamic(this, &UEMRReceptionMachineSpecificWidget::OnValidateButtonClicked);
+	}
+
+	if (Button_Close)
+	{
+		Button_Close->OnClicked.AddDynamic(this, &UEMRReceptionMachineSpecificWidget::OnCloseButtonClicked);
 	}
 }
 
@@ -251,10 +256,10 @@ void UEMRReceptionMachineSpecificWidget::OnOximeterButtonClicked()
 	ToggleExamSelection(EMRTags::Abilities::Exam::Oximeter);
 }
 
-void UEMRReceptionMachineSpecificWidget::OnBloodTestButtonClicked()
+/*void UEMRReceptionMachineSpecificWidget::OnBloodTestButtonClicked()
 {
 	ToggleExamSelection(EMRTags::Abilities::Exam::BloodTest);
-}
+}*/
 
 void UEMRReceptionMachineSpecificWidget::OnUrineDipstickButtonClicked()
 {
@@ -269,4 +274,19 @@ void UEMRReceptionMachineSpecificWidget::OnTroponinButtonClicked()
 void UEMRReceptionMachineSpecificWidget::OnGlucoseButtonClicked()
 {
 	ToggleExamSelection(EMRTags::Abilities::Exam::Glucose);
+}
+
+
+void UEMRReceptionMachineSpecificWidget::OnCloseButtonClicked()
+{
+	UE_LOG(LogTemp, Log, TEXT("[ReceptionWidget] Close button clicked"));
+
+	// Get PlayerController
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		if (AEMRPlayerController* EMRPC = Cast<AEMRPlayerController>(PC))
+		{
+			EMRPC->CloseMachineInteractionUI();
+		}
+	}
 }

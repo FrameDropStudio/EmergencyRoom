@@ -484,4 +484,11 @@ namespace EMRTags
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oxygen);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Medication);
 	}
+
+
+	namespace UI
+	{
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Validate);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Close);
+	}
 }

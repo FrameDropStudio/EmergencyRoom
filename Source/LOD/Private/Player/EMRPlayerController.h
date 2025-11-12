@@ -40,6 +40,9 @@ public:
 
 	void MatchFinished(AActor* ViewTarget, EEMRTeam WinningTeam);
 
+	UFUNCTION(BlueprintPure, Category = "EMR|UI")
+	bool IsMachineUIOpen() const;
+
 
 private:
 	void SpawnGameplayWidget();
@@ -99,7 +102,7 @@ public:
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI")
 	TSubclassOf<UEMRMachineInteractionWidget> MachineInteractionWidgetClass;
-	
+
 private:
 	UPROPERTY()
 	TObjectPtr<UEMRPatientUIController> PatientUIController;
@@ -109,4 +112,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UEMRMachineInteractionWidget> CurrentMachineWidget;
+
+	void OnCloseMachineUI();
+	
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+	TObjectPtr<UInputAction> CloseMachineUIInputAction;
 };

@@ -79,8 +79,8 @@ private:
 
 	
 	// LabAnalyzer
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UButton> Button_BloodTest;
+	/*UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> Button_BloodTest;*/
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> Button_UrineDipstick;
@@ -91,9 +91,12 @@ private:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> Button_Glucose;
 	
-
+ 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> Button_Validate;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> Button_Close;
 
 
 
@@ -112,8 +115,8 @@ private:
 	UFUNCTION()
 	void OnOximeterButtonClicked();
 	
-	UFUNCTION()
-	void OnBloodTestButtonClicked();
+	/*UFUNCTION()
+	void OnBloodTestButtonClicked();*/
 
 	UFUNCTION()
 	void OnUrineDipstickButtonClicked();
@@ -124,6 +127,8 @@ private:
 	UFUNCTION()
 	void OnGlucoseButtonClicked();
 
+	UFUNCTION()
+	void OnCloseButtonClicked();
 
 	
     /** Map of exam tags to expected count (for validation)

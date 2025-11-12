@@ -531,4 +531,10 @@ namespace EMRTags
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oxygen, "EMR.Resource.Oxygen", "Medical oxygen");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Medication, "EMR.Resource.Medication", "Medication");
 	}
+
+	namespace UI
+	{
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Validate, "EMR.UI.Validate", "Validate");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Close, "EMR.UI.Close", "Close");
+	}
 }

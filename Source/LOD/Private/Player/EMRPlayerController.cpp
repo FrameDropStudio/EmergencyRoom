@@ -87,6 +87,7 @@ void AEMRPlayerController::SetupInputComponent()
 
 	EnhancedInputComponent->BindAction(ToggleShopInputAction, ETriggerEvent::Started, this, &AEMRPlayerController::ToggleShopVisibility);
 	EnhancedInputComponent->BindAction(ToggleGameplayMenuInputAction, ETriggerEvent::Started, this, &AEMRPlayerController::ToggleGameplayMenu);
+	EnhancedInputComponent->BindAction(CloseMachineUIInputAction, ETriggerEvent::Started, this, &AEMRPlayerController::OnCloseMachineUI);
 }
 
 
@@ -114,6 +115,12 @@ void AEMRPlayerController::MatchFinished(AActor* ViewTarget, EEMRTeam WinningTea
 	// To make it work on the ListenServer;
 	FTimerHandle DelayHandle;
 	GetWorldTimerManager().SetTimer(DelayHandle, this, &ThisClass::OnRep_bHasWonMatch, 0.1f, false);
+}
+
+
+bool AEMRPlayerController::IsMachineUIOpen() const
+{
+	return CurrentMachineWidget != nullptr && CurrentMachineWidget->IsInViewport();
 }
 
 
@@ -182,10 +189,11 @@ void AEMRPlayerController::OpenMachineInteractionUI(const AEMRPatient* Patient, 
 		UE_LOG(LogTemp, Warning, TEXT("[PlayerController] Invalid patient or machine type"));
 		return;
 	}
-
+	
 	// Prevent multiple opens
 	if (CurrentMachineWidget && CurrentMachineWidget->IsInViewport())
 	{
+		CloseMachineInteractionUI();
 		return;
 	}
 
@@ -210,6 +218,21 @@ void AEMRPlayerController::OpenMachineInteractionUI(const AEMRPatient* Patient, 
 	{
 		CurrentMachineWidget->AddToViewport();
 		CurrentMachineWidget->InitializeMachineInteraction(PatientUIController, Patient, MachineType);
+
+		SetShowMouseCursor(true);
+		
+		// Use GameAndUI mode to allow input actions
+		FInputModeGameAndUI InputMode;
+		InputMode.SetWidgetToFocus(CurrentMachineWidget->TakeWidget());
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		InputMode.SetHideCursorDuringCapture(false); // Keep cursor visible
+		SetInputMode(InputMode);
+
+		// Disable player movement
+		if (PlayerCharacter)
+		{
+			PlayerCharacter->DisableInput(this);
+		}
 	}
 }
 
@@ -226,5 +249,23 @@ void AEMRPlayerController::CloseMachineInteractionUI()
 	{
 		CurrentMachineWidget->RemoveFromParent();
 		CurrentMachineWidget = nullptr;
+	}
+
+	if (PlayerCharacter)
+	{
+		PlayerCharacter->EnableInput(this);
+	}
+	
+	SetShowMouseCursor(false);
+	SetInputMode(FInputModeGameOnly());
+}
+
+
+void AEMRPlayerController::OnCloseMachineUI()
+{
+	if (IsMachineUIOpen())
+	{
+		UE_LOG(LogTemp, Log, TEXT("[PlayerController] Closing machine UI with Close action"));
+		CloseMachineInteractionUI();
 	}
 }

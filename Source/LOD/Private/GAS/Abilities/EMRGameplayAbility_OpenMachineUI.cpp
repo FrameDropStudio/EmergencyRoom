@@ -59,6 +59,7 @@ void UEMRGameplayAbility_OpenMachineUI::ActivateAbility(const FGameplayAbilitySp
 		return;
 	}
 
+	UE_LOG(LogTemp, Warning, TEXT("[OpenMachineUI] "));
 	PlayerController->OpenMachineInteractionUI(PatientActor, MachineType);
 
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
