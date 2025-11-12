@@ -7,6 +7,7 @@
 #include "EMRBaseMachineSpecificWidget.generated.h"
 
 
+class UButton;
 class AEMRPatient;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnMachineTaskCompleted, const TArray<FGameplayTag>&, Results);
@@ -28,16 +29,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "EMR|UI|Machine")
 	void SubmitResults(const TArray<FGameplayTag>& Results);
 
-	
+	/** Get current patient */
+	UFUNCTION(BlueprintPure, Category = "EMR|UI|Machine")
+	const AEMRPatient* GetCurrentPatient() const { return CurrentPatient; }
+
 	UPROPERTY(BlueprintAssignable, Category = "EMR|UI|Machine")
 	FOnMachineTaskCompleted OnTaskCompleted;
 
+	
 protected:
-	/** Blueprint hook for initialization */
-	UFUNCTION(BlueprintImplementableEvent, Category = "EMR|UI|Machine", meta = (DisplayName = "On Machine Widget Initialized"))
-	void BP_OnMachineWidgetInitialized(const AEMRPatient* Patient);
-
-	/** Blueprint hook before submitting results (for validation) */
+	/** Override to validate results before submission */
 	UFUNCTION(BlueprintNativeEvent, Category = "EMR|UI|Machine")
 	bool CanSubmitResults(const TArray<FGameplayTag>& Results) const;
 

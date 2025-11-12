@@ -415,12 +415,12 @@ namespace EMRTags
 
 		namespace BloodTest
 		{
-			namespace Tropopin
+			namespace Troponin
 			{
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Exam.BloodTest.Tropopin.Start", "Blood test started");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Exam.BloodTest.Tropopin.InProgress", "Blood test in progress");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Exam.BloodTest.Tropopin.Done", "Blood test completed");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Exam.BloodTest.Tropopin.Failed", "Blood test failed");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Exam.BloodTest.Troponin.Start", "Blood test started");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Exam.BloodTest.Troponin.InProgress", "Blood test in progress");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Exam.BloodTest.Troponin.Done", "Blood test completed");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Exam.BloodTest.Troponin.Failed", "Blood test failed");
 			}
 
 			namespace Glucose

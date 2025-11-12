@@ -83,7 +83,7 @@ FText UEMRLocalizationSubsystem::GetLocalizedTag(const FGameplayTag& Tag) const
     {
         FText LocalizedText = FText::FromStringTable(GameplayTagsStringTableId, *LocalizationKey);
 
-    	UE_LOG(LogTemp, Warning, TEXT("[LocalizationSubsystem] LocalizedText: %s"), *LocalizedText.ToString());
+    	// UE_LOG(LogTemp, Warning, TEXT("[LocalizationSubsystem] LocalizedText: %s"), *LocalizedText.ToString());
 
         if (LocalizedText.IsEmpty() || LocalizedText.ToString().Equals(*LocalizationKey))
         {

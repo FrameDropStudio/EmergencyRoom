@@ -6,7 +6,6 @@
 #include "Components/TextBlock.h"
 #include "Components/ProgressBar.h"
 #include "Components/Image.h"
-#include "EMRTags.h"
 
 
 void UEMRPatientFolderWidget::NativeConstruct()

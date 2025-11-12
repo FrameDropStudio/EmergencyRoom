@@ -368,7 +368,7 @@ namespace EMRTags
 
 		namespace BloodTest
 		{
-			namespace Tropopin
+			namespace Troponin
 			{
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Start);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(InProgress);
