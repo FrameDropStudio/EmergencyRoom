@@ -302,6 +302,8 @@ namespace EMRTags
 	// ------------------------------------------------------------------------
 	namespace Machine
 	{
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Any, "EMR.Machine", "Any machine event");
+		
 		namespace Reception
 		{
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Machine.Reception", "Reception");

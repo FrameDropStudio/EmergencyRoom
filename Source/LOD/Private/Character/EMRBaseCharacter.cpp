@@ -2,7 +2,6 @@
 #include "Character/EMRBaseCharacter.h"
 
 #include "Components/CapsuleComponent.h"
-#include "Widgets/EMROverheadResourceBarWidget.h"
 #include "Components/WidgetComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GAS/EMRAbilitySystemComponent.h"
@@ -200,25 +199,7 @@ void AEMRBaseCharacter::StunTagUpdated(const FGameplayTag Tag, const int32 StunT
 
 void AEMRBaseCharacter::ConfigureOverheadWidget()
 {
-	if (!OverheadWidgetComponent)
-	 { 
-	 	return;
-	 }
-	
-	if (IsLocallyControlledByPlayer())
-	{
-		// For client, we don't show and configure the overheadwidget
-		OverheadWidgetComponent->SetHiddenInGame(true);
-		return;
-	}
-	
-	UEMROverheadResourceBarWidget* OverHeadWidget = Cast<UEMROverheadResourceBarWidget>(OverheadWidgetComponent->GetUserWidgetObject());
-	if (OverHeadWidget && AbilitySystemComponent)
-	{
-		OverHeadWidget->BindToAbilitySystemComponent(AbilitySystemComponent);
-		GetWorldTimerManager().ClearTimer(OverheadVisibilityTimerHandle);
-		GetWorldTimerManager().SetTimer(OverheadVisibilityTimerHandle, this, &AEMRBaseCharacter::UpdateOverheadResourceBarVisibility, OverheadVisibilityUpdateFrequency, true, 0.f);
-	}
+
 }
 
 

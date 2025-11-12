@@ -9,6 +9,7 @@
 #include "EMRPlayerController.generated.h"
 
 
+class UEMRMachineInteractionWidget;
 class UEMRPatientFolderWidget;
 class AEMRPatient;
 class UInputAction;
@@ -89,19 +90,23 @@ private:
 	/**************************/
 
 public:
-	UFUNCTION(BlueprintCallable, Category = "EMR|UI|Patient")
-	void OpenReceptionUI(const AEMRPatient* Patient);
+	UFUNCTION(BlueprintCallable, Category = "EMR|UI")
+	void OpenMachineInteractionUI(const AEMRPatient* Patient, FGameplayTag MachineType);
 	
-	UFUNCTION(BlueprintCallable, Category = "EMR|UI|Patient")
-	void CloseReceptionUI();
+	UFUNCTION(BlueprintCallable, Category = "EMR|UI")
+	void CloseMachineInteractionUI();
 
+protected:
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI")
+	TSubclassOf<UEMRMachineInteractionWidget> MachineInteractionWidgetClass;
+	
 private:
 	UPROPERTY()
 	TObjectPtr<UEMRPatientUIController> PatientUIController;
 	
 	UPROPERTY()
 	TObjectPtr<UEMRPatientFolderWidget> CurrentPatientWidget;
-	
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
-	TSubclassOf<UEMRPatientFolderWidget> PatientFolderWidgetClass;
+
+	UPROPERTY()
+	TObjectPtr<UEMRMachineInteractionWidget> CurrentMachineWidget;
 };

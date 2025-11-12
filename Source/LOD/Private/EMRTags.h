@@ -255,6 +255,8 @@ namespace EMRTags
 	// ------------------------------------------------------------------------
 	namespace Machine
 	{
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Any);
+		
 		namespace Reception
 		{
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);

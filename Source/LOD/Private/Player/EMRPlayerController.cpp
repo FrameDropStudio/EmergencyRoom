@@ -8,7 +8,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Net/UnrealNetwork.h"
 #include "Widgets/EMRGameplayWidget.h"
-#include "Widgets/Patient/EMRPatientFolderWidget.h"
+#include "Widgets/Machine/EMRMachineInteractionWidget.h"
 #include "Widgets/Patient/EMRPatientUIController.h"
 
 
@@ -175,36 +175,46 @@ void AEMRPlayerController::OnRep_bHasWonMatch()
 }
 
 
-void AEMRPlayerController::OpenReceptionUI(const AEMRPatient* Patient)
+void AEMRPlayerController::OpenMachineInteractionUI(const AEMRPatient* Patient, FGameplayTag MachineType)
 {
-	if (!Patient) return;
+	if (!Patient || !MachineType.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[PlayerController] Invalid patient or machine type"));
+		return;
+	}
 
-	if (CurrentPatientWidget && CurrentPatientWidget->IsInViewport())
+	// Prevent multiple opens
+	if (CurrentMachineWidget && CurrentMachineWidget->IsInViewport())
 	{
 		return;
 	}
-	
+
+	// Create UIController if needed
 	if (!PatientUIController)
 	{
 		PatientUIController = NewObject<UEMRPatientUIController>(this);
 	}
-	if (!PatientUIController) return;
-	
+
 	PatientUIController->BindToPatient(Patient);
 	PatientUIController->StartMonitoring();
 
-	if (!PatientFolderWidgetClass) return;
-	
-	CurrentPatientWidget = CreateWidget<UEMRPatientFolderWidget>(this, PatientFolderWidgetClass);
-	if (CurrentPatientWidget)
+
+	if (!MachineInteractionWidgetClass)
 	{
-		CurrentPatientWidget->AddToViewport();
-		CurrentPatientWidget->InitializePatientFolder(PatientUIController);
+		UE_LOG(LogTemp, Error, TEXT("[PlayerController] MachineInteractionWidgetClass not set"));
+		return;
+	}
+
+	CurrentMachineWidget = CreateWidget<UEMRMachineInteractionWidget>(this, MachineInteractionWidgetClass);
+	if (CurrentMachineWidget)
+	{
+		CurrentMachineWidget->AddToViewport();
+		CurrentMachineWidget->InitializeMachineInteraction(PatientUIController, Patient, MachineType);
 	}
 }
 
 
-void AEMRPlayerController::CloseReceptionUI()
+void AEMRPlayerController::CloseMachineInteractionUI()
 {
 	if (PatientUIController)
 	{
@@ -212,9 +222,9 @@ void AEMRPlayerController::CloseReceptionUI()
 		PatientUIController = nullptr;
 	}
 
-	if (CurrentPatientWidget)
+	if (CurrentMachineWidget)
 	{
-		CurrentPatientWidget->RemoveFromParent();
-		CurrentPatientWidget = nullptr;
+		CurrentMachineWidget->RemoveFromParent();
+		CurrentMachineWidget = nullptr;
 	}
 }

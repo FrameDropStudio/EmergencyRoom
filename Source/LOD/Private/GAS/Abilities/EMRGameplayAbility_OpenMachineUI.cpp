@@ -4,12 +4,17 @@
 #include "EMRGameplayAbility_OpenMachineUI.h"
 
 
+#include "EMRTags.h"
 #include "AI/EMRPatient.h"
 #include "Player/EMRPlayerController.h"
 
 
 UEMRGameplayAbility_OpenMachineUI::UEMRGameplayAbility_OpenMachineUI()
 {
+	FAbilityTriggerData TriggerData;
+	TriggerData.TriggerTag = EMRTags::Machine::Any;
+	TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
+	AbilityTriggers.Add(TriggerData);
 }
 
 
@@ -20,33 +25,42 @@ void UEMRGameplayAbility_OpenMachineUI::ActivateAbility(const FGameplayAbilitySp
 	if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-		return;	
+		return;
 	}
 
-	if (HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
+	if (!HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
 	{
-		const AEMRPatient* PatientActor = Cast<AEMRPatient>(TriggerEventData->Target.Get());
-		if (!PatientActor)
-		{
-			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-			return;
-		}
-
-		AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get());
-		if (!PlayerController)
-		{
-			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-			return;
-		}
-
-		OpenMachineUI(PlayerController, PatientActor);
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
 	}
+
+	const AEMRPatient* PatientActor = Cast<AEMRPatient>(TriggerEventData->Target.Get());
+	if (!PatientActor)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[OpenMachineUI] No patient in event data"));
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+
+	AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get());
+	if (!PlayerController)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[OpenMachineUI] No player controller"));
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+
+	const FGameplayTag MachineType = TriggerEventData->EventTag;
+    
+	if (!MachineType.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[OpenMachineUI] Invalid machine type tag"));
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+
+	PlayerController->OpenMachineInteractionUI(PatientActor, MachineType);
 
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
 
-
-void UEMRGameplayAbility_OpenMachineUI::OpenMachineUI(AEMRPlayerController* InPlayerController, const AEMRPatient* InPatient)
-{
-	
-}

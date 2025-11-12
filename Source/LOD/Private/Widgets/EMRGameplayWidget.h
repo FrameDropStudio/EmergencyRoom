@@ -46,11 +46,6 @@ private:
 	void SetFocusToGameAndUI();
 	void SetFocusToGameOnly();
 	
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRHUDResourceBarWidget> Widget_HealthBar;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRHUDResourceBarWidget> Widget_ManaBar;
 	
 
 	UPROPERTY(meta = (BindWidget))
