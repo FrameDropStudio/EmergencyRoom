@@ -5,6 +5,7 @@
 #include "AI/EMRPatient.h"
 #include "Components/Button.h"
 #include "Data/Patient/EMRPatientData.h"
+#include "Framework/EMRExamQueueSubsystem.h"
 #include "Player/EMRPlayerController.h"
 
 
@@ -12,6 +13,11 @@ void UEMRReceptionMachineSpecificWidget::NativeConstruct()
 {
     Super::NativeConstruct();
 
+	if (UGameInstance* GameInstance = GetGameInstance())
+	{
+		ExamQueueSubsystem = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>();
+	}
+	
 	// Build button map
 	ExamButtonMap.Add(EMRTags::Abilities::Exam::XRay, Button_XRay);
 	ExamButtonMap.Add(EMRTags::Abilities::Exam::CTScan, Button_CTScan);
@@ -90,7 +96,7 @@ void UEMRReceptionMachineSpecificWidget::NativeDestruct()
 }
 
 
-void UEMRReceptionMachineSpecificWidget::InitializeMachineWidget(const AEMRPatient* Patient)
+void UEMRReceptionMachineSpecificWidget::InitializeMachineWidget(AEMRPatient* Patient)
 {
     Super::InitializeMachineWidget(Patient);
 
@@ -168,7 +174,6 @@ void UEMRReceptionMachineSpecificWidget::OnValidateButtonClicked()
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[ReceptionWidget] Cannot validate: no exam selected"));
         
-		// Print on screen
 		if (GEngine)
 		{
 			GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Red, TEXT("❌ No exam selected!"));
@@ -176,22 +181,32 @@ void UEMRReceptionMachineSpecificWidget::OnValidateButtonClicked()
 		return;
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("[ReceptionWidget] Validating %d exam(s)"), Results.Num());
+	if (!CurrentPatient)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[ReceptionWidget] No patient assigned"));
+		return;
+	}
 
-	// Print each exam on screen
+	if (!ExamQueueSubsystem)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[ReceptionWidget] ExamQueueSubsystem not found"));
+		return;
+	}
+
+	// Send Patient to Exams Queues
+	ExamQueueSubsystem->EnqueuePatientForExams(CurrentPatient, Results);
+
+	UE_LOG(LogTemp, Log, TEXT("[ReceptionWidget] Patient %s enqueued for %d exam(s)"), *CurrentPatient->GetName(), Results.Num());
+
+	// Debug screen
 	if (GEngine)
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Green, 
-			FString::Printf(TEXT("✅ Validated %d exam(s):"), Results.Num()));
-        
-		for (const FGameplayTag& Tag : Results)
-		{
-			GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Yellow, 
-				FString::Printf(TEXT("  → %s"), *Tag.GetTagName().ToString()));
-		}
+			FString::Printf(TEXT("✅ Patient enqueued for %d exam(s)"), Results.Num()));
 	}
 
-	SubmitResults(Results);
+	// Close UI
+	OnCloseButtonClicked();
 }
 
 

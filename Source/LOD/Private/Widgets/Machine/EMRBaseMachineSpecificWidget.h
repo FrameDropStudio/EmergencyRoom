@@ -23,7 +23,7 @@ class LOD_API UEMRBaseMachineSpecificWidget : public UUserWidget
 public:
 	/** Initialize widget with patient data */
 	UFUNCTION(BlueprintCallable, Category = "EMR|UI|Machine")
-	virtual void InitializeMachineWidget(const AEMRPatient* Patient);
+	virtual void InitializeMachineWidget(AEMRPatient* Patient);
 
 	/** Submit machine results */
 	UFUNCTION(BlueprintCallable, Category = "EMR|UI|Machine")
@@ -31,7 +31,7 @@ public:
 
 	/** Get current patient */
 	UFUNCTION(BlueprintPure, Category = "EMR|UI|Machine")
-	const AEMRPatient* GetCurrentPatient() const { return CurrentPatient; }
+	AEMRPatient* GetCurrentPatient() const { return CurrentPatient; }
 
 	UPROPERTY(BlueprintAssignable, Category = "EMR|UI|Machine")
 	FOnMachineTaskCompleted OnTaskCompleted;
@@ -43,5 +43,5 @@ protected:
 	bool CanSubmitResults(const TArray<FGameplayTag>& Results) const;
 
 	UPROPERTY(BlueprintReadOnly, Category = "EMR|UI|Machine")
-	TObjectPtr<const AEMRPatient> CurrentPatient;
+	TObjectPtr<AEMRPatient> CurrentPatient;
 };

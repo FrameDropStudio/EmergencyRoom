@@ -34,7 +34,8 @@ void UEMRGameplayAbility_OpenMachineUI::ActivateAbility(const FGameplayAbilitySp
 		return;
 	}
 
-	const AEMRPatient* PatientActor = Cast<AEMRPatient>(TriggerEventData->Target.Get());
+	const AActor* TargetActor = TriggerEventData->Target.Get();
+	AEMRPatient* PatientActor = const_cast<AEMRPatient*>(Cast<AEMRPatient>(TargetActor));
 	if (!PatientActor)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[OpenMachineUI] No patient in event data"));

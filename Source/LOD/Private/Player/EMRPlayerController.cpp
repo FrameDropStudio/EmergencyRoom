@@ -182,7 +182,7 @@ void AEMRPlayerController::OnRep_bHasWonMatch()
 }
 
 
-void AEMRPlayerController::OpenMachineInteractionUI(const AEMRPatient* Patient, FGameplayTag MachineType)
+void AEMRPlayerController::OpenMachineInteractionUI(AEMRPatient* Patient, FGameplayTag MachineType)
 {
 	if (!Patient || !MachineType.IsValid())
 	{

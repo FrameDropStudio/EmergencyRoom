@@ -94,7 +94,7 @@ private:
 
 public:
 	UFUNCTION(BlueprintCallable, Category = "EMR|UI")
-	void OpenMachineInteractionUI(const AEMRPatient* Patient, FGameplayTag MachineType);
+	void OpenMachineInteractionUI(AEMRPatient* Patient, FGameplayTag MachineType);
 	
 	UFUNCTION(BlueprintCallable, Category = "EMR|UI")
 	void CloseMachineInteractionUI();

@@ -20,7 +20,7 @@ void UEMRMachineInteractionWidget::NativeDestruct()
 }
 
 
-void UEMRMachineInteractionWidget::InitializeMachineInteraction(UEMRPatientUIController* InUIController, const AEMRPatient* Patient, FGameplayTag MachineType)
+void UEMRMachineInteractionWidget::InitializeMachineInteraction(UEMRPatientUIController* InUIController, AEMRPatient* Patient, FGameplayTag MachineType)
 {
     if (!InUIController || !Patient || !MachineType.IsValid())
     {

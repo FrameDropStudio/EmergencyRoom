@@ -22,7 +22,7 @@ class LOD_API UEMRMachineInteractionWidget : public UUserWidget
 public:
 	/** Initialize with patient and machine type */
 	UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
-	void InitializeMachineInteraction(UEMRPatientUIController* InUIController, const AEMRPatient* Patient, FGameplayTag MachineType);
+	void InitializeMachineInteraction(UEMRPatientUIController* InUIController,AEMRPatient* Patient, FGameplayTag MachineType);
 
 	/** Called when machine task is completed */
 	UFUNCTION(BlueprintCallable, Category = "EMR|Machine")

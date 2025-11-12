@@ -5,6 +5,7 @@
 #include "GameplayTagContainer.h"
 #include "EMRReceptionMachineSpecificWidget.generated.h"
 
+class UEMRExamQueueSubsystem;
 class UButton;
 class UImage;
 
@@ -18,7 +19,7 @@ class LOD_API UEMRReceptionMachineSpecificWidget : public UEMRBaseMachineSpecifi
     GENERATED_BODY()
 
 public:
-    virtual void InitializeMachineWidget(const AEMRPatient* Patient) override;
+    virtual void InitializeMachineWidget(AEMRPatient* Patient) override;
 
 protected:
     virtual void NativeConstruct() override;
@@ -61,6 +62,8 @@ private:
     UPROPERTY()
     TSet<FGameplayTag> SelectedExams;
 
+	UPROPERTY()
+	TObjectPtr<UEMRExamQueueSubsystem> ExamQueueSubsystem;
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> Button_XRay;

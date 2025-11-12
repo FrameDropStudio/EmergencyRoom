@@ -4,7 +4,7 @@
 #include "AI/EMRPatient.h"
 
 
-void UEMRBaseMachineSpecificWidget::InitializeMachineWidget(const AEMRPatient* Patient)
+void UEMRBaseMachineSpecificWidget::InitializeMachineWidget(AEMRPatient* Patient)
 {
 	if (!Patient)
 	{

@@ -76,7 +76,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	TSubclassOf<UGameplayEffect> GetInitializationEffectClass() const { return InitializationEffectClass; }
 	
+	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+	TSubclassOf<UGameplayEffect> GetPhaseEffect(FGameplayTag PhaseTag) const;
 
+	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+	TSubclassOf<UGameplayEffect> GetQueueEffect(FGameplayTag QueueTag) const;
 	
 private:
 	// Identity
@@ -118,6 +122,12 @@ private:
 
 	UPROPERTY(EditAnywhere, Category = "EMR|GAS")
 	TArray<TSubclassOf<UGameplayEffect>> StartupEffects;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS", meta = (Categories = "EMR.Patient.Phase"))
+	TMap<FGameplayTag, TSubclassOf<UGameplayEffect>> PhaseEffectsMap;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS", meta = (Categories = "EMR.Patient.Queue"))
+	TMap<FGameplayTag, TSubclassOf<UGameplayEffect>> QueueEffectsMap;
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS", meta = (DisplayName = "Initialization Effect Class"))
 	TSubclassOf<UGameplayEffect> InitializationEffectClass;
