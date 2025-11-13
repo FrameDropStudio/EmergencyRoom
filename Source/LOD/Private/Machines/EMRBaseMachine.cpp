@@ -6,6 +6,7 @@
 #include "AI/EMRAIController.h"
 #include "AI/EMRPatient.h"
 #include "BehaviorTree/BlackboardComponent.h"
+#include "Components/ArrowComponent.h"
 #include "Components/SphereComponent.h"
 #include "Framework/EMRExamQueueSubsystem.h"
 #include "LOD/EMRCollisionChannels.h"
@@ -17,18 +18,21 @@ AEMRBaseMachine::AEMRBaseMachine()
 
 	MachineMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MachineMesh"));
 	SetRootComponent(MachineMesh);
-    
 	MachineMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	MachineMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
 	MachineMesh->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
 	
 	DetectionRadius = CreateDefaultSubobject<USphereComponent>(TEXT("DetectionRadius"));
 	DetectionRadius->SetupAttachment(GetRootComponent());
-	
 	DetectionRadius->SetSphereRadius(1000.0f);
 	DetectionRadius->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	DetectionRadius->SetCollisionResponseToAllChannels(ECR_Ignore);
 	DetectionRadius->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+
+	PatientWaitPoint = CreateDefaultSubobject<UArrowComponent>(TEXT("PatientWaitPoint"));
+	PatientWaitPoint->SetupAttachment(GetRootComponent());
+	PatientWaitPoint->SetArrowColor(FLinearColor::Green);
+	PatientWaitPoint->bIsScreenSizeScaled = true;
 }
 
 
@@ -60,6 +64,18 @@ FGameplayEventData AEMRBaseMachine::GetInteractionEventData_Implementation(AActo
 	EventData.OptionalObject = this;
 	
 	return EventData;
+}
+
+
+FVector AEMRBaseMachine::GetPatientWaitPointLocation() const
+{
+	return PatientWaitPoint->GetComponentLocation();
+}
+
+
+FRotator AEMRBaseMachine::GetPatientWaitPointRotation() const
+{
+	return PatientWaitPoint->GetComponentRotation();
 }
 
 
@@ -115,6 +131,8 @@ void AEMRBaseMachine::AssignPatient(AEMRPatient* NextPatientInQueue)
 		if (BB)
 		{
 			BB->SetValueAsObject("CurrentMachine", this);
+			BB->SetValueAsVector("PatientWaitPointLocation", GetPatientWaitPointLocation());
+			BB->SetValueAsRotator("PatientWaitPointRotation", GetPatientWaitPointRotation());
 		}
 	}
 
@@ -122,7 +140,7 @@ void AEMRBaseMachine::AssignPatient(AEMRPatient* NextPatientInQueue)
 }
 
 
-void AEMRBaseMachine::ReleaseMachine()
+void AEMRBaseMachine::ReleasePatient()
 {
 	if (CurrentPatient)
 	{

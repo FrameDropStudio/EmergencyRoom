@@ -38,4 +38,7 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, Category = "EMR|UI|Machine")
 	TObjectPtr<AEMRPatient> CurrentPatient;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Reception")
+	TMap<FGameplayTag, FGameplayTagContainer> MachineToPathologyMap;
 };

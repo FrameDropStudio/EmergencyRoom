@@ -8,6 +8,7 @@
 #include "Interfaces/EMRInteractableInterface.h"
 #include "EMRBaseMachine.generated.h"
 
+class UArrowComponent;
 class AEMRPatient;
 class USphereComponent;
 
@@ -21,6 +22,12 @@ public:
 
 	virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
 
+	UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
+	FVector GetPatientWaitPointLocation() const;
+
+	UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
+	FRotator GetPatientWaitPointRotation() const;
+
 protected:
 	virtual void BeginPlay() override;
 	
@@ -32,11 +39,14 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine")
 	TSubclassOf<UUserWidget> MachineWidgetClass;
 
-	UPROPERTY(VisibleAnywhere, Category = "EMR|Machine")
+	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> MachineMesh;
 	
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USphereComponent> DetectionRadius;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Machine")
+	TObjectPtr<UArrowComponent> PatientWaitPoint;
 
 	UPROPERTY(BlueprintReadOnly, Category = "EMR|Machine")
 	TObjectPtr<AEMRPatient> CurrentPatient;
@@ -53,5 +63,5 @@ private:
 	void AssignPatient(AEMRPatient* NextPatientInQueue);
 
 	UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
-	void ReleaseMachine();
+	void ReleasePatient();
 };
