@@ -61,9 +61,7 @@ private:
     /** Currently selected exams */
     UPROPERTY()
     TSet<FGameplayTag> SelectedExams;
-
-	UPROPERTY()
-	TObjectPtr<UEMRExamQueueSubsystem> ExamQueueSubsystem;
+	
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> Button_XRay;

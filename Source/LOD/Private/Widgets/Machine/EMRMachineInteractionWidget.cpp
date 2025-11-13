@@ -2,10 +2,13 @@
 
 
 #include "EMRMachineInteractionWidget.h"
+
+#include "AI/EMRPatient.h"
 #include "Widgets/Patient/EMRPatientFolderWidget.h"
 #include "Widgets/Patient/EMRPatientUIController.h"
 #include "Widgets/Machine/EMRBaseMachineSpecificWidget.h"
 #include "Components/NamedSlot.h"
+
 
 void UEMRMachineInteractionWidget::NativeConstruct()
 {
@@ -15,7 +18,10 @@ void UEMRMachineInteractionWidget::NativeConstruct()
 
 void UEMRMachineInteractionWidget::NativeDestruct()
 {
-    CloseWidget();
+	CurrentMachineWidget = nullptr;
+	UIController = nullptr;
+	CurrentPatient = nullptr;
+	
     Super::NativeDestruct();
 }
 
@@ -49,32 +55,8 @@ void UEMRMachineInteractionWidget::InitializeMachineInteraction(UEMRPatientUICon
             Slot_MachineWidget->AddChild(CurrentMachineWidget);
 
             CurrentMachineWidget->InitializeMachineWidget(Patient);
-            CurrentMachineWidget->OnTaskCompleted.AddDynamic(this, &UEMRMachineInteractionWidget::OnMachineTaskCompleted);
         }
     }
-}
-
-
-void UEMRMachineInteractionWidget::OnMachineTaskCompleted(const TArray<FGameplayTag>& Results)
-{
-    // TODO: Send results to GameplayAbility or Machine Queue System
-    UE_LOG(LogTemp, Warning, TEXT("[MachineInteraction] Task completed with %d results"), Results.Num());
-    
- 
-    CloseWidget();
-}
-
-
-void UEMRMachineInteractionWidget::CloseWidget()
-{
-    if (CurrentMachineWidget)
-    {
-        CurrentMachineWidget->OnTaskCompleted.RemoveDynamic(this, &UEMRMachineInteractionWidget::OnMachineTaskCompleted);
-        CurrentMachineWidget = nullptr;
-    }
-
-    UIController = nullptr;
-    CurrentPatient = nullptr;
 }
 
 

@@ -1,4 +1,4 @@
-﻿// EMRReceptionMachineSpecificWidget.cpp
+﻿
 #include "Widgets/Machine/EMRReceptionMachineSpecificWidget.h"
 
 #include "EMRTags.h"
@@ -12,22 +12,16 @@
 void UEMRReceptionMachineSpecificWidget::NativeConstruct()
 {
     Super::NativeConstruct();
-
-	if (UGameInstance* GameInstance = GetGameInstance())
-	{
-		ExamQueueSubsystem = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>();
-	}
 	
 	// Build button map
-	ExamButtonMap.Add(EMRTags::Abilities::Exam::XRay, Button_XRay);
-	ExamButtonMap.Add(EMRTags::Abilities::Exam::CTScan, Button_CTScan);
-	ExamButtonMap.Add(EMRTags::Abilities::Exam::Ultrasound, Button_Ultrasound);
-	ExamButtonMap.Add(EMRTags::Abilities::Exam::Electrocardiogram, Button_Electrocardiogram);
-	ExamButtonMap.Add(EMRTags::Abilities::Exam::Oximeter, Button_Oximeter);
-	//ExamButtonMap.Add(EMRTags::Abilities::Exam::BloodTest, Button_BloodTest);
-	ExamButtonMap.Add(EMRTags::Abilities::Exam::UrineDipstick, Button_UrineDipstick);
-	ExamButtonMap.Add(EMRTags::Abilities::Exam::Troponin, Button_Troponin);
-	ExamButtonMap.Add(EMRTags::Abilities::Exam::Glucose, Button_Glucose);
+	ExamButtonMap.Add(EMRTags::Machine::XRay::Root, Button_XRay);
+	ExamButtonMap.Add(EMRTags::Machine::CTScan::Root, Button_CTScan);
+	ExamButtonMap.Add(EMRTags::Machine::Ultrasound::Root, Button_Ultrasound);
+	ExamButtonMap.Add(EMRTags::Machine::Electrocardiogram::Root, Button_Electrocardiogram);
+	ExamButtonMap.Add(EMRTags::Machine::Oximeter::Root, Button_Oximeter);
+	ExamButtonMap.Add(EMRTags::Machine::LabAnalyzer::Root, Button_UrineDipstick);
+	ExamButtonMap.Add(EMRTags::Machine::LabAnalyzer::Root, Button_Troponin);
+	ExamButtonMap.Add(EMRTags::Machine::LabAnalyzer::Root, Button_Glucose);
 	
 
 	// Bind exam buttons
@@ -91,7 +85,60 @@ void UEMRReceptionMachineSpecificWidget::NativeConstruct()
 
 void UEMRReceptionMachineSpecificWidget::NativeDestruct()
 {
-    SelectedExams.Empty();
+	if (Button_XRay)
+	{
+		Button_XRay->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnXRayButtonClicked);
+	}
+
+	if (Button_CTScan)
+	{
+		Button_CTScan->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnCTScanButtonClicked);
+	}
+
+	if (Button_Ultrasound)
+	{
+		Button_Ultrasound->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnUltrasoundButtonClicked);
+	}
+
+	if (Button_Electrocardiogram)
+	{
+		Button_Electrocardiogram->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnElectrocardiogramButtonClicked);
+	}
+
+	if (Button_Oximeter)
+	{
+		Button_Oximeter->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnOximeterButtonClicked);
+	}
+
+	if (Button_UrineDipstick)
+	{
+		Button_UrineDipstick->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnUrineDipstickButtonClicked);
+	}
+
+	if (Button_Troponin)
+	{
+		Button_Troponin->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnTroponinButtonClicked);
+	}
+
+	if (Button_Glucose)
+	{
+		Button_Glucose->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnGlucoseButtonClicked);
+	}
+
+	if (Button_Validate)
+	{
+		Button_Validate->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnValidateButtonClicked);
+	}
+
+	if (Button_Close)
+	{
+		Button_Close->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnCloseButtonClicked);
+	}
+
+	
+	SelectedExams.Empty();
+	ExamButtonMap.Empty();
+	
     Super::NativeDestruct();
 }
 
@@ -99,19 +146,7 @@ void UEMRReceptionMachineSpecificWidget::NativeDestruct()
 void UEMRReceptionMachineSpecificWidget::InitializeMachineWidget(AEMRPatient* Patient)
 {
     Super::InitializeMachineWidget(Patient);
-
-    if (!Patient)
-    {
-        return;
-    }
-
-    const UEMRPatientData* PatientData = Patient->GetPatientData();
-    if (!PatientData)
-    {
-        return;
-    }
-
-    // Reset selection
+	
     SelectedExams.Empty();
 }
 
@@ -168,45 +203,34 @@ void UEMRReceptionMachineSpecificWidget::UpdateButtonVisuals(UButton* Button, FG
 
 void UEMRReceptionMachineSpecificWidget::OnValidateButtonClicked()
 {
-	TArray<FGameplayTag> Results = SelectedExams.Array();
+ 	TArray<FGameplayTag> Results = SelectedExams.Array();
+    
+    if (!CanSubmitResults(Results))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ReceptionWidget] Cannot submit results"));
+        return;
+    }
 
-	if (Results.Num() == 0)
+    if (!CurrentPatient)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ReceptionWidget] No patient assigned"));
+        return;
+    }
+	
+    UEMRExamQueueSubsystem* QueueSubsystem = GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
+    if (QueueSubsystem)
+    {
+        QueueSubsystem->AddPatientToExamQueue(CurrentPatient, Results);
+        UE_LOG(LogTemp, Log, TEXT("[ReceptionWidget] Added patient to queue with %d exams"), Results.Num());
+    }
+
+	if (APlayerController* PC = GetOwningPlayer())
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[ReceptionWidget] Cannot validate: no exam selected"));
-        
-		if (GEngine)
+		if (AEMRPlayerController* EMRPC = Cast<AEMRPlayerController>(PC))
 		{
-			GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Red, TEXT("❌ No exam selected!"));
+			EMRPC->CloseMachineInteractionUI();
 		}
-		return;
 	}
-
-	if (!CurrentPatient)
-	{
-		UE_LOG(LogTemp, Error, TEXT("[ReceptionWidget] No patient assigned"));
-		return;
-	}
-
-	if (!ExamQueueSubsystem)
-	{
-		UE_LOG(LogTemp, Error, TEXT("[ReceptionWidget] ExamQueueSubsystem not found"));
-		return;
-	}
-
-	// Send Patient to Exams Queues
-	ExamQueueSubsystem->EnqueuePatientForExams(CurrentPatient, Results);
-
-	UE_LOG(LogTemp, Log, TEXT("[ReceptionWidget] Patient %s enqueued for %d exam(s)"), *CurrentPatient->GetName(), Results.Num());
-
-	// Debug screen
-	if (GEngine)
-	{
-		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Green, 
-			FString::Printf(TEXT("✅ Patient enqueued for %d exam(s)"), Results.Num()));
-	}
-
-	// Close UI
-	OnCloseButtonClicked();
 }
 
 
@@ -248,47 +272,47 @@ bool UEMRReceptionMachineSpecificWidget::CanSubmitResults_Implementation(const T
 
 void UEMRReceptionMachineSpecificWidget::OnXRayButtonClicked()
 {
-	ToggleExamSelection(EMRTags::Abilities::Exam::XRay);
+	ToggleExamSelection(EMRTags::Machine::XRay::Root);
 }
 
 void UEMRReceptionMachineSpecificWidget::OnCTScanButtonClicked()
 {
-	ToggleExamSelection(EMRTags::Abilities::Exam::CTScan);
+	ToggleExamSelection(EMRTags::Machine::CTScan::Root);
 }
 
 void UEMRReceptionMachineSpecificWidget::OnUltrasoundButtonClicked()
 {
-	ToggleExamSelection(EMRTags::Abilities::Exam::Ultrasound);
+	ToggleExamSelection(EMRTags::Machine::Ultrasound::Root);
 }
 
 void UEMRReceptionMachineSpecificWidget::OnElectrocardiogramButtonClicked()
 {
-	ToggleExamSelection(EMRTags::Abilities::Exam::Electrocardiogram);
+	ToggleExamSelection(EMRTags::Machine::Electrocardiogram::Root);
 }
 
 void UEMRReceptionMachineSpecificWidget::OnOximeterButtonClicked()
 {
-	ToggleExamSelection(EMRTags::Abilities::Exam::Oximeter);
+	ToggleExamSelection(EMRTags::Machine::Oximeter::Root);
 }
 
 /*void UEMRReceptionMachineSpecificWidget::OnBloodTestButtonClicked()
 {
-	ToggleExamSelection(EMRTags::Abilities::Exam::BloodTest);
+	ToggleExamSelection(EMRTags::Machine::::BloodTest);
 }*/
 
 void UEMRReceptionMachineSpecificWidget::OnUrineDipstickButtonClicked()
 {
-	ToggleExamSelection(EMRTags::Abilities::Exam::UrineDipstick);
+	ToggleExamSelection(EMRTags::Machine::LabAnalyzer::Root);
 }
 
 void UEMRReceptionMachineSpecificWidget::OnTroponinButtonClicked()
 {
-	ToggleExamSelection(EMRTags::Abilities::Exam::Troponin);
+	ToggleExamSelection(EMRTags::Machine::LabAnalyzer::Root);
 }
 
 void UEMRReceptionMachineSpecificWidget::OnGlucoseButtonClicked()
 {
-	ToggleExamSelection(EMRTags::Abilities::Exam::Glucose);
+	ToggleExamSelection(EMRTags::Machine::LabAnalyzer::Root);
 }
 
 

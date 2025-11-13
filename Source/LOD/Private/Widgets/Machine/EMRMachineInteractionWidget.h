@@ -11,9 +11,8 @@ class UEMRBaseMachineSpecificWidget;
 class UEMRPatientFolderWidget;
 class UEMRPatientUIController;
 class AEMRPatient;
-/**
- * 
- */
+
+
 UCLASS()
 class LOD_API UEMRMachineInteractionWidget : public UUserWidget
 {
@@ -24,13 +23,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
 	void InitializeMachineInteraction(UEMRPatientUIController* InUIController,AEMRPatient* Patient, FGameplayTag MachineType);
 
-	/** Called when machine task is completed */
-	UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
-	void OnMachineTaskCompleted(const TArray<FGameplayTag>& Results);
-
-
-	UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
-	void CloseWidget();
 
 protected:
 	virtual void NativeConstruct() override;

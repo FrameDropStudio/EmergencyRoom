@@ -22,6 +22,12 @@ struct FEMRQueueEffectHandles
 };
 
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnMachineTaskSubmitted, AEMRPatient*, Patient, const TArray<FGameplayTag>&, ExamTags);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
+	FOnPatientAddedToExamQueue,
+	FGameplayTag, ExamTag
+);
+
 /**
  * Queue manager for patients
  * Server-only : handle add/remove of patient in Machine queues
@@ -37,14 +43,17 @@ public:
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Deinitialize() override;
 
-	
-    //Add Patient to Queue for each Exam
-    UFUNCTION(BlueprintCallable, Category = "EMR|Queue")
-    void EnqueuePatientForExams(AEMRPatient* Patient, const TArray<FGameplayTag>& ExamTags);
+	UPROPERTY(BlueprintAssignable, Category = "EMR|Queue")
+	FOnMachineTaskSubmitted OnMachineTaskSubmitted;
 
-    //Remove next patient of queue
+	UPROPERTY(BlueprintAssignable, Category = "EMR|Queue")
+	FOnPatientAddedToExamQueue OnPatientAddedToExamQueue;
+	
     UFUNCTION(BlueprintCallable, Category = "EMR|Queue")
-    AEMRPatient* DequeueNextPatient(FGameplayTag ExamTag);
+    void AddPatientToExamQueue(AEMRPatient* Patient, const TArray<FGameplayTag>& ExamTags);
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Queue")
+    AEMRPatient* GetNextPatientFromExamQueue(FGameplayTag ExamTag);
 
 
     UFUNCTION(BlueprintPure, Category = "EMR|Queue")
@@ -58,10 +67,10 @@ public:
     void RemovePatientFromAllQueues(AEMRPatient* Patient);
 	
     UFUNCTION(BlueprintPure, Category = "EMR|Queue")
-    TArray<AEMRPatient*> GetPatientsInQueue(FGameplayTag ExamTag) const;
+    TArray<AEMRPatient*> GetAllPatientsInExamQueue(FGameplayTag ExamTag) const;
 
 private:
-    TMap<FGameplayTag, TArray<AEMRPatient*>> ExamQueues;
+    TMap<FGameplayTag, TArray<AEMRPatient*>> ExamQueueMap;
 
     void ApplyQueueTagToPatient(AEMRPatient* Patient, FGameplayTag ExamTag);
 
@@ -79,6 +88,5 @@ private:
 
 	void ApplyQueueTagEffect(AEMRPatient* Patient, FGameplayTag ExamTag);
 	
-
 	void StoreQueueEffectHandle(AEMRPatient* Patient, FGameplayTag ExamTag, FActiveGameplayEffectHandle Handle);
 };

@@ -10,7 +10,7 @@
 class UButton;
 class AEMRPatient;
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnMachineTaskCompleted, const TArray<FGameplayTag>&, Results);
+
 
 /**
  * Base class for all machine-specific widgets (minigames)
@@ -24,17 +24,11 @@ public:
 	/** Initialize widget with patient data */
 	UFUNCTION(BlueprintCallable, Category = "EMR|UI|Machine")
 	virtual void InitializeMachineWidget(AEMRPatient* Patient);
-
-	/** Submit machine results */
-	UFUNCTION(BlueprintCallable, Category = "EMR|UI|Machine")
-	void SubmitResults(const TArray<FGameplayTag>& Results);
+	
 
 	/** Get current patient */
 	UFUNCTION(BlueprintPure, Category = "EMR|UI|Machine")
 	AEMRPatient* GetCurrentPatient() const { return CurrentPatient; }
-
-	UPROPERTY(BlueprintAssignable, Category = "EMR|UI|Machine")
-	FOnMachineTaskCompleted OnTaskCompleted;
 
 	
 protected:

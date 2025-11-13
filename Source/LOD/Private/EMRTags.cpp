@@ -358,13 +358,13 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Machine.Oximeter.Failed", "Oximeter failed");
 		}
 
-		namespace LabAnalyser
+		namespace LabAnalyzer
 		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Machine.LabAnalyser", "LabAnalyser");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Machine.LabAnalyser.Start", "Blood test started");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Machine.LabAnalyser.InProgress", "Blood test in progress");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Machine.LabAnalyser.Done", "Blood test completed");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Machine.LabAnalyser.Failed", "Blood test failed");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Machine.LabAnalyzer", "LabAnalyzer");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Machine.LabAnalyzer.Start", "Blood test started");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Machine.LabAnalyzer.InProgress", "Blood test in progress");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Machine.LabAnalyzer.Done", "Blood test completed");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Machine.LabAnalyzer.Failed", "Blood test failed");
 		}
 	}
 

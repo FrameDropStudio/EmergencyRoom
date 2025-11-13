@@ -3,8 +3,11 @@
 
 #include "EMRBaseMachine.h"
 
+#include "AI/EMRAIController.h"
 #include "AI/EMRPatient.h"
+#include "BehaviorTree/BlackboardComponent.h"
 #include "Components/SphereComponent.h"
+#include "Framework/EMRExamQueueSubsystem.h"
 #include "LOD/EMRCollisionChannels.h"
 
 
@@ -29,6 +32,25 @@ AEMRBaseMachine::AEMRBaseMachine()
 }
 
 
+void AEMRBaseMachine::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (!MachineTypeTag.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Machine] %s has no MachineTypeTag set!"), *GetName());
+		return;
+	}
+
+	UEMRExamQueueSubsystem* QueueSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
+	if (QueueSubsystem)
+	{
+		QueueSubsystem->OnPatientAddedToExamQueue.AddDynamic(this, &AEMRBaseMachine::OnPatientAddedToQueue);
+		TryAssignNextPatient();
+	}
+}
+
+
 FGameplayEventData AEMRBaseMachine::GetInteractionEventData_Implementation(AActor* InterActor) const
 {
 	FGameplayEventData EventData;
@@ -38,6 +60,88 @@ FGameplayEventData AEMRBaseMachine::GetInteractionEventData_Implementation(AActo
 	EventData.OptionalObject = this;
 	
 	return EventData;
+}
+
+
+void AEMRBaseMachine::OnPatientAddedToQueue(FGameplayTag ExamTag)
+{
+	if (ExamTag != MachineTypeTag)
+	{
+		return;
+	}
+
+	if (!bOccupied)
+	{
+		TryAssignNextPatient();
+	}
+}
+
+
+void AEMRBaseMachine::TryAssignNextPatient()
+{
+	if (bOccupied)
+	{
+		return;
+	}
+
+	UEMRExamQueueSubsystem* QueueSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
+	if (!QueueSubsystem)
+	{
+		return;
+	}
+
+	AEMRPatient* NextPatientInQueue = QueueSubsystem->GetNextPatientFromExamQueue(MachineTypeTag);
+	if (NextPatientInQueue)
+	{
+		AssignPatient(NextPatientInQueue);
+	}
+}
+
+
+void AEMRBaseMachine::AssignPatient(AEMRPatient* NextPatientInQueue)
+{
+	if (!NextPatientInQueue)
+	{
+		return;
+	}
+
+	CurrentPatient = NextPatientInQueue;
+	bOccupied = true;
+	
+	AEMRAIController* AIController = Cast<AEMRAIController>(NextPatientInQueue->GetController());
+	if (AIController)
+	{
+		UBlackboardComponent* BB = AIController->GetBlackboardComponent();
+		if (BB)
+		{
+			BB->SetValueAsObject("CurrentMachine", this);
+		}
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[Machine] %s assigned patient %s"),*GetName(), *NextPatientInQueue->GetName());
+}
+
+
+void AEMRBaseMachine::ReleaseMachine()
+{
+	if (CurrentPatient)
+	{
+		AEMRAIController* AIController = Cast<AEMRAIController>(CurrentPatient->GetController());
+		if (AIController)
+		{
+			UBlackboardComponent* BB = AIController->GetBlackboardComponent();
+			if (BB)
+			{
+				BB->ClearValue("CurrentMachine");
+			}
+		}
+	}
+
+	CurrentPatient = nullptr;
+	bOccupied = false;
+
+	UE_LOG(LogTemp, Log, TEXT("[Machine] %s released, checking for next patient"), *GetName());
+	TryAssignNextPatient();
 }
 
 

@@ -22,6 +22,10 @@ public:
 	virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
 
 protected:
+	virtual void BeginPlay() override;
+	
+	virtual AEMRPatient* FindNearestPatient() const;
+	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine", meta = (Categories = "EMR.Machine"))
 	FGameplayTag MachineTypeTag; // EMR.Machine.Reception
     
@@ -33,7 +37,21 @@ protected:
 	
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USphereComponent> DetectionRadius;
-    
-	virtual AEMRPatient* FindNearestPatient() const;
-    
+
+	UPROPERTY(BlueprintReadOnly, Category = "EMR|Machine")
+	TObjectPtr<AEMRPatient> CurrentPatient;
+
+	UPROPERTY(BlueprintReadOnly, Category = "EMR|Machine")
+	bool bOccupied = false;
+
+private:
+	UFUNCTION()
+	void OnPatientAddedToQueue(FGameplayTag ExamTag);
+
+	void TryAssignNextPatient();
+
+	void AssignPatient(AEMRPatient* NextPatientInQueue);
+
+	UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
+	void ReleaseMachine();
 };

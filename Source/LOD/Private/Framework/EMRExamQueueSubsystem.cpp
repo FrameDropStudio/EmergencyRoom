@@ -10,19 +10,20 @@
 void UEMRExamQueueSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
+	
     UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Initialized"));
 }
 
 
 void UEMRExamQueueSubsystem::Deinitialize()
 {
-    ExamQueues.Empty();
+    ExamQueueMap.Empty();
     Super::Deinitialize();
     UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Deinitialized"));
 }
 
 
-void UEMRExamQueueSubsystem::EnqueuePatientForExams(AEMRPatient* Patient, const TArray<FGameplayTag>& ExamTags)
+void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const TArray<FGameplayTag>& ExamTags)
 {
 	if (!Patient || ExamTags.Num() == 0)
 	{
@@ -32,7 +33,7 @@ void UEMRExamQueueSubsystem::EnqueuePatientForExams(AEMRPatient* Patient, const 
 	// Add Patient to Queues
 	for (const FGameplayTag& ExamTag : ExamTags)
 	{
-		TArray<AEMRPatient*>& Queue = ExamQueues.FindOrAdd(ExamTag);
+		TArray<AEMRPatient*>& Queue = ExamQueueMap.FindOrAdd(ExamTag);
 		Queue.Add(Patient);
 
 		ApplyQueueTagToPatient(Patient, ExamTag);
@@ -49,7 +50,7 @@ void UEMRExamQueueSubsystem::EnqueuePatientForExams(AEMRPatient* Patient, const 
 }
 
 
-AEMRPatient* UEMRExamQueueSubsystem::DequeueNextPatient(FGameplayTag ExamTag)
+AEMRPatient* UEMRExamQueueSubsystem::GetNextPatientFromExamQueue(FGameplayTag ExamTag)
 {
     if (!ExamTag.IsValid())
     {
@@ -57,7 +58,7 @@ AEMRPatient* UEMRExamQueueSubsystem::DequeueNextPatient(FGameplayTag ExamTag)
         return nullptr;
     }
 
-    TArray<AEMRPatient*>* Queue = ExamQueues.Find(ExamTag);
+    TArray<AEMRPatient*>* Queue = ExamQueueMap.Find(ExamTag);
     if (!Queue || Queue->Num() == 0)
     {
         return nullptr;
@@ -80,14 +81,14 @@ AEMRPatient* UEMRExamQueueSubsystem::DequeueNextPatient(FGameplayTag ExamTag)
 
 bool UEMRExamQueueSubsystem::IsQueueEmpty(FGameplayTag ExamTag) const
 {
-    const TArray<AEMRPatient*>* Queue = ExamQueues.Find(ExamTag);
+    const TArray<AEMRPatient*>* Queue = ExamQueueMap.Find(ExamTag);
     return !Queue || Queue->Num() == 0;
 }
 
 
 int32 UEMRExamQueueSubsystem::GetQueueSize(FGameplayTag ExamTag) const
 {
-    const TArray<AEMRPatient*>* Queue = ExamQueues.Find(ExamTag);
+    const TArray<AEMRPatient*>* Queue = ExamQueueMap.Find(ExamTag);
     return Queue ? Queue->Num() : 0;
 }
 
@@ -101,7 +102,7 @@ void UEMRExamQueueSubsystem::RemovePatientFromAllQueues(AEMRPatient* Patient)
 
     UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Removing patient %s from all queues"), *Patient->GetName());
 
-    for (auto& Pair : ExamQueues)
+    for (auto& Pair : ExamQueueMap)
     {
         FGameplayTag ExamTag = Pair.Key;
         TArray<AEMRPatient*>& Queue = Pair.Value;
@@ -115,9 +116,9 @@ void UEMRExamQueueSubsystem::RemovePatientFromAllQueues(AEMRPatient* Patient)
 }
 
 
-TArray<AEMRPatient*> UEMRExamQueueSubsystem::GetPatientsInQueue(FGameplayTag ExamTag) const
+TArray<AEMRPatient*> UEMRExamQueueSubsystem::GetAllPatientsInExamQueue(FGameplayTag ExamTag) const
 {
-    const TArray<AEMRPatient*>* Queue = ExamQueues.Find(ExamTag);
+    const TArray<AEMRPatient*>* Queue = ExamQueueMap.Find(ExamTag);
     return Queue ? *Queue : TArray<AEMRPatient*>();
 }
 
@@ -176,20 +177,28 @@ FGameplayTag UEMRExamQueueSubsystem::GetQueueTagForExam(FGameplayTag ExamTag) co
 
     if (ExamToQueueMap.Num() == 0)
     {
-        ExamToQueueMap.Add(EMRTags::Abilities::Exam::XRay, EMRTags::Patient::Queue::WaitingForXRay);
-        ExamToQueueMap.Add(EMRTags::Abilities::Exam::CTScan, EMRTags::Patient::Queue::WaitingForCTScan);
-        ExamToQueueMap.Add(EMRTags::Abilities::Exam::Ultrasound, EMRTags::Patient::Queue::WaitingForUltrasound);
-        ExamToQueueMap.Add(EMRTags::Abilities::Exam::Electrocardiogram, EMRTags::Patient::Queue::WaitingForElectrocardiogram);
-        ExamToQueueMap.Add(EMRTags::Abilities::Exam::Oximeter, EMRTags::Patient::Queue::WaitingForOximeter);
+        ExamToQueueMap.Add(EMRTags::Machine::XRay::Root, EMRTags::Patient::Queue::WaitingForXRay);
+        ExamToQueueMap.Add(EMRTags::Machine::CTScan::Root, EMRTags::Patient::Queue::WaitingForCTScan);
+        ExamToQueueMap.Add(EMRTags::Machine::Ultrasound::Root, EMRTags::Patient::Queue::WaitingForUltrasound);
+        ExamToQueueMap.Add(EMRTags::Machine::Electrocardiogram::Root, EMRTags::Patient::Queue::WaitingForElectrocardiogram);
+        ExamToQueueMap.Add(EMRTags::Machine::Oximeter::Root, EMRTags::Patient::Queue::WaitingForOximeter);
     	
-        ExamToQueueMap.Add(EMRTags::Abilities::Exam::BloodTest, EMRTags::Patient::Queue::WaitingForLabAnalyzer);
-        ExamToQueueMap.Add(EMRTags::Abilities::Exam::UrineDipstick, EMRTags::Patient::Queue::WaitingForLabAnalyzer);
-        ExamToQueueMap.Add(EMRTags::Abilities::Exam::Troponin, EMRTags::Patient::Queue::WaitingForLabAnalyzer);
-        ExamToQueueMap.Add(EMRTags::Abilities::Exam::Glucose, EMRTags::Patient::Queue::WaitingForLabAnalyzer);
+        ExamToQueueMap.Add(EMRTags::Machine::LabAnalyzer::Root, EMRTags::Patient::Queue::WaitingForLabAnalyzer);
+        ExamToQueueMap.Add(EMRTags::Machine::LabAnalyzer::Root, EMRTags::Patient::Queue::WaitingForLabAnalyzer);
+        ExamToQueueMap.Add(EMRTags::Machine::LabAnalyzer::Root, EMRTags::Patient::Queue::WaitingForLabAnalyzer);
+        ExamToQueueMap.Add(EMRTags::Machine::LabAnalyzer::Root, EMRTags::Patient::Queue::WaitingForLabAnalyzer);
     }
 
-    const FGameplayTag* QueueTag = ExamToQueueMap.Find(ExamTag);
-    return QueueTag ? *QueueTag : FGameplayTag::EmptyTag;
+    for (const auto& Pair : ExamToQueueMap)
+    {
+        if (ExamTag.MatchesTag(Pair.Key) || Pair.Key.MatchesTag(ExamTag))
+        {
+            return Pair.Value;
+        }
+    }
+    
+	UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] No queue tag found for exam: %s"), *ExamTag.ToString());
+	return FGameplayTag::EmptyTag;
 }
 
 
@@ -295,12 +304,13 @@ void UEMRExamQueueSubsystem::StoreQueueEffectHandle(AEMRPatient* Patient, FGamep
 
 void UEMRExamQueueSubsystem::NotifyMachinesOfType(FGameplayTag ExamTag)
 {
-	// TODO: Implémenter quand les machines seront créées
-	// Pour l'instant, on log juste pour debug
-	UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Would notify machines of type %s"), *ExamTag.ToString());
-    
-	// Future implémentation :
-	// - Récupérer toutes les machines du type ExamTag
-	// - Appeler leur méthode CheckQueue() ou TriggerQueueCheck()
-	// - Permet aux machines de commencer immédiatement si disponibles
+	if (!ExamTag.IsValid())
+	{
+		return;
+	}
+
+	OnPatientAddedToExamQueue.Broadcast(ExamTag);
+
+	UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Notified machines for exam type: %s"), 
+		*ExamTag.ToString());
 }
