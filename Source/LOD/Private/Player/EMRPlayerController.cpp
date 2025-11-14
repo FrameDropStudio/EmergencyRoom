@@ -5,6 +5,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "GenericTeamAgentInterface.h"
 #include "EMRPlayerCharacter.h"
+#include "EMRTags.h"
 #include "AI/EMRPatient.h"
 #include "Blueprint/UserWidget.h"
 #include "Framework/EMRExamQueueSubsystem.h"
@@ -126,31 +127,48 @@ bool AEMRPlayerController::IsMachineUIOpen() const
 }
 
 
-void AEMRPlayerController::Server_ValidateExams_Implementation(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams)
+void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams)
 {
 	if (!Patient)
 	{
-		UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_ValidateExams] Patient is NULL"));
+		UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] Patient is NULL"));
 		return;
 	}
     
 	if (Exams.Num() == 0)
 	{
-		UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_ValidateExams] No exams provided"));
+		UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] No exams provided"));
 		return;
 	}
 
-	UEMRExamQueueSubsystem* QueueSubsystem = GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
-	if (!QueueSubsystem)
+	UEMRExamQueueSubsystem* ExamQueue = GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
+	if (!ExamQueue)
 	{
-		UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_ValidateExams] QueueSubsystem is NULL"));
+		UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] ExamQueueSubsystem is NULL"));
 		return;
 	}
     
-	UE_LOG(LogTemp, Warning, TEXT("[PlayerController::Server_ValidateExams] Adding %d exams for patient %s"), 
+	UE_LOG(LogTemp, Warning, TEXT("[PlayerController::Server_CompleteReceptionTask] Adding %d exams for patient %s"), 
 		Exams.Num(), *Patient->GetName());
         
-	QueueSubsystem->AddPatientToExamQueue(Patient, Exams);
+	ExamQueue->AddPatientToExamQueue(Patient, Exams);
+}
+
+
+void AEMRPlayerController::Server_CompleteMachineTask_Implementation(AEMRPatient* Patient, FGameplayTag MachineType, bool bSuccess)
+{
+	if (!Patient)
+	{
+		return;
+	}
+
+	UEMRExamQueueSubsystem* ExamQueue = GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
+	if (!ExamQueue)
+	{
+		return;
+	}
+
+	ExamQueue->CompleteExamForPatient(Patient, MachineType, bSuccess);
 }
 
 

@@ -40,8 +40,13 @@ void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const T
 		return;
 	}
 
-	UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] Adding patient %s to %d queues"), 
-		*Patient->GetName(), ExamTags.Num());
+	UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] Received %d exam tags for patient %s:"),
+		ExamTags.Num(), *Patient->GetName());
+
+	for (int32 i = 0; i < ExamTags.Num(); i++)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("  [%d] Tag: %s"), i, *ExamTags[i].ToString());
+	}
 	
 	// Add Patient to Queues
 	for (const FGameplayTag& ExamTag : ExamTags)
@@ -69,6 +74,32 @@ void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const T
 }
 
 
+void UEMRExamQueueSubsystem::ChangePatientPhaseTag(AEMRPatient* Patient, FGameplayTag NewPhaseTag)
+{
+	if (!Patient || !NewPhaseTag.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] Invalid patient or phase tag"));
+		return;
+	}
+
+	UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+	if (!ASC)
+	{
+		return;
+	}
+	
+
+	FActiveGameplayEffectHandle* PhaseHandle = PatientPhaseEffects.Find(Patient);
+	if (PhaseHandle && PhaseHandle->IsValid())
+	{
+		ASC->RemoveActiveGameplayEffect(*PhaseHandle);
+		PatientPhaseEffects.Remove(Patient);
+	}
+
+	ApplyPhaseEffect(Patient, NewPhaseTag);
+}
+
+
 AEMRPatient* UEMRExamQueueSubsystem::GetNextPatientFromExamQueue(FGameplayTag ExamTag)
 {
     if (!ExamTag.IsValid())
@@ -85,13 +116,9 @@ AEMRPatient* UEMRExamQueueSubsystem::GetNextPatientFromExamQueue(FGameplayTag Ex
 
     // Remove first Patient of the Queue
     AEMRPatient* Patient = (*Queue)[0];
-    Queue->RemoveAt(0);
-
     if (Patient)
     {
-        RemoveQueueTagFromPatient(Patient, ExamTag);
-        UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Dequeued patient %s from %s (remaining: %d)"),
-            *Patient->GetName(), *ExamTag.ToString(), Queue->Num());
+    	ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::UnderExam);
     }
 
     return Patient;
@@ -109,6 +136,72 @@ int32 UEMRExamQueueSubsystem::GetQueueSize(FGameplayTag ExamTag) const
 {
     const TArray<AEMRPatient*>* Queue = ExamQueueMap.Find(ExamTag);
     return Queue ? Queue->Num() : 0;
+}
+
+
+void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGameplayTag ExamType, bool bSuccess)
+{
+	if (!Patient || !ExamType.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] CompleteExamForPatient: Invalid patient or exam type"));
+		return;
+	}
+
+	FGameplayTag QueueTag = GetQueueTagForExam(ExamType);
+	if (!QueueTag.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] No queue tag found for exam: %s"), *ExamType.ToString());
+		return;
+	}
+
+	TArray<AEMRPatient*>* Queue = ExamQueueMap.Find(ExamType);
+	UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] Looking for patient %s in queue %s"), 
+	   *Patient->GetName(), *ExamType.ToString());
+
+	if (!Queue)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[ExamQueue] ❌ Queue not found for exam type: %s"), *ExamType.ToString());
+        
+		// ✅ Log : Afficher toutes les files existantes
+		UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] Available queues:"));
+		for (const auto& Pair : ExamQueueMap)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("  - %s (size: %d)"), *Pair.Key.ToString(), Pair.Value.Num());
+		}
+		return;
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] ✅ Queue found with %d patients"), Queue->Num());
+
+	for (int32 i = 0; i < Queue->Num(); i++)
+	{
+		AEMRPatient* QueuedPatient = (*Queue)[i];
+		UE_LOG(LogTemp, Warning, TEXT("  [%d] Patient: %s (ptr: %p)"), 
+			i, 
+			QueuedPatient ? *QueuedPatient->GetName() : TEXT("NULL"),
+			QueuedPatient);
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] Searching for patient ptr: %p"), Patient);
+	
+	if (Queue->Contains(Patient))
+	{
+		UE_LOG(LogTemp, Log, TEXT("[ExamQueue] ✅ Patient %s FOUND in queue"), *Patient->GetName());
+        
+		Queue->Remove(Patient);
+		RemoveQueueTagFromPatient(Patient, ExamType);
+
+		UE_LOG(LogTemp, Log, TEXT("[ExamQueue] Patient %s completed exam %s (Success: %s)"),
+			*Patient->GetName(), *ExamType.ToString(), bSuccess ? TEXT("Yes") : TEXT("No"));
+
+		FGameplayTag NewPhaseTag = bSuccess ? EMRTags::Patient::Phase::ExamCompleted : EMRTags::Patient::Phase::WaitingExam;
+		ChangePatientPhaseTag(Patient, NewPhaseTag);
+	}
+	else
+	{
+		UE_LOG(LogTemp, Error, TEXT("[ExamQueue] ❌ Patient %s NOT found in queue for exam %s"), 
+			*Patient->GetName(), *ExamType.ToString());
+	}
 }
 
 
@@ -257,7 +350,8 @@ void UEMRExamQueueSubsystem::ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag
 
 	if (SpecHandle.IsValid())
 	{
-		ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+		FActiveGameplayEffectHandle ActiveHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+		PatientPhaseEffects.Add(Patient, ActiveHandle);
 	}
 }
 

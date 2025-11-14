@@ -165,7 +165,7 @@ void UEMRXRayMachineTaskWidget::GeneratePuzzlePieces(UTexture2D* FullXRayTexture
 
 	const int32 TextureWidth = FullXRayTexture->GetSizeX();
 	const int32 TextureHeight = FullXRayTexture->GetSizeY();
-
+	
 	const float PieceWidth = static_cast<float>(TextureWidth) / GridColumns;
 	const float PieceHeight = static_cast<float>(TextureHeight) / GridRows;
 
@@ -334,6 +334,12 @@ void UEMRXRayMachineTaskWidget::OnPiecePickedUp(UEMRXRayPieceWidget* PieceWidget
 		return;
 	}
 
+	if (CurrentlyDraggedPiece && CurrentlyDraggedPiece != PieceWidget)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[XRayWidget] Forcing stop drag on piece %d (new piece picked up)"), CurrentlyDraggedPiece->GetPieceID());
+		CurrentlyDraggedPiece->StopDragging();
+	}
+	
 	CurrentlyDraggedPiece = PieceWidget;
 
 	// Bring to front
@@ -466,14 +472,11 @@ void UEMRXRayMachineTaskWidget::OnValidateButtonClicked()
 
     UE_LOG(LogTemp, Log, TEXT("[XRayWidget] Puzzle completed successfully with %d pathologies identified"), Results.Num());
 
-    // Close widget
-    if (APlayerController* PC = GetOwningPlayer())
-    {
-        if (AEMRPlayerController* EMRPC = Cast<AEMRPlayerController>(PC))
-        {
-            EMRPC->CloseMachineInteractionUI();
-        }
-    }
+	if (AEMRPlayerController* PC = Cast<AEMRPlayerController>(GetOwningPlayer()))
+	{
+		PC->Server_CompleteMachineTask(CurrentPatient, EMRTags::Machine::XRay::Root, true);
+		PC->CloseMachineInteractionUI();
+	}
 }
 
 

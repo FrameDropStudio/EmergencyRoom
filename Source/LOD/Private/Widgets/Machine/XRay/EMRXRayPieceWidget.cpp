@@ -189,6 +189,11 @@ FReply UEMRXRayPieceWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry,
 
 				StartDragging();
 
+				// ✅ Capturer la souris pour suivre en dehors du widget
+				return FReply::Handled()
+					.CaptureMouse(TakeWidget())
+					.DetectDrag(TakeWidget(), EKeys::LeftMouseButton);
+				
 				return FReply::Handled().DetectDrag(TakeWidget(), EKeys::LeftMouseButton);
 			}
 		}
@@ -203,6 +208,7 @@ FReply UEMRXRayPieceWidget::NativeOnMouseButtonUp(const FGeometry& InGeometry, c
     if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton && bDragging)
     {
         StopDragging();
+    	return FReply::Handled().ReleaseMouseCapture();
         return FReply::Handled();
     }
 
@@ -212,6 +218,14 @@ FReply UEMRXRayPieceWidget::NativeOnMouseButtonUp(const FGeometry& InGeometry, c
 
 FReply UEMRXRayPieceWidget::NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
+	if (bDragging && !InMouseEvent.IsMouseButtonDown(EKeys::LeftMouseButton))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[XRayPiece] Force stopping drag for piece %d (mouse button released)"), PieceID);
+		StopDragging();
+		return FReply::Handled().ReleaseMouseCapture();
+		return FReply::Handled();
+	}
+	
 	if (bDragging)
 	{
 		if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Slot))
@@ -220,9 +234,7 @@ FReply UEMRXRayPieceWidget::NativeOnMouseMove(const FGeometry& InGeometry, const
 			if (ParentCanvas)
 			{
 				FVector2D ScreenSpacePosition = InMouseEvent.GetScreenSpacePosition();
-
 				FVector2D LocalPositionInCanvas = ParentCanvas->GetCachedGeometry().AbsoluteToLocal(ScreenSpacePosition);
-
 				FVector2D NewPosition = LocalPositionInCanvas - DragOffset;
 
 				CurrentPosition = NewPosition;

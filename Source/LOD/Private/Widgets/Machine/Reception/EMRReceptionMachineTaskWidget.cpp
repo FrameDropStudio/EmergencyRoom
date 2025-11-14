@@ -225,7 +225,7 @@ void UEMRReceptionMachineTaskWidget::OnValidateButtonClicked()
 
 	if (AEMRPlayerController* PC = Cast<AEMRPlayerController>(GetOwningPlayer()))
 	{
-		PC->Server_ValidateExams(CurrentPatient, Results);
+		PC->Server_CompleteReceptionTask(CurrentPatient, Results);
 		PC->CloseMachineInteractionUI();
 	}
 	else

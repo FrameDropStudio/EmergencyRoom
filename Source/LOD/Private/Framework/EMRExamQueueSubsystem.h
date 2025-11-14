@@ -22,7 +22,6 @@ struct FEMRQueueEffectHandles
 };
 
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnMachineTaskSubmitted, AEMRPatient*, Patient, const TArray<FGameplayTag>&, ExamTags);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
 	FOnPatientAddedToExamQueue,
 	FGameplayTag, ExamTag
@@ -44,13 +43,11 @@ public:
     virtual void Deinitialize() override;
 
 	UPROPERTY(BlueprintAssignable, Category = "EMR|Queue")
-	FOnMachineTaskSubmitted OnMachineTaskSubmitted;
-
-	UPROPERTY(BlueprintAssignable, Category = "EMR|Queue")
 	FOnPatientAddedToExamQueue OnPatientAddedToExamQueue;
 	
     UFUNCTION(BlueprintCallable, Category = "EMR|Queue")
     void AddPatientToExamQueue(AEMRPatient* Patient, const TArray<FGameplayTag>& ExamTags);
+    void ChangePatientPhaseTag(AEMRPatient* Patient, FGameplayTag NewPhaseTag);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Queue")
     AEMRPatient* GetNextPatientFromExamQueue(FGameplayTag ExamTag);
@@ -62,6 +59,8 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Queue")
     int32 GetQueueSize(FGameplayTag ExamTag) const;
 
+	UFUNCTION(BlueprintCallable, Category = "EMR|Exam")
+	void CompleteExamForPatient(AEMRPatient* Patient, FGameplayTag ExamType, bool bSuccess);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Queue")
     void RemovePatientFromAllQueues(AEMRPatient* Patient);
@@ -83,6 +82,9 @@ private:
 	
 	UPROPERTY()
 	TMap<AEMRPatient*, FEMRQueueEffectHandles> PatientQueueEffects;
+
+	UPROPERTY()
+	TMap<AEMRPatient*, FActiveGameplayEffectHandle> PatientPhaseEffects;
 	
 	void ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag PhaseTag);
 
