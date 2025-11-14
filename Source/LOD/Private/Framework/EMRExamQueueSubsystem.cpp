@@ -4,6 +4,7 @@
 #include "AI/EMRPatient.h"
 #include "EMRTags.h"
 #include "AbilitySystemComponent.h"
+#include "EMRTreatmentSubsystem.h"
 #include "Data/Patient/EMRPatientData.h"
 
 
@@ -155,53 +156,32 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
 	}
 
 	TArray<AEMRPatient*>* Queue = ExamQueueMap.Find(ExamType);
-	UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] Looking for patient %s in queue %s"), 
-	   *Patient->GetName(), *ExamType.ToString());
-
 	if (!Queue)
 	{
 		UE_LOG(LogTemp, Error, TEXT("[ExamQueue] ❌ Queue not found for exam type: %s"), *ExamType.ToString());
-        
-		// ✅ Log : Afficher toutes les files existantes
-		UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] Available queues:"));
-		for (const auto& Pair : ExamQueueMap)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("  - %s (size: %d)"), *Pair.Key.ToString(), Pair.Value.Num());
-		}
 		return;
 	}
 
-	UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] ✅ Queue found with %d patients"), Queue->Num());
-
-	for (int32 i = 0; i < Queue->Num(); i++)
-	{
-		AEMRPatient* QueuedPatient = (*Queue)[i];
-		UE_LOG(LogTemp, Warning, TEXT("  [%d] Patient: %s (ptr: %p)"), 
-			i, 
-			QueuedPatient ? *QueuedPatient->GetName() : TEXT("NULL"),
-			QueuedPatient);
-	}
-
-	UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] Searching for patient ptr: %p"), Patient);
 	
 	if (Queue->Contains(Patient))
 	{
-		UE_LOG(LogTemp, Log, TEXT("[ExamQueue] ✅ Patient %s FOUND in queue"), *Patient->GetName());
-        
 		Queue->Remove(Patient);
 		RemoveQueueTagFromPatient(Patient, ExamType);
-
-		UE_LOG(LogTemp, Log, TEXT("[ExamQueue] Patient %s completed exam %s (Success: %s)"),
-			*Patient->GetName(), *ExamType.ToString(), bSuccess ? TEXT("Yes") : TEXT("No"));
-
+		
 		FGameplayTag NewPhaseTag = bSuccess ? EMRTags::Patient::Phase::ExamCompleted : EMRTags::Patient::Phase::WaitingExam;
 		ChangePatientPhaseTag(Patient, NewPhaseTag);
 	}
+
+	if (!HasAnyQueueTags(Patient))
+	{
+		TransitionPatientToTreatment(Patient);
+	}
 	else
 	{
-		UE_LOG(LogTemp, Error, TEXT("[ExamQueue] ❌ Patient %s NOT found in queue for exam %s"), 
-			*Patient->GetName(), *ExamType.ToString());
+		ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingExam);
 	}
+
+	NotifyMachinesOfType(ExamType);
 }
 
 
@@ -433,4 +413,44 @@ void UEMRExamQueueSubsystem::NotifyMachinesOfType(FGameplayTag ExamTag)
 	OnPatientAddedToExamQueue.Broadcast(ExamTag);
 
 	UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Broadcast complete for: %s"), *ExamTag.ToString());
+}
+
+
+bool UEMRExamQueueSubsystem::HasAnyQueueTags(AEMRPatient* Patient) const
+{
+	if (!Patient)
+	{
+		return false;
+	}
+
+	UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+	if (!ASC)
+	{
+		return false;
+	}
+
+	return ASC->HasMatchingGameplayTag(EMRTags::Patient::Queue::Root);
+}
+
+
+void UEMRExamQueueSubsystem::TransitionPatientToTreatment(AEMRPatient* Patient)
+{
+	if (!Patient)
+	{
+		return;
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Patient %s: All exams completed, transitioning to treatment"),
+		*Patient->GetName());
+	
+	UEMRTreatmentSubsystem* TreatmentSubsystem = GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>();
+	if (TreatmentSubsystem)
+	{
+		ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingTreatment);
+		TreatmentSubsystem->AddPatientToTreatmentQueue(Patient);
+	}
+	else
+	{
+		UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem] TreatmentSubsystem not found!"));
+	}
 }

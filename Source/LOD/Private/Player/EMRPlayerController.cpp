@@ -155,21 +155,6 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
 }
 
 
-void AEMRPlayerController::Server_CompleteMachineTask_Implementation(AEMRPatient* Patient, FGameplayTag MachineType, bool bSuccess)
-{
-	if (!Patient)
-	{
-		return;
-	}
-
-	UEMRExamQueueSubsystem* ExamQueue = GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
-	if (!ExamQueue)
-	{
-		return;
-	}
-
-	ExamQueue->CompleteExamForPatient(Patient, MachineType, bSuccess);
-}
 
 
 void AEMRPlayerController::SpawnGameplayWidget()

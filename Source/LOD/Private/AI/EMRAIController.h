@@ -24,33 +24,7 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
-	void SetupSightPerception();
-	
-	void SetPawnGenericTeamID(APawn* InPawn);
-	
 	void GetPawnBlackboardComponent();
-	void BindToGameplayTagChange();
-	
-	void SetCurrentTarget(AActor* NewTarget);
-	AActor* GetCurrentTarget() const;
-
-	void EnableAllSenses();
-	void ClearAndDisableAllSenses();
-
-	
-	void OnStunTagUpdated(const FGameplayTag Tag, const int32 StunTagCount);
-	
-	void OnDeathTagUpdated(const FGameplayTag Tag, const int32 DeadTagCount);
-
-	UFUNCTION()
-	void TargetPerceptionUpdate(AActor* ActorPerceived, FAIStimulus Stimulus);
-
-	void ForgetActorIfDead(AActor* ActorToForget);
-
-	UFUNCTION()
-	void TargetPerceptionForgotten(AActor* ForgottenActor);
-	
-	AActor* GetNextPerceivedActor() const;
 
 	bool IsPawnStunned() { return bPawnStunned; };
 	
@@ -68,10 +42,4 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Behavior")
 	FName TargetBlackboardKeyName = TEXT("Target");
-	
-	UPROPERTY(VisibleDefaultsOnly, Category = "EMR|Perception")
-	TObjectPtr<UAIPerceptionComponent> AIPerceptionComponent = nullptr;
-
-	UPROPERTY(VisibleDefaultsOnly, Category = "EMR|Perception|Sight")
-	TObjectPtr<UAISenseConfig_Sight> SightConfig = nullptr;
 };

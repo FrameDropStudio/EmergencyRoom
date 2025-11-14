@@ -5,6 +5,7 @@
 #include "GameplayTagContainer.h"
 #include "EMRXRayMachineTaskWidget.generated.h"
 
+class UGameplayAbility;
 class UButton;
 class UImage;
 class UCanvasPanel;
@@ -153,4 +154,7 @@ private:
     /** Widget class for puzzle pieces */
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|UI")
     TSubclassOf<UEMRXRayPieceWidget> PieceWidgetClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay")
+	TSubclassOf<UGameplayAbility> XRayAbilityClass;
 };

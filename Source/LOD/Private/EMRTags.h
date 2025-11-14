@@ -226,6 +226,7 @@ namespace EMRTags
 
 		namespace Queue
 		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForCTScan);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForXRay);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForUltrasound);

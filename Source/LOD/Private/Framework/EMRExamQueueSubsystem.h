@@ -79,6 +79,9 @@ private:
 
     void NotifyMachinesOfType(FGameplayTag ExamTag);
 
+	bool HasAnyQueueTags(AEMRPatient* Patient) const;
+
+	void TransitionPatientToTreatment(AEMRPatient* Patient);
 	
 	UPROPERTY()
 	TMap<AEMRPatient*, FEMRQueueEffectHandles> PatientQueueEffects;

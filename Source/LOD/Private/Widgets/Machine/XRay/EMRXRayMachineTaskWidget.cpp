@@ -9,6 +9,8 @@
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Data/Patient/EMRPatientData.h"
+#include "GAS/Abilities/EMRGameplayAbility_PerformXRay.h"
+#include "Player/EMRPlayerCharacter.h"
 #include "Player/EMRPlayerController.h"
 
 
@@ -455,27 +457,47 @@ void UEMRXRayMachineTaskWidget::OnValidateButtonClicked()
         return;
     }
 
-    // Get patient pathologies as results
-    const UEMRPatientData* PatientData = CurrentPatient->GetPatientData();
-    if (!PatientData)
-    {
-        return;
-    }
-
-    TArray<FGameplayTag> Results = PatientData->GetPathologies().GetGameplayTagArray();
-
-    if (!CanSubmitResults(Results))
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[XRayWidget] Cannot submit results"));
-        return;
-    }
-
-    UE_LOG(LogTemp, Log, TEXT("[XRayWidget] Puzzle completed successfully with %d pathologies identified"), Results.Num());
-
-	if (AEMRPlayerController* PC = Cast<AEMRPlayerController>(GetOwningPlayer()))
+	AEMRPlayerController* PC = Cast<AEMRPlayerController>(GetOwningPlayer());
+	if (!PC)
 	{
-		PC->Server_CompleteMachineTask(CurrentPatient, EMRTags::Machine::XRay::Root, true);
-		PC->CloseMachineInteractionUI();
+		return;
+	}
+
+	AEMRPlayerCharacter* PlayerCharacter = PC->GetPawn<AEMRPlayerCharacter>();
+	if (!PlayerCharacter)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[XRayWidget] No player character"));
+		return;
+	}
+
+	UAbilitySystemComponent* ASC = PlayerCharacter->GetAbilitySystemComponent();
+	if (!ASC)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[XRayWidget] Player has no ASC"));
+		return;
+	}
+	
+	FGameplayEventData EventData;
+	EventData.Target = CurrentPatient;
+	EventData.Instigator = PC->GetPawn();
+
+	if (!XRayAbilityClass) { return; }
+	FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromClass(XRayAbilityClass);
+	if (Spec)
+	{
+		ASC->TriggerAbilityFromGameplayEvent(
+			Spec->Handle,
+			ASC->AbilityActorInfo.Get(),
+			EMRTags::Abilities::Exam::XRay,
+			&EventData,
+			*ASC);
+
+		UE_LOG(LogTemp, Log, TEXT("[XRayWidget] Triggered GA_PerformXRay for patient %s"),
+			*CurrentPatient->GetName());
+	}
+	else
+	{
+		UE_LOG(LogTemp, Error, TEXT("[XRayWidget] GA_PerformXRay not found in player's ASC"));
 	}
 }
 

@@ -52,7 +52,7 @@ void AEMRBaseMachine::BeginPlay()
 
 	if (!MachineTypeTag.IsValid())
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Machine] %s has no MachineTypeTag set!"), *GetName());
+		UE_LOG(LogTemp, Error, TEXT("[Machine] %s has no MachineTypeTag set!"), *GetName());
 		return;
 	}
 

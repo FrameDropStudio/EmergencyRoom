@@ -45,9 +45,6 @@ public:
 	
 	UFUNCTION(Server, Reliable)
 	void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams);
-
-	UFUNCTION(Server, Reliable)
-	void Server_CompleteMachineTask(AEMRPatient* Patient, FGameplayTag MachineType, bool bSuccess);
 	
 private:
 	void SpawnGameplayWidget();

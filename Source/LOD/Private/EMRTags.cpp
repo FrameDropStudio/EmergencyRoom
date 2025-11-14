@@ -275,6 +275,7 @@ namespace EMRTags
 
 		namespace Queue
 		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root , "EMR.Patient.Queue", "Wait in queue root");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForCTScan , "EMR.Patient.Queue.WaitingForCTScan", "Wait in queue for CTScan");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForXRay , "EMR.Patient.Queue.WaitingForXRay", "Wait in queue for XRay");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForUltrasound , "EMR.Patient.Queue.WaitingForUltrasound", "Wait in queue for Ultrasound");

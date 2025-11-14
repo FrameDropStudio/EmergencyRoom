@@ -193,8 +193,6 @@ FReply UEMRXRayPieceWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry,
 				return FReply::Handled()
 					.CaptureMouse(TakeWidget())
 					.DetectDrag(TakeWidget(), EKeys::LeftMouseButton);
-				
-				return FReply::Handled().DetectDrag(TakeWidget(), EKeys::LeftMouseButton);
 			}
 		}
 	}
@@ -209,7 +207,6 @@ FReply UEMRXRayPieceWidget::NativeOnMouseButtonUp(const FGeometry& InGeometry, c
     {
         StopDragging();
     	return FReply::Handled().ReleaseMouseCapture();
-        return FReply::Handled();
     }
 
     return FReply::Unhandled();
