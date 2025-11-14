@@ -6,7 +6,7 @@
 #include "AI/EMRPatient.h"
 #include "Widgets/Patient/EMRPatientFolderWidget.h"
 #include "Widgets/Patient/EMRPatientUIController.h"
-#include "Widgets/Machine/EMRBaseMachineSpecificWidget.h"
+#include "Widgets/Machine/EMRBaseMachineTaskWidget.h"
 #include "Components/NamedSlot.h"
 
 
@@ -45,10 +45,10 @@ void UEMRMachineInteractionWidget::InitializeMachineInteraction(UEMRPatientUICon
     }
 
     // Create and initialize machine-specific widget
-    TSubclassOf<UEMRBaseMachineSpecificWidget> MachineWidgetClass = GetMachineWidgetClass(MachineType);
+    TSubclassOf<UEMRBaseMachineTaskWidget> MachineWidgetClass = GetMachineWidgetClass(MachineType);
     if (MachineWidgetClass && Slot_MachineWidget)
     {
-        CurrentMachineWidget = CreateWidget<UEMRBaseMachineSpecificWidget>(this, MachineWidgetClass);
+        CurrentMachineWidget = CreateWidget<UEMRBaseMachineTaskWidget>(this, MachineWidgetClass);
         if (CurrentMachineWidget)
         {
             Slot_MachineWidget->ClearChildren();
@@ -60,8 +60,8 @@ void UEMRMachineInteractionWidget::InitializeMachineInteraction(UEMRPatientUICon
 }
 
 
-TSubclassOf<UEMRBaseMachineSpecificWidget> UEMRMachineInteractionWidget::GetMachineWidgetClass_Implementation(FGameplayTag MachineType) const
+TSubclassOf<UEMRBaseMachineTaskWidget> UEMRMachineInteractionWidget::GetMachineWidgetClass_Implementation(FGameplayTag MachineType) const
 {
-	const TSubclassOf<UEMRBaseMachineSpecificWidget>* FoundClass = MachineWidgetClassMap.Find(MachineType);
+	const TSubclassOf<UEMRBaseMachineTaskWidget>* FoundClass = MachineWidgetClassMap.Find(MachineType);
 	return FoundClass ? *FoundClass : nullptr;
 }

@@ -7,7 +7,7 @@
 #include "Blueprint/UserWidget.h"
 #include "EMRMachineInteractionWidget.generated.h"
 
-class UEMRBaseMachineSpecificWidget;
+class UEMRBaseMachineTaskWidget;
 class UEMRPatientFolderWidget;
 class UEMRPatientUIController;
 class AEMRPatient;
@@ -29,11 +29,11 @@ protected:
 	virtual void NativeDestruct() override;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Machine", meta = (Categories = "EMR.Machine"))
-	TMap<FGameplayTag, TSubclassOf<UEMRBaseMachineSpecificWidget>> MachineWidgetClassMap;
+	TMap<FGameplayTag, TSubclassOf<UEMRBaseMachineTaskWidget>> MachineWidgetClassMap;
 	
 	/** Factory method to create the specific machine widget */
 	UFUNCTION(BlueprintNativeEvent, Category = "EMR|Machine")
-	TSubclassOf<UEMRBaseMachineSpecificWidget> GetMachineWidgetClass(FGameplayTag MachineType) const;
+	TSubclassOf<UEMRBaseMachineTaskWidget> GetMachineWidgetClass(FGameplayTag MachineType) const;
 
 private:
 	/** Left panel - Patient information */
@@ -48,7 +48,7 @@ private:
 	TObjectPtr<UEMRPatientUIController> UIController;
 
 	UPROPERTY()
-	TObjectPtr<UEMRBaseMachineSpecificWidget> CurrentMachineWidget;
+	TObjectPtr<UEMRBaseMachineTaskWidget> CurrentMachineWidget;
 
 	UPROPERTY()
 	TObjectPtr<const AEMRPatient> CurrentPatient;

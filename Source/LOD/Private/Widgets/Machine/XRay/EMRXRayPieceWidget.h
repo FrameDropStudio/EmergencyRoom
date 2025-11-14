@@ -4,6 +4,7 @@
 #include "Blueprint/UserWidget.h"
 #include "EMRXRayPieceWidget.generated.h"
 
+class UBorder;
 class UImage;
 class UButton;
 struct FEMRXRayPieceData;
@@ -107,6 +108,8 @@ private:
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UButton> Button_Piece;
 
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UBorder> Border_Validation;
 	
     /** Visual feedback colors */
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Piece|Visual")

@@ -1,9 +1,9 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
-#include "Widgets/Machine/EMRBaseMachineSpecificWidget.h"
+#include "Widgets/Machine/EMRBaseMachineTaskWidget.h"
 #include "GameplayTagContainer.h"
-#include "EMRReceptionMachineSpecificWidget.generated.h"
+#include "EMRReceptionMachineTaskWidget.generated.h"
 
 class UEMRExamQueueSubsystem;
 class UButton;
@@ -14,7 +14,7 @@ class UImage;
  * Player selects appropriate medical exams based on patient's pathology
  */
 UCLASS()
-class LOD_API UEMRReceptionMachineSpecificWidget : public UEMRBaseMachineSpecificWidget
+class LOD_API UEMRReceptionMachineTaskWidget : public UEMRBaseMachineTaskWidget
 {
     GENERATED_BODY()
 

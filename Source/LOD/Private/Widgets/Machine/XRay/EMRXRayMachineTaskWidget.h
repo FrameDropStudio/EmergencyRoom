@@ -1,9 +1,9 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
-#include "Widgets/Machine/EMRBaseMachineSpecificWidget.h"
+#include "Widgets/Machine/EMRBaseMachineTaskWidget.h"
 #include "GameplayTagContainer.h"
-#include "EMRXRayMachineSpecificWidget.generated.h"
+#include "EMRXRayMachineTaskWidget.generated.h"
 
 class UButton;
 class UImage;
@@ -34,6 +34,13 @@ struct FEMRXRayPieceData
     UPROPERTY(EditAnywhere, BlueprintReadWrite)
     TObjectPtr<UTexture2D> PieceTexture = nullptr;
 
+	/** UV coordinates for texture slicing */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FVector2D UVPosition = FVector2D::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FVector2D UVSize = FVector2D::ZeroVector;
+
     /** Is piece correctly placed? */
     UPROPERTY(BlueprintReadOnly)
     bool bCorrectlyPlaced = false;
@@ -45,7 +52,7 @@ struct FEMRXRayPieceData
  */
 
 UCLASS()
-class LOD_API UEMRXRayMachineSpecificWidget : public UEMRBaseMachineSpecificWidget
+class LOD_API UEMRXRayMachineTaskWidget : public UEMRBaseMachineTaskWidget
 {
     GENERATED_BODY()
 
@@ -136,6 +143,8 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Puzzle")
     float PieceSize = 200.0f;
+
+
 
     /** Map pathologies to X-Ray textures */
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Data", meta = (Categories = "EMR.Patient.Pathology"))

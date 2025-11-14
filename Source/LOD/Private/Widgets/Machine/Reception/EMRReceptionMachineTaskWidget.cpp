@@ -1,5 +1,5 @@
 ﻿
-#include "Widgets/Machine/EMRReceptionMachineSpecificWidget.h"
+#include "Widgets/Machine/Reception/EMRReceptionMachineTaskWidget.h"
 
 #include "EMRTags.h"
 #include "AI/EMRPatient.h"
@@ -9,7 +9,7 @@
 #include "Player/EMRPlayerController.h"
 
 
-void UEMRReceptionMachineSpecificWidget::NativeConstruct()
+void UEMRReceptionMachineTaskWidget::NativeConstruct()
 {
     Super::NativeConstruct();
 	
@@ -27,112 +27,112 @@ void UEMRReceptionMachineSpecificWidget::NativeConstruct()
 	// Bind exam buttons
 	if (Button_XRay)
 	{
-		Button_XRay->OnClicked.AddDynamic(this, &UEMRReceptionMachineSpecificWidget::OnXRayButtonClicked);
+		Button_XRay->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnXRayButtonClicked);
 	}
 
 	if (Button_CTScan)
 	{
-		Button_CTScan->OnClicked.AddDynamic(this, &UEMRReceptionMachineSpecificWidget::OnCTScanButtonClicked);
+		Button_CTScan->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnCTScanButtonClicked);
 	}
 
 	if (Button_Ultrasound)
 	{
-		Button_Ultrasound->OnClicked.AddDynamic(this, &UEMRReceptionMachineSpecificWidget::OnUltrasoundButtonClicked);
+		Button_Ultrasound->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnUltrasoundButtonClicked);
 	}
 
 	if (Button_Electrocardiogram)
 	{
-		Button_Electrocardiogram->OnClicked.AddDynamic(this, &UEMRReceptionMachineSpecificWidget::OnElectrocardiogramButtonClicked);
+		Button_Electrocardiogram->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnElectrocardiogramButtonClicked);
 	}
 
 	if (Button_Oximeter)
 	{
-		Button_Oximeter->OnClicked.AddDynamic(this, &UEMRReceptionMachineSpecificWidget::OnOximeterButtonClicked);
+		Button_Oximeter->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnOximeterButtonClicked);
 	}
 
 
 	/*if (Button_BloodTest)
 	{
-		Button_BloodTest->OnClicked.AddDynamic(this, &UEMRReceptionMachineSpecificWidget::OnBloodTestButtonClicked);
+		Button_BloodTest->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnBloodTestButtonClicked);
 	}*/
 
 	if (Button_UrineDipstick)
 	{
-		Button_UrineDipstick->OnClicked.AddDynamic(this, &UEMRReceptionMachineSpecificWidget::OnUrineDipstickButtonClicked);
+		Button_UrineDipstick->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnUrineDipstickButtonClicked);
 	}
 
 	if (Button_Troponin)
 	{
-		Button_Troponin->OnClicked.AddDynamic(this, &UEMRReceptionMachineSpecificWidget::OnTroponinButtonClicked);
+		Button_Troponin->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnTroponinButtonClicked);
 	}
 
 	if (Button_Glucose)
 	{
-		Button_Glucose->OnClicked.AddDynamic(this, &UEMRReceptionMachineSpecificWidget::OnGlucoseButtonClicked);
+		Button_Glucose->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnGlucoseButtonClicked);
 	}
 	
 	if (Button_Validate)
 	{
-		Button_Validate->OnClicked.AddDynamic(this, &UEMRReceptionMachineSpecificWidget::OnValidateButtonClicked);
+		Button_Validate->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnValidateButtonClicked);
 	}
 
 	if (Button_Close)
 	{
-		Button_Close->OnClicked.AddDynamic(this, &UEMRReceptionMachineSpecificWidget::OnCloseButtonClicked);
+		Button_Close->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnCloseButtonClicked);
 	}
 }
 
 
-void UEMRReceptionMachineSpecificWidget::NativeDestruct()
+void UEMRReceptionMachineTaskWidget::NativeDestruct()
 {
 	if (Button_XRay)
 	{
-		Button_XRay->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnXRayButtonClicked);
+		Button_XRay->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnXRayButtonClicked);
 	}
 
 	if (Button_CTScan)
 	{
-		Button_CTScan->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnCTScanButtonClicked);
+		Button_CTScan->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnCTScanButtonClicked);
 	}
 
 	if (Button_Ultrasound)
 	{
-		Button_Ultrasound->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnUltrasoundButtonClicked);
+		Button_Ultrasound->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnUltrasoundButtonClicked);
 	}
 
 	if (Button_Electrocardiogram)
 	{
-		Button_Electrocardiogram->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnElectrocardiogramButtonClicked);
+		Button_Electrocardiogram->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnElectrocardiogramButtonClicked);
 	}
 
 	if (Button_Oximeter)
 	{
-		Button_Oximeter->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnOximeterButtonClicked);
+		Button_Oximeter->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnOximeterButtonClicked);
 	}
 
 	if (Button_UrineDipstick)
 	{
-		Button_UrineDipstick->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnUrineDipstickButtonClicked);
+		Button_UrineDipstick->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnUrineDipstickButtonClicked);
 	}
 
 	if (Button_Troponin)
 	{
-		Button_Troponin->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnTroponinButtonClicked);
+		Button_Troponin->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnTroponinButtonClicked);
 	}
 
 	if (Button_Glucose)
 	{
-		Button_Glucose->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnGlucoseButtonClicked);
+		Button_Glucose->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnGlucoseButtonClicked);
 	}
 
 	if (Button_Validate)
 	{
-		Button_Validate->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnValidateButtonClicked);
+		Button_Validate->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnValidateButtonClicked);
 	}
 
 	if (Button_Close)
 	{
-		Button_Close->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineSpecificWidget::OnCloseButtonClicked);
+		Button_Close->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnCloseButtonClicked);
 	}
 
 	
@@ -143,7 +143,7 @@ void UEMRReceptionMachineSpecificWidget::NativeDestruct()
 }
 
 
-void UEMRReceptionMachineSpecificWidget::InitializeMachineWidget(AEMRPatient* Patient)
+void UEMRReceptionMachineTaskWidget::InitializeMachineWidget(AEMRPatient* Patient)
 {
     Super::InitializeMachineWidget(Patient);
 	
@@ -151,7 +151,7 @@ void UEMRReceptionMachineSpecificWidget::InitializeMachineWidget(AEMRPatient* Pa
 }
 
 
-void UEMRReceptionMachineSpecificWidget::ToggleExamSelection(FGameplayTag ExamTag)
+void UEMRReceptionMachineTaskWidget::ToggleExamSelection(FGameplayTag ExamTag)
 {
     if (!ExamTag.IsValid())
     {
@@ -178,7 +178,7 @@ void UEMRReceptionMachineSpecificWidget::ToggleExamSelection(FGameplayTag ExamTa
 }
 
 
-void UEMRReceptionMachineSpecificWidget::UpdateButtonVisuals(UButton* Button, FGameplayTag ExamTag)
+void UEMRReceptionMachineTaskWidget::UpdateButtonVisuals(UButton* Button, FGameplayTag ExamTag)
 {
 	if (!Button)
 	{
@@ -201,7 +201,7 @@ void UEMRReceptionMachineSpecificWidget::UpdateButtonVisuals(UButton* Button, FG
 }
 
 
-void UEMRReceptionMachineSpecificWidget::OnValidateButtonClicked()
+void UEMRReceptionMachineTaskWidget::OnValidateButtonClicked()
 {
  	TArray<FGameplayTag> Results = SelectedExams.Array();
     
@@ -234,19 +234,19 @@ void UEMRReceptionMachineSpecificWidget::OnValidateButtonClicked()
 }
 
 
-bool UEMRReceptionMachineSpecificWidget::IsExamSelected(FGameplayTag ExamTag) const
+bool UEMRReceptionMachineTaskWidget::IsExamSelected(FGameplayTag ExamTag) const
 {
     return SelectedExams.Contains(ExamTag);
 }
 
 
-TArray<FGameplayTag> UEMRReceptionMachineSpecificWidget::GetSelectedExams() const
+TArray<FGameplayTag> UEMRReceptionMachineTaskWidget::GetSelectedExams() const
 {
     return SelectedExams.Array();
 }
 
 
-FGameplayTagContainer UEMRReceptionMachineSpecificWidget::GetPatientPathologies() const
+FGameplayTagContainer UEMRReceptionMachineTaskWidget::GetPatientPathologies() const
 {
     if (!CurrentPatient)
     {
@@ -263,60 +263,60 @@ FGameplayTagContainer UEMRReceptionMachineSpecificWidget::GetPatientPathologies(
 }
 
 
-bool UEMRReceptionMachineSpecificWidget::CanSubmitResults_Implementation(const TArray<FGameplayTag>& Results) const
+bool UEMRReceptionMachineTaskWidget::CanSubmitResults_Implementation(const TArray<FGameplayTag>& Results) const
 {
     // Needs to select at least 1 exam
     return Results.Num() > 0;
 }
 
 
-void UEMRReceptionMachineSpecificWidget::OnXRayButtonClicked()
+void UEMRReceptionMachineTaskWidget::OnXRayButtonClicked()
 {
 	ToggleExamSelection(EMRTags::Machine::XRay::Root);
 }
 
-void UEMRReceptionMachineSpecificWidget::OnCTScanButtonClicked()
+void UEMRReceptionMachineTaskWidget::OnCTScanButtonClicked()
 {
 	ToggleExamSelection(EMRTags::Machine::CTScan::Root);
 }
 
-void UEMRReceptionMachineSpecificWidget::OnUltrasoundButtonClicked()
+void UEMRReceptionMachineTaskWidget::OnUltrasoundButtonClicked()
 {
 	ToggleExamSelection(EMRTags::Machine::Ultrasound::Root);
 }
 
-void UEMRReceptionMachineSpecificWidget::OnElectrocardiogramButtonClicked()
+void UEMRReceptionMachineTaskWidget::OnElectrocardiogramButtonClicked()
 {
 	ToggleExamSelection(EMRTags::Machine::Electrocardiogram::Root);
 }
 
-void UEMRReceptionMachineSpecificWidget::OnOximeterButtonClicked()
+void UEMRReceptionMachineTaskWidget::OnOximeterButtonClicked()
 {
 	ToggleExamSelection(EMRTags::Machine::Oximeter::Root);
 }
 
-/*void UEMRReceptionMachineSpecificWidget::OnBloodTestButtonClicked()
+/*void UEMRReceptionMachineTaskWidget::OnBloodTestButtonClicked()
 {
 	ToggleExamSelection(EMRTags::Machine::::BloodTest);
 }*/
 
-void UEMRReceptionMachineSpecificWidget::OnUrineDipstickButtonClicked()
+void UEMRReceptionMachineTaskWidget::OnUrineDipstickButtonClicked()
 {
 	ToggleExamSelection(EMRTags::Machine::LabAnalyzer::Root);
 }
 
-void UEMRReceptionMachineSpecificWidget::OnTroponinButtonClicked()
+void UEMRReceptionMachineTaskWidget::OnTroponinButtonClicked()
 {
 	ToggleExamSelection(EMRTags::Machine::LabAnalyzer::Root);
 }
 
-void UEMRReceptionMachineSpecificWidget::OnGlucoseButtonClicked()
+void UEMRReceptionMachineTaskWidget::OnGlucoseButtonClicked()
 {
 	ToggleExamSelection(EMRTags::Machine::LabAnalyzer::Root);
 }
 
 
-void UEMRReceptionMachineSpecificWidget::OnCloseButtonClicked()
+void UEMRReceptionMachineTaskWidget::OnCloseButtonClicked()
 {
 	UE_LOG(LogTemp, Log, TEXT("[ReceptionWidget] Close button clicked"));
 

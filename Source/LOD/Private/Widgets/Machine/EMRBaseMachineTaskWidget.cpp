@@ -1,10 +1,10 @@
 ﻿
-#include "EMRBaseMachineSpecificWidget.h"
+#include "EMRBaseMachineTaskWidget.h"
 
 #include "AI/EMRPatient.h"
 
 
-void UEMRBaseMachineSpecificWidget::InitializeMachineWidget(AEMRPatient* Patient)
+void UEMRBaseMachineTaskWidget::InitializeMachineWidget(AEMRPatient* Patient)
 {
 	if (!Patient)
 	{
@@ -17,7 +17,7 @@ void UEMRBaseMachineSpecificWidget::InitializeMachineWidget(AEMRPatient* Patient
 }
 
 
-bool UEMRBaseMachineSpecificWidget::CanSubmitResults_Implementation(const TArray<FGameplayTag>& Results) const
+bool UEMRBaseMachineTaskWidget::CanSubmitResults_Implementation(const TArray<FGameplayTag>& Results) const
 {
 	// Default: allow submission if at least 1 result
 	return Results.Num() > 0;

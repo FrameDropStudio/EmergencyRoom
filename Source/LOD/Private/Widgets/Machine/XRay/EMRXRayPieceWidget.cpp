@@ -1,9 +1,11 @@
 ﻿
 #include "Widgets/Machine/XRay/EMRXRayPieceWidget.h"
-#include "Widgets/Machine/XRay/EMRXRayMachineSpecificWidget.h"
+#include "Widgets/Machine/XRay/EMRXRayMachineTaskWidget.h"
 #include "Components/Image.h"
 #include "Components/Button.h"
-#include "Blueprint/WidgetLayoutLibrary.h"
+#include "Components/Border.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 
 
 void UEMRXRayPieceWidget::NativeConstruct()
@@ -40,7 +42,33 @@ void UEMRXRayPieceWidget::InitializePiece(const FEMRXRayPieceData& InPieceData)
 
     if (Image_Piece && InPieceData.PieceTexture)
     {
-        Image_Piece->SetBrushFromTexture(InPieceData.PieceTexture);
+    	FSlateBrush Brush;
+    	Brush.SetResourceObject(InPieceData.PieceTexture);
+    	
+    	Brush.SetUVRegion(FBox2D(InPieceData.UVPosition,InPieceData.UVPosition + InPieceData.UVSize));
+
+    	const FVector2D TextureSize(InPieceData.PieceTexture->GetSizeX(), InPieceData.PieceTexture->GetSizeY());
+    	const FVector2D PieceSizeInPixels = InPieceData.UVSize * TextureSize;
+
+    	Brush.ImageSize = PieceSizeInPixels;
+    	Brush.DrawAs = ESlateBrushDrawType::Image;
+    	Brush.Tiling = ESlateBrushTileType::NoTile;
+        
+    	Image_Piece->SetBrush(Brush);
+
+    	if (Button_Piece)
+    	{
+    		if (UCanvasPanelSlot* ButtonSlot = Cast<UCanvasPanelSlot>(Button_Piece->Slot))
+    		{
+    			ButtonSlot->SetSize(PieceSizeInPixels);
+    		}
+    	}
+    	
+    	UE_LOG(LogTemp, Warning, TEXT("[DEBUG] InitPiece %d | UV: (%.3f,%.3f) + (%.3f,%.3f) | Pos: (%.2f,%.2f)"),
+		   PieceID,
+		   InPieceData.UVPosition.X, InPieceData.UVPosition.Y,
+		   InPieceData.UVSize.X, InPieceData.UVSize.Y,
+		   CurrentPosition.X, CurrentPosition.Y);
     }
 
     UpdateVisualFeedback();
@@ -86,6 +114,18 @@ void UEMRXRayPieceWidget::UpdateVisualFeedback()
     }
 
     Image_Piece->SetColorAndOpacity(TargetColor);
+
+	if (Border_Validation)
+	{
+		if (bCorrectlyPlaced)
+		{
+			Border_Validation->SetBrushColor(FLinearColor::Green);
+		}
+		else
+		{
+			Border_Validation->SetBrushColor(FLinearColor::Transparent);
+		}
+	}
 }
 
 
@@ -124,15 +164,35 @@ void UEMRXRayPieceWidget::StopDragging()
 
 FReply UEMRXRayPieceWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
-    if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
-    {
-        FVector2D LocalMousePosition = InGeometry.AbsoluteToLocal(InMouseEvent.GetScreenSpacePosition());
-        DragOffset = LocalMousePosition;
+	if (bCorrectlyPlaced)
+	{
+		return FReply::Handled();
+	}
+	
+	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+	{
+		if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Slot))
+		{
+			UCanvasPanel* ParentCanvas = Cast<UCanvasPanel>(GetParent());
+			if (ParentCanvas)
+			{
+				FVector2D ScreenSpacePosition = InMouseEvent.GetScreenSpacePosition();
+				FVector2D LocalPositionInCanvas = ParentCanvas->GetCachedGeometry().AbsoluteToLocal(ScreenSpacePosition);
 
-        StartDragging();
+				DragOffset = LocalPositionInCanvas - CanvasSlot->GetPosition();
 
-        return FReply::Handled().DetectDrag(TakeWidget(), EKeys::LeftMouseButton);
-    }
+				UE_LOG(LogTemp, Warning, TEXT("[DEBUG] MouseDown Piece %d | Canvas Pos: (%.2f,%.2f) | Mouse Canvas: (%.2f,%.2f) | Offset: (%.2f,%.2f)"),
+					PieceID,
+					CanvasSlot->GetPosition().X, CanvasSlot->GetPosition().Y,
+					LocalPositionInCanvas.X, LocalPositionInCanvas.Y,
+					DragOffset.X, DragOffset.Y);
+
+				StartDragging();
+
+				return FReply::Handled().DetectDrag(TakeWidget(), EKeys::LeftMouseButton);
+			}
+		}
+	}
 
     return FReply::Unhandled();
 }
@@ -152,18 +212,27 @@ FReply UEMRXRayPieceWidget::NativeOnMouseButtonUp(const FGeometry& InGeometry, c
 
 FReply UEMRXRayPieceWidget::NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
-    if (bDragging)
-    {
-        FVector2D ScreenSpacePosition = InMouseEvent.GetScreenSpacePosition();
-        FVector2D ViewportPosition = UWidgetLayoutLibrary::GetViewportWidgetGeometry(this).AbsoluteToLocal(ScreenSpacePosition);
+	if (bDragging)
+	{
+		if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Slot))
+		{
+			UCanvasPanel* ParentCanvas = Cast<UCanvasPanel>(GetParent());
+			if (ParentCanvas)
+			{
+				FVector2D ScreenSpacePosition = InMouseEvent.GetScreenSpacePosition();
 
-        CurrentPosition = ViewportPosition - DragOffset;
+				FVector2D LocalPositionInCanvas = ParentCanvas->GetCachedGeometry().AbsoluteToLocal(ScreenSpacePosition);
 
-        SetPositionInViewport(CurrentPosition);
+				FVector2D NewPosition = LocalPositionInCanvas - DragOffset;
 
-        return FReply::Handled();
-    }
+				CurrentPosition = NewPosition;
+				CanvasSlot->SetPosition(NewPosition);
 
+				return FReply::Handled();
+			}
+		}
+	}
+	
     return FReply::Unhandled();
 }
 

@@ -4,7 +4,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "GameplayTagContainer.h"
-#include "EMRBaseMachineSpecificWidget.generated.h"
+#include "EMRBaseMachineTaskWidget.generated.h"
 
 
 class UButton;
@@ -16,7 +16,7 @@ class AEMRPatient;
  * Base class for all machine-specific widgets (minigames)
  */
 UCLASS(Abstract, Blueprintable)
-class LOD_API UEMRBaseMachineSpecificWidget : public UUserWidget
+class LOD_API UEMRBaseMachineTaskWidget : public UUserWidget
 {
 	GENERATED_BODY()
 
