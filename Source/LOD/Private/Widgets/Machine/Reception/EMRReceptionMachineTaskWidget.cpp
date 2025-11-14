@@ -203,33 +203,34 @@ void UEMRReceptionMachineTaskWidget::UpdateButtonVisuals(UButton* Button, FGamep
 
 void UEMRReceptionMachineTaskWidget::OnValidateButtonClicked()
 {
- 	TArray<FGameplayTag> Results = SelectedExams.Array();
-    
-    if (!CanSubmitResults(Results))
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[ReceptionWidget] Cannot submit results"));
-        return;
-    }
-
-    if (!CurrentPatient)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[ReceptionWidget] No patient assigned"));
-        return;
-    }
+	UE_LOG(LogTemp, Warning, TEXT("[ReceptionWidget::OnValidateButtonClicked] Clicked on %s"), 
+	 GetWorld()->GetNetMode() == NM_Client ? TEXT("CLIENT") : TEXT("SERVER"));
 	
-    UEMRExamQueueSubsystem* QueueSubsystem = GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
-    if (QueueSubsystem)
-    {
-        QueueSubsystem->AddPatientToExamQueue(CurrentPatient, Results);
-        UE_LOG(LogTemp, Log, TEXT("[ReceptionWidget] Added patient to queue with %d exams"), Results.Num());
-    }
-
-	if (APlayerController* PC = GetOwningPlayer())
+	TArray<FGameplayTag> Results = SelectedExams.Array();
+    
+	if (!CanSubmitResults(Results))
 	{
-		if (AEMRPlayerController* EMRPC = Cast<AEMRPlayerController>(PC))
-		{
-			EMRPC->CloseMachineInteractionUI();
-		}
+		UE_LOG(LogTemp, Warning, TEXT("[ReceptionWidget] Cannot submit results (validation failed)"));
+		return;
+	}
+
+	if (!CurrentPatient)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[ReceptionWidget] CurrentPatient is NULL"));
+		return;
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("[ReceptionWidget] Submitting %d exams for patient %s"), 
+	   Results.Num(), *CurrentPatient->GetName());
+
+	if (AEMRPlayerController* PC = Cast<AEMRPlayerController>(GetOwningPlayer()))
+	{
+		PC->Server_ValidateExams(CurrentPatient, Results);
+		PC->CloseMachineInteractionUI();
+	}
+	else
+	{
+		UE_LOG(LogTemp, Error, TEXT("[ReceptionWidget] PlayerController cast failed"));
 	}
 }
 

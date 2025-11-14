@@ -20,6 +20,8 @@ class LOD_API AEMRBaseMachine : public AActor, public IEMRInteractableInterface
 public:
 	AEMRBaseMachine();
 
+	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
+
 	virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
 
 	UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
@@ -28,6 +30,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
 	FRotator GetPatientWaitPointRotation() const;
 
+	
 protected:
 	virtual void BeginPlay() override;
 	
@@ -48,10 +51,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Machine")
 	TObjectPtr<UArrowComponent> PatientWaitPoint;
 
-	UPROPERTY(BlueprintReadOnly, Category = "EMR|Machine")
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "EMR|Machine")
 	TObjectPtr<AEMRPatient> CurrentPatient;
 
-	UPROPERTY(BlueprintReadOnly, Category = "EMR|Machine")
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "EMR|Machine")
 	bool bOccupied = false;
 
 private:

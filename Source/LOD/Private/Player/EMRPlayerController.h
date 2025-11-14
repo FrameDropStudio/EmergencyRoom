@@ -42,8 +42,10 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "EMR|UI")
 	bool IsMachineUIOpen() const;
-
-
+	
+	UFUNCTION(Server, Reliable)
+	void Server_ValidateExams(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams);
+	
 private:
 	void SpawnGameplayWidget();
 	void ShowWinLoseState();

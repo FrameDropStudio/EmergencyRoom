@@ -10,6 +10,7 @@
 #include "Components/SphereComponent.h"
 #include "Framework/EMRExamQueueSubsystem.h"
 #include "LOD/EMRCollisionChannels.h"
+#include "Net/UnrealNetwork.h"
 
 
 AEMRBaseMachine::AEMRBaseMachine()
@@ -33,6 +34,15 @@ AEMRBaseMachine::AEMRBaseMachine()
 	PatientWaitPoint->SetupAttachment(GetRootComponent());
 	PatientWaitPoint->SetArrowColor(FLinearColor::Green);
 	PatientWaitPoint->bIsScreenSizeScaled = true;
+}
+
+
+void AEMRBaseMachine::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(AEMRBaseMachine, bOccupied);
+	DOREPLIFETIME(AEMRBaseMachine, CurrentPatient);
 }
 
 
@@ -81,11 +91,21 @@ FRotator AEMRBaseMachine::GetPatientWaitPointRotation() const
 
 void AEMRBaseMachine::OnPatientAddedToQueue(FGameplayTag ExamTag)
 {
-	if (ExamTag != MachineTypeTag)
+	UE_LOG(LogTemp, Warning, TEXT("[Machine %s] OnPatientAddedToQueue called with tag %s on %s"), 
+	*GetName(), 
+	*ExamTag.ToString(),
+	HasAuthority() ? TEXT("SERVER") : TEXT("CLIENT"));
+	
+	if (!ExamTag.MatchesTag(MachineTypeTag))
 	{
+		UE_LOG(LogTemp, Log, TEXT("[Machine %s] Exam type mismatch (expected %s, got %s)"), 
+			*GetName(), *MachineTypeTag.ToString(), *ExamTag.ToString());
 		return;
 	}
 
+	UE_LOG(LogTemp, Warning, TEXT("[Machine %s] Exam type matches! Calling TryAssignNextPatient"), 
+	 *GetName());
+	
 	if (!bOccupied)
 	{
 		TryAssignNextPatient();

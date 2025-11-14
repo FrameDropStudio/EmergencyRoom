@@ -25,23 +25,42 @@ void UEMRExamQueueSubsystem::Deinitialize()
 
 void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const TArray<FGameplayTag>& ExamTags)
 {
-	if (!Patient || ExamTags.Num() == 0)
+	UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem::AddPatientToExamQueue] Called on %s"), 
+	GetWorld()->GetNetMode() == NM_Client ? TEXT("CLIENT") : TEXT("SERVER"));
+	
+	if (!Patient)
 	{
+		UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem] Patient is NULL"));
 		return;
 	}
 
+	if (ExamTags.Num() == 0)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem] No exam tags provided"));
+		return;
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] Adding patient %s to %d queues"), 
+		*Patient->GetName(), ExamTags.Num());
+	
 	// Add Patient to Queues
 	for (const FGameplayTag& ExamTag : ExamTags)
 	{
 		TArray<AEMRPatient*>& Queue = ExamQueueMap.FindOrAdd(ExamTag);
 		Queue.Add(Patient);
 
+		UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Added to queue %s (size: %d)"), 
+			*ExamTag.ToString(), Queue.Num());
+		
 		ApplyQueueTagToPatient(Patient, ExamTag);
 	}
 
 	// Change Patient Phase
 	FGameplayTag PhaseTag = EMRTags::Patient::Phase::WaitingExam;
 	ApplyPhaseEffect(Patient, PhaseTag);
+
+	UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] Notifying machines for %d exam types"), 
+	ExamTags.Num());
 	
 	for (const FGameplayTag& ExamTag : ExamTags)
 	{
@@ -306,11 +325,18 @@ void UEMRExamQueueSubsystem::NotifyMachinesOfType(FGameplayTag ExamTag)
 {
 	if (!ExamTag.IsValid())
 	{
+		UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem::NotifyMachines] Invalid ExamTag"));
 		return;
 	}
 
+	UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem::NotifyMachines] Broadcasting for %s on %s"), 
+	*ExamTag.ToString(), 
+	GetWorld()->GetNetMode() == NM_Client ? TEXT("CLIENT") : TEXT("SERVER"));
+
+	int32 ListenerCount = OnPatientAddedToExamQueue.IsBound() ? 1 : 0;
+	UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] Delegate has %d listeners"), ListenerCount);
+	
 	OnPatientAddedToExamQueue.Broadcast(ExamTag);
 
-	UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Notified machines for exam type: %s"), 
-		*ExamTag.ToString());
+	UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Broadcast complete for: %s"), *ExamTag.ToString());
 }

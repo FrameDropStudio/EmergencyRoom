@@ -52,7 +52,7 @@ protected:
 	UFUNCTION(BlueprintCallable, Category = "EMR|Reception")
 	void UpdateButtonVisuals(UButton* Button, FGameplayTag ExamTag);
 
-	
+
 private:
 	/** Map exam tags to buttons for visual updates */
 	UPROPERTY()

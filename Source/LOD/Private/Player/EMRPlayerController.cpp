@@ -5,7 +5,9 @@
 #include "EnhancedInputSubsystems.h"
 #include "GenericTeamAgentInterface.h"
 #include "EMRPlayerCharacter.h"
+#include "AI/EMRPatient.h"
 #include "Blueprint/UserWidget.h"
+#include "Framework/EMRExamQueueSubsystem.h"
 #include "Net/UnrealNetwork.h"
 #include "Widgets/EMRGameplayWidget.h"
 #include "Widgets/Machine/EMRMachineInteractionWidget.h"
@@ -121,6 +123,34 @@ void AEMRPlayerController::MatchFinished(AActor* ViewTarget, EEMRTeam WinningTea
 bool AEMRPlayerController::IsMachineUIOpen() const
 {
 	return CurrentMachineWidget != nullptr && CurrentMachineWidget->IsInViewport();
+}
+
+
+void AEMRPlayerController::Server_ValidateExams_Implementation(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams)
+{
+	if (!Patient)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_ValidateExams] Patient is NULL"));
+		return;
+	}
+    
+	if (Exams.Num() == 0)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_ValidateExams] No exams provided"));
+		return;
+	}
+
+	UEMRExamQueueSubsystem* QueueSubsystem = GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
+	if (!QueueSubsystem)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_ValidateExams] QueueSubsystem is NULL"));
+		return;
+	}
+    
+	UE_LOG(LogTemp, Warning, TEXT("[PlayerController::Server_ValidateExams] Adding %d exams for patient %s"), 
+		Exams.Num(), *Patient->GetName());
+        
+	QueueSubsystem->AddPatientToExamQueue(Patient, Exams);
 }
 
 
