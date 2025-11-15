@@ -6,6 +6,9 @@
 #include "Components/ArrowComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/WidgetComponent.h"
+#include "Widgets/EMRTreatmentScreenWidget.h"
+#include "Widgets/Patient/EMRPatientUIController.h"
 
 
 AEMRTreatmentBed::AEMRTreatmentBed()
@@ -22,6 +25,11 @@ AEMRTreatmentBed::AEMRTreatmentBed()
     // Patient position marker (offset above bed)
     PatientPositionMarker = CreateDefaultSubobject<UArrowComponent>(TEXT("PatientPositionMarker"));
     PatientPositionMarker->SetupAttachment(GetRootComponent());
+
+	TreatmentScreenComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("TreatmentScreen"));
+	TreatmentScreenComponent->SetupAttachment(GetRootComponent());
+	TreatmentScreenComponent->SetWidgetSpace(EWidgetSpace::World);
+	TreatmentScreenComponent->SetDrawSize(FVector2D(1920.0f, 1080.0f));
 }
 
 
@@ -60,6 +68,16 @@ void AEMRTreatmentBed::AssignPatient(AEMRPatient* Patient)
 
     CurrentPatient = Patient;
     UE_LOG(LogTemp, Log, TEXT("[TreatmentBed] Patient %s assigned to bed"), *Patient->GetName());
+
+	if (!PatientUIController)
+	{
+		PatientUIController = NewObject<UEMRPatientUIController>(this);
+	}
+
+	PatientUIController->BindToPatient(Patient);
+	PatientUIController->StartMonitoring();
+
+	UpdateScreenDisplay();
 }
 
 
@@ -90,4 +108,23 @@ FVector AEMRTreatmentBed::GetPatientWaitPointLocation() const
 FRotator AEMRTreatmentBed::GetPatientWaitPointRotation() const
 {
 	return PatientPositionMarker->GetComponentRotation();
+}
+
+
+void AEMRTreatmentBed::UpdateScreenDisplay()
+{
+	if (!TreatmentScreenComponent || !PatientUIController) return;
+
+	UEMRTreatmentScreenWidget* ScreenWidget = Cast<UEMRTreatmentScreenWidget>(TreatmentScreenComponent->GetWidget());
+
+	if (!ScreenWidget && TreatmentScreenWidgetClass)
+	{
+		TreatmentScreenComponent->SetWidgetClass(TreatmentScreenWidgetClass);
+		ScreenWidget = Cast<UEMRTreatmentScreenWidget>(TreatmentScreenComponent->GetWidget());
+	}
+
+	if (ScreenWidget)
+	{
+		ScreenWidget->BindToPatient(PatientUIController);
+	}
 }

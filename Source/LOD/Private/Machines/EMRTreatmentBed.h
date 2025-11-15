@@ -6,6 +6,8 @@
 #include "GameFramework/Actor.h"
 #include "EMRTreatmentBed.generated.h"
 
+class UEMRPatientUIController;
+class UWidgetComponent;
 class UArrowComponent;
 class AEMRPatient;
 class UEMRTreatmentSubsystem;
@@ -52,10 +54,23 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Treatment")
 	TObjectPtr<UStaticMeshComponent> BedMesh;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	TObjectPtr<UWidgetComponent> TreatmentScreenComponent;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+	TSubclassOf<UUserWidget> TreatmentScreenWidgetClass;
+
+	
 private:
+	void UpdateScreenDisplay();
+	
 	UPROPERTY()
 	TObjectPtr<AEMRPatient> CurrentPatient;
 
 	UPROPERTY()
 	TObjectPtr<UEMRTreatmentSubsystem> TreatmentSubsystem;
+
+	UPROPERTY()
+	TObjectPtr<UEMRPatientUIController> PatientUIController;
+	
 };
