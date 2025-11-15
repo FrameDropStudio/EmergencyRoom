@@ -28,12 +28,6 @@ class LOD_API UEMRAssetManager : public UAssetManager
 public:
 	static UEMRAssetManager& Get();
 	
-	void LoadPlayerSystemGenerics(const FStreamableDelegate& LoadFinishedCallback);
-	
-private:
-	void OnPlayerSystemGenericsLoadFinished(FStreamableDelegate Callback);
-
-	
 	/*******************************************/
 	/******************PATIENTS*****************/
 	/*******************************************/
@@ -43,18 +37,13 @@ public:
 	bool CollectLoadedPatients(TArray<const UEMRPatientData*>& OutLoadedPatients);
 	const UEMRPatientData* GetRandomPatient() const;
 	const UEMRPatientData* GetRandomPatientWithPathology(const FGameplayTag& PathologyTag) const;
-	
-	void LoadPatientSystemGenerics(const FStreamableDelegate& LoadFinishedCallback);
-	
+
 private:
 	void OnPatientsLoadFinished(FStreamableDelegate Callback);
-	void OnPatientSystemGenericsLoadFinished(FStreamableDelegate Callback);
-	
+
 	UPROPERTY()
 	TArray<const UEMRPatientData*> LoadedPatients;
 	
-
-
 
 	/*******************************************/
 	/******************ITEMS********************/
@@ -64,23 +53,12 @@ private:
 public:
 	void LoadShopItems(const FStreamableDelegate& LoadFinishedCallback);
 	bool CollectLoadedShopItems(TArray<const UEMRShopItemData*>& OutLoadedShopItems);
-
-	const FItemCollection* GetCombinationForItem(const UEMRShopItemData* Item) const;
-	const FItemCollection* GetIngredientForItem(const UEMRShopItemData* Item) const;
-
-private:
+	
 	void OnShopItemsLoadFinished(FStreamableDelegate Callback);
-	void BuildItemMaps();
-	void AddToCombinationMap(const UEMRShopItemData* Ingredient, const UEMRShopItemData* CombinationItem);
 	
-	UPROPERTY()
-	TMap<const UEMRShopItemData*, FItemCollection> ItemCombinationMap;
-
-	UPROPERTY()
-	TMap<const UEMRShopItemData*, FItemCollection> ItemIngredientMap;
+private:
 
 	
-		
 	/*******************************************/
 	/******************ECONOMY******************/
 	/*******************************************/

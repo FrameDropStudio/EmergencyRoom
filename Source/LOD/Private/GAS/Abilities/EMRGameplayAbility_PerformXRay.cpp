@@ -12,8 +12,11 @@ UEMRGameplayAbility_PerformXRay::UEMRGameplayAbility_PerformXRay()
 {
     InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
     NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
-	
-    AbilityTags.AddTag(EMRTags::Abilities::Exam::XRay);
+
+	FGameplayTagContainer AssetTags;
+	AssetTags.AddTag(EMRTags::Abilities::Exam::XRay);
+	SetAssetTags(AssetTags);
+
     BlockAbilitiesWithTag.AddTag(EMRTags::Patient::Phase::UnderTreatment);
 
 	FAbilityTriggerData TriggerData;

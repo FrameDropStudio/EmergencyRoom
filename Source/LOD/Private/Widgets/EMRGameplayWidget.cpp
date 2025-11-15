@@ -2,7 +2,6 @@
 #include "Widgets/EMRGameplayWidget.h"
 
 #include "AbilitySystemBlueprintLibrary.h"
-#include "EMRAbilityListViewWidget.h"
 #include "EMRGameplayMenuWidget.h"
 #include "Components/CanvasPanel.h"
 #include "Components/WidgetSwitcher.h"
@@ -37,14 +36,6 @@ void UEMRGameplayWidget::NativeConstruct()
 	{
 		Widget_GameplayMenu->GetResumeButtonClickedEventDelegate().AddDynamic(this, &ThisClass::ToggleGameplayMenu);
 	}
-}
-
-
-
-
-void UEMRGameplayWidget::ConfigureAbilities(const TMap<EAbilityInputID, TSubclassOf<UGameplayAbility>>& MainAbilities)
-{
-	ListView_Abilities->ConfigureAbilities(MainAbilities);
 }
 
 

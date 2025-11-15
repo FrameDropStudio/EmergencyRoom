@@ -37,8 +37,6 @@ public:
 	void ToggleGameplayMenu();
 	
 private:
-	void ConfigureAbilities(const TMap<EAbilityInputID, TSubclassOf<UGameplayAbility>>& MainAbilities);
-	
 	void OpenShop();
 	void CloseShop();
 	
@@ -46,52 +44,13 @@ private:
 	void SetFocusToGameAndUI();
 	void SetFocusToGameOnly();
 	
-	
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRPlayerStatWidget> Widget_AttackDamageStat;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRPlayerStatWidget> Widget_AbilityPowerStat;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRPlayerStatWidget> Widget_AttackSpeedStat;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRPlayerStatWidget> Widget_ArmorStat;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRPlayerStatWidget> Widget_MagicResistanceStat;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRPlayerStatWidget> Widget_MoveSpeedStat;
-	
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRPlayerStatWidget> Widget_CooldownReductionStat;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRPlayerStatWidget> Widget_ExperienceStat;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRPlayerStatWidget> Widget_GoldStat;
-
-	
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRAbilityListViewWidget> ListView_Abilities;
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRShopWidget> Widget_Shop;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRInventoryWidget> Widget_Inventory;
-	
 	
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRCrosshairWidget> Widget_Crosshair;
 	
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRMatchStatsWidget> Widget_MatchStats;
-
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRGameplayMenuWidget> Widget_GameplayMenu;
 

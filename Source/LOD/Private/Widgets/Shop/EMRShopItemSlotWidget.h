@@ -3,7 +3,6 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/IUserObjectListEntry.h"
-#include "Interfaces/EMRTreeNodeInterface.h"
 #include "Widgets/EMRItemWidget.h"
 #include "EMRShopItemSlotWidget.generated.h"
 
@@ -19,7 +18,7 @@ DECLARE_MULTICAST_DELEGATE_TwoParams(FOnItemAddedToCart, const UEMRShopItemData*
 
 
 UCLASS()
-class LOD_API UEMRShopItemSlotWidget : public UEMRItemWidget, public IUserObjectListEntry, public IEMRTreeNodeInterface
+class LOD_API UEMRShopItemSlotWidget : public UEMRItemWidget, public IUserObjectListEntry
 {
 	GENERATED_BODY()
 

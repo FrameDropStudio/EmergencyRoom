@@ -136,74 +136,9 @@ bool UEMRAssetManager::CollectLoadedShopItems(TArray<const UEMRShopItemData*>& O
 }
 
 
-const FItemCollection* UEMRAssetManager::GetCombinationForItem(const UEMRShopItemData* Item) const
-{
-	if (!Item) return nullptr;
-	
-	return ItemCombinationMap.Find(Item);
-}
-
-
-const FItemCollection* UEMRAssetManager::GetIngredientForItem(const UEMRShopItemData* Item) const
-{
-	if (!Item) return nullptr;
-	
-	return ItemIngredientMap.Find(Item);
-}
-
-
 void UEMRAssetManager::OnShopItemsLoadFinished(FStreamableDelegate Callback)
 {
 	Callback.ExecuteIfBound();
-	BuildItemMaps();
-}
-
-
-
-void UEMRAssetManager::BuildItemMaps()
-{
-	TArray<const UEMRShopItemData*> LoadedShopItems;
-	if (CollectLoadedShopItems(LoadedShopItems))
-	{
-		for (const UEMRShopItemData* Item : LoadedShopItems)
-		{
-			if (Item->GetIngredientItems().Num() == 0)
-			{
-				continue;
-			}
-
-			TArray<const UEMRShopItemData*> ItemIngredients;
-			for (const TSoftObjectPtr<UEMRShopItemData>& Ingredient : Item->GetIngredientItems())
-			{
-				const UEMRShopItemData* IngredientItem = Ingredient.LoadSynchronous();
-				
-				ItemIngredients.Add(IngredientItem);
-				AddToCombinationMap(IngredientItem, Item);
-			}
-
-			ItemIngredientMap.Add(Item, FItemCollection{ItemIngredients});
-		}
-	}
-}
-
-
-
-void UEMRAssetManager::AddToCombinationMap(const UEMRShopItemData* Ingredient, const UEMRShopItemData* CombinationItem)
-{
-	
-	FItemCollection* Combinations = ItemCombinationMap.Find(Ingredient);
-
-	if (Combinations)
-	{
-		if (!Combinations->Contains(CombinationItem))
-		{
-			Combinations->AddItem(CombinationItem);
-		}	
-	}
-	else
-	{
-		ItemCombinationMap.Add(Ingredient, FItemCollection{TArray<const UEMRShopItemData*>{CombinationItem}});
-	}
 }
 
 

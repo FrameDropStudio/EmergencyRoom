@@ -3,8 +3,6 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
-#include "GenericTeamAgentInterface.h"
-#include "GAS/Abilities/EMRGameplayTypes.h"
 #include "EMRGameMode.generated.h"
 
 
@@ -16,19 +14,9 @@ class AEMRGameMode : public AGameModeBase
 	GENERATED_BODY()
 
 public:
-	virtual APlayerController* SpawnPlayerController(ENetRole InRemoteRole, const FString& Options) override;
 	virtual void StartPlay() override;
 
 private:
-	FGenericTeamId GetTeamIDForPlayer(const APlayerController* PlayerController) const;
 
-	AActor* FindNextStartSpotForTeam(const FGenericTeamId& TeamID) const;
-
-	AEMRDestroyer* GetDestroyer() const;
-
-	void MatchFinished(AActor* ViewTarget, EEMRTeam WinningTeam); 
-	
-	UPROPERTY(EditDefaultsOnly, Category = "Map")
-	TMap<FGenericTeamId, FName> TeamPlayerStartTagMap;
 };
 

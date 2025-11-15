@@ -1,3 +1,0 @@
-﻿
-
-#include "EMRCameraAimingProfile.h"

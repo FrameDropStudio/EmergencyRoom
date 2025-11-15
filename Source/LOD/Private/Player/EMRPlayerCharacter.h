@@ -58,11 +58,7 @@ private:
 
 	UPROPERTY(VisibleDefaultsOnly, Category = "EMR|View")
 	TObjectPtr<UCameraComponent> Camera = nullptr;
-
-	UPROPERTY(VisibleDefaultsOnly, Category = "EMR|View")
-	TObjectPtr<UEMRCameraAimComponent> CameraAimComponent = nullptr;
-
-
+	
 	
 	/**********************************************************************/
 	/*                             Inputs                                 */
@@ -77,11 +73,6 @@ private:
 	void HandleLookInput(const FInputActionValue& InputActionValue);
 	void HandleMoveInput(const FInputActionValue& InputActionValue);
 	
-	void UpgradeAbilityLeaderDownInput(const FInputActionValue& InputActionValue);
-	void UpgradeAbilityLeaderUpInput(const FInputActionValue& InputActionValue);
-
-	void HandleUseInventoryItem(const FInputActionValue& InputActionValue);
-
 	void HandleAbilityInput(EAbilityInputID AbilityInputID);
 	void SetInputEnabled(const bool bIsEnabled);
 	
@@ -98,13 +89,7 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
 	TObjectPtr<UInputAction> MoveInputAction = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
-	TObjectPtr<UInputAction> UseInventoryItemInputAction = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
-	TObjectPtr<UInputAction> UpgradeAbilityLeaderInputAction = nullptr;
-
+	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Gameplay Abilities")
 	TMap<EAbilityInputID, TObjectPtr<const UInputAction>> GameplayAbilityInputActions;
 
@@ -118,8 +103,6 @@ public:
 	void GrantStartupEffects();
 	
 private:
-
-	
 	UFUNCTION(Server, Reliable)
 	void Server_SendGameplayEvent(FGameplayTag EventTag);
 	
@@ -144,8 +127,6 @@ protected:
 	
 	
 
-	
-
 	/**********************************************************************/
 	/*                             DEATH & RESPAWN                        */
 	/**********************************************************************/
@@ -161,8 +142,6 @@ protected:
 	/*                                UI                                  */
 	/**********************************************************************/
 
-private:
-	UPROPERTY()
-	TObjectPtr<UEMRInventoryComponent> PlayerInventoryComponent;
+
 };
 

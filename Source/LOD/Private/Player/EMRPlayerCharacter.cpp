@@ -8,9 +8,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
-#include "EMRCameraAimComponent.h"
 #include "GAS/Attributes/MobaAttributeSet_Hero.h"
-#include "Inventory/EMRInventoryComponent.h"
 #include "LOD/EMRCollisionChannels.h"
 
 
@@ -19,8 +17,6 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
 	InitializeCameraRig();
 
 	HeroAttributeSet = CreateDefaultSubobject<UMobaAttributeSet_Hero>(TEXT("HeroAttributeSet"));
-
-	PlayerInventoryComponent = CreateDefaultSubobject<UEMRInventoryComponent>(TEXT("InventoryComponent"));
 }
 
 
@@ -62,9 +58,6 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 	EnhancedInputComponent->BindAction(LookInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleLookInput);
 	EnhancedInputComponent->BindAction(MoveInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleMoveInput);
 	
-	EnhancedInputComponent->BindAction(UpgradeAbilityLeaderInputAction, ETriggerEvent::Started, this, &ThisClass::UpgradeAbilityLeaderDownInput);
-	EnhancedInputComponent->BindAction(UpgradeAbilityLeaderInputAction, ETriggerEvent::Completed, this, &ThisClass::UpgradeAbilityLeaderUpInput);
-	
 	for (const TPair<EAbilityInputID, TObjectPtr<const UInputAction>>& InputActionPair : GameplayAbilityInputActions)
 	{
 		if (!InputActionPair.Value)
@@ -75,8 +68,6 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 		
 		EnhancedInputComponent->BindAction(InputActionPair.Value, ETriggerEvent::Triggered, this, &ThisClass::HandleAbilityInput, InputActionPair.Key);
 	}
-
-	EnhancedInputComponent->BindAction(UseInventoryItemInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleUseInventoryItem);
 }
 
 
@@ -113,8 +104,6 @@ void AEMRPlayerCharacter::InitializeCameraRig()
 	GetCharacterMovement()->bUseControllerDesiredRotation = true;
 	// -1 in yaw make the rotation instant
 	GetCharacterMovement()->RotationRate = FRotator(0.f, -1.f, 0.f);
-
-	CameraAimComponent = CreateDefaultSubobject<UEMRCameraAimComponent>(TEXT("CameraAim"));
 }
 
 
@@ -149,8 +138,6 @@ void AEMRPlayerCharacter::HandleLookInput(const FInputActionValue& InputActionVa
 }
 
 
-
-
 void AEMRPlayerCharacter::HandleMoveInput(const FInputActionValue& InputActionValue)
 {
 	const FVector2D InputValue = InputActionValue.Get<FVector2D>();
@@ -165,28 +152,6 @@ void AEMRPlayerCharacter::HandleMoveInput(const FInputActionValue& InputActionVa
 		AddMovementInput(PlayerControllerRightDirection, InputValue.X);
 		AddMovementInput(PlayerControllerForwardDirection, InputValue.Y);
 	}
-}
-
-
-
-void AEMRPlayerCharacter::UpgradeAbilityLeaderDownInput(const FInputActionValue& InputActionValue)
-{
-	bUpgradeAbilityLeaderDown = true;	
-}
-
-
-
-void AEMRPlayerCharacter::UpgradeAbilityLeaderUpInput(const FInputActionValue& InputActionValue)
-{
-	bUpgradeAbilityLeaderDown = false;
-}
-
-
-void AEMRPlayerCharacter::HandleUseInventoryItem(const FInputActionValue& InputActionValue)
-{
-	int32 InputActionScalarValue = FMath::RoundToInt(InputActionValue.Get<float>());
-	UE_LOG(LogTemp, Warning, TEXT("jHandleUseInventoryItem, %d"), InputActionScalarValue)
-	PlayerInventoryComponent->TryActivateItemInSlot(InputActionScalarValue - 1 /* ItemSlots start at 0 */);
 }
 
 
@@ -221,7 +186,6 @@ void AEMRPlayerCharacter::Server_SendGameplayEvent_Implementation(FGameplayTag E
 {
 	UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(this, EventTag, FGameplayEventData());
 }
-
 
 
 void AEMRPlayerCharacter::GrantStartupAbilities()
