@@ -3,10 +3,12 @@
 #include "EMRShopWidget.h"
 
 #include "EMRShopItemSlotWidget.h"
+#include "Components/Button.h"
+#include "Components/TextBlock.h"
 #include "Components/TileView.h"
 #include "Framework/EMRAssetManager.h"
-#include "Inventory/EMRInventoryComponent.h"
-#include "Widgets/EMRTreeWidget.h"
+
+
 
 void UEMRShopWidget::NativeConstruct()
 {
@@ -16,14 +18,19 @@ void UEMRShopWidget::NativeConstruct()
 	LoadShopItems();
 	
 	// This is called whenever the TileView creates a visual row widget for an item.
-	TileView_ShopItemList->OnEntryWidgetGenerated().AddUObject(this, &UEMRShopWidget::OnShopItemWidgetGenerated);
-
-	if (GetOwningPlayerPawn())
+	if (TileView_ShopItemList)
 	{
-		OwnerInventoryComponent = GetOwningPlayerPawn()->GetComponentByClass<UEMRInventoryComponent>();
+		TileView_ShopItemList->OnEntryWidgetGenerated().AddUObject(this, &ThisClass::OnShopItemWidgetGenerated);
 	}
-}
 
+
+	if (Button_Checkout && !Button_Checkout->OnClicked.IsBound())
+	{
+		Button_Checkout->OnClicked.AddDynamic(this, &ThisClass::OnCheckoutClicked);
+	}
+
+	UpdateCartDisplay();
+}
 
 
 void UEMRShopWidget::LoadShopItems()
@@ -32,43 +39,124 @@ void UEMRShopWidget::LoadShopItems()
 }
 
 
-
 void UEMRShopWidget::OnShopItemsLoadFinished()
 {
 	TArray<const UEMRShopItemData*> LoadedShopItems;
 	UEMRAssetManager::Get().CollectLoadedShopItems(LoadedShopItems);
 
+	if (!TileView_ShopItemList) { return; }
+	
 	for (const UEMRShopItemData* ShopItem : LoadedShopItems)
 	{
 		// Populate the TileView with the loaded items.
-		if (TileView_ShopItemList)
-		{
-			TileView_ShopItemList->AddItem(const_cast<UEMRShopItemData*>(ShopItem));	
-		}
+		TileView_ShopItemList->AddItem(const_cast<UEMRShopItemData*>(ShopItem));	
 	}
 }
-
 
 
 void UEMRShopWidget::OnShopItemWidgetGenerated(UUserWidget& NewWidget)
 {
 	UEMRShopItemSlotWidget* ShopItemWidget = Cast<UEMRShopItemSlotWidget>(&NewWidget);
-	if (ShopItemWidget)
-	{
-		ShopItemsMap.Add(ShopItemWidget->GetShopItem(), ShopItemWidget);
-		ShopItemWidget->OnItemSelected.AddUObject(this, &ThisClass::ShowItemCombination);
-		
-		if (OwnerInventoryComponent)
+	if (!ShopItemWidget) { return; }
+
+	// Bind for when this ShopItem is added to cart
+	ShopItemWidget->OnItemAddedToCart.AddUObject(this, &ThisClass::OnItemAddedToCart);
+
+	ShopItemsMap.Add(ShopItemWidget->GetShopItem(), ShopItemWidget);
+}
+
+
+void UEMRShopWidget::OnItemAddedToCart(const UEMRShopItemData* Item, const int32 Quantity)
+{
+	if (!Item || Quantity <= 0) { return; }
+
+	// Search if Item is already in cart
+	FShoppingCartEntry* ExistingEntry = ShoppingCart.FindByPredicate(
+		[Item](const FShoppingCartEntry& Entry)
 		{
-			ShopItemWidget->OnItemPurchasedIssued.AddUObject(OwnerInventoryComponent, &UEMRInventoryComponent::TryPurchaseItem);
+			return Entry.Item == Item;
 		}
+	);
+
+	if (ExistingEntry)
+	{
+		ExistingEntry->Quantity += Quantity;
+	}
+	else
+	{
+		FShoppingCartEntry NewEntry;
+		NewEntry.Item = const_cast<UEMRShopItemData*>(Item);
+		NewEntry.Quantity = Quantity;
+		ShoppingCart.Add(NewEntry);
+	}
+
+	UpdateCartDisplay();
+
+	UE_LOG(LogTemp, Log, TEXT("Panier mis à jour : %s x%d (Total: %d$)"),
+		*Item->GetItemName().ToString(), Quantity, GetTotalCartCost());
+}
+
+
+void UEMRShopWidget::UpdateCartDisplay()
+{
+	if (ListView_ShoppingCart)
+	{
+		ListView_ShoppingCart->ClearListItems();
+
+		for (const FShoppingCartEntry& Entry : ShoppingCart)
+		{
+			UEMRShoppingCartEntryObject* EntryObject = NewObject<UEMRShoppingCartEntryObject>(this);
+			EntryObject->Init(Entry);
+			ListView_ShoppingCart->AddItem(EntryObject);		}
+
+		ListView_ShoppingCart->RegenerateAllEntries();
+	}
+
+	
+	if (Text_TotalCost)
+	{
+		const int32 TotalCost = GetTotalCartCost();
+		
+		Text_TotalCost->SetText(FText::Format(FText::FromString("{0}$"), FText::AsNumber(TotalCost)));
+	}
+
+	if (Text_TeamBudget)
+	{
+		// TODO: Récupérer depuis HospitalStorageComponent
+		const int32 TeamBudget = 5000;
+		Text_TeamBudget->SetText(FText::Format(FText::FromString("Budget: {0}$"),FText::AsNumber(TeamBudget)));
 	}
 }
 
 
-void UEMRShopWidget::ShowItemCombination(const UEMRShopItemSlotWidget* SelectedItemWidget)
+int32 UEMRShopWidget::GetTotalCartCost() const
 {
-	if (!Widget_CombinationTree) { return; }
+	int32 Total = 0;
+	for (const FShoppingCartEntry& Entry : ShoppingCart)
+	{
+		Total += Entry.GetTotalPrice();
+	}
+	return Total;
+}
 
-	Widget_CombinationTree->DrawTreeFromNode(SelectedItemWidget);
+
+void UEMRShopWidget::OnCheckoutClicked()
+{
+	if (ShoppingCart.IsEmpty())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Cart is empty."));
+		return;
+	}
+
+	const int32 TotalCost = GetTotalCartCost();
+
+	UE_LOG(LogTemp, Log, TEXT("Delivery : %d items for %d$"), ShoppingCart.Num(), TotalCost);
+
+	// TODO: Appeler HospitalStorageComponent->ProcessOrder(ShoppingCart)
+	// - Vérifier budget suffisant
+	// - Déduire coût
+	// - Spawn delivery boxes
+	
+	ShoppingCart.Empty();
+	UpdateCartDisplay();
 }

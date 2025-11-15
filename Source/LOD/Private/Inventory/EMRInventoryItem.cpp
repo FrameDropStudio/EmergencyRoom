@@ -5,7 +5,7 @@
 #include "AbilitySystemComponent.h"
 #include "Data/Inventory/EMRShopItemData.h"
 #include "GAS/EMRAbilitySystemStatics.h"
-#include "GAS/Attributes/EMRPatientAttributeSet.h"
+
 
 
 FInventoryItemHandle::FInventoryItemHandle()
@@ -165,27 +165,6 @@ void UEMRInventoryItem::ApplyGASModifications()
 	if (!OwnerASC || !ShopItem) { return; }
 
 	if (!OwnerASC->GetOwner() || !OwnerASC->GetOwner()->HasAuthority()) { return; }
-	
-	const TSubclassOf<UGameplayEffect> EquipEffectClass = GetShopItem()->GetEquippedEffect();
-	if (EquipEffectClass)
-	{
-		const FGameplayEffectSpecHandle EquipEffectSpecHandle = OwnerASC->MakeOutgoingSpec(EquipEffectClass, 1, OwnerASC->MakeEffectContext());
-		if (!EquipEffectSpecHandle.IsValid()) { return; }
-		
-		FGameplayEffectSpec* EquipEffectSpec = EquipEffectSpecHandle.Data.Get();
-
-		const TMap<FGameplayTag, float>& ItemEquipEffectChange = GetShopItem()->GetItemEquipEffectChangeMap();
-		for (const TPair<FGameplayTag, float>& AttributeChange : ItemEquipEffectChange)
-		{
-			if (AttributeChange.Key.IsValid())
-			{
-				EquipEffectSpec->SetSetByCallerMagnitude(AttributeChange.Key, AttributeChange.Value);
-			}
-		}
-	
-		AppliedEquipEffectHandle = OwnerASC->ApplyGameplayEffectSpecToSelf(*EquipEffectSpec);
-	}
-
 	
 	TSubclassOf<UGameplayAbility> GrantedAbilityClass = GetShopItem()->GetGrantedAbility();
 	if (!GrantedAbilityClass) { return; }

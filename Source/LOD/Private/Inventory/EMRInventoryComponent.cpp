@@ -153,39 +153,6 @@ void UEMRInventoryComponent::RemoveItem(UEMRInventoryItem* ItemToRemove)
 }
 
 
-bool UEMRInventoryComponent::TryItemCombination(const UEMRShopItemData* ItemToCheck)
-{
-	if (!GetOwner()->HasAuthority()) { return false; }
-
-	const FItemCollection* CombinationItems = UEMRAssetManager::Get().GetCombinationForItem(ItemToCheck);
-	if (!CombinationItems) { return false; }
-
-	TArray<const UEMRShopItemData*> IngredientsToIgnore;
-	IngredientsToIgnore.Add(ItemToCheck);
-	
-	for (const UEMRShopItemData* CombinationItem : CombinationItems->GetItems())
-	{
-		TArray<UEMRInventoryItem*> Ingredients;
-		
-		if (!FindIngredientsForItem(CombinationItem, Ingredients, IngredientsToIgnore))
-		{
-			// Player doesn't have all the ingredients for this combination
-			continue;
-		}
-
-		for (UEMRInventoryItem* Ingredient : Ingredients)
-		{
-			RemoveItem(Ingredient);
-		}
-
-		GrantItem(CombinationItem);
-		return true;
-	}
-
-	return false;
-}
-
-
 void UEMRInventoryComponent::ItemSlotChanged(const FInventoryItemHandle& Handle, int32 NewSlotNumber)
 {
 	UEMRInventoryItem* FoundItem = GetInventoryItemByHandle(Handle);
@@ -243,33 +210,6 @@ UEMRInventoryItem* UEMRInventoryComponent::GetAvailableStackForItem(const UEMRSh
 }
 
 
-bool UEMRInventoryComponent::FindIngredientsForItem(const UEMRShopItemData* Item, TArray<UEMRInventoryItem*>& OutIngredients, const TArray<const UEMRShopItemData*>& IngredientsToIgnore)
-{
-	const FItemCollection* IngredientItems = UEMRAssetManager::Get().GetIngredientForItem(Item);
-	if (!IngredientItems) { return false; }
-
-	bool bAllFound = true;
-	for (const UEMRShopItemData* Ingredient : IngredientItems->GetItems())
-	{
-		if (IngredientsToIgnore.Contains(Ingredient))
-		{
-			continue;
-		}
-		
-		UEMRInventoryItem* FoundItem = TryGetItemForShopItem(Ingredient);
-		if (!FoundItem)
-		{
-			bAllFound = false;
-			break;
-		}
-
-		OutIngredients.Add(FoundItem);
-	}
-
-	return bAllFound;
-}
-
-
 UEMRInventoryItem* UEMRInventoryComponent::TryGetItemForShopItem(const UEMRShopItemData* ShopItem) const
 {
 	if (!ShopItem) { return nullptr; }
@@ -284,6 +224,7 @@ UEMRInventoryItem* UEMRInventoryComponent::TryGetItemForShopItem(const UEMRShopI
 
 	return nullptr;
 }
+
 
 void UEMRInventoryComponent::TryActivateItemInSlot(int32 SlotNumber)
 {
@@ -300,10 +241,10 @@ void UEMRInventoryComponent::TryActivateItemInSlot(int32 SlotNumber)
 
 void UEMRInventoryComponent::Server_SellItem_Implementation(FInventoryItemHandle ItemToSellHandle)
 {
-	/*UEMRInventoryItem* InventoryItemToSell = GetInventoryItemByHandle(ItemToSellHandle);
+	UEMRInventoryItem* InventoryItemToSell = GetInventoryItemByHandle(ItemToSellHandle);
 	if (!InventoryItemToSell || !InventoryItemToSell->IsValid()) { return; }
 
-	const float SellPrice = InventoryItemToSell->GetShopItem()->GetItemSellPrice();
+	const float SellPrice = InventoryItemToSell->GetShopItem()->GetItemPrice();
 
 	const IEMRAbilityInterface* OwnerAbilityInterface = Cast<IEMRAbilityInterface>(OwnerASC);
 	if (!OwnerAbilityInterface) { return; }
@@ -328,7 +269,7 @@ void UEMRInventoryComponent::Server_SellItem_Implementation(FInventoryItemHandle
 
 void UEMRInventoryComponent::Server_PurchaseItem_Implementation(const UEMRShopItemData* ItemToPurchase)
 {
-	/*if (!ItemToPurchase || !OwnerASC) { return; }
+	if (!ItemToPurchase || !OwnerASC) { return; }
 
 	if (GetOwnerGoldAmount() < ItemToPurchase->GetItemPrice())
 	{
@@ -357,11 +298,6 @@ void UEMRInventoryComponent::Server_PurchaseItem_Implementation(const UEMRShopIt
 		GrantItem(ItemToPurchase);
 		return;
 	}
-
-	if (TryItemCombination(ItemToPurchase))
-	{
-		OwnerASC->ApplyGameplayEffectSpecToSelf(*SpendGoldEffectSpecHandle.Data.Get());
-	}*/
 }
 
 
@@ -388,11 +324,6 @@ void UEMRInventoryComponent::GrantItem(const UEMRShopItemData* ItemToGrant)
 	}
 	else
 	{
-		if (TryItemCombination(ItemToGrant))
-		{
-			return;
-		}
-		
 		UEMRInventoryItem* InventoryItem = NewObject<UEMRInventoryItem>();
 		FInventoryItemHandle InventoryItemHandle = FInventoryItemHandle::CreateHandle();
 

@@ -61,8 +61,7 @@ public:
 
 	bool IsAllSlotsOccupied() const;
 	UEMRInventoryItem* GetAvailableStackForItem(const UEMRShopItemData* Item) const;
-
-	bool FindIngredientsForItem(const UEMRShopItemData* Item, TArray<UEMRInventoryItem*>& OutIngredients, const TArray<const UEMRShopItemData*>& IngredientsToIgnore);
+	
 	UEMRInventoryItem* TryGetItemForShopItem(const UEMRShopItemData* ShopItem) const;
 
 	void TryActivateItemInSlot(int32 SlotNumber);
@@ -86,7 +85,6 @@ private:
 	void GrantItem(const UEMRShopItemData* ItemToGrant);
 	void ConsumeItem(UEMRInventoryItem* ItemToConsume);
 	void RemoveItem(UEMRInventoryItem* ItemToRemove);
-	bool TryItemCombination(const UEMRShopItemData* ItemToCheck);
 
 	float GetOwnerGoldAmount();
 

@@ -10,6 +10,7 @@ class UEMRShopItemData;
 class UEMRItemTooltipWidget;
 class UImage;
 
+
 UCLASS()
 class LOD_API UEMRItemWidget : public UUserWidget
 {

@@ -26,6 +26,16 @@ private:
 };
 
 
+UENUM(BlueprintType)
+enum class EShopItemCategory : uint8
+{
+	PhysicalCare,       // Bandage, Suture, Cast, Splint, Sling
+	InjectableMeds,     // IV : Thrombolysis, Antibiotic, Insulin, Adrenaline
+	OralMeds,           // Pills : Analgesic, Aspirin, Corticosteroid
+	LifeSupport,        // Oxygen, Hydration, Observation
+};
+
+
 UCLASS()
 class LOD_API UEMRShopItemData : public UPrimaryDataAsset
 {
@@ -40,16 +50,8 @@ public:
 	FText GetItemDescription() const { return ItemDescription; }
 	bool IsItemConsumable() const { return bItemConsumable; }
 	TSubclassOf<UGameplayEffect> GetItemConsumedEffect() const { return ItemConsumedEffect; }
-	bool IsItemStackable() const { return bItemStackable; }
-	int32 GetItemMaxStackCount() const { return ItemMaxStackCount; }
 	int32 GetItemPrice() const { return ItemPrice; }
-	int32 GetItemSellPrice() const { return ItemPrice / 2; }
-	TSubclassOf<UGameplayEffect> GetEquippedEffect() const { return ItemEquippedEffect; }
 	TSubclassOf<UGameplayAbility> GetGrantedAbility() const { return ItemAbilityGranted; }
-	const TArray<TSoftObjectPtr<UEMRShopItemData>>& GetIngredientItems() const { return IngredientItems; }
-	TMap<FGameplayTag, float> GetItemEquipEffectChangeMap() const { return ItemEquipEffectChangeMap; }
-	TMap<FGameplayTag, float> GetItemConsumeEffectChangeMap() const { return ItemConsumeEffectChangeMap; }
-
 	UGameplayAbility* GetGrantedAbilityCDO() const;
 	
 private:
@@ -65,32 +67,13 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (InlineEditConditionToggle))
 	bool bItemConsumable = false;
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (EditCondition = "bItemConsumable"))
-	TSubclassOf<UGameplayEffect> ItemConsumedEffect = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (InlineEditConditionToggle))
-	bool bItemStackable = false;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (EditCondition = "bItemStackable"))
-	int32 ItemMaxStackCount = 0;
-	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
 	int32 ItemPrice = 0.f;
 	
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (EditCondition = "bItemConsumable"))
+	TSubclassOf<UGameplayEffect> ItemConsumedEffect = nullptr;
 	
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
-	TSubclassOf<UGameplayEffect> ItemEquippedEffect = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
-	TMap<FGameplayTag, float> ItemEquipEffectChangeMap;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
-	TMap<FGameplayTag, float> ItemConsumeEffectChangeMap;
-
 	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
 	TSubclassOf<UGameplayAbility> ItemAbilityGranted = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
-	TArray<TSoftObjectPtr<UEMRShopItemData>> IngredientItems;
 };
