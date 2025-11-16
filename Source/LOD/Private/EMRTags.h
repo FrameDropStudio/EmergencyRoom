@@ -33,6 +33,7 @@ namespace EMRTags
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Primary);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Secondary)
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interact);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(ShopPurchase)
 		};
 
 		namespace Exam

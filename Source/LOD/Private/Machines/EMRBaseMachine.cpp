@@ -91,20 +91,12 @@ FRotator AEMRBaseMachine::GetPatientWaitPointRotation() const
 
 void AEMRBaseMachine::OnPatientAddedToQueue(FGameplayTag ExamTag)
 {
-	UE_LOG(LogTemp, Warning, TEXT("[Machine %s] OnPatientAddedToQueue called with tag %s on %s"), 
-	*GetName(), 
-	*ExamTag.ToString(),
-	HasAuthority() ? TEXT("SERVER") : TEXT("CLIENT"));
-	
 	if (!ExamTag.MatchesTag(MachineTypeTag))
 	{
 		UE_LOG(LogTemp, Log, TEXT("[Machine %s] Exam type mismatch (expected %s, got %s)"), 
 			*GetName(), *MachineTypeTag.ToString(), *ExamTag.ToString());
 		return;
 	}
-
-	UE_LOG(LogTemp, Warning, TEXT("[Machine %s] Exam type matches! Calling TryAssignNextPatient"), 
-	 *GetName());
 	
 	if (!bOccupied)
 	{
@@ -155,8 +147,6 @@ void AEMRBaseMachine::AssignPatient(AEMRPatient* NextPatientInQueue)
 			BB->SetValueAsRotator("PatientWaitPointRotation", GetPatientWaitPointRotation());
 		}
 	}
-
-	UE_LOG(LogTemp, Log, TEXT("[Machine] %s assigned patient %s"),*GetName(), *NextPatientInQueue->GetName());
 }
 
 
@@ -178,7 +168,6 @@ void AEMRBaseMachine::ReleasePatient()
 	CurrentPatient = nullptr;
 	bOccupied = false;
 
-	UE_LOG(LogTemp, Log, TEXT("[Machine] %s released, checking for next patient"), *GetName());
 	TryAssignNextPatient();
 }
 

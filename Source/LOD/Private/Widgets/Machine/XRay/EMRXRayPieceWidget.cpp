@@ -63,12 +63,6 @@ void UEMRXRayPieceWidget::InitializePiece(const FEMRXRayPieceData& InPieceData)
     			ButtonSlot->SetSize(PieceSizeInPixels);
     		}
     	}
-    	
-    	UE_LOG(LogTemp, Warning, TEXT("[DEBUG] InitPiece %d | UV: (%.3f,%.3f) + (%.3f,%.3f) | Pos: (%.2f,%.2f)"),
-		   PieceID,
-		   InPieceData.UVPosition.X, InPieceData.UVPosition.Y,
-		   InPieceData.UVSize.X, InPieceData.UVSize.Y,
-		   CurrentPosition.X, CurrentPosition.Y);
     }
 
     UpdateVisualFeedback();

@@ -2,7 +2,6 @@
 #include "AI/EMRPatient.h"
 
 #include "EMRAIController.h"
-#include "BehaviorTree/BlackboardComponent.h"
 #include "GAS/EMRAbilitySystemComponent.h"
 #include "EMRGameplayTagsDeprecated.h"
 #include "EMRTags.h"
@@ -50,8 +49,6 @@ void AEMRPatient::InitializeAbilitySystemComponent()
 	if (!AbilitySystemComponent) return;
 	
 	AbilitySystemComponent->InitAbilityActorInfo(this, this);
-
-	UE_LOG(LogTemp, Log, TEXT("[Patient] ASC initialized for %s"), *GetName());
 }
 
 
@@ -185,7 +182,6 @@ void AEMRPatient::GrantStartupEffects()
 
 bool AEMRPatient::IsActive()
 {
-	// true if minion not dead
 	return !GetAbilitySystemComponent()->HasMatchingGameplayTag(MobaStatusTags::Status_Dead);
 }
 
@@ -193,30 +189,6 @@ bool AEMRPatient::IsActive()
 void AEMRPatient::Activate() const
 {
 	GetAbilitySystemComponent()->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(MobaStatusTags::Status_Dead));
-}
-
-
-void AEMRPatient::SetGoal(AActor* Goal)
-{
-	AEMRAIController* MinionAIController = Cast<AEMRAIController>(GetController());
-	if (!IsValid(MinionAIController)) return;
-
-	UBlackboardComponent* MinionBlackboardComponent = MinionAIController->GetBlackboardComponent();
-	if (!MinionBlackboardComponent) return;
-
-	MinionBlackboardComponent->SetValueAsObject(GoalBlackboardKeyName, Goal);
-}
-
-
-bool AEMRPatient::IsReadyToRespawn()
-{
-	return bReadyToRespawn;
-}
-
-
-void AEMRPatient::OnRespawnCooldownEnded()
-{
-	bReadyToRespawn = true;
 }
 
 

@@ -208,7 +208,6 @@ void AEMRPlayerCharacter::GrantStartupAbilities()
 		return;
 	}
 	
-	UE_LOG(LogTemp, Warning, TEXT("GrantStartupAbilities"))
 	for (const TPair<EAbilityInputID, TSubclassOf<UGameplayAbility>>& AbilityPair : StartupAbilities)
 	{
 		if (AbilityPair.Value)

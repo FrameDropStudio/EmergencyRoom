@@ -30,6 +30,7 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Primary, "EMR.Abilities.Player.Primary", "Player Primary ability");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Secondary, "EMR.Abilities.Player.Secondary", "Player Secondary ability");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Interact, "EMR.Abilities.Player.Interact", "Player interact with interactable actor");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(ShopPurchase, "EMR.Abilities.Player.ShopPurchase", "Player try to purchase in shop");
 		}
 
 		namespace Exam

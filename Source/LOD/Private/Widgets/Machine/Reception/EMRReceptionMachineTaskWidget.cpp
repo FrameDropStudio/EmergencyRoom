@@ -162,12 +162,10 @@ void UEMRReceptionMachineTaskWidget::ToggleExamSelection(FGameplayTag ExamTag)
     if (SelectedExams.Contains(ExamTag))
     {
         SelectedExams.Remove(ExamTag);
-        UE_LOG(LogTemp, Log, TEXT("[ReceptionWidget] Deselected exam: %s"), *ExamTag.ToString());
     }
     else
     {
         SelectedExams.Add(ExamTag);
-        UE_LOG(LogTemp, Log, TEXT("[ReceptionWidget] Selected exam: %s"), *ExamTag.ToString());
     }
 
 	// Update button visual
@@ -203,9 +201,6 @@ void UEMRReceptionMachineTaskWidget::UpdateButtonVisuals(UButton* Button, FGamep
 
 void UEMRReceptionMachineTaskWidget::OnValidateButtonClicked()
 {
-	UE_LOG(LogTemp, Warning, TEXT("[ReceptionWidget::OnValidateButtonClicked] Clicked on %s"), 
-	 GetWorld()->GetNetMode() == NM_Client ? TEXT("CLIENT") : TEXT("SERVER"));
-	
 	TArray<FGameplayTag> Results = SelectedExams.Array();
     
 	if (!CanSubmitResults(Results))
@@ -219,9 +214,7 @@ void UEMRReceptionMachineTaskWidget::OnValidateButtonClicked()
 		UE_LOG(LogTemp, Error, TEXT("[ReceptionWidget] CurrentPatient is NULL"));
 		return;
 	}
-
-	UE_LOG(LogTemp, Warning, TEXT("[ReceptionWidget] Submitting %d exams for patient %s"), 
-	   Results.Num(), *CurrentPatient->GetName());
+	
 
 	if (AEMRPlayerController* PC = Cast<AEMRPlayerController>(GetOwningPlayer()))
 	{
@@ -319,9 +312,6 @@ void UEMRReceptionMachineTaskWidget::OnGlucoseButtonClicked()
 
 void UEMRReceptionMachineTaskWidget::OnCloseButtonClicked()
 {
-	UE_LOG(LogTemp, Log, TEXT("[ReceptionWidget] Close button clicked"));
-
-	// Get PlayerController
 	if (APlayerController* PC = GetOwningPlayer())
 	{
 		if (AEMRPlayerController* EMRPC = Cast<AEMRPlayerController>(PC))

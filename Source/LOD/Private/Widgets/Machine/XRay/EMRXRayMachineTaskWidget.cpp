@@ -10,9 +10,9 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Data/Patient/EMRPatientData.h"
 #include "GAS/Abilities/EMRGameplayAbility_PerformXRay.h"
-#include "Player/EMRPlayerCharacter.h"
+#include "Interfaces/EMRGameplayEventInterface.h"
 #include "Player/EMRPlayerController.h"
-#include "Player/EMRPlayerState.h"
+
 
 
 void UEMRXRayMachineTaskWidget::NativeConstruct()
@@ -456,43 +456,15 @@ void UEMRXRayMachineTaskWidget::OnValidateButtonClicked()
         UE_LOG(LogTemp, Warning, TEXT("[XRayWidget] No patient assigned"));
         return;
     }
-
-	AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetOwningPlayer());
-	if (!PlayerController)
-	{
-		return;
-	}
-
-	AEMRPlayerState* PlayerState = PlayerController->GetPlayerState<AEMRPlayerState>();
-
-	UAbilitySystemComponent* ASC = PlayerState->GetAbilitySystemComponent();
-	if (!ASC)
-	{
-		UE_LOG(LogTemp, Error, TEXT("[XRayWidget] Player has no ASC"));
-		return;
-	}
 	
-	FGameplayEventData EventData;
-	EventData.Target = CurrentPatient;
-	EventData.Instigator = PlayerController->GetPawn();
 
-	if (!XRayAbilityClass) { return; }
-	FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromClass(XRayAbilityClass);
-	if (Spec)
+	FGameplayEventData Payload;
+	Payload.Target = CurrentPatient;
+	Payload.Instigator = GetOwningPlayer();
+	
+	if (IEMRGameplayEventInterface* PlayerControllerGEI = Cast<IEMRGameplayEventInterface>(GetOwningPlayer()))
 	{
-		ASC->TriggerAbilityFromGameplayEvent(
-			Spec->Handle,
-			ASC->AbilityActorInfo.Get(),
-			EMRTags::Abilities::Exam::XRay,
-			&EventData,
-			*ASC);
-
-		UE_LOG(LogTemp, Log, TEXT("[XRayWidget] Triggered GA_PerformXRay for patient %s"),
-			*CurrentPatient->GetName());
-	}
-	else
-	{
-		UE_LOG(LogTemp, Error, TEXT("[XRayWidget] GA_PerformXRay not found in player's ASC"));
+		PlayerControllerGEI->SendGameplayEvent(EMRTags::Abilities::Exam::XRay, Payload);
 	}
 }
 

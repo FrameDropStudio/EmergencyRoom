@@ -11,8 +11,6 @@
 void UEMRExamQueueSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-	
-    UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Initialized"));
 }
 
 
@@ -20,15 +18,11 @@ void UEMRExamQueueSubsystem::Deinitialize()
 {
     ExamQueueMap.Empty();
     Super::Deinitialize();
-    UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Deinitialized"));
 }
 
 
 void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const TArray<FGameplayTag>& ExamTags)
 {
-	UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem::AddPatientToExamQueue] Called on %s"), 
-	GetWorld()->GetNetMode() == NM_Client ? TEXT("CLIENT") : TEXT("SERVER"));
-	
 	if (!Patient)
 	{
 		UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem] Patient is NULL"));
@@ -40,23 +34,13 @@ void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const T
 		UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem] No exam tags provided"));
 		return;
 	}
-
-	UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] Received %d exam tags for patient %s:"),
-		ExamTags.Num(), *Patient->GetName());
-
-	for (int32 i = 0; i < ExamTags.Num(); i++)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("  [%d] Tag: %s"), i, *ExamTags[i].ToString());
-	}
+	
 	
 	// Add Patient to Queues
 	for (const FGameplayTag& ExamTag : ExamTags)
 	{
 		TArray<AEMRPatient*>& Queue = ExamQueueMap.FindOrAdd(ExamTag);
 		Queue.Add(Patient);
-
-		UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Added to queue %s (size: %d)"), 
-			*ExamTag.ToString(), Queue.Num());
 		
 		ApplyQueueTagToPatient(Patient, ExamTag);
 	}
@@ -64,9 +48,7 @@ void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const T
 	// Change Patient Phase
 	FGameplayTag PhaseTag = EMRTags::Patient::Phase::WaitingExam;
 	ApplyPhaseEffect(Patient, PhaseTag);
-
-	UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] Notifying machines for %d exam types"), 
-	ExamTags.Num());
+	
 	
 	for (const FGameplayTag& ExamTag : ExamTags)
 	{
@@ -191,9 +173,7 @@ void UEMRExamQueueSubsystem::RemovePatientFromAllQueues(AEMRPatient* Patient)
     {
         return;
     }
-
-    UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Removing patient %s from all queues"), *Patient->GetName());
-
+	
     for (auto& Pair : ExamQueueMap)
     {
         FGameplayTag ExamTag = Pair.Key;
@@ -202,7 +182,6 @@ void UEMRExamQueueSubsystem::RemovePatientFromAllQueues(AEMRPatient* Patient)
         if (Queue.Remove(Patient) > 0)
         {
             RemoveQueueTagFromPatient(Patient, ExamTag);
-            UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Removed patient from queue %s"), *ExamTag.ToString());
         }
     }
 }
@@ -223,9 +202,6 @@ void UEMRExamQueueSubsystem::ApplyQueueTagToPatient(AEMRPatient* Patient, FGamep
 	}
 
 	ApplyQueueTagEffect(Patient, ExamTag);
-
-	UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Applied queue effect for %s to patient %s"),
-		   *ExamTag.ToString(), *Patient->GetName());
 }
 
 
@@ -257,9 +233,6 @@ void UEMRExamQueueSubsystem::RemoveQueueTagFromPatient(AEMRPatient* Patient, FGa
 			}
 		}
 	}
-
-	UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Removed queue effect from patient %s"),
-		   *Patient->GetName());
 }
 
 
@@ -390,8 +363,6 @@ void UEMRExamQueueSubsystem::StoreQueueEffectHandle(AEMRPatient* Patient, FGamep
 
 	FEMRQueueEffectHandles& PatientEffects = PatientQueueEffects.FindOrAdd(Patient);
 	PatientEffects.EffectHandles.Add(ExamTag, Handle);
-
-	UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Stored effect handle for %s on patient %s"), *ExamTag.ToString(), *Patient->GetName());
 }
 
 
@@ -402,17 +373,8 @@ void UEMRExamQueueSubsystem::NotifyMachinesOfType(FGameplayTag ExamTag)
 		UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem::NotifyMachines] Invalid ExamTag"));
 		return;
 	}
-
-	UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem::NotifyMachines] Broadcasting for %s on %s"), 
-	*ExamTag.ToString(), 
-	GetWorld()->GetNetMode() == NM_Client ? TEXT("CLIENT") : TEXT("SERVER"));
-
-	int32 ListenerCount = OnPatientAddedToExamQueue.IsBound() ? 1 : 0;
-	UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] Delegate has %d listeners"), ListenerCount);
 	
 	OnPatientAddedToExamQueue.Broadcast(ExamTag);
-
-	UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Broadcast complete for: %s"), *ExamTag.ToString());
 }
 
 
@@ -439,9 +401,6 @@ void UEMRExamQueueSubsystem::TransitionPatientToTreatment(AEMRPatient* Patient)
 	{
 		return;
 	}
-
-	UE_LOG(LogTemp, Log, TEXT("[ExamQueueSubsystem] Patient %s: All exams completed, transitioning to treatment"),
-		*Patient->GetName());
 	
 	UEMRTreatmentSubsystem* TreatmentSubsystem = GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>();
 	if (TreatmentSubsystem)

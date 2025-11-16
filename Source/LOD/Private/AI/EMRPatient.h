@@ -29,8 +29,7 @@ public:
 	
 	bool IsActive();
 	void Activate() const;
-	void SetGoal(AActor* Goal);
-	bool IsReadyToRespawn();
+
 	
 protected:
 	virtual void BeginPlay() override;
@@ -52,7 +51,6 @@ private:
 	void GrantStartupAbilities();
 	void GrantStartupEffects();
 	
-	void OnRespawnCooldownEnded();
 	void LoadPatientDataFromID();
 
 	FGameplayTag GetAttributeTag(const FGameplayAttribute& Attribute);

@@ -76,7 +76,6 @@ void AEMRTreatmentBed::AssignPatient(AEMRPatient* Patient)
     }
 
     CurrentPatient = Patient;
-    UE_LOG(LogTemp, Log, TEXT("[TreatmentBed] Patient %s assigned to bed"), *Patient->GetName());
 
 	if (!PatientUIController)
 	{
@@ -97,7 +96,6 @@ void AEMRTreatmentBed::ReleasePatient()
         return;
     }
 
-    UE_LOG(LogTemp, Log, TEXT("[TreatmentBed] Patient %s released from bed"), *CurrentPatient->GetName());
     CurrentPatient = nullptr;
 
     // Notify subsystem
@@ -152,7 +150,5 @@ void AEMRTreatmentBed::OnRep_CurrentPatient()
 		PatientUIController->StartMonitoring();
 
 		UpdateScreenDisplay();
-
-		UE_LOG(LogTemp, Log, TEXT("[TreatmentBed] CLIENT: Patient replicated, updating screen"));
 	}
 }

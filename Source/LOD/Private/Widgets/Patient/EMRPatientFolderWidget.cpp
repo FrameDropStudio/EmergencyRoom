@@ -28,7 +28,6 @@ void UEMRPatientFolderWidget::InitializePatientFolder(UEMRPatientUIController* I
         UE_LOG(LogTemp, Warning, TEXT("[PatientFolder] InitializePatientFolder called with null UIController"));
         return;
     }
-	UE_LOG(LogTemp, Warning, TEXT("[PatientFolder] InitializePatientFolder called"));
 
     // Cleanup previous bindings if any
     Cleanup();
@@ -63,14 +62,7 @@ void UEMRPatientFolderWidget::OnVitalStatsUpdated(const FEMRPatientUIData& UIDat
         UE_LOG(LogTemp, Warning, TEXT("[PatientFolder] Received invalid UIData"));
         return;
     }
-
-	UE_LOG(LogTemp, Log, TEXT("[PatientFolder] OnVitalStatsUpdated called - Name: %s, Age: %d"),
-	*UIData.FullName.ToString(), UIData.Age);
-
-	UE_LOG(LogTemp, Log, TEXT("[PatientFolder] Text_FullName: %s, Text_Age: %s, Text_BloodType: %s"),
-	Text_FullName ? TEXT("Valid") : TEXT("NULL"),
-	Text_Age ? TEXT("Valid") : TEXT("NULL"),
-	Text_BloodType ? TEXT("Valid") : TEXT("NULL"));
+	
 	
     UEMRLocalizationSubsystem* LocalizationSubsystem = GetGameInstance()->GetSubsystem<UEMRLocalizationSubsystem>();
     if (!LocalizationSubsystem)
@@ -83,7 +75,6 @@ void UEMRPatientFolderWidget::OnVitalStatsUpdated(const FEMRPatientUIData& UIDat
     if (Text_FullName)
     {
         Text_FullName->SetText(UIData.FullName);
-    	UE_LOG(LogTemp, Log, TEXT("[PatientFolder] SetText(FullName) = %s"), *UIData.FullName.ToString());
     }
 
     if (Text_Age)

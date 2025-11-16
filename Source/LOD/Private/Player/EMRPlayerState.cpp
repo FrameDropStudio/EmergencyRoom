@@ -36,9 +36,6 @@ void AEMRPlayerState::InitializeAbilitySystemForPawn(APawn* InPawn)
 
     // Mark as ready and replicate
     bAbilityActorInfoReady = true;
-
-    UE_LOG(LogTemp, Log, TEXT("[PlayerState] AbilityActorInfo initialized for %s (Pawn: %s)"),
-        *GetPlayerName(), *InPawn->GetName());
 }
 
 
@@ -84,9 +81,6 @@ void AEMRPlayerState::TryInitAbilityActorInfo()
     if (OwnerPawn && AbilitySystemComponent->GetAvatarActor() == nullptr)
     {
         AbilitySystemComponent->InitAbilityActorInfo(this, OwnerPawn);
-
-        UE_LOG(LogTemp, Log, TEXT("[PlayerState] Client: AbilityActorInfo initialized for %s"),
-            *GetPlayerName());
     }
 }
 

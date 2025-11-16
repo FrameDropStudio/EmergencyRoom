@@ -6,6 +6,7 @@
 #include "GameplayTagContainer.h"
 #include "GenericTeamAgentInterface.h"
 #include "GAS/Abilities/EMRGameplayTypes.h"
+#include "Interfaces/EMRGameplayEventInterface.h"
 #include "EMRPlayerController.generated.h"
 
 
@@ -21,7 +22,7 @@ class UEMRPatientUIController;
 
 
 UCLASS()
-class AEMRPlayerController : public APlayerController, public IGenericTeamAgentInterface
+class AEMRPlayerController : public APlayerController, public IGenericTeamAgentInterface, public IEMRGameplayEventInterface
 {
 	GENERATED_BODY()
 public:
@@ -31,8 +32,12 @@ public:
 	// Only called on the client (or P2P listening server)
 	virtual void AcknowledgePossession(class APawn* InPawn) override;
 
-	virtual void SetGenericTeamId(const FGenericTeamId& NewTeamID) override;
-	virtual FGenericTeamId GetGenericTeamId() const override;
+	UFUNCTION()
+	virtual bool SendGameplayEvent(FGameplayTag EventTag, const FGameplayEventData& Payload) override;
+
+	UFUNCTION()
+	virtual bool SendGameplayEventToActor(AActor* TargetActor, FGameplayTag EventTag, const FGameplayEventData& Payload) override;
+	
 
 	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 

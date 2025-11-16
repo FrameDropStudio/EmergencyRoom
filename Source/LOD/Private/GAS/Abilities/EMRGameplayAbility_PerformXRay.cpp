@@ -30,7 +30,6 @@ UEMRGameplayAbility_PerformXRay::UEMRGameplayAbility_PerformXRay()
 
 void UEMRGameplayAbility_PerformXRay::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo,const FGameplayEventData* TriggerEventData)
 {
-	UE_LOG(LogTemp, Error, TEXT("[EMRGameplayAbility_PerformXRay] ActivateAbility"));
     if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
     {
         EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
@@ -55,43 +54,39 @@ void UEMRGameplayAbility_PerformXRay::ActivateAbility(const FGameplayAbilitySpec
 	        return;
 	    }
 
-		UE_LOG(LogTemp, Warning, TEXT("[GA_PerformXRay] Before getworld"))
 		if (UWorld* World = GetWorld())
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[GA_PerformXRay] After getworld"))
 			if (UGameInstance* GameInstance = World->GetGameInstance())
 			{
-				UE_LOG(LogTemp, Warning, TEXT("[GA_PerformXRay] After Gameinstance"))
 				if (UEMRExamQueueSubsystem* ExamQueue = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
 				{
-					UE_LOG(LogTemp, Warning, TEXT("[GA_PerformXRay] After ExamQeue"))
 					ExamQueue->CompleteExamForPatient(Patient, XRayMachineTag, true);
-	                
-					UE_LOG(LogTemp, Log, TEXT("[GA_PerformXRay] Completed exam for patient %s"),
-						*Patient->GetName());
 				}
 			}
 		}
-	    EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
     }
 
-	
-	AEMRPlayerController* PlayerController = ActorInfo ? Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get()) : nullptr;
-	if (!PlayerController && ActorInfo && ActorInfo->AvatarActor.IsValid())
+	if (!HasAuthority(&ActivationInfo))
 	{
-		PlayerController = Cast<AEMRPlayerController>(ActorInfo->AvatarActor->GetInstigatorController());
-	}
+		AEMRPlayerController* PlayerController = ActorInfo ? Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get()) : nullptr;
+		if (!PlayerController && ActorInfo && ActorInfo->AvatarActor.IsValid())
+		{
+			PlayerController = Cast<AEMRPlayerController>(ActorInfo->AvatarActor->GetInstigatorController());
+		}
 			
-	if (!PlayerController)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[GA_Interact] No PlayerController (Owner=%s Avatar=%s)"),
-			ActorInfo ? *GetNameSafe(ActorInfo->OwnerActor.Get()) : TEXT("nullptr"),
-			ActorInfo ? *GetNameSafe(ActorInfo->AvatarActor.Get()) : TEXT("nullptr"));
-		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-		return;
-	}
+		if (!PlayerController)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[GA_Interact] No PlayerController (Owner=%s Avatar=%s)"),
+				ActorInfo ? *GetNameSafe(ActorInfo->OwnerActor.Get()) : TEXT("nullptr"),
+				ActorInfo ? *GetNameSafe(ActorInfo->AvatarActor.Get()) : TEXT("nullptr"));
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+			return;
+		}
 	
-	PlayerController->CloseMachineInteractionUI();
+		PlayerController->CloseMachineInteractionUI();
+	}
+
+	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
 
 

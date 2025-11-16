@@ -144,18 +144,17 @@ void UEMRShopWidget::OnCheckoutClicked()
 {
 	if (ShoppingCart.IsEmpty())
 	{
+
 		UE_LOG(LogTemp, Warning, TEXT("Cart is empty."));
 		return;
 	}
 
-	const int32 TotalCost = GetTotalCartCost();
+	const int32 TotalPurchaseCost = GetTotalCartCost();
 
-	UE_LOG(LogTemp, Log, TEXT("Delivery : %d items for %d$"), ShoppingCart.Num(), TotalCost);
+	
+	UE_LOG(LogTemp, Log, TEXT("Delivery : %d items for %d$"), ShoppingCart.Num(), TotalPurchaseCost);
 
-	// TODO: Appeler HospitalStorageComponent->ProcessOrder(ShoppingCart)
-	// - Vérifier budget suffisant
-	// - Déduire coût
-	// - Spawn delivery boxes
+
 	
 	ShoppingCart.Empty();
 	UpdateCartDisplay();

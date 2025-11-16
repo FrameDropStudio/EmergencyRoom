@@ -68,20 +68,90 @@ void AEMRPlayerController::AcknowledgePossession(class APawn* InPawn)
 }
 
 
-
-
-void AEMRPlayerController::SetGenericTeamId(const FGenericTeamId& NewTeamID)
+bool AEMRPlayerController::SendGameplayEvent(FGameplayTag EventTag, const FGameplayEventData& Payload)
 {
-	IGenericTeamAgentInterface::SetGenericTeamId(NewTeamID);
-	TeamID = NewTeamID;
+	if (!EventTag.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[PlayerController] SendGameplayEvent - Invalid EventTag"));
+		return false;
+	}
+	
+	AEMRPlayerState* OwnerPlayerState = GetPlayerState<AEMRPlayerState>();
+	if (!OwnerPlayerState)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[PlayerController] SendGameplayEvent - PlayerState not ready"));
+		return false;
+	}
+
+	UAbilitySystemComponent* ASC = nullptr;
+	if (IAbilitySystemInterface* PlayerStateASCI = Cast<IAbilitySystemInterface>(OwnerPlayerState))
+	{
+		ASC = PlayerStateASCI->GetAbilitySystemComponent();
+	}
+	
+	if (!ASC)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[PlayerController] SendGameplayEvent - ASC not ready"));
+		return false;
+	}
+
+	FGameplayEventData EventData = Payload;
+	EventData.EventTag = EventTag;
+
+	if (!IsValid(EventData.Instigator))
+	{
+		EventData.Instigator = GetPawn();
+	}
+
+	const int32 TriggeredAbilities = ASC->HandleGameplayEvent(EventTag, &EventData);
+
+	UE_LOG(LogTemp, Log, TEXT("[PlayerController] SendGameplayEvent - Event %s triggered (%d abilities)"),
+		*EventTag.ToString(), TriggeredAbilities);
+
+	return TriggeredAbilities > 0;
 }
 
 
-
-
-FGenericTeamId AEMRPlayerController::GetGenericTeamId() const
+bool AEMRPlayerController::SendGameplayEventToActor(AActor* TargetActor, FGameplayTag EventTag, const FGameplayEventData& Payload)
 {
-	return TeamID;
+	if (!EventTag.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[PlayerController] SendGameplayEventToActor - Invalid EventTag"));
+		return false;
+	}
+
+	AActor* Target = TargetActor ? TargetActor : GetPawn();
+	if (!Target)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[PlayerController] SendGameplayEventToActor - No valid target"));
+		return false;
+	}
+
+	UAbilitySystemComponent* TargetASC = nullptr;
+	if (IAbilitySystemInterface* ASCI = Cast<IAbilitySystemInterface>(Target))
+	{
+		TargetASC = ASCI->GetAbilitySystemComponent();
+	}
+
+	if (!TargetASC)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[PlayerController] SendGameplayEventToActor - Target %s has no ASC"), *Target->GetName());
+		return false;
+	}
+
+	FGameplayEventData EventData = Payload;
+	EventData.EventTag = EventTag;
+
+	if (!IsValid(EventData.Instigator))
+	{
+		EventData.Instigator = GetPawn();
+	}
+
+	const int32 TriggeredAbilities = TargetASC->HandleGameplayEvent(EventTag, &EventData);
+	UE_LOG(LogTemp, Warning, TEXT("[PlayerController] SendGameplayEventToActor - Event %s sent to %s (%d abilities triggered)"),
+		*EventTag.ToString(), *Target->GetName(), TriggeredAbilities);
+
+	return TriggeredAbilities > 0;
 }
 
 

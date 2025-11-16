@@ -42,7 +42,6 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 			return;
 		}
 
-		UE_LOG(LogTemp, Warning, TEXT("HasAuthorityOrPredictionKey"))
 		FHitResult HitResult = GetHitResultFromLineTrace(PlayerController);
 		if (HitResult.bBlockingHit == false)
 		{

@@ -154,7 +154,4 @@ private:
     /** Widget class for puzzle pieces */
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|UI")
     TSubclassOf<UEMRXRayPieceWidget> PieceWidgetClass;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay")
-	TSubclassOf<UGameplayAbility> XRayAbilityClass;
 };
