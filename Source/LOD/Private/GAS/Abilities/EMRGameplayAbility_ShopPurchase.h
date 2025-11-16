@@ -21,31 +21,20 @@ class LOD_API UEMRGameplayAbility_ShopPurchase final : public UGameplayAbility
 public:
 	UEMRGameplayAbility_ShopPurchase();
 
-	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle,
-	                             const FGameplayAbilityActorInfo* ActorInfo,
-	                             const FGameplayAbilityActivationInfo ActivationInfo,
-	                             const FGameplayEventData* TriggerEventData) override;
+	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
 
-	virtual bool CheckCost(const FGameplayAbilitySpecHandle Handle,
-	                       const FGameplayAbilityActorInfo* ActorInfo,
-	                       FGameplayTagContainer* OptionalRelevantTags) const override;
+	virtual bool CheckCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, FGameplayTagContainer* OptionalRelevantTags) const override;
 
-	virtual void ApplyCost(const FGameplayAbilitySpecHandle Handle,
-	                       const FGameplayAbilityActorInfo* ActorInfo,
-	                       const FGameplayAbilityActivationInfo ActivationInfo) const override;
+	virtual void ApplyCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo) const override;
 
-	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle,
-	                        const FGameplayAbilityActorInfo* ActorInfo,
-	                        const FGameplayAbilityActivationInfo ActivationInfo,
-	                        bool bReplicateEndAbility,
-	                        bool bWasCancelled) override;
+	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
 
 protected:
 	/** GE that subtracts Money using a SetByCaller magnitude (we pass a NEGATIVE value). */
 	UPROPERTY(EditDefaultsOnly, Category="EMR|Economy")
 	TSubclassOf<UGameplayEffect> SpendMoneyEffect;
 
-	/** SetByCaller tag read by SpendMoneyEffect (e.g., EMR.Data.Cost.Money). */
+	/** SetByCaller tag read by SpendMoneyEffect (e.g., EMR.SetByCaller.Cost.Money). */
 	UPROPERTY(EditDefaultsOnly, Category="EMR|Economy")
 	FGameplayTag CostSetByCallerTag;
 
@@ -62,7 +51,7 @@ private:
         UPROPERTY(Transient)
         TArray<FShoppingCartEntry> PendingCartEntries;
 
-        /** Resolve Team ASC (hosted on GameState/TeamState implementing IAbilitySystemInterface). */
+        /** Resolve Team ASC (hosted on GameState implementing IAbilitySystemInterface). */
         UAbilitySystemComponent* GetTeamASC(const FGameplayAbilityActorInfo* ActorInfo) const;
 
         void SpawnPurchasedItems(const FGameplayAbilityActorInfo* ActorInfo) const;

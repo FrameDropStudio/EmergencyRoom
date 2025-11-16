@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "EMRShopItemData.h"
 #include "EMRShopTypes.generated.h"
 
 class UEMRShopItemData;
@@ -18,9 +19,10 @@ struct FShoppingCartEntry
 
         int32 GetTotalPrice() const
         {
-                return Item ? Item->GetItemPrice() * Quantity : 0;
+        	return Item ? Item->GetItemPrice() * Quantity : 0;
         }
 };
+
 
 UCLASS()
 class UEMRShoppingCartPayload : public UObject
@@ -30,12 +32,12 @@ class UEMRShoppingCartPayload : public UObject
 public:
         void SetEntries(const TArray<FShoppingCartEntry>& InEntries)
         {
-                Entries = InEntries;
+        	Entries = InEntries;
         }
 
         const TArray<FShoppingCartEntry>& GetEntries() const
         {
-                return Entries;
+        	return Entries;
         }
 
         int32 ComputeTotalCost() const;

@@ -167,13 +167,13 @@ void UEMRShopWidget::OnCheckoutClicked()
 	UE_LOG(LogTemp, Log, TEXT("[ShopWidget] Total cost: %d$"), TotalPurchaseCost);
 
 
-        if (AEMRPlayerController* OwningPC = Cast<AEMRPlayerController>(GetOwningPlayer()))
-        {
-                UE_LOG(LogTemp, Log, TEXT("[ShopWidget] Sending ShopPurchase request to server (Cost: %d)"), TotalPurchaseCost);
-                OwningPC->Server_RequestShopPurchase(ShoppingCart, TotalPurchaseCost);
+    if (AEMRPlayerController* OwningPC = Cast<AEMRPlayerController>(GetOwningPlayer()))
+    {
+            UE_LOG(LogTemp, Log, TEXT("[ShopWidget] Sending ShopPurchase request to server (Cost: %d)"), TotalPurchaseCost);
+            OwningPC->Server_RequestShopPurchase(ShoppingCart, TotalPurchaseCost);
 
-                // Optimistically clear the cart; the server will validate funds and spawn items.
-                ShoppingCart.Empty();
-                UpdateCartDisplay();
-        }
+            // Optimistically clear the cart; the server will validate funds and spawn items.
+            ShoppingCart.Empty();
+            UpdateCartDisplay();
+    }
 }
