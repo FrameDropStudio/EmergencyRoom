@@ -7,12 +7,14 @@
 #include "GenericTeamAgentInterface.h"
 #include "GAS/Abilities/EMRGameplayTypes.h"
 #include "Interfaces/EMRGameplayEventInterface.h"
+#include "Data/Inventory/EMRShopTypes.h"
 #include "EMRPlayerController.generated.h"
 
 
 class UEMRMachineInteractionWidget;
 class UEMRPatientFolderWidget;
 class AEMRPatient;
+struct FShoppingCartEntry;
 class UInputAction;
 class UInputMappingContext;
 class UEMRGameplayWidget;
@@ -48,8 +50,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "EMR|UI")
 	bool IsMachineUIOpen() const;
 	
-	UFUNCTION(Server, Reliable)
-	void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams);
+        UFUNCTION(Server, Reliable)
+        void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams);
+
+        UFUNCTION(Server, Reliable)
+        void Server_RequestShopPurchase(const TArray<FShoppingCartEntry>& CartEntries, int32 ClientReportedCost);
 	
 private:
 	void SpawnGameplayWidget();

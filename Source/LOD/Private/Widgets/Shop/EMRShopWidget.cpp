@@ -10,6 +10,7 @@
 #include "Components/TileView.h"
 #include "Framework/EMRAssetManager.h"
 #include "Interfaces/EMRGameplayEventInterface.h"
+#include "Player/EMRPlayerController.h"
 
 
 void UEMRShopWidget::NativeConstruct()
@@ -166,28 +167,13 @@ void UEMRShopWidget::OnCheckoutClicked()
 	UE_LOG(LogTemp, Log, TEXT("[ShopWidget] Total cost: %d$"), TotalPurchaseCost);
 
 
-	FGameplayEventData Payload;
-    Payload.Instigator = GetOwningPlayer()->GetPawn();
-	Payload.EventMagnitude = TotalPurchaseCost;
-	
-	if (IEMRGameplayEventInterface* PlayerControllerGEI = Cast<IEMRGameplayEventInterface>(GetOwningPlayer()))
-	{
-		UE_LOG(LogTemp, Log, TEXT("[ShopWidget] Sending ShopPurchase event (Cost: %d)"), TotalPurchaseCost);
-		const bool bSuccess = PlayerControllerGEI->SendGameplayEvent(EMRTags::Abilities::Player::ShopPurchase, Payload);
+        if (AEMRPlayerController* OwningPC = Cast<AEMRPlayerController>(GetOwningPlayer()))
+        {
+                UE_LOG(LogTemp, Log, TEXT("[ShopWidget] Sending ShopPurchase request to server (Cost: %d)"), TotalPurchaseCost);
+                OwningPC->Server_RequestShopPurchase(ShoppingCart, TotalPurchaseCost);
 
-		if (bSuccess)
-		{
-			UE_LOG(LogTemp, Log, TEXT("[ShopWidget] Purchase validated by server"));
-			ShoppingCart.Empty();
-			UpdateCartDisplay();
-		}
-		else
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[ShopWidget] Purchase FAILED (no abilities triggered)"));
-		}
-	}
-
-	
-	ShoppingCart.Empty();
-	UpdateCartDisplay();
+                // Optimistically clear the cart; the server will validate funds and spawn items.
+                ShoppingCart.Empty();
+                UpdateCartDisplay();
+        }
 }

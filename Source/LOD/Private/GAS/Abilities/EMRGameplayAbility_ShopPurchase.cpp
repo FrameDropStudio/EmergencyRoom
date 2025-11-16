@@ -6,6 +6,9 @@
 #include "GameplayEffect.h"
 #include "GameplayTagContainer.h"
 #include "GameFramework/GameStateBase.h"
+#include "Data/Inventory/EMRShopItemData.h"
+#include "Data/Inventory/EMRShopTypes.h"
+#include "Engine/World.h"
 
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
 #include "Framework/EMRGameState.h"
@@ -37,22 +40,34 @@ void UEMRGameplayAbility_ShopPurchase::ActivateAbility(const FGameplayAbilitySpe
 	// Prefer: recompute from server-side catalog using an ItemId from TriggerEventData,
 	// rather than trusting EventMagnitude blindly.
 	
-	float ResolvedCost = 0.f;
-	if (TriggerEventData)
-	{
-		ResolvedCost = TriggerEventData->EventMagnitude; // TEMP: replace with server-side lookup
-	}
-	else
-	{
-		UE_LOG(LogTemp, Error, TEXT("[GA_ShopPurchase] No TriggerEventData; aborting."));
-		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-		return;
-	}
+        const UEMRShoppingCartPayload* CartPayload = TriggerEventData ? Cast<UEMRShoppingCartPayload>(TriggerEventData->OptionalObject) : nullptr;
+        if (!CartPayload)
+        {
+                UE_LOG(LogTemp, Error, TEXT("[GA_ShopPurchase] No TriggerEventData; aborting."));
+                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+                return;
+        }
 
-	PurchaseCost   = ResolvedCost;
-	bHasCachedCost = true;
+        PendingCartEntries = CartPayload->GetEntries();
 
-	UE_LOG(LogTemp, Log, TEXT("[GA_ShopPurchase] ActivateAbility - Cached Cost: %.2f"), PurchaseCost);
+        const float ResolvedCost = CartPayload->ComputeTotalCost();
+        if (ResolvedCost <= 0.f)
+        {
+                UE_LOG(LogTemp, Error, TEXT("[GA_ShopPurchase] Invalid cost resolved; aborting."));
+                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+                return;
+        }
+
+        PurchaseCost   = ResolvedCost;
+        bHasCachedCost = true;
+
+        if (TriggerEventData && !FMath::IsNearlyEqual(TriggerEventData->EventMagnitude, ResolvedCost))
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[GA_ShopPurchase] Client reported cost %.2f but server computed %.2f."),
+                       TriggerEventData->EventMagnitude, ResolvedCost);
+        }
+
+        UE_LOG(LogTemp, Log, TEXT("[GA_ShopPurchase] ActivateAbility - Cached Cost: %.2f"), PurchaseCost);
 
 	// CommitAbility will call CheckCost() again (the real check happens now that we cached the cost)
 	if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
@@ -62,9 +77,10 @@ void UEMRGameplayAbility_ShopPurchase::ActivateAbility(const FGameplayAbilitySpe
 		return;
 	}
 
-	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-	// ... continue with purchase success flow: grant items, add to team inventory, messages, etc.
-	UE_LOG(LogTemp, Log, TEXT("[GA_ShopPurchase] Purchase committed."));
+        SpawnPurchasedItems(ActorInfo);
+
+        EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+        UE_LOG(LogTemp, Log, TEXT("[GA_ShopPurchase] Purchase committed."));
 }
 
 
@@ -147,17 +163,18 @@ void UEMRGameplayAbility_ShopPurchase::EndAbility(const FGameplayAbilitySpecHand
                                                   const bool bWasCancelled)
 {
 	// Reset per-activation state
-	PurchaseCost   = 0.f;
-	bHasCachedCost = false;
+        PurchaseCost   = 0.f;
+        bHasCachedCost = false;
+        PendingCartEntries.Reset();
 
-	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
+        Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
 
 
 UAbilitySystemComponent* UEMRGameplayAbility_ShopPurchase::GetTeamASC(const FGameplayAbilityActorInfo* ActorInfo) const
 {
-	if (!ActorInfo || !ActorInfo->AvatarActor.IsValid()) return nullptr;
-	if (!ActorInfo->AvatarActor->GetWorld()) return nullptr;
+        if (!ActorInfo || !ActorInfo->AvatarActor.IsValid()) return nullptr;
+        if (!ActorInfo->AvatarActor->GetWorld()) return nullptr;
 	
 	AEMRGameState* GameState = Cast<AEMRGameState>(GetWorld()->GetGameState());
 	if (!GameState) return nullptr;
@@ -167,5 +184,66 @@ UAbilitySystemComponent* UEMRGameplayAbility_ShopPurchase::GetTeamASC(const FGam
 		 return GameStateASI->GetAbilitySystemComponent();
 	 }
 	
-	return nullptr;
+        return nullptr;
+}
+
+void UEMRGameplayAbility_ShopPurchase::SpawnPurchasedItems(const FGameplayAbilityActorInfo* ActorInfo) const
+{
+        if (!ActorInfo || !ActorInfo->IsNetAuthority())
+        {
+                return;
+        }
+
+        AActor* AvatarActor = ActorInfo->AvatarActor.Get();
+        if (!AvatarActor)
+        {
+                UE_LOG(LogTemp, Error, TEXT("[GA_ShopPurchase] Cannot spawn items: missing avatar."));
+                return;
+        }
+
+        UWorld* World = AvatarActor->GetWorld();
+        if (!World)
+        {
+                return;
+        }
+
+        const FVector BaseLocation   = AvatarActor->GetActorLocation();
+        const FVector ForwardVector = AvatarActor->GetActorForwardVector();
+        int32 SpawnIndex = 0;
+
+        for (const FShoppingCartEntry& Entry : PendingCartEntries)
+        {
+                if (!Entry.Item || Entry.Quantity <= 0)
+                {
+                        continue;
+                }
+
+                TSubclassOf<AActor> SpawnClass = Entry.Item->GetWorldItemClass();
+                if (!SpawnClass)
+                {
+                        UE_LOG(LogTemp, Warning, TEXT("[GA_ShopPurchase] No WorldItemClass set for %s; skipping spawn."), *Entry.Item->GetName());
+                        continue;
+                }
+
+                for (int32 Count = 0; Count < Entry.Quantity; ++Count)
+                {
+                        const FVector SpawnOffset   = ForwardVector * 150.f + FVector(0.f, 75.f * SpawnIndex, 0.f);
+                        const FTransform SpawnXform(FRotator::ZeroRotator, BaseLocation + SpawnOffset);
+
+                        FActorSpawnParameters SpawnParams;
+                        SpawnParams.Owner      = AvatarActor;
+                        SpawnParams.Instigator = AvatarActor->GetInstigator();
+
+                        if (AActor* SpawnedActor = World->SpawnActor<AActor>(SpawnClass, SpawnXform, SpawnParams))
+                        {
+                                UE_LOG(LogTemp, Log, TEXT("[GA_ShopPurchase] Spawned %s for purchase."), *SpawnedActor->GetName());
+                        }
+                        else
+                        {
+                                UE_LOG(LogTemp, Warning, TEXT("[GA_ShopPurchase] Failed to spawn actor of class %s."), *SpawnClass->GetName());
+                        }
+
+                        ++SpawnIndex;
+                }
+        }
 }
