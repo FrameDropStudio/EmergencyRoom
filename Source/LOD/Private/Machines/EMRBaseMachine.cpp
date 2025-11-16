@@ -15,7 +15,7 @@
 
 AEMRBaseMachine::AEMRBaseMachine()
 {
-	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bCanEverTick = false;
 
 	MachineMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MachineMesh"));
 	SetRootComponent(MachineMesh);

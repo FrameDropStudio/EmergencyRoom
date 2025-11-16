@@ -5,6 +5,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "GenericTeamAgentInterface.h"
 #include "EMRPlayerCharacter.h"
+#include "EMRPlayerState.h"
 #include "EMRTags.h"
 #include "AI/EMRPatient.h"
 #include "Blueprint/UserWidget.h"
@@ -18,15 +19,26 @@
 void AEMRPlayerController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
-	
+
+	AEMRPlayerState* PS = GetPlayerState<AEMRPlayerState>();
 	PlayerCharacter = Cast<AEMRPlayerCharacter>(InPawn);
+	if (PS && PlayerCharacter)
+	{
+		// Init ASC on server
+		PS->InitializeAbilitySystemForPawn(PlayerCharacter);
+
+		// Grant abilities
+		PlayerCharacter->GrantStartupAbilities();
+	}
+	
+	/*PlayerCharacter = Cast<AEMRPlayerCharacter>(InPawn);
 	if (PlayerCharacter)
 	{
 		PlayerCharacter->InitializeAbilitySystemComponent_Server();
 		PlayerCharacter->SetGenericTeamId(TeamID);
 		PlayerCharacter->GrantStartupAbilities();
 		PlayerCharacter->GrantStartupEffects();
-	}
+	}*/
 }
 
 
@@ -37,11 +49,22 @@ void AEMRPlayerController::AcknowledgePossession(class APawn* InPawn)
 	Super::AcknowledgePossession(InPawn);
 	
 	PlayerCharacter = Cast<AEMRPlayerCharacter>(InPawn);
+	AEMRPlayerState* PS = GetPlayerState<AEMRPlayerState>();
+	if (PS)
+	{
+		// Client waits for bAbilityActorInfoReady to replicate
+		// If already ready, TryInitAbilityActorInfo will run immediately
+
+		PS->TryInitAbilityActorInfo();
+	}
+
+	SpawnGameplayWidget();
+	/*PlayerCharacter = Cast<AEMRPlayerCharacter>(InPawn);
 	if (PlayerCharacter)
 	{
 		PlayerCharacter->InitializeAbilitySystemComponent_Client();
 		SpawnGameplayWidget();
-	}
+	}*/
 }
 
 

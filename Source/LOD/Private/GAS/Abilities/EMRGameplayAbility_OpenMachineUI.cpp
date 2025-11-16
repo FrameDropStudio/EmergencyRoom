@@ -28,12 +28,7 @@ void UEMRGameplayAbility_OpenMachineUI::ActivateAbility(const FGameplayAbilitySp
 		return;
 	}
 
-	if (!HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
-	{
-		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-		return;
-	}
-
+	
 	const AActor* TargetActor = TriggerEventData->Target.Get();
 	AEMRPatient* PatientActor = const_cast<AEMRPatient*>(Cast<AEMRPatient>(TargetActor));
 	if (!PatientActor)
@@ -43,14 +38,20 @@ void UEMRGameplayAbility_OpenMachineUI::ActivateAbility(const FGameplayAbilitySp
 		return;
 	}
 
-	AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get());
+	AEMRPlayerController* PlayerController = ActorInfo ? Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get()) : nullptr;
+	if (!PlayerController && ActorInfo && ActorInfo->AvatarActor.IsValid())
+	{
+		PlayerController = Cast<AEMRPlayerController>(ActorInfo->AvatarActor->GetInstigatorController());
+	}
+		
 	if (!PlayerController)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[OpenMachineUI] No player controller"));
+		UE_LOG(LogTemp, Warning, TEXT("[GA_Interact] No PlayerController (Owner=%s Avatar=%s)"),
+			ActorInfo ? *GetNameSafe(ActorInfo->OwnerActor.Get()) : TEXT("nullptr"),
+			ActorInfo ? *GetNameSafe(ActorInfo->AvatarActor.Get()) : TEXT("nullptr"));
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 		return;
 	}
-
 	const FGameplayTag MachineType = TriggerEventData->EventTag;
     
 	if (!MachineType.IsValid())

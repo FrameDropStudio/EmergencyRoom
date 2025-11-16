@@ -115,7 +115,7 @@ AEMRPatient* UEMRExamQueueSubsystem::GetNextPatientFromExamQueue(FGameplayTag Ex
         return nullptr;
     }
 
-    // Remove first Patient of the Queue
+	
     AEMRPatient* Patient = (*Queue)[0];
     if (Patient)
     {

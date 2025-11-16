@@ -13,11 +13,45 @@
 
 
 
+AEMRPatient::AEMRPatient()
+{
+	AbilitySystemComponent = CreateDefaultSubobject<UEMRAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
+	AttributeSet = CreateDefaultSubobject<UEMRPatientAttributeSet>(TEXT("AttributeSet"));
+}
+
+
 void AEMRPatient::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-
+	
 	DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, PatientDataID, COND_None, REPNOTIFY_Always);
+}
+
+
+UAbilitySystemComponent* AEMRPatient::GetAbilitySystemComponent() const
+{
+	return AbilitySystemComponent;
+}
+
+
+void AEMRPatient::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (HasAuthority())
+	{
+		InitializeAbilitySystemComponent();
+	}
+}
+
+
+void AEMRPatient::InitializeAbilitySystemComponent()
+{
+	if (!AbilitySystemComponent) return;
+	
+	AbilitySystemComponent->InitAbilityActorInfo(this, this);
+
+	UE_LOG(LogTemp, Log, TEXT("[Patient] ASC initialized for %s"), *GetName());
 }
 
 
@@ -149,38 +183,6 @@ void AEMRPatient::GrantStartupEffects()
 }
 
 
-void AEMRPatient::SetGenericTeamId(const FGenericTeamId& NewTeamID)
-{
-	Super::SetGenericTeamId(NewTeamID);
-	// Not necessary to do it on server, but we prefer to keep client/server visuals as close as possible
-	PickSkinBasedOnTeamID();
-}
-
-void AEMRPatient::OnRep_TeamID()
-{
-	// Only on Client
-	Super::OnRep_TeamID();
-	PickSkinBasedOnTeamID();
-}
-
-void AEMRPatient::OnDead()
-{
-	Super::OnDead();
-	if (!HasAuthority()) return;
-
-	GetWorldTimerManager().ClearTimer(RespawnCooldownTimer);
-	GetWorldTimerManager().SetTimer(RespawnCooldownTimer, this, &AEMRPatient::OnRespawnCooldownEnded, 10.f, false);
-}
-
-void AEMRPatient::OnRespawn()
-{
-	Super::OnRespawn();
-	if (!HasAuthority()) return;
-	
-	bReadyToRespawn = false;
-}
-
-
 bool AEMRPatient::IsActive()
 {
 	// true if minion not dead
@@ -203,16 +205,6 @@ void AEMRPatient::SetGoal(AActor* Goal)
 	if (!MinionBlackboardComponent) return;
 
 	MinionBlackboardComponent->SetValueAsObject(GoalBlackboardKeyName, Goal);
-}
-
-
-void AEMRPatient::PickSkinBasedOnTeamID()
-{
-	USkeletalMesh* MeshSkin = SkinMapping.FindRef(GetGenericTeamId());
-	if (MeshSkin)
-	{
-		GetMesh()->SetSkeletalMesh(MeshSkin);
-	}
 }
 
 

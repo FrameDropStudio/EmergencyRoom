@@ -7,6 +7,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/WidgetComponent.h"
+#include "Net/UnrealNetwork.h"
 #include "Widgets/EMRTreatmentScreenWidget.h"
 #include "Widgets/Patient/EMRPatientUIController.h"
 
@@ -30,6 +31,14 @@ AEMRTreatmentBed::AEMRTreatmentBed()
 	TreatmentScreenComponent->SetupAttachment(GetRootComponent());
 	TreatmentScreenComponent->SetWidgetSpace(EWidgetSpace::World);
 	TreatmentScreenComponent->SetDrawSize(FVector2D(1920.0f, 1080.0f));
+}
+
+
+void AEMRTreatmentBed::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(AEMRTreatmentBed, CurrentPatient);
 }
 
 
@@ -126,5 +135,24 @@ void AEMRTreatmentBed::UpdateScreenDisplay()
 	if (ScreenWidget)
 	{
 		ScreenWidget->BindToPatient(PatientUIController);
+	}
+}
+
+
+void AEMRTreatmentBed::OnRep_CurrentPatient()
+{
+	if (CurrentPatient)
+	{
+		if (!PatientUIController)
+		{
+			PatientUIController = NewObject<UEMRPatientUIController>(this);
+		}
+
+		PatientUIController->BindToPatient(CurrentPatient);
+		PatientUIController->StartMonitoring();
+
+		UpdateScreenDisplay();
+
+		UE_LOG(LogTemp, Log, TEXT("[TreatmentBed] CLIENT: Patient replicated, updating screen"));
 	}
 }

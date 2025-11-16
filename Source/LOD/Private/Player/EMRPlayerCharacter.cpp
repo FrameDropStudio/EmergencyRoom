@@ -2,35 +2,36 @@
 #include "EMRPlayerCharacter.h"
 
 #include "AbilitySystemBlueprintLibrary.h"
+#include "EMRPlayerState.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
-#include "GAS/Attributes/MobaAttributeSet_Hero.h"
 #include "LOD/EMRCollisionChannels.h"
 
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
 {
 	InitializeCameraRig();
-
-	HeroAttributeSet = CreateDefaultSubobject<UMobaAttributeSet_Hero>(TEXT("HeroAttributeSet"));
 }
-
-
 
 
 void AEMRPlayerCharacter::PawnClientRestart()
 {
 	Super::PawnClientRestart();
+
+	InvalidateAbilitySystemCache();
+
+	if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+	{
+		UE_LOG(LogTemp, Log, TEXT("[PlayerCharacter] ASC re-cached on client restart"));
+	}
 	
 	CachedPlayerController = GetController<APlayerController>();
-	AddGameplayMappingContext();	
+	AddGameplayMappingContext();
 }
-
-
 
 
 void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -71,15 +72,32 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 }
 
 
-void AEMRPlayerCharacter::GetActorEyesViewPoint(FVector& OutLocation, FRotator& OutRotation) const
+UAbilitySystemComponent* AEMRPlayerCharacter::GetAbilitySystemComponent() const
 {
-	Super::GetActorEyesViewPoint(OutLocation, OutRotation);
-
-	if (Camera)
+	if (!CachedAbilitySystemComponent)
 	{
-		OutLocation = Camera->GetComponentLocation();
-		OutRotation = GetBaseAimRotation();	
+		const AEMRPlayerState* PS = GetPlayerState<AEMRPlayerState>();
+		if (PS)
+		{
+			CachedAbilitySystemComponent = PS->GetAbilitySystemComponent();
+		}
 	}
+
+	return CachedAbilitySystemComponent;
+}
+
+
+void AEMRPlayerCharacter::OnRep_PlayerState()
+{
+	Super::OnRep_PlayerState();
+
+	InvalidateAbilitySystemCache();
+}
+
+
+void AEMRPlayerCharacter::InvalidateAbilitySystemCache()
+{
+	CachedAbilitySystemComponent = nullptr;
 }
 
 
@@ -125,8 +143,6 @@ void AEMRPlayerCharacter::AddGameplayMappingContext() const
 }
 
 
-
-
 void AEMRPlayerCharacter::HandleLookInput(const FInputActionValue& InputActionValue) 
 {
 	const FVector2D InputValue = InputActionValue.Get<FVector2D>();
@@ -157,12 +173,14 @@ void AEMRPlayerCharacter::HandleMoveInput(const FInputActionValue& InputActionVa
 
 void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
 {
-	if (!GetAbilitySystemComponent())
+	UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+	if (!ASC)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] HandleAbilityInput - ASC not available"));
 		return;
 	}
-	
-	GetAbilitySystemComponent()->AbilityLocalInputPressed(static_cast<int32>(AbilityInputID));
+
+	ASC->AbilityLocalInputPressed(static_cast<int32>(AbilityInputID));
 }
 
 
@@ -182,19 +200,15 @@ void AEMRPlayerCharacter::SetInputEnabled(const bool bIsEnabled)
 }
 
 
-void AEMRPlayerCharacter::Server_SendGameplayEvent_Implementation(FGameplayTag EventTag)
-{
-	UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(this, EventTag, FGameplayEventData());
-}
-
-
 void AEMRPlayerCharacter::GrantStartupAbilities()
 {
-	if (StartupAbilities.IsEmpty() || !GetAbilitySystemComponent() || !HasAuthority()) 
+	UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+	if (StartupAbilities.IsEmpty() || !ASC || !HasAuthority()) 
 	{
 		return;
 	}
-
+	
+	UE_LOG(LogTemp, Warning, TEXT("GrantStartupAbilities"))
 	for (const TPair<EAbilityInputID, TSubclassOf<UGameplayAbility>>& AbilityPair : StartupAbilities)
 	{
 		if (AbilityPair.Value)
@@ -208,7 +222,7 @@ void AEMRPlayerCharacter::GrantStartupAbilities()
 				this 
 			);
 
-			GetAbilitySystemComponent()->GiveAbility(AbilitySpec);
+			ASC->GiveAbility(AbilitySpec);
 		}
 	}
 
@@ -222,53 +236,9 @@ void AEMRPlayerCharacter::GrantStartupAbilities()
 				INDEX_NONE,
 				this
 			);
-			GetAbilitySystemComponent()->GiveAbility(AbilitySpec);
+			ASC->GiveAbility(AbilitySpec);
 		}
 	}
 }
 
-
-void AEMRPlayerCharacter::GrantStartupEffects()
-{
-	
-}
-
-void AEMRPlayerCharacter::OnStun()
-{
-	Super::OnStun();
-
-	SetInputEnabled(false);
-}
-
-
-
-
-void AEMRPlayerCharacter::OnRecoverFromStun()
-{
-	Super::OnRecoverFromStun();
-
-	if (IsDead()) { return; }
-	
-	SetInputEnabled(true);
-}
-
-
-
-
-void AEMRPlayerCharacter::OnDead()
-{
-	Super::OnDead();
-	
-	SetInputEnabled(false);
-}
-
-
-
-
-void AEMRPlayerCharacter::OnRespawn()
-{
-	Super::OnRespawn();
-	
-	SetInputEnabled(true);
-}
 

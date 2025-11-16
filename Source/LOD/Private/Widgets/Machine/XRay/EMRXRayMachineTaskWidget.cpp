@@ -12,7 +12,7 @@
 #include "GAS/Abilities/EMRGameplayAbility_PerformXRay.h"
 #include "Player/EMRPlayerCharacter.h"
 #include "Player/EMRPlayerController.h"
-
+#include "Player/EMRPlayerState.h"
 
 
 void UEMRXRayMachineTaskWidget::NativeConstruct()
@@ -457,20 +457,15 @@ void UEMRXRayMachineTaskWidget::OnValidateButtonClicked()
         return;
     }
 
-	AEMRPlayerController* PC = Cast<AEMRPlayerController>(GetOwningPlayer());
-	if (!PC)
+	AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetOwningPlayer());
+	if (!PlayerController)
 	{
 		return;
 	}
 
-	AEMRPlayerCharacter* PlayerCharacter = PC->GetPawn<AEMRPlayerCharacter>();
-	if (!PlayerCharacter)
-	{
-		UE_LOG(LogTemp, Error, TEXT("[XRayWidget] No player character"));
-		return;
-	}
+	AEMRPlayerState* PlayerState = PlayerController->GetPlayerState<AEMRPlayerState>();
 
-	UAbilitySystemComponent* ASC = PlayerCharacter->GetAbilitySystemComponent();
+	UAbilitySystemComponent* ASC = PlayerState->GetAbilitySystemComponent();
 	if (!ASC)
 	{
 		UE_LOG(LogTemp, Error, TEXT("[XRayWidget] Player has no ASC"));
@@ -479,7 +474,7 @@ void UEMRXRayMachineTaskWidget::OnValidateButtonClicked()
 	
 	FGameplayEventData EventData;
 	EventData.Target = CurrentPatient;
-	EventData.Instigator = PC->GetPawn();
+	EventData.Instigator = PlayerController->GetPawn();
 
 	if (!XRayAbilityClass) { return; }
 	FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromClass(XRayAbilityClass);

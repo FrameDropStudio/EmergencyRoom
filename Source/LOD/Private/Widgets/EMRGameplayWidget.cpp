@@ -14,15 +14,10 @@ void UEMRGameplayWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 	
-	OwnerAbilitySystemComponent = Cast<UEMRAbilitySystemComponent>(UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwningPlayerPawn()));
-	if (!IsValid(OwnerAbilitySystemComponent)) { return; }
-	
-
 	GetOwningPlayer()->SetShowMouseCursor(false);
 	SetFocusToGameOnly();
 	
-
-
+	
 	if (Widget_Shop)
 	{
 		FWidgetTransform ShopTransform;

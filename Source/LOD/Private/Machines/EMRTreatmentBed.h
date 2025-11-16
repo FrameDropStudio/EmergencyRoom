@@ -20,6 +20,8 @@ class LOD_API AEMRTreatmentBed : public AActor
 public:
 	AEMRTreatmentBed();
 
+	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
+
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -63,8 +65,11 @@ protected:
 	
 private:
 	void UpdateScreenDisplay();
+
+	UFUNCTION()
+	void OnRep_CurrentPatient();
 	
-	UPROPERTY()
+	UPROPERTY(ReplicatedUsing = OnRep_CurrentPatient)
 	TObjectPtr<AEMRPatient> CurrentPatient;
 
 	UPROPERTY()

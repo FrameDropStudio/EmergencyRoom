@@ -65,7 +65,4 @@ private:
 
 	UPROPERTY(Transient, meta = (BindWidgetAnim))
 	TObjectPtr<UWidgetAnimation> ShopPopupAnimation;
-
-	UPROPERTY()
-	TObjectPtr<UEMRAbilitySystemComponent> OwnerAbilitySystemComponent;
 };

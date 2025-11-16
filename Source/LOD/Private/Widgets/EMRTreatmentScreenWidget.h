@@ -23,6 +23,8 @@ public:
 	void ClearPatientData();
 
 protected:
+	virtual void NativeConstruct() override;
+	
 	virtual void NativeDestruct() override;
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidget))

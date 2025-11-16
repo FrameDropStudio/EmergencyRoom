@@ -14,10 +14,5 @@ class UEMRAbilitySystemComponent : public UAbilitySystemComponent
 
 public:
     UEMRAbilitySystemComponent();
-
-    void InitializeAbilitySystemComponent_Server();
-	
-	
-	void AuthApplyGameplayEffectToSelf(const TSubclassOf<UGameplayEffect> GameplayEffect, const int32 Level);
 	
 };

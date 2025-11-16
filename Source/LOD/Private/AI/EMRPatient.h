@@ -10,43 +10,49 @@
 class UEMRPatientData;
 
 UCLASS()
-class AEMRPatient : public AEMRBaseCharacter
+class AEMRPatient : public AEMRBaseCharacter, public IAbilitySystemInterface
 {
 	GENERATED_BODY()
 
 public:
+	AEMRPatient();
+	
 	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
+
+	// IAbilitySystemInterface
+	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 	
 	void InitializeFromPatientData(const UEMRPatientData* InPatientData);
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	const UEMRPatientData* GetPatientData() const { return PatientData; }
 	
-	virtual void SetGenericTeamId(const FGenericTeamId& NewTeamID) override;
-
 	bool IsActive();
 	void Activate() const;
 	void SetGoal(AActor* Goal);
 	bool IsReadyToRespawn();
 	
 protected:
-	virtual void OnRep_TeamID() override;
-	virtual void OnDead() override;
-	virtual void OnRespawn() override;
-
+	virtual void BeginPlay() override;
+	
 	UFUNCTION()
 	void OnRep_PatientDataID();
 
-	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Abilities")
+	TObjectPtr<UEMRAbilitySystemComponent> AbilitySystemComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Abilities")
+	TObjectPtr<UEMRPatientAttributeSet> AttributeSet = nullptr ;
+
 private:
+	void InitializeAbilitySystemComponent();
+	
 	void ApplyPatientVisuals();
 	void ApplyPatientAttributes();
 	void GrantStartupAbilities();
 	void GrantStartupEffects();
 	
-	void PickSkinBasedOnTeamID();
 	void OnRespawnCooldownEnded();
-
 	void LoadPatientDataFromID();
 
 	FGameplayTag GetAttributeTag(const FGameplayAttribute& Attribute);

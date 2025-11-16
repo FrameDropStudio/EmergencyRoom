@@ -8,7 +8,7 @@
 
 class UEMRPlayerSystemGenerics;
 class UEMRInventoryComponent;
-class UMobaAttributeSet_Hero;
+class UEMRTeamAttributeSet;
 class UEMRCameraAimComponent;
 struct FInputActionValue;
 struct FGameplayAbilityInputBinds;
@@ -30,11 +30,10 @@ public:
 	AEMRPlayerCharacter();
 	virtual void PawnClientRestart() override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
-	virtual void GetActorEyesViewPoint(FVector& OutLocation, FRotator& OutRotation) const override;
 
-protected:
+	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const;
 
-	
+	virtual void OnRep_PlayerState() override;
 private:
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Essential Variables")
 	TWeakObjectPtr<APlayerController> CachedPlayerController;
@@ -44,14 +43,10 @@ private:
 	/**********************************************************************/
 	/*                             Camera                                 */
 	/**********************************************************************/
-
-protected:
 	
 private:
 	void InitializeCameraRig();
-
 	
-
 	
 	UPROPERTY(VisibleDefaultsOnly, Category = "EMR|View")
 	TObjectPtr<USpringArmComponent> CameraBoom = nullptr;
@@ -64,9 +59,6 @@ private:
 	/*                             Inputs                                 */
 	/**********************************************************************/
 
-public:
-	
-protected:
 	
 private:
 	void AddGameplayMappingContext() const;
@@ -100,48 +92,17 @@ private:
 	/**********************************************************************/
 public:
 	void GrantStartupAbilities();
-	void GrantStartupEffects();
+
 	
 private:
-	UFUNCTION(Server, Reliable)
-	void Server_SendGameplayEvent(FGameplayTag EventTag);
+	mutable TObjectPtr<UAbilitySystemComponent> CachedAbilitySystemComponent;
 	
-	UPROPERTY(VisibleDefaultsOnly, Category = "EMR|Gameplay Ability System")
-	TObjectPtr<UMobaAttributeSet_Hero> HeroAttributeSet = nullptr;
-
+	void InvalidateAbilitySystemCache();
+	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Gameplay Ability System")
 	TMap<EAbilityInputID, TSubclassOf<UGameplayAbility>> StartupAbilities;
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Gameplay Ability System")
 	TArray<TSubclassOf<UGameplayAbility>> PassiveAbilities;
-
-
-	
-	/**********************************************************************/
-	/*                                 STUN                               */
-	/**********************************************************************/
-
-protected:
-	virtual void OnStun() override;
-	virtual void OnRecoverFromStun() override;
-	
-	
-
-	/**********************************************************************/
-	/*                             DEATH & RESPAWN                        */
-	/**********************************************************************/
-
-public:
-
-protected:
-	virtual void OnDead() override;
-	virtual void OnRespawn() override;
-
-
-	/**********************************************************************/
-	/*                                UI                                  */
-	/**********************************************************************/
-
-
 };
 
