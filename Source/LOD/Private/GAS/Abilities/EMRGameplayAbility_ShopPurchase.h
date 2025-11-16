@@ -1,35 +1,62 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
-#include "EMRGameplayAbility.h"
+#include "Abilities/GameplayAbility.h"
 #include "EMRGameplayAbility_ShopPurchase.generated.h"
 
+class UGameplayEffect;
+class UAbilitySystemComponent;
+
 /**
- * 
+ * Server-only shop purchase ability with dynamic per-activation cost.
+ * The cost is cached from the triggering event before CommitAbility().
  */
+
 UCLASS()
-class LOD_API UEMRGameplayAbility_ShopPurchase : public UEMRGameplayAbility
+class LOD_API UEMRGameplayAbility_ShopPurchase final : public UGameplayAbility
 {
 	GENERATED_BODY()
 
 public:
 	UEMRGameplayAbility_ShopPurchase();
-	
-	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
-	virtual bool CheckCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
-	virtual void ApplyCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo) const override;
 
-private:
-	UAbilitySystemComponent* GetTeamASC(const FGameplayAbilityActorInfo* ActorInfo) const;
-	
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS")
+	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle,
+	                             const FGameplayAbilityActorInfo* ActorInfo,
+	                             const FGameplayAbilityActivationInfo ActivationInfo,
+	                             const FGameplayEventData* TriggerEventData) override;
+
+	virtual bool CheckCost(const FGameplayAbilitySpecHandle Handle,
+	                       const FGameplayAbilityActorInfo* ActorInfo,
+	                       FGameplayTagContainer* OptionalRelevantTags) const override;
+
+	virtual void ApplyCost(const FGameplayAbilitySpecHandle Handle,
+	                       const FGameplayAbilityActorInfo* ActorInfo,
+	                       const FGameplayAbilityActivationInfo ActivationInfo) const override;
+
+	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle,
+	                        const FGameplayAbilityActorInfo* ActorInfo,
+	                        const FGameplayAbilityActivationInfo ActivationInfo,
+	                        bool bReplicateEndAbility,
+	                        bool bWasCancelled) override;
+
+protected:
+	/** GE that subtracts Money using a SetByCaller magnitude (we pass a NEGATIVE value). */
+	UPROPERTY(EditDefaultsOnly, Category="EMR|Economy")
 	TSubclassOf<UGameplayEffect> SpendMoneyEffect;
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS")
+	/** SetByCaller tag read by SpendMoneyEffect (e.g., EMR.Data.Cost.Money). */
+	UPROPERTY(EditDefaultsOnly, Category="EMR|Economy")
 	FGameplayTag CostSetByCallerTag;
 
+private:
+	/** Cached purchase cost for this activation (authoritative on server). */
 	UPROPERTY(Transient)
 	float PurchaseCost = 0.f;
+
+	/** True once the cost has been resolved and cached during ActivateAbility(). */
+	UPROPERTY(Transient)
+	bool bHasCachedCost = false;
+
+	/** Resolve Team ASC (hosted on GameState/TeamState implementing IAbilitySystemInterface). */
+	UAbilitySystemComponent* GetTeamASC(const FGameplayAbilityActorInfo* ActorInfo) const;
 };

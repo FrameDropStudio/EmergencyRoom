@@ -17,6 +17,27 @@ AEMRGameState::AEMRGameState()
 }
 
 
+void AEMRGameState::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (!HasAuthority()) return;
+
+	UAbilitySystemComponent* TeamASC = GetAbilitySystemComponent();
+	if (!TeamASC) return;
+	
+	if (!InitTeamEffects.IsEmpty())
+	{
+		for (const TSubclassOf<UGameplayEffect>& Effect : InitTeamEffects)
+		{
+			FGameplayEffectContextHandle ContextHandle = TeamASC->MakeEffectContext();
+			FGameplayEffectSpecHandle EffectSpec = TeamASC->MakeOutgoingSpec(Effect, 1, ContextHandle);
+			TeamASC->ApplyGameplayEffectSpecToSelf(*EffectSpec.Data.Get());
+		}
+	}
+}
+
+
 void AEMRGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);

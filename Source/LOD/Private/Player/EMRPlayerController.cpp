@@ -30,15 +30,6 @@ void AEMRPlayerController::OnPossess(APawn* InPawn)
 		// Grant abilities
 		PlayerCharacter->GrantStartupAbilities();
 	}
-	
-	/*PlayerCharacter = Cast<AEMRPlayerCharacter>(InPawn);
-	if (PlayerCharacter)
-	{
-		PlayerCharacter->InitializeAbilitySystemComponent_Server();
-		PlayerCharacter->SetGenericTeamId(TeamID);
-		PlayerCharacter->GrantStartupAbilities();
-		PlayerCharacter->GrantStartupEffects();
-	}*/
 }
 
 
@@ -59,12 +50,6 @@ void AEMRPlayerController::AcknowledgePossession(class APawn* InPawn)
 	}
 
 	SpawnGameplayWidget();
-	/*PlayerCharacter = Cast<AEMRPlayerCharacter>(InPawn);
-	if (PlayerCharacter)
-	{
-		PlayerCharacter->InitializeAbilitySystemComponent_Client();
-		SpawnGameplayWidget();
-	}*/
 }
 
 
@@ -95,6 +80,28 @@ bool AEMRPlayerController::SendGameplayEvent(FGameplayTag EventTag, const FGamep
 		return false;
 	}
 
+	const TArray<FGameplayAbilitySpec>& ActivatableAbilities = ASC->GetActivatableAbilities();
+	UE_LOG(LogTemp, Log, TEXT("[PlayerController] ASC contains %d abilities:"), ActivatableAbilities.Num());
+
+	for (int32 i = 0; i < ActivatableAbilities.Num(); ++i)
+	{
+		const FGameplayAbilitySpec& Spec = ActivatableAbilities[i];
+		if (Spec.Ability)
+		{
+			UE_LOG(LogTemp, Log, TEXT("  [%d] %s (Handle: %ls, Active: %s)"),
+				i,
+				*Spec.Ability->GetName(),
+				*Spec.Handle.ToString(),
+				Spec.IsActive() ? TEXT("YES") : TEXT("NO")
+			);
+		}
+	}
+
+	FGameplayTagContainer ActiveTags;
+	ASC->GetOwnedGameplayTags(ActiveTags);
+	UE_LOG(LogTemp, Log, TEXT("[PlayerController] ASC Active Tags: %s"), *ActiveTags.ToStringSimple());
+
+	
 	FGameplayEventData EventData = Payload;
 	EventData.EventTag = EventTag;
 
@@ -102,6 +109,9 @@ bool AEMRPlayerController::SendGameplayEvent(FGameplayTag EventTag, const FGamep
 	{
 		EventData.Instigator = GetPawn();
 	}
+
+	UE_LOG(LogTemp, Log, TEXT("[PlayerController] SendGameplayEvent - Tag: %s, Magnitude: %.0f"),
+	*EventTag.ToString(), EventData.EventMagnitude);
 
 	const int32 TriggeredAbilities = ASC->HandleGameplayEvent(EventTag, &EventData);
 

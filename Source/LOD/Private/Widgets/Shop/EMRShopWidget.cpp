@@ -3,11 +3,13 @@
 #include "EMRShopWidget.h"
 
 #include "EMRShopItemSlotWidget.h"
+#include "EMRTags.h"
+#include "Abilities/GameplayAbilityTypes.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Components/TileView.h"
 #include "Framework/EMRAssetManager.h"
-
+#include "Interfaces/EMRGameplayEventInterface.h"
 
 
 void UEMRShopWidget::NativeConstruct()
@@ -151,9 +153,39 @@ void UEMRShopWidget::OnCheckoutClicked()
 
 	const int32 TotalPurchaseCost = GetTotalCartCost();
 
-	
-	UE_LOG(LogTemp, Log, TEXT("Delivery : %d items for %d$"), ShoppingCart.Num(), TotalPurchaseCost);
+	UE_LOG(LogTemp, Log, TEXT("[ShopWidget] --- CHECKOUT ---"));
+	UE_LOG(LogTemp, Log, TEXT("[ShopWidget] Cart contents (%d items):"), ShoppingCart.Num());
+	for (const FShoppingCartEntry& Entry : ShoppingCart)
+	{
+		UE_LOG(LogTemp, Log, TEXT("  - %s x%d = %d$"),
+			*Entry.Item->GetItemName().ToString(),
+			Entry.Quantity,
+			Entry.GetTotalPrice()
+		);
+	}
+	UE_LOG(LogTemp, Log, TEXT("[ShopWidget] Total cost: %d$"), TotalPurchaseCost);
 
+
+	FGameplayEventData Payload;
+    Payload.Instigator = GetOwningPlayer()->GetPawn();
+	Payload.EventMagnitude = TotalPurchaseCost;
+	
+	if (IEMRGameplayEventInterface* PlayerControllerGEI = Cast<IEMRGameplayEventInterface>(GetOwningPlayer()))
+	{
+		UE_LOG(LogTemp, Log, TEXT("[ShopWidget] Sending ShopPurchase event (Cost: %d)"), TotalPurchaseCost);
+		const bool bSuccess = PlayerControllerGEI->SendGameplayEvent(EMRTags::Abilities::Player::ShopPurchase, Payload);
+
+		if (bSuccess)
+		{
+			UE_LOG(LogTemp, Log, TEXT("[ShopWidget] Purchase validated by server"));
+			ShoppingCart.Empty();
+			UpdateCartDisplay();
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[ShopWidget] Purchase FAILED (no abilities triggered)"));
+		}
+	}
 
 	
 	ShoppingCart.Empty();

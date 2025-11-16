@@ -172,7 +172,6 @@ void AEMRPatient::GrantStartupEffects()
 
 			if (SpecHandle.IsValid())
 			{
-				UE_LOG(LogTemp, Warning, TEXT("[EMRPatientCharacter] Granting effect: %s"), *Effect->GetName());
 				GetAbilitySystemComponent()->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
 			}
 		}
@@ -206,7 +205,6 @@ void AEMRPatient::LoadPatientDataFromID()
 
 		if (PatientData)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[Client] PatientData loaded: %s"), *PatientData->GetName());
 			ApplyPatientVisuals();
 		}
 		else

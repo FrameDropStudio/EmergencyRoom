@@ -3,6 +3,11 @@
 
 namespace EMRTags
 {
+	namespace SetByCaller
+	{
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(CostMoney, "EMR.SetByCaller.CostMoney", "SetByCallerTag for GE_Cost_Money");
+	}
+	
 	namespace Attributes
 	{
 		namespace Patient

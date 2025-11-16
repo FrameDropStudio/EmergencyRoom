@@ -8,6 +8,7 @@
 #include "EMRGameState.generated.h"
 
 
+class UGameplayEffect;
 class UEMRAbilitySystemComponent;
 class UEMRTeamAttributeSet;
 
@@ -19,6 +20,8 @@ class LOD_API AEMRGameState : public AGameStateBase, public IAbilitySystemInterf
 public:
 	AEMRGameState();
 
+	virtual void BeginPlay() override;
+
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 
@@ -28,6 +31,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "EMR|ASC")
 	TObjectPtr<UEMRTeamAttributeSet> AttributeSet;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|ASC")
+	TArray<TSubclassOf<UGameplayEffect>> InitTeamEffects;
 	
 	UPROPERTY(ReplicatedUsing = OnRep_bGameplayPaused, VisibleAnywhere, Category = "EMR|Gameplay")
 	bool bGameplayPaused = false;

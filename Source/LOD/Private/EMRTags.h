@@ -6,6 +6,11 @@
 
 namespace EMRTags
 {
+	namespace SetByCaller
+	{
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(CostMoney);
+	}
+	
 	namespace Attributes
 	{
 		namespace Patient
