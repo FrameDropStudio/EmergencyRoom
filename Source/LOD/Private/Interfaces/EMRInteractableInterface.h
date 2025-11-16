@@ -19,10 +19,18 @@ class UEMRInteractableInterface : public UInterface
  */
 class LOD_API IEMRInteractableInterface
 {
-	GENERATED_BODY()
+        GENERATED_BODY()
 
-	// Add interface functions to this class. This is the class that will be inherited to implement this interface.
+        // Add interface functions to this class. This is the class that will be inherited to implement this interface.
 public:
-	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "EMR|Interaction")
-	FGameplayEventData GetInteractionEventData(AActor* InterActor) const;
+        UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "EMR|Interaction")
+        FGameplayEventData GetInteractionEventData(AActor* InterActor) const;
+
+        /** Optional hook called when a pawn starts looking at the interactable. */
+        UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "EMR|Interaction")
+        void OnInteractionFocused(AActor* InterActor);
+
+        /** Optional hook called when a pawn stops looking at the interactable. */
+        UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "EMR|Interaction")
+        void OnInteractionFocusLost(AActor* InterActor);
 };
