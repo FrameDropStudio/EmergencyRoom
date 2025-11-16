@@ -5,6 +5,7 @@
 #include "EMRShopItemSlotWidget.h"
 #include "Blueprint/UserWidget.h"
 #include "Data/Inventory/EMRShopItemData.h"
+#include "Data/Inventory/EMRShopTypes.h"
 #include "EMRShopWidget.generated.h"
 
 
@@ -14,24 +15,6 @@ class UEMRInventoryComponent;
 class UEMRShopItemSlotWidget;
 class UEMRShopItemData;
 class UTileView;
-
-
-USTRUCT(BlueprintType)
-struct FShoppingCartEntry
-{
-	GENERATED_BODY()
-
-	UPROPERTY()
-	TObjectPtr<UEMRShopItemData> Item;
-
-	UPROPERTY()
-	int32 Quantity = 1;
-
-	int32 GetTotalPrice() const
-	{
-		return Item ? Item->GetItemPrice() * Quantity : 0;
-	}
-};
 
 
 UCLASS()

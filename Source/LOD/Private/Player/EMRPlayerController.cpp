@@ -9,6 +9,8 @@
 #include "EMRTags.h"
 #include "AI/EMRPatient.h"
 #include "Blueprint/UserWidget.h"
+#include "Data/Inventory/EMRShopTypes.h"
+#include "Data/Inventory/EMRShopItemData.h"
 #include "Framework/EMRExamQueueSubsystem.h"
 #include "Net/UnrealNetwork.h"
 #include "Widgets/EMRGameplayWidget.h"
@@ -232,9 +234,9 @@ bool AEMRPlayerController::IsMachineUIOpen() const
 
 void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams)
 {
-	if (!Patient)
-	{
-		UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] Patient is NULL"));
+        if (!Patient)
+        {
+                UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] Patient is NULL"));
 		return;
 	}
     
@@ -253,8 +255,41 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
     
 	UE_LOG(LogTemp, Warning, TEXT("[PlayerController::Server_CompleteReceptionTask] Adding %d exams for patient %s"), 
 		Exams.Num(), *Patient->GetName());
-        
-	ExamQueue->AddPatientToExamQueue(Patient, Exams);
+
+        ExamQueue->AddPatientToExamQueue(Patient, Exams);
+}
+
+void AEMRPlayerController::Server_RequestShopPurchase_Implementation(const TArray<FShoppingCartEntry>& CartEntries, int32 ClientReportedCost)
+{
+        if (CartEntries.IsEmpty())
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[PlayerController] ShopPurchase request rejected: empty cart."));
+                return;
+        }
+
+        UEMRShoppingCartPayload* CartPayload = NewObject<UEMRShoppingCartPayload>(this);
+        CartPayload->SetEntries(CartEntries);
+
+        const int32 ServerComputedCost = CartPayload->ComputeTotalCost();
+        if (ServerComputedCost <= 0)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[PlayerController] ShopPurchase request rejected: invalid cost."));
+                return;
+        }
+
+        if (ClientReportedCost != ServerComputedCost)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[PlayerController] Client reported cost %d but server computed %d."), ClientReportedCost, ServerComputedCost);
+        }
+
+        FGameplayEventData Payload;
+        Payload.Instigator   = GetPawn();
+        Payload.EventTag     = EMRTags::Abilities::Player::ShopPurchase;
+        Payload.EventMagnitude = ServerComputedCost;
+        Payload.OptionalObject = CartPayload;
+
+        UE_LOG(LogTemp, Log, TEXT("[PlayerController] Forwarding ShopPurchase (%d$) to ASC."), ServerComputedCost);
+        SendGameplayEvent(EMRTags::Abilities::Player::ShopPurchase, Payload);
 }
 
 

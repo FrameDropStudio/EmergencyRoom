@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Abilities/GameplayAbility.h"
+#include "Data/Inventory/EMRShopTypes.h"
 #include "EMRGameplayAbility_ShopPurchase.generated.h"
 
 class UGameplayEffect;
@@ -49,14 +50,20 @@ protected:
 	FGameplayTag CostSetByCallerTag;
 
 private:
-	/** Cached purchase cost for this activation (authoritative on server). */
-	UPROPERTY(Transient)
-	float PurchaseCost = 0.f;
+        /** Cached purchase cost for this activation (authoritative on server). */
+        UPROPERTY(Transient)
+        float PurchaseCost = 0.f;
 
-	/** True once the cost has been resolved and cached during ActivateAbility(). */
-	UPROPERTY(Transient)
-	bool bHasCachedCost = false;
+        /** True once the cost has been resolved and cached during ActivateAbility(). */
+        UPROPERTY(Transient)
+        bool bHasCachedCost = false;
 
-	/** Resolve Team ASC (hosted on GameState/TeamState implementing IAbilitySystemInterface). */
-	UAbilitySystemComponent* GetTeamASC(const FGameplayAbilityActorInfo* ActorInfo) const;
+        /** Entries pending spawn for this activation. */
+        UPROPERTY(Transient)
+        TArray<FShoppingCartEntry> PendingCartEntries;
+
+        /** Resolve Team ASC (hosted on GameState/TeamState implementing IAbilitySystemInterface). */
+        UAbilitySystemComponent* GetTeamASC(const FGameplayAbilityActorInfo* ActorInfo) const;
+
+        void SpawnPurchasedItems(const FGameplayAbilityActorInfo* ActorInfo) const;
 };
