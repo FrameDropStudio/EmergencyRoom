@@ -12,6 +12,7 @@
 #include "Engine/World.h"
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
 #include "Framework/EMRGameState.h"
+#include "Interaction/EMRClinicItemActor.h"
 #include "EMRTags.h"
 
 
@@ -47,6 +48,7 @@ void UEMRGameplayAbility_ShopPurchase::ActivateAbility(const FGameplayAbilitySpe
     }
 
     PendingCartEntries = CartPayload->GetEntries();
+    SpawnedItems.Reset();
 
     const float ResolvedCost = CartPayload->ComputeTotalCost();
     if (ResolvedCost <= 0.f)
@@ -158,12 +160,13 @@ void UEMRGameplayAbility_ShopPurchase::EndAbility(const FGameplayAbilitySpecHand
                                                   const bool bReplicateEndAbility,
                                                   const bool bWasCancelled)
 {
-	// Reset per-activation state
-	PurchaseCost   = 0.f;
-	bHasCachedCost = false;
-	PendingCartEntries.Reset();
+        // Reset per-activation state
+        PurchaseCost   = 0.f;
+        bHasCachedCost = false;
+        PendingCartEntries.Reset();
+        SpawnedItems.Reset();
 
-	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
+        Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
 
 
@@ -184,11 +187,11 @@ UAbilitySystemComponent* UEMRGameplayAbility_ShopPurchase::GetTeamASC(const FGam
 }
 
 
-void UEMRGameplayAbility_ShopPurchase::SpawnPurchasedItems(const FGameplayAbilityActorInfo* ActorInfo) const
+void UEMRGameplayAbility_ShopPurchase::SpawnPurchasedItems(const FGameplayAbilityActorInfo* ActorInfo)
 {
     if (!ActorInfo || !ActorInfo->IsNetAuthority())
     {
-    	return;
+        return;
     }
 
     AActor* AvatarActor = ActorInfo->AvatarActor.Get();
@@ -233,14 +236,36 @@ void UEMRGameplayAbility_ShopPurchase::SpawnPurchasedItems(const FGameplayAbilit
 
             if (AActor* SpawnedActor = World->SpawnActor<AActor>(SpawnClass, SpawnXform, SpawnParams))
             {
-            	UE_LOG(LogTemp, Log, TEXT("[GA_ShopPurchase] Spawned %s for purchase."), *SpawnedActor->GetName());
+                UE_LOG(LogTemp, Log, TEXT("[GA_ShopPurchase] Spawned %s for purchase."), *SpawnedActor->GetName());
+
+                SpawnedItems.Add(SpawnedActor);
+                SpawnedActor->OnDestroyed.AddDynamic(this, &UEMRGameplayAbility_ShopPurchase::HandleSpawnedItemDestroyed);
+
+                if (AEMRClinicItemActor* ClinicItem = Cast<AEMRClinicItemActor>(SpawnedActor))
+                {
+                        ClinicItem->SetItemData(Entry.Item);
+                        ClinicItem->SetQuantity(1);
+                        ClinicItem->SetItemOwner(AvatarActor);
+
+                        OnItemSpawned.Broadcast(AvatarActor, ClinicItem);
+                }
             }
             else
             {
-            	UE_LOG(LogTemp, Warning, TEXT("[GA_ShopPurchase] Failed to spawn actor of class %s."), *SpawnClass->GetName());
+                UE_LOG(LogTemp, Warning, TEXT("[GA_ShopPurchase] Failed to spawn actor of class %s."), *SpawnClass->GetName());
             }
 
             ++SpawnIndex;
         }
+    }
+}
+
+void UEMRGameplayAbility_ShopPurchase::HandleSpawnedItemDestroyed(AActor* DestroyedActor)
+{
+    SpawnedItems.Remove(DestroyedActor);
+
+    if (AEMRClinicItemActor* ClinicItem = Cast<AEMRClinicItemActor>(DestroyedActor))
+    {
+            OnItemDestroyed.Broadcast(ClinicItem);
     }
 }
