@@ -16,9 +16,7 @@ AEMRItemBox::AEMRItemBox()
     BoxMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BoxMesh"));
     SetRootComponent(BoxMesh);
     BoxMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-    BoxMesh->SetCollisionObjectType(ECC_WorldDynamic);
-    BoxMesh->SetCollisionResponseToAllChannels(ECR_Block);
-    BoxMesh->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+    BoxMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
     BoxMesh->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
 
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));

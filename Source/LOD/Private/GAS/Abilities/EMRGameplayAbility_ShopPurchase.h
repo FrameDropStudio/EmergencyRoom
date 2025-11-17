@@ -94,10 +94,6 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Shop")
     TSubclassOf<AEMRItemBox> ItemBoxClass;
 
-    /** Cached collision half-extent for item boxes to avoid overlaps on spawn. */
-    UPROPERTY(Transient)
-    FVector ItemBoxCollisionExtent = FVector::ZeroVector;
-
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Shop", meta = (ClampMin = 1))
     int32 DefaultBoxCapacity = 6;
 

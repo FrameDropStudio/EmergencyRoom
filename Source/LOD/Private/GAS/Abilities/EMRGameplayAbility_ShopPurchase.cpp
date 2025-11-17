@@ -504,29 +504,17 @@ void UEMRGameplayAbility_ShopPurchase::ActivateItemBoxSpawns(const FGameplayAbil
         return;
     }
 
-    if (ItemBoxCollisionExtent.IsNearlyZero())
-    {
-        ItemBoxCollisionExtent = ResolveItemBoxExtent(ItemBoxClass);
-    }
-
     while (!ItemBoxSpawnQueue.IsEmpty())
     {
         FQueuedItemBoxSpawn Request = ItemBoxSpawnQueue[0];
         ItemBoxSpawnQueue.RemoveAt(0);
 
-        FTransform ResolvedTransform;
-        if (!FindClearItemBoxSpawn(*World, Request.SpawnTransform, ItemBoxCollisionExtent, AvatarActor, ResolvedTransform))
-        {
-            UE_LOG(LogTemp, Warning, TEXT("[GA_ShopPurchase] Could not find non-overlapping spawn for item box; skipping."));
-            continue;
-        }
-
         FActorSpawnParameters SpawnParams;
         SpawnParams.Owner      = AvatarActor;
         SpawnParams.Instigator = AvatarActor->GetInstigator();
-        SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButDontSpawnIfColliding;
+        SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 
-        AEMRItemBox* ItemBox = World->SpawnActor<AEMRItemBox>(ItemBoxClass, ResolvedTransform, SpawnParams);
+        AEMRItemBox* ItemBox = World->SpawnActor<AEMRItemBox>(ItemBoxClass, Request.SpawnTransform, SpawnParams);
         if (!ItemBox)
         {
             UE_LOG(LogTemp, Error, TEXT("[GA_ShopPurchase] Failed to spawn ItemBox."));
