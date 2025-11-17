@@ -20,11 +20,12 @@ class UInputMappingContext;
 class UCameraComponent;
 class USpringArmComponent;
 class UInputAction;
+class AEMRItemBox;
 
 UCLASS()
 class AEMRPlayerCharacter : public AEMRBaseCharacter
 {
-	GENERATED_BODY()
+        GENERATED_BODY()
 
 public:
 	AEMRPlayerCharacter();
@@ -62,13 +63,14 @@ private:
 	
 private:
 	void AddGameplayMappingContext() const;
-	void HandleLookInput(const FInputActionValue& InputActionValue);
-	void HandleMoveInput(const FInputActionValue& InputActionValue);
-	
-	void HandleAbilityInput(EAbilityInputID AbilityInputID);
-	void SetInputEnabled(const bool bIsEnabled);
-	
-	bool bUpgradeAbilityLeaderDown = false;
+        void HandleLookInput(const FInputActionValue& InputActionValue);
+        void HandleMoveInput(const FInputActionValue& InputActionValue);
+        void HandlePlaceItemBoxInput(const FInputActionValue& InputActionValue);
+
+        void HandleAbilityInput(EAbilityInputID AbilityInputID);
+        void SetInputEnabled(const bool bIsEnabled);
+
+        bool bUpgradeAbilityLeaderDown = false;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
 	TObjectPtr<UInputMappingContext> GameplayInputMappingContext = nullptr;
@@ -77,13 +79,16 @@ private:
 	TObjectPtr<UInputAction> JumpInputAction = nullptr;
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
-	TObjectPtr<UInputAction> LookInputAction = nullptr;
+        TObjectPtr<UInputAction> LookInputAction = nullptr;
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
-	TObjectPtr<UInputAction> MoveInputAction = nullptr;
-	
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Gameplay Abilities")
-	TMap<EAbilityInputID, TObjectPtr<const UInputAction>> GameplayAbilityInputActions;
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+        TObjectPtr<UInputAction> MoveInputAction = nullptr;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+        TObjectPtr<UInputAction> PlaceItemBoxInputAction = nullptr;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|Gameplay Abilities")
+        TMap<EAbilityInputID, TObjectPtr<const UInputAction>> GameplayAbilityInputActions;
 
 	
 
@@ -97,7 +102,9 @@ public:
 private:
 	mutable TObjectPtr<UAbilitySystemComponent> CachedAbilitySystemComponent;
 	
-	void InvalidateAbilitySystemCache();
+        void InvalidateAbilitySystemCache();
+
+        AEMRItemBox* GetCarriedItemBox() const;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Gameplay Ability System")
 	TMap<EAbilityInputID, TSubclassOf<UGameplayAbility>> StartupAbilities;

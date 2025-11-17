@@ -101,6 +101,14 @@ namespace EMRTags
         }
     }
 
+    namespace Event
+    {
+        namespace ItemBox
+        {
+            UE_DEFINE_GAMEPLAY_TAG_COMMENT(Place, "EMR.Event.ItemBox.Place", "Request to place a carried item box");
+        }
+    }
+
     // ------------------------------------------------------------------------
     // Patient
     // ------------------------------------------------------------------------
