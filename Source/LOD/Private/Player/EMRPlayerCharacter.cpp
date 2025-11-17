@@ -6,9 +6,13 @@
 #include "Camera/CameraComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "AbilitySystemComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
+#include "Interaction/EMRCarryableComponent.h"
+#include "Interaction/EMRItemBox.h"
+#include "EMRTags.h"
 #include "LOD/EMRCollisionChannels.h"
 #include "GAS/Abilities/EMRGameplayAbility_HandleItemBox.h"
 
@@ -56,9 +60,18 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 	}
 
 	
-	EnhancedInputComponent->BindAction(JumpInputAction, ETriggerEvent::Triggered, this, &ACharacter::Jump);
-	EnhancedInputComponent->BindAction(LookInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleLookInput);
-	EnhancedInputComponent->BindAction(MoveInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleMoveInput);
+        EnhancedInputComponent->BindAction(JumpInputAction, ETriggerEvent::Triggered, this, &ACharacter::Jump);
+        EnhancedInputComponent->BindAction(LookInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleLookInput);
+        EnhancedInputComponent->BindAction(MoveInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleMoveInput);
+
+        if (PlaceItemBoxInputAction)
+        {
+                EnhancedInputComponent->BindAction(PlaceItemBoxInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandlePlaceItemBoxInput);
+        }
+        else
+        {
+                UE_LOG(LogTemp, Warning, TEXT("PlaceItemBoxInputAction not set on %s"), *GetName());
+        }
 	
 	for (const TPair<EAbilityInputID, TObjectPtr<const UInputAction>>& InputActionPair : GameplayAbilityInputActions)
 	{
@@ -157,25 +170,44 @@ void AEMRPlayerCharacter::HandleLookInput(const FInputActionValue& InputActionVa
 
 void AEMRPlayerCharacter::HandleMoveInput(const FInputActionValue& InputActionValue)
 {
-	const FVector2D InputValue = InputActionValue.Get<FVector2D>();
-	if (CachedPlayerController.IsValid() && !InputValue.IsNearlyZero())
-	{
-		const FRotator PlayerControllerRotation = CachedPlayerController->GetControlRotation();
-		const FRotator PlayerControllerRotationYaw = FRotator(0.f, PlayerControllerRotation.Yaw, 0.f);
-		
-		const FVector PlayerControllerForwardDirection = FRotationMatrix(PlayerControllerRotationYaw).GetUnitAxis(EAxis::X);
-		const FVector PlayerControllerRightDirection = FRotationMatrix(PlayerControllerRotationYaw).GetUnitAxis(EAxis::Y);
-		
-		AddMovementInput(PlayerControllerRightDirection, InputValue.X);
-		AddMovementInput(PlayerControllerForwardDirection, InputValue.Y);
-	}
+        const FVector2D InputValue = InputActionValue.Get<FVector2D>();
+        if (CachedPlayerController.IsValid() && !InputValue.IsNearlyZero())
+        {
+                const FRotator PlayerControllerRotation = CachedPlayerController->GetControlRotation();
+                const FRotator PlayerControllerRotationYaw = FRotator(0.f, PlayerControllerRotation.Yaw, 0.f);
+
+                const FVector PlayerControllerForwardDirection = FRotationMatrix(PlayerControllerRotationYaw).GetUnitAxis(EAxis::X);
+                const FVector PlayerControllerRightDirection = FRotationMatrix(PlayerControllerRotationYaw).GetUnitAxis(EAxis::Y);
+
+                AddMovementInput(PlayerControllerRightDirection, InputValue.X);
+                AddMovementInput(PlayerControllerForwardDirection, InputValue.Y);
+        }
+}
+
+
+void AEMRPlayerCharacter::HandlePlaceItemBoxInput(const FInputActionValue& /*InputActionValue*/)
+{
+        UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+        if (!ASC)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] HandlePlaceItemBoxInput - ASC not available"));
+                return;
+        }
+
+        FGameplayEventData EventData;
+        EventData.EventTag   = EMRTags::Event::ItemBox::Place;
+        EventData.Instigator = this;
+        EventData.Target     = GetCarriedItemBox();
+        EventData.OptionalObject = EventData.Target;
+
+        ASC->HandleGameplayEvent(EMRTags::Event::ItemBox::Place, &EventData);
 }
 
 
 void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
 {
-	UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
-	if (!ASC)
+        UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+        if (!ASC)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] HandleAbilityInput - ASC not available"));
 		return;
@@ -226,19 +258,42 @@ void AEMRPlayerCharacter::GrantStartupAbilities()
 		}
 	}
 
-	for (const TSubclassOf<UGameplayAbility>& AbilityClass : PassiveAbilities)
-	{
-		if (AbilityClass)
-		{
-			FGameplayAbilitySpec AbilitySpec(
-				AbilityClass,
-				1,
-				INDEX_NONE,
-				this
-			);
-			ASC->GiveAbility(AbilitySpec);
-		}
-	}
+        for (const TSubclassOf<UGameplayAbility>& AbilityClass : PassiveAbilities)
+        {
+                if (AbilityClass)
+                {
+                        FGameplayAbilitySpec AbilitySpec(
+                                AbilityClass,
+                                1,
+                                INDEX_NONE,
+                                this
+                        );
+                        ASC->GiveAbility(AbilitySpec);
+                }
+        }
+}
+
+
+AEMRItemBox* AEMRPlayerCharacter::GetCarriedItemBox() const
+{
+        TArray<AActor*> AttachedActors;
+        GetAttachedActors(AttachedActors);
+
+        for (AActor* AttachedActor : AttachedActors)
+        {
+                if (AEMRItemBox* ItemBox = Cast<AEMRItemBox>(AttachedActor))
+                {
+                        if (UEMRCarryableComponent* Carryable = ItemBox->GetCarryableComponent())
+                        {
+                                if (Carryable->IsCarried() && ItemBox->GetAttachParentActor() == this)
+                                {
+                                        return ItemBox;
+                                }
+                        }
+                }
+        }
+
+        return nullptr;
 }
 
 

@@ -24,6 +24,17 @@ namespace EMRTags
                         UE_DECLARE_GAMEPLAY_TAG_EXTERN(LifeSupport);
                 }
         }
+
+        // ------------------------------------------------------------------------
+        // Events
+        // ------------------------------------------------------------------------
+        namespace Event
+        {
+                namespace ItemBox
+                {
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Place);
+                }
+        }
 	
 	namespace Attributes
 	{
