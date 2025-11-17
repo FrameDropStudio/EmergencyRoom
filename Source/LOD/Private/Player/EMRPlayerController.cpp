@@ -10,7 +10,6 @@
 #include "AI/EMRPatient.h"
 #include "Blueprint/UserWidget.h"
 #include "Data/Inventory/EMRShopTypes.h"
-#include "Data/Inventory/EMRShopItemData.h"
 #include "Framework/EMRExamQueueSubsystem.h"
 #include "Net/UnrealNetwork.h"
 #include "Widgets/EMRGameplayWidget.h"
@@ -33,8 +32,6 @@ void AEMRPlayerController::OnPossess(APawn* InPawn)
 		PlayerCharacter->GrantStartupAbilities();
 	}
 }
-
-
 
 
 void AEMRPlayerController::AcknowledgePossession(class APawn* InPawn)
@@ -234,9 +231,9 @@ bool AEMRPlayerController::IsMachineUIOpen() const
 
 void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams)
 {
-        if (!Patient)
-        {
-                UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] Patient is NULL"));
+	if (!Patient)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] Patient is NULL"));
 		return;
 	}
     

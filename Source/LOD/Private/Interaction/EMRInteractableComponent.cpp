@@ -7,64 +7,68 @@
 
 UEMRInteractableComponent::UEMRInteractableComponent()
 {
-        PrimaryComponentTick.bCanEverTick = false;
-        SetIsReplicatedByDefault(false);
-        InteractionEventTag = EMRTags::Abilities::Player::Interact;
+    PrimaryComponentTick.bCanEverTick = false;
+    SetIsReplicatedByDefault(false);
+    InteractionEventTag = EMRTags::Abilities::Player::Interact;
 }
 
 void UEMRInteractableComponent::BeginPlay()
 {
-        Super::BeginPlay();
+    Super::BeginPlay();
 
-        if (!VisualComponent)
-        {
-                VisualComponent = Cast<UPrimitiveComponent>(GetOwner() ? GetOwner()->GetRootComponent() : nullptr);
-        }
+    if (!VisualComponent)
+    {
+    	VisualComponent = Cast<UPrimitiveComponent>(GetOwner() ? GetOwner()->GetRootComponent() : nullptr);
+    }
 }
+
 
 void UEMRInteractableComponent::SetInteractionEventTag(const FGameplayTag& InTag)
 {
-        InteractionEventTag = InTag;
+	InteractionEventTag = InTag;
 }
+
 
 FGameplayEventData UEMRInteractableComponent::BuildInteractionEventData(AActor* InteractingActor, const FGameplayTag& OverrideEventTag) const
 {
-        FGameplayEventData Data;
-        Data.EventTag = OverrideEventTag.IsValid() ? OverrideEventTag : InteractionEventTag;
-        Data.Instigator = InteractingActor;
-        Data.Target = GetOwner();
-        Data.OptionalObject = GetOwner();
-        return Data;
+    FGameplayEventData Data;
+    Data.EventTag = OverrideEventTag.IsValid() ? OverrideEventTag : InteractionEventTag;
+    Data.Instigator = InteractingActor;
+    Data.Target = GetOwner();
+    Data.OptionalObject = GetOwner();
+    return Data;
 }
+
 
 void UEMRInteractableComponent::SetHighlighted(const bool bInHighlighted)
 {
-        bHighlighted = bInHighlighted;
+    bHighlighted = bInHighlighted;
 
-        if (VisualComponent)
+    if (VisualComponent)
+    {
+    	VisualComponent->SetRenderCustomDepth(bHighlighted);
+    }
+
+    if (AActor* OwnerActor = GetOwner())
+    {
+        if (OwnerActor->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
         {
-                VisualComponent->SetRenderCustomDepth(bHighlighted);
+            if (bHighlighted)
+            {
+            	IEMRInteractableInterface::Execute_OnInteractionFocused(OwnerActor, nullptr);
+            }
+            else
+            {
+            	IEMRInteractableInterface::Execute_OnInteractionFocusLost(OwnerActor, nullptr);
+            }
         }
+    }
 
-        if (AActor* OwnerActor = GetOwner())
-        {
-                if (OwnerActor->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
-                {
-                        if (bHighlighted)
-                        {
-                                IEMRInteractableInterface::Execute_OnInteractionFocused(OwnerActor, nullptr);
-                        }
-                        else
-                        {
-                                IEMRInteractableInterface::Execute_OnInteractionFocusLost(OwnerActor, nullptr);
-                        }
-                }
-        }
-
-        OnHoverChanged.Broadcast(bHighlighted);
+    OnHoverChanged.Broadcast(bHighlighted);
 }
+
 
 void UEMRInteractableComponent::SetVisualComponent(UPrimitiveComponent* InComponent)
 {
-        VisualComponent = InComponent;
+	VisualComponent = InComponent;
 }

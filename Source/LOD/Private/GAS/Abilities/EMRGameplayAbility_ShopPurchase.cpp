@@ -42,9 +42,9 @@ void UEMRGameplayAbility_ShopPurchase::ActivateAbility(const FGameplayAbilitySpe
     const UEMRShoppingCartPayload* CartPayload = Cast<UEMRShoppingCartPayload>(TriggerEventData->OptionalObject);
     if (!CartPayload)
     {
-            UE_LOG(LogTemp, Error, TEXT("[GA_ShopPurchase] No TriggerEventData; aborting."));
-            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-            return;
+        UE_LOG(LogTemp, Error, TEXT("[GA_ShopPurchase] No TriggerEventData; aborting."));
+        EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+        return;
     }
 
     PendingCartEntries = CartPayload->GetEntries();
@@ -53,9 +53,9 @@ void UEMRGameplayAbility_ShopPurchase::ActivateAbility(const FGameplayAbilitySpe
     const float ResolvedCost = CartPayload->ComputeTotalCost();
     if (ResolvedCost <= 0.f)
     {
-            UE_LOG(LogTemp, Error, TEXT("[GA_ShopPurchase] Invalid cost resolved; aborting."));
-            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-            return;
+        UE_LOG(LogTemp, Error, TEXT("[GA_ShopPurchase] Invalid cost resolved; aborting."));
+        EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+        return;
     }
 
     PurchaseCost   = ResolvedCost;
@@ -160,13 +160,13 @@ void UEMRGameplayAbility_ShopPurchase::EndAbility(const FGameplayAbilitySpecHand
                                                   const bool bReplicateEndAbility,
                                                   const bool bWasCancelled)
 {
-        // Reset per-activation state
-        PurchaseCost   = 0.f;
-        bHasCachedCost = false;
-        PendingCartEntries.Reset();
-        SpawnedItems.Reset();
+    // Reset per-activation state
+    PurchaseCost   = 0.f;
+    bHasCachedCost = false;
+    PendingCartEntries.Reset();
+    SpawnedItems.Reset();
 
-        Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
+    Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
 
 
@@ -243,11 +243,11 @@ void UEMRGameplayAbility_ShopPurchase::SpawnPurchasedItems(const FGameplayAbilit
 
                 if (AEMRClinicItemActor* ClinicItem = Cast<AEMRClinicItemActor>(SpawnedActor))
                 {
-                        ClinicItem->SetItemData(Entry.Item);
-                        ClinicItem->SetQuantity(1);
-                        ClinicItem->SetItemOwner(AvatarActor);
+                	ClinicItem->SetItemData(Entry.Item);
+                	ClinicItem->SetQuantity(1);
+                	ClinicItem->SetItemOwner(AvatarActor);
 
-                        OnItemSpawned.Broadcast(AvatarActor, ClinicItem);
+                	OnItemSpawned.Broadcast(AvatarActor, ClinicItem);
                 }
             }
             else
@@ -260,12 +260,13 @@ void UEMRGameplayAbility_ShopPurchase::SpawnPurchasedItems(const FGameplayAbilit
     }
 }
 
+
 void UEMRGameplayAbility_ShopPurchase::HandleSpawnedItemDestroyed(AActor* DestroyedActor)
 {
     SpawnedItems.Remove(DestroyedActor);
 
     if (AEMRClinicItemActor* ClinicItem = Cast<AEMRClinicItemActor>(DestroyedActor))
     {
-            OnItemDestroyed.Broadcast(ClinicItem);
+    	OnItemDestroyed.Broadcast(ClinicItem);
     }
 }

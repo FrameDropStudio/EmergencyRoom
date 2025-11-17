@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "GameplayTagContainer.h"
+#include "Abilities/GameplayAbilityTypes.h"
 #include "EMRInteractableComponent.generated.h"
 
 class UPrimitiveComponent;
@@ -15,42 +16,42 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnInteractableHoverChanged, bool, b
 UCLASS(ClassGroup = (EMR), Blueprintable, BlueprintType, meta = (BlueprintSpawnableComponent))
 class LOD_API UEMRInteractableComponent : public UActorComponent
 {
-        GENERATED_BODY()
+	GENERATED_BODY()
 
 public:
-        UEMRInteractableComponent();
+    UEMRInteractableComponent();
 
-        virtual void BeginPlay() override;
+    virtual void BeginPlay() override;
 
-        UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
-        void SetInteractionEventTag(const FGameplayTag& InTag);
+    UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
+    void SetInteractionEventTag(const FGameplayTag& InTag);
 
-        /** Build the event payload consumed by the interact ability. */
-        UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
-        FGameplayEventData BuildInteractionEventData(AActor* InteractingActor, const FGameplayTag& OverrideEventTag = FGameplayTag()) const;
+    /** Build the event payload consumed by the interact ability. */
+    UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
+    FGameplayEventData BuildInteractionEventData(AActor* InteractingActor, const FGameplayTag& OverrideEventTag = FGameplayTag()) const;
 
-        /** Optional highlight toggle (custom depth on VisualComponent). */
-        UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
-        void SetHighlighted(const bool bInHighlighted);
+    /** Optional highlight toggle (custom depth on VisualComponent). */
+    UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
+    void SetHighlighted(const bool bInHighlighted);
 
-        UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
-        bool IsHighlighted() const { return bHighlighted; }
+    UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
+    bool IsHighlighted() const { return bHighlighted; }
 
-        UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
-        void SetVisualComponent(UPrimitiveComponent* InComponent);
+    UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
+    void SetVisualComponent(UPrimitiveComponent* InComponent);
 
-        UPROPERTY(BlueprintAssignable, Category = "EMR|Interaction")
-        FOnInteractableHoverChanged OnHoverChanged;
+    UPROPERTY(BlueprintAssignable, Category = "EMR|Interaction")
+    FOnInteractableHoverChanged OnHoverChanged;
 
 protected:
-        /** Component used for highlighting (falls back to root primitive if unset). */
-        UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
-        TObjectPtr<UPrimitiveComponent> VisualComponent;
+    /** Component used for highlighting (falls back to root primitive if unset). */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
+    TObjectPtr<UPrimitiveComponent> VisualComponent;
 
-        /** Gameplay event sent to the interacting ability. */
-        UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
-        FGameplayTag InteractionEventTag;
+    /** Gameplay event sent to the interacting ability. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
+    FGameplayTag InteractionEventTag;
 
 private:
-        bool bHighlighted = false;
+    bool bHighlighted = false;
 };

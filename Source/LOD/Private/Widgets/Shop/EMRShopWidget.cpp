@@ -3,13 +3,10 @@
 #include "EMRShopWidget.h"
 
 #include "EMRShopItemSlotWidget.h"
-#include "EMRTags.h"
-#include "Abilities/GameplayAbilityTypes.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Components/TileView.h"
 #include "Framework/EMRAssetManager.h"
-#include "Interfaces/EMRGameplayEventInterface.h"
 #include "Player/EMRPlayerController.h"
 
 
@@ -169,11 +166,11 @@ void UEMRShopWidget::OnCheckoutClicked()
 
     if (AEMRPlayerController* OwningPC = Cast<AEMRPlayerController>(GetOwningPlayer()))
     {
-            UE_LOG(LogTemp, Log, TEXT("[ShopWidget] Sending ShopPurchase request to server (Cost: %d)"), TotalPurchaseCost);
-            OwningPC->Server_RequestShopPurchase(ShoppingCart, TotalPurchaseCost);
+        UE_LOG(LogTemp, Log, TEXT("[ShopWidget] Sending ShopPurchase request to server (Cost: %d)"), TotalPurchaseCost);
+        OwningPC->Server_RequestShopPurchase(ShoppingCart, TotalPurchaseCost);
 
-            // Optimistically clear the cart; the server will validate funds and spawn items.
-            ShoppingCart.Empty();
-            UpdateCartDisplay();
+        // Optimistically clear the cart; the server will validate funds and spawn items.
+        ShoppingCart.Empty();
+        UpdateCartDisplay();
     }
 }

@@ -20,10 +20,10 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnClinicItemDestroyed, AEMRClinicIt
 UCLASS()
 class LOD_API UEMRGameplayAbility_ShopPurchase final : public UGameplayAbility
 {
-        GENERATED_BODY()
+	GENERATED_BODY()
 
 public:
-        UEMRGameplayAbility_ShopPurchase();
+	UEMRGameplayAbility_ShopPurchase();
 
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
 
@@ -34,44 +34,44 @@ public:
 	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
 
 protected:
-        /** GE that subtracts Money using a SetByCaller magnitude (we pass a NEGATIVE value). */
-        UPROPERTY(EditDefaultsOnly, Category="EMR|Economy")
-        TSubclassOf<UGameplayEffect> SpendMoneyEffect;
+    /** GE that subtracts Money using a SetByCaller magnitude (we pass a NEGATIVE value). */
+    UPROPERTY(EditDefaultsOnly, Category="EMR|Economy")
+    TSubclassOf<UGameplayEffect> SpendMoneyEffect;
 
 	/** SetByCaller tag read by SpendMoneyEffect (e.g., EMR.SetByCaller.Cost.Money). */
-        UPROPERTY(EditDefaultsOnly, Category="EMR|Economy")
-        FGameplayTag CostSetByCallerTag;
+    UPROPERTY(EditDefaultsOnly, Category="EMR|Economy")
+    FGameplayTag CostSetByCallerTag;
 
-        /** Broadcast when a clinic item is spawned on behalf of this purchase. */
-        UPROPERTY(BlueprintAssignable, Category = "EMR|Shop")
-        FOnClinicItemSpawned OnItemSpawned;
+    /** Broadcast when a clinic item is spawned on behalf of this purchase. */
+    UPROPERTY(BlueprintAssignable, Category = "EMR|Shop")
+    FOnClinicItemSpawned OnItemSpawned;
 
-        /** Broadcast when a previously spawned item is destroyed. */
-        UPROPERTY(BlueprintAssignable, Category = "EMR|Shop")
-        FOnClinicItemDestroyed OnItemDestroyed;
+    /** Broadcast when a previously spawned item is destroyed. */
+    UPROPERTY(BlueprintAssignable, Category = "EMR|Shop")
+    FOnClinicItemDestroyed OnItemDestroyed;
 
 private:
-        /** Cached purchase cost for this activation (authoritative on server). */
-        UPROPERTY(Transient)
-        float PurchaseCost = 0.f;
+    /** Cached purchase cost for this activation (authoritative on server). */
+    UPROPERTY(Transient)
+    float PurchaseCost = 0.f;
 
-        /** True once the cost has been resolved and cached during ActivateAbility(). */
-        UPROPERTY(Transient)
-        bool bHasCachedCost = false;
+    /** True once the cost has been resolved and cached during ActivateAbility(). */
+    UPROPERTY(Transient)
+    bool bHasCachedCost = false;
 
-        /** Entries pending spawn for this activation. */
-        UPROPERTY(Transient)
-        TArray<FShoppingCartEntry> PendingCartEntries;
+    /** Entries pending spawn for this activation. */
+    UPROPERTY(Transient)
+    TArray<FShoppingCartEntry> PendingCartEntries;
 
-        /** Track spawned actors during this activation to relay lifecycle events. */
-        UPROPERTY(Transient)
-        TArray<TWeakObjectPtr<AActor>> SpawnedItems;
+    /** Track spawned actors during this activation to relay lifecycle events. */
+    UPROPERTY(Transient)
+    TArray<TWeakObjectPtr<AActor>> SpawnedItems;
 
-        /** Resolve Team ASC (hosted on GameState implementing IAbilitySystemInterface). */
-        UAbilitySystemComponent* GetTeamASC(const FGameplayAbilityActorInfo* ActorInfo) const;
+    /** Resolve Team ASC (hosted on GameState implementing IAbilitySystemInterface). */
+    UAbilitySystemComponent* GetTeamASC(const FGameplayAbilityActorInfo* ActorInfo) const;
 
-        void SpawnPurchasedItems(const FGameplayAbilityActorInfo* ActorInfo);
+    void SpawnPurchasedItems(const FGameplayAbilityActorInfo* ActorInfo);
 
-        UFUNCTION()
-        void HandleSpawnedItemDestroyed(AActor* DestroyedActor);
+    UFUNCTION()
+    void HandleSpawnedItemDestroyed(AActor* DestroyedActor);
 };

@@ -16,32 +16,32 @@ class LOD_API UEMRCarryableComponent : public UActorComponent
         GENERATED_BODY()
 
 public:
-        UEMRCarryableComponent();
+    UEMRCarryableComponent();
 
-        virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
+    virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 
-        UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
-        void SetSimulatedComponent(UPrimitiveComponent* InComponent);
+    UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
+    void SetSimulatedComponent(UPrimitiveComponent* InComponent);
 
-        UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
-        void AttachToHand(USkeletalMeshComponent* HandMesh, const FName& SocketName, const FTransform& LocalOffset);
+    UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
+    void AttachToHand(USkeletalMeshComponent* HandMesh, const FName& SocketName, const FTransform& LocalOffset);
 
-        UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
-        void Drop();
+    UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
+    void Drop();
 
-        UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
-        bool IsCarried() const { return bIsCarried; }
+    UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
+    bool IsCarried() const { return bIsCarried; }
 
 protected:
-        UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Carry")
-        TObjectPtr<UPrimitiveComponent> SimulatedComponent;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Carry")
+    TObjectPtr<UPrimitiveComponent> SimulatedComponent;
 
-        UPROPERTY(ReplicatedUsing = OnRep_Carried, BlueprintReadOnly, Category = "EMR|Carry")
-        bool bIsCarried = false;
+    UPROPERTY(ReplicatedUsing = OnRep_Carried, BlueprintReadOnly, Category = "EMR|Carry")
+    bool bIsCarried = false;
 
 private:
-        void ApplyCarryState();
+    void ApplyCarryState();
 
-        UFUNCTION()
-        void OnRep_Carried();
+    UFUNCTION()
+    void OnRep_Carried();
 };
