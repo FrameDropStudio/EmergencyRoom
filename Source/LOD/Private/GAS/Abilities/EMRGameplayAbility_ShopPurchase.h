@@ -8,8 +8,10 @@
 class UGameplayEffect;
 class UAbilitySystemComponent;
 class AEMRClinicItemActor;
+class AEMRItemBox;
 class UEMRShopItemData;
 struct FQueuedClinicItemSpawn;
+struct FQueuedItemBoxSpawn;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnClinicItemSpawned, AActor*, OwningActor, AEMRClinicItemActor*, ItemActor);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnClinicItemDestroyed, AEMRClinicItemActor*, ItemActor);
@@ -30,6 +32,24 @@ struct FQueuedClinicItemSpawn
 
     UPROPERTY()
     int32 StackQuantity = 1;
+};
+
+USTRUCT()
+struct FQueuedItemBoxSpawn
+{
+    GENERATED_BODY()
+
+    UPROPERTY()
+    FGameplayTag ItemType;
+
+    UPROPERTY()
+    FTransform SpawnTransform;
+
+    UPROPERTY()
+    int32 Capacity = 0;
+
+    UPROPERTY()
+    TArray<TWeakObjectPtr<const UEMRShopItemData>> Items;
 };
 
 /**
@@ -71,6 +91,12 @@ protected:
     FOnClinicItemDestroyed OnItemDestroyed;
 
 private:
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Shop")
+    TSubclassOf<AEMRItemBox> ItemBoxClass;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Shop", meta = (ClampMin = 1))
+    int32 DefaultBoxCapacity = 6;
+
     /** Cached purchase cost for this activation (authoritative on server). */
     UPROPERTY(Transient)
     float PurchaseCost = 0.f;
@@ -92,6 +118,9 @@ private:
     UPROPERTY(Transient)
     TArray<FQueuedClinicItemSpawn> SpawnQueue;
 
+    UPROPERTY(Transient)
+    TArray<FQueuedItemBoxSpawn> ItemBoxSpawnQueue;
+
 
 
     /** Resolve Team ASC (hosted on GameState implementing IAbilitySystemInterface). */
@@ -100,7 +129,11 @@ private:
     void SpawnPurchasedItems(const FGameplayAbilityActorInfo* ActorInfo);
 
     void EnqueueSpawnRequests(const AActor& AvatarActor);
+    void EnqueueItemBoxRequests(const AActor& AvatarActor);
     void ActivateSpawnRequests(const FGameplayAbilityActorInfo* ActorInfo, int32 MaxToActivate);
+    void ActivateItemBoxSpawns(const FGameplayAbilityActorInfo* ActorInfo, int32 MaxToActivate);
+
+    FGameplayTag ResolveItemTypeForEntry(const UEMRShopItemData& ItemData) const;
 
     UFUNCTION()
     void HandleSpawnedItemDestroyed(AActor* DestroyedActor);

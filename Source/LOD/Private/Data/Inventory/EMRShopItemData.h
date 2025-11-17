@@ -7,7 +7,6 @@
 
 class UEMRShopItemData;
 class UStaticMesh;
-class UGameplayAbility;
 class UGameplayEffect;
 class AActor;
 
@@ -47,14 +46,13 @@ public:
 	virtual FPrimaryAssetId GetPrimaryAssetId() const override;
 	static FPrimaryAssetType GetShopItemAssetType();
 
-	UTexture2D* GetItemIcon() const;
-	FText GetItemName() const { return ItemName; }
+        UTexture2D* GetItemIcon() const;
+        FText GetItemName() const { return ItemName; }
         FText GetItemDescription() const { return ItemDescription; }
         bool IsItemConsumable() const { return bItemConsumable; }
         TSubclassOf<UGameplayEffect> GetItemConsumedEffect() const { return ItemConsumedEffect; }
         int32 GetItemPrice() const { return ItemPrice; }
-        TSubclassOf<UGameplayAbility> GetGrantedAbility() const { return ItemAbilityGranted; }
-        UGameplayAbility* GetGrantedAbilityCDO() const;
+        FGameplayTag GetItemType() const { return ItemType; }
         TSubclassOf<AActor> GetWorldItemClass() const { return WorldItemClass; }
         UStaticMesh* GetWorldItemMesh() const;
 	
@@ -71,15 +69,14 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (InlineEditConditionToggle))
 	bool bItemConsumable = false;
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
-	int32 ItemPrice = 0.f;
-	
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (EditCondition = "bItemConsumable"))
-	TSubclassOf<UGameplayEffect> ItemConsumedEffect = nullptr;
-	
-	
         UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
-        TSubclassOf<UGameplayAbility> ItemAbilityGranted = nullptr;
+        int32 ItemPrice = 0.f;
+	
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (EditCondition = "bItemConsumable"))
+        TSubclassOf<UGameplayEffect> ItemConsumedEffect = nullptr;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
+        FGameplayTag ItemType;
 
         UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
         TSubclassOf<AActor> WorldItemClass = nullptr;
