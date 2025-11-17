@@ -7,6 +7,9 @@
 #include "Interfaces/EMRInteractableInterface.h"
 #include "LOD/EMRCollisionChannels.h"
 #include "Player/EMRPlayerController.h"
+#include "Interaction/EMRCarryableComponent.h"
+#include "GameFramework/Character.h"
+#include "EMRTags.h"
 
 
 UEMRGameplayAbility_Interact::UEMRGameplayAbility_Interact()
@@ -25,11 +28,27 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 		return;
 	}
 	
-	if (HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
-	{
-		AEMRPlayerController* PlayerController = ActorInfo ? Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get()) : nullptr;
-		if (!PlayerController && ActorInfo && ActorInfo->AvatarActor.IsValid())
-		{
+        if (HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
+        {
+                ACharacter* Character = ActorInfo ? Cast<ACharacter>(ActorInfo->AvatarActor.Get()) : nullptr;
+        if (Character)
+        {
+            if (UEMRCarryableComponent* Carryable = GetCarriedComponent(*Character))
+            {
+                FGameplayEventData PlacementEvent;
+                if (Carryable->BuildPlacementEventData(Character, PlacementEvent))
+                {
+                    SendGameplayEvent(PlacementEvent.EventTag, PlacementEvent);
+                }
+
+                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+                return;
+            }
+        }
+
+                AEMRPlayerController* PlayerController = ActorInfo ? Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get()) : nullptr;
+                if (!PlayerController && ActorInfo && ActorInfo->AvatarActor.IsValid())
+                {
 			PlayerController = Cast<AEMRPlayerController>(ActorInfo->AvatarActor->GetInstigatorController());
 		}
 		
@@ -78,8 +97,8 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 
 FHitResult UEMRGameplayAbility_Interact::GetHitResultFromLineTrace(APlayerController* InPlayerController) const
 {
-	AEMRPlayerController* PC = Cast<AEMRPlayerController>(InPlayerController);
-	if (!PC) return FHitResult();
+        AEMRPlayerController* PC = Cast<AEMRPlayerController>(InPlayerController);
+        if (!PC) return FHitResult();
 
 	FVector PlayerViewLocation;
 	FRotator PlayerViewRotation;
@@ -101,5 +120,34 @@ FHitResult UEMRGameplayAbility_Interact::GetHitResultFromLineTrace(APlayerContro
 		DrawDebugLine(GetWorld(), TraceStart, TraceEnd, FColor::Red, false, 2.f, 0, 2.f);
 	}
 
-	return HitResult;
+        return HitResult;
+}
+
+UEMRCarryableComponent* UEMRGameplayAbility_Interact::GetCarriedComponent(const ACharacter& Character) const
+{
+    TArray<AActor*> AttachedActors;
+    Character.GetAttachedActors(AttachedActors);
+
+    for (AActor* AttachedActor : AttachedActors)
+    {
+        if (!AttachedActor)
+        {
+            continue;
+        }
+
+        UEMRCarryableComponent* Carryable = AttachedActor->FindComponentByClass<UEMRCarryableComponent>();
+        if (!Carryable || !Carryable->IsCarried())
+        {
+            continue;
+        }
+
+        if (AttachedActor->GetAttachParentActor() != &Character)
+        {
+            continue;
+        }
+
+        return Carryable;
+    }
+
+    return nullptr;
 }

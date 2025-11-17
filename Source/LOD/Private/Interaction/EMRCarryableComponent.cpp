@@ -4,14 +4,19 @@
 #include "GameFramework/Character.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Abilities/GameplayAbilityTypes.h"
 #include "LOD/EMRCollisionChannels.h"
+#include "EMRTags.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
+#include "Engine/EngineTypes.h"
 
 UEMRCarryableComponent::UEMRCarryableComponent()
 {
     PrimaryComponentTick.bCanEverTick = false;
     SetIsReplicatedByDefault(true);
+
+    PlacementEventTag = EMRTags::Event::ItemBox::Place;
 }
 
 
@@ -86,17 +91,33 @@ void UEMRCarryableComponent::DropAtLocation(const FVector& TargetLocation)
         SimulatedComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
         SimulatedComponent->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
         SimulatedComponent->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+        SimulatedComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     }
 
-
-	GetOwner()->SetActorLocation(TargetLocation, false, nullptr);
-  
+    FHitResult PlacementHit;
+    GetOwner()->SetActorLocation(TargetLocation, true, &PlacementHit, ETeleportType::None);
 
     GetOwner()->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
     GetOwner()->SetReplicateMovement(true);
 
     CurrentCarrierActor = nullptr;
     CurrentCarrierSocketName = NAME_None;
+}
+
+bool UEMRCarryableComponent::BuildPlacementEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData) const
+{
+    if (!InstigatorActor || PlacementEventTag.IsValid() == false)
+    {
+        return false;
+    }
+
+    OutEventData = FGameplayEventData();
+    OutEventData.EventTag = PlacementEventTag;
+    OutEventData.Instigator = InstigatorActor;
+    OutEventData.Target = GetOwner();
+    OutEventData.OptionalObject = GetOwner();
+
+    return true;
 }
 
 
