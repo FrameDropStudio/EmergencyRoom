@@ -16,13 +16,13 @@ namespace EMRTags
         // ------------------------------------------------------------------------
         namespace Items
         {
-                namespace Type
-                {
-                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(PhysicalCare);
-                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Intravenous);
-                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oral);
-                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(LifeSupport);
-                }
+            namespace Type
+            {
+                UE_DECLARE_GAMEPLAY_TAG_EXTERN(PhysicalCare);
+                UE_DECLARE_GAMEPLAY_TAG_EXTERN(Intravenous);
+                UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oral);
+                UE_DECLARE_GAMEPLAY_TAG_EXTERN(LifeSupport);
+            }
         }
 
         // ------------------------------------------------------------------------
@@ -30,10 +30,11 @@ namespace EMRTags
         // ------------------------------------------------------------------------
         namespace Event
         {
-                namespace ItemBox
-                {
-                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Place);
-                }
+            namespace ItemBox
+            {
+            	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pick);
+                UE_DECLARE_GAMEPLAY_TAG_EXTERN(Place);
+            }
         }
 	
 	namespace Attributes

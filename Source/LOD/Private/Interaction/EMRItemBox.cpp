@@ -73,6 +73,7 @@ void AEMRItemBox::OnInteractionFocusLost_Implementation(AActor* InterActor)
     }
 }
 
+
 void AEMRItemBox::SetItemType(const FGameplayTag& InItemType)
 {
     if (!HasAuthority())
@@ -85,6 +86,7 @@ void AEMRItemBox::SetItemType(const FGameplayTag& InItemType)
     OnRep_ItemType();
 }
 
+
 void AEMRItemBox::SetMaxCapacity(int32 InMaxCapacity)
 {
     if (!HasAuthority())
@@ -94,6 +96,7 @@ void AEMRItemBox::SetMaxCapacity(int32 InMaxCapacity)
 
     MaxCapacity = FMath::Max(1, InMaxCapacity);
 }
+
 
 bool AEMRItemBox::AddItem(AEMRClinicItemActor* ItemActor)
 {
@@ -107,14 +110,14 @@ bool AEMRItemBox::AddItem(AEMRClinicItemActor* ItemActor)
         return false;
     }
 
-    ItemActor->Drop();
+   // ItemActor->Drop();
     ItemActor->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
     ItemActor->SetActorHiddenInGame(true);
     ItemActor->SetActorEnableCollision(false);
     ItemActor->SetActorTickEnabled(false);
     ItemActor->SetItemOwner(this);
 
-    ContainedItems.Add(*ItemActor);
+    ContainedItems.Add(ItemActor);
     ContainedCount = ContainedItems.Num();
     OnRep_ContainedCount();
     return true;
@@ -177,8 +180,8 @@ void AEMRItemBox::DropAtLocation(const FVector& TargetLocation)
         return;
     }
 
-    CarryableComponent->Drop();
-    SetActorLocation(TargetLocation, false, nullptr, ETeleportType::TeleportPhysics);
+	
+    CarryableComponent->DropAtLocation(TargetLocation);
 
     if (BoxMesh)
     {

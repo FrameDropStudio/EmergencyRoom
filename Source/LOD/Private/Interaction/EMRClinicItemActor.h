@@ -45,7 +45,7 @@ public:
     void Pickup(USkeletalMeshComponent* HandMesh);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Item")
-    void Drop();
+    void Drop(const FVector& TargetLocation);
 
     UFUNCTION(BlueprintPure, Category = "EMR|Item")
     const UEMRShopItemData* GetItemData() const { return ItemData; }

@@ -28,7 +28,7 @@ public:
     void AttachToHand(USkeletalMeshComponent* HandMesh, const FName& SocketName);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
-    void Drop();
+    void DropAtLocation(const FVector& TargetLocation);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
     bool IsCarried() const { return bIsCarried; }
@@ -51,4 +51,6 @@ private:
 
     UPROPERTY(Replicated)
     FName CurrentCarrierSocketName = NAME_None;
+
+    FTimerHandle DropLocationTimerHandle;
 };

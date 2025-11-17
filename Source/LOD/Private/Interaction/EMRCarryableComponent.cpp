@@ -6,6 +6,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "LOD/EMRCollisionChannels.h"
 #include "Net/UnrealNetwork.h"
+#include "TimerManager.h"
 
 UEMRCarryableComponent::UEMRCarryableComponent()
 {
@@ -69,7 +70,7 @@ void UEMRCarryableComponent::AttachToHand(USkeletalMeshComponent* HandMesh, cons
 }
 
 
-void UEMRCarryableComponent::Drop()
+void UEMRCarryableComponent::DropAtLocation(const FVector& TargetLocation)
 {
     if (!GetOwner())
     {
@@ -83,7 +84,13 @@ void UEMRCarryableComponent::Drop()
     {
         SimulatedComponent->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
         SimulatedComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+        SimulatedComponent->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
+        SimulatedComponent->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
     }
+
+
+	GetOwner()->SetActorLocation(TargetLocation, false, nullptr);
+  
 
     GetOwner()->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
     GetOwner()->SetReplicateMovement(true);

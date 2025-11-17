@@ -116,14 +116,14 @@ void AEMRClinicItemActor::Pickup(USkeletalMeshComponent* HandMesh)
 }
 
 
-void AEMRClinicItemActor::Drop()
+void AEMRClinicItemActor::Drop(const FVector& TargetLocation)
 {
     if (!CarryableComponent)
     {
     	return;
     }
 
-    CarryableComponent->Drop();
+    CarryableComponent->DropAtLocation(TargetLocation);
     SetItemOwner(nullptr);
 }
 
