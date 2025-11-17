@@ -6,6 +6,7 @@
 #include "EMRShopItemData.generated.h"
 
 class UEMRShopItemData;
+class UStaticMesh;
 class UGameplayAbility;
 class UGameplayEffect;
 class AActor;
@@ -48,13 +49,14 @@ public:
 
 	UTexture2D* GetItemIcon() const;
 	FText GetItemName() const { return ItemName; }
-	FText GetItemDescription() const { return ItemDescription; }
+        FText GetItemDescription() const { return ItemDescription; }
         bool IsItemConsumable() const { return bItemConsumable; }
         TSubclassOf<UGameplayEffect> GetItemConsumedEffect() const { return ItemConsumedEffect; }
         int32 GetItemPrice() const { return ItemPrice; }
         TSubclassOf<UGameplayAbility> GetGrantedAbility() const { return ItemAbilityGranted; }
         UGameplayAbility* GetGrantedAbilityCDO() const;
         TSubclassOf<AActor> GetWorldItemClass() const { return WorldItemClass; }
+        UStaticMesh* GetWorldItemMesh() const;
 	
 private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
@@ -81,4 +83,7 @@ private:
 
         UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
         TSubclassOf<AActor> WorldItemClass = nullptr;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
+        TSoftObjectPtr<UStaticMesh> WorldItemMesh = nullptr;
 };

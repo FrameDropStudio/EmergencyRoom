@@ -13,7 +13,9 @@
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
 #include "Framework/EMRGameState.h"
 #include "Interaction/EMRClinicItemActor.h"
+#include "Interaction/EMRClinicItemPoolSubsystem.h"
 #include "EMRTags.h"
+#include "TimerManager.h"
 
 
 UEMRGameplayAbility_ShopPurchase::UEMRGameplayAbility_ShopPurchase()
@@ -78,10 +80,7 @@ void UEMRGameplayAbility_ShopPurchase::ActivateAbility(const FGameplayAbilitySpe
 		return;
 	}
 
-	SpawnPurchasedItems(ActorInfo);
-
-	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-	UE_LOG(LogTemp, Log, TEXT("[GA_ShopPurchase] Purchase committed."));
+    SpawnPurchasedItems(ActorInfo);
 }
 
 
@@ -165,6 +164,8 @@ void UEMRGameplayAbility_ShopPurchase::EndAbility(const FGameplayAbilitySpecHand
     bHasCachedCost = false;
     PendingCartEntries.Reset();
     SpawnedItems.Reset();
+    SpawnQueue.Reset();
+    CleanupSpawnTimer();
 
     Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
@@ -197,67 +198,30 @@ void UEMRGameplayAbility_ShopPurchase::SpawnPurchasedItems(const FGameplayAbilit
     AActor* AvatarActor = ActorInfo->AvatarActor.Get();
     if (!AvatarActor)
     {
-    	UE_LOG(LogTemp, Error, TEXT("[GA_ShopPurchase] Cannot spawn items: missing avatar."));
-    	return;
+        UE_LOG(LogTemp, Error, TEXT("[GA_ShopPurchase] Cannot spawn items: missing avatar."));
+        return;
     }
 
     UWorld* World = AvatarActor->GetWorld();
     if (!World)
     {
-    	return;
+        return;
     }
 
-    const FVector BaseLocation   = AvatarActor->GetActorLocation();
-    const FVector ForwardVector = AvatarActor->GetActorForwardVector();
-    int32 SpawnIndex = 0;
+    SpawnQueue.Reset();
+    EnqueueSpawnRequests(*AvatarActor);
 
-    for (const FShoppingCartEntry& Entry : PendingCartEntries)
+    if (SpawnQueue.IsEmpty())
     {
-        if (!Entry.Item || Entry.Quantity <= 0)
-        {
-        	continue;
-        }
-
-        TSubclassOf<AActor> SpawnClass = Entry.Item->GetWorldItemClass();
-        if (!SpawnClass)
-        {
-        	UE_LOG(LogTemp, Warning, TEXT("[GA_ShopPurchase] No WorldItemClass set for %s; skipping spawn."), *Entry.Item->GetName());
-        	continue;
-        }
-
-        for (int32 Count = 0; Count < Entry.Quantity; ++Count)
-        {
-            const FVector SpawnOffset   = ForwardVector * 150.f + FVector(0.f, 75.f * SpawnIndex, 0.f);
-            const FTransform SpawnXform(FRotator::ZeroRotator, BaseLocation + SpawnOffset);
-
-            FActorSpawnParameters SpawnParams;
-            SpawnParams.Owner      = AvatarActor;
-            SpawnParams.Instigator = AvatarActor->GetInstigator();
-
-            if (AActor* SpawnedActor = World->SpawnActor<AActor>(SpawnClass, SpawnXform, SpawnParams))
-            {
-                UE_LOG(LogTemp, Log, TEXT("[GA_ShopPurchase] Spawned %s for purchase."), *SpawnedActor->GetName());
-
-                SpawnedItems.Add(SpawnedActor);
-                SpawnedActor->OnDestroyed.AddDynamic(this, &UEMRGameplayAbility_ShopPurchase::HandleSpawnedItemDestroyed);
-
-                if (AEMRClinicItemActor* ClinicItem = Cast<AEMRClinicItemActor>(SpawnedActor))
-                {
-                	ClinicItem->SetItemData(Entry.Item);
-                	ClinicItem->SetQuantity(1);
-                	ClinicItem->SetItemOwner(AvatarActor);
-
-                	OnItemSpawned.Broadcast(AvatarActor, ClinicItem);
-                }
-            }
-            else
-            {
-                UE_LOG(LogTemp, Warning, TEXT("[GA_ShopPurchase] Failed to spawn actor of class %s."), *SpawnClass->GetName());
-            }
-
-            ++SpawnIndex;
-        }
+        UE_LOG(LogTemp, Warning, TEXT("[GA_ShopPurchase] No valid spawn requests; ending ability."));
+        EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
+        return;
     }
+
+    World->GetTimerManager().SetTimer(SpawnBatchTimerHandle, this, &UEMRGameplayAbility_ShopPurchase::ProcessSpawnQueue,
+                                      SpawnBatchInterval, true);
+
+    ProcessSpawnQueue();
 }
 
 
@@ -267,6 +231,158 @@ void UEMRGameplayAbility_ShopPurchase::HandleSpawnedItemDestroyed(AActor* Destro
 
     if (AEMRClinicItemActor* ClinicItem = Cast<AEMRClinicItemActor>(DestroyedActor))
     {
-    	OnItemDestroyed.Broadcast(ClinicItem);
+        OnItemDestroyed.Broadcast(ClinicItem);
+    }
+}
+
+
+void UEMRGameplayAbility_ShopPurchase::ProcessSpawnQueue()
+{
+    const FGameplayAbilityActorInfo* ActorInfo = CurrentActorInfo;
+    if (!ActorInfo || !ActorInfo->IsNetAuthority())
+    {
+        CleanupSpawnTimer();
+        EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
+        return;
+    }
+
+    ActivateSpawnRequests(ActorInfo, MaxItemsActivatedPerTick);
+
+    if (SpawnQueue.IsEmpty())
+    {
+        CleanupSpawnTimer();
+        EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
+        UE_LOG(LogTemp, Log, TEXT("[GA_ShopPurchase] Purchase committed with pooled, batched spawns."));
+    }
+}
+
+
+void UEMRGameplayAbility_ShopPurchase::CleanupSpawnTimer()
+{
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(SpawnBatchTimerHandle);
+    }
+}
+
+
+void UEMRGameplayAbility_ShopPurchase::EnqueueSpawnRequests(const AActor& AvatarActor)
+{
+    const FVector BaseLocation  = AvatarActor.GetActorLocation();
+    const FVector ForwardVector = AvatarActor.GetActorForwardVector();
+    int32 SpawnIndex            = 0;
+
+    for (const FShoppingCartEntry& Entry : PendingCartEntries)
+    {
+        if (!Entry.Item || Entry.Quantity <= 0)
+        {
+            continue;
+        }
+
+        TSubclassOf<AActor> SpawnClass = Entry.Item->GetWorldItemClass();
+        if (!SpawnClass)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[GA_ShopPurchase] No WorldItemClass set for %s; skipping spawn."),
+                   *Entry.Item->GetName());
+            continue;
+        }
+
+        for (int32 Count = 0; Count < Entry.Quantity; ++Count)
+        {
+            const FVector SpawnOffset   = ForwardVector * 150.f + FVector(0.f, 75.f * SpawnIndex, 0.f);
+            const FTransform SpawnXform(FRotator::ZeroRotator, BaseLocation + SpawnOffset);
+
+            FQueuedClinicItemSpawn Request;
+            Request.ItemData      = Entry.Item;
+            Request.SpawnClass    = SpawnClass;
+            Request.SpawnTransform = SpawnXform;
+            Request.StackQuantity = Entry.Quantity;
+
+            SpawnQueue.Add(MoveTemp(Request));
+            ++SpawnIndex;
+        }
+    }
+}
+
+
+void UEMRGameplayAbility_ShopPurchase::ActivateSpawnRequests(const FGameplayAbilityActorInfo* ActorInfo, int32 MaxToActivate)
+{
+    if (!ActorInfo || !ActorInfo->IsNetAuthority() || MaxToActivate <= 0)
+    {
+        return;
+    }
+
+    AActor* AvatarActor = ActorInfo->AvatarActor.Get();
+    if (!AvatarActor)
+    {
+        return;
+    }
+
+    UWorld* World = AvatarActor->GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    int32 ActivatedThisTick = 0;
+
+    while (!SpawnQueue.IsEmpty() && ActivatedThisTick < MaxToActivate)
+    {
+        FQueuedClinicItemSpawn Request = SpawnQueue[0];
+        SpawnQueue.RemoveAt(0);
+
+        if (!Request.ItemData.IsValid() || !Request.SpawnClass)
+        {
+            continue;
+        }
+
+        AActor* SpawnedActor = nullptr;
+
+        if (Request.SpawnClass->IsChildOf(AEMRClinicItemActor::StaticClass()))
+        {
+            UEMRClinicItemPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRClinicItemPoolSubsystem>();
+            if (PoolSubsystem)
+            {
+                SpawnedActor = PoolSubsystem->Acquire(Request.SpawnClass.Get(), Request.SpawnTransform, AvatarActor);
+            }
+        }
+
+        if (!SpawnedActor)
+        {
+            FActorSpawnParameters SpawnParams;
+            SpawnParams.Owner      = AvatarActor;
+            SpawnParams.Instigator = AvatarActor->GetInstigator();
+            SpawnParams.SpawnCollisionHandlingOverride =
+                ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+
+            SpawnedActor = World->SpawnActor<AActor>(Request.SpawnClass, Request.SpawnTransform, SpawnParams);
+        }
+
+        if (!SpawnedActor)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[GA_ShopPurchase] Failed to spawn actor of class %s."),
+                   *Request.SpawnClass->GetName());
+            continue;
+        }
+
+        UE_LOG(LogTemp, Verbose, TEXT("[GA_ShopPurchase] Activated spawn for %s."), *SpawnedActor->GetName());
+
+        SpawnedItems.Add(SpawnedActor);
+        if (!SpawnedActor->OnDestroyed.IsAlreadyBound(this, &UEMRGameplayAbility_ShopPurchase::HandleSpawnedItemDestroyed))
+        {
+            SpawnedActor->OnDestroyed.AddDynamic(this, &UEMRGameplayAbility_ShopPurchase::HandleSpawnedItemDestroyed);
+        }
+
+        if (AEMRClinicItemActor* ClinicItem = Cast<AEMRClinicItemActor>(SpawnedActor))
+        {
+            ClinicItem->SetItemData(Request.ItemData.Get());
+            ClinicItem->SetQuantity(Request.StackQuantity);
+            ClinicItem->SetItemOwner(AvatarActor);
+            ClinicItem->ForceNetUpdate();
+
+            OnItemSpawned.Broadcast(AvatarActor, ClinicItem);
+        }
+
+        ++ActivatedThisTick;
     }
 }

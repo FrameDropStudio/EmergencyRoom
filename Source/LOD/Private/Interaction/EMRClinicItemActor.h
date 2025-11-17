@@ -37,6 +37,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Item")
     void SetItemOwner(AActor* NewOwner);
 
+    UFUNCTION()
+    void OnRep_ItemData();
+
     UFUNCTION(BlueprintCallable, Category = "EMR|Item")
     void Pickup(USkeletalMeshComponent* HandMesh);
 
@@ -55,7 +58,7 @@ public:
 protected:
     virtual void BeginPlay() override;
 
-    UPROPERTY(Replicated, BlueprintReadOnly, Category = "EMR|Item")
+    UPROPERTY(ReplicatedUsing = OnRep_ItemData, BlueprintReadOnly, Category = "EMR|Item")
     TObjectPtr<const UEMRShopItemData> ItemData = nullptr;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
@@ -81,4 +84,7 @@ protected:
 
     UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category = "EMR|Item", meta = (ClampMin = 0.0f, ClampMax = 1.0f))
     float Durability = 1.0f;
+
+private:
+    void ApplyItemDataToMesh();
 };
