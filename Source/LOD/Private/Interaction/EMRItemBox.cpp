@@ -8,6 +8,7 @@
 #include "Engine/EngineTypes.h"
 #include "GameFramework/Character.h"
 #include "Net/UnrealNetwork.h"
+#include "EMRTags.h"
 
 AEMRItemBox::AEMRItemBox()
 {
@@ -34,6 +35,11 @@ void AEMRItemBox::BeginPlay()
     {
         InteractableComponent->SetVisualComponent(BoxMesh);
         CarryableComponent->SetSimulatedComponent(BoxMesh);
+    }
+
+    if (CarryableComponent)
+    {
+        CarryableComponent->SetPlacementEventTag(EMRTags::Event::ItemBox::Place);
     }
 
     ApplyVisualForItemType();

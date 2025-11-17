@@ -30,9 +30,13 @@ namespace EMRTags
         // ------------------------------------------------------------------------
         namespace Event
         {
+            namespace Item
+            {
+                UE_DECLARE_GAMEPLAY_TAG_EXTERN(Place);
+            }
             namespace ItemBox
             {
-            	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pick);
+                UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pick);
                 UE_DECLARE_GAMEPLAY_TAG_EXTERN(Place);
             }
         }

@@ -8,6 +8,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "EMRTags.h"
+#include "EMRTags.h"
 #include "LOD/EMRCollisionChannels.h"
 
 AEMRClinicItemActor::AEMRClinicItemActor()
@@ -31,12 +32,17 @@ void AEMRClinicItemActor::BeginPlay()
 {
     Super::BeginPlay();
 
-	if (StaticMeshComponent)
-	{
-		CarryableComponent->SetSimulatedComponent(StaticMeshComponent);
-		InteractableComponent->SetVisualComponent(StaticMeshComponent);
-	}
-	
+    if (StaticMeshComponent)
+    {
+            CarryableComponent->SetSimulatedComponent(StaticMeshComponent);
+            InteractableComponent->SetVisualComponent(StaticMeshComponent);
+    }
+
+    if (CarryableComponent)
+    {
+        CarryableComponent->SetPlacementEventTag(EMRTags::Event::Item::Place);
+    }
+
     ApplyItemDataToMesh();
 }
 

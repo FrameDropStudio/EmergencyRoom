@@ -65,6 +65,7 @@ private:
 	void AddGameplayMappingContext() const;
     void HandleLookInput(const FInputActionValue& InputActionValue);
     void HandleMoveInput(const FInputActionValue& InputActionValue);
+    void HandlePlaceInput(const FInputActionValue& InputActionValue);
     void HandleAbilityInput(EAbilityInputID AbilityInputID);
     void SetInputEnabled(const bool bIsEnabled);
 
@@ -81,6 +82,9 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
     TObjectPtr<UInputAction> MoveInputAction = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+    TObjectPtr<UInputAction> PlaceInputAction = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Gameplay Abilities")
     TMap<EAbilityInputID, TObjectPtr<const UInputAction>> GameplayAbilityInputActions;
