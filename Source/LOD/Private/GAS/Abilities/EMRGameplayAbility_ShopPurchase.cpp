@@ -245,7 +245,9 @@ void UEMRGameplayAbility_ShopPurchase::EnqueueSpawnRequests(const AActor& Avatar
             continue;
         }
 
-        for (int32 Count = 0; Count < Entry.Quantity; ++Count)
+        const int32 NumUnits = Entry.Quantity;
+
+        for (int32 Count = 0; Count < NumUnits; ++Count)
         {
             const FVector SpawnOffset   = ForwardVector * 150.f + FVector(0.f, 75.f * SpawnIndex, 0.f);
             const FTransform SpawnXform(FRotator::ZeroRotator, BaseLocation + SpawnOffset);
@@ -254,7 +256,7 @@ void UEMRGameplayAbility_ShopPurchase::EnqueueSpawnRequests(const AActor& Avatar
             Request.ItemData      = Entry.Item;
             Request.SpawnClass    = SpawnClass;
             Request.SpawnTransform = SpawnXform;
-            Request.StackQuantity = Entry.Quantity;
+            Request.StackQuantity = 1;
 
             SpawnQueue.Add(MoveTemp(Request));
             ++SpawnIndex;
@@ -300,7 +302,17 @@ void UEMRGameplayAbility_ShopPurchase::ActivateSpawnRequests(const FGameplayAbil
             UEMRClinicItemPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRClinicItemPoolSubsystem>();
             if (PoolSubsystem)
             {
-                SpawnedActor = PoolSubsystem->Acquire(Request.SpawnClass.Get(), Request.SpawnTransform, AvatarActor);
+                AActor* PooledActor = PoolSubsystem->Acquire(Request.SpawnClass.Get(), Request.SpawnTransform, AvatarActor);
+                const bool bAlreadyActive = PooledActor && SpawnedItems.Contains(PooledActor);
+
+                if (bAlreadyActive)
+                {
+                    UE_LOG(LogTemp, Warning, TEXT("[GA_ShopPurchase] Pool returned an already active item; spawning fresh instance."));
+                }
+                else if (PooledActor)
+                {
+                    SpawnedActor = PooledActor;
+                }
             }
         }
 
