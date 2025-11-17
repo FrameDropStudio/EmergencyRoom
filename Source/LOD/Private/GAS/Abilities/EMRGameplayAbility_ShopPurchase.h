@@ -8,9 +8,29 @@
 class UGameplayEffect;
 class UAbilitySystemComponent;
 class AEMRClinicItemActor;
+class UEMRShopItemData;
+struct FQueuedClinicItemSpawn;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnClinicItemSpawned, AActor*, OwningActor, AEMRClinicItemActor*, ItemActor);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnClinicItemDestroyed, AEMRClinicItemActor*, ItemActor);
+
+USTRUCT()
+struct FQueuedClinicItemSpawn
+{
+    GENERATED_BODY()
+
+    UPROPERTY()
+    TWeakObjectPtr<const UEMRShopItemData> ItemData;
+
+    UPROPERTY()
+    TSubclassOf<AActor> SpawnClass;
+
+    UPROPERTY()
+    FTransform SpawnTransform;
+
+    UPROPERTY()
+    int32 StackQuantity = 1;
+};
 
 /**
  * Server-only shop purchase ability with dynamic per-activation cost.
@@ -67,10 +87,29 @@ private:
     UPROPERTY(Transient)
     TArray<TWeakObjectPtr<AActor>> SpawnedItems;
 
+    /** Per-frame activation cap when draining the spawn queue. */
+    UPROPERTY(EditDefaultsOnly, Category="EMR|Shop|Perf", meta = (ClampMin = 1))
+    int32 MaxItemsActivatedPerTick = 5;
+
+    /** Interval between spawn batches; 0 = once per frame. */
+    UPROPERTY(EditDefaultsOnly, Category="EMR|Shop|Perf", meta = (ClampMin = 0.0f))
+    float SpawnBatchInterval = 0.0f;
+
+    /** Pending activation queue so we can spread work across frames. */
+    UPROPERTY(Transient)
+    TArray<FQueuedClinicItemSpawn> SpawnQueue;
+
+    /** Timer driving batched activation. */
+    FTimerHandle SpawnBatchTimerHandle;
+
     /** Resolve Team ASC (hosted on GameState implementing IAbilitySystemInterface). */
     UAbilitySystemComponent* GetTeamASC(const FGameplayAbilityActorInfo* ActorInfo) const;
 
     void SpawnPurchasedItems(const FGameplayAbilityActorInfo* ActorInfo);
+    void ProcessSpawnQueue();
+    void CleanupSpawnTimer();
+    void EnqueueSpawnRequests(const AActor& AvatarActor);
+    void ActivateSpawnRequests(const FGameplayAbilityActorInfo* ActorInfo, int32 MaxToActivate);
 
     UFUNCTION()
     void HandleSpawnedItemDestroyed(AActor* DestroyedActor);

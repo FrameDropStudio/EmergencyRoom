@@ -6,6 +6,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "EMRTags.h"
 #include "LOD/EMRCollisionChannels.h"
 
@@ -31,6 +32,8 @@ void AEMRClinicItemActor::BeginPlay()
         CarryableComponent->SetSimulatedComponent(MeshComp);
         InteractableComponent->SetVisualComponent(MeshComp);
     }
+
+    ApplyItemDataToMesh();
 }
 
 
@@ -50,14 +53,14 @@ FGameplayEventData AEMRClinicItemActor::GetInteractionEventData_Implementation(A
     FGameplayEventData EventData = InteractableComponent->BuildInteractionEventData(InterActor);
     EventData.EventTag = EMRTags::Abilities::Player::Interact;
 
-	if (ItemData)
-	{
-		EventData.OptionalObject = const_cast<UEMRShopItemData*>(ItemData.Get());
-	}
-	else
-	{
-		EventData.OptionalObject = const_cast<AEMRClinicItemActor*>(this);
-	}
+    if (ItemData)
+    {
+        EventData.OptionalObject = const_cast<UEMRShopItemData*>(ItemData.Get());
+    }
+    else
+    {
+        EventData.OptionalObject = const_cast<AEMRClinicItemActor*>(this);
+    }
 	
     EventData.Instigator = InterActor;
     EventData.Target = const_cast<AEMRClinicItemActor*>(this);
@@ -68,25 +71,32 @@ FGameplayEventData AEMRClinicItemActor::GetInteractionEventData_Implementation(A
 
 void AEMRClinicItemActor::SetItemData(const UEMRShopItemData* InItemData)
 {
-	ItemData = InItemData;
+    ItemData = InItemData;
+    ApplyItemDataToMesh();
 }
 
 
 void AEMRClinicItemActor::SetQuantity(const int32 NewQuantity)
 {
-	Quantity = FMath::Clamp(NewQuantity, 1, MaxQuantity);
+    Quantity = FMath::Clamp(NewQuantity, 1, MaxQuantity);
 }
 
 
 void AEMRClinicItemActor::SetDurability(const float NewDurability)
 {
-	Durability = FMath::Clamp(NewDurability, 0.f, 1.f);
+    Durability = FMath::Clamp(NewDurability, 0.f, 1.f);
 }
 
 
 void AEMRClinicItemActor::SetItemOwner(AActor* NewOwner)
 {
-	ItemOwner = NewOwner;
+    ItemOwner = NewOwner;
+}
+
+
+void AEMRClinicItemActor::OnRep_ItemData()
+{
+    ApplyItemDataToMesh();
 }
 
 
@@ -110,4 +120,21 @@ void AEMRClinicItemActor::Drop()
 
     CarryableComponent->Drop();
     SetItemOwner(nullptr);
+}
+
+
+void AEMRClinicItemActor::ApplyItemDataToMesh()
+{
+    if (!ItemData)
+    {
+        return;
+    }
+
+    if (UStaticMeshComponent* MeshComp = GetStaticMeshComponent())
+    {
+        if (UStaticMesh* NewMesh = ItemData->GetWorldItemMesh())
+        {
+            MeshComp->SetStaticMesh(NewMesh);
+        }
+    }
 }
