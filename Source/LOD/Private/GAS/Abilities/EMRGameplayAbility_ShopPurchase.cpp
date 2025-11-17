@@ -588,7 +588,7 @@ void UEMRGameplayAbility_ShopPurchase::ActivateItemBoxSpawns(const FGameplayAbil
                 ClinicItem->SetItemOwner(AvatarActor);
                 ClinicItem->ForceNetUpdate();
 
-                ItemBox->AddItem(*ClinicItem);
+                ItemBox->AddItem(ClinicItem);
                 OnItemSpawned.Broadcast(AvatarActor, ClinicItem);
             }
         }

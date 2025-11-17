@@ -92,7 +92,7 @@ void AEMRItemBox::SetMaxCapacity(int32 InMaxCapacity)
     MaxCapacity = FMath::Max(1, InMaxCapacity);
 }
 
-bool AEMRItemBox::AddItem(AEMRClinicItemActor& ItemActor)
+bool AEMRItemBox::AddItem(AEMRClinicItemActor* ItemActor)
 {
     if (!HasAuthority())
     {
@@ -104,14 +104,14 @@ bool AEMRItemBox::AddItem(AEMRClinicItemActor& ItemActor)
         return false;
     }
 
-    ItemActor.Drop();
-    ItemActor.AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
-    ItemActor.SetActorHiddenInGame(true);
-    ItemActor.SetActorEnableCollision(false);
-    ItemActor.SetActorTickEnabled(false);
-    ItemActor.SetItemOwner(this);
+    ItemActor->Drop();
+    ItemActor->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
+    ItemActor->SetActorHiddenInGame(true);
+    ItemActor->SetActorEnableCollision(false);
+    ItemActor->SetActorTickEnabled(false);
+    ItemActor->SetItemOwner(this);
 
-    ContainedItems.Add(&ItemActor);
+    ContainedItems.Add(*ItemActor);
     ContainedCount = ContainedItems.Num();
     OnRep_ContainedCount();
     return true;

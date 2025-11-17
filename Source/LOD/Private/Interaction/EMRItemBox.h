@@ -56,7 +56,7 @@ public:
 
     /** Add an item to the box; returns false if at capacity or on non-authority. */
     UFUNCTION(BlueprintCallable, Category = "EMR|ItemBox")
-    bool AddItem(AEMRClinicItemActor& ItemActor);
+    bool AddItem(AEMRClinicItemActor* ItemActor);
 
     /** Extract the most recently inserted item and drop it near the box. */
     UFUNCTION(BlueprintCallable, Category = "EMR|ItemBox")
