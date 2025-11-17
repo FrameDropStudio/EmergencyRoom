@@ -9,7 +9,21 @@ namespace EMRTags
 	namespace SetByCaller
 	{
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(CostMoney);
-	}
+        }
+
+        // ------------------------------------------------------------------------
+        // Items
+        // ------------------------------------------------------------------------
+        namespace Items
+        {
+                namespace Type
+                {
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(PhysicalCare);
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Intravenous);
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oral);
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(LifeSupport);
+                }
+        }
 	
 	namespace Attributes
 	{

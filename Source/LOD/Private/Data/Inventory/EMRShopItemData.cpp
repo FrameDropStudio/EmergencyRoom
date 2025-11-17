@@ -2,7 +2,6 @@
 
 #include "EMRShopItemData.h"
 
-#include "Abilities/GameplayAbility.h"
 #include "Engine/StaticMesh.h"
 
 
@@ -59,18 +58,7 @@ FPrimaryAssetType UEMRShopItemData::GetShopItemAssetType()
 
 UTexture2D* UEMRShopItemData::GetItemIcon() const
 {
-	return ItemIcon.LoadSynchronous();
-}
-
-
-UGameplayAbility* UEMRShopItemData::GetGrantedAbilityCDO() const
-{
-    if (ItemAbilityGranted)
-    {
-    	return Cast<UGameplayAbility>(ItemAbilityGranted->GetDefaultObject());
-    }
-
-    return nullptr;
+        return ItemIcon.LoadSynchronous();
 }
 
 
