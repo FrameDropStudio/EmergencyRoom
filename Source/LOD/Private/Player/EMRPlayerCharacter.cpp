@@ -64,17 +64,8 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
     EnhancedInputComponent->BindAction(LookInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleLookInput);
     EnhancedInputComponent->BindAction(MoveInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleMoveInput);
 
-    if (PlaceItemBoxInputAction)
+    for (const TPair<EAbilityInputID, TObjectPtr<const UInputAction>>& InputActionPair : GameplayAbilityInputActions)
     {
-        EnhancedInputComponent->BindAction(PlaceItemBoxInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandlePlaceItemBoxInput);
-    }
-    else
-    {
-        UE_LOG(LogTemp, Warning, TEXT("PlaceItemBoxInputAction not set on %s"), *GetName());
-    }
-	
-	for (const TPair<EAbilityInputID, TObjectPtr<const UInputAction>>& InputActionPair : GameplayAbilityInputActions)
-	{
 		if (!InputActionPair.Value)
 		{
 			ensureMsgf(false, TEXT("Ability InputAction missing for %d on %s"), static_cast<int32>(InputActionPair.Key), *GetName());
@@ -182,25 +173,6 @@ void AEMRPlayerCharacter::HandleMoveInput(const FInputActionValue& InputActionVa
         AddMovementInput(PlayerControllerRightDirection, InputValue.X);
         AddMovementInput(PlayerControllerForwardDirection, InputValue.Y);
     }
-}
-
-
-void AEMRPlayerCharacter::HandlePlaceItemBoxInput(const FInputActionValue& /*InputActionValue*/)
-{
-    UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
-    if (!ASC)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] HandlePlaceItemBoxInput - ASC not available"));
-        return;
-    }
-
-    FGameplayEventData EventData;
-    EventData.EventTag   = EMRTags::Event::ItemBox::Place;
-    EventData.Instigator = this;
-    EventData.Target     = GetCarriedItemBox();
-    EventData.OptionalObject = EventData.Target;
-
-    ASC->HandleGameplayEvent(EMRTags::Event::ItemBox::Place, &EventData);
 }
 
 

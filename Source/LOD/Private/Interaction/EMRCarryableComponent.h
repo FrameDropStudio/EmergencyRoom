@@ -2,11 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "GameplayTagContainer.h"
 #include "EMRCarryableComponent.generated.h"
 
 class UPrimitiveComponent;
 class USkeletalMeshComponent;
 class AActor;
+struct FGameplayEventData;
 
 /**
  * Component that handles carrying an actor in a character's hand.
@@ -31,11 +33,18 @@ public:
     void DropAtLocation(const FVector& TargetLocation);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
+    bool BuildPlacementEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData) const;
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
     bool IsCarried() const { return bIsCarried; }
 
 protected:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Carry")
     TObjectPtr<UPrimitiveComponent> SimulatedComponent;
+
+    /** Gameplay event tag to broadcast when this carryable is placed. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Carry")
+    FGameplayTag PlacementEventTag;
 
     UPROPERTY(ReplicatedUsing = OnRep_Carried, BlueprintReadOnly, Category = "EMR|Carry")
     bool bIsCarried = false;

@@ -7,8 +7,10 @@
 #include "EMRGameplayAbility_Interact.generated.h"
 
 class APlayerController;
+class ACharacter;
+class UEMRCarryableComponent;
 /**
- * 
+ *
  */
 UCLASS()
 class LOD_API UEMRGameplayAbility_Interact : public UEMRGameplayAbility
@@ -20,6 +22,7 @@ public:
 
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
 
-private:
-	FHitResult GetHitResultFromLineTrace(APlayerController* InPlayerController) const;
+ private:
+        FHitResult GetHitResultFromLineTrace(APlayerController* InPlayerController) const;
+    UEMRCarryableComponent* GetCarriedComponent(const ACharacter& Character) const;
 };
