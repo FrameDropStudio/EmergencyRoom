@@ -17,18 +17,82 @@
 #include "Interaction/EMRItemBox.h"
 #include "EMRTags.h"
 #include "TimerManager.h"
+#include "CollisionShape.h"
+#include "CollisionQueryParams.h"
+#include "Components/StaticMeshComponent.h"
 
 
 UEMRGameplayAbility_ShopPurchase::UEMRGameplayAbility_ShopPurchase()
 {
-	InstancingPolicy   = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-	NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
+        InstancingPolicy   = EGameplayAbilityInstancingPolicy::InstancedPerActor;
+        NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
 
 	FAbilityTriggerData TriggerData;
 	TriggerData.TriggerTag   = EMRTags::Abilities::Player::ShopPurchase;
 	TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
 	AbilityTriggers.Add(TriggerData);
 }
+
+namespace
+{
+FVector ResolveItemBoxExtent(const TSubclassOf<AEMRItemBox>& ItemBoxClass)
+{
+    if (!ItemBoxClass)
+    {
+        return FVector::ZeroVector;
+    }
+
+    const AEMRItemBox* DefaultBox = ItemBoxClass->GetDefaultObject<AEMRItemBox>();
+    if (!DefaultBox)
+    {
+        return FVector::ZeroVector;
+    }
+
+    if (const UStaticMeshComponent* Mesh = Cast<UStaticMeshComponent>(DefaultBox->GetComponentByClass(UStaticMeshComponent::StaticClass())))
+    {
+        return Mesh->Bounds.BoxExtent;
+    }
+
+    return FVector::ZeroVector;
+}
+
+bool FindClearItemBoxSpawn(const UWorld& World,
+                           const FTransform& DesiredTransform,
+                           const FVector& HalfExtent,
+                           const AActor* ActorToIgnore,
+                           FTransform& OutTransform)
+{
+    const FVector ExtentToUse = HalfExtent.IsNearlyZero() ? FVector(50.f) : HalfExtent;
+    const FCollisionShape BoxShape = FCollisionShape::MakeBox(ExtentToUse);
+    FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ItemBoxSpawn), false, ActorToIgnore);
+
+    const FVector DesiredLocation = DesiredTransform.GetLocation();
+    const FQuat DesiredRotation   = DesiredTransform.GetRotation();
+
+    if (!World.OverlapBlockingTestByChannel(DesiredLocation, DesiredRotation, ECC_WorldDynamic, BoxShape, QueryParams))
+    {
+        OutTransform = DesiredTransform;
+        return true;
+    }
+
+    const FVector Forward     = DesiredRotation.GetForwardVector();
+    const FVector PerpRight   = FVector::CrossProduct(FVector::UpVector, Forward).GetSafeNormal();
+    const float StepDistance  = ExtentToUse.Size() * 1.5f;
+    const TArray<float> Steps = {1.f, -1.f, 2.f, -2.f, 3.f, -3.f};
+
+    for (float Step : Steps)
+    {
+        const FVector CandidateLocation = DesiredLocation + PerpRight * (Step * StepDistance);
+        if (!World.OverlapBlockingTestByChannel(CandidateLocation, DesiredRotation, ECC_WorldDynamic, BoxShape, QueryParams))
+        {
+            OutTransform = FTransform(DesiredRotation, CandidateLocation, DesiredTransform.GetScale3D());
+            return true;
+        }
+    }
+
+    return false;
+}
+} // namespace
 
 
 void UEMRGameplayAbility_ShopPurchase::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
