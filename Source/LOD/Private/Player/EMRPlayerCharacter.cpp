@@ -48,10 +48,11 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 		return;
 	}
 
-	const bool bAllInputActionsValid =
-		ensureMsgf(JumpInputAction, TEXT("JumpInputAction not set on %s"), *GetName()) &
-		ensureMsgf(LookInputAction, TEXT("LookInputAction not set on %s"), *GetName()) &
-		ensureMsgf(MoveInputAction, TEXT("MoveInputAction not set on %s"), *GetName());
+        const bool bAllInputActionsValid =
+                ensureMsgf(JumpInputAction, TEXT("JumpInputAction not set on %s"), *GetName()) &
+                ensureMsgf(LookInputAction, TEXT("LookInputAction not set on %s"), *GetName()) &
+                ensureMsgf(MoveInputAction, TEXT("MoveInputAction not set on %s"), *GetName()) &
+                ensureMsgf(PlaceInputAction, TEXT("PlaceInputAction not set on %s"), *GetName());
 
 	if (!bAllInputActionsValid)
 	{
@@ -62,6 +63,7 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
     EnhancedInputComponent->BindAction(JumpInputAction, ETriggerEvent::Triggered, this, &ACharacter::Jump);
     EnhancedInputComponent->BindAction(LookInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleLookInput);
     EnhancedInputComponent->BindAction(MoveInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleMoveInput);
+    EnhancedInputComponent->BindAction(PlaceInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandlePlaceInput);
 
     for (const TPair<EAbilityInputID, TObjectPtr<const UInputAction>>& InputActionPair : GameplayAbilityInputActions)
     {
@@ -175,11 +177,51 @@ void AEMRPlayerCharacter::HandleMoveInput(const FInputActionValue& InputActionVa
 }
 
 
+void AEMRPlayerCharacter::HandlePlaceInput(const FInputActionValue& InputActionValue)
+{
+    (void)InputActionValue;
+
+    UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+    if (!ASC)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] HandlePlaceInput - ASC not available"));
+        return;
+    }
+
+    TArray<AActor*> AttachedActors;
+    GetAttachedActors(AttachedActors);
+
+    for (AActor* AttachedActor : AttachedActors)
+    {
+        if (!AttachedActor)
+        {
+            continue;
+        }
+
+        UEMRCarryableComponent* Carryable = AttachedActor->FindComponentByClass<UEMRCarryableComponent>();
+        if (!Carryable || !Carryable->IsCarried() || AttachedActor->GetAttachParentActor() != this)
+        {
+            continue;
+        }
+
+        FGameplayEventData PlacementEvent;
+        if (Carryable->BuildPlacementEventData(this, PlacementEvent))
+        {
+            ASC->HandleGameplayEvent(PlacementEvent.EventTag, &PlacementEvent);
+        }
+
+        return;
+    }
+
+    UE_LOG(LogTemp, Verbose, TEXT("[PlayerCharacter] HandlePlaceInput - No carried actor to place"));
+}
+
+
 void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
 {
     UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
     if (!ASC)
-	{
+        {
 		UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] HandleAbilityInput - ASC not available"));
 		return;
 	}

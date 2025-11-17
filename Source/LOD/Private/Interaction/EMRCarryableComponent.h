@@ -36,6 +36,9 @@ public:
     bool BuildPlacementEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData) const;
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
+    void SetPlacementEventTag(const FGameplayTag& InPlacementEventTag) { PlacementEventTag = InPlacementEventTag; }
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
     bool IsCarried() const { return bIsCarried; }
 
 protected:
