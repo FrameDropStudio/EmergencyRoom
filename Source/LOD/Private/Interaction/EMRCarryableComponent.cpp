@@ -8,15 +8,12 @@
 #include "LOD/EMRCollisionChannels.h"
 #include "EMRTags.h"
 #include "Net/UnrealNetwork.h"
-#include "TimerManager.h"
 #include "Engine/EngineTypes.h"
 
 UEMRCarryableComponent::UEMRCarryableComponent()
 {
     PrimaryComponentTick.bCanEverTick = false;
     SetIsReplicatedByDefault(true);
-
-    PlacementEventTag = EMRTags::Event::ItemBox::Place;
 }
 
 
@@ -56,6 +53,7 @@ void UEMRCarryableComponent::AttachToHand(USkeletalMeshComponent* HandMesh, cons
 
     bIsCarried = true;
     ApplyCarryState();
+    UpdateCollisionResponses();
     if (SimulatedComponent)
     {
         SimulatedComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
@@ -77,32 +75,34 @@ void UEMRCarryableComponent::AttachToHand(USkeletalMeshComponent* HandMesh, cons
 
 void UEMRCarryableComponent::DropAtLocation(const FVector& TargetLocation)
 {
-    if (!GetOwner())
+    AActor* OwnerActor = GetOwner();
+    if (!OwnerActor)
     {
         return;
     }
 
-    bIsCarried = false;
-    ApplyCarryState();
-
     if (SimulatedComponent)
     {
-        SimulatedComponent->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
-        SimulatedComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
-        SimulatedComponent->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
-        SimulatedComponent->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
-        SimulatedComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+        SimulatedComponent->SetSimulatePhysics(false);
+        SimulatedComponent->SetEnableGravity(false);
+        SimulatedComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     }
 
-    FHitResult PlacementHit;
-    GetOwner()->SetActorLocation(TargetLocation, true, &PlacementHit, ETeleportType::None);
+    bIsCarried = false;
 
-    GetOwner()->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-    GetOwner()->SetReplicateMovement(true);
+    OwnerActor->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+    OwnerActor->SetActorLocation(TargetLocation, false, nullptr, ETeleportType::TeleportPhysics);
+    OwnerActor->SetReplicateMovement(true);
+
+    ApplyCarryState();
+    UpdateCollisionResponses();
 
     CurrentCarrierActor = nullptr;
     CurrentCarrierSocketName = NAME_None;
+
+    OwnerActor->ForceNetUpdate();
 }
+
 
 bool UEMRCarryableComponent::BuildPlacementEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData) const
 {
@@ -125,8 +125,29 @@ void UEMRCarryableComponent::ApplyCarryState()
 {
     if (SimulatedComponent)
     {
-    	SimulatedComponent->SetSimulatePhysics(!bIsCarried);
-    	SimulatedComponent->SetEnableGravity(!bIsCarried);
+     SimulatedComponent->SetSimulatePhysics(!bIsCarried);
+     SimulatedComponent->SetEnableGravity(!bIsCarried);
+    }
+}
+
+void UEMRCarryableComponent::UpdateCollisionResponses() const
+{
+    if (!SimulatedComponent)
+    {
+        return;
+    }
+
+    if (bIsCarried)
+    {
+        SimulatedComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        SimulatedComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
+    }
+    else
+    {
+        SimulatedComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+        SimulatedComponent->SetCollisionResponseToAllChannels(ECR_Block);
+        SimulatedComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+        SimulatedComponent->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
     }
 }
 
@@ -144,6 +165,7 @@ void UEMRCarryableComponent::OnRep_Carried()
         }
         CurrentCarrierActor = nullptr;
         CurrentCarrierSocketName = NAME_None;
+        UpdateCollisionResponses();
         return;
     }
 

@@ -12,7 +12,6 @@
 #include "InputAction.h"
 #include "Interaction/EMRCarryableComponent.h"
 #include "Interaction/EMRItemBox.h"
-#include "EMRTags.h"
 #include "LOD/EMRCollisionChannels.h"
 #include "GAS/Abilities/EMRGameplayAbility_HandleItemBox.h"
 

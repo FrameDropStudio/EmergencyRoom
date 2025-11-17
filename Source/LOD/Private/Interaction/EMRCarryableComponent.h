@@ -51,6 +51,7 @@ protected:
 
 private:
     void ApplyCarryState();
+    void UpdateCollisionResponses() const;
 
     UFUNCTION()
     void OnRep_Carried();
@@ -60,6 +61,4 @@ private:
 
     UPROPERTY(Replicated)
     FName CurrentCarrierSocketName = NAME_None;
-
-    FTimerHandle DropLocationTimerHandle;
 };

@@ -28,27 +28,31 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 		return;
 	}
 	
-        if (HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
-        {
-                ACharacter* Character = ActorInfo ? Cast<ACharacter>(ActorInfo->AvatarActor.Get()) : nullptr;
-        if (Character)
-        {
-            if (UEMRCarryableComponent* Carryable = GetCarriedComponent(*Character))
-            {
-                FGameplayEventData PlacementEvent;
-                if (Carryable->BuildPlacementEventData(Character, PlacementEvent))
-                {
-                    SendGameplayEvent(PlacementEvent.EventTag, PlacementEvent);
-                }
+    if (HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
+    {
+		UE_LOG(LogTemp, Warning, TEXT("HasAuthorityOrPredictionKey"))
+        ACharacter* Character = ActorInfo ? Cast<ACharacter>(ActorInfo->AvatarActor.Get()) : nullptr;
+	    if (Character)
+	    {
+	    	UE_LOG(LogTemp, Warning, TEXT("Character"))
+	        if (UEMRCarryableComponent* Carryable = GetCarriedComponent(*Character))
+	        {
+	        	UE_LOG(LogTemp, Warning, TEXT("Carryable"))
+	            FGameplayEventData PlacementEvent;
+	            if (Carryable->BuildPlacementEventData(Character, PlacementEvent))
+	            {
+	        		UE_LOG(LogTemp, Warning, TEXT("BuildPlacementEventData, EventTag: %s"), *PlacementEvent.EventTag.ToString())
+	                SendGameplayEvent(PlacementEvent.EventTag, PlacementEvent);
+	            }
 
-                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                return;
-            }
-        }
+	            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+	            return;
+	        }
+	    }
 
-                AEMRPlayerController* PlayerController = ActorInfo ? Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get()) : nullptr;
-                if (!PlayerController && ActorInfo && ActorInfo->AvatarActor.IsValid())
-                {
+	    AEMRPlayerController* PlayerController = ActorInfo ? Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get()) : nullptr;
+	    if (!PlayerController && ActorInfo && ActorInfo->AvatarActor.IsValid())
+	    {
 			PlayerController = Cast<AEMRPlayerController>(ActorInfo->AvatarActor->GetInstigatorController());
 		}
 		
@@ -89,7 +93,7 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 		return;
-	}
+    }
 
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
