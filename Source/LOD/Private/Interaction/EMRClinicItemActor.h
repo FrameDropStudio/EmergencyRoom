@@ -56,6 +56,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Item")
     float GetDurability() const { return Durability; }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Item")
+    UEMRCarryableComponent* GetCarryableComponent() const { return CarryableComponent; }
+
 protected:
     virtual void BeginPlay() override;
 

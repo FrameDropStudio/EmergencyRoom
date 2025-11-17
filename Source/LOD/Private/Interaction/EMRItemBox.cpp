@@ -5,6 +5,9 @@
 #include "Interaction/EMRCarryableComponent.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "LOD/EMRCollisionChannels.h"
+#include "Engine/EngineTypes.h"
+#include "GameFramework/Character.h"
+#include "PhysicsEngine/CollisionProfile.h"
 #include "Net/UnrealNetwork.h"
 
 AEMRItemBox::AEMRItemBox()
@@ -15,9 +18,10 @@ AEMRItemBox::AEMRItemBox()
 
     BoxMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BoxMesh"));
     SetRootComponent(BoxMesh);
+    BoxMesh->SetCollisionProfileName(UCollisionProfile::PhysicsActor_ProfileName);
     BoxMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-    BoxMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
     BoxMesh->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
+    BoxMesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
     CarryableComponent    = CreateDefaultSubobject<UEMRCarryableComponent>(TEXT("CarryableComponent"));
@@ -136,12 +140,50 @@ AEMRClinicItemActor* AEMRItemBox::ExtractItem(AActor* RequestingActor)
         RetrievedItem->SetActorTickEnabled(true);
         RetrievedItem->SetItemOwner(RequestingActor ? RequestingActor : this);
 
-        const FVector DropOffset   = GetActorForwardVector() * 75.f;
+        const FVector DropOffset   = (GetActorForwardVector() + GetActorRightVector() * FMath::RandRange(-0.35f, 0.35f)).GetSafeNormal() * 85.f;
         const FVector TargetOrigin = GetActorLocation() + DropOffset;
         RetrievedItem->SetActorLocation(TargetOrigin);
     }
 
     return RetrievedItem;
+}
+
+bool AEMRItemBox::Pickup(ACharacter* CarrierCharacter, USkeletalMeshComponent* HandMesh)
+{
+    if (!HasAuthority() || !CarrierCharacter || !CarryableComponent || !HandMesh)
+    {
+        return false;
+    }
+
+    if (CarryableComponent->IsCarried())
+    {
+        return false;
+    }
+
+    CarryableComponent->AttachToHand(HandMesh, HandSocketName, HandOffset);
+
+    if (BoxMesh)
+    {
+        BoxMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    }
+
+    return true;
+}
+
+void AEMRItemBox::DropAtLocation(const FVector& TargetLocation)
+{
+    if (!HasAuthority() || !CarryableComponent)
+    {
+        return;
+    }
+
+    CarryableComponent->Drop();
+    SetActorLocation(TargetLocation, false, nullptr, ETeleportType::TeleportPhysics);
+
+    if (BoxMesh)
+    {
+        BoxMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    }
 }
 
 void AEMRItemBox::OnRep_ItemType()

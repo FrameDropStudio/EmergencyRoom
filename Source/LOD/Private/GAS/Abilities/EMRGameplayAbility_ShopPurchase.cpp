@@ -336,6 +336,7 @@ void UEMRGameplayAbility_ShopPurchase::EnqueueItemBoxRequests(const AActor& Avat
 {
     const FVector BaseLocation  = AvatarActor.GetActorLocation();
     const FVector ForwardVector = AvatarActor.GetActorForwardVector();
+    const FVector RightVector   = AvatarActor.GetActorRightVector();
     int32 SpawnIndex            = 0;
 
     if (!ItemBoxClass)
@@ -374,7 +375,10 @@ void UEMRGameplayAbility_ShopPurchase::EnqueueItemBoxRequests(const AActor& Avat
 
         while (Processed < Items.Num())
         {
-            const FVector SpawnOffset   = ForwardVector * 150.f + FVector(0.f, 125.f * SpawnIndex, 0.f);
+            const int32 Row            = SpawnIndex / 3;
+            const int32 Column         = SpawnIndex % 3;
+            const float LateralOffset  = (Column - 1) * 150.f;
+            const FVector SpawnOffset   = ForwardVector * (150.f + Row * 125.f) + RightVector * LateralOffset;
             const FTransform SpawnXform(FRotator::ZeroRotator, BaseLocation + SpawnOffset);
 
             FQueuedItemBoxSpawn Request;
