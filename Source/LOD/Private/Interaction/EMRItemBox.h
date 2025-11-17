@@ -110,8 +110,6 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|ItemBox")
     FName HandSocketName = TEXT("hand_rSocket");
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|ItemBox")
-    FTransform HandOffset;
 
 private:
     UPROPERTY(Transient)

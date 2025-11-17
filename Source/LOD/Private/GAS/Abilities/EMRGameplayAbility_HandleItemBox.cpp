@@ -4,20 +4,21 @@
 #include "Interaction/EMRCarryableComponent.h"
 #include "Interaction/EMRClinicItemActor.h"
 #include "Interaction/EMRItemBox.h"
-#include "LOD/EMRCollisionChannels.h"
 #include "GameFramework/Character.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
+
 
 UEMRGameplayAbility_HandleItemBox::UEMRGameplayAbility_HandleItemBox()
 {
     InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
 
-    FGameplayAbilityTriggerData Trigger;
-    Trigger.TriggerTag     = EMRTags::Abilities::Player::Interact;
-    Trigger.TriggerSource  = EGameplayAbilityTriggerSource::GameplayEvent;
-    AbilityTriggers.Add(Trigger);
+	FAbilityTriggerData TriggerData;
+    TriggerData.TriggerTag     = EMRTags::Abilities::Player::Interact;
+    TriggerData.TriggerSource  = EGameplayAbilityTriggerSource::GameplayEvent;
+    AbilityTriggers.Add(TriggerData);
 }
+
 
 void UEMRGameplayAbility_HandleItemBox::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
                                                         const FGameplayAbilityActorInfo* ActorInfo,
@@ -25,7 +26,7 @@ void UEMRGameplayAbility_HandleItemBox::ActivateAbility(const FGameplayAbilitySp
                                                         const FGameplayEventData* TriggerEventData)
 {
     Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
-
+	UE_LOG(LogTemp, Warning, TEXT("ActivateAbility"))
     if (!HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
     {
         EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
@@ -45,11 +46,12 @@ void UEMRGameplayAbility_HandleItemBox::ActivateAbility(const FGameplayAbilitySp
         return;
     }
 
-    AActor* TargetActor = TriggerEventData ? Cast<AActor>(TriggerEventData->Target) : nullptr;
+	AActor* TargetActor = const_cast<AActor*>(Cast<AActor>(TriggerEventData->Target));
     if (!TargetActor && TriggerEventData)
     {
-        TargetActor = Cast<AActor>(TriggerEventData->OptionalObject);
+        TargetActor = const_cast<AActor*>(Cast<AActor>(TriggerEventData->OptionalObject));
     }
+
 
     if (!TargetActor)
     {
@@ -66,6 +68,7 @@ void UEMRGameplayAbility_HandleItemBox::ActivateAbility(const FGameplayAbilitySp
     }
     else if (AEMRClinicItemActor* ItemActor = Cast<AEMRClinicItemActor>(TargetActor))
     {
+    	UE_LOG(LogTemp, Warning, TEXT("ItemActor"))
         HandleClinicItem(*ItemActor, *Character, CurrentlyCarried);
     }
 

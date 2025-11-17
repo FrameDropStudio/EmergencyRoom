@@ -15,9 +15,7 @@
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
 {
-        InitializeCameraRig();
-
-        PassiveAbilities.Add(UEMRGameplayAbility_HandleItemBox::StaticClass());
+	InitializeCameraRig();
 }
 
 

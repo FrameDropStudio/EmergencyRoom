@@ -8,9 +8,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "EMRTags.h"
-#include "Components/CapsuleComponent.h"
 #include "LOD/EMRCollisionChannels.h"
-#include "PhysicsEngine/CollisionProfile.h"
 
 AEMRClinicItemActor::AEMRClinicItemActor()
 {
@@ -20,7 +18,6 @@ AEMRClinicItemActor::AEMRClinicItemActor()
 	
         StaticMeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StaticMeshComponent"));
         SetRootComponent(StaticMeshComponent);
-        StaticMeshComponent->SetCollisionProfileName(UCollisionProfile::PhysicsActor_ProfileName);
         StaticMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
         StaticMeshComponent->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
         StaticMeshComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
@@ -115,7 +112,7 @@ void AEMRClinicItemActor::Pickup(USkeletalMeshComponent* HandMesh)
     	return;
     }
 
-    CarryableComponent->AttachToHand(HandMesh, HandSocketName, HandOffset);
+    CarryableComponent->AttachToHand(HandMesh, HandSocketName);
 }
 
 

@@ -7,7 +7,6 @@
 #include "LOD/EMRCollisionChannels.h"
 #include "Engine/EngineTypes.h"
 #include "GameFramework/Character.h"
-#include "PhysicsEngine/CollisionProfile.h"
 #include "Net/UnrealNetwork.h"
 
 AEMRItemBox::AEMRItemBox()
@@ -18,7 +17,7 @@ AEMRItemBox::AEMRItemBox()
 
     BoxMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BoxMesh"));
     SetRootComponent(BoxMesh);
-    BoxMesh->SetCollisionProfileName(UCollisionProfile::PhysicsActor_ProfileName);
+	BoxMesh->SetMobility(EComponentMobility::Movable);
     BoxMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     BoxMesh->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
     BoxMesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
@@ -159,8 +158,8 @@ bool AEMRItemBox::Pickup(ACharacter* CarrierCharacter, USkeletalMeshComponent* H
     {
         return false;
     }
-
-    CarryableComponent->AttachToHand(HandMesh, HandSocketName, HandOffset);
+	
+    CarryableComponent->AttachToHand(HandMesh, HandSocketName);
 
     if (BoxMesh)
     {
@@ -169,6 +168,7 @@ bool AEMRItemBox::Pickup(ACharacter* CarrierCharacter, USkeletalMeshComponent* H
 
     return true;
 }
+
 
 void AEMRItemBox::DropAtLocation(const FVector& TargetLocation)
 {
@@ -185,6 +185,7 @@ void AEMRItemBox::DropAtLocation(const FVector& TargetLocation)
         BoxMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     }
 }
+
 
 void AEMRItemBox::OnRep_ItemType()
 {

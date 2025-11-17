@@ -51,7 +51,6 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 		}
 		
 		AActor* InteractableActor = HitResult.GetActor();
-		UE_LOG(LogTemp, Warning, TEXT("Hitresult.bLockinHit: %d, InteractableActor: %s"), HitResult.bBlockingHit, *InteractableActor->GetName())
 		if (!InteractableActor)
 		{
 			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
@@ -67,7 +66,6 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 
 		FGameplayEventData InteractionData = Interactable->Execute_GetInteractionEventData(InteractableActor, GetAvatarActorFromActorInfo());
 
-		UE_LOG(LogTemp, Warning, TEXT("InteractionData.EventTag: %s"), *InteractionData.EventTag.ToString())
 		SendGameplayEvent(InteractionData.EventTag, InteractionData);
 
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);

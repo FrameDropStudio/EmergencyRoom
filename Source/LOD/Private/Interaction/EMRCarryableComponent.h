@@ -6,6 +6,7 @@
 
 class UPrimitiveComponent;
 class USkeletalMeshComponent;
+class AActor;
 
 /**
  * Component that handles carrying an actor in a character's hand.
@@ -24,7 +25,7 @@ public:
     void SetSimulatedComponent(UPrimitiveComponent* InComponent);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
-    void AttachToHand(USkeletalMeshComponent* HandMesh, const FName& SocketName, const FTransform& LocalOffset);
+    void AttachToHand(USkeletalMeshComponent* HandMesh, const FName& SocketName);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
     void Drop();
@@ -44,4 +45,10 @@ private:
 
     UFUNCTION()
     void OnRep_Carried();
+
+    UPROPERTY(Replicated)
+    TObjectPtr<AActor> CurrentCarrierActor = nullptr;
+
+    UPROPERTY(Replicated)
+    FName CurrentCarrierSocketName = NAME_None;
 };
