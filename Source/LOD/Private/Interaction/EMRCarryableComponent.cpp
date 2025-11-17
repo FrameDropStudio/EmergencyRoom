@@ -22,7 +22,9 @@ void UEMRCarryableComponent::GetLifetimeReplicatedProps(TArray<class FLifetimePr
 
 void UEMRCarryableComponent::SetSimulatedComponent(UPrimitiveComponent* InComponent)
 {
-	SimulatedComponent = InComponent;
+        SimulatedComponent = InComponent;
+
+    ApplyCarryState();
 }
 
 

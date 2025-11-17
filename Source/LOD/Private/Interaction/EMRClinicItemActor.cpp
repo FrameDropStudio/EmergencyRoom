@@ -10,6 +10,7 @@
 #include "EMRTags.h"
 #include "Components/CapsuleComponent.h"
 #include "LOD/EMRCollisionChannels.h"
+#include "PhysicsEngine/CollisionProfile.h"
 
 AEMRClinicItemActor::AEMRClinicItemActor()
 {
@@ -17,11 +18,12 @@ AEMRClinicItemActor::AEMRClinicItemActor()
     bReplicates = true;
     SetReplicateMovement(true);
 	
-	StaticMeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StaticMeshComponent"));
-	SetRootComponent(StaticMeshComponent);
-	StaticMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-	StaticMeshComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
-	StaticMeshComponent->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
+        StaticMeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StaticMeshComponent"));
+        SetRootComponent(StaticMeshComponent);
+        StaticMeshComponent->SetCollisionProfileName(UCollisionProfile::PhysicsActor_ProfileName);
+        StaticMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+        StaticMeshComponent->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
+        StaticMeshComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 	
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
     CarryableComponent = CreateDefaultSubobject<UEMRCarryableComponent>(TEXT("CarryableComponent"));

@@ -10,11 +10,14 @@
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
 #include "LOD/EMRCollisionChannels.h"
+#include "GAS/Abilities/EMRGameplayAbility_HandleItemBox.h"
 
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
 {
-	InitializeCameraRig();
+        InitializeCameraRig();
+
+        PassiveAbilities.Add(UEMRGameplayAbility_HandleItemBox::StaticClass());
 }
 
 
