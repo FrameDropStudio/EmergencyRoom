@@ -3,8 +3,8 @@
 
 namespace EMRTags
 {
-	namespace SetByCaller
-	{
+namespace SetByCaller
+{
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(CostMoney, "EMR.SetByCaller.CostMoney", "SetByCallerTag for GE_Cost_Money");
 	}
 	
@@ -74,22 +74,36 @@ namespace EMRTags
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Adrenaline, "EMR.Abilities.Treatment.Intravenous.Adrenaline", "Administer IV adrenaline");
 			}
 
-			namespace Oral
-			{
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Analgesic, "EMR.Abilities.Treatment.Oral.Analgesic", "Administer oral analgesic");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Anticoagulant, "EMR.Abilities.Treatment.Oral.Anticoagulant", "Administer oral anticoagulant");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(AntiInflammatory, "EMR.Abilities.Treatment.Oral.AntiInflammatory", "Administer oral anti-inflammatory");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Antibiotic, "EMR.Abilities.Treatment.Oral.Antibiotic", "Administer oral antibiotic");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Corticosteroid, "EMR.Abilities.Treatment.Oral.Corticosteroid", "Administer oral corticosteroid");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Antimigraine, "EMR.Abilities.Treatment.Oral.Antimigraine", "Administer oral antimigraine medication");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Aspirin, "EMR.Abilities.Treatment.Oral.Aspirin", "Administer oral aspirin");
-			}
-		}
-	}
+                        namespace Oral
+                        {
+                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Analgesic, "EMR.Abilities.Treatment.Oral.Analgesic", "Administer oral analgesic");
+                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Anticoagulant, "EMR.Abilities.Treatment.Oral.Anticoagulant", "Administer oral anticoagulant");
+                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(AntiInflammatory, "EMR.Abilities.Treatment.Oral.AntiInflammatory", "Administer oral anti-inflammatory");
+                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Antibiotic, "EMR.Abilities.Treatment.Oral.Antibiotic", "Administer oral antibiotic");
+                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Corticosteroid, "EMR.Abilities.Treatment.Oral.Corticosteroid", "Administer oral corticosteroid");
+                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Antimigraine, "EMR.Abilities.Treatment.Oral.Antimigraine", "Administer oral antimigraine medication");
+                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Aspirin, "EMR.Abilities.Treatment.Oral.Aspirin", "Administer oral aspirin");
+                        }
 
-	// ------------------------------------------------------------------------
-	// Patient
-	// ------------------------------------------------------------------------
+}
+
+        // ------------------------------------------------------------------------
+        // Items
+        // ------------------------------------------------------------------------
+        namespace Items
+        {
+                namespace Type
+                {
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(PhysicalCare, "EMR.Items.Type.PhysicalCare", "Supplies such as bandages and splints");
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Intravenous, "EMR.Items.Type.Intravenous", "IV medications and fluids");
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oral, "EMR.Items.Type.Oral", "Oral medications");
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(LifeSupport, "EMR.Items.Type.LifeSupport", "Oxygen or monitoring equipment");
+                }
+        }
+
+        // ------------------------------------------------------------------------
+        // Patient
+        // ------------------------------------------------------------------------
 	namespace Patient
 	{
 		namespace Type
