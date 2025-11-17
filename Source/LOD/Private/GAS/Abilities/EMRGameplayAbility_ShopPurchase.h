@@ -86,31 +86,43 @@ private:
     /** Track spawned actors during this activation to relay lifecycle events. */
     UPROPERTY(Transient)
     TArray<TWeakObjectPtr<AActor>> SpawnedItems;
-
-    /** Per-frame activation cap when draining the spawn queue. */
-    UPROPERTY(EditDefaultsOnly, Category="EMR|Shop|Perf", meta = (ClampMin = 1))
-    int32 MaxItemsActivatedPerTick = 5;
-
-    /** Interval between spawn batches; 0 = once per frame. */
-    UPROPERTY(EditDefaultsOnly, Category="EMR|Shop|Perf", meta = (ClampMin = 0.0f))
-    float SpawnBatchInterval = 0.0f;
+	
 
     /** Pending activation queue so we can spread work across frames. */
     UPROPERTY(Transient)
     TArray<FQueuedClinicItemSpawn> SpawnQueue;
 
-    /** Timer driving batched activation. */
-    FTimerHandle SpawnBatchTimerHandle;
+
 
     /** Resolve Team ASC (hosted on GameState implementing IAbilitySystemInterface). */
     UAbilitySystemComponent* GetTeamASC(const FGameplayAbilityActorInfo* ActorInfo) const;
 
     void SpawnPurchasedItems(const FGameplayAbilityActorInfo* ActorInfo);
-    void ProcessSpawnQueue();
-    void CleanupSpawnTimer();
+
     void EnqueueSpawnRequests(const AActor& AvatarActor);
     void ActivateSpawnRequests(const FGameplayAbilityActorInfo* ActorInfo, int32 MaxToActivate);
 
     UFUNCTION()
     void HandleSpawnedItemDestroyed(AActor* DestroyedActor);
+
+
+
+
+
+	/*UFUNCTION()
+	void SpawnTick_Kickoff();
+
+	UFUNCTION()
+	void SpawnTick_OnDelayFinished();
+
+	FTimerHandle SpawnBatchTimerHandle;
+
+	UPROPERTY(EditDefaultsOnly, Category="EMR|Shop|Perf", meta = (ClampMin = 1))
+	int32 MaxItemsActivatedPerTick = 5;
+
+	UPROPERTY(EditDefaultsOnly, Category="EMR|Shop|Perf", meta = (ClampMin = 0.0f))
+	float SpawnBatchInterval = 0.1f;
+	
+	void ProcessSpawnQueue();
+	void CleanupSpawnTimer();	*/
 };

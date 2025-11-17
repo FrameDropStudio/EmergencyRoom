@@ -1,13 +1,16 @@
+
 #include "Interaction/EMRClinicItemPoolSubsystem.h"
 
 #include "Interaction/EMRClinicItemActor.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 
+
 bool UEMRClinicItemPoolSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
     return WorldType == EWorldType::Game || WorldType == EWorldType::PIE || WorldType == EWorldType::GamePreview;
 }
+
 
 AEMRClinicItemActor* UEMRClinicItemPoolSubsystem::Acquire(const TSubclassOf<AEMRClinicItemActor> ActorClass,
                                                          const FTransform& SpawnTransform, AActor* NewOwner)
@@ -21,7 +24,8 @@ AEMRClinicItemActor* UEMRClinicItemPoolSubsystem::Acquire(const TSubclassOf<AEMR
 
     while (Pool.InactiveItems.Num() > 0)
     {
-        if (TWeakObjectPtr<AEMRClinicItemActor> CachedActor = Pool.InactiveItems.Pop())
+    	TWeakObjectPtr<AEMRClinicItemActor> CachedActor = Pool.InactiveItems.Pop();
+        if (CachedActor.IsValid())
         {
             if (CachedActor.IsValid())
             {
@@ -34,6 +38,7 @@ AEMRClinicItemActor* UEMRClinicItemPoolSubsystem::Acquire(const TSubclassOf<AEMR
     return SpawnNew(ActorClass, SpawnTransform, NewOwner);
 }
 
+
 void UEMRClinicItemPoolSubsystem::Release(AEMRClinicItemActor* ItemActor)
 {
     if (!ItemActor)
@@ -42,17 +47,18 @@ void UEMRClinicItemPoolSubsystem::Release(AEMRClinicItemActor* ItemActor)
     }
 
     const TSubclassOf<AEMRClinicItemActor> ActorClass = ItemActor->GetClass();
-    FClinicItemPool& Pool                           = Pools.FindOrAdd(ActorClass);
+    FClinicItemPool& Pool = Pools.FindOrAdd(ActorClass);
 
     DeactivateActor(*ItemActor);
     Pool.InactiveItems.Add(ItemActor);
 }
 
+
 AEMRClinicItemActor* UEMRClinicItemPoolSubsystem::SpawnNew(const TSubclassOf<AEMRClinicItemActor> ActorClass,
                                                           const FTransform& SpawnTransform, AActor* NewOwner) const
 {
     FActorSpawnParameters SpawnParams;
-    SpawnParams.Owner      = NewOwner;
+    SpawnParams.Owner = NewOwner;
     SpawnParams.Instigator = NewOwner ? NewOwner->GetInstigator() : nullptr;
     SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 
@@ -65,6 +71,7 @@ AEMRClinicItemActor* UEMRClinicItemPoolSubsystem::SpawnNew(const TSubclassOf<AEM
     return NewActor;
 }
 
+
 void UEMRClinicItemPoolSubsystem::ReactivatePooledActor(AEMRClinicItemActor& ItemActor, const FTransform& SpawnTransform,
                                                        AActor* NewOwner) const
 {
@@ -74,7 +81,9 @@ void UEMRClinicItemPoolSubsystem::ReactivatePooledActor(AEMRClinicItemActor& Ite
     ItemActor.SetActorEnableCollision(true);
     ItemActor.SetItemOwner(NewOwner);
     ItemActor.ForceNetUpdate();
+	ItemActor.FlushNetDormancy();
 }
+
 
 void UEMRClinicItemPoolSubsystem::DeactivateActor(AEMRClinicItemActor& ItemActor) const
 {

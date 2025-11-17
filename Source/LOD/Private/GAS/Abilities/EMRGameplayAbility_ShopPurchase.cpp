@@ -165,7 +165,6 @@ void UEMRGameplayAbility_ShopPurchase::EndAbility(const FGameplayAbilitySpecHand
     PendingCartEntries.Reset();
     SpawnedItems.Reset();
     SpawnQueue.Reset();
-    CleanupSpawnTimer();
 
     Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
@@ -192,6 +191,7 @@ void UEMRGameplayAbility_ShopPurchase::SpawnPurchasedItems(const FGameplayAbilit
 {
     if (!ActorInfo || !ActorInfo->IsNetAuthority())
     {
+    	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
         return;
     }
 
@@ -199,29 +199,17 @@ void UEMRGameplayAbility_ShopPurchase::SpawnPurchasedItems(const FGameplayAbilit
     if (!AvatarActor)
     {
         UE_LOG(LogTemp, Error, TEXT("[GA_ShopPurchase] Cannot spawn items: missing avatar."));
+    	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
         return;
     }
-
-    UWorld* World = AvatarActor->GetWorld();
-    if (!World)
-    {
-        return;
-    }
+	
 
     SpawnQueue.Reset();
+	
     EnqueueSpawnRequests(*AvatarActor);
-
-    if (SpawnQueue.IsEmpty())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[GA_ShopPurchase] No valid spawn requests; ending ability."));
-        EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
-        return;
-    }
-
-    World->GetTimerManager().SetTimer(SpawnBatchTimerHandle, this, &UEMRGameplayAbility_ShopPurchase::ProcessSpawnQueue,
-                                      SpawnBatchInterval, true);
-
-    ProcessSpawnQueue();
+	ActivateSpawnRequests(ActorInfo, SpawnQueue.Num());
+    
+	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
 }
 
 
@@ -236,41 +224,11 @@ void UEMRGameplayAbility_ShopPurchase::HandleSpawnedItemDestroyed(AActor* Destro
 }
 
 
-void UEMRGameplayAbility_ShopPurchase::ProcessSpawnQueue()
-{
-    const FGameplayAbilityActorInfo* ActorInfo = CurrentActorInfo;
-    if (!ActorInfo || !ActorInfo->IsNetAuthority())
-    {
-        CleanupSpawnTimer();
-        EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
-        return;
-    }
-
-    ActivateSpawnRequests(ActorInfo, MaxItemsActivatedPerTick);
-
-    if (SpawnQueue.IsEmpty())
-    {
-        CleanupSpawnTimer();
-        EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
-        UE_LOG(LogTemp, Log, TEXT("[GA_ShopPurchase] Purchase committed with pooled, batched spawns."));
-    }
-}
-
-
-void UEMRGameplayAbility_ShopPurchase::CleanupSpawnTimer()
-{
-    if (UWorld* World = GetWorld())
-    {
-        World->GetTimerManager().ClearTimer(SpawnBatchTimerHandle);
-    }
-}
-
-
 void UEMRGameplayAbility_ShopPurchase::EnqueueSpawnRequests(const AActor& AvatarActor)
 {
     const FVector BaseLocation  = AvatarActor.GetActorLocation();
     const FVector ForwardVector = AvatarActor.GetActorForwardVector();
-    int32 SpawnIndex            = 0;
+    int32 SpawnIndex = 0;
 
     for (const FShoppingCartEntry& Entry : PendingCartEntries)
     {
@@ -323,10 +281,9 @@ void UEMRGameplayAbility_ShopPurchase::ActivateSpawnRequests(const FGameplayAbil
     {
         return;
     }
+	
 
-    int32 ActivatedThisTick = 0;
-
-    while (!SpawnQueue.IsEmpty() && ActivatedThisTick < MaxToActivate)
+    while (!SpawnQueue.IsEmpty())
     {
         FQueuedClinicItemSpawn Request = SpawnQueue[0];
         SpawnQueue.RemoveAt(0);
@@ -352,8 +309,7 @@ void UEMRGameplayAbility_ShopPurchase::ActivateSpawnRequests(const FGameplayAbil
             FActorSpawnParameters SpawnParams;
             SpawnParams.Owner      = AvatarActor;
             SpawnParams.Instigator = AvatarActor->GetInstigator();
-            SpawnParams.SpawnCollisionHandlingOverride =
-                ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+            SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 
             SpawnedActor = World->SpawnActor<AActor>(Request.SpawnClass, Request.SpawnTransform, SpawnParams);
         }
@@ -382,7 +338,64 @@ void UEMRGameplayAbility_ShopPurchase::ActivateSpawnRequests(const FGameplayAbil
 
             OnItemSpawned.Broadcast(AvatarActor, ClinicItem);
         }
-
-        ++ActivatedThisTick;
     }
 }
+
+
+
+/*
+void UEMRGameplayAbility_ShopPurchase::SpawnTick_Kickoff()
+{
+	ProcessSpawnQueue();
+
+	if (!SpawnQueue.IsEmpty())
+	{
+		if (UAbilityTask_WaitDelay* DelayTask = UAbilityTask_WaitDelay::WaitDelay(this, 1.0f))
+		{
+			DelayTask->OnFinish.AddDynamic(this, &UEMRGameplayAbility_ShopPurchase::SpawnTick_OnDelayFinished);
+			DelayTask->ReadyForActivation();
+		}
+		return;
+	}
+
+	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
+	UE_LOG(LogTemp, Log, TEXT("[GA_ShopPurchase] Purchase committed with pooled, batched spawns."));
+}
+
+
+
+
+void UEMRGameplayAbility_ShopPurchase::SpawnTick_OnDelayFinished()
+{
+	SpawnTick_Kickoff();
+}
+
+
+void UEMRGameplayAbility_ShopPurchase::ProcessSpawnQueue()
+{
+	const FGameplayAbilityActorInfo* ActorInfo = CurrentActorInfo;
+	if (!ActorInfo || !ActorInfo->IsNetAuthority())
+	{
+		CleanupSpawnTimer();
+		EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
+		return;
+	}
+
+	ActivateSpawnRequests(ActorInfo, MaxItemsActivatedPerTick);
+
+	if (SpawnQueue.IsEmpty())
+	{
+		CleanupSpawnTimer();
+		EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
+		UE_LOG(LogTemp, Log, TEXT("[GA_ShopPurchase] Purchase committed with pooled, batched spawns."));
+	}
+}
+
+
+void UEMRGameplayAbility_ShopPurchase::CleanupSpawnTimer()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(SpawnBatchTimerHandle);
+	}
+}*/

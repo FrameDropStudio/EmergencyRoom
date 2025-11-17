@@ -7,6 +7,7 @@
 #include "Interfaces/EMRInteractableInterface.h"
 #include "EMRClinicItemActor.generated.h"
 
+class UCapsuleComponent;
 class UEMRShopItemData;
 class UEMRInteractableComponent;
 class UEMRCarryableComponent;
@@ -15,7 +16,7 @@ class UEMRCarryableComponent;
  * World representation of a clinic item that can be picked up / dropped.
  */
 UCLASS()
-class LOD_API AEMRClinicItemActor : public AStaticMeshActor, public IEMRInteractableInterface
+class LOD_API AEMRClinicItemActor : public AActor, public IEMRInteractableInterface
 {
         GENERATED_BODY()
 
@@ -58,7 +59,7 @@ public:
 protected:
     virtual void BeginPlay() override;
 
-    UPROPERTY(ReplicatedUsing = OnRep_ItemData, BlueprintReadOnly, Category = "EMR|Item")
+    UPROPERTY(VisibleAnywhere, ReplicatedUsing = OnRep_ItemData, BlueprintReadOnly, Category = "EMR|Item")
     TObjectPtr<const UEMRShopItemData> ItemData = nullptr;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
@@ -76,15 +77,16 @@ protected:
     UPROPERTY(Replicated, BlueprintReadOnly, Category = "EMR|Item")
     TObjectPtr<AActor> ItemOwner = nullptr;
 
-    UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category = "EMR|Item", meta = (ClampMin = 1))
+    UPROPERTY(VisibleAnywhere, Replicated, BlueprintReadOnly, Category = "EMR|Item", meta = (ClampMin = 1))
     int32 Quantity = 1;
+	
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Item", meta = (ClampMin = 1))
-    int32 MaxQuantity = 1;
-
-    UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category = "EMR|Item", meta = (ClampMin = 0.0f, ClampMax = 1.0f))
+    UPROPERTY(VisibleAnywhere, Replicated, BlueprintReadOnly, Category = "EMR|Item", meta = (ClampMin = 0.0f, ClampMax = 1.0f))
     float Durability = 1.0f;
 
 private:
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> StaticMeshComponent = nullptr;
+	
     void ApplyItemDataToMesh();
 };

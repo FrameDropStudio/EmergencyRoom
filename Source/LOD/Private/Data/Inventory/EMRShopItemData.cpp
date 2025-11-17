@@ -59,22 +59,22 @@ FPrimaryAssetType UEMRShopItemData::GetShopItemAssetType()
 
 UTexture2D* UEMRShopItemData::GetItemIcon() const
 {
-        return ItemIcon.LoadSynchronous();
+	return ItemIcon.LoadSynchronous();
 }
 
 
 UGameplayAbility* UEMRShopItemData::GetGrantedAbilityCDO() const
 {
-        if (ItemAbilityGranted)
-        {
-                return Cast<UGameplayAbility>(ItemAbilityGranted->GetDefaultObject());
-        }
+    if (ItemAbilityGranted)
+    {
+    	return Cast<UGameplayAbility>(ItemAbilityGranted->GetDefaultObject());
+    }
 
-        return nullptr;
+    return nullptr;
 }
 
 
 UStaticMesh* UEMRShopItemData::GetWorldItemMesh() const
 {
-        return WorldItemMesh.LoadSynchronous();
+	return WorldItemMesh.LoadSynchronous();
 }

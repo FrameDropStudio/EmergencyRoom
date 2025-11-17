@@ -8,6 +8,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "EMRTags.h"
+#include "Components/CapsuleComponent.h"
 #include "LOD/EMRCollisionChannels.h"
 
 AEMRClinicItemActor::AEMRClinicItemActor()
@@ -15,7 +16,13 @@ AEMRClinicItemActor::AEMRClinicItemActor()
     PrimaryActorTick.bCanEverTick = false;
     bReplicates = true;
     SetReplicateMovement(true);
-
+	
+	StaticMeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StaticMeshComponent"));
+	SetRootComponent(StaticMeshComponent);
+	StaticMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	StaticMeshComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
+	StaticMeshComponent->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
+	
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
     CarryableComponent = CreateDefaultSubobject<UEMRCarryableComponent>(TEXT("CarryableComponent"));
 }
@@ -25,14 +32,12 @@ void AEMRClinicItemActor::BeginPlay()
 {
     Super::BeginPlay();
 
-    UStaticMeshComponent* MeshComp = GetStaticMeshComponent();
-    if (MeshComp)
-    {
-        MeshComp->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
-        CarryableComponent->SetSimulatedComponent(MeshComp);
-        InteractableComponent->SetVisualComponent(MeshComp);
-    }
-
+	if (StaticMeshComponent)
+	{
+		CarryableComponent->SetSimulatedComponent(StaticMeshComponent);
+		InteractableComponent->SetVisualComponent(StaticMeshComponent);
+	}
+	
     ApplyItemDataToMesh();
 }
 
@@ -78,7 +83,8 @@ void AEMRClinicItemActor::SetItemData(const UEMRShopItemData* InItemData)
 
 void AEMRClinicItemActor::SetQuantity(const int32 NewQuantity)
 {
-    Quantity = FMath::Clamp(NewQuantity, 1, MaxQuantity);
+	UE_LOG(LogTemp, Warning, TEXT("SetQuantity: %d"), NewQuantity)
+    Quantity = NewQuantity;
 }
 
 
@@ -130,11 +136,11 @@ void AEMRClinicItemActor::ApplyItemDataToMesh()
         return;
     }
 
-    if (UStaticMeshComponent* MeshComp = GetStaticMeshComponent())
+    if (StaticMeshComponent)
     {
         if (UStaticMesh* NewMesh = ItemData->GetWorldItemMesh())
         {
-            MeshComp->SetStaticMesh(NewMesh);
+            StaticMeshComponent->SetStaticMesh(NewMesh);
         }
     }
 }
