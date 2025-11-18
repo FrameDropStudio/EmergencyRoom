@@ -101,7 +101,7 @@ void UEMRGameplayAbility_HandleItemBox::HandleItemBox(AEMRItemBox& ItemBox, ACha
         }
         else if (AEMRClinicItemActor* OtherItem = Cast<AEMRClinicItemActor>(CurrentlyCarried))
         {
-            OtherItem->Drop(ComputeDropLocation(Character));
+            OtherItem->DropAtLocation(ComputeDropLocation(Character));
         }
     }
 
@@ -136,7 +136,7 @@ void UEMRGameplayAbility_HandleItemBox::HandleClinicItem(AEMRClinicItemActor& It
     {
         if (ItemActor.GetAttachParentActor() == &Character)
         {
-            ItemActor.Drop(ComputeDropLocation(Character));
+            ItemActor.DropAtLocation(ComputeDropLocation(Character));
         }
 
         return;
@@ -150,7 +150,7 @@ void UEMRGameplayAbility_HandleItemBox::HandleClinicItem(AEMRClinicItemActor& It
         }
         else if (AEMRClinicItemActor* OtherItem = Cast<AEMRClinicItemActor>(CurrentlyCarried))
         {
-            OtherItem->Drop(ComputeDropLocation(Character));
+            OtherItem->DropAtLocation(ComputeDropLocation(Character));
         }
     }
 

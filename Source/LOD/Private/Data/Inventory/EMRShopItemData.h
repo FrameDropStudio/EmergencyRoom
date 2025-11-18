@@ -69,18 +69,18 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (InlineEditConditionToggle))
 	bool bItemConsumable = false;
 
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
-        int32 ItemPrice = 0.f;
-	
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (EditCondition = "bItemConsumable"))
-        TSubclassOf<UGameplayEffect> ItemConsumedEffect = nullptr;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
+    int32 ItemPrice = 0.f;
 
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
-        FGameplayTag ItemType;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (EditCondition = "bItemConsumable"))
+    TSubclassOf<UGameplayEffect> ItemConsumedEffect = nullptr;
 
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
-        TSubclassOf<AActor> WorldItemClass = nullptr;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
+    FGameplayTag ItemType;
 
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
-        TSoftObjectPtr<UStaticMesh> WorldItemMesh = nullptr;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
+    TSubclassOf<AActor> WorldItemClass = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
+    TSoftObjectPtr<UStaticMesh> WorldItemMesh = nullptr;
 };

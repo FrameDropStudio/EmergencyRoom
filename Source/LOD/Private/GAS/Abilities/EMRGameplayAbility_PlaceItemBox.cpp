@@ -261,7 +261,7 @@ bool UEMRGameplayAbility_PlaceItemBox::HasClearanceForPlacement(const UWorld& Wo
             CollisionShape,
             QueryParams);
 
-    UE_LOG(LogTemp, Warning, TEXT("HasClearanceForPlacement: Location=%s HalfExtent=%s Overlap=%d"),
+    UE_LOG(LogTemp, Warning, TEXT("[ItemBox]HasClearanceForPlacement: Location=%s HalfExtent=%s Overlap=%d"),
         *DesiredTransform.GetLocation().ToCompactString(), *HalfExtent.ToCompactString(), bBlocking);
 
     return !bBlocking;

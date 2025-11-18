@@ -4,6 +4,7 @@
 #include "GAS/Abilities/EMRGameplayAbility.h"
 #include "EMRGameplayAbility_PlaceClinicItem.generated.h"
 
+class AEMRItemBox;
 class AEMRClinicItemActor;
 
 UCLASS()
@@ -21,6 +22,7 @@ protected:
 
 private:
     bool TryGetCarriedClinicItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRClinicItemActor*& OutClinicItem) const;
+	bool TryGetCarriedItemBox(const FGameplayAbilityActorInfo* ActorInfo, AEMRItemBox*& OutItemBox) const;
     bool TryBuildPlacementTransform(ACharacter& Character, const AEMRClinicItemActor& ClinicItem, FTransform& OutTransform) const;
     bool ValidatePlacementHit(const ACharacter& Character, const FHitResult& HitResult, FTransform& OutTransform) const;
     bool HasClearanceForPlacement(const UWorld& World, const FTransform& DesiredTransform, const AEMRClinicItemActor& ClinicItem, const FVector& HalfExtent, const AActor* ActorToIgnore) const;
@@ -41,4 +43,6 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")
     float PlacementClearancePadding = 5.f;
+
+	
 };

@@ -11,17 +11,18 @@
 #include "EMRTags.h"
 #include "LOD/EMRCollisionChannels.h"
 
+
 AEMRClinicItemActor::AEMRClinicItemActor()
 {
     PrimaryActorTick.bCanEverTick = false;
     bReplicates = true;
     SetReplicateMovement(true);
 	
-        StaticMeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StaticMeshComponent"));
-        SetRootComponent(StaticMeshComponent);
-        StaticMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-        StaticMeshComponent->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
-        StaticMeshComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+    StaticMeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StaticMeshComponent"));
+    SetRootComponent(StaticMeshComponent);
+    StaticMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    StaticMeshComponent->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
+    StaticMeshComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 	
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
     CarryableComponent = CreateDefaultSubobject<UEMRCarryableComponent>(TEXT("CarryableComponent"));
@@ -34,8 +35,8 @@ void AEMRClinicItemActor::BeginPlay()
 
     if (StaticMeshComponent)
     {
-            CarryableComponent->SetSimulatedComponent(StaticMeshComponent);
-            InteractableComponent->SetVisualComponent(StaticMeshComponent);
+        CarryableComponent->SetSimulatedComponent(StaticMeshComponent);
+        InteractableComponent->SetVisualComponent(StaticMeshComponent);
     }
 
     if (CarryableComponent)
@@ -61,7 +62,7 @@ void AEMRClinicItemActor::GetLifetimeReplicatedProps(TArray<class FLifetimePrope
 FGameplayEventData AEMRClinicItemActor::GetInteractionEventData_Implementation(AActor* InterActor) const
 {
     FGameplayEventData EventData = InteractableComponent->BuildInteractionEventData(InterActor);
-    EventData.EventTag = EMRTags::Abilities::Player::Interact;
+    EventData.EventTag = EMRTags::Event::Item::Place;
 
     if (ItemData)
     {
@@ -122,7 +123,7 @@ void AEMRClinicItemActor::Pickup(USkeletalMeshComponent* HandMesh)
 }
 
 
-void AEMRClinicItemActor::Drop(const FVector& TargetLocation)
+void AEMRClinicItemActor::DropAtLocation(const FVector& TargetLocation)
 {
     if (!CarryableComponent)
     {

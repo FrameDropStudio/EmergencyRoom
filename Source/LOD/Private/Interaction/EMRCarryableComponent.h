@@ -62,6 +62,8 @@ private:
     UPROPERTY(Replicated)
     TObjectPtr<AActor> CurrentCarrierActor = nullptr;
 
+    FTimerHandle DropLocationTimerHandle;
+
     UPROPERTY(Replicated)
     FName CurrentCarrierSocketName = NAME_None;
 };

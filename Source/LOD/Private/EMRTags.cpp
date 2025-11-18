@@ -105,11 +105,11 @@ namespace EMRTags
     {
         namespace Item
         {
-                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Place, "EMR.Event.Item.Place", "Request to place a carried clinic item");
+        	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Place, "EMR.Event.Item.Place", "Request to place a carried clinic item");
         }
         namespace ItemBox
         {
-                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Pick, "EMR.Event.ItemBox.Pick", "Request to Pick an item box");
+        	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Pick, "EMR.Event.ItemBox.Pick", "Request to Pick an item box");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(Place, "EMR.Event.ItemBox.Place", "Request to place a carried item box");
         }
     }

@@ -68,7 +68,7 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|ItemBox")
     bool Pickup(ACharacter* CarrierCharacter, USkeletalMeshComponent* HandMesh);
 
-    /** Drop the box at a target location, re-enabling collision and physics. */
+    /** DropAtLocation the box at a target location, re-enabling collision and physics. */
     UFUNCTION(BlueprintCallable, Category = "EMR|ItemBox")
     void DropAtLocation(const FVector& TargetLocation);
 

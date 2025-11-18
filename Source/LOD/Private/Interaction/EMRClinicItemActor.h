@@ -45,7 +45,7 @@ public:
     void Pickup(USkeletalMeshComponent* HandMesh);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Item")
-    void Drop(const FVector& TargetLocation);
+    void DropAtLocation(const FVector& TargetLocation);
 
     UFUNCTION(BlueprintPure, Category = "EMR|Item")
     const UEMRShopItemData* GetItemData() const { return ItemData; }
@@ -59,17 +59,14 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Item")
     UEMRCarryableComponent* GetCarryableComponent() const { return CarryableComponent; }
 
+	UFUNCTION(BlueprintPure, Category = "EMR|Item")
+	FName GetHandSocketName() const { return HandSocketName; }
+
 protected:
     virtual void BeginPlay() override;
 
     UPROPERTY(VisibleAnywhere, ReplicatedUsing = OnRep_ItemData, BlueprintReadOnly, Category = "EMR|Item")
     TObjectPtr<const UEMRShopItemData> ItemData = nullptr;
-
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
-    TObjectPtr<UEMRInteractableComponent> InteractableComponent;
-
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Carry")
-    TObjectPtr<UEMRCarryableComponent> CarryableComponent;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Carry")
     FName HandSocketName = TEXT("hand_rSocket");
@@ -83,13 +80,18 @@ protected:
     UPROPERTY(VisibleAnywhere, Replicated, BlueprintReadOnly, Category = "EMR|Item", meta = (ClampMin = 1))
     int32 Quantity = 1;
 	
-
     UPROPERTY(VisibleAnywhere, Replicated, BlueprintReadOnly, Category = "EMR|Item", meta = (ClampMin = 0.0f, ClampMax = 1.0f))
     float Durability = 1.0f;
 
 private:
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> StaticMeshComponent = nullptr;
+
+	UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
+	TObjectPtr<UEMRInteractableComponent> InteractableComponent;
+
+	UPROPERTY(VisibleAnywhere, Category = "EMR|Carry")
+	TObjectPtr<UEMRCarryableComponent> CarryableComponent;
 	
     void ApplyItemDataToMesh();
 };

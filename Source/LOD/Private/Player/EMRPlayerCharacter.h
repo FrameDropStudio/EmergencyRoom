@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -67,6 +66,7 @@ private:
     void HandleMoveInput(const FInputActionValue& InputActionValue);
     void HandlePlaceInput(const FInputActionValue& InputActionValue);
     void HandleAbilityInput(EAbilityInputID AbilityInputID);
+    void LogGrantedAbilities() const;
     void SetInputEnabled(const bool bIsEnabled);
 
     bool bUpgradeAbilityLeaderDown = false;
@@ -111,4 +111,3 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Gameplay Ability System")
 	TArray<TSubclassOf<UGameplayAbility>> PassiveAbilities;
 };
-

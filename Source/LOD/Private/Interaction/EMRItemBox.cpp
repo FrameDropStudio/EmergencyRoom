@@ -116,7 +116,7 @@ bool AEMRItemBox::AddItem(AEMRClinicItemActor* ItemActor)
         return false;
     }
 
-   // ItemActor->Drop();
+   // ItemActor->DropAtLocation();
     ItemActor->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
     ItemActor->SetActorHiddenInGame(true);
     ItemActor->SetActorEnableCollision(false);
@@ -128,6 +128,7 @@ bool AEMRItemBox::AddItem(AEMRClinicItemActor* ItemActor)
     OnRep_ContainedCount();
     return true;
 }
+
 
 AEMRClinicItemActor* AEMRItemBox::ExtractItem(AActor* RequestingActor)
 {

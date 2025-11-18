@@ -1,4 +1,3 @@
-
 #include "EMRPlayerCharacter.h"
 
 #include "AbilitySystemBlueprintLibrary.h"
@@ -7,6 +6,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "AbilitySystemComponent.h"
+#include "EMRTags.h"
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
@@ -14,6 +14,7 @@
 #include "Interaction/EMRItemBox.h"
 #include "LOD/EMRCollisionChannels.h"
 #include "GAS/Abilities/EMRGameplayAbility_HandleItemBox.h"
+#include "Interaction/EMRClinicItemActor.h"
 
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
@@ -28,9 +29,10 @@ void AEMRPlayerCharacter::PawnClientRestart()
 
 	InvalidateAbilitySystemCache();
 
-	if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+	if (UAbilitySystemComponent* PlayerASC = GetAbilitySystemComponent())
 	{
-		UE_LOG(LogTemp, Log, TEXT("[PlayerCharacter] ASC re-cached on client restart"));
+		UE_LOG(LogTemp, Log, TEXT("[PlayerCharacter] ASC re-cached on client restart: %s"), *PlayerASC->GetName());
+		LogGrantedAbilities();
 	}
 	
 	CachedPlayerController = GetController<APlayerController>();
@@ -179,40 +181,76 @@ void AEMRPlayerCharacter::HandleMoveInput(const FInputActionValue& InputActionVa
 
 void AEMRPlayerCharacter::HandlePlaceInput(const FInputActionValue& InputActionValue)
 {
-    (void)InputActionValue;
-
     UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
     if (!ASC)
     {
         UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] HandlePlaceInput - ASC not available"));
         return;
     }
-
+	
     TArray<AActor*> AttachedActors;
     GetAttachedActors(AttachedActors);
 
-    for (AActor* AttachedActor : AttachedActors)
-    {
-        if (!AttachedActor)
-        {
-            continue;
-        }
+	for (AActor* AttachedActor : AttachedActors)
+	{
+		if (!AttachedActor)
+		{
+			continue;
+		}
 
-        UEMRCarryableComponent* Carryable = AttachedActor->FindComponentByClass<UEMRCarryableComponent>();
-        if (!Carryable || !Carryable->IsCarried() || AttachedActor->GetAttachParentActor() != this)
-        {
-            continue;
-        }
+		AEMRClinicItemActor* ClinicItem = Cast<AEMRClinicItemActor>(AttachedActor);
+		if (!ClinicItem) continue;
 
-        FGameplayEventData PlacementEvent;
-        if (Carryable->BuildPlacementEventData(this, PlacementEvent))
-        {
-            ASC->HandleGameplayEvent(PlacementEvent.EventTag, &PlacementEvent);
-        }
+		UEMRCarryableComponent* Carryable = AttachedActor->FindComponentByClass<UEMRCarryableComponent>();
+		if (!Carryable || !Carryable->IsCarried() || AttachedActor->GetAttachParentActor() != this)
+		{
+			continue;
+		}
 
-        return;
-    }
+		FGameplayEventData PlacementEvent;
+		if (Carryable->BuildPlacementEventData(this, PlacementEvent))
+		{
+			ASC->HandleGameplayEvent(PlacementEvent.EventTag, &PlacementEvent);
+			return;
+		}
+	}
 
+	// 2) If carrying an item box, request a clinic item placement event instead of dropping the box.
+	for (AActor* AttachedActor : AttachedActors)
+	{
+		AEMRItemBox* ItemBox = Cast<AEMRItemBox>(AttachedActor);
+		if (!ItemBox)
+		{
+			continue;
+		}
+
+		UEMRCarryableComponent* Carryable = ItemBox->FindComponentByClass<UEMRCarryableComponent>();
+		if (!Carryable || !Carryable->IsCarried() || ItemBox->GetAttachParentActor() != this)
+		{
+			continue;
+		}
+
+		// Prefer extracting a clinic item when the box still contains stock; otherwise fall back to placing the box itself.
+		if (ItemBox->GetContainedCount() > 0)
+		{
+			FGameplayEventData PlacementEvent;
+			PlacementEvent.EventTag       = EMRTags::Event::Item::Place;
+			PlacementEvent.Instigator     = this;
+			PlacementEvent.Target         = ItemBox;
+			PlacementEvent.OptionalObject = ItemBox;
+
+			ASC->HandleGameplayEvent(PlacementEvent.EventTag, &PlacementEvent);
+			return;
+		}
+
+		FGameplayEventData PlacementEvent;
+		if (Carryable->BuildPlacementEventData(this, PlacementEvent))
+		{
+			ASC->HandleGameplayEvent(PlacementEvent.EventTag, &PlacementEvent);
+			return;
+		}
+	}
+	
     UE_LOG(LogTemp, Verbose, TEXT("[PlayerCharacter] HandlePlaceInput - No carried actor to place"));
 }
 
@@ -288,6 +326,20 @@ void AEMRPlayerCharacter::GrantStartupAbilities()
 }
 
 
+void AEMRPlayerCharacter::LogGrantedAbilities() const
+{
+    if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+    {
+        UE_LOG(LogTemp, Log, TEXT("[PlayerCharacter] --- Granted Abilities ---"));
+        for (const FGameplayAbilitySpec& Spec : ASC->GetActivatableAbilities())
+        {
+            const FString AbilityName = Spec.Ability ? Spec.Ability->GetName() : TEXT("None");
+            UE_LOG(LogTemp, Log, TEXT("  - %s | Level %d | InputID %d"), *AbilityName, Spec.Level, Spec.InputID);
+        }
+    }
+}
+
+
 AEMRItemBox* AEMRPlayerCharacter::GetCarriedItemBox() const
 {
     TArray<AActor*> AttachedActors;
@@ -309,5 +361,3 @@ AEMRItemBox* AEMRPlayerCharacter::GetCarriedItemBox() const
 
     return nullptr;
 }
-
-

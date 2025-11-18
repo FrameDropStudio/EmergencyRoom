@@ -1,3 +1,4 @@
+
 #include "GAS/Abilities/EMRGameplayAbility_PlaceClinicItem.h"
 
 #include "AbilitySystemComponent.h"
@@ -7,6 +8,7 @@
 #include "GameFramework/Character.h"
 #include "Interaction/EMRClinicItemActor.h"
 #include "Interaction/EMRCarryableComponent.h"
+#include "Interaction/EMRItemBox.h"
 
 namespace
 {
@@ -17,9 +19,7 @@ UEMRGameplayAbility_PlaceClinicItem::UEMRGameplayAbility_PlaceClinicItem()
 {
     InstancingPolicy   = EGameplayAbilityInstancingPolicy::InstancedPerActor;
     NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
-
-    ActivationOwnedTags.AddTag(EMRTags::Event::Item::Place);
-
+	
     FAbilityTriggerData TriggerData;
     TriggerData.TriggerTag    = EMRTags::Event::Item::Place;
     TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
@@ -33,22 +33,29 @@ bool UEMRGameplayAbility_PlaceClinicItem::CanActivateAbility(const FGameplayAbil
                                                              const FGameplayTagContainer* TargetTags,
                                                              FGameplayTagContainer* OptionalRelevantTags) const
 {
-    if (!Super::CanActivateAbility(Handle, ActorInfo, SourceTags, TargetTags, OptionalRelevantTags))
-    {
-        UE_LOG(LogTemp, Warning, TEXT("CanActivateAbility: Super denied activation."));
-        return false;
-    }
+   
+	Super::CanActivateAbility(Handle, ActorInfo, SourceTags, TargetTags, OptionalRelevantTags);
 
-    AEMRClinicItemActor* CarriedItem = nullptr;
-    const bool bHasItem = TryGetCarriedClinicItem(ActorInfo, CarriedItem);
-    UE_LOG(LogTemp, Warning, TEXT("CanActivateAbility: CarriedClinicItem=%s"), bHasItem ? *GetNameSafe(CarriedItem) : TEXT("None"));
+	AEMRClinicItemActor* CarriedItem = nullptr;
+	const bool bHasItem = TryGetCarriedClinicItem(ActorInfo, CarriedItem);
+	UE_LOG(LogTemp, Warning, TEXT("CanActivateAbility: CarriedClinicItem=%s"), bHasItem ? *GetNameSafe(CarriedItem) : TEXT("None"));
 
-    if (!bHasItem && OptionalRelevantTags)
-    {
-        OptionalRelevantTags->AddTag(EMRTags::Event::Item::Place);
-    }
+	if (bHasItem)
+	{
+		return true;
+	}
 
-    return bHasItem;
+	AEMRItemBox* CarriedItemBox = nullptr;
+	const bool bHasCarriedBox = TryGetCarriedItemBox(ActorInfo, CarriedItemBox);
+	const bool bHasStock       = bHasCarriedBox && CarriedItemBox && CarriedItemBox->GetContainedCount() > 0;
+	UE_LOG(LogTemp, Warning, TEXT("CanActivateAbility: CarriedItemBox=%s, Stock=%d"), bHasCarriedBox ? *GetNameSafe(CarriedItemBox) : TEXT("None"), bHasStock);
+
+	if (!bHasStock && OptionalRelevantTags)
+	{
+		OptionalRelevantTags->AddTag(EMRTags::Event::Item::Place);
+	}
+
+	return bHasStock;
 }
 
 
@@ -57,8 +64,8 @@ void UEMRGameplayAbility_PlaceClinicItem::ActivateAbility(const FGameplayAbility
                                                           const FGameplayAbilityActivationInfo ActivationInfo,
                                                           const FGameplayEventData* TriggerEventData)
 {
-    UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: HandleValid=%d, TriggerEvent=%s"), Handle.IsValid(), TriggerEventData ? *TriggerEventData->EventTag.ToString() : TEXT("None"));
-    Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
+	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
+
 
     ACharacter* Character = GetAvatarCharacter();
     if (!Character)
@@ -82,6 +89,26 @@ void UEMRGameplayAbility_PlaceClinicItem::ActivateAbility(const FGameplayAbility
     if (!CarriedItem)
     {
         TryGetCarriedClinicItem(ActorInfo, CarriedItem);
+    }
+
+    AEMRItemBox* CarriedItemBox = nullptr;
+    if (TriggerEventData && !CarriedItem)
+    {
+        CarriedItemBox = const_cast<AEMRItemBox*>(Cast<AEMRItemBox>(TriggerEventData->Target));
+        if (!CarriedItemBox)
+        {
+            CarriedItemBox = const_cast<AEMRItemBox*>(Cast<AEMRItemBox>(TriggerEventData->OptionalObject));
+        }
+    }
+
+    if (!CarriedItemBox && !CarriedItem)
+    {
+        TryGetCarriedItemBox(ActorInfo, CarriedItemBox);
+    }
+
+    if (!CarriedItem && CarriedItemBox && HasAuthority(&ActivationInfo))
+    {
+        CarriedItem = CarriedItemBox->ExtractItem(Character);
     }
 
     if (!CarriedItem)
@@ -113,9 +140,10 @@ void UEMRGameplayAbility_PlaceClinicItem::ActivateAbility(const FGameplayAbility
     if (HasAuthority(&ActivationInfo))
     {
         UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: Authority dropping %s at %s"), *CarriedItem->GetName(), *PlacementTransform.GetLocation().ToCompactString());
-        CarriedItem->Drop(PlacementTransform.GetLocation());
+        CarriedItem->DropAtLocation(PlacementTransform.GetLocation());
         CarriedItem->SetActorRotation(PlacementTransform.GetRotation());
     }
+	
 
     EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
@@ -124,8 +152,8 @@ void UEMRGameplayAbility_PlaceClinicItem::ActivateAbility(const FGameplayAbility
 bool UEMRGameplayAbility_PlaceClinicItem::TryGetCarriedClinicItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRClinicItemActor*& OutClinicItem) const
 {
     OutClinicItem = nullptr;
-    ACharacter* Character = GetAvatarCharacter();
-    if (!Character)
+	ACharacter* Character = ActorInfo ? Cast<ACharacter>(ActorInfo->AvatarActor.Get()) : nullptr;
+	if (!Character)
     {
         UE_LOG(LogTemp, Warning, TEXT("TryGetCarriedClinicItem: No avatar character."));
         return false;
@@ -211,7 +239,7 @@ bool UEMRGameplayAbility_PlaceClinicItem::TryBuildPlacementTransform(ACharacter&
     }
 
     OutTransform = CandidateTransform;
-    DrawDebugBox(World, OutTransform.GetLocation(), HalfExtent, OutTransform.GetRotation(), FColor::Cyan, false, DebugDrawDuration);
+    DrawDebugBox(World, OutTransform.GetLocation(), HalfExtent, OutTransform.GetRotation(), FColor::Red, false, DebugDrawDuration);
     UE_LOG(LogTemp, Warning, TEXT("TryBuildPlacementTransform: Success, location=%s"), *OutTransform.GetLocation().ToCompactString());
     return true;
 }
@@ -241,7 +269,7 @@ bool UEMRGameplayAbility_PlaceClinicItem::ValidatePlacementHit(const ACharacter&
     const FRotator PlacementRotation = FRotationMatrix::MakeFromXZ(ForwardToUse, HitResult.Normal).Rotator();
     OutTransform                     = FTransform(PlacementRotation, HitResult.Location);
 
-    UE_LOG(LogTemp, Warning, TEXT("ValidatePlacementHit: Accepted hit on %s at distance %.2f angle %.2f."), *GetNameSafe(HitResult.GetActor()), DistanceFromCharacter, SurfaceAngle);
+    UE_LOG(LogTemp, Warning, TEXT("[ClinicItem]ValidatePlacementHit: Accepted hit on %s at distance %.2f angle %.2f."), *GetNameSafe(HitResult.GetActor()), DistanceFromCharacter, SurfaceAngle);
     return true;
 }
 
@@ -259,7 +287,7 @@ bool UEMRGameplayAbility_PlaceClinicItem::HasClearanceForPlacement(const UWorld&
             CollisionShape,
             QueryParams);
 
-    UE_LOG(LogTemp, Warning, TEXT("HasClearanceForPlacement: Location=%s HalfExtent=%s Overlap=%d"),
+    UE_LOG(LogTemp, Warning, TEXT("[CliniItem]HasClearanceForPlacement: Location=%s HalfExtent=%s Overlap=%d"),
         *DesiredTransform.GetLocation().ToCompactString(), *HalfExtent.ToCompactString(), bBlocking);
 
     return !bBlocking;
@@ -295,4 +323,41 @@ void UEMRGameplayAbility_PlaceClinicItem::NotifyPlacementFailure(const FGameplay
         FailureTags.AddTag(EMRTags::Event::Item::Place);
         ASC->NotifyAbilityFailed(Handle, const_cast<UEMRGameplayAbility_PlaceClinicItem*>(this), FailureTags);
     }
+}
+
+bool UEMRGameplayAbility_PlaceClinicItem::TryGetCarriedItemBox(const FGameplayAbilityActorInfo* ActorInfo, AEMRItemBox*& OutItemBox) const
+{
+	OutItemBox = nullptr;
+	ACharacter* Character = ActorInfo ? Cast<ACharacter>(ActorInfo->AvatarActor.Get()) : nullptr;
+	if (!Character)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("TryGetCarriedItemBox: No avatar character."));
+		return false;
+	}
+
+	TArray<AActor*> AttachedActors;
+	Character->GetAttachedActors(AttachedActors);
+	UE_LOG(LogTemp, Warning, TEXT("TryGetCarriedItemBox: %d attached actors."), AttachedActors.Num());
+
+	for (AActor* AttachedActor : AttachedActors)
+	{
+		AEMRItemBox* ItemBox = Cast<AEMRItemBox>(AttachedActor);
+		if (!ItemBox)
+		{
+			continue;
+		}
+
+		if (UEMRCarryableComponent* Carryable = ItemBox->FindComponentByClass<UEMRCarryableComponent>())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("TryGetCarriedItemBox: Found box %s, IsCarried=%d, Parent=%s"), *ItemBox->GetName(), Carryable->IsCarried(), *GetNameSafe(ItemBox->GetAttachParentActor()));
+			if (Carryable->IsCarried() && ItemBox->GetAttachParentActor() == Character)
+			{
+				OutItemBox = ItemBox;
+				return true;
+			}
+		}
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("TryGetCarriedItemBox: No carried item box found."));
+	return false;
 }
