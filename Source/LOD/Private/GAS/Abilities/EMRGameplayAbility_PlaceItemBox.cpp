@@ -1,3 +1,4 @@
+
 #include "GAS/Abilities/EMRGameplayAbility_PlaceItemBox.h"
 
 #include "AbilitySystemComponent.h"
@@ -9,10 +10,6 @@
 #include "DrawDebugHelpers.h"
 
 
-namespace
-{
-    constexpr float DebugDrawDuration = 2.f;
-}
 
 UEMRGameplayAbility_PlaceItemBox::UEMRGameplayAbility_PlaceItemBox()
 {
@@ -181,7 +178,7 @@ bool UEMRGameplayAbility_PlaceItemBox::TryBuildPlacementTransform(ACharacter& Ch
     const FVector TraceStart = ViewLocation;
     const FVector TraceEnd = TraceStart + (ViewRotation.Vector() * PlacementTraceLength);
     UE_LOG(LogTemp, Warning, TEXT("TryBuildPlacementTransform: Trace %s -> %s"), *TraceStart.ToCompactString(), *TraceEnd.ToCompactString());
-    DrawDebugLine(World, TraceStart, TraceEnd, FColor::Green, false, DebugDrawDuration, 0, 2.f);
+    DrawDebugLine(World, TraceStart, TraceEnd, FColor::Green, false, 5.0, 0, 2.f);
 
     FHitResult HitResult;
     FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ItemBoxPlacementTrace), false, &Character);
@@ -213,7 +210,7 @@ bool UEMRGameplayAbility_PlaceItemBox::TryBuildPlacementTransform(ACharacter& Ch
     }
 
     OutTransform = CandidateTransform;
-    DrawDebugBox(World, OutTransform.GetLocation(), HalfExtent, OutTransform.GetRotation(), FColor::Cyan, false, DebugDrawDuration);
+    DrawDebugBox(World, OutTransform.GetLocation(), HalfExtent, OutTransform.GetRotation(), FColor::Cyan, false, 5.0);
     UE_LOG(LogTemp, Warning, TEXT("TryBuildPlacementTransform: Success, location=%s"), *OutTransform.GetLocation().ToCompactString());
     return true;
 }

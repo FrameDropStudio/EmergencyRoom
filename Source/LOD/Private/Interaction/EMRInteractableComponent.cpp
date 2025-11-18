@@ -32,7 +32,7 @@ void UEMRInteractableComponent::SetInteractionEventTag(const FGameplayTag& InTag
 FGameplayEventData UEMRInteractableComponent::BuildInteractionEventData(AActor* InteractingActor, const FGameplayTag& OverrideEventTag) const
 {
     FGameplayEventData Data;
-    Data.EventTag = OverrideEventTag.IsValid() ? OverrideEventTag : InteractionEventTag;
+    Data.EventTag = InteractionEventTag;
     Data.Instigator = InteractingActor;
     Data.Target = GetOwner();
     Data.OptionalObject = GetOwner();

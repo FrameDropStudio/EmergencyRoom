@@ -37,11 +37,6 @@ void AEMRItemBox::BeginPlay()
         CarryableComponent->SetSimulatedComponent(BoxMesh);
     }
 
-    if (CarryableComponent)
-    {
-        CarryableComponent->SetPlacementEventTag(EMRTags::Event::ItemBox::Place);
-    }
-
     ApplyVisualForItemType();
 }
 
@@ -57,9 +52,9 @@ void AEMRItemBox::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& Ou
 FGameplayEventData AEMRItemBox::GetInteractionEventData_Implementation(AActor* InterActor) const
 {
     FGameplayEventData EventData = InteractableComponent->BuildInteractionEventData(InterActor);
+	EventData.EventTag        = EMRTags::Event::ItemBox::Pick;
     EventData.EventMagnitude    = ContainedCount;
     EventData.Target            = const_cast<AEMRItemBox*>(this);
-    EventData.OptionalObject    = const_cast<AEMRItemBox*>(this);
     return EventData;
 }
 
@@ -116,7 +111,7 @@ bool AEMRItemBox::AddItem(AEMRClinicItemActor* ItemActor)
         return false;
     }
 
-   // ItemActor->DropAtLocation();
+
     ItemActor->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
     ItemActor->SetActorHiddenInGame(true);
     ItemActor->SetActorEnableCollision(false);
@@ -130,36 +125,35 @@ bool AEMRItemBox::AddItem(AEMRClinicItemActor* ItemActor)
 }
 
 
-AEMRClinicItemActor* AEMRItemBox::ExtractItem(AActor* RequestingActor)
+void AEMRItemBox::ExtractItem(AActor* RequestingActor, AEMRClinicItemActor* RequestingItem)
 {
     if (!HasAuthority() || ContainedItems.IsEmpty())
     {
-        return nullptr;
+        return;
     }
 
-    AEMRClinicItemActor* RetrievedItem = ContainedItems.Pop();
+	ContainedItems.Remove(RequestingItem);
     ContainedCount                    = ContainedItems.Num();
     OnRep_ContainedCount();
 
-    if (RetrievedItem)
+    if (RequestingItem)
     {
-        RetrievedItem->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-        RetrievedItem->SetActorHiddenInGame(false);
-        RetrievedItem->SetActorEnableCollision(true);
-        RetrievedItem->SetActorTickEnabled(true);
-        RetrievedItem->SetItemOwner(RequestingActor ? RequestingActor : this);
+        RequestingItem->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+        RequestingItem->SetActorHiddenInGame(false);
+        RequestingItem->SetActorEnableCollision(true);
+        RequestingItem->SetActorTickEnabled(true);
+        RequestingItem->SetItemOwner(RequestingActor ? RequestingActor : this);
 
         const FVector DropOffset   = (GetActorForwardVector() + GetActorRightVector() * FMath::RandRange(-0.35f, 0.35f)).GetSafeNormal() * 85.f;
         const FVector TargetOrigin = GetActorLocation() + DropOffset;
-        RetrievedItem->SetActorLocation(TargetOrigin);
+        RequestingItem->SetActorLocation(TargetOrigin);
     }
-
-    return RetrievedItem;
 }
 
-bool AEMRItemBox::Pickup(ACharacter* CarrierCharacter, USkeletalMeshComponent* HandMesh)
+
+bool AEMRItemBox::Pickup(USkeletalMeshComponent* HandMesh)
 {
-    if (!HasAuthority() || !CarrierCharacter || !CarryableComponent || !HandMesh)
+    if (!HasAuthority() || !CarryableComponent || !HandMesh)
     {
         return false;
     }
@@ -194,6 +188,16 @@ void AEMRItemBox::DropAtLocation(const FVector& TargetLocation)
     {
         BoxMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     }
+}
+
+
+AEMRClinicItemActor* AEMRItemBox::GetFirstItemInBox()
+{
+	if (ContainedItems.Num() > 0)
+	{
+		return ContainedItems[0];
+	}
+	return nullptr;
 }
 
 

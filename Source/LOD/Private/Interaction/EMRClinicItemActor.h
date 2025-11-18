@@ -42,7 +42,7 @@ public:
     void OnRep_ItemData();
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Item")
-    void Pickup(USkeletalMeshComponent* HandMesh);
+    bool Pickup(USkeletalMeshComponent* HandMesh);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Item")
     void DropAtLocation(const FVector& TargetLocation);

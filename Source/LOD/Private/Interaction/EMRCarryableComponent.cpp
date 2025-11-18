@@ -29,7 +29,7 @@ void UEMRCarryableComponent::GetLifetimeReplicatedProps(TArray<class FLifetimePr
 
 void UEMRCarryableComponent::SetSimulatedComponent(UPrimitiveComponent* InComponent)
 {
-        SimulatedComponent = InComponent;
+	SimulatedComponent = InComponent;
 
     ApplyCarryState();
 }
@@ -104,20 +104,37 @@ void UEMRCarryableComponent::DropAtLocation(const FVector& TargetLocation)
 }
 
 
-bool UEMRCarryableComponent::BuildPlacementEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData) const
+bool UEMRCarryableComponent::BuildPlaceObjectEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData) const
 {
-    if (!InstigatorActor || PlacementEventTag.IsValid() == false)
+    if (!InstigatorActor || PlaceObjectEventTag.IsValid() == false)
     {
         return false;
     }
 
     OutEventData = FGameplayEventData();
-    OutEventData.EventTag = PlacementEventTag;
+    OutEventData.EventTag = PlaceObjectEventTag;
     OutEventData.Instigator = InstigatorActor;
     OutEventData.Target = GetOwner();
     OutEventData.OptionalObject = GetOwner();
 
     return true;
+}
+
+
+bool UEMRCarryableComponent::BuildUseObjectEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData) const
+{
+	if (!InstigatorActor || UseObjectEventTag.IsValid() == false)
+	{
+		return false;
+	}
+
+	OutEventData = FGameplayEventData();
+	OutEventData.EventTag = UseObjectEventTag;
+	OutEventData.Instigator = InstigatorActor;
+	OutEventData.Target = GetOwner();
+	OutEventData.OptionalObject = GetOwner();
+
+	return true;
 }
 
 

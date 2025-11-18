@@ -33,10 +33,13 @@ public:
     void DropAtLocation(const FVector& TargetLocation);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
-    bool BuildPlacementEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData) const;
+    bool BuildPlaceObjectEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData) const;
 
+	UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
+	bool BuildUseObjectEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData) const;
+	
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
-    void SetPlacementEventTag(const FGameplayTag& InPlacementEventTag) { PlacementEventTag = InPlacementEventTag; }
+    void SetPlaceObjectEventTag(const FGameplayTag& InPlacementEventTag) { PlaceObjectEventTag = InPlacementEventTag; }
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
     bool IsCarried() const { return bIsCarried; }
@@ -47,7 +50,10 @@ protected:
 
     /** Gameplay event tag to broadcast when this carryable is placed. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Carry")
-    FGameplayTag PlacementEventTag;
+    FGameplayTag PlaceObjectEventTag;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Carry")
+	FGameplayTag UseObjectEventTag;
 
     UPROPERTY(ReplicatedUsing = OnRep_Carried, BlueprintReadOnly, Category = "EMR|Carry")
     bool bIsCarried = false;

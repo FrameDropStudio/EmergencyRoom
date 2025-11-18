@@ -10,10 +10,6 @@
 #include "Interaction/EMRCarryableComponent.h"
 #include "Interaction/EMRItemBox.h"
 
-namespace
-{
-    constexpr float DebugDrawDuration = 2.f;
-}
 
 UEMRGameplayAbility_PlaceClinicItem::UEMRGameplayAbility_PlaceClinicItem()
 {
@@ -50,11 +46,6 @@ bool UEMRGameplayAbility_PlaceClinicItem::CanActivateAbility(const FGameplayAbil
 	const bool bHasStock       = bHasCarriedBox && CarriedItemBox && CarriedItemBox->GetContainedCount() > 0;
 	UE_LOG(LogTemp, Warning, TEXT("CanActivateAbility: CarriedItemBox=%s, Stock=%d"), bHasCarriedBox ? *GetNameSafe(CarriedItemBox) : TEXT("None"), bHasStock);
 
-	if (!bHasStock && OptionalRelevantTags)
-	{
-		OptionalRelevantTags->AddTag(EMRTags::Event::Item::Place);
-	}
-
 	return bHasStock;
 }
 
@@ -66,85 +57,59 @@ void UEMRGameplayAbility_PlaceClinicItem::ActivateAbility(const FGameplayAbility
 {
 	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
 
+	if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: CommitAbility failed."));
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+		return;
+	}
 
-    ACharacter* Character = GetAvatarCharacter();
-    if (!Character)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: No avatar character."));
-        EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
-        return;
-    }
+	if (HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
+	{
+		ACharacter* Character = Cast<ACharacter>(GetAvatarActorFromActorInfo());
+		if (!Character)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: No avatar character."));
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+			return;
+		}
 
-    AEMRClinicItemActor* CarriedItem = nullptr;
-    if (TriggerEventData)
-    {
-        CarriedItem = const_cast<AEMRClinicItemActor*>(Cast<AEMRClinicItemActor>(TriggerEventData->Target));
-        if (!CarriedItem)
-        {
-            CarriedItem = const_cast<AEMRClinicItemActor*>(Cast<AEMRClinicItemActor>(TriggerEventData->OptionalObject));
-        }
-        UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: Trigger payload clinic item=%s"), *GetNameSafe(CarriedItem));
-    }
+		AEMRClinicItemActor* CarriedItem = nullptr;
+		if (TriggerEventData)
+		{
+			CarriedItem = const_cast<AEMRClinicItemActor*>(Cast<AEMRClinicItemActor>(TriggerEventData->Target));
+		}
 
-    if (!CarriedItem)
-    {
-        TryGetCarriedClinicItem(ActorInfo, CarriedItem);
-    }
-
-    AEMRItemBox* CarriedItemBox = nullptr;
-    if (TriggerEventData && !CarriedItem)
-    {
-        CarriedItemBox = const_cast<AEMRItemBox*>(Cast<AEMRItemBox>(TriggerEventData->Target));
-        if (!CarriedItemBox)
-        {
-            CarriedItemBox = const_cast<AEMRItemBox*>(Cast<AEMRItemBox>(TriggerEventData->OptionalObject));
-        }
-    }
-
-    if (!CarriedItemBox && !CarriedItem)
-    {
-        TryGetCarriedItemBox(ActorInfo, CarriedItemBox);
-    }
-
-    if (!CarriedItem && CarriedItemBox && HasAuthority(&ActivationInfo))
-    {
-        CarriedItem = CarriedItemBox->ExtractItem(Character);
-    }
-
-    if (!CarriedItem)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: No carried clinic item found, aborting."));
-        NotifyPlacementFailure(Handle, ActorInfo);
-        EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
-        return;
-    }
-
-    FTransform PlacementTransform;
-    if (!TryBuildPlacementTransform(*Character, *CarriedItem, PlacementTransform))
-    {
-        NotifyPlacementFailure(Handle, ActorInfo);
-        EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
-        return;
-    }
-
-    UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: Candidate location=%s"), *PlacementTransform.GetLocation().ToCompactString());
-
-    if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
-    {
-        UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: CommitAbility failed."));
-        NotifyPlacementFailure(Handle, ActorInfo);
-        EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
-        return;
-    }
-
-    if (HasAuthority(&ActivationInfo))
-    {
-        UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: Authority dropping %s at %s"), *CarriedItem->GetName(), *PlacementTransform.GetLocation().ToCompactString());
-        CarriedItem->DropAtLocation(PlacementTransform.GetLocation());
-        CarriedItem->SetActorRotation(PlacementTransform.GetRotation());
-    }
+		if (!CarriedItem)
+		{
+			TryGetCarriedClinicItem(ActorInfo, CarriedItem);
+		}
 	
+	
+		if (!CarriedItem)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: No carried clinic item found, aborting."));
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+			return;
+		}
 
+		FTransform PlacementTransform;
+		if (!TryBuildPlacementTransform(*Character, *CarriedItem, PlacementTransform))
+		{
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+			return;
+		}
+
+		UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: Candidate location=%s"), *PlacementTransform.GetLocation().ToCompactString());
+
+		if (HasAuthority(&ActivationInfo))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: Authority dropping %s at %s"), *CarriedItem->GetName(), *PlacementTransform.GetLocation().ToCompactString());
+			CarriedItem->DropAtLocation(PlacementTransform.GetLocation());
+			CarriedItem->SetActorRotation(PlacementTransform.GetRotation());
+		}
+	}
+	
     EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
 
@@ -308,22 +273,6 @@ FVector UEMRGameplayAbility_PlaceClinicItem::GetClinicItemHalfExtent(const AEMRC
     return MinimumHalfExtent;
 }
 
-
-void UEMRGameplayAbility_PlaceClinicItem::NotifyPlacementFailure(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo) const
-{
-    UE_LOG(LogTemp, Warning, TEXT("NotifyPlacementFailure: Ability=%s HandleValid=%d"), *GetName(), Handle.IsValid());
-    if (!ActorInfo)
-    {
-        return;
-    }
-
-    if (UAbilitySystemComponent* ASC = ActorInfo->AbilitySystemComponent.Get())
-    {
-        FGameplayTagContainer FailureTags;
-        FailureTags.AddTag(EMRTags::Event::Item::Place);
-        ASC->NotifyAbilityFailed(Handle, const_cast<UEMRGameplayAbility_PlaceClinicItem*>(this), FailureTags);
-    }
-}
 
 bool UEMRGameplayAbility_PlaceClinicItem::TryGetCarriedItemBox(const FGameplayAbilityActorInfo* ActorInfo, AEMRItemBox*& OutItemBox) const
 {

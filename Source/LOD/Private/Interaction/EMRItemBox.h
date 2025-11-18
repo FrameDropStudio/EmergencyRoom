@@ -62,11 +62,11 @@ public:
 
     /** Extract the most recently inserted item and drop it near the box. */
     UFUNCTION(BlueprintCallable, Category = "EMR|ItemBox")
-    AEMRClinicItemActor* ExtractItem(AActor* RequestingActor);
+    void ExtractItem(AActor* RequestingActor, AEMRClinicItemActor* RequestingItem);
 
     /** Attach the box to the carrier's hand via the carryable component. */
     UFUNCTION(BlueprintCallable, Category = "EMR|ItemBox")
-    bool Pickup(ACharacter* CarrierCharacter, USkeletalMeshComponent* HandMesh);
+    bool Pickup(USkeletalMeshComponent* HandMesh);
 
     /** DropAtLocation the box at a target location, re-enabling collision and physics. */
     UFUNCTION(BlueprintCallable, Category = "EMR|ItemBox")
@@ -77,6 +77,9 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "EMR|ItemBox")
     int32 GetMaxCapacity() const { return MaxCapacity; }
+
+	UFUNCTION(BlueprintPure, Category = "EMR|ItemBox")
+	AEMRClinicItemActor* GetFirstItemInBox();
 
     UFUNCTION(BlueprintPure, Category = "EMR|ItemBox")
     const FGameplayTag& GetItemType() const { return ItemType; }

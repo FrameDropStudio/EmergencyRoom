@@ -13,7 +13,7 @@
 #include "Interaction/EMRCarryableComponent.h"
 #include "Interaction/EMRItemBox.h"
 #include "LOD/EMRCollisionChannels.h"
-#include "GAS/Abilities/EMRGameplayAbility_HandleItemBox.h"
+#include "GAS/Abilities/EMRGameplayAbility_PickItemBox.h"
 #include "Interaction/EMRClinicItemActor.h"
 
 
@@ -53,8 +53,7 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
         const bool bAllInputActionsValid =
                 ensureMsgf(JumpInputAction, TEXT("JumpInputAction not set on %s"), *GetName()) &
                 ensureMsgf(LookInputAction, TEXT("LookInputAction not set on %s"), *GetName()) &
-                ensureMsgf(MoveInputAction, TEXT("MoveInputAction not set on %s"), *GetName()) &
-                ensureMsgf(PlaceInputAction, TEXT("PlaceInputAction not set on %s"), *GetName());
+                ensureMsgf(MoveInputAction, TEXT("MoveInputAction not set on %s"), *GetName());
 
 	if (!bAllInputActionsValid)
 	{
@@ -65,7 +64,6 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
     EnhancedInputComponent->BindAction(JumpInputAction, ETriggerEvent::Triggered, this, &ACharacter::Jump);
     EnhancedInputComponent->BindAction(LookInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleLookInput);
     EnhancedInputComponent->BindAction(MoveInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleMoveInput);
-    EnhancedInputComponent->BindAction(PlaceInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandlePlaceInput);
 
     for (const TPair<EAbilityInputID, TObjectPtr<const UInputAction>>& InputActionPair : GameplayAbilityInputActions)
     {
@@ -75,7 +73,7 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 			continue;
 		}
 		
-		EnhancedInputComponent->BindAction(InputActionPair.Value, ETriggerEvent::Triggered, this, &ThisClass::HandleAbilityInput, InputActionPair.Key);
+		EnhancedInputComponent->BindAction(InputActionPair.Value, ETriggerEvent::Started, this, &ThisClass::HandleAbilityInput, InputActionPair.Key);
 	}
 }
 
@@ -179,87 +177,11 @@ void AEMRPlayerCharacter::HandleMoveInput(const FInputActionValue& InputActionVa
 }
 
 
-void AEMRPlayerCharacter::HandlePlaceInput(const FInputActionValue& InputActionValue)
-{
-    UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
-    if (!ASC)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] HandlePlaceInput - ASC not available"));
-        return;
-    }
-	
-    TArray<AActor*> AttachedActors;
-    GetAttachedActors(AttachedActors);
-
-	for (AActor* AttachedActor : AttachedActors)
-	{
-		if (!AttachedActor)
-		{
-			continue;
-		}
-
-		AEMRClinicItemActor* ClinicItem = Cast<AEMRClinicItemActor>(AttachedActor);
-		if (!ClinicItem) continue;
-
-		UEMRCarryableComponent* Carryable = AttachedActor->FindComponentByClass<UEMRCarryableComponent>();
-		if (!Carryable || !Carryable->IsCarried() || AttachedActor->GetAttachParentActor() != this)
-		{
-			continue;
-		}
-
-		FGameplayEventData PlacementEvent;
-		if (Carryable->BuildPlacementEventData(this, PlacementEvent))
-		{
-			ASC->HandleGameplayEvent(PlacementEvent.EventTag, &PlacementEvent);
-			return;
-		}
-	}
-
-	// 2) If carrying an item box, request a clinic item placement event instead of dropping the box.
-	for (AActor* AttachedActor : AttachedActors)
-	{
-		AEMRItemBox* ItemBox = Cast<AEMRItemBox>(AttachedActor);
-		if (!ItemBox)
-		{
-			continue;
-		}
-
-		UEMRCarryableComponent* Carryable = ItemBox->FindComponentByClass<UEMRCarryableComponent>();
-		if (!Carryable || !Carryable->IsCarried() || ItemBox->GetAttachParentActor() != this)
-		{
-			continue;
-		}
-
-		// Prefer extracting a clinic item when the box still contains stock; otherwise fall back to placing the box itself.
-		if (ItemBox->GetContainedCount() > 0)
-		{
-			FGameplayEventData PlacementEvent;
-			PlacementEvent.EventTag       = EMRTags::Event::Item::Place;
-			PlacementEvent.Instigator     = this;
-			PlacementEvent.Target         = ItemBox;
-			PlacementEvent.OptionalObject = ItemBox;
-
-			ASC->HandleGameplayEvent(PlacementEvent.EventTag, &PlacementEvent);
-			return;
-		}
-
-		FGameplayEventData PlacementEvent;
-		if (Carryable->BuildPlacementEventData(this, PlacementEvent))
-		{
-			ASC->HandleGameplayEvent(PlacementEvent.EventTag, &PlacementEvent);
-			return;
-		}
-	}
-	
-    UE_LOG(LogTemp, Verbose, TEXT("[PlayerCharacter] HandlePlaceInput - No carried actor to place"));
-}
-
-
 void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
 {
     UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
     if (!ASC)
-        {
+    {
 		UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] HandleAbilityInput - ASC not available"));
 		return;
 	}

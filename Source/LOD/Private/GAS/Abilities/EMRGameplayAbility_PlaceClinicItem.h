@@ -27,7 +27,6 @@ private:
     bool ValidatePlacementHit(const ACharacter& Character, const FHitResult& HitResult, FTransform& OutTransform) const;
     bool HasClearanceForPlacement(const UWorld& World, const FTransform& DesiredTransform, const AEMRClinicItemActor& ClinicItem, const FVector& HalfExtent, const AActor* ActorToIgnore) const;
     FVector GetClinicItemHalfExtent(const AEMRClinicItemActor& ClinicItem) const;
-    void NotifyPlacementFailure(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo) const;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")
     float MaxPlacementDistance = 600.f;
@@ -44,5 +43,6 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")
     float PlacementClearancePadding = 5.f;
 
-	
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")
+	float DebugDrawDuration = 5.f;
 };

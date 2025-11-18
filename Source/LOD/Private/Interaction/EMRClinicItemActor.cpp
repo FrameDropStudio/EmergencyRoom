@@ -8,7 +8,6 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "EMRTags.h"
-#include "EMRTags.h"
 #include "LOD/EMRCollisionChannels.h"
 
 
@@ -39,11 +38,6 @@ void AEMRClinicItemActor::BeginPlay()
         InteractableComponent->SetVisualComponent(StaticMeshComponent);
     }
 
-    if (CarryableComponent)
-    {
-        CarryableComponent->SetPlacementEventTag(EMRTags::Event::Item::Place);
-    }
-
     ApplyItemDataToMesh();
 }
 
@@ -62,7 +56,6 @@ void AEMRClinicItemActor::GetLifetimeReplicatedProps(TArray<class FLifetimePrope
 FGameplayEventData AEMRClinicItemActor::GetInteractionEventData_Implementation(AActor* InterActor) const
 {
     FGameplayEventData EventData = InteractableComponent->BuildInteractionEventData(InterActor);
-    EventData.EventTag = EMRTags::Event::Item::Place;
 
     if (ItemData)
     {
@@ -112,14 +105,26 @@ void AEMRClinicItemActor::OnRep_ItemData()
 }
 
 
-void AEMRClinicItemActor::Pickup(USkeletalMeshComponent* HandMesh)
+bool AEMRClinicItemActor::Pickup(USkeletalMeshComponent* HandMesh)
 {
-    if (!HandMesh || !CarryableComponent)
-    {
-    	return;
-    }
+	if (!HasAuthority() || !CarryableComponent || !HandMesh)
+	{
+		return false;
+	}
 
-    CarryableComponent->AttachToHand(HandMesh, HandSocketName);
+	if (CarryableComponent->IsCarried())
+	{
+		return false;
+	}
+	
+	CarryableComponent->AttachToHand(HandMesh, HandSocketName);
+
+	if (StaticMeshComponent)
+	{
+		StaticMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	}
+
+	return true;
 }
 
 

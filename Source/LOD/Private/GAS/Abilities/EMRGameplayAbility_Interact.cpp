@@ -14,7 +14,8 @@
 
 UEMRGameplayAbility_Interact::UEMRGameplayAbility_Interact()
 {
-	
+	InstancingPolicy   = EGameplayAbilityInstancingPolicy::InstancedPerActor;
+	NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
 }
 
 
@@ -30,25 +31,25 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 	
     if (HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
     {
-		UE_LOG(LogTemp, Warning, TEXT("HasAuthorityOrPredictionKey"))
-        ACharacter* Character = ActorInfo ? Cast<ACharacter>(ActorInfo->AvatarActor.Get()) : nullptr;
-	    if (Character)
+        ACharacter* Character = Cast<ACharacter>(GetAvatarActorFromActorInfo());
+	    if (!Character)
 	    {
-	    	UE_LOG(LogTemp, Warning, TEXT("Character"))
-	        if (UEMRCarryableComponent* Carryable = GetCarriedComponent(*Character))
-	        {
-	        	UE_LOG(LogTemp, Warning, TEXT("Carryable"))
-	            FGameplayEventData PlacementEvent;
-	            if (Carryable->BuildPlacementEventData(Character, PlacementEvent))
-	            {
-	        		UE_LOG(LogTemp, Warning, TEXT("BuildPlacementEventData, EventTag: %s"), *PlacementEvent.EventTag.ToString())
-	                SendGameplayEvent(PlacementEvent.EventTag, PlacementEvent);
-	            }
-
-	            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-	            return;
-	        }
+		    EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+	    	return;
 	    }
+	    
+        if (UEMRCarryableComponent* Carryable = GetCarriedComponent(*Character))
+        {
+            FGameplayEventData PlacementEvent;
+            if (Carryable->BuildPlaceObjectEventData(Character, PlacementEvent))
+            {
+                SendGameplayEvent(PlacementEvent.EventTag, PlacementEvent);
+            }
+
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+        }
+	    
 
 	    AEMRPlayerController* PlayerController = ActorInfo ? Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get()) : nullptr;
 	    if (!PlayerController && ActorInfo && ActorInfo->AvatarActor.IsValid())
@@ -101,8 +102,8 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 
 FHitResult UEMRGameplayAbility_Interact::GetHitResultFromLineTrace(APlayerController* InPlayerController) const
 {
-        AEMRPlayerController* PC = Cast<AEMRPlayerController>(InPlayerController);
-        if (!PC) return FHitResult();
+	AEMRPlayerController* PC = Cast<AEMRPlayerController>(InPlayerController);
+	if (!PC) return FHitResult();
 
 	FVector PlayerViewLocation;
 	FRotator PlayerViewRotation;

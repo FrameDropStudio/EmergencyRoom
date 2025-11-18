@@ -23,6 +23,6 @@ public:
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
 
  private:
-        FHitResult GetHitResultFromLineTrace(APlayerController* InPlayerController) const;
+	FHitResult GetHitResultFromLineTrace(APlayerController* InPlayerController) const;
     UEMRCarryableComponent* GetCarriedComponent(const ACharacter& Character) const;
 };
