@@ -29,19 +29,19 @@ private:
     FVector GetClinicItemHalfExtent(const AEMRClinicItemActor& ClinicItem) const;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")
-    float MaxPlacementDistance = 600.f;
+    float MaxPlacementDistance = 5000.f;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")
-    float MaxSurfaceAngleDegrees = 35.f;
+    float MaxSurfaceAngleDegrees = 60.f;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")
-    float PlacementTraceLength = 1200.f;
+    float PlacementTraceLength = 4000.f;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")
     FVector MinimumHalfExtent = FVector(20.f);
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")
-    float PlacementClearancePadding = 5.f;
+    float PlacementClearancePadding = 10.f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")
 	float DebugDrawDuration = 5.f;

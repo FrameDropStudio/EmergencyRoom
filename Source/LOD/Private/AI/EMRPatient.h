@@ -3,14 +3,16 @@
 
 #include "CoreMinimal.h"
 #include "Character/EMRBaseCharacter.h"
+#include "Interfaces/EMRInteractableInterface.h"
 
 #include "EMRPatient.generated.h"
 
 
+class UEMRInteractableComponent;
 class UEMRPatientData;
 
 UCLASS()
-class AEMRPatient : public AEMRBaseCharacter, public IAbilitySystemInterface
+class AEMRPatient : public AEMRBaseCharacter, public IAbilitySystemInterface, public IEMRInteractableInterface
 {
 	GENERATED_BODY()
 
@@ -21,6 +23,9 @@ public:
 
 	// IAbilitySystemInterface
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
+
+	virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
+
 	
 	void InitializeFromPatientData(const UEMRPatientData* InPatientData);
 
@@ -70,4 +75,7 @@ private:
 	
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Patient")
 	TObjectPtr<const UEMRPatientData> PatientData;
+
+	UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
+	TObjectPtr<UEMRInteractableComponent> InteractableComponent;
 };

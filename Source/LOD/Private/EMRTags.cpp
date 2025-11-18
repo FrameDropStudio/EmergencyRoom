@@ -54,6 +54,7 @@ namespace EMRTags
 
 		namespace Treatment
 		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Abilities.Treatment", "Apply Treatment");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Bandage, "EMR.Abilities.Treatment.Bandage", "Apply bandage");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Suture, "EMR.Abilities.Treatment.Suture", "Perform suture");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Reduction, "EMR.Abilities.Treatment.Reduction", "Perform fracture reduction");
@@ -66,6 +67,7 @@ namespace EMRTags
 
 			namespace Intravenous
 			{
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Abilities.Treatment.Intravenous", "Apply Intravenous Treatment");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Thrombolysis, "EMR.Abilities.Treatment.Intravenous.Thrombolysis", "Administer thrombolysis");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(AntiInflammatory, "EMR.Abilities.Treatment.Intravenous.AntiInflammatory", "Administer IV anti-inflammatory");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Antibiotic, "EMR.Abilities.Treatment.Intravenous.Antibiotic", "Administer IV antibiotic");
@@ -76,6 +78,7 @@ namespace EMRTags
 
 			namespace Oral
 			{
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Abilities.Treatment.Oral", "Apply Oral Treatment");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Analgesic, "EMR.Abilities.Treatment.Oral.Analgesic", "Administer oral analgesic");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Anticoagulant, "EMR.Abilities.Treatment.Oral.Anticoagulant", "Administer oral anticoagulant");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(AntiInflammatory, "EMR.Abilities.Treatment.Oral.AntiInflammatory", "Administer oral anti-inflammatory");

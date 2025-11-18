@@ -81,6 +81,10 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	TSubclassOf<UGameplayEffect> GetQueueEffect(FGameplayTag QueueTag) const;
+
+	// Mapping used by treatment gameplay abilities.
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS")
+	TObjectPtr<UDataTable> TreatmentMappingTable;
 	
 private:
 	// Identity

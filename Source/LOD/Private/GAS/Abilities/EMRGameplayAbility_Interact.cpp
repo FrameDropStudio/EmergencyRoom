@@ -102,12 +102,11 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 
 FHitResult UEMRGameplayAbility_Interact::GetHitResultFromLineTrace(APlayerController* InPlayerController) const
 {
-	AEMRPlayerController* PC = Cast<AEMRPlayerController>(InPlayerController);
-	if (!PC) return FHitResult();
+	if (!InPlayerController) return FHitResult();
 
 	FVector PlayerViewLocation;
 	FRotator PlayerViewRotation;
-	PC->GetPlayerViewPoint(PlayerViewLocation, PlayerViewRotation);
+	InPlayerController->GetPlayerViewPoint(PlayerViewLocation, PlayerViewRotation);
 
 	const float TraceDistance = 10000.f;
 	const FVector TraceStart = PlayerViewLocation;
@@ -125,8 +124,9 @@ FHitResult UEMRGameplayAbility_Interact::GetHitResultFromLineTrace(APlayerContro
 		DrawDebugLine(GetWorld(), TraceStart, TraceEnd, FColor::Red, false, 2.f, 0, 2.f);
 	}
 
-        return HitResult;
+	return HitResult;
 }
+
 
 UEMRCarryableComponent* UEMRGameplayAbility_Interact::GetCarriedComponent(const ACharacter& Character) const
 {

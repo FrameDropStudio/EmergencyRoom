@@ -93,6 +93,7 @@ namespace EMRTags
 
 		namespace Treatment
 		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Bandage);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Suture);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Reduction);
@@ -106,6 +107,7 @@ namespace EMRTags
 			
 			namespace Intravenous
 			{
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Thrombolysis);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(AntiInflammatory);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Antibiotic);
@@ -116,6 +118,7 @@ namespace EMRTags
 
 			namespace Oral
 			{
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Analgesic);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Anticoagulant);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(AntiInflammatory);

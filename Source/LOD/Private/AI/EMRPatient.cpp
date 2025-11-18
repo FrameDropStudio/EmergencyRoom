@@ -8,6 +8,7 @@
 #include "Data/Patient/EMRPatientData.h"
 #include "Engine/StreamableManager.h"
 #include "Framework/EMRAssetManager.h"
+#include "Interaction/EMRInteractableComponent.h"
 #include "Net/UnrealNetwork.h"
 
 
@@ -30,6 +31,20 @@ void AEMRPatient::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& Ou
 UAbilitySystemComponent* AEMRPatient::GetAbilitySystemComponent() const
 {
 	return AbilitySystemComponent;
+}
+
+
+FGameplayEventData AEMRPatient::GetInteractionEventData_Implementation(AActor* InterActor) const
+{
+	FGameplayEventData EventData = InteractableComponent->BuildInteractionEventData(InterActor);
+
+	if (PatientData)
+	{
+		EventData.OptionalObject = const_cast<UEMRPatientData*>(PatientData.Get());
+	}
+	EventData.Instigator = InterActor;
+	EventData.Target = this;
+	return EventData;
 }
 
 
