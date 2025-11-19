@@ -200,7 +200,8 @@ void UEMRTreatmentSubsystem::AssignPatientToBed(AEMRPatient* Patient, AEMRTreatm
         	BB->SetValueAsObject("CurrentMachine", nullptr);
             BB->SetValueAsObject("CurrentTreatmentBed", Bed);
             BB->SetValueAsVector("TreatmentBedLocation", Bed->GetPatientWaitPointLocation());
-			BB->SetValueAsRotator("TreatmentBedRotation", Bed->GetPatientWaitPointRotation());        }
+			BB->SetValueAsRotator("TreatmentBedRotation", Bed->GetPatientWaitPointRotation());
+        }
     }
 
     UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Patient %s assigned to bed %s"),

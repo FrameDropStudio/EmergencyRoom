@@ -62,7 +62,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
 );
 
 /**
- * Queue manager for patients
+ * ExamQueue manager for patients
  * Server-only : handle add/remove of patient in Machine queues
  */
 
@@ -76,24 +76,24 @@ public:
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Deinitialize() override;
 
-        UPROPERTY(BlueprintAssignable, Category = "EMR|Queue")
+        UPROPERTY(BlueprintAssignable, Category = "EMR|ExamQueue")
         FOnPatientAddedToExamQueue OnPatientAddedToExamQueue;
 
-        UPROPERTY(BlueprintAssignable, Category = "EMR|Queue")
+        UPROPERTY(BlueprintAssignable, Category = "EMR|ExamQueue")
         FOnPatientSentBackToReception OnPatientSentBackToReception;
 	
-    UFUNCTION(BlueprintCallable, Category = "EMR|Queue")
+    UFUNCTION(BlueprintCallable, Category = "EMR|ExamQueue")
     void AddPatientToExamQueue(AEMRPatient* Patient, const TArray<FGameplayTag>& ExamTags);
     void ChangePatientPhaseTag(AEMRPatient* Patient, FGameplayTag NewPhaseTag);
 
-    UFUNCTION(BlueprintCallable, Category = "EMR|Queue")
+    UFUNCTION(BlueprintCallable, Category = "EMR|ExamQueue")
     AEMRPatient* GetNextPatientFromExamQueue(FGameplayTag ExamTag);
 
 
-    UFUNCTION(BlueprintPure, Category = "EMR|Queue")
+    UFUNCTION(BlueprintPure, Category = "EMR|ExamQueue")
     bool IsQueueEmpty(FGameplayTag ExamTag) const;
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Queue")
+        UFUNCTION(BlueprintPure, Category = "EMR|ExamQueue")
         int32 GetQueueSize(FGameplayTag ExamTag) const;
 
         UFUNCTION(BlueprintCallable, Category = "EMR|Exam")
@@ -102,10 +102,10 @@ public:
         UFUNCTION(BlueprintPure, Category = "EMR|Exam")
         FGameplayTagContainer GetMissingRequiredExamsForPatient(AEMRPatient* Patient) const;
 
-    UFUNCTION(BlueprintCallable, Category = "EMR|Queue")
+    UFUNCTION(BlueprintCallable, Category = "EMR|ExamQueue")
     void RemovePatientFromAllQueues(AEMRPatient* Patient);
 	
-    UFUNCTION(BlueprintPure, Category = "EMR|Queue")
+    UFUNCTION(BlueprintPure, Category = "EMR|ExamQueue")
     TArray<AEMRPatient*> GetAllPatientsInExamQueue(FGameplayTag ExamTag) const;
 
 private:

@@ -148,7 +148,6 @@ void UEMRReceptionMachineTaskWidget::InitializeMachineWidget(AEMRPatient* Patien
     Super::InitializeMachineWidget(Patient);
 
     SelectedExams.Empty();
-        PreselectMissingRequiredExams();
 }
 
 
@@ -197,52 +196,6 @@ void UEMRReceptionMachineTaskWidget::UpdateButtonVisuals(UButton* Button, FGamep
 
 	// Apply modified style
         Button->SetStyle(ButtonStyle);
-}
-
-
-void UEMRReceptionMachineTaskWidget::PreselectMissingRequiredExams()
-{
-        if (!CurrentPatient)
-        {
-                return;
-        }
-
-        UWorld* World = GetWorld();
-        if (!World)
-        {
-                return;
-        }
-
-        UGameInstance* GameInstance = World->GetGameInstance();
-        if (!GameInstance)
-        {
-                return;
-        }
-
-        UEMRExamQueueSubsystem* ExamSubsystem = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>();
-        if (!ExamSubsystem)
-        {
-                return;
-        }
-
-        const FGameplayTagContainer MissingExams = ExamSubsystem->GetMissingRequiredExamsForPatient(CurrentPatient);
-        TArray<FGameplayTag> MissingExamTags;
-        MissingExams.GetGameplayTagArray(MissingExamTags);
-
-        for (const FGameplayTag& ExamTag : MissingExamTags)
-        {
-                if (!ExamTag.IsValid() || SelectedExams.Contains(ExamTag))
-                {
-                        continue;
-                }
-
-                SelectedExams.Add(ExamTag);
-
-                if (UButton** ButtonPtr = ExamButtonMap.Find(ExamTag))
-                {
-                        UpdateButtonVisuals(*ButtonPtr, ExamTag);
-                }
-        }
 }
 
 

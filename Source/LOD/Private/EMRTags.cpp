@@ -184,8 +184,8 @@ namespace EMRTags
 		}
 
 		
-                namespace Symptom
-                {
+        namespace Symptom
+        {
 		    // Ischemic stroke
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(FaceDroop, "EMR.Patient.Symptom.FaceDroop", "Face droop");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LimbWeakness, "EMR.Patient.Symptom.LimbWeakness", "Limb weakness");
@@ -288,26 +288,26 @@ namespace EMRTags
 
 		    // Anaphylaxis
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LipTongueThroatSwelling, "EMR.Patient.Symptom.LipTongueThroatSwelling", "Swelling of lips/tongue/throat");
-                    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Hives, "EMR.Patient.Symptom.Hives", "Hives");
-                        // ++ ShortnessOfBreath
-                }
+            UE_DEFINE_GAMEPLAY_TAG_COMMENT(Hives, "EMR.Patient.Symptom.Hives", "Hives");
+            // ++ ShortnessOfBreath
+        }
 
-                namespace Exam
-                {
-                        namespace Completed
-                        {
-                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Patient.Exam.Completed", "Root tag for patient exam completion state");
-                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(CTScan, "EMR.Patient.Exam.Completed.CTScan", "Patient has completed a CT scan");
-                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(XRay, "EMR.Patient.Exam.Completed.XRay", "Patient has completed an X-ray");
-                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ultrasound, "EMR.Patient.Exam.Completed.Ultrasound", "Patient has completed an ultrasound");
-                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrocardiogram, "EMR.Patient.Exam.Completed.Electrocardiogram", "Patient has completed an ECG");
-                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oximeter, "EMR.Patient.Exam.Completed.Oximeter", "Patient has completed an oximeter measurement");
-                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(LabAnalyzer, "EMR.Patient.Exam.Completed.LabAnalyzer", "Patient has completed a laboratory analysis");
-                        }
-                }
+        namespace Exam
+        {
+            namespace Completed
+            {
+                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Patient.Exam.Completed", "Root tag for patient exam completion state");
+                UE_DEFINE_GAMEPLAY_TAG_COMMENT(CTScan, "EMR.Patient.Exam.Completed.CTScan", "Patient has completed a CT scan");
+                UE_DEFINE_GAMEPLAY_TAG_COMMENT(XRay, "EMR.Patient.Exam.Completed.XRay", "Patient has completed an X-ray");
+                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ultrasound, "EMR.Patient.Exam.Completed.Ultrasound", "Patient has completed an ultrasound");
+                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrocardiogram, "EMR.Patient.Exam.Completed.Electrocardiogram", "Patient has completed an ECG");
+                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oximeter, "EMR.Patient.Exam.Completed.Oximeter", "Patient has completed an oximeter measurement");
+                UE_DEFINE_GAMEPLAY_TAG_COMMENT(LabAnalyzer, "EMR.Patient.Exam.Completed.LabAnalyzer", "Patient has completed a laboratory analysis");
+            }
+        }
 
-                namespace BloodType
-                {
+        namespace BloodType
+        {
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(APositive, "EMR.Patient.BloodType.APositive", "APositive");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(ANegative, "EMR.Patient.BloodType.ANegative", "ANegative");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(BPositive, "EMR.Patient.BloodType.BPositive", "BPositive");
@@ -326,15 +326,15 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Level4, "EMR.Patient.Severity.Level4", "Red - Critical severity");
 		}
 
-		namespace Queue
+		namespace ExamQueue
 		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root , "EMR.Patient.Queue", "Wait in queue root");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForCTScan , "EMR.Patient.Queue.WaitingForCTScan", "Wait in queue for CTScan");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForXRay , "EMR.Patient.Queue.WaitingForXRay", "Wait in queue for XRay");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForUltrasound , "EMR.Patient.Queue.WaitingForUltrasound", "Wait in queue for Ultrasound");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForElectrocardiogram , "EMR.Patient.Queue.WaitingForElectrocardiogram", "Wait in queue for Electrocardiogram");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForOximeter , "EMR.Patient.Queue.WaitingForOximeter", "Wait in queue for Oximeter");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForLabAnalyzer , "EMR.Patient.Queue.WaitingForLabAnalyzer", "Wait in queue for LabAnalyzer");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root , "EMR.Patient.ExamQueue", "Wait in queue root");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForCTScan , "EMR.Patient.ExamQueue.WaitingForCTScan", "Wait in queue for CTScan");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForXRay , "EMR.Patient.ExamQueue.WaitingForXRay", "Wait in queue for XRay");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForUltrasound , "EMR.Patient.ExamQueue.WaitingForUltrasound", "Wait in queue for Ultrasound");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForElectrocardiogram , "EMR.Patient.ExamQueue.WaitingForElectrocardiogram", "Wait in queue for Electrocardiogram");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForOximeter , "EMR.Patient.ExamQueue.WaitingForOximeter", "Wait in queue for Oximeter");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForLabAnalyzer , "EMR.Patient.ExamQueue.WaitingForLabAnalyzer", "Wait in queue for LabAnalyzer");
 		}
 
 			namespace TreatmentQueue
@@ -449,71 +449,7 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Machine.LabAnalyzer.Failed", "Blood test failed");
 		}
 	}
-
-	// ------------------------------------------------------------------------
-	// Exam Results
-	// ------------------------------------------------------------------------
-	namespace Exam
-	{
-		namespace CTScan
-		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Exam.CTScan.Start", "CT scan started");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Exam.CTScan.InProgress", "CT scan in progress");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Exam.CTScan.Done", "CT scan completed");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Exam.CTScan.Failed", "CT scan failed");
-		}
-
-		namespace XRay
-		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Exam.XRay.Start", "X-ray started");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Exam.XRay.InProgress", "X-ray in progress");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Exam.XRay.Done", "X-ray completed");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Exam.XRay.Failed", "X-ray failed");
-		}
-
-		namespace Ultrasound
-		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Exam.Ultrasound.Start", "Ultrasound started");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Exam.Ultrasound.InProgress", "Ultrasound in progress");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Exam.Ultrasound.Done", "Ultrasound completed");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Exam.Ultrasound.Failed", "Ultrasound failed");
-		}
-
-		namespace Electrocardiogram
-		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Exam.Electrocardiogram.Start", "Electrocardiogram started");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Exam.Electrocardiogram.InProgress", "Electrocardiogram in progress");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Exam.Electrocardiogram.Done", "Electrocardiogram completed");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Exam.Electrocardiogram.Failed", "Electrocardiogram failed");
-		}
-
-		namespace Oximeter
-		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Exam.Oximeter.Start", "Oximeter started");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Exam.Oximeter.InProgress", "Oximeter in progress");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Exam.Oximeter.Done", "Oximeter completed");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Exam.Oximeter.Failed", "Oximeter failed");
-		}
-
-		namespace BloodTest
-		{
-			namespace Troponin
-			{
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Exam.BloodTest.Troponin.Start", "Blood test started");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Exam.BloodTest.Troponin.InProgress", "Blood test in progress");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Exam.BloodTest.Troponin.Done", "Blood test completed");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Exam.BloodTest.Troponin.Failed", "Blood test failed");
-			}
-
-			namespace Glucose
-			{
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Start, "EMR.Exam.BloodTest.Glucose.Start", "Blood test started");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(InProgress, "EMR.Exam.BloodTest.Glucose.InProgress", "Blood test in progress");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Done, "EMR.Exam.BloodTest.Glucose.Done", "Blood test completed");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failed, "EMR.Exam.BloodTest.Glucose.Failed", "Blood test failed");
-			}
-		}
-	}
+	
 
 	// ------------------------------------------------------------------------
 	// Treatment Results

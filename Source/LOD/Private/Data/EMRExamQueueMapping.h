@@ -15,8 +15,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exam", meta = (Categories = "EMR.Machine"))
 	FGameplayTag ExamTag;
 
-	/** Queue tag to apply when patient waits for this exam (e.g. EMR.Patient.Queue.WaitingForXRay). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exam", meta = (Categories = "EMR.Patient.Queue"))
+	/** ExamQueue tag to apply when patient waits for this exam (e.g. EMR.Patient.ExamQueue.WaitingForXRay). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exam", meta = (Categories = "EMR.Patient.ExamQueue"))
 	FGameplayTag QueueTag;
 
 	/** If true, matching uses hierarchical MatchesTag; otherwise tag must match exactly. */

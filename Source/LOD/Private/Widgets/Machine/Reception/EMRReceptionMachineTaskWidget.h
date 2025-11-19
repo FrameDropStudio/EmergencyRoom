@@ -49,17 +49,15 @@ protected:
 	FGameplayTagContainer GetPatientPathologies() const;
 	
 	/** Update button visual state based on selection */
-        UFUNCTION(BlueprintCallable, Category = "EMR|Reception")
-        void UpdateButtonVisuals(UButton* Button, FGameplayTag ExamTag);
+    UFUNCTION(BlueprintCallable, Category = "EMR|Reception")
+    void UpdateButtonVisuals(UButton* Button, FGameplayTag ExamTag);
 
 
 private:
-        void PreselectMissingRequiredExams();
+    /** Map exam tags to buttons for visual updates */
+    UPROPERTY()
+    TMap<FGameplayTag, UButton*> ExamButtonMap;
 
-        /** Map exam tags to buttons for visual updates */
-        UPROPERTY()
-        TMap<FGameplayTag, UButton*> ExamButtonMap;
-	
     /** Currently selected exams */
     UPROPERTY()
     TSet<FGameplayTag> SelectedExams;

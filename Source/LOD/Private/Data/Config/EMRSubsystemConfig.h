@@ -34,14 +34,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
 	UDataTable* GetOralTreatmentMappingTable() const { return OralTreatmentMappingTable; }
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
-        UDataTable* GetTreatmentsFromPathologyMappingTable() const { return TreatmentForPathologyTable; }
+    UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
+    UDataTable* GetTreatmentsFromPathologyMappingTable() const { return TreatmentForPathologyTable; }
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
-        UDataTable* GetExamRequirementsFromPathologyTable() const { return ExamRequirementsFromPathologyTable; }
+    UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
+    UDataTable* GetExamRequirementsFromPathologyTable() const { return ExamRequirementsFromPathologyTable; }
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
-        UDataTable* GetExamCompletionMappingTable() const { return ExamCompletionMappingTable; }
+    UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
+    UDataTable* GetExamCompletionMappingTable() const { return ExamCompletionMappingTable; }
 
 private:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRExamQueueMapping"))
@@ -53,13 +53,13 @@ private:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMROralTreatmentMapping"))
 	TObjectPtr<UDataTable> OralTreatmentMappingTable = nullptr;
 
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRTreatmentForPathology"))
-        TObjectPtr<UDataTable> TreatmentForPathologyTable = nullptr;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRTreatmentForPathology"))
+    TObjectPtr<UDataTable> TreatmentForPathologyTable = nullptr;
 
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRExamRequirementsForPathologyMapping"))
-        TObjectPtr<UDataTable> ExamRequirementsFromPathologyTable = nullptr;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRExamRequirementsForPathologyMapping"))
+    TObjectPtr<UDataTable> ExamRequirementsFromPathologyTable = nullptr;
 
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRExamMachineCompletionMapping"))
-        TObjectPtr<UDataTable> ExamCompletionMappingTable = nullptr;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRExamMachineCompletionMapping"))
+    TObjectPtr<UDataTable> ExamCompletionMappingTable = nullptr;
 };
 

@@ -15,7 +15,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Treatment", meta = (Categories = "EMR.Abilities.Treatment"))
 	FGameplayTag TreatmentTag;
 
-	/** Queue tag to apply when patient waits for this Treatment **/
+	/** ExamQueue tag to apply when patient waits for this Treatment **/
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Treatment", meta = (Categories = "EMR.Patient.TreatmentQueue"))
 	FGameplayTag QueueTag;
 
