@@ -146,8 +146,9 @@ void UEMRReceptionMachineTaskWidget::NativeDestruct()
 void UEMRReceptionMachineTaskWidget::InitializeMachineWidget(AEMRPatient* Patient)
 {
     Super::InitializeMachineWidget(Patient);
-	
+
     SelectedExams.Empty();
+        PreselectMissingRequiredExams();
 }
 
 
@@ -178,9 +179,9 @@ void UEMRReceptionMachineTaskWidget::ToggleExamSelection(FGameplayTag ExamTag)
 
 void UEMRReceptionMachineTaskWidget::UpdateButtonVisuals(UButton* Button, FGameplayTag ExamTag)
 {
-	if (!Button)
-	{
-		return;
+        if (!Button)
+        {
+                return;
 	}
 
 	const bool bIsSelected = SelectedExams.Contains(ExamTag);
@@ -195,7 +196,53 @@ void UEMRReceptionMachineTaskWidget::UpdateButtonVisuals(UButton* Button, FGamep
 	ButtonStyle.Pressed.TintColor = FSlateColor(TintColor);
 
 	// Apply modified style
-	Button->SetStyle(ButtonStyle);
+        Button->SetStyle(ButtonStyle);
+}
+
+
+void UEMRReceptionMachineTaskWidget::PreselectMissingRequiredExams()
+{
+        if (!CurrentPatient)
+        {
+                return;
+        }
+
+        UWorld* World = GetWorld();
+        if (!World)
+        {
+                return;
+        }
+
+        UGameInstance* GameInstance = World->GetGameInstance();
+        if (!GameInstance)
+        {
+                return;
+        }
+
+        UEMRExamQueueSubsystem* ExamSubsystem = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>();
+        if (!ExamSubsystem)
+        {
+                return;
+        }
+
+        const FGameplayTagContainer MissingExams = ExamSubsystem->GetMissingRequiredExamsForPatient(CurrentPatient);
+        TArray<FGameplayTag> MissingExamTags;
+        MissingExams.GetGameplayTagArray(MissingExamTags);
+
+        for (const FGameplayTag& ExamTag : MissingExamTags)
+        {
+                if (!ExamTag.IsValid() || SelectedExams.Contains(ExamTag))
+                {
+                        continue;
+                }
+
+                SelectedExams.Add(ExamTag);
+
+                if (UButton** ButtonPtr = ExamButtonMap.Find(ExamTag))
+                {
+                        UpdateButtonVisuals(*ButtonPtr, ExamTag);
+                }
+        }
 }
 
 

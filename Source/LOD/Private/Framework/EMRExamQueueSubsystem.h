@@ -7,6 +7,7 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "GameplayTagContainer.h"
 #include "Data/Config/EMRSubsystemConfig.h"
+#include "Data/EMRExamMachineCompletionMapping.h"
 #include "EMRExamQueueSubsystem.generated.h"
 
 class UGameplayEffect;
@@ -16,16 +17,48 @@ class AEMRPatient;
 USTRUCT()
 struct FEMRExamQueueEffectHandles
 {
-	GENERATED_BODY()
+        GENERATED_BODY()
 
-	UPROPERTY()
-	TMap<FGameplayTag, FActiveGameplayEffectHandle> EffectHandles;
+        UPROPERTY()
+        TMap<FGameplayTag, FActiveGameplayEffectHandle> EffectHandles;
+};
+
+USTRUCT()
+struct FEMRExamCompletionEffectHandles
+{
+        GENERATED_BODY()
+
+        UPROPERTY()
+        TMap<FGameplayTag, FActiveGameplayEffectHandle> EffectHandles;
+};
+
+USTRUCT()
+struct FEMRExamRequirementCacheEntry
+{
+        GENERATED_BODY()
+
+        UPROPERTY()
+        FGameplayTag Pathology;
+
+        UPROPERTY()
+        FGameplayTagContainer RequiredMachineTags;
+
+        UPROPERTY()
+        FGameplayTagContainer RequiredCompletionTags;
+
+        UPROPERTY()
+        bool bMatchByHierarchy = false;
 };
 
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
-	FOnPatientAddedToExamQueue,
-	FGameplayTag, ExamTag
+        FOnPatientAddedToExamQueue,
+        FGameplayTag, ExamTag
+);
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
+        FOnPatientSentBackToReception,
+        AEMRPatient*, Patient
 );
 
 /**
@@ -43,8 +76,11 @@ public:
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Deinitialize() override;
 
-	UPROPERTY(BlueprintAssignable, Category = "EMR|Queue")
-	FOnPatientAddedToExamQueue OnPatientAddedToExamQueue;
+        UPROPERTY(BlueprintAssignable, Category = "EMR|Queue")
+        FOnPatientAddedToExamQueue OnPatientAddedToExamQueue;
+
+        UPROPERTY(BlueprintAssignable, Category = "EMR|Queue")
+        FOnPatientSentBackToReception OnPatientSentBackToReception;
 	
     UFUNCTION(BlueprintCallable, Category = "EMR|Queue")
     void AddPatientToExamQueue(AEMRPatient* Patient, const TArray<FGameplayTag>& ExamTags);
@@ -57,11 +93,14 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Queue")
     bool IsQueueEmpty(FGameplayTag ExamTag) const;
 
-    UFUNCTION(BlueprintPure, Category = "EMR|Queue")
-    int32 GetQueueSize(FGameplayTag ExamTag) const;
+        UFUNCTION(BlueprintPure, Category = "EMR|Queue")
+        int32 GetQueueSize(FGameplayTag ExamTag) const;
 
-	UFUNCTION(BlueprintCallable, Category = "EMR|Exam")
-	void CompleteExamForPatient(AEMRPatient* Patient, FGameplayTag ExamType, bool bSuccess);
+        UFUNCTION(BlueprintCallable, Category = "EMR|Exam")
+        void CompleteExamForPatient(AEMRPatient* Patient, FGameplayTag ExamType, bool bSuccess);
+
+        UFUNCTION(BlueprintPure, Category = "EMR|Exam")
+        FGameplayTagContainer GetMissingRequiredExamsForPatient(AEMRPatient* Patient) const;
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Queue")
     void RemovePatientFromAllQueues(AEMRPatient* Patient);
@@ -82,10 +121,17 @@ private:
 
     bool HasAnyQueueTags(AEMRPatient* Patient) const;
 
+        bool DoesPatientSatisfyRequiredExams(AEMRPatient* Patient) const;
+
+        void SendPatientBackToReception(AEMRPatient* Patient);
+
     void TransitionPatientToTreatment(AEMRPatient* Patient);
 
     UPROPERTY()
     TMap<AEMRPatient*, FEMRExamQueueEffectHandles> PatientQueueEffects;
+
+        UPROPERTY()
+        TMap<AEMRPatient*, FEMRExamCompletionEffectHandles> PatientCompletedExamEffects;
 
     UPROPERTY()
     TMap<AEMRPatient*, FActiveGameplayEffectHandle> PatientPhaseEffects;
@@ -95,12 +141,32 @@ private:
     void ApplyQueueTagEffect(AEMRPatient* Patient, FGameplayTag ExamTag);
 
     void StoreQueueEffectHandle(AEMRPatient* Patient, FGameplayTag ExamTag, FActiveGameplayEffectHandle Handle);
-	
+
     void RebuildExamQueueMappingsCache() const;
 
-	void LoadSubsystemConfig();
+    void BuildExamRequirementMappingsCache() const;
+    void BuildExamCompletionMappingsCache() const;
 
-	void OnLoadedSubsystemConfig();
+    FGameplayTagContainer GetRequiredExamCompletionTagsForPatient(AEMRPatient* Patient) const;
+
+    FGameplayTagContainer GetRequiredExamMachineTagsForPatient(AEMRPatient* Patient) const;
+
+    FGameplayTagContainer GetCompletedExamTagsOnPatient(AEMRPatient* Patient) const;
+
+    void ApplyCompletedExamTag(AEMRPatient* Patient, const FGameplayTag& ExamTag);
+
+    void StoreCompletedExamEffectHandle(AEMRPatient* Patient, FGameplayTag CompletedTag, FActiveGameplayEffectHandle Handle);
+
+    FGameplayTag ConvertExamMachineTagToCompletionTag(const FGameplayTag& ExamTag) const;
+
+    FGameplayTag ConvertCompletionTagToExamMachineTag(const FGameplayTag& CompletedTag) const;
+
+    void LoadSubsystemConfig();
+
+    void OnLoadedSubsystemConfig();
 
     mutable TArray<FEMRExamQueueMapping> CachedExamQueueMappings;
+
+    mutable TArray<FEMRExamRequirementCacheEntry> CachedExamRequirements;
+    mutable TArray<FEMRExamMachineCompletionMapping> CachedExamCompletionMappings;
 };
