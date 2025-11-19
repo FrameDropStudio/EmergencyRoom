@@ -65,27 +65,26 @@ private:
 	/*******************************************/
 
 public:
-	UEMREconomySystemGenerics* GetEconomySystemGenerics() const { return EconomySystemGenerics; }
 	void LoadEconomySystemGenerics(const FStreamableDelegate& LoadFinishedCallback);
+	bool CollectLoadedEconomySystemGenerics(TArray<const UEMREconomySystemGenerics*>& OutLoadedEconomySystemGenerics);
+
 	
 private:
 	void OnEconomySystemGenericsLoadFinished(FStreamableDelegate Callback);
-	
-	UPROPERTY()
-	TObjectPtr<UEMREconomySystemGenerics> EconomySystemGenerics = nullptr;
 
+	UPROPERTY()
+	TArray<const UEMREconomySystemGenerics*> LoadedEconomySystemGenerics;
+	
+	
 	/*******************************************/
 	/******************SUBSYSTEM****************/
 	/*******************************************/
 
 public:
-	UEMRSubsystemConfig* GetSubsystemConfig() const { return SubsystemConfig; }
 	void LoadSubsystemConfig(const FStreamableDelegate& LoadFinishedCallback);
 	bool CollectLoadedSubsystemConfig(TArray<const UEMRSubsystemConfig*>& OutLoadedSubsystemConfig);
 	
 private:
 	void OnSubsystemConfigLoadFinished(FStreamableDelegate Callback);
-	
-	UPROPERTY()
-	TObjectPtr<UEMRSubsystemConfig> SubsystemConfig = nullptr;
+
 };

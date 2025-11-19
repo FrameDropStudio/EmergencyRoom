@@ -13,7 +13,7 @@ void UEMRExamQueueSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
 
-    RebuildExamQueueMappingsCache();
+	LoadSubsystemConfig();
 }
 
 
@@ -423,14 +423,16 @@ void UEMRExamQueueSubsystem::RebuildExamQueueMappingsCache() const
 {
     CachedExamQueueMappings.Reset();
 
-    UEMRSubsystemConfig* SubsystemConfig = UEMRAssetManager::Get().GetSubsystemConfig();
-    if (!SubsystemConfig)
+	TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
+    UEMRAssetManager::Get().CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
+	
+    if (LoadedSubsystemConfig.Num() <= 0)
     {
         UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] SubsystemConfig not loaded"));
         return;
     }
 
-    UDataTable* MappingTable = SubsystemConfig->GetExamQueueMappingTable();
+    UDataTable* MappingTable = LoadedSubsystemConfig[0]->GetExamQueueMappingTable();
     if (!MappingTable)
     {
         UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] ExamQueueMappingTable is not set"));
@@ -450,4 +452,16 @@ void UEMRExamQueueSubsystem::RebuildExamQueueMappingsCache() const
 
         CachedExamQueueMappings.Add(*Row);
     }
+}
+
+
+void UEMRExamQueueSubsystem::LoadSubsystemConfig()
+{
+	UEMRAssetManager::Get().LoadSubsystemConfig(FStreamableDelegate::CreateUObject(this, &ThisClass::OnLoadedSubsystemConfig));
+}
+
+
+void UEMRExamQueueSubsystem::OnLoadedSubsystemConfig()
+{
+	RebuildExamQueueMappingsCache();
 }

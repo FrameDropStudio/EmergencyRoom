@@ -162,22 +162,24 @@ void UEMRAssetManager::LoadEconomySystemGenerics(const FStreamableDelegate& Load
 
 void UEMRAssetManager::OnEconomySystemGenericsLoadFinished(FStreamableDelegate Callback)
 {
+	CollectLoadedEconomySystemGenerics(LoadedEconomySystemGenerics);
+	Callback.ExecuteIfBound();
+}
+
+bool UEMRAssetManager::CollectLoadedEconomySystemGenerics(TArray<const UEMREconomySystemGenerics*>& OutLoadedEconomySystemGenerics)
+{
 	TArray<UObject*> LoadedObjects;
 	const bool bIsLoaded = GetPrimaryAssetObjectList(UEMREconomySystemGenerics::GetEconomySystemGenericsAssetType(), LoadedObjects);
 
-	if (bIsLoaded && LoadedObjects.Num() > 0)
+	if (bIsLoaded)
 	{
-		EconomySystemGenerics = Cast<UEMREconomySystemGenerics>(LoadedObjects[0]);
+		for (UObject* ObjectLoaded : LoadedObjects)
+		{
+			OutLoadedEconomySystemGenerics.Add(Cast<UEMREconomySystemGenerics>(ObjectLoaded));
+		}
 	}
 
-	if (!EconomySystemGenerics)
-	{
-		UE_LOG(LogTemp, Error, TEXT("Failed to load EconomySystemGenerics!"));
-	}
-
-	Callback.ExecuteIfBound();
-	UE_LOG(LogTemp, Error, TEXT("Economy Loaded"));
-
+	return bIsLoaded;
 }
 
 

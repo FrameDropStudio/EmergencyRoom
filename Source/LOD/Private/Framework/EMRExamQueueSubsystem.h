@@ -98,5 +98,9 @@ private:
 	
     void RebuildExamQueueMappingsCache() const;
 
+	void LoadSubsystemConfig();
+
+	void OnLoadedSubsystemConfig();
+
     mutable TArray<FEMRExamQueueMappingRow> CachedExamQueueMappings;
 };
