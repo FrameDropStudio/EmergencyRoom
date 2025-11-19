@@ -133,9 +133,9 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Prisoner, "EMR.Patient.Type.Prisoner", "Patient is Prisoner");
 		}
 		
-		namespace Phase
-		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Patient.Phase", "Patient root phase");
+                namespace Phase
+                {
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Patient.Phase", "Patient root phase");
 			
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Interaction, "EMR.Patient.Phase.Interaction", "Patient interaction phase");
 			
@@ -154,12 +154,17 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingToPay, "EMR.Patient.Phase.WaitingToPay", "Patient is waiting to pay");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Paying, "EMR.Patient.Phase.Paying", "Patient is paying");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Paid, "EMR.Patient.Phase.Paid", "Patient paid");
-			
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Leaving, "EMR.Patient.Phase.Leaving", "Patient leaving");
-		}
 
-		namespace Pathology
-		{
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Leaving, "EMR.Patient.Phase.Leaving", "Patient leaving");
+                }
+
+                namespace State
+                {
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(ReturnToReception, "EMR.Patient.State.ReturnToReception", "Patient must return to reception");
+                }
+
+                namespace Pathology
+                {
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(IschemicStroke, "EMR.Patient.Pathology.IschemicStroke", "Ischemic stroke");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Concussion, "EMR.Patient.Pathology.Concussion", "Concussion");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(PulmonaryEmbolism, "EMR.Patient.Pathology.PulmonaryEmbolism", "Pulmonary embolism");

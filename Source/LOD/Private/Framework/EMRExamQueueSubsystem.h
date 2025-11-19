@@ -124,6 +124,8 @@ private:
         bool DoesPatientSatisfyRequiredExams(AEMRPatient* Patient) const;
 
         void SendPatientBackToReception(AEMRPatient* Patient);
+        void ApplyReturnToReceptionTag(AEMRPatient* Patient);
+        void RemoveReturnToReceptionTag(AEMRPatient* Patient);
 
     void TransitionPatientToTreatment(AEMRPatient* Patient);
 
@@ -132,6 +134,9 @@ private:
 
         UPROPERTY()
         TMap<AEMRPatient*, FEMRExamCompletionEffectHandles> PatientCompletedExamEffects;
+
+        UPROPERTY()
+        TMap<AEMRPatient*, FActiveGameplayEffectHandle> PatientReturnToReceptionEffects;
 
     UPROPERTY()
     TMap<AEMRPatient*, FActiveGameplayEffectHandle> PatientPhaseEffects;

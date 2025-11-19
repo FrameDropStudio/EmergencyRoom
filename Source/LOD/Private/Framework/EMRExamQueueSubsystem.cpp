@@ -27,6 +27,7 @@ void UEMRExamQueueSubsystem::Deinitialize()
     CachedExamQueueMappings.Reset();
     CachedExamRequirements.Reset();
     PatientCompletedExamEffects.Empty();
+    PatientReturnToReceptionEffects.Empty();
     CachedExamCompletionMappings.Reset();
     Super::Deinitialize();
 }
@@ -34,11 +35,13 @@ void UEMRExamQueueSubsystem::Deinitialize()
 
 void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const TArray<FGameplayTag>& ExamTags)
 {
-	if (!Patient)
-	{
-		UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem] Patient is NULL"));
-		return;
-	}
+        if (!Patient)
+        {
+                UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem] Patient is NULL"));
+                return;
+        }
+
+        RemoveReturnToReceptionTag(Patient);
 
 	if (ExamTags.Num() == 0)
 	{
@@ -475,10 +478,12 @@ void UEMRExamQueueSubsystem::SendPatientBackToReception(AEMRPatient* Patient)
     }
 
     ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingInReception);
-	
-	AEMRAIController* AIController = Cast<AEMRAIController>(Patient->GetController());
-	if (AIController)
-	{
+
+        ApplyReturnToReceptionTag(Patient);
+
+        AEMRAIController* AIController = Cast<AEMRAIController>(Patient->GetController());
+        if (AIController)
+        {
 		UBlackboardComponent* BB = AIController->GetBlackboardComponent();
 		if (BB)
 		{
@@ -490,16 +495,87 @@ void UEMRExamQueueSubsystem::SendPatientBackToReception(AEMRPatient* Patient)
 }
 
 
+void UEMRExamQueueSubsystem::ApplyReturnToReceptionTag(AEMRPatient* Patient)
+{
+        if (!Patient)
+        {
+                return;
+        }
+
+        UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+        const UEMRPatientData* PatientData = Patient->GetPatientData();
+
+        if (!ASC || !PatientData)
+        {
+                return;
+        }
+
+        if (const FActiveGameplayEffectHandle* Handle = PatientReturnToReceptionEffects.Find(Patient))
+        {
+                if (Handle->IsValid())
+                {
+                        return;
+                }
+        }
+
+        TSubclassOf<UGameplayEffect> TagEffect = PatientData->AddTagsToPatientEffect;
+        if (!TagEffect)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] AddTagsToPatientEffect missing on PatientData"));
+                return;
+        }
+
+        FGameplayEffectContextHandle EffectContext = ASC->MakeEffectContext();
+        EffectContext.AddSourceObject(this);
+
+        FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(TagEffect, 1.0f, EffectContext);
+
+        if (SpecHandle.IsValid())
+        {
+                SpecHandle.Data->DynamicGrantedTags.AddTag(EMRTags::Patient::State::ReturnToReception);
+                FActiveGameplayEffectHandle ActiveHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+                PatientReturnToReceptionEffects.Add(Patient, ActiveHandle);
+        }
+}
+
+
+void UEMRExamQueueSubsystem::RemoveReturnToReceptionTag(AEMRPatient* Patient)
+{
+        if (!Patient)
+        {
+                return;
+        }
+
+        FActiveGameplayEffectHandle* Handle = PatientReturnToReceptionEffects.Find(Patient);
+        if (!Handle)
+        {
+                return;
+        }
+
+        if (Handle->IsValid())
+        {
+                if (UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent())
+                {
+                        ASC->RemoveActiveGameplayEffect(*Handle);
+                }
+        }
+
+        PatientReturnToReceptionEffects.Remove(Patient);
+}
+
+
 void UEMRExamQueueSubsystem::TransitionPatientToTreatment(AEMRPatient* Patient)
 {
     if (!Patient)
     {
         return;
-	}
-	
-	UEMRTreatmentSubsystem* TreatmentSubsystem = GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>();
-	if (TreatmentSubsystem)
-	{
+        }
+
+        RemoveReturnToReceptionTag(Patient);
+
+        UEMRTreatmentSubsystem* TreatmentSubsystem = GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>();
+        if (TreatmentSubsystem)
+        {
 		ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingTreatment);
 		TreatmentSubsystem->AddPatientToTreatmentQueue(Patient);
 	}
