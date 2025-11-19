@@ -104,11 +104,6 @@ void UEMRXRayMachineTaskWidget::InitializePuzzle()
     }
 
     const FGameplayTagContainer* PathologiesThatRequireXRay = MachineToPathologyMap.Find(EMRTags::Machine::XRay::Root);
-    if (!PathologiesThatRequireXRay)
-    {
-        UE_LOG(LogTemp, Error, TEXT("[XRayWidget] XRay machine not found in MachineToPathologyMap"));
-        return;
-    }
 	
     FGameplayTag TargetPathology;
     for (const FGameplayTag& Pathology : PatientPathologies)
@@ -120,22 +115,30 @@ void UEMRXRayMachineTaskWidget::InitializePuzzle()
         }
     }
 
-    if (!TargetPathology.IsValid())
+	TObjectPtr<UTexture2D> FoundTexture;
+    if (TargetPathology.IsValid())
     {
-        UE_LOG(LogTemp, Warning, TEXT("[XRayWidget] No XRay-compatible pathology found for patient"));
-        return;
+    	FoundTexture = *PathologyToXRayTextureMap.Find(TargetPathology);
+    }
+    else
+    {
+    	TArray<TObjectPtr<UTexture2D>> Values;
+    	Values.Reserve(PathologyToXRayTextureMap.Num());
+    	PathologyToXRayTextureMap.GenerateValueArray(Values);
+
+    	const int32 Index = FMath::RandHelper(Values.Num());
+    	FoundTexture = Values[Index].Get();
     }
 
 
-	TObjectPtr<UTexture2D>* FoundTexture = PathologyToXRayTextureMap.Find(TargetPathology);
-    if (!FoundTexture || !*FoundTexture)
+    if (!FoundTexture)
     {
         UE_LOG(LogTemp, Warning, TEXT("[XRayWidget] No X-Ray texture found for pathology: %s"), 
             *TargetPathology.ToString());
         return;
     }
 
-    UTexture2D* FullXRayTexture = *FoundTexture;
+    UTexture2D* FullXRayTexture = FoundTexture;
     UE_LOG(LogTemp, Log, TEXT("[XRayWidget] Using X-Ray texture for pathology: %s"), 
         *TargetPathology.ToString());
 

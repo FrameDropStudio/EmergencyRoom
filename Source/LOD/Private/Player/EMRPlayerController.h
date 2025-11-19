@@ -40,13 +40,10 @@ public:
 	UFUNCTION()
 	virtual bool SendGameplayEventToActor(AActor* TargetActor, FGameplayTag EventTag, const FGameplayEventData& Payload) override;
 	
-
 	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 
 	virtual void SetupInputComponent() override;
-
-	void MatchFinished(AActor* ViewTarget, EEMRTeam WinningTeam);
-
+	
 	UFUNCTION(BlueprintPure, Category = "EMR|UI")
 	bool IsMachineUIOpen() const;
 	
@@ -58,16 +55,13 @@ public:
 	
 private:
 	void SpawnGameplayWidget();
-	void ShowWinLoseState();
 
 	UFUNCTION()
 	void ToggleShopVisibility();
 
 	UFUNCTION()
 	void ToggleGameplayMenu();
-
-	UFUNCTION()
-	void OnRep_bHasWonMatch();
+	
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Tag")
 	FGameplayTag PlayerControllerTag;
@@ -80,9 +74,7 @@ private:
 	
 	UPROPERTY(VisibleDefaultsOnly)
 	TObjectPtr<UEMRGameplayWidget> GameplayWidget = nullptr;
-
-	UPROPERTY(Replicated)
-	FGenericTeamId TeamID;
+	
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
 	TObjectPtr<UInputMappingContext> UIInputMappingContext = nullptr;
@@ -92,13 +84,7 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
 	TObjectPtr<UInputAction> ToggleGameplayMenuInputAction = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|ViewTarget")
-	float MatchFinishedBlendTimeDuration = 2.f;
-
-	UPROPERTY(ReplicatedUsing = OnRep_bHasWonMatch)
-	bool bWonMatch = false;
-
+	
 
 	/**************************/
 	/*********PATIENT**********/

@@ -167,8 +167,6 @@ bool AEMRPlayerController::SendGameplayEventToActor(AActor* TargetActor, FGamepl
 void AEMRPlayerController::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME(ThisClass, TeamID)
-	DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, bWonMatch, COND_OwnerOnly, REPNOTIFY_Always)
 }
 
 
@@ -193,33 +191,6 @@ void AEMRPlayerController::SetupInputComponent()
 	EnhancedInputComponent->BindAction(ToggleShopInputAction, ETriggerEvent::Started, this, &AEMRPlayerController::ToggleShopVisibility);
 	EnhancedInputComponent->BindAction(ToggleGameplayMenuInputAction, ETriggerEvent::Started, this, &AEMRPlayerController::ToggleGameplayMenu);
 	EnhancedInputComponent->BindAction(CloseMachineUIInputAction, ETriggerEvent::Started, this, &AEMRPlayerController::OnCloseMachineUI);
-}
-
-
-void AEMRPlayerController::MatchFinished(AActor* ViewTarget, EEMRTeam WinningTeam)
-{
-	if (!HasAuthority()) { return; }
-	
-	if (PlayerCharacter)
-	{
-		PlayerCharacter->DisableInput(this);	
-	}
-
-	SetViewTargetWithBlend(ViewTarget, MatchFinishedBlendTimeDuration);
-
-	const EEMRTeam PlayerTeam = static_cast<EEMRTeam>(GetGenericTeamId().GetId());
-	if (PlayerTeam == WinningTeam)
-	{
-		bWonMatch = true;
-	}
-	else
-	{
-		bWonMatch = false;
-	}
-
-	// To make it work on the ListenServer;
-	FTimerHandle DelayHandle;
-	GetWorldTimerManager().SetTimer(DelayHandle, this, &ThisClass::OnRep_bHasWonMatch, 0.1f, false);
 }
 
 
@@ -291,7 +262,6 @@ void AEMRPlayerController::Server_RequestShopPurchase_Implementation(const TArra
 }
 
 
-
 void AEMRPlayerController::SpawnGameplayWidget()
 {
 	if (!GameplayWidgetClass || !IsLocalPlayerController())
@@ -303,15 +273,6 @@ void AEMRPlayerController::SpawnGameplayWidget()
 	if (GameplayWidget)
 	{
 		GameplayWidget->AddToViewport();	
-	}
-}
-
-
-void AEMRPlayerController::ShowWinLoseState()
-{
-	if (GameplayWidget)
-	{
-		GameplayWidget->ShowGameplayMenu();
 	}
 }
 
@@ -331,22 +292,6 @@ void AEMRPlayerController::ToggleGameplayMenu()
 	{
 		GameplayWidget->ToggleGameplayMenu();
 	}
-}
-
-
-void AEMRPlayerController::OnRep_bHasWonMatch()
-{
-	UE_LOG(LogTemp, Warning, TEXT("OnRep_bHasWonMatch"))
-	FString WinLoseMessage = TEXT("");
-	WinLoseMessage = bWonMatch ? TEXT("You Win!") : TEXT("You Lose!");
-
-	if (GameplayWidget)
-	{
-		GameplayWidget->SetGameplayMenuTitle(WinLoseMessage);	
-	}
-
-	FTimerHandle ShowWinLoseStateTimeHandle;
-	GetWorldTimerManager().SetTimer(ShowWinLoseStateTimeHandle, this, &ThisClass::ShowWinLoseState, MatchFinishedBlendTimeDuration);
 }
 
 
