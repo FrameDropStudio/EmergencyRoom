@@ -184,8 +184,8 @@ namespace EMRTags
 		}
 
 		
-		namespace Symptom
-		{
+                namespace Symptom
+                {
 		    // Ischemic stroke
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(FaceDroop, "EMR.Patient.Symptom.FaceDroop", "Face droop");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LimbWeakness, "EMR.Patient.Symptom.LimbWeakness", "Limb weakness");
@@ -288,12 +288,26 @@ namespace EMRTags
 
 		    // Anaphylaxis
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LipTongueThroatSwelling, "EMR.Patient.Symptom.LipTongueThroatSwelling", "Swelling of lips/tongue/throat");
-		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Hives, "EMR.Patient.Symptom.Hives", "Hives");
-			// ++ ShortnessOfBreath
-		}
+                    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Hives, "EMR.Patient.Symptom.Hives", "Hives");
+                        // ++ ShortnessOfBreath
+                }
 
-		namespace BloodType
-		{
+                namespace Exam
+                {
+                        namespace Completed
+                        {
+                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Patient.Exam.Completed", "Root tag for patient exam completion state");
+                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(CTScan, "EMR.Patient.Exam.Completed.CTScan", "Patient has completed a CT scan");
+                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(XRay, "EMR.Patient.Exam.Completed.XRay", "Patient has completed an X-ray");
+                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ultrasound, "EMR.Patient.Exam.Completed.Ultrasound", "Patient has completed an ultrasound");
+                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrocardiogram, "EMR.Patient.Exam.Completed.Electrocardiogram", "Patient has completed an ECG");
+                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oximeter, "EMR.Patient.Exam.Completed.Oximeter", "Patient has completed an oximeter measurement");
+                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(LabAnalyzer, "EMR.Patient.Exam.Completed.LabAnalyzer", "Patient has completed a laboratory analysis");
+                        }
+                }
+
+                namespace BloodType
+                {
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(APositive, "EMR.Patient.BloodType.APositive", "APositive");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(ANegative, "EMR.Patient.BloodType.ANegative", "ANegative");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(BPositive, "EMR.Patient.BloodType.BPositive", "BPositive");

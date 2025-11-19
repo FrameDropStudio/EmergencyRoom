@@ -193,9 +193,9 @@ namespace EMRTags
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Anaphylaxis);
 		}
 
-		namespace Symptom
-		{
-		    UE_DECLARE_GAMEPLAY_TAG_EXTERN(FaceDroop);
+                namespace Symptom
+                {
+                    UE_DECLARE_GAMEPLAY_TAG_EXTERN(FaceDroop);
 		    UE_DECLARE_GAMEPLAY_TAG_EXTERN(LimbWeakness);
 		    UE_DECLARE_GAMEPLAY_TAG_EXTERN(SpeechDifficulty);
 		    UE_DECLARE_GAMEPLAY_TAG_EXTERN(Headache);
@@ -242,12 +242,27 @@ namespace EMRTags
 		    UE_DECLARE_GAMEPLAY_TAG_EXTERN(UnilateralThrobbingHeadache);
 		    UE_DECLARE_GAMEPLAY_TAG_EXTERN(Photophobia);
 		    UE_DECLARE_GAMEPLAY_TAG_EXTERN(LipTongueThroatSwelling);
-		    UE_DECLARE_GAMEPLAY_TAG_EXTERN(Hives);
-		}
-		
+                    UE_DECLARE_GAMEPLAY_TAG_EXTERN(Hives);
+                }
 
-		namespace BloodType
-		{
+
+                namespace Exam
+                {
+                        namespace Completed
+                        {
+                                UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
+                                UE_DECLARE_GAMEPLAY_TAG_EXTERN(CTScan);
+                                UE_DECLARE_GAMEPLAY_TAG_EXTERN(XRay);
+                                UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ultrasound);
+                                UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrocardiogram);
+                                UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oximeter);
+                                UE_DECLARE_GAMEPLAY_TAG_EXTERN(LabAnalyzer);
+                        }
+                }
+
+
+                namespace BloodType
+                {
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(APositive);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(ANegative);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(BPositive);
