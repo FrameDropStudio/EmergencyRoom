@@ -14,7 +14,7 @@ class AEMRPatient;
 
 
 USTRUCT()
-struct FEMRQueueEffectHandles
+struct FEMRExamQueueEffectHandles
 {
 	GENERATED_BODY()
 
@@ -85,7 +85,7 @@ private:
     void TransitionPatientToTreatment(AEMRPatient* Patient);
 
     UPROPERTY()
-    TMap<AEMRPatient*, FEMRQueueEffectHandles> PatientQueueEffects;
+    TMap<AEMRPatient*, FEMRExamQueueEffectHandles> PatientQueueEffects;
 
     UPROPERTY()
     TMap<AEMRPatient*, FActiveGameplayEffectHandle> PatientPhaseEffects;
@@ -102,5 +102,5 @@ private:
 
 	void OnLoadedSubsystemConfig();
 
-    mutable TArray<FEMRExamQueueMappingRow> CachedExamQueueMappings;
+    mutable TArray<FEMRExamQueueMapping> CachedExamQueueMappings;
 };

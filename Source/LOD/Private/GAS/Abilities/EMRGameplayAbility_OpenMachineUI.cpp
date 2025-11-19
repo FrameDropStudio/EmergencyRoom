@@ -38,12 +38,8 @@ void UEMRGameplayAbility_OpenMachineUI::ActivateAbility(const FGameplayAbilitySp
 		return;
 	}
 
-	AEMRPlayerController* PlayerController = ActorInfo ? Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get()) : nullptr;
-	if (!PlayerController && ActorInfo && ActorInfo->AvatarActor.IsValid())
-	{
-		PlayerController = Cast<AEMRPlayerController>(ActorInfo->AvatarActor->GetInstigatorController());
-	}
-		
+	AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetAvatarActorFromActorInfo()->GetInstigatorController());
+	
 	if (!PlayerController)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[GA_Interact] No PlayerController (Owner=%s Avatar=%s)"),

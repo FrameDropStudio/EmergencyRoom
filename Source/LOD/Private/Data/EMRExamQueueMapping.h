@@ -3,10 +3,10 @@
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
 #include "GameplayTagContainer.h"
-#include "EMRExamQueueMappingRow.generated.h"
+#include "EMRExamQueueMapping.generated.h"
 
 USTRUCT(BlueprintType)
-struct LOD_API FEMRExamQueueMappingRow : public FTableRowBase
+struct LOD_API FEMRExamQueueMapping : public FTableRowBase
 {
 	GENERATED_BODY()
 

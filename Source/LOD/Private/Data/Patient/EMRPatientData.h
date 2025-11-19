@@ -88,6 +88,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	TSoftObjectPtr<UDataTable> GetTreatmentMappingTable() const { return TreatmentMappingTable; }
 
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Patient")
+	TSubclassOf<UGameplayEffect> AddTagsToPatientEffect;
 	
 private:
 	// Identity

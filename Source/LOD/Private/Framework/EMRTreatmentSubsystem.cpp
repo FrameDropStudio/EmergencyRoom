@@ -1,19 +1,22 @@
-﻿
-#include "Framework/EMRTreatmentSubsystem.h"
+﻿#include "Framework/EMRTreatmentSubsystem.h"
 
 #include "Machines/EMRTreatmentBed.h"
 #include "AI/EMRPatient.h"
 #include "AI/EMRAIController.h"
 #include "EMRTags.h"
 #include "AbilitySystemComponent.h"
+#include "EMRAssetManager.h"
+#include "EMRExamQueueSubsystem.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "Data/Patient/EMRPatientData.h"
+#include "Engine/StreamableManager.h"
 
 
 void UEMRTreatmentSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Initialized"));
+
+	LoadSubsystemConfig();
 }
 
 
@@ -35,6 +38,7 @@ void UEMRTreatmentSubsystem::Deinitialize()
     BedAssignmentsMap.Empty();
     LockedPatients.Empty();
 	PatientPhaseEffects.Empty();
+	CachedTreatmentQueueMappings.Empty();
     
     Super::Deinitialize();
     UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Deinitialized"));
@@ -177,6 +181,12 @@ void UEMRTreatmentSubsystem::AssignPatientToBed(AEMRPatient* Patient, AEMRTreatm
         return;
     }
 
+	FGameplayTagContainer TreatmentsTags = GetTreatmentsFromPatient(Patient);
+	for (const FGameplayTag& Tag : TreatmentsTags)
+	{
+		ApplyQueueTagToPatient(Patient, Tag);
+	}
+	
     BedAssignmentsMap.Add(Bed, Patient);
 
     Bed->AssignPatient(Patient);
@@ -221,6 +231,134 @@ void UEMRTreatmentSubsystem::ChangePatientPhaseTag(AEMRPatient* Patient, FGamepl
 	}
 
 	ApplyPhaseEffect(Patient, NewPhaseTag);
+}
+
+
+void UEMRTreatmentSubsystem::ApplyQueueTagToPatient(AEMRPatient* Patient, FGameplayTag TreatmentTag)
+{
+	if (!Patient || !TreatmentTag.IsValid())
+	{
+		return;
+	}
+
+	ApplyQueueTagEffect(Patient, TreatmentTag);
+}
+
+
+void UEMRTreatmentSubsystem::ApplyQueueTagEffect(AEMRPatient* Patient, FGameplayTag TreatmentTag)
+{
+	if (!Patient || !TreatmentTag.IsValid())
+	{
+		return;
+	}
+
+	UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+	const UEMRPatientData* PatientData = Patient->GetPatientData();
+
+	if (!ASC || !PatientData)
+	{
+		return;
+	}
+
+	FGameplayTag QueueTag = GetQueueTagForTreatment(TreatmentTag);
+	if (!QueueTag.IsValid())
+	{
+		return;
+	}
+
+	TSubclassOf<UGameplayEffect> QueueEffect = PatientData->AddTagsToPatientEffect;
+	if (!QueueEffect)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[QueueSubsystem] No queue effect for: %s"),
+			   *QueueTag.ToString());
+		return;
+	}
+	
+	// Apply effect
+	FGameplayEffectContextHandle EffectContext = ASC->MakeEffectContext();
+	EffectContext.AddSourceObject(this);
+
+	FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(QueueEffect,1.0f,EffectContext);
+	
+	if (SpecHandle.IsValid())
+	{
+		SpecHandle.Data->DynamicGrantedTags.AddTag(QueueTag);
+		FActiveGameplayEffectHandle ActiveHandle =
+			ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+
+		// Store handle for later removal
+		StoreQueueEffectHandle(Patient, TreatmentTag, ActiveHandle);
+	}
+}
+
+
+FGameplayTag UEMRTreatmentSubsystem::GetQueueTagForTreatment(FGameplayTag TreatmentTag)
+{
+	if (!TreatmentTag.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] Invalid ExamTag"));
+		return FGameplayTag::EmptyTag;
+	}
+
+	if (CachedTreatmentQueueMappings.Num() == 0)
+	{
+		BuildTreatmentQueueMappingsCache();
+	}
+
+	for (const FEMRTreatmentQueueMapping& Mapping : CachedTreatmentQueueMappings)
+	{
+		if (!Mapping.TreatmentTag.IsValid() || !Mapping.QueueTag.IsValid())
+		{
+			continue;
+		}
+
+		if (TreatmentTag.MatchesTagExact(Mapping.TreatmentTag))
+		{
+			return Mapping.QueueTag;
+		}
+	}
+    
+	UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] No queue tag found for exam: %s"), *TreatmentTag.ToString());
+	return FGameplayTag::EmptyTag;
+}
+
+
+void UEMRTreatmentSubsystem::StoreQueueEffectHandle(AEMRPatient* Patient, FGameplayTag TreatmentTag, FActiveGameplayEffectHandle Handle)
+{
+	if (!Patient || !TreatmentTag.IsValid() || !Handle.IsValid())
+	{
+		return;
+	}
+
+	FEMRTreatmentQueueEffectHandles& PatientEffects = PatientQueueEffects.FindOrAdd(Patient);
+	PatientEffects.EffectHandles.Add(TreatmentTag, Handle);
+}
+
+
+FGameplayTagContainer UEMRTreatmentSubsystem::GetTreatmentsFromPatient(AEMRPatient* Patient)
+{
+	if (!Patient || !Patient->GetPatientData())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Invalid Patient"));
+		return FGameplayTagContainer();
+	}
+
+	if (CachedTreatmentsByPathology.Num() == 0)
+	{
+		BuildTreatmentsFromPathologyMappingsCache();
+	}
+
+	FGameplayTagContainer PatientPathologies = Patient->GetPatientData()->GetPathologies();
+	FGameplayTagContainer PatientTreatmentsNeeded;
+	for (const FGameplayTag& Pathology : PatientPathologies)
+	{
+		if (const FGameplayTagContainer* Treatments = CachedTreatmentsByPathology.Find(Pathology))
+		{
+			PatientTreatmentsNeeded.AppendTags(*Treatments);
+		}
+	}
+	
+	return PatientTreatmentsNeeded;
 }
 
 
@@ -269,7 +407,6 @@ void UEMRTreatmentSubsystem::ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag
 		FActiveGameplayEffectHandle ActiveHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
 		PatientPhaseEffects.Add(Patient, ActiveHandle);
 
-		// ✅ DEBUG : Confirme que l'effet a été appliqué
 		UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Applied phase effect for tag: %s"),
 			*PhaseTag.ToString());
 	}
@@ -277,4 +414,90 @@ void UEMRTreatmentSubsystem::ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag
 	{
 		UE_LOG(LogTemp, Error, TEXT("[TreatmentSubsystem] Failed to create spec for phase effect"));
 	}
+}
+
+
+void UEMRTreatmentSubsystem::BuildTreatmentQueueMappingsCache() const
+{
+	CachedTreatmentQueueMappings.Reset();
+
+	TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
+	UEMRAssetManager::Get().CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
+	
+	if (LoadedSubsystemConfig.Num() <= 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[TreatmentQueueSubsystem] SubsystemConfig not loaded"));
+		return;
+	}
+
+	UDataTable* MappingTable = LoadedSubsystemConfig[0]->GetTreatmentQueueMappingTable();
+	if (!MappingTable)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[TreatmentQueueSubsystem] TreatmentQueueMappingTable is not set"));
+		return;
+	}
+
+	static const FString Context(TEXT("TreatmentQueueMappings"));
+	TArray<FEMRTreatmentQueueMapping*> Rows;
+	MappingTable->GetAllRows(Context, Rows);
+
+	for (const FEMRTreatmentQueueMapping* Row : Rows)
+	{
+		if (!Row)
+		{
+			continue;
+		}
+
+		CachedTreatmentQueueMappings.Add(*Row);
+	}
+}
+
+
+void UEMRTreatmentSubsystem::BuildTreatmentsFromPathologyMappingsCache() const
+{
+	CachedTreatmentsByPathology.Reset();
+
+	TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
+	UEMRAssetManager::Get().CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
+	
+	if (LoadedSubsystemConfig.Num() <= 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[TreatmentQueueSubsystem] SubsystemConfig not loaded"));
+		return;
+	}
+
+	UDataTable* MappingTable = LoadedSubsystemConfig[0]->GetTreatmentsFromPathologyMappingTable();
+	if (!MappingTable)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[TreatmentQueueSubsystem] TreatmentQueueMappingTable is not set"));
+		return;
+	}
+
+	static const FString Context(TEXT("TreatmentQueueMappings"));
+	TArray<FEMRTreatmentForPathologyMapping*> Rows;
+	MappingTable->GetAllRows(Context, Rows);
+
+	for (const FEMRTreatmentForPathologyMapping* Row : Rows)
+	{
+		if (!Row || !Row->Pathology.IsValid())
+		{
+			continue;
+		}
+
+		FGameplayTagContainer& Treatments = CachedTreatmentsByPathology.FindOrAdd(Row->Pathology);
+		Treatments.AppendTags(Row->Treatments);
+	}
+}
+
+
+void UEMRTreatmentSubsystem::LoadSubsystemConfig()
+{
+	UEMRAssetManager::Get().LoadSubsystemConfig(FStreamableDelegate::CreateUObject(this, &ThisClass::OnLoadedSubsystemConfig));
+}
+
+
+void UEMRTreatmentSubsystem::OnLoadedSubsystemConfig()
+{
+	BuildTreatmentQueueMappingsCache();
+	BuildTreatmentsFromPathologyMappingsCache();
 }

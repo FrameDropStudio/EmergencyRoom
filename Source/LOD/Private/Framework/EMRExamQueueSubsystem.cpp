@@ -4,7 +4,7 @@
 #include "EMRTags.h"
 #include "AbilitySystemComponent.h"
 #include "EMRTreatmentSubsystem.h"
-#include "Data/EMRExamQueueMappingRow.h"
+#include "Data/EMRExamQueueMapping.h"
 #include "Data/Patient/EMRPatientData.h"
 #include "Framework/EMRAssetManager.h"
 
@@ -222,7 +222,7 @@ void UEMRExamQueueSubsystem::RemoveQueueTagFromPatient(AEMRPatient* Patient, FGa
 		return;
 	}
 
-	FEMRQueueEffectHandles* PatientEffects = PatientQueueEffects.Find(Patient);
+	FEMRExamQueueEffectHandles* PatientEffects = PatientQueueEffects.Find(Patient);
 	if (PatientEffects)
 	{
 		FActiveGameplayEffectHandle* Handle = PatientEffects->EffectHandles.Find(ExamTag);
@@ -253,7 +253,7 @@ FGameplayTag UEMRExamQueueSubsystem::GetQueueTagForExam(FGameplayTag ExamTag) co
        RebuildExamQueueMappingsCache();
     }
 
-    for (const FEMRExamQueueMappingRow& Mapping : CachedExamQueueMappings)
+    for (const FEMRExamQueueMapping& Mapping : CachedExamQueueMappings)
     {
         if (!Mapping.ExamTag.IsValid() || !Mapping.QueueTag.IsValid())
         {
@@ -365,7 +365,7 @@ void UEMRExamQueueSubsystem::StoreQueueEffectHandle(AEMRPatient* Patient, FGamep
         return;
     }
 
-    FEMRQueueEffectHandles& PatientEffects = PatientQueueEffects.FindOrAdd(Patient);
+    FEMRExamQueueEffectHandles& PatientEffects = PatientQueueEffects.FindOrAdd(Patient);
     PatientEffects.EffectHandles.Add(ExamTag, Handle);
 }
 
@@ -440,10 +440,10 @@ void UEMRExamQueueSubsystem::RebuildExamQueueMappingsCache() const
     }
 
     static const FString Context(TEXT("ExamQueueMappings"));
-    TArray<FEMRExamQueueMappingRow*> Rows;
+    TArray<FEMRExamQueueMapping*> Rows;
     MappingTable->GetAllRows(Context, Rows);
 
-    for (const FEMRExamQueueMappingRow* Row : Rows)
+    for (const FEMRExamQueueMapping* Row : Rows)
     {
         if (!Row)
         {

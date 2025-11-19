@@ -6,9 +6,9 @@
 
 
 class UDataTable;
-struct FEMRExamQueueMappingRow;
+struct FEMRExamQueueMapping;
 struct FEMROralTreatmentMappingRow;
-struct FEMRTreatmentForPathologyRow;
+struct FEMRTreatmentForPathologyMapping;
 
 /**
  * Centralized configuration asset listing data tables required by EMR subsystems.
@@ -27,19 +27,25 @@ public:
 	UDataTable* GetExamQueueMappingTable() const { return ExamQueueMappingTable; }
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
+	UDataTable* GetTreatmentQueueMappingTable() const { return TreatmentQueueMappingTable; }
+
+	UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
 	UDataTable* GetOralTreatmentMappingTable() const { return OralTreatmentMappingTable; }
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
-	UDataTable* GetTreatmentForPathologyTable() const { return TreatmentForPathologyTable; }
+	UDataTable* GetTreatmentsFromPathologyMappingTable() const { return TreatmentForPathologyTable; }
 
 private:
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRExamQueueMappingRow"))
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRExamQueueMapping"))
 	TObjectPtr<UDataTable> ExamQueueMappingTable = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMROralTreatmentMappingRow"))
+	
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRTreatmentQueueMapping"))
+	TObjectPtr<UDataTable> TreatmentQueueMappingTable = nullptr;
+	
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMROralTreatmentMapping"))
 	TObjectPtr<UDataTable> OralTreatmentMappingTable = nullptr;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRTreatmentForPathologyRow"))
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRTreatmentForPathology"))
 	TObjectPtr<UDataTable> TreatmentForPathologyTable = nullptr;
 };
 

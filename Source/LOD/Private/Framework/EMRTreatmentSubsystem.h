@@ -1,10 +1,11 @@
-﻿
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "GameplayTagContainer.h"
 #include "ActiveGameplayEffectHandle.h"
+#include "Data/EMRTreatmentForPathologyMapping.h"
+#include "Data/EMRTreatmentQueueMapping.h"
 #include "EMRTreatmentSubsystem.generated.h"
 
 class UGameplayEffect;
@@ -13,6 +14,15 @@ class APlayerController;
 class AEMRTreatmentBed;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientAddedToTreatmentQueue, FGameplayTag, PathologyTag);
+
+USTRUCT()
+struct FEMRTreatmentQueueEffectHandles
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TMap<FGameplayTag, FActiveGameplayEffectHandle> EffectHandles;
+};
 
 
 /**
@@ -95,6 +105,9 @@ private:
     UPROPERTY()
     TMap<AEMRPatient*, FActiveGameplayEffectHandle> PatientPhaseEffects;
 
+	UPROPERTY()
+	TMap<AEMRPatient*, FEMRTreatmentQueueEffectHandles> PatientQueueEffects;
+
 	
     // ─────────────────────────────────────────────────────────────────────
     // Internal methods
@@ -107,5 +120,27 @@ private:
 
 	void ChangePatientPhaseTag(AEMRPatient* Patient, FGameplayTag NewPhaseTag);
 
+	void ApplyQueueTagToPatient(AEMRPatient* Patient, FGameplayTag TreatmentTag);
+
+	void ApplyQueueTagEffect(AEMRPatient* Patient, FGameplayTag TreatmentTag);
+
+	FGameplayTag GetQueueTagForTreatment(FGameplayTag TreatmentTag);
+
+	void StoreQueueEffectHandle(AEMRPatient* Patient, FGameplayTag TreatmentTag, FActiveGameplayEffectHandle Handle);
+
+	FGameplayTagContainer GetTreatmentsFromPatient(AEMRPatient* Patient);
+	
 	void ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag PhaseTag);
+
+	void BuildTreatmentQueueMappingsCache() const;
+
+	void BuildTreatmentsFromPathologyMappingsCache() const;
+
+	void LoadSubsystemConfig();
+
+	void OnLoadedSubsystemConfig();
+	
+	mutable TArray<FEMRTreatmentQueueMapping> CachedTreatmentQueueMappings;
+
+	mutable TMap<FGameplayTag, FGameplayTagContainer> CachedTreatmentsByPathology;
 };
