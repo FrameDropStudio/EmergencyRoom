@@ -11,62 +11,62 @@
 
 UEMRBTService_UpdateReturnToReceptionTarget::UEMRBTService_UpdateReturnToReceptionTarget()
 {
-        NodeName = TEXT("Update Return To Reception Target");
+	NodeName = TEXT("Update Return To Reception Target");
 }
 
 void UEMRBTService_UpdateReturnToReceptionTarget::TickNode(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory, float DeltaSeconds)
 {
-        Super::TickNode(OwnerComp, NodeMemory, DeltaSeconds);
+    Super::TickNode(OwnerComp, NodeMemory, DeltaSeconds);
 
-        UBlackboardComponent* BlackboardComp = OwnerComp.GetBlackboardComponent();
-        AAIController* Controller = OwnerComp.GetAIOwner();
-        AEMRPatient* Patient = Controller ? Cast<AEMRPatient>(Controller->GetPawn()) : nullptr;
+    UBlackboardComponent* BlackboardComp = OwnerComp.GetBlackboardComponent();
+    AAIController* Controller = OwnerComp.GetAIOwner();
+    AEMRPatient* Patient = Controller ? Cast<AEMRPatient>(Controller->GetPawn()) : nullptr;
 
-        if (!BlackboardComp || !Patient)
+    if (!BlackboardComp || !Patient)
+    {
+        return;
+    }
+
+    UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+    if (!ASC)
+    {
+        return;
+    }
+
+    if (!ASC->HasMatchingGameplayTag(EMRTags::Patient::State::ReturnToReception))
+    {
+        if (bClearKeyWhenTagMissing)
         {
-                return;
+            BlackboardComp->ClearValue(BlackboardKey.SelectedKeyName);
         }
+        return;
+    }
 
-        UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
-        if (!ASC)
+    if (AEMRBaseMachine* CurrentMachine = Cast<AEMRBaseMachine>(BlackboardComp->GetValueAsObject(BlackboardKey.SelectedKeyName)))
+    {
+        if (CurrentMachine->GetMachineTypeTag().MatchesTag(EMRTags::Machine::Reception::Root))
         {
-                return;
+            return;
         }
+    }
 
-        if (!ASC->HasMatchingGameplayTag(EMRTags::Patient::State::ReturnToReception))
-        {
-                if (bClearKeyWhenTagMissing)
-                {
-                        BlackboardComp->ClearValue(BlackboardKey.SelectedKeyName);
-                }
-                return;
-        }
-
-        if (AEMRBaseMachine* CurrentMachine = Cast<AEMRBaseMachine>(BlackboardComp->GetValueAsObject(BlackboardKey.SelectedKeyName)))
-        {
-                if (CurrentMachine->GetMachineTypeTag().MatchesTag(EMRTags::Machine::Reception::Root))
-                {
-                        return;
-                }
-        }
-
-        if (AEMRBaseMachine* ReceptionMachine = FindClosestReceptionMachine(Patient))
-        {
-                UpdateBlackboardWithMachine(BlackboardComp, ReceptionMachine);
-        }
+    if (AEMRBaseMachine* ReceptionMachine = FindClosestReceptionMachine(Patient))
+    {
+        UpdateBlackboardWithMachine(BlackboardComp, ReceptionMachine);
+    }
 }
 
 AEMRBaseMachine* UEMRBTService_UpdateReturnToReceptionTarget::FindClosestReceptionMachine(const AActor* OriginActor) const
 {
         if (!OriginActor)
         {
-                return nullptr;
+        	return nullptr;
         }
 
         const UWorld* World = OriginActor->GetWorld();
         if (!World)
         {
-                return nullptr;
+        	return nullptr;
         }
 
         AEMRBaseMachine* ClosestMachine = nullptr;
@@ -74,17 +74,17 @@ AEMRBaseMachine* UEMRBTService_UpdateReturnToReceptionTarget::FindClosestRecepti
 
         for (TActorIterator<AEMRBaseMachine> It(World); It; ++It)
         {
-                if (!It->GetMachineTypeTag().MatchesTag(EMRTags::Machine::Reception::Root))
-                {
-                        continue;
-                }
+            if (!It->GetMachineTypeTag().MatchesTag(EMRTags::Machine::Reception::Root))
+            {
+                continue;
+            }
 
-                const float DistSq = FVector::DistSquared(OriginActor->GetActorLocation(), It->GetActorLocation());
-                if (DistSq < ClosestDistSq)
-                {
-                        ClosestDistSq = DistSq;
-                        ClosestMachine = *It;
-                }
+            const float DistSq = FVector::DistSquared(OriginActor->GetActorLocation(), It->GetActorLocation());
+            if (DistSq < ClosestDistSq)
+            {
+                ClosestDistSq = DistSq;
+                ClosestMachine = *It;
+            }
         }
 
         return ClosestMachine;
@@ -94,15 +94,15 @@ void UEMRBTService_UpdateReturnToReceptionTarget::UpdateBlackboardWithMachine(UB
 {
         if (!BlackboardComp)
         {
-                return;
+            return;
         }
 
         BlackboardComp->SetValueAsObject(BlackboardKey.SelectedKeyName, Machine);
 
         if (Machine)
         {
-                BlackboardComp->SetValueAsVector(TEXT("PatientWaitPointLocation"), Machine->GetPatientWaitPointLocation());
-                BlackboardComp->SetValueAsRotator(TEXT("PatientWaitPointRotation"), Machine->GetPatientWaitPointRotation());
+            BlackboardComp->SetValueAsVector(TEXT("PatientWaitPointLocation"), Machine->GetPatientWaitPointLocation());
+            BlackboardComp->SetValueAsRotator(TEXT("PatientWaitPointRotation"), Machine->GetPatientWaitPointRotation());
         }
 }
 
