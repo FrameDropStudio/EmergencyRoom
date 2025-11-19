@@ -143,9 +143,9 @@ namespace EMRTags
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Prisoner);
 		}
 		
-		namespace Phase
-		{
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
+                namespace Phase
+                {
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
 			
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interaction);
 			
@@ -165,11 +165,16 @@ namespace EMRTags
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Paying);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Paid);
 			
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Leaving);
-		}
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Leaving);
+                }
 
-		namespace Pathology
-		{
+                namespace State
+                {
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(ReturnToReception);
+                }
+
+                namespace Pathology
+                {
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(IschemicStroke);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Concussion);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(PulmonaryEmbolism);
