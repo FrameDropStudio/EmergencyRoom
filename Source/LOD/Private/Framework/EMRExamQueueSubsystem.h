@@ -6,6 +6,7 @@
 #include "ActiveGameplayEffectHandle.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "GameplayTagContainer.h"
+#include "Data/Config/EMRSubsystemConfig.h"
 #include "EMRExamQueueSubsystem.generated.h"
 
 class UGameplayEffect;
@@ -79,19 +80,23 @@ private:
 
     void NotifyMachinesOfType(FGameplayTag ExamTag);
 
-	bool HasAnyQueueTags(AEMRPatient* Patient) const;
+    bool HasAnyQueueTags(AEMRPatient* Patient) const;
 
-	void TransitionPatientToTreatment(AEMRPatient* Patient);
-	
-	UPROPERTY()
-	TMap<AEMRPatient*, FEMRQueueEffectHandles> PatientQueueEffects;
+    void TransitionPatientToTreatment(AEMRPatient* Patient);
 
-	UPROPERTY()
-	TMap<AEMRPatient*, FActiveGameplayEffectHandle> PatientPhaseEffects;
-	
-	void ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag PhaseTag);
+    UPROPERTY()
+    TMap<AEMRPatient*, FEMRQueueEffectHandles> PatientQueueEffects;
 
-	void ApplyQueueTagEffect(AEMRPatient* Patient, FGameplayTag ExamTag);
+    UPROPERTY()
+    TMap<AEMRPatient*, FActiveGameplayEffectHandle> PatientPhaseEffects;
+
+    void ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag PhaseTag);
+
+    void ApplyQueueTagEffect(AEMRPatient* Patient, FGameplayTag ExamTag);
+
+    void StoreQueueEffectHandle(AEMRPatient* Patient, FGameplayTag ExamTag, FActiveGameplayEffectHandle Handle);
 	
-	void StoreQueueEffectHandle(AEMRPatient* Patient, FGameplayTag ExamTag, FActiveGameplayEffectHandle Handle);
+    void RebuildExamQueueMappingsCache() const;
+
+    mutable TArray<FEMRExamQueueMappingRow> CachedExamQueueMappings;
 };

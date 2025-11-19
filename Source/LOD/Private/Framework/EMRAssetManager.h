@@ -1,8 +1,8 @@
-﻿
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "Data/Inventory/EMRShopItemData.h"
+#include "Data/Config/EMRSubsystemConfig.h"
 #include "Engine/AssetManager.h"
 
 #include "EMRAssetManager.generated.h"
@@ -14,6 +14,7 @@ class UEMRPatientSystemGenerics;
 class UEMRPatientData;
 struct FItemCollection;
 class UEMRShopItemData;
+class UEMRSubsystemConfig;
 
 UCLASS()
 class LOD_API UEMRAssetManager : public UAssetManager
@@ -72,4 +73,19 @@ private:
 	
 	UPROPERTY()
 	TObjectPtr<UEMREconomySystemGenerics> EconomySystemGenerics = nullptr;
+
+	/*******************************************/
+	/******************SUBSYSTEM****************/
+	/*******************************************/
+
+public:
+	UEMRSubsystemConfig* GetSubsystemConfig() const { return SubsystemConfig; }
+	void LoadSubsystemConfig(const FStreamableDelegate& LoadFinishedCallback);
+	bool CollectLoadedSubsystemConfig(TArray<const UEMRSubsystemConfig*>& OutLoadedSubsystemConfig);
+	
+private:
+	void OnSubsystemConfigLoadFinished(FStreamableDelegate Callback);
+	
+	UPROPERTY()
+	TObjectPtr<UEMRSubsystemConfig> SubsystemConfig = nullptr;
 };

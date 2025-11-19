@@ -322,6 +322,34 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForOximeter , "EMR.Patient.Queue.WaitingForOximeter", "Wait in queue for Oximeter");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForLabAnalyzer , "EMR.Patient.Queue.WaitingForLabAnalyzer", "Wait in queue for LabAnalyzer");
 		}
+
+			namespace TreatmentQueue
+		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Patient.TreatmentQueue", "Patient TreatmentQueue");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForBandageTreatment, "EMR.Patient.TreatmentQueue.WaitForBandageTreatment", "Patient requires a bandage treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForSutureTreatment, "EMR.Patient.TreatmentQueue.WaitForSutureTreatment", "Patient requires a suture treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForReductionTreatment, "EMR.Patient.TreatmentQueue.WaitForReductionTreatment", "Patient requires a reduction treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForCastTreatment, "EMR.Patient.TreatmentQueue.WaitForCastTreatment", "Patient requires a cast treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForSlingTreatment, "EMR.Patient.TreatmentQueue.WaitForSlingTreatment", "Patient requires a sling treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForSplintTreatment, "EMR.Patient.TreatmentQueue.WaitForSplintTreatment", "Patient requires a splint treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForHydrationTreatment, "EMR.Patient.TreatmentQueue.WaitForHydrationTreatment", "Patient requires hydration treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForOxygenTreatment, "EMR.Patient.TreatmentQueue.WaitForOxygenTreatment", "Patient requires oxygen therapy");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForObservationTreatment, "EMR.Patient.TreatmentQueue.WaitForObservationTreatment", "Patient requires observation");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForIntravenousThrombolysisTreatment, "EMR.Patient.TreatmentQueue.WaitForIntravenousThrombolysisTreatment", "Patient requires IV thrombolysis");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForIntravenousAntiInflammatoryTreatment, "EMR.Patient.TreatmentQueue.WaitForIntravenousAntiInflammatoryTreatment", "Patient requires IV anti-inflammatory treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForIntravenousAntibioticTreatment, "EMR.Patient.TreatmentQueue.WaitForIntravenousAntibioticTreatment", "Patient requires IV antibiotic treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForIntravenousDiureticTreatment, "EMR.Patient.TreatmentQueue.WaitForIntravenousDiureticTreatment", "Patient requires IV diuretic treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForIntravenousInsulinTreatment, "EMR.Patient.TreatmentQueue.WaitForIntravenousInsulinTreatment", "Patient requires IV insulin treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForIntravenousAdrenalineTreatment, "EMR.Patient.TreatmentQueue.WaitForIntravenousAdrenalineTreatment", "Patient requires IV adrenaline treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForOralAnalgesicTreatment, "EMR.Patient.TreatmentQueue.WaitForOralAnalgesicTreatment", "Patient requires oral analgesic treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForOralAnticoagulantTreatment, "EMR.Patient.TreatmentQueue.WaitForOralAnticoagulantTreatment", "Patient requires oral anticoagulant treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForOralAntiInflammatoryTreatment, "EMR.Patient.TreatmentQueue.WaitForOralAntiInflammatoryTreatment", "Patient requires oral anti-inflammatory treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForOralAntibioticTreatment, "EMR.Patient.TreatmentQueue.WaitForOralAntibioticTreatment", "Patient requires oral antibiotic treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForOralCorticosteroidTreatment, "EMR.Patient.TreatmentQueue.WaitForOralCorticosteroidTreatment", "Patient requires oral corticosteroid treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForOralAntimigraineTreatment, "EMR.Patient.TreatmentQueue.WaitForOralAntimigraineTreatment", "Patient requires oral antimigraine treatment");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForOralAspirinTreatment, "EMR.Patient.TreatmentQueue.WaitForOralAspirinTreatment", "Patient requires oral aspirin treatment");
+		}
+
 	}
 
 	// ------------------------------------------------------------------------

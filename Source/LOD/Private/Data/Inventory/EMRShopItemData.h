@@ -46,15 +46,15 @@ public:
 	virtual FPrimaryAssetId GetPrimaryAssetId() const override;
 	static FPrimaryAssetType GetShopItemAssetType();
 
-        UTexture2D* GetItemIcon() const;
-        FText GetItemName() const { return ItemName; }
-        FText GetItemDescription() const { return ItemDescription; }
-        bool IsItemConsumable() const { return bItemConsumable; }
-        TSubclassOf<UGameplayEffect> GetItemConsumedEffect() const { return ItemConsumedEffect; }
-        int32 GetItemPrice() const { return ItemPrice; }
-        FGameplayTag GetItemType() const { return ItemType; }
-        TSubclassOf<AActor> GetWorldItemClass() const { return WorldItemClass; }
-        UStaticMesh* GetWorldItemMesh() const;
+    UTexture2D* GetItemIcon() const;
+    FText GetItemName() const { return ItemName; }
+    FText GetItemDescription() const { return ItemDescription; }
+    bool IsItemConsumable() const { return bItemConsumable; }
+    TSubclassOf<UGameplayEffect> GetItemConsumedEffect() const { return ItemConsumedEffect; }
+    int32 GetItemPrice() const { return ItemPrice; }
+    FGameplayTag GetItemType() const { return ItemType; }
+    TSubclassOf<AActor> GetWorldItemClass() const { return WorldItemClass; }
+    UStaticMesh* GetWorldItemMesh() const;
 	
 private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")

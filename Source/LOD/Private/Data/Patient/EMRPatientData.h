@@ -82,9 +82,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	TSubclassOf<UGameplayEffect> GetQueueEffect(FGameplayTag QueueTag) const;
 
-	// Mapping used by treatment gameplay abilities.
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS")
-	TObjectPtr<UDataTable> TreatmentMappingTable;
+	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+	TSoftObjectPtr<UDataTable> GetExamQueueMappingTable() const { return ExamQueueMappingTable; }
+	
+	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+	TSoftObjectPtr<UDataTable> GetTreatmentMappingTable() const { return TreatmentMappingTable; }
+
 	
 private:
 	// Identity
@@ -135,4 +138,11 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS", meta = (DisplayName = "Initialization Effect Class"))
 	TSubclassOf<UGameplayEffect> InitializationEffectClass;
+
+	// Mapping used by treatment gameplay abilities.
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS")
+	TSoftObjectPtr<UDataTable> TreatmentMappingTable;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Data", meta = (RowType = "FEMRExamQueueMappingRow"))
+	TSoftObjectPtr<UDataTable> ExamQueueMappingTable = nullptr;
 };

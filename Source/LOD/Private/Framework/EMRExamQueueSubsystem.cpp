@@ -1,22 +1,26 @@
-﻿
-#include "Framework/EMRExamQueueSubsystem.h"
+﻿#include "Framework/EMRExamQueueSubsystem.h"
 
 #include "AI/EMRPatient.h"
 #include "EMRTags.h"
 #include "AbilitySystemComponent.h"
 #include "EMRTreatmentSubsystem.h"
+#include "Data/EMRExamQueueMappingRow.h"
 #include "Data/Patient/EMRPatientData.h"
+#include "Framework/EMRAssetManager.h"
 
 
 void UEMRExamQueueSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
+
+    RebuildExamQueueMappingsCache();
 }
 
 
 void UEMRExamQueueSubsystem::Deinitialize()
 {
     ExamQueueMap.Empty();
+    CachedExamQueueMappings.Reset();
     Super::Deinitialize();
 }
 
@@ -238,32 +242,32 @@ void UEMRExamQueueSubsystem::RemoveQueueTagFromPatient(AEMRPatient* Patient, FGa
 
 FGameplayTag UEMRExamQueueSubsystem::GetQueueTagForExam(FGameplayTag ExamTag) const
 {
-    static TMap<FGameplayTag, FGameplayTag> ExamToQueueMap;
-
-    if (ExamToQueueMap.Num() == 0)
+    if (!ExamTag.IsValid())
     {
-        ExamToQueueMap.Add(EMRTags::Machine::XRay::Root, EMRTags::Patient::Queue::WaitingForXRay);
-        ExamToQueueMap.Add(EMRTags::Machine::CTScan::Root, EMRTags::Patient::Queue::WaitingForCTScan);
-        ExamToQueueMap.Add(EMRTags::Machine::Ultrasound::Root, EMRTags::Patient::Queue::WaitingForUltrasound);
-        ExamToQueueMap.Add(EMRTags::Machine::Electrocardiogram::Root, EMRTags::Patient::Queue::WaitingForElectrocardiogram);
-        ExamToQueueMap.Add(EMRTags::Machine::Oximeter::Root, EMRTags::Patient::Queue::WaitingForOximeter);
-    	
-        ExamToQueueMap.Add(EMRTags::Machine::LabAnalyzer::Root, EMRTags::Patient::Queue::WaitingForLabAnalyzer);
-        ExamToQueueMap.Add(EMRTags::Machine::LabAnalyzer::Root, EMRTags::Patient::Queue::WaitingForLabAnalyzer);
-        ExamToQueueMap.Add(EMRTags::Machine::LabAnalyzer::Root, EMRTags::Patient::Queue::WaitingForLabAnalyzer);
-        ExamToQueueMap.Add(EMRTags::Machine::LabAnalyzer::Root, EMRTags::Patient::Queue::WaitingForLabAnalyzer);
+        UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] Invalid ExamTag"));
+        return FGameplayTag::EmptyTag;
     }
 
-    for (const auto& Pair : ExamToQueueMap)
+    if (CachedExamQueueMappings.Num() == 0)
     {
-        if (ExamTag.MatchesTag(Pair.Key) || Pair.Key.MatchesTag(ExamTag))
+       RebuildExamQueueMappingsCache();
+    }
+
+    for (const FEMRExamQueueMappingRow& Mapping : CachedExamQueueMappings)
+    {
+        if (!Mapping.ExamTag.IsValid() || !Mapping.QueueTag.IsValid())
         {
-            return Pair.Value;
+            continue;
+        }
+
+        if (ExamTag.MatchesTagExact(Mapping.ExamTag))
+        {
+            return Mapping.QueueTag;
         }
     }
     
-	UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] No queue tag found for exam: %s"), *ExamTag.ToString());
-	return FGameplayTag::EmptyTag;
+    UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] No queue tag found for exam: %s"), *ExamTag.ToString());
+    return FGameplayTag::EmptyTag;
 }
 
 
@@ -356,13 +360,13 @@ void UEMRExamQueueSubsystem::ApplyQueueTagEffect(AEMRPatient* Patient, FGameplay
 
 void UEMRExamQueueSubsystem::StoreQueueEffectHandle(AEMRPatient* Patient, FGameplayTag ExamTag, FActiveGameplayEffectHandle Handle)
 {
-	if (!Patient || !ExamTag.IsValid() || !Handle.IsValid())
-	{
-		return;
-	}
+    if (!Patient || !ExamTag.IsValid() || !Handle.IsValid())
+    {
+        return;
+    }
 
-	FEMRQueueEffectHandles& PatientEffects = PatientQueueEffects.FindOrAdd(Patient);
-	PatientEffects.EffectHandles.Add(ExamTag, Handle);
+    FEMRQueueEffectHandles& PatientEffects = PatientQueueEffects.FindOrAdd(Patient);
+    PatientEffects.EffectHandles.Add(ExamTag, Handle);
 }
 
 
@@ -412,4 +416,38 @@ void UEMRExamQueueSubsystem::TransitionPatientToTreatment(AEMRPatient* Patient)
 	{
 		UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem] TreatmentSubsystem not found!"));
 	}
+}
+
+
+void UEMRExamQueueSubsystem::RebuildExamQueueMappingsCache() const
+{
+    CachedExamQueueMappings.Reset();
+
+    UEMRSubsystemConfig* SubsystemConfig = UEMRAssetManager::Get().GetSubsystemConfig();
+    if (!SubsystemConfig)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] SubsystemConfig not loaded"));
+        return;
+    }
+
+    UDataTable* MappingTable = SubsystemConfig->GetExamQueueMappingTable();
+    if (!MappingTable)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] ExamQueueMappingTable is not set"));
+        return;
+    }
+
+    static const FString Context(TEXT("ExamQueueMappings"));
+    TArray<FEMRExamQueueMappingRow*> Rows;
+    MappingTable->GetAllRows(Context, Rows);
+
+    for (const FEMRExamQueueMappingRow* Row : Rows)
+    {
+        if (!Row)
+        {
+            continue;
+        }
+
+        CachedExamQueueMappings.Add(*Row);
+    }
 }

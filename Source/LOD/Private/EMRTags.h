@@ -276,6 +276,33 @@ namespace EMRTags
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForOximeter);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForLabAnalyzer);
 		}
+
+		namespace TreatmentQueue
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForBandageTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForSutureTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForReductionTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForCastTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForSlingTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForSplintTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForHydrationTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForOxygenTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForObservationTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForIntravenousThrombolysisTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForIntravenousAntiInflammatoryTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForIntravenousAntibioticTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForIntravenousDiureticTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForIntravenousInsulinTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForIntravenousAdrenalineTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForOralAnalgesicTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForOralAnticoagulantTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForOralAntiInflammatoryTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForOralAntibioticTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForOralCorticosteroidTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForOralAntimigraineTreatment);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForOralAspirinTreatment);
+		}
 	}
 
 	
