@@ -8,6 +8,7 @@
 #include "Data/Patient/EMRPatientData.h"
 #include "Engine/StreamableManager.h"
 #include "Framework/EMRAssetManager.h"
+#include "Framework/EMRNavigationIntentSubsystem.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Net/UnrealNetwork.h"
 
@@ -50,12 +51,17 @@ FGameplayEventData AEMRPatient::GetInteractionEventData_Implementation(AActor* I
 
 void AEMRPatient::BeginPlay()
 {
-	Super::BeginPlay();
+        Super::BeginPlay();
 
-	if (HasAuthority())
-	{
-		InitializeAbilitySystemComponent();
-	}
+        if (HasAuthority())
+        {
+                InitializeAbilitySystemComponent();
+
+                if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+                {
+                        NavigationSubsystem->RegisterPatient(this);
+                }
+        }
 }
 
 

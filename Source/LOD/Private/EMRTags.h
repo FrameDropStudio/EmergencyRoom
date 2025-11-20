@@ -133,10 +133,10 @@ namespace EMRTags
 	// ------------------------------------------------------------------------
 	// Patient
 	// ------------------------------------------------------------------------
-	namespace Patient
-	{
-		namespace Type
-		{
+        namespace Patient
+        {
+                namespace Type
+                {
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Normal);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Impatient);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Drunk);
@@ -248,6 +248,15 @@ namespace EMRTags
 		    UE_DECLARE_GAMEPLAY_TAG_EXTERN(Photophobia);
 		    UE_DECLARE_GAMEPLAY_TAG_EXTERN(LipTongueThroatSwelling);
             UE_DECLARE_GAMEPLAY_TAG_EXTERN(Hives);
+        }
+
+        namespace Navigation
+        {
+                namespace Intent
+                {
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(ReturnToReception);
+                }
         }
 
 
