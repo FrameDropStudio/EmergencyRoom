@@ -35,13 +35,13 @@ void UEMRExamQueueSubsystem::Deinitialize()
 
 void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const TArray<FGameplayTag>& ExamTags)
 {
-        if (!Patient)
-        {
-                UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem] Patient is NULL"));
-                return;
-        }
+    if (!Patient)
+    {
+        UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem] Patient is NULL"));
+        return;
+    }
 
-        RemoveReturnToReceptionTag(Patient);
+    RemoveReturnToReceptionTag(Patient);
 
 	if (ExamTags.Num() == 0)
 	{
@@ -479,11 +479,11 @@ void UEMRExamQueueSubsystem::SendPatientBackToReception(AEMRPatient* Patient)
 
     ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingInReception);
 
-        ApplyReturnToReceptionTag(Patient);
+    ApplyReturnToReceptionTag(Patient);
 
-        AEMRAIController* AIController = Cast<AEMRAIController>(Patient->GetController());
-        if (AIController)
-        {
+    AEMRAIController* AIController = Cast<AEMRAIController>(Patient->GetController());
+    if (AIController)
+    {
 		UBlackboardComponent* BB = AIController->GetBlackboardComponent();
 		if (BB)
 		{
@@ -497,70 +497,70 @@ void UEMRExamQueueSubsystem::SendPatientBackToReception(AEMRPatient* Patient)
 
 void UEMRExamQueueSubsystem::ApplyReturnToReceptionTag(AEMRPatient* Patient)
 {
-        if (!Patient)
+    if (!Patient)
+    {
+            return;
+    }
+
+    UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+    const UEMRPatientData* PatientData = Patient->GetPatientData();
+
+    if (!ASC || !PatientData)
+    {
+        return;
+    }
+
+    if (const FActiveGameplayEffectHandle* Handle = PatientReturnToReceptionEffects.Find(Patient))
+    {
+        if (Handle->IsValid())
         {
-                return;
+            return;
         }
+    }
 
-        UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
-        const UEMRPatientData* PatientData = Patient->GetPatientData();
+    TSubclassOf<UGameplayEffect> TagEffect = PatientData->AddTagsToPatientEffect;
+    if (!TagEffect)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] AddTagsToPatientEffect missing on PatientData"));
+        return;
+    }
 
-        if (!ASC || !PatientData)
-        {
-                return;
-        }
+    FGameplayEffectContextHandle EffectContext = ASC->MakeEffectContext();
+    EffectContext.AddSourceObject(this);
 
-        if (const FActiveGameplayEffectHandle* Handle = PatientReturnToReceptionEffects.Find(Patient))
-        {
-                if (Handle->IsValid())
-                {
-                        return;
-                }
-        }
+    FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(TagEffect, 1.0f, EffectContext);
 
-        TSubclassOf<UGameplayEffect> TagEffect = PatientData->AddTagsToPatientEffect;
-        if (!TagEffect)
-        {
-                UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] AddTagsToPatientEffect missing on PatientData"));
-                return;
-        }
-
-        FGameplayEffectContextHandle EffectContext = ASC->MakeEffectContext();
-        EffectContext.AddSourceObject(this);
-
-        FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(TagEffect, 1.0f, EffectContext);
-
-        if (SpecHandle.IsValid())
-        {
-                SpecHandle.Data->DynamicGrantedTags.AddTag(EMRTags::Patient::State::ReturnToReception);
-                FActiveGameplayEffectHandle ActiveHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
-                PatientReturnToReceptionEffects.Add(Patient, ActiveHandle);
-        }
+    if (SpecHandle.IsValid())
+    {
+        SpecHandle.Data->DynamicGrantedTags.AddTag(EMRTags::Patient::State::ReturnToReception);
+        FActiveGameplayEffectHandle ActiveHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+        PatientReturnToReceptionEffects.Add(Patient, ActiveHandle);
+    }
 }
 
 
 void UEMRExamQueueSubsystem::RemoveReturnToReceptionTag(AEMRPatient* Patient)
 {
-        if (!Patient)
-        {
-                return;
-        }
+    if (!Patient)
+    {
+        return;
+    }
 
-        FActiveGameplayEffectHandle* Handle = PatientReturnToReceptionEffects.Find(Patient);
-        if (!Handle)
-        {
-                return;
-        }
+    FActiveGameplayEffectHandle* Handle = PatientReturnToReceptionEffects.Find(Patient);
+    if (!Handle)
+    {
+        return;
+    }
 
-        if (Handle->IsValid())
+    if (Handle->IsValid())
+    {
+        if (UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent())
         {
-                if (UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent())
-                {
-                        ASC->RemoveActiveGameplayEffect(*Handle);
-                }
+                ASC->RemoveActiveGameplayEffect(*Handle);
         }
+    }
 
-        PatientReturnToReceptionEffects.Remove(Patient);
+    PatientReturnToReceptionEffects.Remove(Patient);
 }
 
 
@@ -672,18 +672,18 @@ FGameplayTagContainer UEMRExamQueueSubsystem::GetRequiredExamCompletionTagsForPa
 {
     if (!Patient)
     {
-            return FGameplayTagContainer::EmptyContainer;
+        return FGameplayTagContainer::EmptyContainer;
     }
 
     if (CachedExamRequirements.Num() == 0)
     {
-            BuildExamRequirementMappingsCache();
+        BuildExamRequirementMappingsCache();
     }
 
     const UEMRPatientData* PatientData = Patient->GetPatientData();
     if (!PatientData)
     {
-            return FGameplayTagContainer::EmptyContainer;
+        return FGameplayTagContainer::EmptyContainer;
     }
 
     const FGameplayTagContainer Pathologies = PatientData->GetPathologies();
@@ -719,13 +719,13 @@ FGameplayTagContainer UEMRExamQueueSubsystem::GetRequiredExamMachineTagsForPatie
 
 	if (CachedExamRequirements.Num() == 0)
 	{
-	        BuildExamRequirementMappingsCache();
+	    BuildExamRequirementMappingsCache();
 	}
 
 	const UEMRPatientData* PatientData = Patient->GetPatientData();
 	if (!PatientData)
 	{
-	        return FGameplayTagContainer::EmptyContainer;
+	    return FGameplayTagContainer::EmptyContainer;
 	}
 
 	const FGameplayTagContainer Pathologies = PatientData->GetPathologies();
@@ -856,15 +856,15 @@ void UEMRExamQueueSubsystem::BuildExamRequirementMappingsCache() const
 
     if (LoadedSubsystemConfig.Num() <= 0)
     {
-            UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] SubsystemConfig not loaded"));
-            return;
+        UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] SubsystemConfig not loaded"));
+        return;
     }
 
     UDataTable* MappingTable = LoadedSubsystemConfig[0]->GetExamRequirementsFromPathologyTable();
     if (!MappingTable)
     {
-            UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] Exam requirements table is not set"));
-            return;
+        UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] Exam requirements table is not set"));
+        return;
     }
 
     static const FString Context(TEXT("ExamRequirementMappings"));

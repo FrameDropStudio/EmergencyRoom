@@ -178,9 +178,9 @@ void UEMRReceptionMachineTaskWidget::ToggleExamSelection(FGameplayTag ExamTag)
 
 void UEMRReceptionMachineTaskWidget::UpdateButtonVisuals(UButton* Button, FGameplayTag ExamTag)
 {
-        if (!Button)
-        {
-                return;
+	if (!Button)
+	{
+		return;
 	}
 
 	const bool bIsSelected = SelectedExams.Contains(ExamTag);
@@ -195,7 +195,7 @@ void UEMRReceptionMachineTaskWidget::UpdateButtonVisuals(UButton* Button, FGamep
 	ButtonStyle.Pressed.TintColor = FSlateColor(TintColor);
 
 	// Apply modified style
-        Button->SetStyle(ButtonStyle);
+	Button->SetStyle(ButtonStyle);
 }
 
 

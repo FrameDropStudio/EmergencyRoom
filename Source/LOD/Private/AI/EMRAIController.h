@@ -4,7 +4,8 @@
 #include "CoreMinimal.h"
 #include "AIController.h"
 #include "GameplayTagContainer.h"
-#include "GameplayMessageTypes.h"
+#include "GameFramework/GameplayMessageSubsystem.h"
+//#include "GameplayMessageTypes.h"
 #include "EMRAIController.generated.h"
 
 
@@ -19,18 +20,18 @@ class AEMRAIController : public AAIController
         GENERATED_BODY()
 
 public:
-        AEMRAIController();
-        virtual void OnPossess(APawn* InPawn) override;
-        virtual void OnUnPossess() override;
+    AEMRAIController();
+    virtual void OnPossess(APawn* InPawn) override;
+    virtual void OnUnPossess() override;
 
 protected:
-        virtual void BeginPlay() override;
+    virtual void BeginPlay() override;
 
 private:
-        void GetPawnBlackboardComponent();
+    void GetPawnBlackboardComponent();
 
-        void RegisterNavigationIntentListener();
-        void HandleNavigationIntentMessage(FGameplayTag ChannelTag, const struct FEMRNavigationIntentMessage& Message);
+    void RegisterNavigationIntentListener();
+    void HandleNavigationIntentMessage(FGameplayTag ChannelTag, const struct FEMRNavigationIntentMessage& Message);
 
 	bool IsPawnStunned() { return bPawnStunned; };
 	
@@ -46,9 +47,9 @@ private:
 	UPROPERTY(Transient, VisibleDefaultsOnly, Category = "EMR|Behavior")
 	TObjectPtr<UBlackboardComponent> BlackboardComponent = nullptr;
 
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|Behavior")
-        FName TargetBlackboardKeyName = TEXT("Target");
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Behavior")
+    FName TargetBlackboardKeyName = TEXT("Target");
 
-        FGameplayMessageListenerHandle NavigationIntentListenerHandle;
-        TWeakObjectPtr<class AEMRPatient> ControlledPatient;
+    FGameplayMessageListenerHandle NavigationIntentListenerHandle;
+    TWeakObjectPtr<class AEMRPatient> ControlledPatient;
 };

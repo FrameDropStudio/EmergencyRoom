@@ -4,8 +4,7 @@
 #include "AI/EMRPatient.h"
 #include "EngineUtils.h"
 #include "Framework/EMRAssetManager.h"
-#include "GameplayMessageSubsystem.h"
-#include "GameplayMessageTypes.h"
+#include "GameFramework/GameplayMessageSubsystem.h"
 #include "Machines/EMRBaseMachine.h"
 #include "Data/Config/EMRSubsystemConfig.h"
 
@@ -112,7 +111,7 @@ void UEMRNavigationIntentSubsystem::RegisterTagListeners(AEMRPatient* Patient, U
             continue;
         }
 
-        FGameplayEventTagMulticastDelegate& Delegate = ASC->RegisterGameplayTagEvent(Pair.Key, EGameplayTagEventType::NewOrRemoved);
+        FOnGameplayEffectTagCountChanged& Delegate = ASC->RegisterGameplayTagEvent(Pair.Key, EGameplayTagEventType::NewOrRemoved);
         FDelegateHandle Handle = Delegate.AddUObject(this, &ThisClass::HandlePatientTagChanged, Patient);
 
         FEMRNavigationTagListener Listener;
@@ -124,6 +123,7 @@ void UEMRNavigationIntentSubsystem::RegisterTagListeners(AEMRPatient* Patient, U
 
     PatientTagListeners.Add(Patient, Listeners);
 }
+
 
 void UEMRNavigationIntentSubsystem::HandlePatientTagChanged(const FGameplayTag Tag, int32 NewCount, AEMRPatient* Patient)
 {
@@ -141,6 +141,7 @@ void UEMRNavigationIntentSubsystem::HandlePatientTagChanged(const FGameplayTag T
 
     PublishNavigationIntent(Patient, *Mapping);
 }
+
 
 void UEMRNavigationIntentSubsystem::PublishNavigationIntent(AEMRPatient* Patient, const FEMRNavigationTargetData& Mapping)
 {
@@ -172,6 +173,7 @@ void UEMRNavigationIntentSubsystem::PublishNavigationIntent(AEMRPatient* Patient
     MessageSubsystem.BroadcastMessage(Message.MessageTag, Message);
 }
 
+
 AActor* UEMRNavigationIntentSubsystem::ResolveNavigationTarget(AEMRPatient* Patient, const FEMRNavigationTargetData& Mapping) const
 {
     if (!Patient)
@@ -196,6 +198,7 @@ AActor* UEMRNavigationIntentSubsystem::ResolveNavigationTarget(AEMRPatient* Pati
 
     return nullptr;
 }
+
 
 AEMRBaseMachine* UEMRNavigationIntentSubsystem::FindClosestMachine(AActor* OriginActor, const FGameplayTag& MachineTypeTag) const
 {
