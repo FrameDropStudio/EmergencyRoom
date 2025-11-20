@@ -220,9 +220,7 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
 		UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] ExamQueueSubsystem is NULL"));
 		return;
 	}
-    
-	UE_LOG(LogTemp, Warning, TEXT("[PlayerController::Server_CompleteReceptionTask] Adding %d exams for patient %s"), 
-		Exams.Num(), *Patient->GetName());
+	
 
 	ExamQueue->AddPatientToExamQueue(Patient, Exams);
 }

@@ -66,25 +66,23 @@ void UEMRGameplayAbility_PerformXRay::ActivateAbility(const FGameplayAbilitySpec
 		}
     }
 
-	if (!HasAuthority(&ActivationInfo))
+
+	AEMRPlayerController* PlayerController = ActorInfo ? Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get()) : nullptr;
+	if (!PlayerController && ActorInfo && ActorInfo->AvatarActor.IsValid())
 	{
-		AEMRPlayerController* PlayerController = ActorInfo ? Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get()) : nullptr;
-		if (!PlayerController && ActorInfo && ActorInfo->AvatarActor.IsValid())
-		{
-			PlayerController = Cast<AEMRPlayerController>(ActorInfo->AvatarActor->GetInstigatorController());
-		}
-			
-		if (!PlayerController)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[GA_Interact] No PlayerController (Owner=%s Avatar=%s)"),
-				ActorInfo ? *GetNameSafe(ActorInfo->OwnerActor.Get()) : TEXT("nullptr"),
-				ActorInfo ? *GetNameSafe(ActorInfo->AvatarActor.Get()) : TEXT("nullptr"));
-			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-			return;
-		}
-	
-		PlayerController->CloseMachineInteractionUI();
+		PlayerController = Cast<AEMRPlayerController>(ActorInfo->AvatarActor->GetInstigatorController());
 	}
+		
+	if (!PlayerController)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[GA_Interact] No PlayerController (Owner=%s Avatar=%s)"),
+			ActorInfo ? *GetNameSafe(ActorInfo->OwnerActor.Get()) : TEXT("nullptr"),
+			ActorInfo ? *GetNameSafe(ActorInfo->AvatarActor.Get()) : TEXT("nullptr"));
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+	
+	PlayerController->CloseMachineInteractionUI();
 
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
