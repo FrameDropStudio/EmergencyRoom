@@ -8,8 +8,7 @@
 #include "Data/EMRExamMachineCompletionMapping.h"
 #include "Data/Patient/EMRPatientData.h"
 #include "EMRTreatmentSubsystem.h"
-#include "AI/EMRAIController.h"
-#include "BehaviorTree/BlackboardComponent.h"
+#include "Framework/EMRNavigationIntentSubsystem.h"
 #include "Framework/EMRAssetManager.h"
 
 
@@ -481,16 +480,11 @@ void UEMRExamQueueSubsystem::SendPatientBackToReception(AEMRPatient* Patient)
 
     ApplyReturnToReceptionTag(Patient);
 
-    AEMRAIController* AIController = Cast<AEMRAIController>(Patient->GetController());
-    if (AIController)
+    if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
-		UBlackboardComponent* BB = AIController->GetBlackboardComponent();
-		if (BB)
-		{
-			BB->SetValueAsObject("CurrentMachine", nullptr);
-		}
-	}
-	
+        NavigationSubsystem->BroadcastNavigationIntentToMachine(Patient, EMRTags::GMS::AI::Navigation::MoveToReception, EMRTags::Machine::Reception::Root);
+    }
+
     OnPatientSentBackToReception.Broadcast(Patient);
 }
 

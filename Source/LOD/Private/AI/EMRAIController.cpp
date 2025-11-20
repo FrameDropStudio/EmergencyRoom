@@ -90,15 +90,45 @@ void AEMRAIController::HandleNavigationIntentMessage(FGameplayTag ChannelTag, co
         return;
     }
 
+    const bool bMoveToBed = Message.MessageTag.MatchesTag(EMRTags::GMS::AI::Navigation::MoveToBed);
+
     if (AActor* TargetActor = Message.TargetActor.Get())
     {
-        BlackboardComponent->SetValueAsObject(TEXT("CurrentMachine"), TargetActor);
-        BlackboardComponent->SetValueAsVector(TEXT("PatientWaitPointLocation"), TargetActor->GetActorLocation());
-        BlackboardComponent->SetValueAsRotator(TEXT("PatientWaitPointRotation"), TargetActor->GetActorRotation());
+        if (bMoveToBed)
+        {
+            BlackboardComponent->ClearValue(TEXT("CurrentMachine"));
+            BlackboardComponent->SetValueAsObject(TEXT("CurrentTreatmentBed"), TargetActor);
+        }
+        else
+        {
+            BlackboardComponent->SetValueAsObject(TEXT("CurrentMachine"), TargetActor);
+            BlackboardComponent->ClearValue(TEXT("CurrentTreatmentBed"));
+        }
+
+        const FVector TargetLocation = Message.bHasTargetLocation ? Message.TargetLocation : TargetActor->GetActorLocation();
+        const FRotator TargetRotation = Message.bHasTargetRotation ? Message.TargetRotation : TargetActor->GetActorRotation();
+
+        BlackboardComponent->SetValueAsVector(TEXT("PatientWaitPointLocation"), TargetLocation);
+        BlackboardComponent->SetValueAsRotator(TEXT("PatientWaitPointRotation"), TargetRotation);
+
+        if (bMoveToBed)
+        {
+            BlackboardComponent->SetValueAsVector(TEXT("TreatmentBedLocation"), TargetLocation);
+            BlackboardComponent->SetValueAsRotator(TEXT("TreatmentBedRotation"), TargetRotation);
+        }
+        else
+        {
+            BlackboardComponent->ClearValue(TEXT("TreatmentBedLocation"));
+            BlackboardComponent->ClearValue(TEXT("TreatmentBedRotation"));
+        }
     }
-    else if (!Message.TargetLocation.IsNearlyZero())
+    else if (Message.bHasTargetLocation)
     {
         BlackboardComponent->ClearValue(TEXT("CurrentMachine"));
         BlackboardComponent->SetValueAsVector(TEXT("PatientWaitPointLocation"), Message.TargetLocation);
+        if (Message.bHasTargetRotation)
+        {
+            BlackboardComponent->SetValueAsRotator(TEXT("PatientWaitPointRotation"), Message.TargetRotation);
+        }
     }
 }

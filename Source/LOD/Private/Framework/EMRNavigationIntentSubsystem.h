@@ -29,6 +29,15 @@ struct FEMRNavigationIntentMessage
     FVector TargetLocation = FVector::ZeroVector;
 
     UPROPERTY(BlueprintReadOnly)
+    FRotator TargetRotation = FRotator::ZeroRotator;
+
+    UPROPERTY(BlueprintReadOnly)
+    bool bHasTargetLocation = false;
+
+    UPROPERTY(BlueprintReadOnly)
+    bool bHasTargetRotation = false;
+
+    UPROPERTY(BlueprintReadOnly)
     FGameplayTag MachineTypeTag;
 
     UPROPERTY(BlueprintReadOnly)
@@ -61,6 +70,18 @@ public:
 
     /** Register a patient so the subsystem can listen to its navigation-related gameplay tags. */
     void RegisterPatient(AEMRPatient* Patient);
+
+    /**
+     * Broadcasts a navigation intent directly to the Gameplay Message Subsystem.
+     * Optional target actor/location/rotation let callers override where the patient should move.
+     */
+    void BroadcastNavigationIntent(AEMRPatient* Patient, const FGameplayTag& MessageTag, AActor* TargetActor, const FVector& TargetLocation, const FRotator& TargetRotation, const FGameplayTag& MachineTypeTag = FGameplayTag());
+
+    /** Convenience wrapper to resolve the closest machine matching MachineTypeTag when no explicit target is provided. */
+    void BroadcastNavigationIntentToMachine(AEMRPatient* Patient, const FGameplayTag& MessageTag, const FGameplayTag& MachineTypeTag);
+
+    /** Returns the gameplay message tag configured for a given machine type via the navigation intent mapping table. */
+    FGameplayTag GetNavigationMessageTagForMachine(const FGameplayTag& MachineTypeTag) const;
 
 private:
     void LoadSubsystemConfig();
