@@ -160,8 +160,20 @@ namespace EMRTags
 
                 namespace State
                 {
-                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(ReturnToReception, "EMR.Patient.State.ReturnToReception", "Patient must return to reception");
+UE_DEFINE_GAMEPLAY_TAG_COMMENT(ReturnToReception, "EMR.Patient.State.ReturnToReception", "Patient must return to reception");
+}
+
+namespace EMRTags
+{
+        namespace Navigation
+        {
+                namespace Intent
+                {
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Navigation.Intent", "Root tag for navigation intents");
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(ReturnToReception, "EMR.Navigation.Intent.ReturnToReception", "Navigation intent for returning to reception");
                 }
+        }
+}
 
                 namespace Pathology
                 {

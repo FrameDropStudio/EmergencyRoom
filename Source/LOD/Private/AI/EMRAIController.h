@@ -4,27 +4,33 @@
 #include "CoreMinimal.h"
 #include "AIController.h"
 #include "GameplayTagContainer.h"
+#include "GameplayMessageTypes.h"
 #include "EMRAIController.generated.h"
 
 
 
 struct FAIStimulus;
 class UAISenseConfig_Sight;
+struct FEMRNavigationIntentMessage;
 
 UCLASS()
 class AEMRAIController : public AAIController
 {
-	GENERATED_BODY()
+        GENERATED_BODY()
 
 public:
-	AEMRAIController();
-	virtual void OnPossess(APawn* InPawn) override;
+        AEMRAIController();
+        virtual void OnPossess(APawn* InPawn) override;
+        virtual void OnUnPossess() override;
 
 protected:
-	virtual void BeginPlay() override;
+        virtual void BeginPlay() override;
 
 private:
-	void GetPawnBlackboardComponent();
+        void GetPawnBlackboardComponent();
+
+        void RegisterNavigationIntentListener();
+        void HandleNavigationIntentMessage(FGameplayTag ChannelTag, const struct FEMRNavigationIntentMessage& Message);
 
 	bool IsPawnStunned() { return bPawnStunned; };
 	
@@ -40,6 +46,9 @@ private:
 	UPROPERTY(Transient, VisibleDefaultsOnly, Category = "EMR|Behavior")
 	TObjectPtr<UBlackboardComponent> BlackboardComponent = nullptr;
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Behavior")
-	FName TargetBlackboardKeyName = TEXT("Target");
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|Behavior")
+        FName TargetBlackboardKeyName = TEXT("Target");
+
+        FGameplayMessageListenerHandle NavigationIntentListenerHandle;
+        TWeakObjectPtr<class AEMRPatient> ControlledPatient;
 };
