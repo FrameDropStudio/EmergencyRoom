@@ -76,6 +76,12 @@ FGameplayEventData AEMRClinicItemActor::GetInteractionEventData_Implementation(A
 void AEMRClinicItemActor::SetItemData(const UEMRShopItemData* InItemData)
 {
     ItemData = InItemData;
+
+	if (CarryableComponent && ItemData)
+	{
+		CarryableComponent->SetUseObjectEventTag(ItemData->GetUseItemTag());
+	}
+	
     ApplyItemDataToMesh();
 }
 
@@ -101,6 +107,11 @@ void AEMRClinicItemActor::SetItemOwner(AActor* NewOwner)
 
 void AEMRClinicItemActor::OnRep_ItemData()
 {
+	if (CarryableComponent && ItemData)
+	{
+		CarryableComponent->SetUseObjectEventTag(ItemData->GetUseItemTag());
+	}
+	
     ApplyItemDataToMesh();
 }
 

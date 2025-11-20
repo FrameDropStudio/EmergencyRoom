@@ -4,7 +4,10 @@
 
 #include "CoreMinimal.h"
 #include "EMRGameplayAbility.h"
+#include "Data/EMRTreatmentForPathologyMapping.h"
 #include "EMRGameplayAbility_UseOralTreatment.generated.h"
+
+class UEMRSubsystemConfig;
 
 /**
  * 
@@ -21,4 +24,5 @@ public:
 
 private:
 	FHitResult GetHitResultFromLineTrace(APlayerController* InPlayerController) const;
+	
 };

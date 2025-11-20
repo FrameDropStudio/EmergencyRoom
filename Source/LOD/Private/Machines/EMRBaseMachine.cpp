@@ -59,7 +59,7 @@ void AEMRBaseMachine::BeginPlay()
 	if (QueueSubsystem)
 	{
 		QueueSubsystem->OnPatientAddedToExamQueue.AddDynamic(this, &AEMRBaseMachine::OnPatientAddedToQueue);
-		TryAssignNextPatient();
+		QueueSubsystem->OnExamCompleted.AddDynamic(this, &AEMRBaseMachine::OnExamCompleted);
 	}
 }
 
@@ -101,6 +101,19 @@ void AEMRBaseMachine::OnPatientAddedToQueue(FGameplayTag ExamTag)
 	{
 		TryAssignNextPatient();
 	}
+}
+
+
+void AEMRBaseMachine::OnExamCompleted(FGameplayTag ExamTag)
+{
+	if (!ExamTag.MatchesTag(MachineTypeTag))
+	{
+		UE_LOG(LogTemp, Log, TEXT("[Machine %s] Exam type mismatch (expected %s, got %s)"), 
+			*GetName(), *MachineTypeTag.ToString(), *ExamTag.ToString());
+		return;
+	}
+	
+	ReleasePatient();
 }
 
 

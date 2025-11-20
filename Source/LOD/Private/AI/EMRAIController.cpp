@@ -110,11 +110,13 @@ void AEMRAIController::HandleNavigationIntentMessage(FGameplayTag ChannelTag, co
             BlackboardComponent->ClearValue(TEXT("CurrentMachine"));
             BlackboardComponent->SetValueAsObject(TEXT("CurrentTreatmentBed"), TargetActor);
         }
-        else
-        {
-            BlackboardComponent->SetValueAsObject(TEXT("CurrentMachine"), TargetActor);
-            BlackboardComponent->ClearValue(TEXT("CurrentTreatmentBed"));
-        }
+
+    	if (!bMoveToBed)
+    	{
+    		BlackboardComponent->SetValueAsObject(TEXT("CurrentMachine"), TargetActor);
+    		BlackboardComponent->ClearValue(TEXT("CurrentTreatmentBed"));
+    	}
+     
 
         const FVector TargetLocation = Message.bHasTargetLocation ? Message.TargetLocation : TargetActor->GetActorLocation();
         const FRotator TargetRotation = Message.bHasTargetRotation ? Message.TargetRotation : TargetActor->GetActorRotation();

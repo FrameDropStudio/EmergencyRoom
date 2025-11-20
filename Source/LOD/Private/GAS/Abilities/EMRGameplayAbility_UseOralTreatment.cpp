@@ -4,9 +4,13 @@
 #include "EMRGameplayAbility_UseOralTreatment.h"
 
 #include "EMRTags.h"
+#include "AI/EMRPatient.h"
+#include "Data/Patient/EMRPatientData.h"
+#include "Framework/EMRTreatmentSubsystem.h"
 #include "Interfaces/EMRInteractableInterface.h"
 #include "LOD/EMRCollisionChannels.h"
 #include "Player/EMRPlayerController.h"
+#include "GameFramework/Actor.h"
 
 
 UEMRGameplayAbility_UseOralTreatment::UEMRGameplayAbility_UseOralTreatment()
@@ -19,6 +23,7 @@ UEMRGameplayAbility_UseOralTreatment::UEMRGameplayAbility_UseOralTreatment()
 	TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
 	AbilityTriggers.Add(TriggerData);
 }
+
 
 
 void UEMRGameplayAbility_UseOralTreatment::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
@@ -38,7 +43,7 @@ void UEMRGameplayAbility_UseOralTreatment::ActivateAbility(const FGameplayAbilit
 	}
 	
 	
-	AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(ActorInfo->AvatarActor->GetInstigatorController());
+	AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetAvatarActorFromActorInfo()->GetInstigatorController());
 	if (!PlayerController)
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
@@ -66,14 +71,60 @@ void UEMRGameplayAbility_UseOralTreatment::ActivateAbility(const FGameplayAbilit
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 		return;
 	}
-
-	FGameplayEventData InteractionData = Interactable->Execute_GetInteractionEventData(InteractableActor, GetAvatarActorFromActorInfo());
-	//TODO: récupérer la map pathologie/treatment depuis l'eventdata, récupérer la pathologie en utilisant le treatment tag comme key
-	// Appliquer un GE qui va retirer le tag de la pathologie.
-	// Gérer toute la gestion du treatment susbsytem.
 	
-	FGameplayTag TreatmentTag = TriggerEventData->EventTag;
+	
+	FGameplayEventData InteractionData = Interactable->Execute_GetInteractionEventData(InteractableActor, GetAvatarActorFromActorInfo());
+	
+	AEMRPatient* Patient = const_cast<AEMRPatient*>(Cast<AEMRPatient>(InteractionData.Target));
+	if (!Patient)
+	{
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
 
+	if (!Patient->CanReceiveTreatment())
+	{
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+	
+	const UEMRPatientData* PatientData = Patient->GetPatientData();
+	if (!PatientData)
+	{
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+	
+
+	if (!GetWorld() || !GetWorld()->GetGameInstance())
+	{
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+	
+	UEMRTreatmentSubsystem* TreatmentSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>();
+	if (!TreatmentSubsystem)
+	{
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+	
+	FGameplayTagContainer PatientTreatments = TreatmentSubsystem->GetTreatmentsFromPatient(Patient);
+	if (!PatientTreatments.IsValid())
+	{
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+
+	if (HasAuthority(&ActivationInfo))
+	{
+		if (PatientTreatments.HasTagExact(TriggerEventData->EventTag))
+		{
+			TreatmentSubsystem->CompleteTreatmentForPatient(Patient, TriggerEventData->EventTag, true);
+		}
+	}
+	
+	
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
 
@@ -107,6 +158,5 @@ FHitResult UEMRGameplayAbility_UseOralTreatment::GetHitResultFromLineTrace(APlay
 
 	return HitResult;
 }
-
 
 

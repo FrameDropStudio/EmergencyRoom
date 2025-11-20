@@ -163,14 +163,6 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
     {
         Queue->Remove(Patient);
         RemoveQueueTagFromPatient(Patient, ExamType);
-
-        FGameplayTag NewPhaseTag = bSuccess ? EMRTags::Patient::Phase::ExamCompleted : EMRTags::Patient::Phase::WaitingExam;
-        ChangePatientPhaseTag(Patient, NewPhaseTag);
-
-        if (bSuccess)
-        {
-            ApplyCompletedExamTag(Patient, ExamType);
-        }
     }
 
     if (!HasAnyQueueTags(Patient))
@@ -189,7 +181,7 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
         ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingExam);
     }
 
-    NotifyMachinesOfType(ExamType);
+    OnExamCompleted.Broadcast(ExamType);
 }
 
 
@@ -521,7 +513,7 @@ void UEMRExamQueueSubsystem::ApplyReturnToReceptionTag(AEMRPatient* Patient)
 
     if (SpecHandle.IsValid())
     {
-        SpecHandle.Data->DynamicGrantedTags.AddTag(EMRTags::Patient::State::ReturnToReception);
+        SpecHandle.Data->DynamicGrantedTags.AddTag(EMRTags::Patient::Phase::WaitingInReception);
         FActiveGameplayEffectHandle ActiveHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
         PatientReturnToReceptionEffects.Add(Patient, ActiveHandle);
 
@@ -567,12 +559,27 @@ void UEMRExamQueueSubsystem::TransitionPatientToTreatment(AEMRPatient* Patient)
         return;
     }
 
-
+	
     UEMRTreatmentSubsystem* TreatmentSubsystem = GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>();
     if (TreatmentSubsystem)
     {
-		ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingTreatment);
 		TreatmentSubsystem->AddPatientToTreatmentQueue(Patient);
+    	Patient->SetbCanReceiveTreatment(true);
+	
+    	
+    	UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+    	if (!ASC)
+    	{
+    		return;
+    	}
+    	
+    	FActiveGameplayEffectHandle* PhaseHandle = PatientPhaseEffects.Find(Patient);
+    	if (PhaseHandle && PhaseHandle->IsValid())
+    	{
+    		ASC->RemoveActiveGameplayEffect(*PhaseHandle);
+    		PatientPhaseEffects.Remove(Patient);
+    	}
+    	
     	RemoveReturnToReceptionTag(Patient);
 	}
 	else

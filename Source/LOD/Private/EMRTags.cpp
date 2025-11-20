@@ -154,9 +154,9 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Prisoner, "EMR.Patient.Type.Prisoner", "Patient is Prisoner");
 		}
 		
-                namespace Phase
-                {
-                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Patient.Phase", "Patient root phase");
+        namespace Phase
+        {
+            UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Patient.Phase", "Patient root phase");
 			
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Interaction, "EMR.Patient.Phase.Interaction", "Patient interaction phase");
 			
@@ -166,38 +166,22 @@ namespace EMRTags
 			
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingExam, "EMR.Patient.Phase.WaitingExam", "Patient waiting for exam");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(UnderExam, "EMR.Patient.Phase.UnderExam", "Patient under examination");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(ExamCompleted, "EMR.Patient.Phase.ExamCompleted", "Patient completed exam");
 			
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingTreatment, "EMR.Patient.Phase.WaitingTreatment", "Patient waiting for treatment");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(UnderTreatment, "EMR.Patient.Phase.UnderTreatment", "Patient under treatment");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(TreatmentCompleted, "EMR.Patient.Phase.TreatmentCompleted", "Patient completed Treatment");
 
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingToPay, "EMR.Patient.Phase.WaitingToPay", "Patient is waiting to pay");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Paying, "EMR.Patient.Phase.Paying", "Patient is paying");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Paid, "EMR.Patient.Phase.Paid", "Patient paid");
 
-                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Leaving, "EMR.Patient.Phase.Leaving", "Patient leaving");
-                }
-
-                namespace State
-                {
-UE_DEFINE_GAMEPLAY_TAG_COMMENT(ReturnToReception, "EMR.Patient.State.ReturnToReception", "Patient must return to reception");
-}
-
-namespace EMRTags
-{
-        namespace Navigation
-        {
-                namespace Intent
-                {
-                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Navigation.Intent", "Root tag for navigation intents");
-                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(ReturnToReception, "EMR.Navigation.Intent.ReturnToReception", "Navigation intent for returning to reception");
-                }
+            UE_DEFINE_GAMEPLAY_TAG_COMMENT(Leaving, "EMR.Patient.Phase.Leaving", "Patient leaving");
         }
-}
+		
 
-                namespace Pathology
-                {
+        namespace Pathology
+        {
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Patient.Pathology", "Root");
+
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(IschemicStroke, "EMR.Patient.Pathology.IschemicStroke", "Ischemic stroke");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Concussion, "EMR.Patient.Pathology.Concussion", "Concussion");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(PulmonaryEmbolism, "EMR.Patient.Pathology.PulmonaryEmbolism", "Pulmonary embolism");

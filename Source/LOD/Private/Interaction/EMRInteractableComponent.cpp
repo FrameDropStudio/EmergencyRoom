@@ -35,7 +35,6 @@ FGameplayEventData UEMRInteractableComponent::BuildInteractionEventData(AActor* 
     Data.EventTag = InteractionEventTag;
     Data.Instigator = InteractingActor;
     Data.Target = GetOwner();
-    Data.OptionalObject = GetOwner();
     return Data;
 }
 

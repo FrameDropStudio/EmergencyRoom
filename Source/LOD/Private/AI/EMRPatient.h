@@ -31,6 +31,11 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	const UEMRPatientData* GetPatientData() const { return PatientData; }
+
+	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+	bool CanReceiveTreatment() const { return bCanReceiveTreatment; }
+	
+	void SetbCanReceiveTreatment(bool CanReceiveTreatment) { bCanReceiveTreatment = CanReceiveTreatment; }
 	
 	bool IsActive();
 	void Activate() const;
@@ -61,6 +66,9 @@ private:
 	FGameplayTag GetAttributeTag(const FGameplayAttribute& Attribute);
 
 	bool bReadyToRespawn = false;
+
+	UPROPERTY(Replicated)
+	bool bCanReceiveTreatment = false;
 	
 	FTimerHandle RespawnCooldownTimer;
 

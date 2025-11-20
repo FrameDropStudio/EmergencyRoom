@@ -64,6 +64,9 @@ private:
 	UFUNCTION()
 	void OnPatientAddedToQueue(FGameplayTag ExamTag);
 
+	UFUNCTION()
+	void OnExamCompleted(FGameplayTag ExamTag);
+
 	void TryAssignNextPatient();
 
 	void AssignPatient(AEMRPatient* NextPatientInQueue);

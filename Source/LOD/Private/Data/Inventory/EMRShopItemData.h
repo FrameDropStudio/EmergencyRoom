@@ -53,6 +53,7 @@ public:
     TSubclassOf<UGameplayEffect> GetItemConsumedEffect() const { return ItemConsumedEffect; }
     int32 GetItemPrice() const { return ItemPrice; }
     FGameplayTag GetItemType() const { return ItemType; }
+	FGameplayTag GetUseItemTag() const { return UseItemTag; }
     TSubclassOf<AActor> GetWorldItemClass() const { return WorldItemClass; }
     UStaticMesh* GetWorldItemMesh() const;
 	
@@ -77,6 +78,9 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
     FGameplayTag ItemType;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
+	FGameplayTag UseItemTag;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
     TSubclassOf<AActor> WorldItemClass = nullptr;

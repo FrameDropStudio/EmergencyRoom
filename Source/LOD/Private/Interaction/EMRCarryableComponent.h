@@ -41,6 +41,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
     void SetPlaceObjectEventTag(const FGameplayTag& InPlacementEventTag) { PlaceObjectEventTag = InPlacementEventTag; }
 
+	UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
+	void SetUseObjectEventTag(const FGameplayTag& InPlacementEventTag) { UseObjectEventTag = InPlacementEventTag; }
+
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
     bool IsCarried() const { return bIsCarried; }
 

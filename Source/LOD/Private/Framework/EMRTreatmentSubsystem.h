@@ -14,6 +14,8 @@ class APlayerController;
 class AEMRTreatmentBed;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientAddedToTreatmentQueue, FGameplayTag, PathologyTag);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientReadyToPay, AEMRPatient*, Patient);
+
 
 USTRUCT()
 struct FEMRTreatmentQueueEffectHandles
@@ -43,6 +45,9 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "EMR|Treatment")
 	FOnPatientAddedToTreatmentQueue OnPatientAddedToTreatmentQueue;
+
+	UPROPERTY(BlueprintAssignable, Category = "EMR|Treatment")
+	FOnPatientReadyToPay OnPatientReadyToPay;
 	
     /**
      * Main entry point: adds a patient to the treatment system
@@ -71,7 +76,11 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Treatment")
     void UnregisterTreatmentBed(AEMRTreatmentBed* Bed);
 
-	
+	UFUNCTION(BlueprintCallable, Category = "EMR|Exam")
+	void CompleteTreatmentForPatient(AEMRPatient* Patient, FGameplayTag TreatmentCompleted, bool bSuccess);
+
+	FGameplayTagContainer GetTreatmentsFromPatient(AEMRPatient* Patient);
+
 private:
     // ─────────────────────────────────────────────────────────────────────
     // Internal data
@@ -128,7 +137,6 @@ private:
 
 	void StoreQueueEffectHandle(AEMRPatient* Patient, FGameplayTag TreatmentTag, FActiveGameplayEffectHandle Handle);
 
-	FGameplayTagContainer GetTreatmentsFromPatient(AEMRPatient* Patient);
 	
 	void ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag PhaseTag);
 
@@ -139,6 +147,8 @@ private:
 	void LoadSubsystemConfig();
 
 	void OnLoadedSubsystemConfig();
+	
+	AEMRTreatmentBed* FindBedAssignedToPatient(AEMRPatient* Patient) const;
 	
 	mutable TArray<FEMRTreatmentQueueMapping> CachedTreatmentQueueMappings;
 

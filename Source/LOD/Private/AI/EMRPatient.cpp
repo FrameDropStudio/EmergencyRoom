@@ -18,6 +18,8 @@ AEMRPatient::AEMRPatient()
 {
 	AbilitySystemComponent = CreateDefaultSubobject<UEMRAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
 	AttributeSet = CreateDefaultSubobject<UEMRPatientAttributeSet>(TEXT("AttributeSet"));
+
+	InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
 }
 
 
@@ -26,6 +28,7 @@ void AEMRPatient::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& Ou
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	
 	DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, PatientDataID, COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, bCanReceiveTreatment, COND_None, REPNOTIFY_Always);
 }
 
 
@@ -37,15 +40,16 @@ UAbilitySystemComponent* AEMRPatient::GetAbilitySystemComponent() const
 
 FGameplayEventData AEMRPatient::GetInteractionEventData_Implementation(AActor* InterActor) const
 {
-	FGameplayEventData EventData = InteractableComponent->BuildInteractionEventData(InterActor);
-
-	if (PatientData)
+	if (InteractableComponent)
 	{
-		EventData.OptionalObject = const_cast<UEMRPatientData*>(PatientData.Get());
+		FGameplayEventData EventData = InteractableComponent->BuildInteractionEventData(InterActor);
+	
+		EventData.Instigator = InterActor;
+		EventData.Target = this;
+		return EventData;
 	}
-	EventData.Instigator = InterActor;
-	EventData.Target = this;
-	return EventData;
+	
+	return FGameplayEventData();
 }
 
 

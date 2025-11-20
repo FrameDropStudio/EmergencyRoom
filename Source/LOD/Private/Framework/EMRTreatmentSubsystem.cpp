@@ -64,6 +64,8 @@ void UEMRTreatmentSubsystem::AddPatientToTreatmentQueue(AEMRPatient* Patient)
     UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Patient %s added to treatment queue (size: %d)"),
         *Patient->GetName(), WaitingQueue.Num());
 
+	ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingTreatment);
+	
     TryAssignPatientToBed();
 }
 
@@ -106,6 +108,105 @@ void UEMRTreatmentSubsystem::UnregisterTreatmentBed(AEMRTreatmentBed* Bed)
 }
 
 
+void UEMRTreatmentSubsystem::CompleteTreatmentForPatient(AEMRPatient* Patient, FGameplayTag TreatmentCompleted, bool bSuccess)
+{
+    if (!Patient || !TreatmentCompleted.IsValid())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] CompleteTreatmentForPatient invalid params"));
+        return;
+    }
+
+    if (!bSuccess)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Treatment %s failed for %s"), *TreatmentCompleted.ToString(), *GetNameSafe(Patient));
+        return;
+    }
+
+    UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+    if (!ASC)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Patient ASC missing"));
+        return;
+    }
+
+    // Remove queue tag associated with this treatment
+    const FGameplayTag QueueTag = GetQueueTagForTreatment(TreatmentCompleted);
+    if (QueueTag.IsValid())
+    {
+        if (FEMRTreatmentQueueEffectHandles* PatientHandles = PatientQueueEffects.Find(Patient))
+        {
+            if (FActiveGameplayEffectHandle* Handle = PatientHandles->EffectHandles.Find(TreatmentCompleted))
+            {
+                if (Handle->IsValid())
+                {
+                    ASC->RemoveActiveGameplayEffect(*Handle);
+                }
+            	
+                PatientHandles->EffectHandles.Remove(TreatmentCompleted);
+                if (PatientHandles->EffectHandles.Num() == 0)
+                {
+                    PatientQueueEffects.Remove(Patient);
+                }
+            }
+        }
+    }
+
+    // Remove pathology tags that no longer require treatments
+    bool bPathologyRemoved = false;
+    FGameplayTagContainer PatientPathologies = Patient->GetPatientData() ? Patient->GetPatientData()->GetPathologies() : FGameplayTagContainer();
+
+    for (const FGameplayTag& PathologyTag : PatientPathologies)
+    {
+        const FGameplayTagContainer* RequiredTreatments = CachedTreatmentsByPathology.Find(PathologyTag);
+        if (!RequiredTreatments)
+        {
+            continue;
+        }
+
+        bool bHasPendingTreatment = false;
+        for (const FGameplayTag& RequiredTreatment : RequiredTreatments->GetGameplayTagParents())
+        {
+            if (PatientQueueEffects.Contains(Patient) && PatientQueueEffects[Patient].EffectHandles.Contains(RequiredTreatment))
+            {
+                bHasPendingTreatment = true;
+                break;
+            }
+        }
+
+        if (!bHasPendingTreatment && ASC->HasMatchingGameplayTag(PathologyTag))
+        {
+            ASC->RemoveLooseGameplayTag(PathologyTag);
+            bPathologyRemoved = true;
+        }
+    }
+
+    if (bPathologyRemoved)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Removed pathology tags for %s"), *GetNameSafe(Patient));
+    }
+
+    // Transition to waiting to pay if no more pathologies
+    if (!ASC->HasMatchingGameplayTag(EMRTags::Patient::Pathology::Root))
+    {
+	    ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingToPay);
+
+    	if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+    	{
+    		NavigationSubsystem->BroadcastNavigationIntentToMachine(Patient, EMRTags::GMS::AI::Navigation::MoveToReception, EMRTags::Machine::Reception::Root);        
+    	}
+	
+    	AEMRTreatmentBed* PatientBed = FindBedAssignedToPatient(Patient);
+    	if (PatientBed)
+    	{
+    		PatientBed->ReleasePatient();
+    	}
+    	
+        OnPatientReadyToPay.Broadcast(Patient);
+    }
+}
+
+
+
 void UEMRTreatmentSubsystem::OnBedFreed(AEMRTreatmentBed* Bed)
 {
     if (!Bed)
@@ -113,7 +214,6 @@ void UEMRTreatmentSubsystem::OnBedFreed(AEMRTreatmentBed* Bed)
         return;
     }
 
-    // Libère le lit dans la map
     BedAssignmentsMap.Add(Bed, nullptr);
 
     UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Bed %s freed"), *Bed->GetName());
@@ -198,6 +298,25 @@ void UEMRTreatmentSubsystem::AssignPatientToBed(AEMRPatient* Patient, AEMRTreatm
 
     UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Patient %s assigned to bed %s"),
         *Patient->GetName(), *Bed->GetName());
+}
+
+
+AEMRTreatmentBed* UEMRTreatmentSubsystem::FindBedAssignedToPatient(AEMRPatient* Patient) const
+{
+    if (!Patient)
+    {
+        return nullptr;
+    }
+
+    for (const TPair<AEMRTreatmentBed*, AEMRPatient*>& Pair : BedAssignmentsMap)
+    {
+        if (Pair.Value == Patient)
+        {
+            return Pair.Key;
+        }
+    }
+
+    return nullptr;
 }
 
 

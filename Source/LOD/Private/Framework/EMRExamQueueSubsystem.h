@@ -57,6 +57,11 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
 );
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
+		FOnExamCompleted,
+		FGameplayTag, ExamTag
+);
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
         FOnPatientSentBackToReception,
         AEMRPatient*, Patient
 );
@@ -76,11 +81,14 @@ public:
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Deinitialize() override;
 
-        UPROPERTY(BlueprintAssignable, Category = "EMR|ExamQueue")
-        FOnPatientAddedToExamQueue OnPatientAddedToExamQueue;
+    UPROPERTY(BlueprintAssignable, Category = "EMR|ExamQueue")
+    FOnPatientAddedToExamQueue OnPatientAddedToExamQueue;
 
-        UPROPERTY(BlueprintAssignable, Category = "EMR|ExamQueue")
-        FOnPatientSentBackToReception OnPatientSentBackToReception;
+	UPROPERTY(BlueprintAssignable, Category = "EMR|ExamQueue")
+	FOnExamCompleted OnExamCompleted;
+	
+    UPROPERTY(BlueprintAssignable, Category = "EMR|ExamQueue")
+    FOnPatientSentBackToReception OnPatientSentBackToReception;
 	
     UFUNCTION(BlueprintCallable, Category = "EMR|ExamQueue")
     void AddPatientToExamQueue(AEMRPatient* Patient, const TArray<FGameplayTag>& ExamTags);
@@ -93,14 +101,14 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|ExamQueue")
     bool IsQueueEmpty(FGameplayTag ExamTag) const;
 
-        UFUNCTION(BlueprintPure, Category = "EMR|ExamQueue")
-        int32 GetQueueSize(FGameplayTag ExamTag) const;
+    UFUNCTION(BlueprintPure, Category = "EMR|ExamQueue")
+    int32 GetQueueSize(FGameplayTag ExamTag) const;
 
-        UFUNCTION(BlueprintCallable, Category = "EMR|Exam")
-        void CompleteExamForPatient(AEMRPatient* Patient, FGameplayTag ExamType, bool bSuccess);
+    UFUNCTION(BlueprintCallable, Category = "EMR|Exam")
+    void CompleteExamForPatient(AEMRPatient* Patient, FGameplayTag ExamType, bool bSuccess);
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Exam")
-        FGameplayTagContainer GetMissingRequiredExamsForPatient(AEMRPatient* Patient) const;
+    UFUNCTION(BlueprintPure, Category = "EMR|Exam")
+    FGameplayTagContainer GetMissingRequiredExamsForPatient(AEMRPatient* Patient) const;
 
     UFUNCTION(BlueprintCallable, Category = "EMR|ExamQueue")
     void RemovePatientFromAllQueues(AEMRPatient* Patient);
@@ -121,22 +129,22 @@ private:
 
     bool HasAnyQueueTags(AEMRPatient* Patient) const;
 
-        bool DoesPatientSatisfyRequiredExams(AEMRPatient* Patient) const;
+    bool DoesPatientSatisfyRequiredExams(AEMRPatient* Patient) const;
 
-        void SendPatientBackToReception(AEMRPatient* Patient);
-        void ApplyReturnToReceptionTag(AEMRPatient* Patient);
-        void RemoveReturnToReceptionTag(AEMRPatient* Patient);
+    void SendPatientBackToReception(AEMRPatient* Patient);
+    void ApplyReturnToReceptionTag(AEMRPatient* Patient);
+    void RemoveReturnToReceptionTag(AEMRPatient* Patient);
 
     void TransitionPatientToTreatment(AEMRPatient* Patient);
 
     UPROPERTY()
     TMap<AEMRPatient*, FEMRExamQueueEffectHandles> PatientQueueEffects;
 
-        UPROPERTY()
-        TMap<AEMRPatient*, FEMRExamCompletionEffectHandles> PatientCompletedExamEffects;
+    UPROPERTY()
+    TMap<AEMRPatient*, FEMRExamCompletionEffectHandles> PatientCompletedExamEffects;
 
-        UPROPERTY()
-        TMap<AEMRPatient*, FActiveGameplayEffectHandle> PatientReturnToReceptionEffects;
+    UPROPERTY()
+    TMap<AEMRPatient*, FActiveGameplayEffectHandle> PatientReturnToReceptionEffects;
 
     UPROPERTY()
     TMap<AEMRPatient*, FActiveGameplayEffectHandle> PatientPhaseEffects;
