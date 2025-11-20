@@ -51,17 +51,17 @@ FGameplayEventData AEMRPatient::GetInteractionEventData_Implementation(AActor* I
 
 void AEMRPatient::BeginPlay()
 {
-        Super::BeginPlay();
+    Super::BeginPlay();
 
-        if (HasAuthority())
+    if (HasAuthority())
+    {
+        InitializeAbilitySystemComponent();
+
+        if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
         {
-                InitializeAbilitySystemComponent();
-
-                if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
-                {
-                        NavigationSubsystem->RegisterPatient(this);
-                }
+            NavigationSubsystem->RegisterPatient(this);
         }
+    }
 }
 
 

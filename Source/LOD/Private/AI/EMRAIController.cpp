@@ -74,7 +74,18 @@ void AEMRAIController::RegisterNavigationIntentListener()
     }
 
     UGameplayMessageSubsystem& MessageSubsystem = UGameplayMessageSubsystem::Get(World);
-	NavigationIntentListenerHandle = MessageSubsystem.RegisterListener<FEMRNavigationIntentMessage>(EMRTags::GMS::AI::Navigation::Root,this,&ThisClass::HandleNavigationIntentMessage);
+	
+	FGameplayMessageListenerParams<FEMRNavigationIntentMessage> Params;
+	Params.MatchType = EGameplayMessageMatch::PartialMatch;
+	Params.OnMessageReceivedCallback = [WeakThis = TWeakObjectPtr(this)] (FGameplayTag Channel, const FEMRNavigationIntentMessage& Message)
+	{
+		if (AEMRAIController* StrongThis = WeakThis.Get())
+		{
+			StrongThis->HandleNavigationIntentMessage(Channel, Message);
+		}
+	};
+
+	NavigationIntentListenerHandle = MessageSubsystem.RegisterListener(EMRTags::GMS::AI::Navigation::Root, Params);
 }
 
 

@@ -27,11 +27,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
 	FVector GetPatientWaitPointLocation() const;
 
-        UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
-        FRotator GetPatientWaitPointRotation() const;
+    UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
+    FRotator GetPatientWaitPointRotation() const;
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Machine")
-        FGameplayTag GetMachineTypeTag() const { return MachineTypeTag; }
+    UFUNCTION(BlueprintPure, Category = "EMR|Machine")
+    FGameplayTag GetMachineTypeTag() const { return MachineTypeTag; }
 
 	
 protected:

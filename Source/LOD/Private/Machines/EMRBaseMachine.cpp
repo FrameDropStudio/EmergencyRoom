@@ -5,10 +5,8 @@
 
 #include "AI/EMRAIController.h"
 #include "AI/EMRPatient.h"
-#include "BehaviorTree/BlackboardComponent.h"
 #include "Components/ArrowComponent.h"
 #include "Components/SphereComponent.h"
-#include "EMRTags.h"
 #include "Framework/EMRExamQueueSubsystem.h"
 #include "Framework/EMRNavigationIntentSubsystem.h"
 #include "LOD/EMRCollisionChannels.h"
@@ -129,29 +127,29 @@ void AEMRBaseMachine::TryAssignNextPatient()
 
 void AEMRBaseMachine::AssignPatient(AEMRPatient* NextPatientInQueue)
 {
-        if (!NextPatientInQueue)
-        {
-                return;
-        }
+    if (!NextPatientInQueue)
+    {
+        return;
+    }
 
-        CurrentPatient = NextPatientInQueue;
-        bOccupied = true;
+    CurrentPatient = NextPatientInQueue;
+    bOccupied = true;
 
-        if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
-        {
-                const FVector WaitLocation = GetPatientWaitPointLocation();
-                const FRotator WaitRotation = GetPatientWaitPointRotation();
-                const FGameplayTag NavigationTag = NavigationSubsystem->GetNavigationMessageTagForMachine(MachineTypeTag);
+    if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+    {
+        const FVector WaitLocation = GetPatientWaitPointLocation();
+        const FRotator WaitRotation = GetPatientWaitPointRotation();
+        const FGameplayTag NavigationTag = NavigationSubsystem->GetNavigationMessageTagForMachine(MachineTypeTag);
 
-                NavigationSubsystem->BroadcastNavigationIntent(NextPatientInQueue, NavigationTag, this, WaitLocation, WaitRotation, MachineTypeTag);
-        }
+        NavigationSubsystem->BroadcastNavigationIntent(NextPatientInQueue, NavigationTag, this, WaitLocation, WaitRotation, MachineTypeTag);
+    }
 }
 
 
 void AEMRBaseMachine::ReleasePatient()
 {
-        CurrentPatient = nullptr;
-        bOccupied = false;
+    CurrentPatient = nullptr;
+    bOccupied = false;
 
 	TryAssignNextPatient();
 }

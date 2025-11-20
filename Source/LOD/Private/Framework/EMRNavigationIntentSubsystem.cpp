@@ -161,9 +161,7 @@ void UEMRNavigationIntentSubsystem::PublishNavigationIntent(AEMRPatient* Patient
     {
         Message.TargetActor = Target;
         Message.TargetLocation = Target->GetActorLocation();
-        Message.bHasTargetLocation = true;
         Message.TargetRotation = Target->GetActorRotation();
-        Message.bHasTargetRotation = true;
     }
 
     BroadcastNavigationIntent(Patient, Message.MessageTag, Message.TargetActor.Get(), Message.TargetLocation, Message.TargetRotation, Message.MachineTypeTag);

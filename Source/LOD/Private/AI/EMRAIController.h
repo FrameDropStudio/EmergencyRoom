@@ -31,7 +31,7 @@ private:
     void GetPawnBlackboardComponent();
 
     void RegisterNavigationIntentListener();
-    void HandleNavigationIntentMessage(FGameplayTag ChannelTag, const struct FEMRNavigationIntentMessage& Message);
+    void HandleNavigationIntentMessage(FGameplayTag ChannelTag, const FEMRNavigationIntentMessage& Message);
 
 	bool IsPawnStunned() { return bPawnStunned; };
 	

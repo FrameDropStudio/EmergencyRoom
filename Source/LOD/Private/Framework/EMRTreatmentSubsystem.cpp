@@ -118,7 +118,6 @@ void UEMRTreatmentSubsystem::OnBedFreed(AEMRTreatmentBed* Bed)
 
     UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Bed %s freed"), *Bed->GetName());
 
-    // Essaie d'assigner le prochain patient en attente
     TryAssignPatientToBed();
 }
 
@@ -277,8 +276,7 @@ void UEMRTreatmentSubsystem::ApplyQueueTagEffect(AEMRPatient* Patient, FGameplay
 	if (SpecHandle.IsValid())
 	{
 		SpecHandle.Data->DynamicGrantedTags.AddTag(QueueTag);
-		FActiveGameplayEffectHandle ActiveHandle =
-			ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+		FActiveGameplayEffectHandle ActiveHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
 
 		// Store handle for later removal
 		StoreQueueEffectHandle(Patient, TreatmentTag, ActiveHandle);
@@ -382,11 +380,10 @@ void UEMRTreatmentSubsystem::ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag
 		return;
 	}
 
-	TSubclassOf<UGameplayEffect> PhaseEffect = PatientData->GetPhaseEffect(PhaseTag);
+	TSubclassOf<UGameplayEffect> PhaseEffect = PatientData->AddTagsToPatientEffect;
 	if (!PhaseEffect)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] No phase effect found for tag: %s"), 
-			   *PhaseTag.ToString());
+		UE_LOG(LogTemp, Warning, TEXT("[QueueSubsystem] No queue effect for: %s"), *PhaseTag.ToString());
 		return;
 	}
 
@@ -398,11 +395,11 @@ void UEMRTreatmentSubsystem::ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag
 
 	if (SpecHandle.IsValid())
 	{
+		SpecHandle.Data->DynamicGrantedTags.AddTag(PhaseTag);
 		FActiveGameplayEffectHandle ActiveHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
 		PatientPhaseEffects.Add(Patient, ActiveHandle);
 
-		UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Applied phase effect for tag: %s"),
-			*PhaseTag.ToString());
+		UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Applied phase effect for tag: %s"), *PhaseTag.ToString());
 	}
 	else
 	{

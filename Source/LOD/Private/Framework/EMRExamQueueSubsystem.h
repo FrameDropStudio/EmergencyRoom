@@ -172,6 +172,8 @@ private:
 
     mutable TArray<FEMRExamQueueMapping> CachedExamQueueMappings;
 
-    mutable TArray<FEMRExamRequirementCacheEntry> CachedExamRequirements;
     mutable TArray<FEMRExamMachineCompletionMapping> CachedExamCompletionMappings;
+
+	mutable TMap<FGameplayTag, FGameplayTagContainer> CachedRequiredMachinesByPathology;
+	mutable TMap<FGameplayTag, FGameplayTagContainer> CachedRequiredCompletionsByPathology;
 };
