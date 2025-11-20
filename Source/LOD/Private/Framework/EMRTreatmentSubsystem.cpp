@@ -2,12 +2,11 @@
 
 #include "Machines/EMRTreatmentBed.h"
 #include "AI/EMRPatient.h"
-#include "AI/EMRAIController.h"
 #include "EMRTags.h"
 #include "AbilitySystemComponent.h"
 #include "EMRAssetManager.h"
 #include "EMRExamQueueSubsystem.h"
-#include "BehaviorTree/BlackboardComponent.h"
+#include "Framework/EMRNavigationIntentSubsystem.h"
 #include "Data/Patient/EMRPatientData.h"
 #include "Engine/StreamableManager.h"
 
@@ -190,18 +189,12 @@ void UEMRTreatmentSubsystem::AssignPatientToBed(AEMRPatient* Patient, AEMRTreatm
     BedAssignmentsMap.Add(Bed, Patient);
 
     Bed->AssignPatient(Patient);
-	
-    AEMRAIController* AIController = Cast<AEMRAIController>(Patient->GetController());
-    if (AIController)
+
+    if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
-        UBlackboardComponent* BB = AIController->GetBlackboardComponent();
-        if (BB)
-        {
-        	BB->SetValueAsObject("CurrentMachine", nullptr);
-            BB->SetValueAsObject("CurrentTreatmentBed", Bed);
-            BB->SetValueAsVector("TreatmentBedLocation", Bed->GetPatientWaitPointLocation());
-			BB->SetValueAsRotator("TreatmentBedRotation", Bed->GetPatientWaitPointRotation());
-        }
+        const FVector WaitLocation = Bed->GetPatientWaitPointLocation();
+        const FRotator WaitRotation = Bed->GetPatientWaitPointRotation();
+        NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToBed, Bed, WaitLocation, WaitRotation);
     }
 
     UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Patient %s assigned to bed %s"),

@@ -8,10 +8,11 @@
 #include "BehaviorTree/BlackboardComponent.h"
 #include "Components/ArrowComponent.h"
 #include "Components/SphereComponent.h"
+#include "EMRTags.h"
 #include "Framework/EMRExamQueueSubsystem.h"
+#include "Framework/EMRNavigationIntentSubsystem.h"
 #include "LOD/EMRCollisionChannels.h"
 #include "Net/UnrealNetwork.h"
-
 
 AEMRBaseMachine::AEMRBaseMachine()
 {
@@ -128,45 +129,29 @@ void AEMRBaseMachine::TryAssignNextPatient()
 
 void AEMRBaseMachine::AssignPatient(AEMRPatient* NextPatientInQueue)
 {
-	if (!NextPatientInQueue)
-	{
-		return;
-	}
+        if (!NextPatientInQueue)
+        {
+                return;
+        }
 
-	CurrentPatient = NextPatientInQueue;
-	bOccupied = true;
-	
-	AEMRAIController* AIController = Cast<AEMRAIController>(NextPatientInQueue->GetController());
-	if (AIController)
-	{
-		UBlackboardComponent* BB = AIController->GetBlackboardComponent();
-		if (BB)
-		{
-			BB->SetValueAsObject("CurrentMachine", this);
-			BB->SetValueAsVector("PatientWaitPointLocation", GetPatientWaitPointLocation());
-			BB->SetValueAsRotator("PatientWaitPointRotation", GetPatientWaitPointRotation());
-		}
-	}
+        CurrentPatient = NextPatientInQueue;
+        bOccupied = true;
+
+        if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+        {
+                const FVector WaitLocation = GetPatientWaitPointLocation();
+                const FRotator WaitRotation = GetPatientWaitPointRotation();
+                const FGameplayTag NavigationTag = NavigationSubsystem->GetNavigationMessageTagForMachine(MachineTypeTag);
+
+                NavigationSubsystem->BroadcastNavigationIntent(NextPatientInQueue, NavigationTag, this, WaitLocation, WaitRotation, MachineTypeTag);
+        }
 }
 
 
 void AEMRBaseMachine::ReleasePatient()
 {
-	if (CurrentPatient)
-	{
-		AEMRAIController* AIController = Cast<AEMRAIController>(CurrentPatient->GetController());
-		if (AIController)
-		{
-			UBlackboardComponent* BB = AIController->GetBlackboardComponent();
-			if (BB)
-			{
-				BB->ClearValue("CurrentMachine");
-			}
-		}
-	}
-
-	CurrentPatient = nullptr;
-	bOccupied = false;
+        CurrentPatient = nullptr;
+        bOccupied = false;
 
 	TryAssignNextPatient();
 }

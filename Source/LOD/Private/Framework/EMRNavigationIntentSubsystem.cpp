@@ -6,6 +6,7 @@
 #include "Framework/EMRAssetManager.h"
 #include "GameFramework/GameplayMessageSubsystem.h"
 #include "Machines/EMRBaseMachine.h"
+#include "EMRTags.h"
 #include "Data/Config/EMRSubsystemConfig.h"
 
 void UEMRNavigationIntentSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -150,14 +151,6 @@ void UEMRNavigationIntentSubsystem::PublishNavigationIntent(AEMRPatient* Patient
         return;
     }
 
-    UWorld* World = GetWorld();
-    if (!World)
-    {
-        return;
-    }
-
-    UGameplayMessageSubsystem& MessageSubsystem = UGameplayMessageSubsystem::Get(World);
-
     FEMRNavigationIntentMessage Message;
     Message.Patient = Patient;
     Message.TriggerTag = Mapping.TriggerTag;
@@ -168,9 +161,12 @@ void UEMRNavigationIntentSubsystem::PublishNavigationIntent(AEMRPatient* Patient
     {
         Message.TargetActor = Target;
         Message.TargetLocation = Target->GetActorLocation();
+        Message.bHasTargetLocation = true;
+        Message.TargetRotation = Target->GetActorRotation();
+        Message.bHasTargetRotation = true;
     }
 
-    MessageSubsystem.BroadcastMessage(Message.MessageTag, Message);
+    BroadcastNavigationIntent(Patient, Message.MessageTag, Message.TargetActor.Get(), Message.TargetLocation, Message.TargetRotation, Message.MachineTypeTag);
 }
 
 
@@ -232,5 +228,94 @@ AEMRBaseMachine* UEMRNavigationIntentSubsystem::FindClosestMachine(AActor* Origi
     }
 
     return ClosestMachine;
+}
+
+
+void UEMRNavigationIntentSubsystem::BroadcastNavigationIntent(AEMRPatient* Patient, const FGameplayTag& MessageTag, AActor* TargetActor, const FVector& TargetLocation, const FRotator& TargetRotation, const FGameplayTag& MachineTypeTag)
+{
+    if (!Patient || !MessageTag.IsValid())
+    {
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    UGameplayMessageSubsystem& MessageSubsystem = UGameplayMessageSubsystem::Get(World);
+
+    FEMRNavigationIntentMessage Message;
+    Message.Patient = Patient;
+    Message.MessageTag = MessageTag;
+    Message.MachineTypeTag = MachineTypeTag;
+    Message.TriggerTag = MessageTag;
+
+    if (TargetActor)
+    {
+        Message.TargetActor = TargetActor;
+
+        Message.TargetLocation = TargetLocation.IsNearlyZero() ? TargetActor->GetActorLocation() : TargetLocation;
+        Message.bHasTargetLocation = true;
+
+        Message.TargetRotation = TargetRotation.IsNearlyZero() ? TargetActor->GetActorRotation() : TargetRotation;
+        Message.bHasTargetRotation = true;
+    }
+    else
+    {
+        if (!TargetLocation.IsNearlyZero())
+        {
+            Message.TargetLocation = TargetLocation;
+            Message.bHasTargetLocation = true;
+        }
+
+        if (!TargetRotation.IsNearlyZero())
+        {
+            Message.TargetRotation = TargetRotation;
+            Message.bHasTargetRotation = true;
+        }
+    }
+
+    MessageSubsystem.BroadcastMessage(MessageTag, Message);
+}
+
+
+void UEMRNavigationIntentSubsystem::BroadcastNavigationIntentToMachine(AEMRPatient* Patient, const FGameplayTag& MessageTag, const FGameplayTag& MachineTypeTag)
+{
+    if (!Patient || !MachineTypeTag.IsValid())
+    {
+        return;
+    }
+
+    AActor* TargetActor = FindClosestMachine(Patient, MachineTypeTag);
+    FVector TargetLocation = TargetActor ? TargetActor->GetActorLocation() : FVector::ZeroVector;
+    FRotator TargetRotation = TargetActor ? TargetActor->GetActorRotation() : FRotator::ZeroRotator;
+
+    BroadcastNavigationIntent(Patient, MessageTag, TargetActor, TargetLocation, TargetRotation, MachineTypeTag);
+}
+
+FGameplayTag UEMRNavigationIntentSubsystem::GetNavigationMessageTagForMachine(const FGameplayTag& MachineTypeTag) const
+{
+    if (!MachineTypeTag.IsValid())
+    {
+        return EMRTags::GMS::AI::Navigation::Root;
+    }
+
+    for (const TPair<FGameplayTag, FEMRNavigationTargetData>& Pair : CachedNavigationMappings)
+    {
+        const FEMRNavigationTargetData& Mapping = Pair.Value;
+        if (!Mapping.MachineTypeTag.IsValid())
+        {
+            continue;
+        }
+
+        if (MachineTypeTag.MatchesTag(Mapping.MachineTypeTag) || Mapping.MachineTypeTag.MatchesTag(MachineTypeTag))
+        {
+            return Mapping.MessageTag.IsValid() ? Mapping.MessageTag : Mapping.TriggerTag;
+        }
+    }
+
+    return EMRTags::GMS::AI::Navigation::Root;
 }
 
