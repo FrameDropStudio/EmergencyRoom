@@ -19,10 +19,9 @@ class LOD_API UEMRGameplayAbility_Interact : public UEMRGameplayAbility
 
 public:
 	UEMRGameplayAbility_Interact();
-
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
 
- private:
+private:
 	FHitResult GetHitResultFromLineTrace(APlayerController* InPlayerController) const;
     UEMRCarryableComponent* GetCarriedComponent(const ACharacter& Character) const;
 };

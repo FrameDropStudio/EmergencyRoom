@@ -5,11 +5,11 @@
 #include "AbilitySystemComponent.h"
 #include "GameFramework/Character.h"
 
+
 UEMRGameplayAbility::UEMRGameplayAbility()
 {
 
 }
-
 
 
 bool UEMRGameplayAbility::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags, const FGameplayTagContainer* TargetTags, FGameplayTagContainer* OptionalRelevantTags) const
@@ -25,20 +25,6 @@ bool UEMRGameplayAbility::CanActivateAbility(const FGameplayAbilitySpecHandle Ha
 
 
 
-
-
-UAnimInstance* UEMRGameplayAbility::GetAvatarAnimInstance() const
-{
-	const USkeletalMeshComponent* AvatarSkeletalMeshComponent = GetOwningComponentFromActorInfo();
-	if (!AvatarSkeletalMeshComponent)
-	{
-		return nullptr;
-	}
-		
-	return AvatarSkeletalMeshComponent->GetAnimInstance();	
-}
-
-
 ACharacter* UEMRGameplayAbility::GetAvatarCharacter()
 {
 	if (!AvatarCharacter)
@@ -47,14 +33,4 @@ ACharacter* UEMRGameplayAbility::GetAvatarCharacter()
 	}
 
 	return AvatarCharacter;
-}
-
-
-void UEMRGameplayAbility::SendLocalGameplayEvent(const FGameplayTag& EventTag, const FGameplayEventData& EventData)
-{
-	UAbilitySystemComponent* OwnerASC = GetAbilitySystemComponentFromActorInfo();
-	if (OwnerASC)
-	{
-		OwnerASC->HandleGameplayEvent(EventTag, &EventData);
-	}
 }

@@ -188,7 +188,6 @@ void AEMRPlayerController::SetupInputComponent()
 	if (!EnhancedInputComponent) { return; }
 
 	EnhancedInputComponent->BindAction(ToggleShopInputAction, ETriggerEvent::Started, this, &AEMRPlayerController::ToggleShopVisibility);
-	EnhancedInputComponent->BindAction(ToggleGameplayMenuInputAction, ETriggerEvent::Started, this, &AEMRPlayerController::ToggleGameplayMenu);
 	EnhancedInputComponent->BindAction(CloseMachineUIInputAction, ETriggerEvent::Started, this, &AEMRPlayerController::OnCloseMachineUI);
 }
 
@@ -236,25 +235,12 @@ void AEMRPlayerController::Server_RequestShopPurchase_Implementation(const TArra
     UEMRShoppingCartPayload* CartPayload = NewObject<UEMRShoppingCartPayload>(this);
     CartPayload->SetEntries(CartEntries);
 
-    const int32 ServerComputedCost = CartPayload->ComputeTotalCost();
-    if (ServerComputedCost <= 0)
-    {
-    	UE_LOG(LogTemp, Warning, TEXT("[PlayerController] ShopPurchase request rejected: invalid cost."));
-    	return;
-    }
-
-    if (ClientReportedCost != ServerComputedCost)
-    {
-    	UE_LOG(LogTemp, Warning, TEXT("[PlayerController] Client reported cost %d but server computed %d."), ClientReportedCost, ServerComputedCost);
-    }
-
     FGameplayEventData Payload;
     Payload.Instigator   = GetPawn();
     Payload.EventTag     = EMRTags::Abilities::Player::ShopPurchase;
-    Payload.EventMagnitude = ServerComputedCost;
+    Payload.EventMagnitude = ClientReportedCost;
     Payload.OptionalObject = CartPayload;
 
-    UE_LOG(LogTemp, Log, TEXT("[PlayerController] Forwarding ShopPurchase (%d$) to ASC."), ServerComputedCost);
     SendGameplayEvent(EMRTags::Abilities::Player::ShopPurchase, Payload);
 }
 
@@ -279,15 +265,6 @@ void AEMRPlayerController::ToggleShopVisibility()
 	if (GameplayWidget)
 	{
 		GameplayWidget->ToggleShopVisibility();
-	}
-}
-
-
-void AEMRPlayerController::ToggleGameplayMenu()
-{
-	if (GameplayWidget)
-	{
-		GameplayWidget->ToggleGameplayMenu();
 	}
 }
 

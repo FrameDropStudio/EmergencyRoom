@@ -4,6 +4,7 @@
 #include "GAS/EMRAbilitySystemComponent.h"
 #include "Net/UnrealNetwork.h"
 
+
 AEMRPlayerState::AEMRPlayerState()
 {
     // Replicate to all clients
@@ -14,6 +15,14 @@ AEMRPlayerState::AEMRPlayerState()
     AbilitySystemComponent = CreateDefaultSubobject<UEMRAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
     AbilitySystemComponent->SetIsReplicated(true);
     AbilitySystemComponent->SetReplicationMode(EGameplayEffectReplicationMode::Mixed);
+}
+
+
+void AEMRPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME_CONDITION_NOTIFY(AEMRPlayerState, bAbilityActorInfoReady, COND_OwnerOnly, REPNOTIFY_Always);
 }
 
 
@@ -53,18 +62,11 @@ void AEMRPlayerState::BeginPlay()
 void AEMRPlayerState::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	Super::EndPlay(EndPlayReason);
+	
 	if (AbilitySystemComponent)
 	{
 		AbilitySystemComponent->ClearActorInfo();
 	}
-}
-
-
-void AEMRPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
-{
-    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-
-    DOREPLIFETIME_CONDITION_NOTIFY(AEMRPlayerState, bAbilityActorInfoReady, COND_OwnerOnly, REPNOTIFY_Always);
 }
 
 

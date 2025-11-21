@@ -10,14 +10,29 @@
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
-#include "Interaction/EMRCarryableComponent.h"
-#include "Shop/EMRItemBox.h"
 #include "GAS/Abilities/EMRGameplayAbility_PickItemBox.h"
 
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
 {
-	InitializeCameraRig();
+	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("Camera Boom"));
+	CameraBoom->SetupAttachment(GetRootComponent());
+	CameraBoom->TargetArmLength = 300.f;
+	CameraBoom->bUsePawnControlRotation = true;
+	
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
+	Camera->bUsePawnControlRotation = false;
+	
+	// Character won't follow camera movement
+	bUseControllerRotationYaw = false;
+	bUseControllerRotationPitch = false;
+	bUseControllerRotationRoll = false;
+	
+	GetCharacterMovement()->bOrientRotationToMovement = false;
+	GetCharacterMovement()->bUseControllerDesiredRotation = true;
+	// -1 in yaw make the rotation instant
+	GetCharacterMovement()->RotationRate = FRotator(0.f, -1.f, 0.f);
 }
 
 
@@ -25,15 +40,9 @@ void AEMRPlayerCharacter::PawnClientRestart()
 {
 	Super::PawnClientRestart();
 
-	InvalidateAbilitySystemCache();
-
-	if (UAbilitySystemComponent* PlayerASC = GetAbilitySystemComponent())
-	{
-		UE_LOG(LogTemp, Log, TEXT("[PlayerCharacter] ASC re-cached on client restart: %s"), *PlayerASC->GetName());
-		LogGrantedAbilities();
-	}
-	
+	CachedAbilitySystemComponent = nullptr;
 	CachedPlayerController = GetController<APlayerController>();
+	
 	AddGameplayMappingContext();
 }
 
@@ -48,10 +57,10 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 		return;
 	}
 
-        const bool bAllInputActionsValid =
-                ensureMsgf(JumpInputAction, TEXT("JumpInputAction not set on %s"), *GetName()) &
-                ensureMsgf(LookInputAction, TEXT("LookInputAction not set on %s"), *GetName()) &
-                ensureMsgf(MoveInputAction, TEXT("MoveInputAction not set on %s"), *GetName());
+	const bool bAllInputActionsValid =
+		ensureMsgf(JumpInputAction, TEXT("JumpInputAction not set on %s"), *GetName()) &
+			ensureMsgf(LookInputAction, TEXT("LookInputAction not set on %s"), *GetName()) &
+				ensureMsgf(MoveInputAction, TEXT("MoveInputAction not set on %s"), *GetName());
 
 	if (!bAllInputActionsValid)
 	{
@@ -95,39 +104,8 @@ void AEMRPlayerCharacter::OnRep_PlayerState()
 {
 	Super::OnRep_PlayerState();
 
-	InvalidateAbilitySystemCache();
-}
-
-
-void AEMRPlayerCharacter::InvalidateAbilitySystemCache()
-{
 	CachedAbilitySystemComponent = nullptr;
 }
-
-
-void AEMRPlayerCharacter::InitializeCameraRig()
-{
-	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("Camera Boom"));
-	CameraBoom->SetupAttachment(GetRootComponent());
-	CameraBoom->TargetArmLength = 300.f;
-	CameraBoom->bUsePawnControlRotation = true;
-	
-	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
-	Camera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
-	Camera->bUsePawnControlRotation = false;
-	
-	// Character won't follow camera movement
-	bUseControllerRotationYaw = false;
-	bUseControllerRotationPitch = false;
-	bUseControllerRotationRoll = false;
-	
-	GetCharacterMovement()->bOrientRotationToMovement = false;
-	GetCharacterMovement()->bUseControllerDesiredRotation = true;
-	// -1 in yaw make the rotation instant
-	GetCharacterMovement()->RotationRate = FRotator(0.f, -1.f, 0.f);
-}
-
-
 
 
 void AEMRPlayerCharacter::AddGameplayMappingContext() const
@@ -245,7 +223,7 @@ void AEMRPlayerCharacter::GrantStartupAbilities()
 }
 
 
-void AEMRPlayerCharacter::LogGrantedAbilities() const
+/*void AEMRPlayerCharacter::LogGrantedAbilities() const
 {
     if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
     {
@@ -256,27 +234,6 @@ void AEMRPlayerCharacter::LogGrantedAbilities() const
             UE_LOG(LogTemp, Log, TEXT("  - %s | Level %d | InputID %d"), *AbilityName, Spec.Level, Spec.InputID);
         }
     }
-}
+}*/
 
 
-AEMRItemBox* AEMRPlayerCharacter::GetCarriedItemBox() const
-{
-    TArray<AActor*> AttachedActors;
-    GetAttachedActors(AttachedActors);
-
-    for (AActor* AttachedActor : AttachedActors)
-    {
-    	AEMRItemBox* ItemBox = Cast<AEMRItemBox>(AttachedActor);
-        if (!ItemBox) continue;
-
-    	UEMRCarryableComponent* Carryable = ItemBox->GetCarryableComponent();
-        if (!Carryable) continue;
-    	
-        if (Carryable->IsCarried() && ItemBox->GetAttachParentActor() == this)
-        {
-            return ItemBox;
-        }
-    }
-
-    return nullptr;
-}

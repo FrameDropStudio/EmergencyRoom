@@ -22,10 +22,7 @@ UEMRGameplayAbility_PickItemBox::UEMRGameplayAbility_PickItemBox()
 }
 
 
-void UEMRGameplayAbility_PickItemBox::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
-                                                        const FGameplayAbilityActorInfo* ActorInfo,
-                                                        const FGameplayAbilityActivationInfo ActivationInfo,
-                                                        const FGameplayEventData* TriggerEventData)
+void UEMRGameplayAbility_PickItemBox::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
 {
     Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
 	
@@ -48,8 +45,7 @@ void UEMRGameplayAbility_PickItemBox::ActivateAbility(const FGameplayAbilitySpec
     {
         TargetActor = const_cast<AActor*>(Cast<AActor>(TriggerEventData->OptionalObject));
     }
-
-
+	
     if (!TargetActor)
     {
         EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
@@ -57,7 +53,6 @@ void UEMRGameplayAbility_PickItemBox::ActivateAbility(const FGameplayAbilitySpec
     }
 
     AActor* CurrentlyCarried = FindCarriedActor(*Character);
-
     if (AEMRItemBox* ItemBox = Cast<AEMRItemBox>(TargetActor))
     {
         HandleItemBox(*ItemBox, *Character, CurrentlyCarried);

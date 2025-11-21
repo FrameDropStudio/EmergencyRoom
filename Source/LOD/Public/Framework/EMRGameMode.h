@@ -6,7 +6,6 @@
 #include "EMRGameMode.generated.h"
 
 
-class AEMRDestroyer;
 
 UCLASS()
 class AEMRGameMode : public AGameModeBase

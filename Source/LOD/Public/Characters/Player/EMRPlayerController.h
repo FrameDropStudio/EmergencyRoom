@@ -26,6 +26,8 @@ UCLASS()
 class AEMRPlayerController : public APlayerController, public IGenericTeamAgentInterface, public IEMRGameplayEventInterface
 {
 	GENERATED_BODY()
+
+	
 public:
 	// Only called on the server
 	virtual void OnPossess(APawn* InPawn) override;
@@ -33,15 +35,11 @@ public:
 	// Only called on the client (or P2P listening server)
 	virtual void AcknowledgePossession(class APawn* InPawn) override;
 
-	UFUNCTION()
-	virtual bool SendGameplayEvent(FGameplayTag EventTag, const FGameplayEventData& Payload) override;
-
-	UFUNCTION()
-	virtual bool SendGameplayEventToActor(AActor* TargetActor, FGameplayTag EventTag, const FGameplayEventData& Payload) override;
-	
 	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 
+	// For UI Only
 	virtual void SetupInputComponent() override;
+
 	
 	UFUNCTION(BlueprintPure, Category = "EMR|UI")
 	bool IsMachineUIOpen() const;
@@ -57,13 +55,13 @@ private:
 
 	UFUNCTION()
 	void ToggleShopVisibility();
+	
+	UFUNCTION()
+	virtual bool SendGameplayEvent(FGameplayTag EventTag, const FGameplayEventData& Payload) override;
 
 	UFUNCTION()
-	void ToggleGameplayMenu();
+	virtual bool SendGameplayEventToActor(AActor* TargetActor, FGameplayTag EventTag, const FGameplayEventData& Payload) override;
 	
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Tag")
-	FGameplayTag PlayerControllerTag;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
 	TSubclassOf<UEMRGameplayWidget> GameplayWidgetClass;
@@ -81,10 +79,8 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
 	TObjectPtr<UInputAction> ToggleShopInputAction = nullptr;
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
-	TObjectPtr<UInputAction> ToggleGameplayMenuInputAction = nullptr;
-	
 
+	
 	/**************************/
 	/*********PATIENT**********/
 	/**************************/

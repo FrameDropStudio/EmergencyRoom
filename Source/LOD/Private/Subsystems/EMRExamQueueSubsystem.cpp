@@ -374,7 +374,7 @@ void UEMRExamQueueSubsystem::ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag
 		return;
 	}
 
-	TSubclassOf<UGameplayEffect> PhaseEffect = PatientData->AddTagsToPatientEffect;
+	TSubclassOf<UGameplayEffect> PhaseEffect = PatientData->GetAddTagToPatientEffect();
 	if (!PhaseEffect)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[QueueSubsystem] No phase effect found for tag: %s"), 
@@ -418,7 +418,7 @@ void UEMRExamQueueSubsystem::ApplyQueueTagEffect(AEMRPatient* Patient, FGameplay
 		return;
 	}
 
-	TSubclassOf<UGameplayEffect> QueueEffect = PatientData->AddTagsToPatientEffect;
+	TSubclassOf<UGameplayEffect> QueueEffect = PatientData->GetAddTagToPatientEffect();
 	if (!QueueEffect)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[QueueSubsystem] No queue effect for: %s"),
@@ -541,7 +541,7 @@ void UEMRExamQueueSubsystem::ApplyReturnToReceptionTag(AEMRPatient* Patient)
         }
     }
 
-    TSubclassOf<UGameplayEffect> TagEffect = PatientData->AddTagsToPatientEffect;
+    TSubclassOf<UGameplayEffect> TagEffect = PatientData->GetAddTagToPatientEffect();
     if (!TagEffect)
     {
         UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] AddTagsToPatientEffect missing on PatientData"));
@@ -661,7 +661,7 @@ void UEMRExamQueueSubsystem::ApplyCompletedExamTag(AEMRPatient* Patient, const F
         return;
     }
 
-    TSubclassOf<UGameplayEffect> TagEffect = PatientData->AddTagsToPatientEffect;
+    TSubclassOf<UGameplayEffect> TagEffect = PatientData->GetAddTagToPatientEffect();
     if (!TagEffect)
     {
         UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] AddTagsToPatientEffect missing on PatientData"));

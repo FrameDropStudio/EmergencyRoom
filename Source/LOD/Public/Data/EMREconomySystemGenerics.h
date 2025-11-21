@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 #include "Engine/DataAsset.h"
 
 #include "EMREconomySystemGenerics.generated.h"
@@ -23,18 +24,20 @@ public:
 
     // Reward Effects
     TSubclassOf<UGameplayEffect> GetPatientCompletionRewardEffect() const { return PatientCompletionRewardEffect; }
-    TSubclassOf<UGameplayEffect> GetCorrectDiagnosisRewardEffect() const { return CorrectDiagnosisRewardEffect; }
     TSubclassOf<UGameplayEffect> GetPerfectExamBonusEffect() const { return PerfectExamBonusEffect; }
 	
-    TObjectPtr<UDataTable> GetShopCatalogTable() const { return ShopCatalogTable; }
-
     // Economy Curves
     FCurveTableRowHandle GetEarningsMultiplierCurve() const { return EarningsMultiplierCurve; }
     FCurveTableRowHandle GetDiscountCurve() const { return DiscountCurve; }
 
+	FGameplayTag GetCostSetByCallerTag() const { return CostSetByCallerTag; }
+
 private:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Economy|Currency")
     TSubclassOf<UGameplayEffect> SpendMoneyEffect;
+
+	UPROPERTY(EditDefaultsOnly, Category="EMR|Economy")
+	FGameplayTag CostSetByCallerTag;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Economy|Currency")
     TSubclassOf<UGameplayEffect> GrantMoneyEffect;
@@ -44,16 +47,10 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Economy|Rewards")
     TSubclassOf<UGameplayEffect> PatientCompletionRewardEffect;
-
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Economy|Rewards")
-    TSubclassOf<UGameplayEffect> CorrectDiagnosisRewardEffect;
-
+	
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Economy|Rewards")
     TSubclassOf<UGameplayEffect> PerfectExamBonusEffect;
-
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Economy|Shop")
-    TObjectPtr<UDataTable> ShopCatalogTable = nullptr;
-
+	
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Economy|Progression")
     FCurveTableRowHandle EarningsMultiplierCurve;
 

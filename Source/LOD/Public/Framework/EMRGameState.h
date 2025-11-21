@@ -19,25 +19,19 @@ class LOD_API AEMRGameState : public AGameStateBase, public IAbilitySystemInterf
 
 public:
 	AEMRGameState();
-
-	virtual void BeginPlay() override;
-
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
+
+protected:
+	virtual void BeginPlay() override;
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "EMR|ASC")
 	TObjectPtr<UEMRAbilitySystemComponent> AbilitySystemComponent;
 
 	UPROPERTY(VisibleAnywhere, Category = "EMR|ASC")
-	TObjectPtr<UEMRTeamAttributeSet> AttributeSet;
+	TObjectPtr<UEMRTeamAttributeSet> TeamAttributeSet;
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|ASC")
 	TArray<TSubclassOf<UGameplayEffect>> InitTeamEffects;
-	
-	UPROPERTY(ReplicatedUsing = OnRep_bGameplayPaused, VisibleAnywhere, Category = "EMR|Gameplay")
-	bool bGameplayPaused = false;
-
-	UFUNCTION()
-	void OnRep_bGameplayPaused();
 };

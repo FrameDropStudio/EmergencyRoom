@@ -9,22 +9,17 @@
 
 
 class UEMREconomySystemGenerics;
-class UEMRPlayerSystemGenerics;
-class UEMRPatientSystemGenerics;
 class UEMRPatientData;
 struct FItemCollection;
 class UEMRShopItemData;
 class UEMRSubsystemConfig;
+
 
 UCLASS()
 class LOD_API UEMRAssetManager : public UAssetManager
 {
 	GENERATED_BODY()
 
-	
-	/*******************************************/
-	/******************PLAYER*******************/
-	/*******************************************/
 
 public:
 	static UEMRAssetManager& Get();
@@ -54,10 +49,13 @@ private:
 public:
 	void LoadShopItems(const FStreamableDelegate& LoadFinishedCallback);
 	bool CollectLoadedShopItems(TArray<const UEMRShopItemData*>& OutLoadedShopItems);
-	
-	void OnShopItemsLoadFinished(FStreamableDelegate Callback);
+
+	UPROPERTY()
+	TArray<const UEMRShopItemData*> LoadedShopItem;
 	
 private:
+	void OnShopItemsLoadFinished(FStreamableDelegate Callback);
+
 
 	
 	/*******************************************/
@@ -68,12 +66,11 @@ public:
 	void LoadEconomySystemGenerics(const FStreamableDelegate& LoadFinishedCallback);
 	bool CollectLoadedEconomySystemGenerics(TArray<const UEMREconomySystemGenerics*>& OutLoadedEconomySystemGenerics);
 
+	UPROPERTY()
+	TArray<const UEMREconomySystemGenerics*> LoadedEconomySystemGenerics;
 	
 private:
 	void OnEconomySystemGenericsLoadFinished(FStreamableDelegate Callback);
-
-	UPROPERTY()
-	TArray<const UEMREconomySystemGenerics*> LoadedEconomySystemGenerics;
 	
 	
 	/*******************************************/
@@ -83,6 +80,9 @@ private:
 public:
 	void LoadSubsystemConfig(const FStreamableDelegate& LoadFinishedCallback);
 	bool CollectLoadedSubsystemConfig(TArray<const UEMRSubsystemConfig*>& OutLoadedSubsystemConfig);
+
+	UPROPERTY()
+	TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
 	
 private:
 	void OnSubsystemConfigLoadFinished(FStreamableDelegate Callback);

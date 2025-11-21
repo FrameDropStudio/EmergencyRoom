@@ -1,7 +1,7 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "GAS/Abilities/EMRGameplayAbility_PickClinicItem.h"
+#include "GAS/Abilities/EMRGameplayAbility_PickItem.h"
 
 #include "GAS/EMRTags.h"
 #include "GameFramework/Character.h"
@@ -9,7 +9,7 @@
 #include "Shop/EMRShopItemActor.h"
 
 
-UEMRGameplayAbility_PickClinicItem::UEMRGameplayAbility_PickClinicItem()
+UEMRGameplayAbility_PickItem::UEMRGameplayAbility_PickItem()
 {
 	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
 	NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
@@ -22,7 +22,7 @@ UEMRGameplayAbility_PickClinicItem::UEMRGameplayAbility_PickClinicItem()
 }
 
 
-void UEMRGameplayAbility_PickClinicItem::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
+void UEMRGameplayAbility_PickItem::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
 {
 	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
 
@@ -31,7 +31,6 @@ void UEMRGameplayAbility_PickClinicItem::ActivateAbility(const FGameplayAbilityS
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 		return;
 	}
-
 	
 	ACharacter* Character = GetAvatarCharacter();
 	if (!Character)
@@ -45,8 +44,7 @@ void UEMRGameplayAbility_PickClinicItem::ActivateAbility(const FGameplayAbilityS
 	{
 		TargetActor = const_cast<AActor*>(Cast<AActor>(TriggerEventData->OptionalObject));
 	}
-
-
+	
 	if (!TargetActor)
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
@@ -54,10 +52,9 @@ void UEMRGameplayAbility_PickClinicItem::ActivateAbility(const FGameplayAbilityS
 	}
 
 	AActor* CurrentlyCarried = FindCarriedActor(*Character);
-
-	if (AEMRShopItemActor* ItemBox = Cast<AEMRShopItemActor>(TargetActor))
+	if (AEMRShopItemActor* Item = Cast<AEMRShopItemActor>(TargetActor))
 	{
-		HandleClinicItem(*ItemBox, *Character, CurrentlyCarried);
+		HandleClinicItem(*Item, *Character, CurrentlyCarried);
 	}
 
 
@@ -65,15 +62,15 @@ void UEMRGameplayAbility_PickClinicItem::ActivateAbility(const FGameplayAbilityS
 }
 
 
-void UEMRGameplayAbility_PickClinicItem::HandleClinicItem(AEMRShopItemActor& Item, ACharacter& Character, AActor* CurrentlyCarried) const
+void UEMRGameplayAbility_PickItem::HandleClinicItem(AEMRShopItemActor& Item, ACharacter& Character, AActor* CurrentlyCarried) const
 {
-	UEMRCarryableComponent* ItemBoxCarryableComp = Item.GetCarryableComponent();
-	if (!ItemBoxCarryableComp)
+	UEMRCarryableComponent* ItemCarryableComp = Item.GetCarryableComponent();
+	if (!ItemCarryableComp)
 	{
 		return;
 	}
 
-	if (ItemBoxCarryableComp->IsCarried())
+	if (ItemCarryableComp->IsCarried())
 	{
 		if (Item.GetAttachParentActor() == &Character)
 		{
@@ -90,7 +87,7 @@ void UEMRGameplayAbility_PickClinicItem::HandleClinicItem(AEMRShopItemActor& Ite
 }
 
 
-AActor* UEMRGameplayAbility_PickClinicItem::FindCarriedActor(const ACharacter& Character) const
+AActor* UEMRGameplayAbility_PickItem::FindCarriedActor(const ACharacter& Character) const
 {
 	TArray<AActor*> AttachedActors;
 	Character.GetAttachedActors(AttachedActors);
@@ -115,7 +112,7 @@ AActor* UEMRGameplayAbility_PickClinicItem::FindCarriedActor(const ACharacter& C
 }
 
 
-FVector UEMRGameplayAbility_PickClinicItem::ComputeDropLocation(const ACharacter& Character) const
+FVector UEMRGameplayAbility_PickItem::ComputeDropLocation(const ACharacter& Character) const
 {
 	const FVector ForwardOffset = Character.GetActorForwardVector() * 85.f;
 	const FVector Start         = Character.GetActorLocation() + ForwardOffset + FVector(0.f, 0.f, 60.f);

@@ -18,9 +18,7 @@ class LOD_API UEMRGameplayAbility_PickItemBox : public UEMRGameplayAbility
 public:
     UEMRGameplayAbility_PickItemBox();
 
-    virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
-                                 const FGameplayAbilityActivationInfo ActivationInfo,
-                                 const FGameplayEventData* TriggerEventData) override;
+    virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
 
 private:
     void HandleItemBox(AEMRItemBox& ItemBox, ACharacter& Character, AActor* CurrentlyCarried) const;

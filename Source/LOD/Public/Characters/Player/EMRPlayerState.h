@@ -16,26 +16,25 @@ class AEMRPlayerState : public APlayerState, public IAbilitySystemInterface
 
 public:
 	AEMRPlayerState();
-
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 	
 	void InitializeAbilitySystemForPawn(APawn* InPawn);
 
 	void TryInitAbilityActorInfo();
-	
-	UPROPERTY(ReplicatedUsing = OnRep_AbilityActorInfoReady)
-	bool bAbilityActorInfoReady = false;
-	
+
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
-	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 
 private:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="EMR|GAS", meta=(AllowPrivateAccess="true"))
 	TObjectPtr<UEMRAbilitySystemComponent> AbilitySystemComponent;
-	
+
+	UPROPERTY(ReplicatedUsing = OnRep_AbilityActorInfoReady)
+	bool bAbilityActorInfoReady = false;
 
 	UFUNCTION()
 	void OnRep_AbilityActorInfoReady();

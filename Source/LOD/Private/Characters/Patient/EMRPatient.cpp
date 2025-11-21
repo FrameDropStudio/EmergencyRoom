@@ -147,7 +147,7 @@ void AEMRPatient::ApplyPatientAttributes()
 		return;
 	}
 
-	TSubclassOf<UGameplayEffect> InitEffect = PatientData->GetInitializationEffectClass();
+	TSubclassOf<UGameplayEffect> InitEffect = PatientData->GetInitializationEffect();
 	if (!InitEffect)
 	{
 		return;

@@ -23,11 +23,7 @@ UEMRGameplayAbility_PlaceItemBox::UEMRGameplayAbility_PlaceItemBox()
 }
 
 
-bool UEMRGameplayAbility_PlaceItemBox::CanActivateAbility(const FGameplayAbilitySpecHandle Handle,
-                                                          const FGameplayAbilityActorInfo* ActorInfo,
-                                                          const FGameplayTagContainer* SourceTags,
-                                                          const FGameplayTagContainer* TargetTags,
-                                                          FGameplayTagContainer* OptionalRelevantTags) const
+bool UEMRGameplayAbility_PlaceItemBox::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags, const FGameplayTagContainer* TargetTags, FGameplayTagContainer* OptionalRelevantTags) const
 {
     if (!Super::CanActivateAbility(Handle, ActorInfo, SourceTags, TargetTags, OptionalRelevantTags))
     {
@@ -37,7 +33,6 @@ bool UEMRGameplayAbility_PlaceItemBox::CanActivateAbility(const FGameplayAbility
 
     AEMRItemBox* CarriedItemBox = nullptr;
     const bool bHasBox = TryGetCarriedItemBox(ActorInfo, CarriedItemBox);
-    UE_LOG(LogTemp, Warning, TEXT("CanActivateAbility: CarriedBox=%s"), bHasBox ? *GetNameSafe(CarriedItemBox) : TEXT("None"));
 
     if (!bHasBox && OptionalRelevantTags)
     {
@@ -53,9 +48,16 @@ void UEMRGameplayAbility_PlaceItemBox::ActivateAbility(const FGameplayAbilitySpe
                                                        const FGameplayAbilityActivationInfo ActivationInfo,
                                                        const FGameplayEventData* TriggerEventData)
 {
-    UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: HandleValid=%d, TriggerEvent=%s"), Handle.IsValid(), TriggerEventData ? *TriggerEventData->EventTag.ToString() : TEXT("None"));
     Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
 
+	if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: CommitAbility failed."));
+		NotifyPlacementFailure(Handle, ActorInfo);
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+		return;
+	}
+	
     ACharacter* Character = GetAvatarCharacter();
     if (!Character)
     {
@@ -72,7 +74,6 @@ void UEMRGameplayAbility_PlaceItemBox::ActivateAbility(const FGameplayAbilitySpe
         {
             CarriedItemBox = const_cast<AEMRItemBox*>(Cast<AEMRItemBox>(TriggerEventData->OptionalObject));
         }
-        UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: Trigger payload box=%s"), *GetNameSafe(CarriedItemBox));
     }
 
     if (!CarriedItemBox)
@@ -95,20 +96,9 @@ void UEMRGameplayAbility_PlaceItemBox::ActivateAbility(const FGameplayAbilitySpe
     	EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
     	return;
     }
-
-    UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: Candidate location=%s"), *PlacementTransform.GetLocation().ToCompactString());
-
-    if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
-    {
-        UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: CommitAbility failed."));
-    	NotifyPlacementFailure(Handle, ActorInfo);
-    	EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
-    	return;
-    }
-
+	
     if (HasAuthority(&ActivationInfo))
     {
-        UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: Authority dropping %s at %s"), *CarriedItemBox->GetName(), *PlacementTransform.GetLocation().ToCompactString());
     	CarriedItemBox->DropAtLocation(PlacementTransform.GetLocation());
     	CarriedItemBox->SetActorRotation(PlacementTransform.GetRotation());
     }
@@ -130,7 +120,6 @@ bool UEMRGameplayAbility_PlaceItemBox::TryGetCarriedItemBox(const FGameplayAbili
 
     TArray<AActor*> AttachedActors;
     Character->GetAttachedActors(AttachedActors);
-    UE_LOG(LogTemp, Warning, TEXT("TryGetCarriedItemBox: %d attached actors."), AttachedActors.Num());
 
     for (AActor* AttachedActor : AttachedActors)
     {
@@ -144,7 +133,6 @@ bool UEMRGameplayAbility_PlaceItemBox::TryGetCarriedItemBox(const FGameplayAbili
     
         if (UEMRCarryableComponent* Carryable = ItemBox->GetCarryableComponent())
         {
-            UE_LOG(LogTemp, Warning, TEXT("TryGetCarriedItemBox: Found box %s, IsCarried=%d, Parent=%s"), *ItemBox->GetName(), Carryable->IsCarried(), *GetNameSafe(ItemBox->GetAttachParentActor()));
             if (Carryable->IsCarried() && ItemBox->GetAttachParentActor() == Character)
             {
                 OutItemBox = ItemBox;
@@ -177,8 +165,11 @@ bool UEMRGameplayAbility_PlaceItemBox::TryBuildPlacementTransform(ACharacter& Ch
 
     const FVector TraceStart = ViewLocation;
     const FVector TraceEnd = TraceStart + (ViewRotation.Vector() * PlacementTraceLength);
-    UE_LOG(LogTemp, Warning, TEXT("TryBuildPlacementTransform: Trace %s -> %s"), *TraceStart.ToCompactString(), *TraceEnd.ToCompactString());
-    DrawDebugLine(World, TraceStart, TraceEnd, FColor::Green, false, 5.0, 0, 2.f);
+
+	if (bDrawDebug)
+	{
+		DrawDebugLine(World, TraceStart, TraceEnd, FColor::Green, false, 5.0, 0, 2.f);
+	}
 
     FHitResult HitResult;
     FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ItemBoxPlacementTrace), false, &Character);
@@ -201,7 +192,6 @@ bool UEMRGameplayAbility_PlaceItemBox::TryBuildPlacementTransform(ACharacter& Ch
     const FVector HalfExtent = GetItemBoxHalfExtent(ItemBox);
     const FVector VerticalOffset = HitResult.Normal * (HalfExtent.Z + PlacementClearancePadding);
     CandidateTransform.AddToTranslation(VerticalOffset);
-    UE_LOG(LogTemp, Warning, TEXT("TryBuildPlacementTransform: Applying vertical offset %s (HalfExtent=%s)"), *VerticalOffset.ToCompactString(), *HalfExtent.ToCompactString());
 
     if (!HasClearanceForPlacement(*World, CandidateTransform, ItemBox, HalfExtent, &Character))
     {
@@ -210,8 +200,12 @@ bool UEMRGameplayAbility_PlaceItemBox::TryBuildPlacementTransform(ACharacter& Ch
     }
 
     OutTransform = CandidateTransform;
-    DrawDebugBox(World, OutTransform.GetLocation(), HalfExtent, OutTransform.GetRotation(), FColor::Cyan, false, 5.0);
-    UE_LOG(LogTemp, Warning, TEXT("TryBuildPlacementTransform: Success, location=%s"), *OutTransform.GetLocation().ToCompactString());
+
+	if (bDrawDebug)
+	{
+		DrawDebugBox(World, OutTransform.GetLocation(), HalfExtent, OutTransform.GetRotation(), FColor::Cyan, false, 5.0);	
+	}
+    
     return true;
 }
 
@@ -240,7 +234,6 @@ bool UEMRGameplayAbility_PlaceItemBox::ValidatePlacementHit(const ACharacter& Ch
     const FRotator PlacementRotation = FRotationMatrix::MakeFromXZ(ForwardToUse, HitResult.Normal).Rotator();
     OutTransform = FTransform(PlacementRotation, HitResult.Location);
 
-    UE_LOG(LogTemp, Warning, TEXT("ValidatePlacementHit: Accepted hit on %s at distance %.2f angle %.2f."), *GetNameSafe(HitResult.GetActor()), DistanceFromCharacter, SurfaceAngle);
     return true;
 }
 
@@ -258,8 +251,6 @@ bool UEMRGameplayAbility_PlaceItemBox::HasClearanceForPlacement(const UWorld& Wo
             CollisionShape,
             QueryParams);
 
-    UE_LOG(LogTemp, Warning, TEXT("[ItemBox]HasClearanceForPlacement: Location=%s HalfExtent=%s Overlap=%d"),
-        *DesiredTransform.GetLocation().ToCompactString(), *HalfExtent.ToCompactString(), bBlocking);
 
     return !bBlocking;
 }

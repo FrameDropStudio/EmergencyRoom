@@ -54,8 +54,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	FGameplayTagContainer GetSymptoms() const { return Symptoms; }
 
-
-
+	
 	// Visual Getters
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	TSoftObjectPtr<UTexture2D> GetPortrait() const { return Portrait; }
@@ -65,7 +64,7 @@ public:
 
 	// GAS Getters
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	const TArray<FEMRAttributeValue>& GetDefaultVitalStats() const { return DefaultVitalStats; }
+	const TArray<FEMRAttributeValue>& GetDefaultVitalStats() const { return InitialVitalStats; }
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	TArray<TSubclassOf<UGameplayAbility>> GetStartupAbilities() const { return StartupAbilities; }
@@ -74,11 +73,11 @@ public:
 	TArray<TSubclassOf<UGameplayEffect>> GetStartupEffects() const { return StartupEffects; }
 	
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	TSubclassOf<UGameplayEffect> GetInitializationEffectClass() const { return InitializationEffectClass; }
-	
-	
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Patient")
-	TSubclassOf<UGameplayEffect> AddTagsToPatientEffect;
+	TSubclassOf<UGameplayEffect> GetInitializationEffect() const { return InitPatientEffect; }
+
+	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+	TSubclassOf<UGameplayEffect> GetAddTagToPatientEffect() const { return AddTagToPatientEffect; }
+
 	
 private:
 	// Identity
@@ -113,20 +112,17 @@ private:
 
 	// GAS
 	UPROPERTY(EditAnywhere, Category = "EMR|GAS")
-	TArray<FEMRAttributeValue> DefaultVitalStats;
+	TArray<FEMRAttributeValue> InitialVitalStats;
 
 	UPROPERTY(EditAnywhere, Category = "EMR|GAS")
 	TArray<TSubclassOf<UGameplayAbility>> StartupAbilities;
 
 	UPROPERTY(EditAnywhere, Category = "EMR|GAS")
 	TArray<TSubclassOf<UGameplayEffect>> StartupEffects;
+	
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS", meta = (DisplayName = "Effect to initialize Patient Initial stats"))
+	TSubclassOf<UGameplayEffect> InitPatientEffect;
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS", meta = (Categories = "EMR.Patient.Phase"))
-	TMap<FGameplayTag, TSubclassOf<UGameplayEffect>> PhaseEffectsMap;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS", meta = (Categories = "EMR.Patient.Queue"))
-	TMap<FGameplayTag, TSubclassOf<UGameplayEffect>> QueueEffectsMap;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS", meta = (DisplayName = "Initialization Effect Class"))
-	TSubclassOf<UGameplayEffect> InitializationEffectClass;
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS")
+	TSubclassOf<UGameplayEffect> AddTagToPatientEffect;
 };

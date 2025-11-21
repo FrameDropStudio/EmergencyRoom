@@ -32,10 +32,11 @@ public:
 	AEMRPlayerCharacter();
 	virtual void PawnClientRestart() override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
-
-	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const;
-
 	virtual void OnRep_PlayerState() override;
+
+	UAbilitySystemComponent* GetAbilitySystemComponent() const;
+
+
 private:
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Essential Variables")
 	TWeakObjectPtr<APlayerController> CachedPlayerController;
@@ -47,8 +48,6 @@ private:
 	/**********************************************************************/
 	
 private:
-	void InitializeCameraRig();
-	
 	
 	UPROPERTY(VisibleDefaultsOnly, Category = "EMR|View")
 	TObjectPtr<USpringArmComponent> CameraBoom = nullptr;
@@ -67,10 +66,9 @@ private:
     void HandleLookInput(const FInputActionValue& InputActionValue);
     void HandleMoveInput(const FInputActionValue& InputActionValue);
     void HandleAbilityInput(EAbilityInputID AbilityInputID);
-    void LogGrantedAbilities() const;
+   //void LogGrantedAbilities() const;
     void SetInputEnabled(const bool bIsEnabled);
 
-    bool bUpgradeAbilityLeaderDown = false;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
 	TObjectPtr<UInputMappingContext> GameplayInputMappingContext = nullptr;
@@ -84,7 +82,7 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
     TObjectPtr<UInputAction> MoveInputAction = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Gameplay Abilities")
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
     TMap<EAbilityInputID, TObjectPtr<const UInputAction>> GameplayAbilityInputActions;
 
 	
@@ -92,21 +90,20 @@ private:
 	/**********************************************************************/
 	/*                           GAMEPLAY ABILITY                         */
 	/**********************************************************************/
+	
 public:
 	void GrantStartupAbilities();
 
-	
 private:
 	UPROPERTY()
 	mutable TObjectPtr<UAbilitySystemComponent> CachedAbilitySystemComponent;
 	
     void InvalidateAbilitySystemCache();
 
-    AEMRItemBox* GetCarriedItemBox() const;
 	
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Gameplay Ability System")
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS")
 	TMap<EAbilityInputID, TSubclassOf<UGameplayAbility>> StartupAbilities;
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Gameplay Ability System")
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS")
 	TArray<TSubclassOf<UGameplayAbility>> PassiveAbilities;
 };

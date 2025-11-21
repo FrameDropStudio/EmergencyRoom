@@ -12,13 +12,7 @@ UEMRGameplayAbility_PerformXRay::UEMRGameplayAbility_PerformXRay()
 {
     InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
     NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
-
-	FGameplayTagContainer AssetTags;
-	AssetTags.AddTag(EMRTags::Abilities::Exam::XRay);
-	SetAssetTags(AssetTags);
-
-    BlockAbilitiesWithTag.AddTag(EMRTags::Patient::Phase::UnderTreatment);
-
+	
 	FAbilityTriggerData TriggerData;
 	TriggerData.TriggerTag = EMRTags::Abilities::Exam::XRay;
 	TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
@@ -30,6 +24,8 @@ UEMRGameplayAbility_PerformXRay::UEMRGameplayAbility_PerformXRay()
 
 void UEMRGameplayAbility_PerformXRay::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo,const FGameplayEventData* TriggerEventData)
 {
+	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
+	
     if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
     {
         EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
@@ -67,12 +63,7 @@ void UEMRGameplayAbility_PerformXRay::ActivateAbility(const FGameplayAbilitySpec
     }
 
 
-	AEMRPlayerController* PlayerController = ActorInfo ? Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get()) : nullptr;
-	if (!PlayerController && ActorInfo && ActorInfo->AvatarActor.IsValid())
-	{
-		PlayerController = Cast<AEMRPlayerController>(ActorInfo->AvatarActor->GetInstigatorController());
-	}
-		
+	AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetAvatarActorFromActorInfo()->GetInstigatorController());
 	if (!PlayerController)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[GA_Interact] No PlayerController (Owner=%s Avatar=%s)"),
@@ -81,6 +72,7 @@ void UEMRGameplayAbility_PerformXRay::ActivateAbility(const FGameplayAbilitySpec
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 		return;
 	}
+
 	
 	PlayerController->CloseMachineInteractionUI();
 

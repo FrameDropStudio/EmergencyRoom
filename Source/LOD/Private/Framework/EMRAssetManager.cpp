@@ -22,7 +22,6 @@ UEMRAssetManager& UEMRAssetManager::Get()
 
 
 
-
 /*******************************************/
 /******************PATIENTS*****************/
 /*******************************************/
@@ -104,10 +103,6 @@ const UEMRPatientData* UEMRAssetManager::GetRandomPatientWithPathology(const FGa
 
 
 
-
-
-
-
 /*******************************************/
 /********************ITEMS******************/
 /*******************************************/
@@ -118,6 +113,13 @@ void UEMRAssetManager::LoadShopItems(const FStreamableDelegate& LoadFinishedCall
 	LoadPrimaryAssetsWithType(UEMRShopItemData::GetShopItemAssetType(), TArray<FName>(), FStreamableDelegate::CreateUObject(this, &UEMRAssetManager::OnShopItemsLoadFinished, LoadFinishedCallback));
 }
 
+
+void UEMRAssetManager::OnShopItemsLoadFinished(FStreamableDelegate Callback)
+{
+	CollectLoadedShopItems(LoadedShopItem);
+	Callback.ExecuteIfBound();
+	UE_LOG(LogTemp, Error, TEXT("ShopItems Loaded"));
+}
 
 
 bool UEMRAssetManager::CollectLoadedShopItems(TArray<const UEMRShopItemData*>& OutLoadedShopItems)
@@ -135,14 +137,6 @@ bool UEMRAssetManager::CollectLoadedShopItems(TArray<const UEMRShopItemData*>& O
 
 	return bIsLoaded;
 }
-
-
-void UEMRAssetManager::OnShopItemsLoadFinished(FStreamableDelegate Callback)
-{
-	Callback.ExecuteIfBound();
-	UE_LOG(LogTemp, Error, TEXT("ShopItems Loaded"));
-}
-
 
 
 
@@ -165,7 +159,9 @@ void UEMRAssetManager::OnEconomySystemGenericsLoadFinished(FStreamableDelegate C
 {
 	CollectLoadedEconomySystemGenerics(LoadedEconomySystemGenerics);
 	Callback.ExecuteIfBound();
+	UE_LOG(LogTemp, Error, TEXT("EconomySystemGenerics Loaded"));
 }
+
 
 bool UEMRAssetManager::CollectLoadedEconomySystemGenerics(TArray<const UEMREconomySystemGenerics*>& OutLoadedEconomySystemGenerics)
 {
@@ -194,6 +190,13 @@ void UEMRAssetManager::LoadSubsystemConfig(const FStreamableDelegate& LoadFinish
 }
 
 
+void UEMRAssetManager::OnSubsystemConfigLoadFinished(FStreamableDelegate Callback)
+{
+	CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
+	Callback.ExecuteIfBound();
+	UE_LOG(LogTemp, Error, TEXT("SubsystemConfig Loaded"));
+}
+
 
 bool UEMRAssetManager::CollectLoadedSubsystemConfig(TArray<const UEMRSubsystemConfig*>& OutLoadedSubsystemConfig)
 {
@@ -211,9 +214,3 @@ bool UEMRAssetManager::CollectLoadedSubsystemConfig(TArray<const UEMRSubsystemCo
 	return bIsLoaded;
 }
 
-
-void UEMRAssetManager::OnSubsystemConfigLoadFinished(FStreamableDelegate Callback)
-{
-	Callback.ExecuteIfBound();
-	UE_LOG(LogTemp, Error, TEXT("SubsystemConfig Loaded"));
-}

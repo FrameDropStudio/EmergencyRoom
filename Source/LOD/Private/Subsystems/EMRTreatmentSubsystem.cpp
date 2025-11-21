@@ -384,7 +384,7 @@ void UEMRTreatmentSubsystem::ApplyQueueTagEffect(AEMRPatient* Patient, FGameplay
 		return;
 	}
 
-	TSubclassOf<UGameplayEffect> QueueEffect = PatientData->AddTagsToPatientEffect;
+	TSubclassOf<UGameplayEffect> QueueEffect = PatientData->GetAddTagToPatientEffect();
 	if (!QueueEffect)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[QueueSubsystem] No queue effect for: %s"),
@@ -505,7 +505,7 @@ void UEMRTreatmentSubsystem::ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag
 		return;
 	}
 
-	TSubclassOf<UGameplayEffect> PhaseEffect = PatientData->AddTagsToPatientEffect;
+	TSubclassOf<UGameplayEffect> PhaseEffect = PatientData->GetAddTagToPatientEffect();
 	if (!PhaseEffect)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[QueueSubsystem] No queue effect for: %s"), *PhaseTag.ToString());

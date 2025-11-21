@@ -13,7 +13,7 @@ AEMRGameState::AEMRGameState()
 	PrimaryActorTick.bCanEverTick = false;
 
 	AbilitySystemComponent = CreateDefaultSubobject<UEMRAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
-	AttributeSet = CreateDefaultSubobject<UEMRTeamAttributeSet>(TEXT("TeamAttributeSet"));
+	TeamAttributeSet = CreateDefaultSubobject<UEMRTeamAttributeSet>(TEXT("TeamAttributeSet"));
 }
 
 
@@ -21,10 +21,16 @@ void AEMRGameState::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (!HasAuthority()) return;
+	if (!HasAuthority())
+	{
+		return;
+	}
 
 	UAbilitySystemComponent* TeamASC = GetAbilitySystemComponent();
-	if (!TeamASC) return;
+	if (!TeamASC)
+	{
+		return;
+	}
 	
 	if (!InitTeamEffects.IsEmpty())
 	{
@@ -41,19 +47,11 @@ void AEMRGameState::BeginPlay()
 void AEMRGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-
-	DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, bGameplayPaused, COND_None, REPNOTIFY_Always)
 }
 
 
 UAbilitySystemComponent* AEMRGameState::GetAbilitySystemComponent() const
 {
 	return AbilitySystemComponent;
-}
-
-
-void AEMRGameState::OnRep_bGameplayPaused()
-{
-	
 }
 

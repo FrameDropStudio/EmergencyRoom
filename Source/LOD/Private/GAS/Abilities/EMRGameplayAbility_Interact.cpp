@@ -27,6 +27,7 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 		return;
 	}
+
 	
     if (HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
     {
@@ -36,7 +37,8 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 		    EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 	    	return;
 	    }
-	    
+
+    	// If avatar is carrying an object, send event to start the place object ability
         if (UEMRCarryableComponent* Carryable = GetCarriedComponent(*Character))
         {
             FGameplayEventData PlacementEvent;
@@ -50,12 +52,7 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
         }
 	    
 
-	    AEMRPlayerController* PlayerController = ActorInfo ? Cast<AEMRPlayerController>(ActorInfo->PlayerController.Get()) : nullptr;
-	    if (!PlayerController && ActorInfo && ActorInfo->AvatarActor.IsValid())
-	    {
-			PlayerController = Cast<AEMRPlayerController>(ActorInfo->AvatarActor->GetInstigatorController());
-		}
-		
+	    AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetAvatarActorFromActorInfo()->GetInstigatorController());
 		if (!PlayerController)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[GA_Interact] No PlayerController (Owner=%s Avatar=%s)"),
@@ -65,10 +62,10 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 			return;
 		}
 
+    	
 		FHitResult HitResult = GetHitResultFromLineTrace(PlayerController);
 		if (HitResult.bBlockingHit == false)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("HitResult.bBlockingHit == false"))
 			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 			return;	
 		}
@@ -101,15 +98,18 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 
 FHitResult UEMRGameplayAbility_Interact::GetHitResultFromLineTrace(APlayerController* InPlayerController) const
 {
-	if (!InPlayerController) return FHitResult();
+	if (!InPlayerController)
+	{
+		return FHitResult();
+	}
 
 	FVector PlayerViewLocation;
 	FRotator PlayerViewRotation;
 	InPlayerController->GetPlayerViewPoint(PlayerViewLocation, PlayerViewRotation);
 
 	const float TraceDistance = 10000.f;
-	const FVector TraceStart = PlayerViewLocation;
-	const FVector TraceEnd = TraceStart + (PlayerViewRotation.Vector() * TraceDistance);
+	const FVector TraceStart  = PlayerViewLocation;
+	const FVector TraceEnd    = TraceStart + (PlayerViewRotation.Vector() * TraceDistance);
 
 	
 	FCollisionQueryParams QueryParams;

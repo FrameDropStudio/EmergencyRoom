@@ -39,7 +39,6 @@ void UEMRGameplayAbility_OpenMachineUI::ActivateAbility(const FGameplayAbilitySp
 	}
 
 	AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetAvatarActorFromActorInfo()->GetInstigatorController());
-	
 	if (!PlayerController)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[GA_Interact] No PlayerController (Owner=%s Avatar=%s)"),
@@ -48,8 +47,8 @@ void UEMRGameplayAbility_OpenMachineUI::ActivateAbility(const FGameplayAbilitySp
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 		return;
 	}
+	
 	const FGameplayTag MachineType = TriggerEventData->EventTag;
-    
 	if (!MachineType.IsValid())
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[OpenMachineUI] Invalid machine type tag"));

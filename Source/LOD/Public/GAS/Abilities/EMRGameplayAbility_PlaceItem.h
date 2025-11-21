@@ -2,28 +2,27 @@
 
 #include "CoreMinimal.h"
 #include "GAS/Abilities/EMRGameplayAbility.h"
-#include "EMRGameplayAbility_PlaceClinicItem.generated.h"
+#include "EMRGameplayAbility_PlaceItem.generated.h"
 
 class AEMRItemBox;
 class AEMRShopItemActor;
 
 UCLASS()
-class UEMRGameplayAbility_PlaceClinicItem : public UEMRGameplayAbility
+class UEMRGameplayAbility_PlaceItem : public UEMRGameplayAbility
 {
         GENERATED_BODY()
 
 public:
-    UEMRGameplayAbility_PlaceClinicItem();
-
+    UEMRGameplayAbility_PlaceItem();
     virtual bool CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags = nullptr, const FGameplayTagContainer* TargetTags = nullptr, FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
+	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
 
-protected:
-        virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
+
 
 private:
-    bool TryGetCarriedClinicItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRShopItemActor*& OutClinicItem) const;
+    bool TryGetCarriedItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRShopItemActor*& OutItem) const;
 	bool TryGetCarriedItemBox(const FGameplayAbilityActorInfo* ActorInfo, AEMRItemBox*& OutItemBox) const;
-    bool TryBuildPlacementTransform(ACharacter& Character, const AEMRShopItemActor& ClinicItem, FTransform& OutTransform) const;
+    bool TryBuildPlacementTransform(ACharacter& Character, const AEMRShopItemActor& Item, FTransform& OutTransform) const;
     bool ValidatePlacementHit(const ACharacter& Character, const FHitResult& HitResult, FTransform& OutTransform) const;
     bool HasClearanceForPlacement(const UWorld& World, const FTransform& DesiredTransform, const AEMRShopItemActor& ClinicItem, const FVector& HalfExtent, const AActor* ActorToIgnore) const;
     FVector GetClinicItemHalfExtent(const AEMRShopItemActor& ClinicItem) const;
