@@ -43,10 +43,14 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Patience, "EMR.Attributes.Patient.Patience", "Current patience level");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(MaxPatience, "EMR.Attributes.Patient.MaxPatience", "Maximum patience level");
 		}
+
+		namespace Team
+		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Money, "EMR.Attributes.Team.Money", "Team Money");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Reputation, "EMR.Attributes.Team.Reputation", "Team Reputation");
+		}
 	}
-	// ------------------------------------------------------------------------
-	// Abilities
-	// ------------------------------------------------------------------------
+
 	namespace Abilities
 	{
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(ActivateOnGiven, "EMR.Abilities.ActivateOnGiven", "For abilities that should activate on given");

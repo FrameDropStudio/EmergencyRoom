@@ -16,10 +16,10 @@ void AEMRAIController::OnPossess(APawn* InPawn)
 {
     Super::OnPossess(InPawn);
 
-    GetPawnBlackboardComponent();
+    InitBehaviorTreeAndBlackboard();
 
     ControlledPatient = Cast<AEMRPatient>(InPawn);
-    RegisterNavigationIntentListener();
+	RegisterToGameplayMessageSubsystem();
 }
 
 
@@ -44,36 +44,27 @@ void AEMRAIController::BeginPlay()
 }
 
 
-void AEMRAIController::GetPawnBlackboardComponent()
+void AEMRAIController::InitBehaviorTreeAndBlackboard()
 {
-    if (!BehaviorTree)
+    if (BehaviorTree)
     {
-        return;
+    	RunBehaviorTree(BehaviorTree);
     }
-	RunBehaviorTree(BehaviorTree);
+	
 
-	if (!GetBlackboardComponent())
+	if (GetBlackboardComponent())
     {
-        return;
+		BlackboardComponent = GetBlackboardComponent();
     }
-    BlackboardComponent = GetBlackboardComponent();
 }
 
 
-void AEMRAIController::RegisterNavigationIntentListener()
+void AEMRAIController::RegisterToGameplayMessageSubsystem()
 {
-    if (!ControlledPatient.IsValid())
-    {
-        return;
-    }
-
-    UWorld* World = GetWorld();
-    if (!World)
-    {
-        return;
-    }
-
-    UGameplayMessageSubsystem& MessageSubsystem = UGameplayMessageSubsystem::Get(World);
+	UWorld* World = GetWorld();
+	if (!World) return;
+	
+	UGameplayMessageSubsystem& MessageSubsystem = UGameplayMessageSubsystem::Get(World);
 	
 	FGameplayMessageListenerParams<FEMRNavigationIntentMessage> Params;
 	Params.MatchType = EGameplayMessageMatch::PartialMatch;
@@ -101,47 +92,15 @@ void AEMRAIController::HandleNavigationIntentMessage(FGameplayTag ChannelTag, co
         return;
     }
 
-    const bool bMoveToBed = Message.MessageTag.MatchesTag(EMRTags::GMS::AI::Navigation::MoveToBed);
 
     if (AActor* TargetActor = Message.TargetActor.Get())
     {
-        if (bMoveToBed)
-        {
-            BlackboardComponent->ClearValue(TEXT("CurrentMachine"));
-            BlackboardComponent->SetValueAsObject(TEXT("CurrentTreatmentBed"), TargetActor);
-        }
-
-    	if (!bMoveToBed)
-    	{
-    		BlackboardComponent->SetValueAsObject(TEXT("CurrentMachine"), TargetActor);
-    		BlackboardComponent->ClearValue(TEXT("CurrentTreatmentBed"));
-    	}
-     
-
+    	BlackboardComponent->SetValueAsObject(PatientTargetKeyName, TargetActor);
+    	
         const FVector TargetLocation = Message.bHasTargetLocation ? Message.TargetLocation : TargetActor->GetActorLocation();
         const FRotator TargetRotation = Message.bHasTargetRotation ? Message.TargetRotation : TargetActor->GetActorRotation();
 
         BlackboardComponent->SetValueAsVector(TEXT("PatientWaitPointLocation"), TargetLocation);
         BlackboardComponent->SetValueAsRotator(TEXT("PatientWaitPointRotation"), TargetRotation);
-
-        if (bMoveToBed)
-        {
-            BlackboardComponent->SetValueAsVector(TEXT("TreatmentBedLocation"), TargetLocation);
-            BlackboardComponent->SetValueAsRotator(TEXT("TreatmentBedRotation"), TargetRotation);
-        }
-        else
-        {
-            BlackboardComponent->ClearValue(TEXT("TreatmentBedLocation"));
-            BlackboardComponent->ClearValue(TEXT("TreatmentBedRotation"));
-        }
-    }
-    else if (Message.bHasTargetLocation)
-    {
-        BlackboardComponent->ClearValue(TEXT("CurrentMachine"));
-        BlackboardComponent->SetValueAsVector(TEXT("PatientWaitPointLocation"), Message.TargetLocation);
-        if (Message.bHasTargetRotation)
-        {
-            BlackboardComponent->SetValueAsRotator(TEXT("PatientWaitPointRotation"), Message.TargetRotation);
-        }
     }
 }

@@ -83,6 +83,7 @@ public:
     /** Returns the gameplay message tag configured for a given machine type via the navigation intent mapping table. */
     FGameplayTag GetNavigationMessageTagForMachine(const FGameplayTag& MachineTypeTag) const;
 
+	AEMRBaseMachine* FindClosestMachine(AActor* OriginActor, const FGameplayTag& MachineTypeTag) const;
 private:
     void LoadSubsystemConfig();
     void OnLoadedSubsystemConfig();
@@ -92,7 +93,6 @@ private:
     void PublishNavigationIntent(AEMRPatient* Patient, const FEMRNavigationTargetData& Mapping);
 
     AActor* ResolveNavigationTarget(AEMRPatient* Patient, const FEMRNavigationTargetData& Mapping) const;
-    AEMRBaseMachine* FindClosestMachine(AActor* OriginActor, const FGameplayTag& MachineTypeTag) const;
 
     /** trigger tag -> mapping data */
     TMap<FGameplayTag, FEMRNavigationTargetData> CachedNavigationMappings;

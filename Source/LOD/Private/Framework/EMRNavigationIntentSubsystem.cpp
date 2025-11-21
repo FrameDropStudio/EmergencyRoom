@@ -16,6 +16,7 @@ void UEMRNavigationIntentSubsystem::Initialize(FSubsystemCollectionBase& Collect
     LoadSubsystemConfig();
 }
 
+
 void UEMRNavigationIntentSubsystem::Deinitialize()
 {
     PatientTagListeners.Empty();
@@ -23,6 +24,7 @@ void UEMRNavigationIntentSubsystem::Deinitialize()
 
     Super::Deinitialize();
 }
+
 
 void UEMRNavigationIntentSubsystem::RegisterPatient(AEMRPatient* Patient)
 {
@@ -45,10 +47,12 @@ void UEMRNavigationIntentSubsystem::RegisterPatient(AEMRPatient* Patient)
     RegisterTagListeners(Patient, ASC);
 }
 
+
 void UEMRNavigationIntentSubsystem::LoadSubsystemConfig()
 {
     UEMRAssetManager::Get().LoadSubsystemConfig(FStreamableDelegate::CreateUObject(this, &ThisClass::OnLoadedSubsystemConfig));
 }
+
 
 void UEMRNavigationIntentSubsystem::OnLoadedSubsystemConfig()
 {
@@ -70,6 +74,7 @@ void UEMRNavigationIntentSubsystem::OnLoadedSubsystemConfig()
 
     BuildNavigationMappingsCache(MappingTable);
 }
+
 
 void UEMRNavigationIntentSubsystem::BuildNavigationMappingsCache(UDataTable* MappingTable)
 {
@@ -95,6 +100,7 @@ void UEMRNavigationIntentSubsystem::BuildNavigationMappingsCache(UDataTable* Map
     }
 
 }
+
 
 void UEMRNavigationIntentSubsystem::RegisterTagListeners(AEMRPatient* Patient, UAbilitySystemComponent* ASC)
 {
@@ -196,36 +202,36 @@ AActor* UEMRNavigationIntentSubsystem::ResolveNavigationTarget(AEMRPatient* Pati
 
 AEMRBaseMachine* UEMRNavigationIntentSubsystem::FindClosestMachine(AActor* OriginActor, const FGameplayTag& MachineTypeTag) const
 {
-    if (!OriginActor || !MachineTypeTag.IsValid())
-    {
-        return nullptr;
-    }
+	if (!OriginActor || !MachineTypeTag.IsValid())
+	{
+		return nullptr;
+	}
 
-    const UWorld* World = OriginActor->GetWorld();
-    if (!World)
-    {
-        return nullptr;
-    }
+	const UWorld* World = OriginActor->GetWorld();
+	if (!World)
+	{
+		return nullptr;
+	}
 
-    AEMRBaseMachine* ClosestMachine = nullptr;
-    float ClosestDistSq = TNumericLimits<float>::Max();
+	AEMRBaseMachine* ClosestMachine = nullptr;
+	float ClosestDistSq = TNumericLimits<float>::Max();
 
-    for (TActorIterator<AEMRBaseMachine> It(World); It; ++It)
-    {
-        if (!It->GetMachineTypeTag().MatchesTag(MachineTypeTag))
-        {
-            continue;
-        }
+	for (TActorIterator<AEMRBaseMachine> It(World); It; ++It)
+	{
+		if (!It->GetMachineTypeTag().MatchesTag(MachineTypeTag))
+		{
+			continue;
+		}
 
-        const float DistSq = FVector::DistSquared(OriginActor->GetActorLocation(), It->GetActorLocation());
-        if (DistSq < ClosestDistSq)
-        {
-            ClosestDistSq = DistSq;
-            ClosestMachine = *It;
-        }
-    }
+		const float DistSq = FVector::DistSquared(OriginActor->GetActorLocation(), It->GetActorLocation());
+		if (DistSq < ClosestDistSq)
+		{
+			ClosestDistSq = DistSq;
+			ClosestMachine = *It;
+		}
+	}
 
-    return ClosestMachine;
+	return ClosestMachine;
 }
 
 
@@ -292,6 +298,7 @@ void UEMRNavigationIntentSubsystem::BroadcastNavigationIntentToMachine(AEMRPatie
 
     BroadcastNavigationIntent(Patient, MessageTag, TargetActor, TargetLocation, TargetRotation, MachineTypeTag);
 }
+
 
 FGameplayTag UEMRNavigationIntentSubsystem::GetNavigationMessageTagForMachine(const FGameplayTag& MachineTypeTag) const
 {

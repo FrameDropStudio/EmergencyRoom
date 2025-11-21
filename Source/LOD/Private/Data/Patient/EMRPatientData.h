@@ -12,7 +12,7 @@ class UGameplayEffect;
 class UGameplayAbility;
 
 USTRUCT(BlueprintType)
-struct FER_AttributeValue
+struct FEMRAttributeValue
 {
 	GENERATED_BODY()
 
@@ -65,7 +65,7 @@ public:
 
 	// GAS Getters
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	const TArray<FER_AttributeValue>& GetDefaultVitalStats() const { return DefaultVitalStats; }
+	const TArray<FEMRAttributeValue>& GetDefaultVitalStats() const { return DefaultVitalStats; }
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	TArray<TSubclassOf<UGameplayAbility>> GetStartupAbilities() const { return StartupAbilities; }
@@ -113,7 +113,7 @@ private:
 
 	// GAS
 	UPROPERTY(EditAnywhere, Category = "EMR|GAS")
-	TArray<FER_AttributeValue> DefaultVitalStats;
+	TArray<FEMRAttributeValue> DefaultVitalStats;
 
 	UPROPERTY(EditAnywhere, Category = "EMR|GAS")
 	TArray<TSubclassOf<UGameplayAbility>> StartupAbilities;

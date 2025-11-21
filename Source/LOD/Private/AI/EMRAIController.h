@@ -5,11 +5,10 @@
 #include "AIController.h"
 #include "GameplayTagContainer.h"
 #include "GameFramework/GameplayMessageSubsystem.h"
-//#include "GameplayMessageTypes.h"
 #include "EMRAIController.generated.h"
 
 
-
+class AEMRPatient;
 struct FAIStimulus;
 class UAISenseConfig_Sight;
 struct FEMRNavigationIntentMessage;
@@ -28,18 +27,11 @@ protected:
     virtual void BeginPlay() override;
 
 private:
-    void GetPawnBlackboardComponent();
-
-    void RegisterNavigationIntentListener();
+    void InitBehaviorTreeAndBlackboard();
+	
+	void RegisterToGameplayMessageSubsystem();
     void HandleNavigationIntentMessage(FGameplayTag ChannelTag, const FEMRNavigationIntentMessage& Message);
-
-	bool IsPawnStunned() { return bPawnStunned; };
 	
-	bool bPawnStunned = false;
-
-	bool IsPawnDead() { return bPawnDead; };
-	
-	bool bPawnDead = false;
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Behavior")
 	TObjectPtr<UBehaviorTree> BehaviorTree = nullptr;
@@ -48,8 +40,15 @@ private:
 	TObjectPtr<UBlackboardComponent> BlackboardComponent = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Behavior")
-    FName TargetBlackboardKeyName = TEXT("Target");
+    FName PatientTargetKeyName = TEXT("Target");
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Behavior")
+	FName PatientWaitPointLocationKeyName = TEXT("PatientWaitPointLocation");
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Behavior")
+	FName PatientWaitPointRotationKeyName = TEXT("PatientWaitPointRotation");
 
     FGameplayMessageListenerHandle NavigationIntentListenerHandle;
-    TWeakObjectPtr<class AEMRPatient> ControlledPatient;
+	
+    TWeakObjectPtr<AEMRPatient> ControlledPatient;
 };

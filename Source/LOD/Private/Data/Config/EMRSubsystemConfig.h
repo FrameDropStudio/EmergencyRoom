@@ -27,6 +27,9 @@ public:
 	static FPrimaryAssetType GetSubsystemConfigAssetType();
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
+	UDataTable* GetAttributeToTagMapping() const { return AttributeToTagMapping; }
+	
+	UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
 	UDataTable* GetExamQueueMappingTable() const { return ExamQueueMappingTable; }
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
@@ -45,13 +48,16 @@ public:
     UDataTable* GetNavigationIntentMappingTable() const { return NavigationIntentMappingTable; }
 
 private:
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRAttributeToTagMapping"))
+	TObjectPtr<UDataTable> AttributeToTagMapping = nullptr;
+
+	
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRExamQueueMapping"))
 	TObjectPtr<UDataTable> ExamQueueMappingTable = nullptr;
 	
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRTreatmentQueueMapping"))
 	TObjectPtr<UDataTable> TreatmentQueueMappingTable = nullptr;
 	
-
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRTreatmentForPathology"))
     TObjectPtr<UDataTable> TreatmentsForPathologyTable = nullptr;
 

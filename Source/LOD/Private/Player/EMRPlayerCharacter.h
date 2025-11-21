@@ -1,10 +1,12 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Character/EMRBaseCharacter.h"
+#include "GameFramework/Character.h"
 
 #include "EMRPlayerCharacter.generated.h"
 
+class UGameplayAbility;
+class UAbilitySystemComponent;
 class UEMRPlayerSystemGenerics;
 class UEMRInventoryComponent;
 class UEMRTeamAttributeSet;
@@ -22,7 +24,7 @@ class UInputAction;
 class AEMRItemBox;
 
 UCLASS()
-class AEMRPlayerCharacter : public AEMRBaseCharacter
+class AEMRPlayerCharacter : public ACharacter
 {
         GENERATED_BODY()
 

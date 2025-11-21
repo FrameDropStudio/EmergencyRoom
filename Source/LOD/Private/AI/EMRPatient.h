@@ -2,17 +2,20 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Character/EMRBaseCharacter.h"
+#include "AbilitySystemInterface.h"
+#include "GameFramework/Character.h"
 #include "Interfaces/EMRInteractableInterface.h"
 
 #include "EMRPatient.generated.h"
 
 
+class UEMRPatientAttributeSet;
+class UEMRAbilitySystemComponent;
 class UEMRInteractableComponent;
 class UEMRPatientData;
 
 UCLASS()
-class AEMRPatient : public AEMRBaseCharacter, public IAbilitySystemInterface, public IEMRInteractableInterface
+class AEMRPatient : public ACharacter, public IAbilitySystemInterface, public IEMRInteractableInterface
 {
 	GENERATED_BODY()
 
@@ -24,29 +27,25 @@ public:
 	// IAbilitySystemInterface
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 
+	// IEMRInteractableInterface
 	virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
-
 	
 	void InitializeFromPatientData(const UEMRPatientData* InPatientData);
 
+	
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	const UEMRPatientData* GetPatientData() const { return PatientData; }
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	bool CanReceiveTreatment() const { return bCanReceiveTreatment; }
-	
-	void SetbCanReceiveTreatment(bool CanReceiveTreatment) { bCanReceiveTreatment = CanReceiveTreatment; }
-	
-	bool IsActive();
-	void Activate() const;
+
+	UFUNCTION(BlueprintCallable, Category = "EMR|Patient")
+	void SetCanReceiveTreatment(bool CanReceiveTreatment) { bCanReceiveTreatment = CanReceiveTreatment; }
 
 	
 protected:
 	virtual void BeginPlay() override;
 	
-	UFUNCTION()
-	void OnRep_PatientDataID();
-
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Abilities")
 	TObjectPtr<UEMRAbilitySystemComponent> AbilitySystemComponent;
 
@@ -54,36 +53,32 @@ protected:
 	TObjectPtr<UEMRPatientAttributeSet> AttributeSet = nullptr ;
 
 private:
-	void InitializeAbilitySystemComponent();
-	
 	void ApplyPatientVisuals();
 	void ApplyPatientAttributes();
 	void GrantStartupAbilities();
 	void GrantStartupEffects();
-	
 	void LoadPatientDataFromID();
 
-	FGameplayTag GetAttributeTag(const FGameplayAttribute& Attribute);
+	void BuildAttributeToTagMap();
+	FGameplayTag GetAttributeTag(const FGameplayAttribute& Attribute) const;
 
-	bool bReadyToRespawn = false;
-
-	UPROPERTY(Replicated)
-	bool bCanReceiveTreatment = false;
 	
-	FTimerHandle RespawnCooldownTimer;
+	UFUNCTION()
+	void OnRep_PatientDataID();
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|AI")
-	FName GoalBlackboardKeyName = TEXT("Goal");
-	
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Visual")
-	TMap<FGenericTeamId, TObjectPtr<USkeletalMesh>> SkinMapping;
 
-	UPROPERTY(ReplicatedUsing = OnRep_PatientDataID)
-	FPrimaryAssetId PatientDataID;
-	
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Patient")
 	TObjectPtr<const UEMRPatientData> PatientData;
 
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
 	TObjectPtr<UEMRInteractableComponent> InteractableComponent;
+
+	UPROPERTY(Replicated)
+	bool bCanReceiveTreatment = false;
+
+	UPROPERTY(ReplicatedUsing = OnRep_PatientDataID)
+	FPrimaryAssetId PatientDataID;
+	
+
+	TMap<FGameplayAttribute, FGameplayTag> CachedAttributeToTagMap;
 };

@@ -8,8 +8,10 @@
 #include "Data/EMRExamMachineCompletionMapping.h"
 #include "Data/Patient/EMRPatientData.h"
 #include "EMRTreatmentSubsystem.h"
+#include "EngineUtils.h"
 #include "Framework/EMRNavigationIntentSubsystem.h"
 #include "Framework/EMRAssetManager.h"
+#include "Machines/EMRBaseMachine.h"
 
 
 void UEMRExamQueueSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -144,6 +146,8 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
 		return;
 	}
 
+	ApplyCompletedExamTag(Patient, ExamType);
+	
 	FGameplayTag QueueTag = GetQueueTagForExam(ExamType);
 	if (!QueueTag.IsValid())
 	{
@@ -164,11 +168,13 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
         Queue->Remove(Patient);
         RemoveQueueTagFromPatient(Patient, ExamType);
     }
+	
 
     if (!HasAnyQueueTags(Patient))
     {
         if (DoesPatientSatisfyRequiredExams(Patient))
         {
+        	RemoveExamCompletedTagsFromPatient(Patient);
             TransitionPatientToTreatment(Patient);
         }
         else
@@ -275,6 +281,41 @@ void UEMRExamQueueSubsystem::RemoveQueueTagFromPatient(AEMRPatient* Patient, FGa
 			if (PatientEffects->EffectHandles.Num() == 0)
 			{
 				PatientQueueEffects.Remove(Patient);
+			}
+		}
+	}
+}
+
+
+void UEMRExamQueueSubsystem::RemoveExamCompletedTagsFromPatient(AEMRPatient* Patient)
+{
+	if (!Patient)
+	{
+		return;
+	}
+
+	UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+	if (!ASC)
+	{
+		return;
+	}
+
+	const FGameplayTagContainer CompletedTags = GetCompletedExamTagsOnPatient(Patient);
+	for (const FGameplayTag& CompletedTag : CompletedTags)
+	{
+		FEMRExamCompletionEffectHandles* PatientEffects = PatientCompletedExamEffects.Find(Patient);
+		if (PatientEffects)
+		{
+			FActiveGameplayEffectHandle* Handle = PatientEffects->EffectHandles.Find(CompletedTag);
+			if (Handle && Handle->IsValid())
+			{
+				ASC->RemoveActiveGameplayEffect(*Handle);
+				PatientEffects->EffectHandles.Remove(CompletedTag);
+
+				if (PatientEffects->EffectHandles.Num() == 0)
+				{
+					PatientCompletedExamEffects.Remove(Patient);
+				}
 			}
 		}
 	}
@@ -517,9 +558,14 @@ void UEMRExamQueueSubsystem::ApplyReturnToReceptionTag(AEMRPatient* Patient)
         FActiveGameplayEffectHandle ActiveHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
         PatientReturnToReceptionEffects.Add(Patient, ActiveHandle);
 
+    	
     	if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     	{
-    		NavigationSubsystem->BroadcastNavigationIntentToMachine(Patient, EMRTags::GMS::AI::Navigation::MoveToReception, EMRTags::Machine::Reception::Root);
+    		AEMRBaseMachine* ClosestMachine = NavigationSubsystem->FindClosestMachine(Patient, EMRTags::Machine::Reception::Root);
+    		FVector PatientWaitPointLocation = ClosestMachine->GetPatientWaitPointLocation();
+    		FRotator PatientWaitPointRotation = ClosestMachine->GetPatientWaitPointRotation();
+    		
+    		NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToReception, ClosestMachine, PatientWaitPointLocation, PatientWaitPointRotation);
     	}
 
     	OnPatientSentBackToReception.Broadcast(Patient);
@@ -564,7 +610,7 @@ void UEMRExamQueueSubsystem::TransitionPatientToTreatment(AEMRPatient* Patient)
     if (TreatmentSubsystem)
     {
 		TreatmentSubsystem->AddPatientToTreatmentQueue(Patient);
-    	Patient->SetbCanReceiveTreatment(true);
+    	Patient->SetCanReceiveTreatment(true);
 	
     	
     	UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();

@@ -34,20 +34,6 @@ namespace EMRTags
 	}
 
     // ------------------------------------------------------------------------
-    // Items
-    // ------------------------------------------------------------------------
-    namespace Items
-    {
-        namespace Type
-        {
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(PhysicalCare);
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Intravenous);
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oral);
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(LifeSupport);
-        }
-    }
-
-    // ------------------------------------------------------------------------
     // Events
     // ------------------------------------------------------------------------
     namespace Event
@@ -66,6 +52,9 @@ namespace EMRTags
         }
     }
 	
+	// ------------------------------------------------------------------------
+	// Attributes
+	// ------------------------------------------------------------------------
 	namespace Attributes
 	{
 		namespace Patient
@@ -80,7 +69,14 @@ namespace EMRTags
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Patience);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(MaxPatience);
 		}
+
+		namespace Team
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Money);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Reputation);
+		}
 	}
+	
 	// ------------------------------------------------------------------------
 	// Abilities
 	// ------------------------------------------------------------------------
@@ -152,6 +148,20 @@ namespace EMRTags
 		}
 	}
 
+	// ------------------------------------------------------------------------
+	// Items
+	// ------------------------------------------------------------------------
+	namespace Items
+	{
+		namespace Type
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(PhysicalCare);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Intravenous);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oral);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(LifeSupport);
+		}
+	}
+	
 	// ------------------------------------------------------------------------
 	// Patient
 	// ------------------------------------------------------------------------

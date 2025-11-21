@@ -9,6 +9,7 @@
 #include "Framework/EMRNavigationIntentSubsystem.h"
 #include "Data/Patient/EMRPatientData.h"
 #include "Engine/StreamableManager.h"
+#include "Machines/EMRBaseMachine.h"
 
 
 void UEMRTreatmentSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -190,10 +191,16 @@ void UEMRTreatmentSubsystem::CompleteTreatmentForPatient(AEMRPatient* Patient, F
     {
 	    ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingToPay);
 
+    	
     	if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     	{
-    		NavigationSubsystem->BroadcastNavigationIntentToMachine(Patient, EMRTags::GMS::AI::Navigation::MoveToReception, EMRTags::Machine::Reception::Root);        
+    		AEMRBaseMachine* ClosestMachine = NavigationSubsystem->FindClosestMachine(Patient, EMRTags::Machine::Reception::Root);
+    		FVector PatientWaitPointLocation = ClosestMachine->GetPatientWaitPointLocation();
+    		FRotator PatientWaitPointRotation = ClosestMachine->GetPatientWaitPointRotation();
+    		
+    		NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToReception, ClosestMachine, PatientWaitPointLocation, PatientWaitPointRotation);
     	}
+    	
 	
     	AEMRTreatmentBed* PatientBed = FindBedAssignedToPatient(Patient);
     	if (PatientBed)
@@ -291,13 +298,10 @@ void UEMRTreatmentSubsystem::AssignPatientToBed(AEMRPatient* Patient, AEMRTreatm
 
     if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
-        const FVector WaitLocation = Bed->GetPatientWaitPointLocation();
-        const FRotator WaitRotation = Bed->GetPatientWaitPointRotation();
-        NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToBed, Bed, WaitLocation, WaitRotation);
+        const FVector PatientWaitPointLocation = Bed->GetPatientWaitPointLocation();
+        const FRotator PatientWaitPointRotation = Bed->GetPatientWaitPointRotation();
+        NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToBed, Bed, PatientWaitPointLocation, PatientWaitPointRotation);
     }
-
-    UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Patient %s assigned to bed %s"),
-        *Patient->GetName(), *Bed->GetName());
 }
 
 

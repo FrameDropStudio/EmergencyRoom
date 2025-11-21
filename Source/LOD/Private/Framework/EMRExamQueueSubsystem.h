@@ -1,5 +1,4 @@
-﻿// EMRExamQueueManager.h
-
+﻿
 #pragma once
 
 #include "CoreMinimal.h"
@@ -10,6 +9,7 @@
 #include "Data/EMRExamMachineCompletionMapping.h"
 #include "EMRExamQueueSubsystem.generated.h"
 
+class AEMRBaseMachine;
 class UGameplayEffect;
 class AEMRPatient;
 
@@ -17,54 +17,45 @@ class AEMRPatient;
 USTRUCT()
 struct FEMRExamQueueEffectHandles
 {
-        GENERATED_BODY()
+    GENERATED_BODY()
 
-        UPROPERTY()
-        TMap<FGameplayTag, FActiveGameplayEffectHandle> EffectHandles;
+    UPROPERTY()
+    TMap<FGameplayTag, FActiveGameplayEffectHandle> EffectHandles;
 };
 
 USTRUCT()
 struct FEMRExamCompletionEffectHandles
 {
-        GENERATED_BODY()
+    GENERATED_BODY()
 
-        UPROPERTY()
-        TMap<FGameplayTag, FActiveGameplayEffectHandle> EffectHandles;
+    UPROPERTY()
+    TMap<FGameplayTag, FActiveGameplayEffectHandle> EffectHandles;
 };
 
 USTRUCT()
 struct FEMRExamRequirementCacheEntry
 {
-        GENERATED_BODY()
+    GENERATED_BODY()
 
-        UPROPERTY()
-        FGameplayTag Pathology;
+    UPROPERTY()
+    FGameplayTag Pathology;
 
-        UPROPERTY()
-        FGameplayTagContainer RequiredMachineTags;
+    UPROPERTY()
+    FGameplayTagContainer RequiredMachineTags;
 
-        UPROPERTY()
-        FGameplayTagContainer RequiredCompletionTags;
+    UPROPERTY()
+    FGameplayTagContainer RequiredCompletionTags;
 
-        UPROPERTY()
-        bool bMatchByHierarchy = false;
+    UPROPERTY()
+    bool bMatchByHierarchy = false;
 };
 
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
-        FOnPatientAddedToExamQueue,
-        FGameplayTag, ExamTag
-);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientAddedToExamQueue, FGameplayTag, ExamTag);
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
-		FOnExamCompleted,
-		FGameplayTag, ExamTag
-);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnExamCompleted, FGameplayTag, ExamTag);
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
-        FOnPatientSentBackToReception,
-        AEMRPatient*, Patient
-);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientSentBackToReception, AEMRPatient*, Patient);
 
 /**
  * ExamQueue manager for patients
@@ -122,6 +113,8 @@ private:
     void ApplyQueueTagToPatient(AEMRPatient* Patient, FGameplayTag ExamTag);
 
     void RemoveQueueTagFromPatient(AEMRPatient* Patient, FGameplayTag ExamTag);
+
+	void RemoveExamCompletedTagsFromPatient(AEMRPatient* Patient);
 
     FGameplayTag GetQueueTagForExam(FGameplayTag ExamTag) const;
 

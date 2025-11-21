@@ -3,12 +3,12 @@
 
 #include "EMRAIController.h"
 #include "GAS/EMRAbilitySystemComponent.h"
-#include "EMRGameplayTagsDeprecated.h"
-#include "EMRTags.h"
+#include "Data/EMRAttributeToTagMapping.h"
 #include "Data/Patient/EMRPatientData.h"
 #include "Engine/StreamableManager.h"
 #include "Framework/EMRAssetManager.h"
 #include "Framework/EMRNavigationIntentSubsystem.h"
+#include "GAS/Attributes/EMRPatientAttributeSet.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Net/UnrealNetwork.h"
 
@@ -43,7 +43,6 @@ FGameplayEventData AEMRPatient::GetInteractionEventData_Implementation(AActor* I
 	if (InteractableComponent)
 	{
 		FGameplayEventData EventData = InteractableComponent->BuildInteractionEventData(InterActor);
-	
 		EventData.Instigator = InterActor;
 		EventData.Target = this;
 		return EventData;
@@ -59,21 +58,14 @@ void AEMRPatient::BeginPlay()
 
     if (HasAuthority())
     {
-        InitializeAbilitySystemComponent();
+    	AbilitySystemComponent->InitAbilityActorInfo(this, this);
+    	BuildAttributeToTagMap();
 
         if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
         {
             NavigationSubsystem->RegisterPatient(this);
         }
     }
-}
-
-
-void AEMRPatient::InitializeAbilitySystemComponent()
-{
-	if (!AbilitySystemComponent) return;
-	
-	AbilitySystemComponent->InitAbilityActorInfo(this, this);
 }
 
 
@@ -99,20 +91,52 @@ void AEMRPatient::InitializeFromPatientData(const UEMRPatientData* InPatientData
 }
 
 
+void AEMRPatient::LoadPatientDataFromID()
+{
+	if (!PatientDataID.IsValid())
+	{
+		return;
+	}
+
+	UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
+	FStreamableDelegate LoadDelegate;
+	LoadDelegate.BindLambda([this]()
+	{
+		UObject* LoadedAsset = UEMRAssetManager::Get().GetPrimaryAssetObject(PatientDataID);
+		PatientData = Cast<UEMRPatientData>(LoadedAsset);
+
+		if (PatientData)
+		{
+			BuildAttributeToTagMap();
+			ApplyPatientVisuals();
+		}
+		else
+		{
+			UE_LOG(LogTemp, Error, TEXT("[Client] Failed to load PatientData from ID: %s"), *PatientDataID.ToString());
+		}
+	});
+
+	AssetManager.LoadPrimaryAsset(PatientDataID, TArray<FName>(), LoadDelegate);
+}
+
+
 void AEMRPatient::ApplyPatientVisuals()
 {
 	if (!PatientData) return;
 
-	// Load mesh
 	TSoftObjectPtr<USkeletalMesh> MeshPtr = PatientData->GetCharacterMesh();
-	if (MeshPtr.IsValid() || !MeshPtr.IsNull())
-	{
-		USkeletalMesh* LoadedMesh = MeshPtr.LoadSynchronous();
-		if (LoadedMesh && GetMesh())
+	if (MeshPtr.IsNull()) return;
+
+	UEMRAssetManager::Get().GetStreamableManager().RequestAsyncLoad(
+		MeshPtr.ToSoftObjectPath(),
+		FStreamableDelegate::CreateLambda([this, MeshPtr]()
 		{
-			GetMesh()->SetSkeletalMesh(LoadedMesh);
-		}
-	}
+			if (USkeletalMesh* LoadedMesh = MeshPtr.Get())
+			{
+				GetMesh()->SetSkeletalMesh(LoadedMesh);
+			}
+		})
+	);
 }
 
 
@@ -140,8 +164,8 @@ void AEMRPatient::ApplyPatientAttributes()
 
 	if (SpecHandle.IsValid())
 	{
-		const TArray<FER_AttributeValue>& VitalStats = PatientData->GetDefaultVitalStats();
-		for (const FER_AttributeValue& Stat : VitalStats)
+		const TArray<FEMRAttributeValue>& VitalStats = PatientData->GetDefaultVitalStats();
+		for (const FEMRAttributeValue& Stat : VitalStats)
 		{
 			if (Stat.Attribute.IsValid())
 			{
@@ -149,6 +173,11 @@ void AEMRPatient::ApplyPatientAttributes()
 				if (AttributeTag.IsValid())
 				{
 					SpecHandle.Data->SetSetByCallerMagnitude(AttributeTag, Stat.Value);
+				}
+				else
+				{
+					UE_LOG(LogTemp, Error, TEXT("[Server] Missing tag mapping for attribute %s on patient %s"),
+							*Stat.Attribute.GetName(), *GetName());
 				}
 			}
 		}
@@ -160,7 +189,10 @@ void AEMRPatient::ApplyPatientAttributes()
 
 void AEMRPatient::GrantStartupAbilities()
 {
-	if (!PatientData || !GetAbilitySystemComponent() || !HasAuthority()) return;
+	if (!PatientData || !GetAbilitySystemComponent() || !HasAuthority())
+	{
+		return;
+	}
 
 	
 	const TArray<TSubclassOf<UGameplayAbility>>& Abilities = PatientData->GetStartupAbilities();
@@ -168,7 +200,10 @@ void AEMRPatient::GrantStartupAbilities()
 	{
 		if (AbilityClass)
 		{
-			GetAbilitySystemComponent()->GiveAbility(FGameplayAbilitySpec(AbilityClass, 1, INDEX_NONE, this));
+			if (!GetAbilitySystemComponent()->FindAbilitySpecFromClass(AbilityClass))
+			{
+				GetAbilitySystemComponent()->GiveAbility(FGameplayAbilitySpec(AbilityClass, 1, INDEX_NONE, this));
+			}
 		}
 	}
 }
@@ -204,41 +239,52 @@ void AEMRPatient::GrantStartupEffects()
 }
 
 
-bool AEMRPatient::IsActive()
+void AEMRPatient::BuildAttributeToTagMap()
 {
-	return !GetAbilitySystemComponent()->HasMatchingGameplayTag(MobaStatusTags::Status_Dead);
-}
-
-
-void AEMRPatient::Activate() const
-{
-	GetAbilitySystemComponent()->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(MobaStatusTags::Status_Dead));
-}
-
-
-void AEMRPatient::LoadPatientDataFromID()
-{
-	if (!PatientDataID.IsValid()) return;
-
-	UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
+	if (!CachedAttributeToTagMap.IsEmpty()) return;
 	
-	FStreamableDelegate LoadDelegate;
-	LoadDelegate.BindLambda([this]()
+	TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
+	UEMRAssetManager::Get().CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
+	
+	if (LoadedSubsystemConfig.Num() <= 0)
 	{
-		UObject* LoadedAsset = UEMRAssetManager::Get().GetPrimaryAssetObject(PatientDataID);
-		PatientData = Cast<UEMRPatientData>(LoadedAsset);
+		UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] SubsystemConfig not loaded"));
+		return;
+	}
 
-		if (PatientData)
-		{
-			ApplyPatientVisuals();
-		}
-		else
-		{
-			UE_LOG(LogTemp, Error, TEXT("[Client] Failed to load PatientData from ID: %s"), *PatientDataID.ToString());
-		}
-	});
+	UDataTable* AttributeToTagMap = LoadedSubsystemConfig[0]->GetAttributeToTagMapping();
+	if (!AttributeToTagMap)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] AttributeToTagMap is not set"));
+		return;
+	}
 
-	AssetManager.LoadPrimaryAsset(PatientDataID, TArray<FName>(), LoadDelegate);
+	static const FString Context(TEXT("AttributeToTagMap"));
+	TArray<FEMRAttributeToTagMapping*> Rows;
+	AttributeToTagMap->GetAllRows(Context, Rows);
+
+	for (const FEMRAttributeToTagMapping* Row : Rows)
+	{
+		if (!Row)
+		{
+			continue;
+		}
+
+		CachedAttributeToTagMap.FindOrAdd(Row->Attribute) = Row->Tag;	
+	}
+}
+
+
+FGameplayTag AEMRPatient::GetAttributeTag(const FGameplayAttribute& Attribute) const
+{
+	if (CachedAttributeToTagMap.Num() == 0)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] CachedAttributeToTagMap is empty, call BuildAttributeToTagMap first"));
+        return FGameplayTag::EmptyTag;
+    }
+
+    const FGameplayTag* Tag = CachedAttributeToTagMap.Find(Attribute);
+    return Tag ? *Tag : FGameplayTag::EmptyTag;
 }
 
 
@@ -249,28 +295,7 @@ void AEMRPatient::OnRep_PatientDataID()
 		UE_LOG(LogTemp, Warning, TEXT("[Client] Received invalid PatientDataID"));
 		return;
 	}
-
 	LoadPatientDataFromID();
-}
-
-
-FGameplayTag AEMRPatient::GetAttributeTag(const FGameplayAttribute& Attribute)
-{
-	static TMap<FGameplayAttribute, FGameplayTag> AttributeTagMap;
-
-	if (AttributeTagMap.Num() == 0)
-	{
-		AttributeTagMap.Add(UEMRPatientAttributeSet::GetHeartRateAttribute(), EMRTags::Attributes::Patient::HeartRate);
-		AttributeTagMap.Add(UEMRPatientAttributeSet::GetBloodPressureSystolicAttribute(), EMRTags::Attributes::Patient::BloodPressureSystolic);
-		AttributeTagMap.Add(UEMRPatientAttributeSet::GetBloodPressureDiastolicAttribute(), EMRTags::Attributes::Patient::BloodPressureDiastolic);
-		AttributeTagMap.Add(UEMRPatientAttributeSet::GetOxygenSaturationAttribute(), EMRTags::Attributes::Patient::OxygenSaturation);
-		AttributeTagMap.Add(UEMRPatientAttributeSet::GetRespiratoryRateAttribute(), EMRTags::Attributes::Patient::RespiratoryRate);
-		AttributeTagMap.Add(UEMRPatientAttributeSet::GetTemperatureAttribute(), EMRTags::Attributes::Patient::Temperature);
-		AttributeTagMap.Add(UEMRPatientAttributeSet::GetGlasgowScoreAttribute(), EMRTags::Attributes::Patient::GlasgowScore);
-		AttributeTagMap.Add(UEMRPatientAttributeSet::GetPatienceAttribute(), EMRTags::Attributes::Patient::Patience);
-		AttributeTagMap.Add(UEMRPatientAttributeSet::GetMaxPatienceAttribute(), EMRTags::Attributes::Patient::MaxPatience);
-	}
-
-	const FGameplayTag* Tag = AttributeTagMap.Find(Attribute);
-	return Tag ? *Tag : FGameplayTag::EmptyTag;
+	
+	BuildAttributeToTagMap();
 }
