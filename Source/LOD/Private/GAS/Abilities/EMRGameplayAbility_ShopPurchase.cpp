@@ -1,5 +1,5 @@
 ﻿
-#include "EMRGameplayAbility_ShopPurchase.h"
+#include "GAS/Abilities/EMRGameplayAbility_ShopPurchase.h"
 
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
@@ -7,15 +7,15 @@
 #include "GameplayEffect.h"
 #include "GameplayTagContainer.h"
 #include "GameFramework/GameStateBase.h"
-#include "Data/Inventory/EMRShopItemData.h"
-#include "Data/Inventory/EMRShopTypes.h"
+#include "Shop/EMRShopItemData.h"
+#include "Shop/EMRShopTypes.h"
 #include "Engine/World.h"
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
 #include "Framework/EMRGameState.h"
-#include "Interaction/EMRClinicItemActor.h"
-#include "Interaction/EMRClinicItemPoolSubsystem.h"
-#include "Interaction/EMRItemBox.h"
-#include "EMRTags.h"
+#include "Shop/EMRShopItemActor.h"
+#include "Subsystems/EMRShopItemPoolSubsystem.h"
+#include "Shop/EMRItemBox.h"
+#include "GAS/EMRTags.h"
 #include "TimerManager.h"
 #include "CollisionShape.h"
 #include "CollisionQueryParams.h"
@@ -285,7 +285,7 @@ void UEMRGameplayAbility_ShopPurchase::HandleSpawnedItemDestroyed(AActor* Destro
 {
     SpawnedItems.Remove(DestroyedActor);
 
-    if (AEMRClinicItemActor* ClinicItem = Cast<AEMRClinicItemActor>(DestroyedActor))
+    if (AEMRShopItemActor* ClinicItem = Cast<AEMRShopItemActor>(DestroyedActor))
     {
         OnItemDestroyed.Broadcast(ClinicItem);
     }
@@ -433,9 +433,9 @@ void UEMRGameplayAbility_ShopPurchase::ActivateSpawnRequests(const FGameplayAbil
 
         AActor* SpawnedActor = nullptr;
 
-        if (Request.SpawnClass->IsChildOf(AEMRClinicItemActor::StaticClass()))
+        if (Request.SpawnClass->IsChildOf(AEMRShopItemActor::StaticClass()))
         {
-            UEMRClinicItemPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRClinicItemPoolSubsystem>();
+            UEMRShopItemPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRShopItemPoolSubsystem>();
             if (PoolSubsystem)
             {
                 AActor* PooledActor = PoolSubsystem->Acquire(Request.SpawnClass.Get(), Request.SpawnTransform, AvatarActor);
@@ -477,7 +477,7 @@ void UEMRGameplayAbility_ShopPurchase::ActivateSpawnRequests(const FGameplayAbil
             SpawnedActor->OnDestroyed.AddDynamic(this, &UEMRGameplayAbility_ShopPurchase::HandleSpawnedItemDestroyed);
         }
 
-        if (AEMRClinicItemActor* ClinicItem = Cast<AEMRClinicItemActor>(SpawnedActor))
+        if (AEMRShopItemActor* ClinicItem = Cast<AEMRShopItemActor>(SpawnedActor))
         {
             ClinicItem->SetItemData(Request.ItemData.Get());
             ClinicItem->SetQuantity(Request.StackQuantity);
@@ -555,9 +555,9 @@ void UEMRGameplayAbility_ShopPurchase::ActivateItemBoxSpawns(const FGameplayAbil
             FTransform ItemTransform = Request.SpawnTransform;
             AActor* SpawnedActor     = nullptr;
 
-            if (SpawnClass->IsChildOf(AEMRClinicItemActor::StaticClass()))
+            if (SpawnClass->IsChildOf(AEMRShopItemActor::StaticClass()))
             {
-                if (UEMRClinicItemPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRClinicItemPoolSubsystem>())
+                if (UEMRShopItemPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRShopItemPoolSubsystem>())
                 {
                     AActor* PooledActor = PoolSubsystem->Acquire(SpawnClass.Get(), ItemTransform, AvatarActor);
                     const bool bAlreadyActive = PooledActor && SpawnedItems.Contains(PooledActor);
@@ -585,7 +585,7 @@ void UEMRGameplayAbility_ShopPurchase::ActivateItemBoxSpawns(const FGameplayAbil
                 SpawnedActor->OnDestroyed.AddDynamic(this, &UEMRGameplayAbility_ShopPurchase::HandleSpawnedItemDestroyed);
             }
 
-            if (AEMRClinicItemActor* ClinicItem = Cast<AEMRClinicItemActor>(SpawnedActor))
+            if (AEMRShopItemActor* ClinicItem = Cast<AEMRShopItemActor>(SpawnedActor))
             {
                 ClinicItem->SetItemData(ItemData.Get());
                 ClinicItem->SetQuantity(1);

@@ -1,7 +1,7 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "EMRGameplayAbility_UseCarriedObject.h"
+#include "GAS/Abilities/EMRGameplayAbility_UseCarriedObject.h"
 
 #include "GameFramework/Character.h"
 #include "Interaction/EMRCarryableComponent.h"

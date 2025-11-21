@@ -4,13 +4,10 @@
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
 #include "GameFramework/Character.h"
-#include "EMRGameplayTagsDeprecated.h"
-#include "Kismet/KismetSystemLibrary.h"
 
 UEMRGameplayAbility::UEMRGameplayAbility()
 {
-	ActivationBlockedTags.AddTag(MobaStatusTags::Status_Dead);
-	ActivationBlockedTags.AddTag(MobaStatusTags::Status_Stun);
+
 }
 
 
@@ -39,29 +36,6 @@ UAnimInstance* UEMRGameplayAbility::GetAvatarAnimInstance() const
 	}
 		
 	return AvatarSkeletalMeshComponent->GetAnimInstance();	
-}
-
-
-void UEMRGameplayAbility::PlayMontageLocally(UAnimMontage* MontageToPlay)
-{
-	UAnimInstance* AvatarAnimInstance = GetAvatarAnimInstance();
-	if (!AvatarAnimInstance && !MontageToPlay) { return; }
-
-	if (!AvatarAnimInstance->Montage_IsPlaying(MontageToPlay))
-	{
-		AvatarAnimInstance->Montage_Play(MontageToPlay);
-	}
-}
-
-
-void UEMRGameplayAbility::StopMontageAfterCurrentSection(UAnimMontage* MontageToStop)
-{
-	UAnimInstance* AvatarAnimInstance = GetAvatarAnimInstance();
-	if (!AvatarAnimInstance && !MontageToStop) { return; }
-
-	const FName CurrentSectionName = AvatarAnimInstance->Montage_GetCurrentSection(MontageToStop);
-	AvatarAnimInstance->Montage_SetNextSection(CurrentSectionName, NAME_None, MontageToStop);
-	
 }
 
 

@@ -1,9 +1,10 @@
-﻿#include "EMRAssetManager.h"
+﻿
+#include "Framework/EMRAssetManager.h"
 
 #include "Data/EMREconomySystemGenerics.h"
-#include "Data/Inventory/EMRShopItemData.h"
-#include "Data/Patient/EMRPatientData.h"
-#include "Data/Config/EMRSubsystemConfig.h"
+#include "Shop/EMRShopItemData.h"
+#include "Characters/Patient/EMRPatientData.h"
+#include "Subsystems/EMRSubsystemConfig.h"
 
 
 UEMRAssetManager& UEMRAssetManager::Get()

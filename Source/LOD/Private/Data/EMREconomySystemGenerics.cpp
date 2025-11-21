@@ -1,7 +1,7 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "EMREconomySystemGenerics.h"
+#include "Data/EMREconomySystemGenerics.h"
 
 FPrimaryAssetId UEMREconomySystemGenerics::GetPrimaryAssetId() const
 {

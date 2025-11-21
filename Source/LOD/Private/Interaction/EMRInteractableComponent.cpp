@@ -1,7 +1,8 @@
+
 #include "Interaction/EMRInteractableComponent.h"
 
 #include "Interfaces/EMRInteractableInterface.h"
-#include "EMRTags.h"
+#include "GAS/EMRTags.h"
 #include "GameFramework/Actor.h"
 #include "Components/PrimitiveComponent.h"
 

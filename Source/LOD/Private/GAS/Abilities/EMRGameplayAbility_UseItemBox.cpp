@@ -1,13 +1,13 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "EMRGameplayAbility_UseItemBox.h"
+#include "GAS/Abilities/EMRGameplayAbility_UseItemBox.h"
 
-#include "EMRTags.h"
+#include "GAS/EMRTags.h"
 #include "GameFramework/Character.h"
 #include "Interaction/EMRCarryableComponent.h"
-#include "Interaction/EMRClinicItemActor.h"
-#include "Interaction/EMRItemBox.h"
+#include "Shop/EMRShopItemActor.h"
+#include "Shop/EMRItemBox.h"
 
 
 
@@ -60,7 +60,7 @@ void UEMRGameplayAbility_UseItemBox::ActivateAbility(const FGameplayAbilitySpecH
 		}
 		
 	
-		AEMRClinicItemActor* Item = CarriedItemBox->GetFirstItemInBox();
+		AEMRShopItemActor* Item = CarriedItemBox->GetFirstItemInBox();
 		if (!Item)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: No carried clinic item found, aborting."));
@@ -90,7 +90,7 @@ void UEMRGameplayAbility_UseItemBox::ActivateAbility(const FGameplayAbilitySpecH
 }
 
 
-bool UEMRGameplayAbility_UseItemBox::TryGetCarriedClinicItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRClinicItemActor*& OutClinicItem) const
+bool UEMRGameplayAbility_UseItemBox::TryGetCarriedClinicItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRShopItemActor*& OutClinicItem) const
 {
 	OutClinicItem = nullptr;
 	ACharacter* Character = Cast<ACharacter>(GetAvatarActorFromActorInfo());
@@ -105,7 +105,7 @@ bool UEMRGameplayAbility_UseItemBox::TryGetCarriedClinicItem(const FGameplayAbil
 
 	for (AActor* AttachedActor : AttachedActors)
 	{
-		AEMRClinicItemActor* ClinicItem = Cast<AEMRClinicItemActor>(AttachedActor);
+		AEMRShopItemActor* ClinicItem = Cast<AEMRShopItemActor>(AttachedActor);
 		if (!ClinicItem)
 		{
 			continue;
@@ -127,7 +127,7 @@ bool UEMRGameplayAbility_UseItemBox::TryGetCarriedClinicItem(const FGameplayAbil
 }
 
 
-bool UEMRGameplayAbility_UseItemBox::TryBuildPlacementTransform(ACharacter& Character, const AEMRClinicItemActor& ClinicItem, FTransform& OutTransform) const
+bool UEMRGameplayAbility_UseItemBox::TryBuildPlacementTransform(ACharacter& Character, const AEMRShopItemActor& ClinicItem, FTransform& OutTransform) const
 {
 	UWorld* World = GetWorld();
     if (!World)
@@ -214,7 +214,7 @@ bool UEMRGameplayAbility_UseItemBox::ValidatePlacementHit(const ACharacter& Char
 }
 
 
-bool UEMRGameplayAbility_UseItemBox::HasClearanceForPlacement(const UWorld& World, const FTransform& DesiredTransform, const AEMRClinicItemActor& ClinicItem, const FVector& HalfExtent, const AActor* ActorToIgnore) const
+bool UEMRGameplayAbility_UseItemBox::HasClearanceForPlacement(const UWorld& World, const FTransform& DesiredTransform, const AEMRShopItemActor& ClinicItem, const FVector& HalfExtent, const AActor* ActorToIgnore) const
 {
 	const FCollisionShape CollisionShape = FCollisionShape::MakeBox(HalfExtent);
 	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ClinicItemPlacementOverlap), false, ActorToIgnore);
@@ -234,7 +234,7 @@ bool UEMRGameplayAbility_UseItemBox::HasClearanceForPlacement(const UWorld& Worl
 }
 
 
-FVector UEMRGameplayAbility_UseItemBox::GetClinicItemHalfExtent(const AEMRClinicItemActor& ClinicItem) const
+FVector UEMRGameplayAbility_UseItemBox::GetClinicItemHalfExtent(const AEMRShopItemActor& ClinicItem) const
 {
 	if (const UStaticMeshComponent* Mesh = ClinicItem.FindComponentByClass<UStaticMeshComponent>())
 	{

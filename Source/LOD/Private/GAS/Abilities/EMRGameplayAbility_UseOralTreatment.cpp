@@ -1,15 +1,15 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "EMRGameplayAbility_UseOralTreatment.h"
+#include "GAS/Abilities/EMRGameplayAbility_UseOralTreatment.h"
 
-#include "EMRTags.h"
-#include "AI/EMRPatient.h"
-#include "Data/Patient/EMRPatientData.h"
-#include "Framework/EMRTreatmentSubsystem.h"
+#include "GAS/EMRTags.h"
+#include "Characters/Patient/EMRPatient.h"
+#include "Characters/Patient/EMRPatientData.h"
+#include "Subsystems/EMRTreatmentSubsystem.h"
 #include "Interfaces/EMRInteractableInterface.h"
 #include "LOD/EMRCollisionChannels.h"
-#include "Player/EMRPlayerController.h"
+#include "Characters/Player/EMRPlayerController.h"
 #include "GameFramework/Actor.h"
 
 

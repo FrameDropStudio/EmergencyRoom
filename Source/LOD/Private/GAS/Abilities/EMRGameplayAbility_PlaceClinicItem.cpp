@@ -4,11 +4,11 @@
 #include "AbilitySystemComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
-#include "EMRTags.h"
+#include "GAS/EMRTags.h"
 #include "GameFramework/Character.h"
-#include "Interaction/EMRClinicItemActor.h"
+#include "Shop/EMRShopItemActor.h"
 #include "Interaction/EMRCarryableComponent.h"
-#include "Interaction/EMRItemBox.h"
+#include "Shop/EMRItemBox.h"
 
 
 UEMRGameplayAbility_PlaceClinicItem::UEMRGameplayAbility_PlaceClinicItem()
@@ -32,7 +32,7 @@ bool UEMRGameplayAbility_PlaceClinicItem::CanActivateAbility(const FGameplayAbil
    
 	Super::CanActivateAbility(Handle, ActorInfo, SourceTags, TargetTags, OptionalRelevantTags);
 
-	AEMRClinicItemActor* CarriedItem = nullptr;
+	AEMRShopItemActor* CarriedItem = nullptr;
 	const bool bHasItem = TryGetCarriedClinicItem(ActorInfo, CarriedItem);
 	UE_LOG(LogTemp, Warning, TEXT("CanActivateAbility: CarriedClinicItem=%s"), bHasItem ? *GetNameSafe(CarriedItem) : TEXT("None"));
 
@@ -74,10 +74,10 @@ void UEMRGameplayAbility_PlaceClinicItem::ActivateAbility(const FGameplayAbility
 			return;
 		}
 
-		AEMRClinicItemActor* CarriedItem = nullptr;
+		AEMRShopItemActor* CarriedItem = nullptr;
 		if (TriggerEventData)
 		{
-			CarriedItem = const_cast<AEMRClinicItemActor*>(Cast<AEMRClinicItemActor>(TriggerEventData->Target));
+			CarriedItem = const_cast<AEMRShopItemActor*>(Cast<AEMRShopItemActor>(TriggerEventData->Target));
 		}
 
 		if (!CarriedItem)
@@ -114,7 +114,7 @@ void UEMRGameplayAbility_PlaceClinicItem::ActivateAbility(const FGameplayAbility
 }
 
 
-bool UEMRGameplayAbility_PlaceClinicItem::TryGetCarriedClinicItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRClinicItemActor*& OutClinicItem) const
+bool UEMRGameplayAbility_PlaceClinicItem::TryGetCarriedClinicItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRShopItemActor*& OutClinicItem) const
 {
     OutClinicItem = nullptr;
 	ACharacter* Character = ActorInfo ? Cast<ACharacter>(ActorInfo->AvatarActor.Get()) : nullptr;
@@ -130,7 +130,7 @@ bool UEMRGameplayAbility_PlaceClinicItem::TryGetCarriedClinicItem(const FGamepla
 
     for (AActor* AttachedActor : AttachedActors)
     {
-        AEMRClinicItemActor* ClinicItem = Cast<AEMRClinicItemActor>(AttachedActor);
+        AEMRShopItemActor* ClinicItem = Cast<AEMRShopItemActor>(AttachedActor);
         if (!ClinicItem)
         {
             continue;
@@ -152,7 +152,7 @@ bool UEMRGameplayAbility_PlaceClinicItem::TryGetCarriedClinicItem(const FGamepla
 }
 
 
-bool UEMRGameplayAbility_PlaceClinicItem::TryBuildPlacementTransform(ACharacter& Character, const AEMRClinicItemActor& ClinicItem, FTransform& OutTransform) const
+bool UEMRGameplayAbility_PlaceClinicItem::TryBuildPlacementTransform(ACharacter& Character, const AEMRShopItemActor& ClinicItem, FTransform& OutTransform) const
 {
     UWorld* World = GetWorld();
     if (!World)
@@ -239,7 +239,7 @@ bool UEMRGameplayAbility_PlaceClinicItem::ValidatePlacementHit(const ACharacter&
 }
 
 
-bool UEMRGameplayAbility_PlaceClinicItem::HasClearanceForPlacement(const UWorld& World, const FTransform& DesiredTransform, const AEMRClinicItemActor& ClinicItem, const FVector& HalfExtent, const AActor* ActorToIgnore) const
+bool UEMRGameplayAbility_PlaceClinicItem::HasClearanceForPlacement(const UWorld& World, const FTransform& DesiredTransform, const AEMRShopItemActor& ClinicItem, const FVector& HalfExtent, const AActor* ActorToIgnore) const
 {
     const FCollisionShape CollisionShape = FCollisionShape::MakeBox(HalfExtent);
     FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ClinicItemPlacementOverlap), false, ActorToIgnore);
@@ -259,7 +259,7 @@ bool UEMRGameplayAbility_PlaceClinicItem::HasClearanceForPlacement(const UWorld&
 }
 
 
-FVector UEMRGameplayAbility_PlaceClinicItem::GetClinicItemHalfExtent(const AEMRClinicItemActor& ClinicItem) const
+FVector UEMRGameplayAbility_PlaceClinicItem::GetClinicItemHalfExtent(const AEMRShopItemActor& ClinicItem) const
 {
     if (const UStaticMeshComponent* Mesh = ClinicItem.FindComponentByClass<UStaticMeshComponent>())
     {

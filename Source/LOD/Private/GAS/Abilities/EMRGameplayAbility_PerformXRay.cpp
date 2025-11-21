@@ -1,11 +1,11 @@
 ﻿
-#include "EMRGameplayAbility_PerformXRay.h"
+#include "GAS/Abilities/EMRGameplayAbility_PerformXRay.h"
 
-#include "EMRTags.h"
+#include "GAS/EMRTags.h"
 #include "AbilitySystemComponent.h"
-#include "AI/EMRPatient.h"
-#include "Framework/EMRExamQueueSubsystem.h"
-#include "Player/EMRPlayerController.h"
+#include "Characters/Patient/EMRPatient.h"
+#include "Subsystems/EMRExamQueueSubsystem.h"
+#include "Characters/Player/EMRPlayerController.h"
 
 
 UEMRGameplayAbility_PerformXRay::UEMRGameplayAbility_PerformXRay()

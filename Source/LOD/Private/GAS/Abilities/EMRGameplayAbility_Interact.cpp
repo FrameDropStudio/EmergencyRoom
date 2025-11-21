@@ -1,15 +1,14 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "LOD/Private/GAS/Abilities/EMRGameplayAbility_Interact.h"
+#include "GAS/Abilities/EMRGameplayAbility_Interact.h"
 
 
 #include "Interfaces/EMRInteractableInterface.h"
 #include "LOD/EMRCollisionChannels.h"
-#include "Player/EMRPlayerController.h"
+#include "Characters/Player/EMRPlayerController.h"
 #include "Interaction/EMRCarryableComponent.h"
 #include "GameFramework/Character.h"
-#include "EMRTags.h"
 
 
 UEMRGameplayAbility_Interact::UEMRGameplayAbility_Interact()

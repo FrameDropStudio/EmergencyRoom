@@ -1,12 +1,12 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "EMRGameplayAbility_OpenMachineUI.h"
+#include "GAS/Abilities/EMRGameplayAbility_OpenMachineUI.h"
 
 
-#include "EMRTags.h"
-#include "AI/EMRPatient.h"
-#include "Player/EMRPlayerController.h"
+#include "GAS/EMRTags.h"
+#include "Characters/Patient/EMRPatient.h"
+#include "Characters/Player/EMRPlayerController.h"
 
 
 UEMRGameplayAbility_OpenMachineUI::UEMRGameplayAbility_OpenMachineUI()

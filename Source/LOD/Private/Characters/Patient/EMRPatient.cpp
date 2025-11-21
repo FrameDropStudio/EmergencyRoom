@@ -1,0 +1,301 @@
+
+#include "Characters/Patient/EMRPatient.h"
+
+#include "Characters/Patient/EMRAIController.h"
+#include "GAS/EMRAbilitySystemComponent.h"
+#include "Data/EMRAttributeToTagMapping.h"
+#include "Characters/Patient/EMRPatientData.h"
+#include "Engine/StreamableManager.h"
+#include "Framework/EMRAssetManager.h"
+#include "Subsystems/EMRNavigationIntentSubsystem.h"
+#include "GAS/Attributes/EMRPatientAttributeSet.h"
+#include "Interaction/EMRInteractableComponent.h"
+#include "Net/UnrealNetwork.h"
+#include "Subsystems/EMRSubsystemConfig.h"
+
+
+AEMRPatient::AEMRPatient()
+{
+	AbilitySystemComponent = CreateDefaultSubobject<UEMRAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
+	AttributeSet = CreateDefaultSubobject<UEMRPatientAttributeSet>(TEXT("AttributeSet"));
+
+	InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
+}
+
+
+void AEMRPatient::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	
+	DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, PatientDataID, COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, bCanReceiveTreatment, COND_None, REPNOTIFY_Always);
+}
+
+
+UAbilitySystemComponent* AEMRPatient::GetAbilitySystemComponent() const
+{
+	return AbilitySystemComponent;
+}
+
+
+FGameplayEventData AEMRPatient::GetInteractionEventData_Implementation(AActor* InterActor) const
+{
+	if (InteractableComponent)
+	{
+		FGameplayEventData EventData = InteractableComponent->BuildInteractionEventData(InterActor);
+		EventData.Instigator = InterActor;
+		EventData.Target = this;
+		return EventData;
+	}
+	
+	return FGameplayEventData();
+}
+
+
+void AEMRPatient::BeginPlay()
+{
+    Super::BeginPlay();
+
+    if (HasAuthority())
+    {
+    	AbilitySystemComponent->InitAbilityActorInfo(this, this);
+    	BuildAttributeToTagMap();
+
+        if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+        {
+            NavigationSubsystem->RegisterPatient(this);
+        }
+    }
+}
+
+
+void AEMRPatient::InitializeFromPatientData(const UEMRPatientData* InPatientData)
+{
+	if (!InPatientData)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[EMRPatientCharacter] Attempted to initialize with null PatientData"));
+		return;
+	}
+
+	PatientData = InPatientData;
+
+	if (HasAuthority())
+	{
+		PatientDataID = InPatientData->GetPrimaryAssetId();
+
+		ApplyPatientVisuals();
+		ApplyPatientAttributes();
+		GrantStartupAbilities();
+		GrantStartupEffects();
+	}
+}
+
+
+void AEMRPatient::LoadPatientDataFromID()
+{
+	if (!PatientDataID.IsValid())
+	{
+		return;
+	}
+
+	UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
+	FStreamableDelegate LoadDelegate;
+	LoadDelegate.BindLambda([this]()
+	{
+		UObject* LoadedAsset = UEMRAssetManager::Get().GetPrimaryAssetObject(PatientDataID);
+		PatientData = Cast<UEMRPatientData>(LoadedAsset);
+
+		if (PatientData)
+		{
+			BuildAttributeToTagMap();
+			ApplyPatientVisuals();
+		}
+		else
+		{
+			UE_LOG(LogTemp, Error, TEXT("[Client] Failed to load PatientData from ID: %s"), *PatientDataID.ToString());
+		}
+	});
+
+	AssetManager.LoadPrimaryAsset(PatientDataID, TArray<FName>(), LoadDelegate);
+}
+
+
+void AEMRPatient::ApplyPatientVisuals()
+{
+	if (!PatientData) return;
+
+	TSoftObjectPtr<USkeletalMesh> MeshPtr = PatientData->GetCharacterMesh();
+	if (MeshPtr.IsNull()) return;
+
+	UEMRAssetManager::Get().GetStreamableManager().RequestAsyncLoad(
+		MeshPtr.ToSoftObjectPath(),
+		FStreamableDelegate::CreateLambda([this, MeshPtr]()
+		{
+			if (USkeletalMesh* LoadedMesh = MeshPtr.Get())
+			{
+				GetMesh()->SetSkeletalMesh(LoadedMesh);
+			}
+		})
+	);
+}
+
+
+void AEMRPatient::ApplyPatientAttributes()
+{
+	if (!PatientData || !GetAbilitySystemComponent() || !HasAuthority())
+	{
+		return;
+	}
+
+	TSubclassOf<UGameplayEffect> InitEffect = PatientData->GetInitializationEffectClass();
+	if (!InitEffect)
+	{
+		return;
+	}
+
+	FGameplayEffectContextHandle EffectContext = GetAbilitySystemComponent()->MakeEffectContext();
+	EffectContext.AddSourceObject(this);
+
+	FGameplayEffectSpecHandle SpecHandle = GetAbilitySystemComponent()->MakeOutgoingSpec(
+		InitEffect,
+		1.0f,
+		EffectContext
+	);
+
+	if (SpecHandle.IsValid())
+	{
+		const TArray<FEMRAttributeValue>& VitalStats = PatientData->GetDefaultVitalStats();
+		for (const FEMRAttributeValue& Stat : VitalStats)
+		{
+			if (Stat.Attribute.IsValid())
+			{
+				FGameplayTag AttributeTag = GetAttributeTag(Stat.Attribute);
+				if (AttributeTag.IsValid())
+				{
+					SpecHandle.Data->SetSetByCallerMagnitude(AttributeTag, Stat.Value);
+				}
+				else
+				{
+					UE_LOG(LogTemp, Error, TEXT("[Server] Missing tag mapping for attribute %s on patient %s"),
+							*Stat.Attribute.GetName(), *GetName());
+				}
+			}
+		}
+
+		GetAbilitySystemComponent()->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+	}
+}
+
+
+void AEMRPatient::GrantStartupAbilities()
+{
+	if (!PatientData || !GetAbilitySystemComponent() || !HasAuthority())
+	{
+		return;
+	}
+
+	
+	const TArray<TSubclassOf<UGameplayAbility>>& Abilities = PatientData->GetStartupAbilities();
+	for (const TSubclassOf<UGameplayAbility>& AbilityClass : Abilities)
+	{
+		if (AbilityClass)
+		{
+			if (!GetAbilitySystemComponent()->FindAbilitySpecFromClass(AbilityClass))
+			{
+				GetAbilitySystemComponent()->GiveAbility(FGameplayAbilitySpec(AbilityClass, 1, INDEX_NONE, this));
+			}
+		}
+	}
+}
+
+
+void AEMRPatient::GrantStartupEffects()
+{
+	if (!PatientData || !GetAbilitySystemComponent() || !HasAuthority())
+	{
+		return;
+	}
+
+	const TArray<TSubclassOf<UGameplayEffect>>& Effects = PatientData->GetStartupEffects();
+	for (const TSubclassOf<UGameplayEffect>& Effect : Effects)
+	{
+		if (Effect)
+		{
+			FGameplayEffectContextHandle EffectContext = GetAbilitySystemComponent()->MakeEffectContext();
+			EffectContext.AddSourceObject(this);
+
+			FGameplayEffectSpecHandle SpecHandle = GetAbilitySystemComponent()->MakeOutgoingSpec(
+				Effect,
+				1.0f,
+				EffectContext
+			);
+
+			if (SpecHandle.IsValid())
+			{
+				GetAbilitySystemComponent()->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+			}
+		}
+	}
+}
+
+
+void AEMRPatient::BuildAttributeToTagMap()
+{
+	if (!CachedAttributeToTagMap.IsEmpty()) return;
+	
+	TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
+	UEMRAssetManager::Get().CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
+	
+	if (LoadedSubsystemConfig.Num() <= 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] SubsystemConfig not loaded"));
+		return;
+	}
+
+	UDataTable* AttributeToTagMap = LoadedSubsystemConfig[0]->GetAttributeToTagMapping();
+	if (!AttributeToTagMap)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] AttributeToTagMap is not set"));
+		return;
+	}
+
+	static const FString Context(TEXT("AttributeToTagMap"));
+	TArray<FEMRAttributeToTagMapping*> Rows;
+	AttributeToTagMap->GetAllRows(Context, Rows);
+
+	for (const FEMRAttributeToTagMapping* Row : Rows)
+	{
+		if (!Row)
+		{
+			continue;
+		}
+
+		CachedAttributeToTagMap.FindOrAdd(Row->Attribute) = Row->Tag;	
+	}
+}
+
+
+FGameplayTag AEMRPatient::GetAttributeTag(const FGameplayAttribute& Attribute) const
+{
+	if (CachedAttributeToTagMap.Num() == 0)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] CachedAttributeToTagMap is empty, call BuildAttributeToTagMap first"));
+        return FGameplayTag::EmptyTag;
+    }
+
+    const FGameplayTag* Tag = CachedAttributeToTagMap.Find(Attribute);
+    return Tag ? *Tag : FGameplayTag::EmptyTag;
+}
+
+
+void AEMRPatient::OnRep_PatientDataID()
+{
+	if (!PatientDataID.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Client] Received invalid PatientDataID"));
+		return;
+	}
+	LoadPatientDataFromID();
+	
+	BuildAttributeToTagMap();
+}

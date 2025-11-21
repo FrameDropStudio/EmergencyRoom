@@ -1,7 +1,7 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "EMRGameState.h"
+#include "Framework/EMRGameState.h"
 
 #include "GAS/EMRAbilitySystemComponent.h"
 #include "GAS/Attributes/EMRTeamAttributeSet.h"

@@ -1,12 +1,12 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "EMRGameplayAbility_PickClinicItem.h"
+#include "GAS/Abilities/EMRGameplayAbility_PickClinicItem.h"
 
-#include "EMRTags.h"
+#include "GAS/EMRTags.h"
 #include "GameFramework/Character.h"
 #include "Interaction/EMRCarryableComponent.h"
-#include "Interaction/EMRClinicItemActor.h"
+#include "Shop/EMRShopItemActor.h"
 
 
 UEMRGameplayAbility_PickClinicItem::UEMRGameplayAbility_PickClinicItem()
@@ -55,7 +55,7 @@ void UEMRGameplayAbility_PickClinicItem::ActivateAbility(const FGameplayAbilityS
 
 	AActor* CurrentlyCarried = FindCarriedActor(*Character);
 
-	if (AEMRClinicItemActor* ItemBox = Cast<AEMRClinicItemActor>(TargetActor))
+	if (AEMRShopItemActor* ItemBox = Cast<AEMRShopItemActor>(TargetActor))
 	{
 		HandleClinicItem(*ItemBox, *Character, CurrentlyCarried);
 	}
@@ -65,7 +65,7 @@ void UEMRGameplayAbility_PickClinicItem::ActivateAbility(const FGameplayAbilityS
 }
 
 
-void UEMRGameplayAbility_PickClinicItem::HandleClinicItem(AEMRClinicItemActor& Item, ACharacter& Character, AActor* CurrentlyCarried) const
+void UEMRGameplayAbility_PickClinicItem::HandleClinicItem(AEMRShopItemActor& Item, ACharacter& Character, AActor* CurrentlyCarried) const
 {
 	UEMRCarryableComponent* ItemBoxCarryableComp = Item.GetCarryableComponent();
 	if (!ItemBoxCarryableComp)

@@ -1,7 +1,7 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "EMRTeamAttributeSet.h"
+#include "GAS/Attributes/EMRTeamAttributeSet.h"
 
 #include "Net/UnrealNetwork.h"
 
