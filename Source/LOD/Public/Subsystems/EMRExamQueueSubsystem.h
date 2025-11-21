@@ -5,7 +5,7 @@
 #include "ActiveGameplayEffectHandle.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "GameplayTagContainer.h"
-#include "Data/Config/EMRSubsystemConfig.h"
+#include "Subsystems/EMRSubsystemConfig.h"
 #include "Data/EMRExamMachineCompletionMapping.h"
 #include "EMRExamQueueSubsystem.generated.h"
 

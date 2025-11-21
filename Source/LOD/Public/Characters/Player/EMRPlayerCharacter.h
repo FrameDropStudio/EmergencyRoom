@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "GAS/EMRGASConfig.h"
 
 #include "EMRPlayerCharacter.generated.h"
 
@@ -13,7 +14,6 @@ class UEMRTeamAttributeSet;
 class UEMRCameraAimComponent;
 struct FInputActionValue;
 struct FGameplayAbilityInputBinds;
-enum class EAbilityInputID : uint8;
 
 class UEMRPatientAttributeSet;
 class UEMRAbilitySystemComponent;

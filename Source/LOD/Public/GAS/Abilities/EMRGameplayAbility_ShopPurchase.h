@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Abilities/GameplayAbility.h"
-#include "Data/Inventory/EMRShopTypes.h"
+#include "Shop/EMRShopTypes.h"
 #include "EMRGameplayAbility_ShopPurchase.generated.h"
 
 class UGameplayEffect;

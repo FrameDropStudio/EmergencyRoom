@@ -50,7 +50,6 @@ void UEMRShopItemSlotWidget::InitWithShopItem(UEMRShopItemData* InShopItem)
 	if (!ShopItem) { return; }
 	
 	SetItemIconTexture(ShopItem->GetItemIcon());
-	SetupItemTooltipWidget(ShopItem);
 
 	if (Button_AddToCart && !Button_AddToCart->OnClicked.IsBound())
 	{

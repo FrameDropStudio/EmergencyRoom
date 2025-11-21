@@ -4,8 +4,8 @@
 #include "CoreMinimal.h"
 #include "EMRShopItemSlotWidget.h"
 #include "Blueprint/UserWidget.h"
-#include "Data/Inventory/EMRShopItemData.h"
-#include "Data/Inventory/EMRShopTypes.h"
+#include "Shop/EMRShopItemData.h"
+#include "Shop/EMRShopTypes.h"
 #include "EMRShopWidget.generated.h"
 
 

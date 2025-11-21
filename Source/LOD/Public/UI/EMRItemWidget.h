@@ -7,7 +7,6 @@
 
 
 class UEMRShopItemData;
-class UEMRItemTooltipWidget;
 class UImage;
 
 
@@ -36,7 +35,4 @@ protected:
 private:
 	UPROPERTY(meta = (BindWidget))
 	UImage* Image_ItemIcon;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Tooltip")
-	TSubclassOf<UEMRItemTooltipWidget> ItemTooltipClass;
 };

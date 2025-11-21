@@ -5,9 +5,8 @@
 #include "GameFramework/PlayerController.h"
 #include "GameplayTagContainer.h"
 #include "GenericTeamAgentInterface.h"
-#include "GAS/Abilities/EMRGameplayTypes.h"
 #include "Interfaces/EMRGameplayEventInterface.h"
-#include "Data/Inventory/EMRShopTypes.h"
+#include "Shop/EMRShopTypes.h"
 #include "EMRPlayerController.generated.h"
 
 

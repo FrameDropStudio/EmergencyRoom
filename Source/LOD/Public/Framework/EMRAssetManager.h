@@ -1,8 +1,8 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
-#include "Data/Inventory/EMRShopItemData.h"
-#include "Data/Config/EMRSubsystemConfig.h"
+#include "Shop/EMRShopItemData.h"
+#include "Subsystems/EMRSubsystemConfig.h"
 #include "Engine/AssetManager.h"
 
 #include "EMRAssetManager.generated.h"
