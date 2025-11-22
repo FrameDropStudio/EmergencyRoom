@@ -72,7 +72,6 @@ void UEMRGameplayAbility_UseOralTreatment::ActivateAbility(const FGameplayAbilit
 		return;
 	}
 	
-	
 	FGameplayEventData InteractionData = Interactable->Execute_GetInteractionEventData(InteractableActor, GetAvatarActorFromActorInfo());
 	
 	AEMRPatient* Patient = const_cast<AEMRPatient*>(Cast<AEMRPatient>(InteractionData.Target));
@@ -109,8 +108,8 @@ void UEMRGameplayAbility_UseOralTreatment::ActivateAbility(const FGameplayAbilit
 		return;
 	}
 	
-	FGameplayTagContainer PatientTreatments = TreatmentSubsystem->GetTreatmentsFromPatient(Patient);
-	if (!PatientTreatments.IsValid())
+	FGameplayTagContainer PatientTreatmentsNeeded = TreatmentSubsystem->GetTreatmentsFromPatient(Patient);
+	if (!PatientTreatmentsNeeded.IsValid())
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 		return;
@@ -118,7 +117,7 @@ void UEMRGameplayAbility_UseOralTreatment::ActivateAbility(const FGameplayAbilit
 
 	if (HasAuthority(&ActivationInfo))
 	{
-		if (PatientTreatments.HasTagExact(TriggerEventData->EventTag))
+		if (PatientTreatmentsNeeded.HasTagExact(TriggerEventData->EventTag))
 		{
 			TreatmentSubsystem->CompleteTreatmentForPatient(Patient, TriggerEventData->EventTag, true);
 		}
@@ -129,7 +128,6 @@ void UEMRGameplayAbility_UseOralTreatment::ActivateAbility(const FGameplayAbilit
 }
 
 	
-
 
 FHitResult UEMRGameplayAbility_UseOralTreatment::GetHitResultFromLineTrace(APlayerController* InPlayerController) const
 {

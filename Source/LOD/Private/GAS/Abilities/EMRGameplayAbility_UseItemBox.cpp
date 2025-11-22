@@ -75,8 +75,6 @@ void UEMRGameplayAbility_UseItemBox::ActivateAbility(const FGameplayAbilitySpecH
 			return;
 		}
 
-		UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: Candidate location=%s"), *PlacementTransform.GetLocation().ToCompactString());
-
 		
 		if (HasAuthority(&ActivationInfo))
 		{
@@ -90,13 +88,13 @@ void UEMRGameplayAbility_UseItemBox::ActivateAbility(const FGameplayAbilitySpecH
 }
 
 
-bool UEMRGameplayAbility_UseItemBox::TryGetCarriedClinicItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRShopItemActor*& OutClinicItem) const
+bool UEMRGameplayAbility_UseItemBox::TryGetCarriedItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRShopItemActor*& OutItem) const
 {
-	OutClinicItem = nullptr;
+	OutItem = nullptr;
 	ACharacter* Character = Cast<ACharacter>(GetAvatarActorFromActorInfo());
 	if (!Character)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("TryGetCarriedClinicItem: No avatar AvatarCharacter."));
+		UE_LOG(LogTemp, Warning, TEXT("TryGetCarriedItem: No avatar AvatarCharacter."));
 		return false;
 	}
 
@@ -105,29 +103,28 @@ bool UEMRGameplayAbility_UseItemBox::TryGetCarriedClinicItem(const FGameplayAbil
 
 	for (AActor* AttachedActor : AttachedActors)
 	{
-		AEMRShopItemActor* ClinicItem = Cast<AEMRShopItemActor>(AttachedActor);
-		if (!ClinicItem)
+		AEMRShopItemActor* Item = Cast<AEMRShopItemActor>(AttachedActor);
+		if (!Item)
 		{
 			continue;
 		}
 
-		if (UEMRCarryableComponent* Carryable = ClinicItem->FindComponentByClass<UEMRCarryableComponent>())
+		if (UEMRCarryableComponent* Carryable = Item->FindComponentByClass<UEMRCarryableComponent>())
 		{
-			UE_LOG(LogTemp, Warning, TEXT("TryGetCarriedClinicItem: Found item %s, IsCarried=%d, Parent=%s"), *ClinicItem->GetName(), Carryable->IsCarried(), *GetNameSafe(ClinicItem->GetAttachParentActor()));
-			if (Carryable->IsCarried() && ClinicItem->GetAttachParentActor() == Character)
+			if (Carryable->IsCarried() && Item->GetAttachParentActor() == Character)
 			{
-				OutClinicItem = ClinicItem;
+				OutItem = Item;
 				return true;
 			}
 		}
 	}
 
-	UE_LOG(LogTemp, Warning, TEXT("TryGetCarriedClinicItem: No carried clinic item found."));
+	UE_LOG(LogTemp, Warning, TEXT("TryGetCarriedItem: No carried clinic item found."));
 	return false;
 }
 
 
-bool UEMRGameplayAbility_UseItemBox::TryBuildPlacementTransform(ACharacter& Character, const AEMRShopItemActor& ClinicItem, FTransform& OutTransform) const
+bool UEMRGameplayAbility_UseItemBox::TryBuildPlacementTransform(ACharacter& Character, const AEMRShopItemActor& InItem, FTransform& OutTransform) const
 {
 	UWorld* World = GetWorld();
     if (!World)
@@ -146,12 +143,15 @@ bool UEMRGameplayAbility_UseItemBox::TryBuildPlacementTransform(ACharacter& Char
 
     const FVector TraceStart = ViewLocation;
     const FVector TraceEnd   = TraceStart + (ViewRotation.Vector() * PlacementTraceLength);
-    UE_LOG(LogTemp, Warning, TEXT("TryBuildPlacementTransform: Trace %s -> %s"), *TraceStart.ToCompactString(), *TraceEnd.ToCompactString());
-    DrawDebugLine(World, TraceStart, TraceEnd, FColor::Green, false, DebugDrawDuration, 0, 2.f);
+
+	if (bDrawDebug)
+	{
+		DrawDebugLine(World, TraceStart, TraceEnd, FColor::Green, false, DebugDrawDuration, 0, 2.f);	
+	}
 
     FHitResult HitResult;
     FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ClinicItemPlacementTrace), false, &Character);
-    QueryParams.AddIgnoredActor(&ClinicItem);
+    QueryParams.AddIgnoredActor(&InItem);
 
     const bool bHit = World->LineTraceSingleByChannel(HitResult, TraceStart, TraceEnd, ECC_Visibility, QueryParams);
     if (!bHit || !HitResult.bBlockingHit)
@@ -167,20 +167,24 @@ bool UEMRGameplayAbility_UseItemBox::TryBuildPlacementTransform(ACharacter& Char
         return false;
     }
 
-    const FVector HalfExtent    = GetClinicItemHalfExtent(ClinicItem);
+    const FVector HalfExtent     = GetItemHalfExtent(InItem);
     const FVector VerticalOffset = HitResult.Normal * (HalfExtent.Z + PlacementClearancePadding);
     CandidateTransform.AddToTranslation(VerticalOffset);
-    UE_LOG(LogTemp, Warning, TEXT("TryBuildPlacementTransform: Applying vertical offset %s (HalfExtent=%s)"), *VerticalOffset.ToCompactString(), *HalfExtent.ToCompactString());
 
-    if (!HasClearanceForPlacement(*World, CandidateTransform, ClinicItem, HalfExtent, &Character))
+	
+    if (!HasClearanceForPlacement(*World, CandidateTransform, InItem, HalfExtent, &Character))
     {
         UE_LOG(LogTemp, Warning, TEXT("TryBuildPlacementTransform: Clearance test failed at %s."), *CandidateTransform.GetLocation().ToCompactString());
         return false;
     }
 
     OutTransform = CandidateTransform;
-    DrawDebugBox(World, OutTransform.GetLocation(), HalfExtent, OutTransform.GetRotation(), FColor::Red, false, DebugDrawDuration);
-    UE_LOG(LogTemp, Warning, TEXT("TryBuildPlacementTransform: Success, location=%s"), *OutTransform.GetLocation().ToCompactString());
+	
+	if (bDrawDebug)
+	{
+		DrawDebugBox(World, OutTransform.GetLocation(), HalfExtent, OutTransform.GetRotation(), FColor::Red, false, DebugDrawDuration);	
+	}
+    
     return true;
 }
 
@@ -209,7 +213,6 @@ bool UEMRGameplayAbility_UseItemBox::ValidatePlacementHit(const ACharacter& Char
 	const FRotator PlacementRotation = FRotationMatrix::MakeFromXZ(ForwardToUse, HitResult.Normal).Rotator();
 	OutTransform = FTransform(PlacementRotation, HitResult.Location);
 
-	UE_LOG(LogTemp, Warning, TEXT("[ClinicItem]ValidatePlacementHit: Accepted hit on %s at distance %.2f angle %.2f."), *GetNameSafe(HitResult.GetActor()), DistanceFromCharacter, SurfaceAngle);
 	return true;
 }
 
@@ -226,15 +229,13 @@ bool UEMRGameplayAbility_UseItemBox::HasClearanceForPlacement(const UWorld& Worl
 			ECC_WorldDynamic,
 			CollisionShape,
 			QueryParams);
-
-	UE_LOG(LogTemp, Warning, TEXT("[CliniItem]HasClearanceForPlacement: Location=%s HalfExtent=%s Overlap=%d"),
-		*DesiredTransform.GetLocation().ToCompactString(), *HalfExtent.ToCompactString(), bBlocking);
+	
 
 	return !bBlocking;
 }
 
 
-FVector UEMRGameplayAbility_UseItemBox::GetClinicItemHalfExtent(const AEMRShopItemActor& ClinicItem) const
+FVector UEMRGameplayAbility_UseItemBox::GetItemHalfExtent(const AEMRShopItemActor& ClinicItem) const
 {
 	if (const UStaticMeshComponent* Mesh = ClinicItem.FindComponentByClass<UStaticMeshComponent>())
 	{

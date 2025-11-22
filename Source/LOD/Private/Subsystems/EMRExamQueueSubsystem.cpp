@@ -707,7 +707,7 @@ FGameplayTagContainer UEMRExamQueueSubsystem::GetCompletedExamTagsOnPatient(AEMR
         ASC->GetOwnedGameplayTags(OwnedTags);
         for (const FGameplayTag& Tag : OwnedTags)
         {
-            if (Tag.MatchesTag(EMRTags::Patient::Exam::Completed::Root))
+            if (Tag.MatchesTag(EMRTags::Patient::Exam::ExamCompleted::Root))
             {
                 Result.AddTag(Tag);
             }
