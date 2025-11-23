@@ -43,11 +43,14 @@ void UEMRHubNightShiftSelectionWidget::RefreshNightShifts()
 
     bool bHasProgression = false;
     TArray<UEMRHubNightShiftEntryObject*> Entries;
-    BuildEntriesFromSubsystem(Entries, bHasProgression);
 
+    // Prefer the replicated GameState data for UI on both clients and listen servers.
+    BuildEntriesFromGameState(Entries, bHasProgression);
+
+    // Fall back to the cached subsystem data only if we couldn't read from the GameState yet.
     if (Entries.Num() == 0)
     {
-        BuildEntriesFromGameState(Entries, bHasProgression);
+        BuildEntriesFromSubsystem(Entries, bHasProgression);
     }
 
     for (UEMRHubNightShiftEntryObject* Entry : Entries)
@@ -103,6 +106,14 @@ void UEMRHubNightShiftSelectionWidget::BuildEntriesFromGameState(TArray<UEMRHubN
     if (!RunGS)
     {
         return;
+    }
+
+    if (const UGameInstance* GameInstance = World->GetGameInstance())
+    {
+        if (const UEMRRunProgressionSubsystem* ProgressionSubsystem = GameInstance->GetSubsystem<UEMRRunProgressionSubsystem>())
+        {
+            bSubsystemHasProgression = ProgressionSubsystem->HasCachedState();
+        }
     }
 
     const TArray<UEMRNightShiftDefinition*>& AvailableNightShifts = RunGS->GetAvailableNextNightShifts();
