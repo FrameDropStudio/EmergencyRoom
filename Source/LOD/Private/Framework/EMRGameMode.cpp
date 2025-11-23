@@ -398,10 +398,13 @@ bool AEMRGameMode::TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftD
         return false;
     }
 
-    const FString ClientTravelURL = LevelLongName;
-    const FString ServerTravelURL = LevelLongName.Contains(TEXT("?"))
-        ? LevelLongName + TEXT("&listen")
-        : LevelLongName + TEXT("?listen");
+    // Strip PIE prefixes so the URL is valid for both server travel and client RPC travel.
+    const FString SanitizedLevelLongName = UWorld::RemovePIEPrefix(LevelLongName);
+
+    const FString ClientTravelURL = SanitizedLevelLongName;
+    const FString ServerTravelURL = SanitizedLevelLongName.Contains(TEXT("?"))
+        ? SanitizedLevelLongName + TEXT("&listen")
+        : SanitizedLevelLongName + TEXT("?listen");
 
     RunGS->SetPendingTravelURL(ClientTravelURL);
     NotifyControllersOfPendingTravel(ClientTravelURL);
