@@ -31,6 +31,9 @@ void UEMRRunProgressionSubsystem::CacheFromGameState(const AEMRRunGameState* Run
     }
 
     bHasCachedState = true;
+
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][Subsystem] CacheFromGameState - Phase=%d, Cycle=%d, NightShift=%d"),
+        static_cast<int32>(CachedState.RunPhase), CachedState.CurrentCycleIndex, CachedState.NightShiftIndexInCycle);
 }
 
 
@@ -62,6 +65,8 @@ bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRRunGameState* RunGameStat
     }
     RunGameState->SetAvailableNextNightShifts(NextNightShifts);
 
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][Subsystem] ApplyToGameState - Restoring Phase=%d"), static_cast<int32>(CachedState.RunPhase));
+
     return true;
 }
 
@@ -77,6 +82,8 @@ void UEMRRunProgressionSubsystem::ResetCachedState()
 void UEMRRunProgressionSubsystem::SetPendingNightShiftForTravel(UEMRNightShiftDefinition* NightShift)
 {
     PendingNightShiftForTravel = NightShift;
+
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][Subsystem] PendingNightShift set to %s"), NightShift ? *NightShift->GetName() : TEXT("nullptr"));
 }
 
 

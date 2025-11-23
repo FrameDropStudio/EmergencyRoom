@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -8,6 +7,7 @@
 
 class UEMRNightShiftDefinition;
 class AEMRRunGameState;
+class AEMRPlayerController;
 class UEMRRunProgressionSubsystem;
 /**
  * Main GameMode orchestrating the whole run:
@@ -40,8 +40,7 @@ public:
 	 * Notify the GameMode that the current NightShift is finished.
 	 * This should be called by the hospital-level logic (timer expired, win/lose condition, etc.).
 	 */
-    UFUNCTION(BlueprintCallable, Category="EMR|Server")
-    void Server_NotifyNightShiftFinished();
+    // Function removed until end-of-night logic is wired for Blueprints.
 
 	
 
@@ -124,7 +123,10 @@ protected:
 
     void StartNightShift(UEMRNightShiftDefinition* NightShiftDefinition);
 
-	
+    bool TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftDefinition);
+
+    void NotifyControllersOfPendingTravel(const FString& TravelURL);
+
     // Called when a NightShift has finished (time elapsed or custom condition).
     void HandleNightShiftFinished();
 
@@ -144,4 +146,3 @@ private:
     /** Cache of the last NightShift selection (not replicated). Used to avoid immediate re-rolls. */
     TArray<TWeakObjectPtr<UEMRNightShiftDefinition>> LastNightShiftSelection;
 };
-

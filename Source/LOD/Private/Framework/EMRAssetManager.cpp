@@ -118,7 +118,6 @@ void UEMRAssetManager::OnShopItemsLoadFinished(FStreamableDelegate Callback)
 {
 	CollectLoadedShopItems(LoadedShopItem);
 	Callback.ExecuteIfBound();
-	UE_LOG(LogTemp, Error, TEXT("ShopItems Loaded"));
 }
 
 
@@ -159,7 +158,6 @@ void UEMRAssetManager::OnEconomySystemGenericsLoadFinished(FStreamableDelegate C
 {
 	CollectLoadedEconomySystemGenerics(LoadedEconomySystemGenerics);
 	Callback.ExecuteIfBound();
-	UE_LOG(LogTemp, Error, TEXT("EconomySystemGenerics Loaded"));
 }
 
 
@@ -194,7 +192,6 @@ void UEMRAssetManager::OnSubsystemConfigLoadFinished(FStreamableDelegate Callbac
 {
 	CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
 	Callback.ExecuteIfBound();
-	UE_LOG(LogTemp, Error, TEXT("SubsystemConfig Loaded"));
 }
 
 

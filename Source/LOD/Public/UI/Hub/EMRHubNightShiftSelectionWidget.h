@@ -9,6 +9,7 @@ class UListView;
 class UTextBlock;
 class UEMRNightShiftDefinition;
 class UEMRHubNightShiftEntryObject;
+class AEMRRunGameState;
 
 /** Widget displayed in the hub to pick the next NightShift. */
 UCLASS()
@@ -18,6 +19,7 @@ class LOD_API UEMRHubNightShiftSelectionWidget : public UUserWidget
 
 public:
     virtual void NativeConstruct() override;
+    virtual void NativeDestruct() override;
 
     /** Refresh the list of available NightShifts based on the progression subsystem. */
     UFUNCTION(BlueprintCallable, Category = "EMR|NightShift")
@@ -63,4 +65,14 @@ private:
 
     UPROPERTY()
     int32 SelectedOfferIndex = INDEX_NONE;
+
+    TWeakObjectPtr<AEMRRunGameState> CachedRunGameState;
+    FDelegateHandle GameStateDelegateHandle;
+    FTimerHandle GameStateBindingRetryHandle;
+
+    void BindToGameStateUpdates();
+    void UnbindFromGameStateUpdates();
+    AEMRRunGameState* ResolveRunGameState() const;
+    void OnGameStateNightShiftsUpdated();
+    void OnGameStateSelectionLockChanged();
 };

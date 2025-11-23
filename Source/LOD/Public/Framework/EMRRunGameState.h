@@ -13,6 +13,10 @@ class UGameplayEffect;
 class UEMRAbilitySystemComponent;
 class UEMRTeamAttributeSet;
 
+DECLARE_MULTICAST_DELEGATE(FOnNextNightShiftsAvailableChanged);
+DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionLockedChanged);
+DECLARE_MULTICAST_DELEGATE(FOnPendingTravelChanged);
+
 UENUM(BlueprintType)
 enum class EER_RunPhase : uint8
 {
@@ -49,7 +53,7 @@ public:
     bool HasRunFailed() const { return bRunFailed; }
 
     UFUNCTION(BlueprintCallable, Category="EMR|State")
-    bool IsFinalMissionUnlocked() const { return bDirectorUnlocked; }
+    bool IsFinalMissionUnlocked() const { return bFinalMissionUnlocked; }
 
     UFUNCTION(BlueprintCallable, Category="EMR|Cycle")
     int32 GetCurrentCycleIndex() const { return CurrentCycleIndex; }
@@ -72,6 +76,15 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     const TArray<UEMRNightShiftDefinition*>& GetAvailableNextNightShifts() const { return reinterpret_cast<const TArray<UEMRNightShiftDefinition*>&>(NextNightShiftsAvailable); }
 
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
+    bool IsNightShiftSelectionLocked() const { return bNightShiftSelectionLocked; }
+
+    void SetNightShiftSelectionLocked(bool bLocked);
+
+    FOnNextNightShiftsAvailableChanged& OnNextNightShiftsAvailableChanged() { return NextNightShiftsChangedDelegate; }
+    FOnNightShiftSelectionLockedChanged& OnNightShiftSelectionLockedChanged() { return NightShiftSelectionLockedDelegate; }
+    FOnPendingTravelChanged& OnPendingTravelChanged() { return PendingTravelChangedDelegate; }
+
 	
 	// Functions call on GameMode
     void SetRunPhase(EER_RunPhase NewPhase);
@@ -86,10 +99,21 @@ public:
     void SetCurrentNightShiftDefinition(UEMRNightShiftDefinition* NewNightShift);
     void SetAvailableNextNightShifts(const TArray<UEMRNightShiftDefinition*>& NewList);
 
-	
+    void ClearNightShiftSelectionLock();
+
+    void SetPendingTravelURL(const FString& NewURL);
+    void ClearPendingTravelURL();
+    FString GetPendingTravelURL() const { return PendingTravelURL; }
+
+	UPROPERTY(ReplicatedUsing = OnRep_NightShiftSelectionLocked, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+	bool bNightShiftSelectionLocked = false;
+
+    UPROPERTY(ReplicatedUsing=OnRep_PendingTravelURL, BlueprintReadOnly, Category="EMR|Travel", meta=(AllowPrivateAccess="true"))
+    FString PendingTravelURL;
+
 protected:
 	virtual void BeginPlay() override;
-
+	
 private:
 	UPROPERTY(VisibleAnywhere, Category = "EMR|ASC")
 	TObjectPtr<UEMRAbilitySystemComponent> TeamASC;
@@ -112,7 +136,7 @@ private:
 	bool bRunFailed = false;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|State", meta=(AllowPrivateAccess="true"))
-	bool bDirectorUnlocked = false;
+	bool bFinalMissionUnlocked = false;
 
 
 	/*-------------------------
@@ -142,12 +166,17 @@ private:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
 	TObjectPtr<UEMRNightShiftDefinition> CurrentNightShiftDefinition = nullptr;
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+	UPROPERTY(ReplicatedUsing=OnRep_NextNightShiftsAvailable, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
 	TArray<TObjectPtr<UEMRNightShiftDefinition>> NextNightShiftsAvailable;
 
-	/*-------------------------
-	  OnRep for UI
-	--------------------------*/
+
+	FOnNextNightShiftsAvailableChanged NextNightShiftsChangedDelegate;
+    FOnNightShiftSelectionLockedChanged NightShiftSelectionLockedDelegate;
+    FOnPendingTravelChanged PendingTravelChangedDelegate;
+
+    /*-------------------------
+      OnRep for UI
+    --------------------------*/
 
 	UFUNCTION()
 	void OnRep_RunPhase();
@@ -157,4 +186,14 @@ private:
 
 	UFUNCTION()
 	void OnRep_RemainingTimeInNightShift();
+
+	UFUNCTION()
+	void OnRep_NextNightShiftsAvailable();
+
+public:
+	UFUNCTION()
+	void OnRep_NightShiftSelectionLocked();
+
+    UFUNCTION()
+    void OnRep_PendingTravelURL();
 };

@@ -1,9 +1,9 @@
-
 #include "Characters/Player/EMRPlayerController.h"
 
 #include "AbilitySystemComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Abilities/GameplayAbility.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
 #include "Characters/Player/EMRPlayerState.h"
 #include "GAS/EMRTags.h"
@@ -11,12 +11,10 @@
 #include "Blueprint/UserWidget.h"
 #include "Shop/EMRShopTypes.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
-#include "Subsystems/EMRRunProgressionSubsystem.h"
-#include "UI/EMRGameplayWidget.h"
 #include "UI/Machines/EMRMachineInteractionWidget.h"
-#include "UI/Patient/EMRPatientUIController.h"
 #include "Framework/EMRRunGameState.h"
-#include "Framework/EMRHubGameMode.h"
+#include "UI/EMRGameplayWidget.h"
+#include "UI/Patient/EMRPatientUIController.h"
 
 
 void AEMRPlayerController::OnPossess(APawn* InPawn)
@@ -374,9 +372,82 @@ void AEMRPlayerController::CloseMachineInteractionUI()
 
 void AEMRPlayerController::OnCloseMachineUI()
 {
-	if (IsMachineUIOpen())
-	{
-		UE_LOG(LogTemp, Log, TEXT("[PlayerController] Closing machine UI with Close action"));
-		CloseMachineInteractionUI();
-	}
+    if (IsMachineUIOpen())
+    {
+        UE_LOG(LogTemp, Log, TEXT("[PlayerController] Closing machine UI with Close action"));
+        CloseMachineInteractionUI();
+    }
+}
+
+
+void AEMRPlayerController::BeginPlay()
+{
+    Super::BeginPlay();
+
+    SpawnGameplayWidget();
+
+    if (IsLocalController())
+    {
+        if (AEMRRunGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRRunGameState>() : nullptr)
+        {
+            PendingTravelDelegateHandle = RunGS->OnPendingTravelChanged().AddUObject(this, &ThisClass::HandlePendingTravelUpdated);
+            HandlePendingTravelUpdated();
+        }
+    }
+}
+
+void AEMRPlayerController::OnRep_PlayerState()
+{
+    Super::OnRep_PlayerState();
+
+    if (IsLocalController())
+    {
+        if (AEMRRunGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRRunGameState>() : nullptr)
+        {
+            if (!PendingTravelDelegateHandle.IsValid())
+            {
+                PendingTravelDelegateHandle = RunGS->OnPendingTravelChanged().AddUObject(this, &ThisClass::HandlePendingTravelUpdated);
+            }
+            HandlePendingTravelUpdated();
+        }
+    }
+}
+
+
+void AEMRPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (PendingTravelDelegateHandle.IsValid())
+    {
+        if (AEMRRunGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRRunGameState>() : nullptr)
+        {
+            RunGS->OnPendingTravelChanged().Remove(PendingTravelDelegateHandle);
+        }
+        PendingTravelDelegateHandle.Reset();
+    }
+
+    Super::EndPlay(EndPlayReason);
+}
+
+void AEMRPlayerController::HandlePendingTravelUpdated()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    const UWorld* World = GetWorld();
+    const AEMRRunGameState* RunGS = World ? World->GetGameState<AEMRRunGameState>() : nullptr;
+    if (!RunGS)
+    {
+        return;
+    }
+
+    const FString TravelURL = RunGS->GetPendingTravelURL();
+    if (TravelURL.IsEmpty())
+    {
+        return;
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][PlayerController] ClientTravel -> %s"), *TravelURL);
+    ClientTravel(TravelURL, TRAVEL_Absolute, true, FGuid());
 }

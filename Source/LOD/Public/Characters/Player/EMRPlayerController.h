@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -114,4 +113,15 @@ private:
 	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
 	TObjectPtr<UInputAction> CloseMachineUIInputAction;
+
+protected:
+    virtual void BeginPlay() override;
+    virtual void OnRep_PlayerState() override;
+
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+private:
+    void HandlePendingTravelUpdated();
+
+    FDelegateHandle PendingTravelDelegateHandle;
 };

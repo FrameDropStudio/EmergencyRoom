@@ -3,6 +3,7 @@
 
 #include "Framework/EMRRunGameState.h"
 
+#include "Data/EMRNightShiftDefinition.h"
 #include "GAS/EMRAbilitySystemComponent.h"
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
 #include "Net/UnrealNetwork.h"
@@ -24,6 +25,8 @@ void AEMRRunGameState::BeginPlay()
 {
 	Super::BeginPlay();
 
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] BeginPlay - Authority=%s"), HasAuthority() ? TEXT("YES") : TEXT("NO"));
+
 	if (!HasAuthority())
 	{
 		return;
@@ -44,6 +47,12 @@ void AEMRRunGameState::BeginPlay()
 			ASC->ApplyGameplayEffectSpecToSelf(*EffectSpec.Data.Get());
 		}
 	}
+
+	if (NextNightShiftsAvailable.Num() > 0)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] BeginPlay - NextNightShiftsAlreadyAvailable=%d"), NextNightShiftsAvailable.Num());
+		NextNightShiftsChangedDelegate.Broadcast();
+	}
 }
 
 
@@ -53,7 +62,7 @@ void AEMRRunGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 
 	DOREPLIFETIME(ThisClass, RunPhase);
 	DOREPLIFETIME(ThisClass, bRunFailed);
-	DOREPLIFETIME(ThisClass, bDirectorUnlocked);
+	DOREPLIFETIME(ThisClass, bFinalMissionUnlocked);
 
 	DOREPLIFETIME(ThisClass, CurrentCycleIndex);
 	DOREPLIFETIME(ThisClass, NightShiftIndexInCycle);
@@ -64,6 +73,8 @@ void AEMRRunGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 
 	DOREPLIFETIME(ThisClass, CurrentNightShiftDefinition);
 	DOREPLIFETIME(ThisClass, NextNightShiftsAvailable);
+	DOREPLIFETIME(ThisClass, bNightShiftSelectionLocked);
+	DOREPLIFETIME(ThisClass, PendingTravelURL);
 }
 
 
@@ -93,6 +104,7 @@ void AEMRRunGameState::SetRunPhase(EER_RunPhase NewPhase)
 		return;
 	}
 
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetRunPhase %d -> %d"), static_cast<int32>(RunPhase), static_cast<int32>(NewPhase));
 	RunPhase = NewPhase;
 
 	// Call on server if we need it to do someting on it
@@ -107,6 +119,7 @@ void AEMRRunGameState::SetRunFailed(bool bFailed)
 		return;
 	}
 
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetRunFailed %d"), bFailed);
 	bRunFailed = bFailed;
 }
 
@@ -118,7 +131,8 @@ void AEMRRunGameState::SetFinalMissionUnlocked(bool bUnlocked)
 		return;
 	}
 
-	bDirectorUnlocked = bUnlocked;
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetFinalMissionUnlocked %d"), bUnlocked);
+	bFinalMissionUnlocked = bUnlocked;
 }
 
 
@@ -128,6 +142,8 @@ void AEMRRunGameState::SetCurrentCycleInfo(int32 NewCycleIndex, float NewCycleQu
 	{
 		return;
 	}
+
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetCurrentCycleInfo Cycle=%d Quota=%.2f StartRevenue=%.2f"), NewCycleIndex, NewCycleQuota, NewCycleStartRevenue);
 
 	CurrentCycleIndex        = NewCycleIndex;
 	CurrentCycleQuota        = NewCycleQuota;
@@ -143,6 +159,7 @@ void AEMRRunGameState::SetNightShiftIndexInCycle(int32 NewNightShiftIndex)
 		return;
 	}
 
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetNightShiftIndexInCycle %d"), NewNightShiftIndex);
 	NightShiftIndexInCycle = NewNightShiftIndex;
 }
 
@@ -154,6 +171,7 @@ void AEMRRunGameState::SetRemainingTimeInNightShift(float NewRemainingTime)
 		return;
 	}
 
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetRemainingTimeInNightShift %.2f"), NewRemainingTime);
 	RemainingTimeInNightShift = NewRemainingTime;
 	
 	OnRep_RemainingTimeInNightShift();
@@ -167,6 +185,7 @@ void AEMRRunGameState::SetCurrentNightShiftDefinition(UEMRNightShiftDefinition* 
 		return;
 	}
 
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetCurrentNightShiftDefinition %s"), NewNightShift ? *NewNightShift->GetName() : TEXT("nullptr"));
 	CurrentNightShiftDefinition = NewNightShift;
 }
 
@@ -177,11 +196,59 @@ void AEMRRunGameState::SetAvailableNextNightShifts(const TArray<UEMRNightShiftDe
 		return;
 	}
 
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetAvailableNextNightShifts Count=%d"), NewList.Num());
 	NextNightShiftsAvailable.Reset();
 	for (UEMRNightShiftDefinition* NightShiftDef : NewList)
 	{
 		NextNightShiftsAvailable.Add(NightShiftDef);
 	}
+
+	SetNightShiftSelectionLocked(false);
+
+	OnRep_NextNightShiftsAvailable();
+}
+
+void AEMRRunGameState::SetNightShiftSelectionLocked(bool bLocked)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (bNightShiftSelectionLocked == bLocked)
+	{
+		return;
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetNightShiftSelectionLocked %d"), bLocked);
+	bNightShiftSelectionLocked = bLocked;
+	OnRep_NightShiftSelectionLocked();
+}
+
+void AEMRRunGameState::SetPendingTravelURL(const FString& NewURL)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (PendingTravelURL == NewURL)
+	{
+		return;
+	}
+
+	PendingTravelURL = NewURL;
+	OnRep_PendingTravelURL();
+}
+
+void AEMRRunGameState::ClearPendingTravelURL()
+{
+	SetPendingTravelURL(TEXT(""));
+}
+
+void AEMRRunGameState::ClearNightShiftSelectionLock()
+{
+	SetNightShiftSelectionLocked(false);
 }
 
 
@@ -198,3 +265,22 @@ void AEMRRunGameState::OnRep_RemainingTimeInNightShift()
 {
 }
 
+void AEMRRunGameState::OnRep_NextNightShiftsAvailable()
+{
+	UE_LOG(LogTemp, Log, TEXT("[RunGameState] OnRep_NextNightShiftsAvailable - %d NightShifts available"), 
+		NextNightShiftsAvailable.Num());
+
+	NextNightShiftsChangedDelegate.Broadcast();
+}
+
+void AEMRRunGameState::OnRep_NightShiftSelectionLocked()
+{
+	UE_LOG(LogTemp, Log, TEXT("[RunGameState] OnRep_NightShiftSelectionLocked - Locked=%s"), bNightShiftSelectionLocked ? TEXT("true") : TEXT("false"));
+	NightShiftSelectionLockedDelegate.Broadcast();
+}
+
+void AEMRRunGameState::OnRep_PendingTravelURL()
+{
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] OnRep_PendingTravelURL -> %s"), PendingTravelURL.IsEmpty() ? TEXT("<none>") : *PendingTravelURL);
+    PendingTravelChangedDelegate.Broadcast();
+}

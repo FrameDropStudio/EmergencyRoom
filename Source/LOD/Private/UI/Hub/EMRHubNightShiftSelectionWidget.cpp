@@ -5,6 +5,7 @@
 #include "Components/TextBlock.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "Framework/EMRRunGameState.h"
+#include "TimerManager.h"
 #include "Subsystems/EMRRunProgressionSubsystem.h"
 #include "UI/Hub/EMRHubNightShiftEntryWidget.h"
 #include "Characters/Player/EMRPlayerController.h"
@@ -30,14 +31,25 @@ void UEMRHubNightShiftSelectionWidget::NativeConstruct()
     }
 
     RefreshNightShifts();
+    BindToGameStateUpdates();
+}
+
+void UEMRHubNightShiftSelectionWidget::NativeDestruct()
+{
+    UnbindFromGameStateUpdates();
+
+    Super::NativeDestruct();
 }
 
 void UEMRHubNightShiftSelectionWidget::RefreshNightShifts()
 {
     if (!ListView_NightShifts)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[NightShiftSelection] RefreshNightShifts - ListView is null!"));
         return;
     }
+
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftSelection] RefreshNightShifts - Starting refresh"));
 
     ListView_NightShifts->ClearListItems();
 
@@ -47,16 +59,21 @@ void UEMRHubNightShiftSelectionWidget::RefreshNightShifts()
     // Prefer the replicated GameState data for UI on both clients and listen servers.
     BuildEntriesFromGameState(Entries, bHasProgression);
 
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftSelection] Entries from GameState: %d"), Entries.Num());
+
     // Fall back to the cached subsystem data only if we couldn't read from the GameState yet.
     if (Entries.Num() == 0)
     {
         BuildEntriesFromSubsystem(Entries, bHasProgression);
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftSelection] Entries from Subsystem: %d"), Entries.Num());
     }
 
     for (UEMRHubNightShiftEntryObject* Entry : Entries)
     {
         ListView_NightShifts->AddItem(Entry);
     }
+
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftSelection] Added %d entries to ListView"), Entries.Num());
 
     SelectedNightShift = nullptr;
     SelectedOfferIndex = INDEX_NONE;
@@ -103,10 +120,15 @@ void UEMRHubNightShiftSelectionWidget::BuildEntriesFromGameState(TArray<UEMRHubN
 {
     const UWorld* World = GetWorld();
     const AEMRRunGameState* RunGS = World ? World->GetGameState<AEMRRunGameState>() : nullptr;
+    
     if (!RunGS)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[NightShiftSelection] BuildEntriesFromGameState - No RunGameState found!"));
         return;
     }
+
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftSelection] BuildEntriesFromGameState - RunGameState found, RunPhase: %d"), 
+        static_cast<int32>(RunGS->GetRunPhase()));
 
     if (const UGameInstance* GameInstance = World->GetGameInstance())
     {
@@ -117,14 +139,20 @@ void UEMRHubNightShiftSelectionWidget::BuildEntriesFromGameState(TArray<UEMRHubN
     }
 
     const TArray<UEMRNightShiftDefinition*>& AvailableNightShifts = RunGS->GetAvailableNextNightShifts();
+    
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftSelection] BuildEntriesFromGameState - Found %d NightShifts"), 
+        AvailableNightShifts.Num());
 
     for (int32 Index = 0; Index < AvailableNightShifts.Num(); ++Index)
     {
         UEMRNightShiftDefinition* Definition = AvailableNightShifts[Index];
         if (!Definition)
         {
+            UE_LOG(LogTemp, Warning, TEXT("[NightShiftSelection] BuildEntriesFromGameState - NightShift at index %d is null!"), Index);
             continue;
         }
+
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftSelection] BuildEntriesFromGameState - Adding: %s"), *Definition->GetName());
 
         const bool bUnlocked = bSubsystemHasProgression || RunGS->GetRunPhase() == EER_RunPhase::Hub;
 
@@ -234,4 +262,68 @@ void UEMRHubNightShiftSelectionWidget::OnCancelClicked()
 
     UpdateMetadataDisplay(nullptr);
     UpdateConfirmState(false);
+}
+
+
+void UEMRHubNightShiftSelectionWidget::BindToGameStateUpdates()
+{
+    UnbindFromGameStateUpdates();
+
+    AEMRRunGameState* RunGS = ResolveRunGameState();
+    if (!RunGS)
+    {
+        if (UWorld* World = GetWorld())
+        {
+            World->GetTimerManager().SetTimer(GameStateBindingRetryHandle, this, &ThisClass::BindToGameStateUpdates, 0.2f, false);
+        }
+        return;
+    }
+
+    CachedRunGameState = RunGS;
+    GameStateDelegateHandle = RunGS->OnNextNightShiftsAvailableChanged().AddUObject(this, &ThisClass::OnGameStateNightShiftsUpdated);
+    RunGS->OnNightShiftSelectionLockedChanged().AddUObject(this, &ThisClass::OnGameStateSelectionLockChanged);
+
+    OnGameStateSelectionLockChanged();
+}
+
+void UEMRHubNightShiftSelectionWidget::UnbindFromGameStateUpdates()
+{
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(GameStateBindingRetryHandle);
+    }
+
+    if (AEMRRunGameState* RunGS = CachedRunGameState.Get())
+    {
+        if (GameStateDelegateHandle.IsValid())
+        {
+            RunGS->OnNextNightShiftsAvailableChanged().Remove(GameStateDelegateHandle);
+        }
+
+        RunGS->OnNightShiftSelectionLockedChanged().RemoveAll(this);
+    }
+
+    GameStateDelegateHandle.Reset();
+    CachedRunGameState.Reset();
+}
+
+AEMRRunGameState* UEMRHubNightShiftSelectionWidget::ResolveRunGameState() const
+{
+    UWorld* World = GetWorld();
+    return World ? World->GetGameState<AEMRRunGameState>() : nullptr;
+}
+
+void UEMRHubNightShiftSelectionWidget::OnGameStateNightShiftsUpdated()
+{
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftSelection] GameState updated, refreshing list"));
+    RefreshNightShifts();
+}
+
+void UEMRHubNightShiftSelectionWidget::OnGameStateSelectionLockChanged()
+{
+    const bool bLocked = CachedRunGameState.IsValid() ? CachedRunGameState->IsNightShiftSelectionLocked() : false;
+    if (Button_Confirm)
+    {
+        Button_Confirm->SetIsEnabled(!bLocked && SelectedNightShift != nullptr);
+    }
 }
