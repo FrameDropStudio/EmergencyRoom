@@ -80,3 +80,21 @@ void UEMRRunProgressionSubsystem::ClearPendingNightShiftForTravel()
 {
     PendingNightShiftForTravel.Reset();
 }
+
+void UEMRRunProgressionSubsystem::GetCachedNextNightShifts(TArray<UEMRNightShiftDefinition*>& OutNightShifts) const
+{
+    OutNightShifts.Reset();
+
+    if (!bHasCachedState)
+    {
+        return;
+    }
+
+    for (const TSoftObjectPtr<UEMRNightShiftDefinition>& Entry : CachedState.NextNightShiftsAvailable)
+    {
+        if (UEMRNightShiftDefinition* Loaded = Entry.LoadSynchronous())
+        {
+            OutNightShifts.Add(Loaded);
+        }
+    }
+}

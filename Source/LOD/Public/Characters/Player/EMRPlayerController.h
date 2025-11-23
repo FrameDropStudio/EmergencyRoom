@@ -19,6 +19,7 @@ class UInputMappingContext;
 class UEMRGameplayWidget;
 class AEMRPlayerCharacter;
 class UEMRPatientUIController;
+class UEMRNightShiftDefinition;
 
 
 
@@ -44,11 +45,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "EMR|UI")
 	bool IsMachineUIOpen() const;
 	
-	UFUNCTION(Server, Reliable)
-	void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams);
+        UFUNCTION(Server, Reliable)
+        void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams);
 
-	UFUNCTION(Server, Reliable)
-	void Server_RequestShopPurchase(const TArray<FShoppingCartEntry>& CartEntries, int32 ClientReportedCost);
+        UFUNCTION(Server, Reliable)
+        void Server_RequestShopPurchase(const TArray<FShoppingCartEntry>& CartEntries, int32 ClientReportedCost);
+
+        UFUNCTION(Server, Reliable)
+        void Server_SelectNightShift(UEMRNightShiftDefinition* NightShiftDefinition);
 	
 private:
 	void SpawnGameplayWidget();

@@ -11,9 +11,13 @@
 #include "Blueprint/UserWidget.h"
 #include "Shop/EMRShopTypes.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
+#include "Subsystems/EMRRunProgressionSubsystem.h"
 #include "UI/EMRGameplayWidget.h"
 #include "UI/Machines/EMRMachineInteractionWidget.h"
 #include "UI/Patient/EMRPatientUIController.h"
+#include "Data/EMRNightShiftDefinition.h"
+#include "Framework/EMRRunGameState.h"
+#include "Framework/EMRHubGameMode.h"
 
 
 void AEMRPlayerController::OnPossess(APawn* InPawn)
@@ -242,6 +246,27 @@ void AEMRPlayerController::Server_RequestShopPurchase_Implementation(const TArra
     Payload.OptionalObject = CartPayload;
 
     SendGameplayEvent(EMRTags::Abilities::Player::ShopPurchase, Payload);
+}
+
+
+void AEMRPlayerController::Server_SelectNightShift_Implementation(UEMRNightShiftDefinition* NightShiftDefinition)
+{
+    if (!NightShiftDefinition)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] NightShift selection rejected: null definition."));
+        return;
+    }
+
+    FGameplayEventData Payload;
+    Payload.Instigator = GetPawn();
+    Payload.OptionalObject = NightShiftDefinition;
+    Payload.EventTag = EMRTags::Abilities::Player::SelectNightShift;
+
+    const bool bTriggered = SendGameplayEvent(EMRTags::Abilities::Player::SelectNightShift, Payload);
+    if (!bTriggered)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] NightShift selection event not handled by GAS."));
+    }
 }
 
 
