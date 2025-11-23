@@ -562,7 +562,7 @@ void UEMRExamQueueSubsystem::ApplyReturnToReceptionTag(AEMRPatient* Patient)
     	
     	if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     	{
-    		AEMRBaseMachine* ClosestMachine = NavigationSubsystem->FindClosestMachine(Patient, EMRTags::Machine::Reception::Root);
+    		AEMRBaseMachine* ClosestMachine = NavigationSubsystem->FindClosestMachine(Patient, EMRTags::Machine::Reception);
     		FVector PatientWaitPointLocation = ClosestMachine->GetPatientWaitPointLocation();
     		FRotator PatientWaitPointRotation = ClosestMachine->GetPatientWaitPointRotation();
     		
@@ -707,7 +707,7 @@ FGameplayTagContainer UEMRExamQueueSubsystem::GetCompletedExamTagsOnPatient(AEMR
         ASC->GetOwnedGameplayTags(OwnedTags);
         for (const FGameplayTag& Tag : OwnedTags)
         {
-            if (Tag.MatchesTag(EMRTags::Patient::Exam::ExamCompleted::Root))
+            if (Tag.MatchesTag(EMRTags::Patient::ExamCompleted::Root))
             {
                 Result.AddTag(Tag);
             }

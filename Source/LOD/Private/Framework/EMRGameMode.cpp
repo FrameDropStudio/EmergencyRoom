@@ -14,21 +14,21 @@ AEMRGameMode::AEMRGameMode()
 
 void AEMRGameMode::BeginPlay()
 {
-        Super::BeginPlay();
+    Super::BeginPlay();
 
-        if (HasAuthority())
+    if (HasAuthority())
+    {
+        // Try to restore data from a previous level travel (Hub <-> NightShift)
+        if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
         {
-                // Try to restore data from a previous level travel (Hub <-> NightShift)
-                if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
-                {
-                        if (ProgressionSubsystem->ApplyToGameState(GetRunGameState()))
-                        {
-                                return;
-                        }
-                }
-
-                StartNewRun();
+            if (ProgressionSubsystem->ApplyToGameState(GetRunGameState()))
+            {
+                return;
+            }
         }
+
+        StartNewRun();
+    }
 }
 
 
@@ -37,22 +37,24 @@ AEMRRunGameState* AEMRGameMode::GetRunGameState() const
         return GetGameState<AEMRRunGameState>();
 }
 
+
 UEMRRunProgressionSubsystem* AEMRGameMode::GetRunProgressionSubsystem() const
 {
-        if (!GetGameInstance())
-        {
-                return nullptr;
-        }
+    if (!GetGameInstance())
+    {
+        return nullptr;
+    }
 
-        return GetGameInstance()->GetSubsystem<UEMRRunProgressionSubsystem>();
+    return GetGameInstance()->GetSubsystem<UEMRRunProgressionSubsystem>();
 }
+
 
 void AEMRGameMode::SyncRunStateToSubsystem()
 {
-        if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
-        {
-                ProgressionSubsystem->CacheFromGameState(GetRunGameState());
-        }
+    if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+    {
+        ProgressionSubsystem->CacheFromGameState(GetRunGameState());
+    }
 }
 
 
@@ -73,15 +75,15 @@ void AEMRGameMode::StartNewRun()
 	RunGS->SetRunFailed(false);
 	RunGS->SetFinalMissionUnlocked(false);
 
-        // Initialize first cycle
-        SetupCycle(/*CycleIndex=*/0);
+    // Initialize first cycle
+    SetupCycle(/*CycleIndex=*/0);
 
-        // We start in the Hub phase
-        RunGS->SetRunPhase(EER_RunPhase::Hub);
+    // We start in the Hub phase
+    RunGS->SetRunPhase(EER_RunPhase::Hub);
 
-        PrepareNextNightShiftSelection();
+    PrepareNextNightShiftSelection();
 
-        SyncRunStateToSubsystem();
+    SyncRunStateToSubsystem();
 }
 
 
@@ -110,10 +112,10 @@ void AEMRGameMode::SetupCycle(int32 CycleIndex)
 
 	RunGS->SetCurrentCycleInfo(CycleIndex, CycleQuota, CurrentTotalRevenue);
 
-        // Reset NightShift index inside this cycle
-        RunGS->SetNightShiftIndexInCycle(0);
+    // Reset NightShift index inside this cycle
+    RunGS->SetNightShiftIndexInCycle(0);
 
-        SyncRunStateToSubsystem();
+    SyncRunStateToSubsystem();
 }
 
 
@@ -123,13 +125,13 @@ void AEMRGameMode::SetupCycle(int32 CycleIndex)
 
 void AEMRGameMode::PrepareNextNightShiftSelection()
 {
-        AEMRRunGameState* RunGS = GetRunGameState();
-        if (!RunGS)
-        {
-                return;
-        }
+    AEMRRunGameState* RunGS = GetRunGameState();
+    if (!RunGS)
+    {
+        return;
+    }
 
-        TArray<UEMRNightShiftDefinition*> LoadedNightShifts;
+    TArray<UEMRNightShiftDefinition*> LoadedNightShifts;
 
 	// Load all NightShifts from the pool.
 	for (const TSoftObjectPtr<UEMRNightShiftDefinition>& SoftNightShift : NightShiftDefinitionsPool)
@@ -142,39 +144,39 @@ void AEMRGameMode::PrepareNextNightShiftSelection()
 
         if (LoadedNightShifts.Num() == 0)
         {
-                UE_LOG(LogTemp, Warning, TEXT("PrepareNextNightShiftSelection: no NightShift definitions in pool"));
-                RunGS->SetAvailableNextNightShifts({});
-                SyncRunStateToSubsystem();
-                return;
+            UE_LOG(LogTemp, Warning, TEXT("PrepareNextNightShiftSelection: no NightShift definitions in pool"));
+            RunGS->SetAvailableNextNightShifts({});
+            SyncRunStateToSubsystem();
+            return;
         }
 
         // Filter out the last offered selection if requested to avoid immediate repeats.
         TArray<UEMRNightShiftDefinition*> AvailableNightShifts = LoadedNightShifts;
         if (bAvoidRepeatingLastSelection && LastNightShiftSelection.Num() > 0)
         {
-                AvailableNightShifts.RemoveAll([this](const UEMRNightShiftDefinition* Candidate)
+            AvailableNightShifts.RemoveAll([this](const UEMRNightShiftDefinition* Candidate)
+            {
+                return LastNightShiftSelection.ContainsByPredicate([Candidate](const TWeakObjectPtr<UEMRNightShiftDefinition>& Last)
                 {
-                        return LastNightShiftSelection.ContainsByPredicate([Candidate](const TWeakObjectPtr<UEMRNightShiftDefinition>& Last)
-                        {
-                                return Last.IsValid() && Last.Get() == Candidate;
-                        });
+                    return Last.IsValid() && Last.Get() == Candidate;
                 });
+            });
 
-                // If we removed everything, fall back to the full list so we always propose something.
-                if (AvailableNightShifts.Num() == 0)
-                {
-                        AvailableNightShifts = LoadedNightShifts;
-                }
+            // If we removed everything, fall back to the full list so we always propose something.
+            if (AvailableNightShifts.Num() == 0)
+            {
+                AvailableNightShifts = LoadedNightShifts;
+            }
         }
 
         // Compute how many unique revenue potentials are available to guarantee one of each.
         TSet<EEMRRevenuePotential> UniquePotentials;
         for (const UEMRNightShiftDefinition* NightShift : LoadedNightShifts)
         {
-                if (NightShift)
-                {
-                        UniquePotentials.Add(NightShift->RevenuePotential);
-                }
+            if (NightShift)
+            {
+                UniquePotentials.Add(NightShift->RevenuePotential);
+            }
         }
 
         const int32 RequiredByPotential = UniquePotentials.Num();
@@ -182,26 +184,26 @@ void AEMRGameMode::PrepareNextNightShiftSelection()
 
         auto BuildBuckets = [](const TArray<UEMRNightShiftDefinition*>& Source)
         {
-                TMap<EEMRRevenuePotential, TArray<UEMRNightShiftDefinition*>> Buckets;
-                for (UEMRNightShiftDefinition* NightShift : Source)
+            TMap<EEMRRevenuePotential, TArray<UEMRNightShiftDefinition*>> Buckets;
+            for (UEMRNightShiftDefinition* NightShift : Source)
+            {
+                if (NightShift)
                 {
-                        if (NightShift)
-                        {
-                                Buckets.FindOrAdd(NightShift->RevenuePotential).Add(NightShift);
-                        }
+                    Buckets.FindOrAdd(NightShift->RevenuePotential).Add(NightShift);
                 }
-                return Buckets;
+            }
+            return Buckets;
         };
 
         auto GetRandomFromBucket = [](const TArray<UEMRNightShiftDefinition*>& Bucket) -> UEMRNightShiftDefinition*
         {
-                if (Bucket.Num() == 0)
-                {
-                        return nullptr;
-                }
+            if (Bucket.Num() == 0)
+            {
+                return nullptr;
+            }
 
-                const int32 Index = FMath::RandRange(0, Bucket.Num() - 1);
-                return Bucket[Index];
+            const int32 Index = FMath::RandRange(0, Bucket.Num() - 1);
+            return Bucket[Index];
         };
 
         const TMap<EEMRRevenuePotential, TArray<UEMRNightShiftDefinition*>> PreferredBuckets = BuildBuckets(AvailableNightShifts);
@@ -214,74 +216,74 @@ void AEMRGameMode::PrepareNextNightShiftSelection()
         const EEMRRevenuePotential OrderedPotentials[] = {EEMRRevenuePotential::Low, EEMRRevenuePotential::Medium, EEMRRevenuePotential::High, EEMRRevenuePotential::VeryHigh};
         for (EEMRRevenuePotential Potential : OrderedPotentials)
         {
-                const TArray<UEMRNightShiftDefinition*>* PotentialBucket = PreferredBuckets.Find(Potential);
-                const TArray<UEMRNightShiftDefinition*>* FallbackBucket   = FallbackBuckets.Find(Potential);
+            const TArray<UEMRNightShiftDefinition*>* PotentialBucket = PreferredBuckets.Find(Potential);
+            const TArray<UEMRNightShiftDefinition*>* FallbackBucket   = FallbackBuckets.Find(Potential);
 
-                const TArray<UEMRNightShiftDefinition*>* SelectedBucket = (PotentialBucket && PotentialBucket->Num() > 0)
-                        ? PotentialBucket
-                        : FallbackBucket;
+            const TArray<UEMRNightShiftDefinition*>* SelectedBucket = (PotentialBucket && PotentialBucket->Num() > 0)
+                    ? PotentialBucket
+                    : FallbackBucket;
 
-                if (SelectedBucket && SelectedBucket->Num() > 0)
+            if (SelectedBucket && SelectedBucket->Num() > 0)
+            {
+                if (UEMRNightShiftDefinition* Candidate = GetRandomFromBucket(*SelectedBucket))
                 {
-                        if (UEMRNightShiftDefinition* Candidate = GetRandomFromBucket(*SelectedBucket))
-                        {
-                                if (!Selection.Contains(Candidate))
-                                {
-                                        Selection.Add(Candidate);
-                                }
-                        }
+                    if (!Selection.Contains(Candidate))
+                    {
+                        Selection.Add(Candidate);
+                    }
                 }
+            }
         }
 
         // Fill the remaining slots up to the target count, preferring non-repeated NightShifts.
         TArray<UEMRNightShiftDefinition*> RemainingPreferred = AvailableNightShifts;
         RemainingPreferred.RemoveAll([&Selection](const UEMRNightShiftDefinition* Candidate)
         {
-                return Selection.Contains(Candidate);
+            return Selection.Contains(Candidate);
         });
 
         auto PullFromPool = [&Selection, &GetRandomFromBucket](TArray<UEMRNightShiftDefinition*>& Pool) -> bool
         {
-                if (Pool.Num() == 0)
-                {
-                        return false;
-                }
-
-                if (UEMRNightShiftDefinition* Candidate = GetRandomFromBucket(Pool))
-                {
-                        Selection.Add(Candidate);
-                        Pool.Remove(Candidate);
-                        return true;
-                }
-
+            if (Pool.Num() == 0)
+            {
                 return false;
+            }
+
+            if (UEMRNightShiftDefinition* Candidate = GetRandomFromBucket(Pool))
+            {
+                Selection.Add(Candidate);
+                Pool.Remove(Candidate);
+                return true;
+            }
+
+            return false;
         };
 
         while (Selection.Num() < TargetSelectionCount && PullFromPool(RemainingPreferred))
         {
-                // keep pulling until target is met or the pool is empty
+            // keep pulling until target is met or the pool is empty
         }
 
         if (Selection.Num() < TargetSelectionCount)
         {
-                // Use the full pool (including previously offered) if we still need more.
-                TArray<UEMRNightShiftDefinition*> RemainingFallback = LoadedNightShifts;
-                RemainingFallback.RemoveAll([&Selection](const UEMRNightShiftDefinition* Candidate)
-                {
-                        return Selection.Contains(Candidate);
-                });
+            // Use the full pool (including previously offered) if we still need more.
+            TArray<UEMRNightShiftDefinition*> RemainingFallback = LoadedNightShifts;
+            RemainingFallback.RemoveAll([&Selection](const UEMRNightShiftDefinition* Candidate)
+            {
+                return Selection.Contains(Candidate);
+            });
 
-                while (Selection.Num() < TargetSelectionCount && PullFromPool(RemainingFallback))
-                {
-                        // keep pulling until target is met or the pool is empty
-                }
+            while (Selection.Num() < TargetSelectionCount && PullFromPool(RemainingFallback))
+            {
+                // keep pulling until target is met or the pool is empty
+            }
         }
 
         // Remember the last selection to avoid immediate re-rolls next time.
         LastNightShiftSelection.Reset();
         for (UEMRNightShiftDefinition* Chosen : Selection)
         {
-                LastNightShiftSelection.Add(Chosen);
+            LastNightShiftSelection.Add(Chosen);
         }
 
         RunGS->SetAvailableNextNightShifts(Selection);
@@ -317,18 +319,18 @@ void AEMRGameMode::StartNightShift(UEMRNightShiftDefinition* NightShiftDefinitio
 		return;
 	}
 
-        RunGS->SetCurrentNightShiftDefinition(NightShiftDefinition);
+    RunGS->SetCurrentNightShiftDefinition(NightShiftDefinition);
 
-        RunGS->SetRunPhase(EER_RunPhase::InNightShift);
+    RunGS->SetRunPhase(EER_RunPhase::InNightShift);
 
 	// Setup NightShift timer
 	const float NightShiftDuration = NightShiftDefinition->ExpectedDurationSeconds > 0.f
 		? NightShiftDefinition->ExpectedDurationSeconds
 		: DefaultNightShiftDurationSeconds;
 
-        RunGS->SetRemainingTimeInNightShift(NightShiftDuration);
+    RunGS->SetRemainingTimeInNightShift(NightShiftDuration);
 
-        SyncRunStateToSubsystem();
+    SyncRunStateToSubsystem();
 
 	// TODO: You can start a timer here to automatically call Server_NotifyNightShiftFinished
 	// after NightShiftDuration seconds if you want the GameModeRun to control time directly.
@@ -367,28 +369,28 @@ void AEMRGameMode::HandleNightShiftFinished()
 		return;
 	}
 
-        RunGS->SetRunPhase(EER_RunPhase::InterNightShift);
+    RunGS->SetRunPhase(EER_RunPhase::InterNightShift);
 
-        RunGS->SetRemainingTimeInNightShift(0.f);
+    RunGS->SetRemainingTimeInNightShift(0.f);
 
 	// Move to next NightShift index inside the current cycle
-        const int32 PrevNightShiftIndex = RunGS->GetNightShiftIndexInCycle();
-        const int32 NewNightShiftIndex  = PrevNightShiftIndex + 1;
-        RunGS->SetNightShiftIndexInCycle(NewNightShiftIndex);
+    const int32 PrevNightShiftIndex = RunGS->GetNightShiftIndexInCycle();
+    const int32 NewNightShiftIndex  = PrevNightShiftIndex + 1;
+    RunGS->SetNightShiftIndexInCycle(NewNightShiftIndex);
 
-        // If we still have NightShifts left in this cycle, we simply prepare a new selection in the hub
-        if (NewNightShiftIndex < NightShiftsPerCycle)
-        {
-                RunGS->SetRunPhase(EER_RunPhase::Hub);
-                PrepareNextNightShiftSelection();
-        }
-        else
+    // If we still have NightShifts left in this cycle, we simply prepare a new selection in the hub
+    if (NewNightShiftIndex < NightShiftsPerCycle)
+    {
+        RunGS->SetRunPhase(EER_RunPhase::Hub);
+        PrepareNextNightShiftSelection();
+    }
+    else
 	{
-                RunGS->SetRunPhase(EER_RunPhase::EndOfCycle);
-                EvaluateEndOfCycle();
-        }
+        RunGS->SetRunPhase(EER_RunPhase::EndOfCycle);
+        EvaluateEndOfCycle();
+    }
 
-        SyncRunStateToSubsystem();
+    SyncRunStateToSubsystem();
 }
 
 
@@ -411,24 +413,24 @@ void AEMRGameMode::EvaluateEndOfCycle()
 		return;
 	}
 
-        // Cycle success
-        const int32 NextCycleIndex = CycleIndex + 1;
+    // Cycle success
+    const int32 NextCycleIndex = CycleIndex + 1;
 
-        if (NextCycleIndex >= MaxCycles)
-        {
-                HandleFinalMissionUnlocked();
-        }
-        else
+    if (NextCycleIndex >= MaxCycles)
+    {
+            HandleFinalMissionUnlocked();
+    }
+    else
 	{
 		// Move to next cycle
 		SetupCycle(NextCycleIndex);
 
-                // Back to hub for new NightShift selection
-                RunGS->SetRunPhase(EER_RunPhase::Hub);
-                PrepareNextNightShiftSelection();
-        }
+        // Back to hub for new NightShift selection
+        RunGS->SetRunPhase(EER_RunPhase::Hub);
+        PrepareNextNightShiftSelection();
+    }
 
-        SyncRunStateToSubsystem();
+    SyncRunStateToSubsystem();
 }
 
 
@@ -440,10 +442,10 @@ void AEMRGameMode::HandleRunFailed()
 		return;
 	}
 
-        RunGS->SetRunFailed(true);
-        RunGS->SetRunPhase(EER_RunPhase::RunFinished);
+    RunGS->SetRunFailed(true);
+    RunGS->SetRunPhase(EER_RunPhase::RunFinished);
 
-        SyncRunStateToSubsystem();
+    SyncRunStateToSubsystem();
 
 	// TODO: here you can trigger:
 	// - end-of-run recap UI
@@ -460,10 +462,10 @@ void AEMRGameMode::HandleFinalMissionUnlocked()
 		return;
 	}
 
-        RunGS->SetFinalMissionUnlocked(true);
-        RunGS->SetRunPhase(EER_RunPhase::MissionFinal);
+    RunGS->SetFinalMissionUnlocked(true);
+    RunGS->SetRunPhase(EER_RunPhase::MissionFinal);
 
-        SyncRunStateToSubsystem();
+    SyncRunStateToSubsystem();
 
 	// TODO:
 	// - Expose a special "final mission" contract in the hub

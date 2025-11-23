@@ -1,9 +1,10 @@
+
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Framework/EMRRunGameState.h"
-#include "Subsystems/EMRRunProgressionSubsystem.generated.h"
+#include "EMRRunProgressionSubsystem.generated.h"
 
 class UEMRNightShiftDefinition;
 

@@ -68,7 +68,7 @@ public:
      * Example: NightShift.MatchFootball, NightShift.Strike, NightShift.Epidemic, NightShift.NightShift, etc.
      * These can drive patient composition, events, music, etc.
      */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "NightShift")
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "NightShift", meta = (Categories = "EMR.GameMode.NightShift"))
     FGameplayTagContainer NightShiftTags;
 
 	

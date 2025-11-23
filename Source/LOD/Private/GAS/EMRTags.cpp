@@ -85,63 +85,64 @@ namespace EMRTags
 	// ------------------------------------------------------------------------
         namespace Abilities
         {
-                UE_DEFINE_GAMEPLAY_TAG_COMMENT(ActivateOnGiven, "EMR.Abilities.ActivateOnGiven", "For abilities that should activate on given");
+            UE_DEFINE_GAMEPLAY_TAG_COMMENT(ActivateOnGiven, "EMR.Abilities.ActivateOnGiven", "For abilities that should activate on given");
 
-                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Interact, "EMR.Abilities.Interact", "Interact with interactable actor");
-                UE_DEFINE_GAMEPLAY_TAG_COMMENT(ShopPurchase, "EMR.Abilities.ShopPurchase", "Try to purchase in shop");
+            UE_DEFINE_GAMEPLAY_TAG_COMMENT(Interact, "EMR.Abilities.Interact", "Interact with interactable actor");
+            UE_DEFINE_GAMEPLAY_TAG_COMMENT(ShopPurchase, "EMR.Abilities.ShopPurchase", "Try to purchase in shop");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(SelectNightShift, "EMR.Abilities.SelectNightShift", "Client gameplay event to pick a night shift from the hub");
 
-                namespace Player
-                {
-                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Interact, "EMR.Abilities.Player.Interact", "Player-triggered interaction gameplay event");
-                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(ShopPurchase, "EMR.Abilities.Player.ShopPurchase", "Client gameplay event for shop purchases");
-                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(SelectNightShift, "EMR.Abilities.Player.SelectNightShift", "Client gameplay event to pick a night shift from the hub");
-                }
+			namespace Exam
+			{
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Triage, "EMR.Abilities.Exam.Triage", "Perform Triage");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(CTScan, "EMR.Abilities.Exam.CTScan", "Perform CT scan");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(XRay, "EMR.Abilities.Exam.XRay", "Perform X-ray");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ultrasound, "EMR.Abilities.Exam.Ultrasound", "Perform ultrasound");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrocardiogram, "EMR.Abilities.Exam.Electrocardiogram", "Perform electrocardiogram");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oximeter, "EMR.Abilities.Exam.Oximeter", "Use pulse oximeter");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(BloodTest, "EMR.Abilities.Exam.BloodTest", "Perform blood test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(UrineDipstick, "EMR.Abilities.Exam.UrineDipstick", "Perform urine dipstick test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Troponin, "EMR.Abilities.Exam.Troponin", "Test troponin levels");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Glucose, "EMR.Abilities.Exam.Glucose", "Test glucose levels");
+			}
 
-		namespace Exam
-		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Triage, "EMR.Abilities.Exam.Triage", "Perform Triage");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(CTScan, "EMR.Abilities.Exam.CTScan", "Perform CT scan");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(XRay, "EMR.Abilities.Exam.XRay", "Perform X-ray");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ultrasound, "EMR.Abilities.Exam.Ultrasound", "Perform ultrasound");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrocardiogram, "EMR.Abilities.Exam.Electrocardiogram", "Perform electrocardiogram");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oximeter, "EMR.Abilities.Exam.Oximeter", "Use pulse oximeter");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(BloodTest, "EMR.Abilities.Exam.BloodTest", "Perform blood test");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(UrineDipstick, "EMR.Abilities.Exam.UrineDipstick", "Perform urine dipstick test");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Troponin, "EMR.Abilities.Exam.Troponin", "Test troponin levels");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Glucose, "EMR.Abilities.Exam.Glucose", "Test glucose levels");
-		}
+			namespace Treatment
+			{
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Abilities.Treatment", "Apply Treatment");
 
-		namespace Treatment
-		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Abilities.Treatment", "Apply Treatment");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Observation, "EMR.Abilities.Treatment.Observation", "Place under observation");
 
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Observation, "EMR.Abilities.Treatment.Observation", "Place under observation");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Bandage, "EMR.Abilities.Treatment.Bandage", "Apply bandage");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Suture, "EMR.Abilities.Treatment.Suture", "Perform suture");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Reduction, "EMR.Abilities.Treatment.Reduction", "Perform fracture reduction");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cast, "EMR.Abilities.Treatment.Cast", "Apply cast");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Sling, "EMR.Abilities.Treatment.Sling", "Apply sling");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Splint, "EMR.Abilities.Treatment.Splint", "Apply splint");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Hydration, "EMR.Abilities.Treatment.Hydration", "Administer hydration");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oxygen, "EMR.Abilities.Treatment.Oxygen", "Administer oxygen");
 
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Bandage, "EMR.Abilities.Treatment.Bandage", "Apply bandage");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Suture, "EMR.Abilities.Treatment.Suture", "Perform suture");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Reduction, "EMR.Abilities.Treatment.Reduction", "Perform fracture reduction");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cast, "EMR.Abilities.Treatment.Cast", "Apply cast");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Sling, "EMR.Abilities.Treatment.Sling", "Apply sling");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Splint, "EMR.Abilities.Treatment.Splint", "Apply splint");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Hydration, "EMR.Abilities.Treatment.Hydration", "Administer hydration");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oxygen, "EMR.Abilities.Treatment.Oxygen", "Administer oxygen");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(IntravenousMedication, "EMR.Abilities.Treatment.IntravenousMedication", "Place under IntravenousMedication");
+		        UE_DEFINE_GAMEPLAY_TAG_COMMENT(OralMedication, "EMR.Abilities.Treatment.OralMedication", "Place under OralMedication");
+		    }
+		}	
 
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(IntravenousMedication, "EMR.Abilities.Treatment.IntravenousMedication", "Place under IntravenousMedication");
-                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(OralMedication, "EMR.Abilities.Treatment.OralMedication", "Place under OralMedication");
-                }
-        }
-
-        // ------------------------------------------------------------------------
-        // State
-        // ------------------------------------------------------------------------
-        namespace State
+    // ------------------------------------------------------------------------
+    // State
+    // ------------------------------------------------------------------------
+    namespace GameMode
+    {
+        namespace Hub
         {
-                namespace Hub
-                {
-                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(CanSelectNightShift, "EMR.State.Hub.CanSelectNightShift", "Player is allowed to trigger NightShift selection from hub");
-                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(PendingNightShift, "EMR.State.Hub.PendingNightShift", "A NightShift has been validated and is pending travel");
-                }
+            UE_DEFINE_GAMEPLAY_TAG_COMMENT(CanSelectNightShift, "EMR.GameMode.Hub.CanSelectNightShift", "Player is allowed to trigger NightShift selection from hub");
+            UE_DEFINE_GAMEPLAY_TAG_COMMENT(PendingNightShift, "EMR.GameMode.Hub.PendingNightShift", "A NightShift has been validated and is pending travel");
         }
+
+        namespace NightShift
+        {
+        	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Basic, "EMR.GameMode.NightShift.Basic", "The Basic NightShift.");
+        	UE_DEFINE_GAMEPLAY_TAG_COMMENT(FootballMatch, "EMR.GameMode.NightShift.FootballMatch", "The FootballMatch NightShift.");
+        	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Riots, "EMR.GameMode.NightShift.Riots", "The Riots NightShift.");
+        }
+    }
 
     // ------------------------------------------------------------------------
     // Items

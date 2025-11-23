@@ -29,8 +29,8 @@ void AEMRRunGameState::BeginPlay()
 		return;
 	}
 
-	UAbilitySystemComponent* TeamASC = GetAbilitySystemComponent();
-	if (!TeamASC)
+	UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+	if (!ASC)
 	{
 		return;
 	}
@@ -39,9 +39,9 @@ void AEMRRunGameState::BeginPlay()
 	{
 		for (const TSubclassOf<UGameplayEffect>& Effect : InitTeamEffects)
 		{
-			FGameplayEffectContextHandle ContextHandle = TeamASC->MakeEffectContext();
-			FGameplayEffectSpecHandle EffectSpec = TeamASC->MakeOutgoingSpec(Effect, 1, ContextHandle);
-			TeamASC->ApplyGameplayEffectSpecToSelf(*EffectSpec.Data.Get());
+			FGameplayEffectContextHandle ContextHandle = ASC->MakeEffectContext();
+			FGameplayEffectSpecHandle EffectSpec = ASC->MakeOutgoingSpec(Effect, 1, ContextHandle);
+			ASC->ApplyGameplayEffectSpecToSelf(*EffectSpec.Data.Get());
 		}
 	}
 }

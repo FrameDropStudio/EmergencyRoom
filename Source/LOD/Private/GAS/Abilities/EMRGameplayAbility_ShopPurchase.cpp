@@ -29,7 +29,7 @@ UEMRGameplayAbility_ShopPurchase::UEMRGameplayAbility_ShopPurchase()
         NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
 
 	FAbilityTriggerData TriggerData;
-	TriggerData.TriggerTag   = EMRTags::Abilities::Player::ShopPurchase;
+	TriggerData.TriggerTag   = EMRTags::Abilities::ShopPurchase;
 	TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
 	AbilityTriggers.Add(TriggerData);
 }
@@ -121,7 +121,7 @@ bool UEMRGameplayAbility_ShopPurchase::CheckCost(const FGameplayAbilitySpecHandl
 		return false;
 	}
 
-	const float TeamMoney = TeamASC->GetNumericAttribute(UEMRTeamAttributeSet::GetMoneyAttribute());
+	const float TeamMoney = TeamASC->GetNumericAttribute(UEMRTeamAttributeSet::GetBudgetAttribute());
 	const bool bEnough    = (TeamMoney >= PurchaseCost);
 
 	UE_LOG(LogTemp, Log, TEXT("[GA_ShopPurchase] CheckCost (commit) Need: %.2f, Have: %.2f -> %s"),

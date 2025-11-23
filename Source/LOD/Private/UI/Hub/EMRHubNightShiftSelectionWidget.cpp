@@ -15,7 +15,7 @@ void UEMRHubNightShiftSelectionWidget::NativeConstruct()
 
     if (ListView_NightShifts)
     {
-        ListView_NightShifts->OnItemSelectionChanged().AddDynamic(this, &ThisClass::HandleSelectionChanged);
+        ListView_NightShifts->OnItemSelectionChanged().AddUObject(this, &ThisClass::HandleSelectionChanged);
     }
 
     if (Button_Confirm)

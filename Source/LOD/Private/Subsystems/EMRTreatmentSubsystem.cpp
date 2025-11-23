@@ -196,7 +196,7 @@ void UEMRTreatmentSubsystem::CompleteTreatmentForPatient(AEMRPatient* Patient, F
     	
     	if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     	{
-    		AEMRBaseMachine* ClosestMachine = NavigationSubsystem->FindClosestMachine(Patient, EMRTags::Machine::Reception::Root);
+    		AEMRBaseMachine* ClosestMachine = NavigationSubsystem->FindClosestMachine(Patient, EMRTags::Machine::Reception);
     		FVector PatientWaitPointLocation = ClosestMachine->GetPatientWaitPointLocation();
     		FRotator PatientWaitPointRotation = ClosestMachine->GetPatientWaitPointRotation();
     		

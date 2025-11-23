@@ -23,4 +23,7 @@ private:
     UEMRNightShiftDefinition* ResolveDefinitionFromOfferIndex(const FGameplayAbilityActorInfo* ActorInfo, int32 OfferIndex) const;
     bool ValidateSelection(const FGameplayAbilityActorInfo* ActorInfo, UEMRNightShiftDefinition* Definition) const;
     void CacheSelectionOnServer(const FGameplayAbilityActorInfo* ActorInfo, UEMRNightShiftDefinition* Definition) const;
+
+	UPROPERTY()
+	TArray<FActiveGameplayEffectHandle> PendingNightShiftEffects;
 };

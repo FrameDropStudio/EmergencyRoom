@@ -31,11 +31,9 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
 	bUseControllerRotationRoll = false;
 	
 	GetCharacterMovement()->bOrientRotationToMovement = false;
-        GetCharacterMovement()->bUseControllerDesiredRotation = true;
-        // -1 in yaw make the rotation instant
-        GetCharacterMovement()->RotationRate = FRotator(0.f, -1.f, 0.f);
-
-        PassiveAbilities.Add(UEMRGameplayAbility_SelectNightShift::StaticClass());
+    GetCharacterMovement()->bUseControllerDesiredRotation = true;
+    // -1 in yaw make the rotation instant
+    GetCharacterMovement()->RotationRate = FRotator(0.f, -1.f, 0.f);
 }
 
 

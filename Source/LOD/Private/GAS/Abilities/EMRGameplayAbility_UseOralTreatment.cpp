@@ -19,7 +19,7 @@ UEMRGameplayAbility_UseOralTreatment::UEMRGameplayAbility_UseOralTreatment()
 	NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
 	
 	FAbilityTriggerData TriggerData;
-	TriggerData.TriggerTag    = EMRTags::Abilities::Treatment::Oral::Root;
+	TriggerData.TriggerTag    = EMRTags::Abilities::Treatment::OralMedication;
 	TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
 	AbilityTriggers.Add(TriggerData);
 }

@@ -10,7 +10,7 @@ UEMRInteractableComponent::UEMRInteractableComponent()
 {
     PrimaryComponentTick.bCanEverTick = false;
     SetIsReplicatedByDefault(false);
-    InteractionEventTag = EMRTags::Abilities::Player::Interact;
+    InteractionEventTag = EMRTags::Abilities::Interact;
 }
 
 void UEMRInteractableComponent::BeginPlay()

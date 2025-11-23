@@ -89,68 +89,68 @@ namespace EMRTags
 	// ------------------------------------------------------------------------
         namespace Abilities
         {
-                UE_DECLARE_GAMEPLAY_TAG_EXTERN(ActivateOnGiven)
+            UE_DECLARE_GAMEPLAY_TAG_EXTERN(ActivateOnGiven)
 
-                UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interact);
-                UE_DECLARE_GAMEPLAY_TAG_EXTERN(ShopPurchase)
+            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interact);
+            UE_DECLARE_GAMEPLAY_TAG_EXTERN(ShopPurchase);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(SelectNightShift);
+		
 
-                namespace Player
-                {
-                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interact);
-                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(ShopPurchase);
-                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(SelectNightShift);
-                }
+			namespace Exam
+			{
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Triage);
+				
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(CTScan);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(XRay);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ultrasound);
+				
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrocardiogram);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oximeter);
+				
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(BloodTest);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(UrineDipstick);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Troponin);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Glucose);
+			}
 
-		namespace Exam
-		{
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Triage);
-			
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(CTScan);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(XRay);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ultrasound);
-			
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrocardiogram);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oximeter);
-			
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(BloodTest);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(UrineDipstick);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Troponin);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Glucose);
-		}
+			namespace Treatment
+			{
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
 
-		namespace Treatment
-		{
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Observation);
+				
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Bandage);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Suture);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Reduction);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cast);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Sling);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Splint);
+				
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oxygen);
 
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Observation);
-			
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Bandage);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Suture);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Reduction);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cast);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Sling);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Splint);
-			
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oxygen);
+	            UE_DECLARE_GAMEPLAY_TAG_EXTERN(IntravenousMedication);
+	            UE_DECLARE_GAMEPLAY_TAG_EXTERN(OralMedication);
+	        }
+	    }
 
-                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(IntravenousMedication);
-                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(OralMedication);
-
-
-                }
-        }
-
-        // ------------------------------------------------------------------------
-        // State
-        // ------------------------------------------------------------------------
-        namespace State
+    // ------------------------------------------------------------------------
+    // GameMode
+    // ------------------------------------------------------------------------
+    namespace GameMode
+    {
+        namespace Hub
         {
-                namespace Hub
-                {
-                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(CanSelectNightShift);
-                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(PendingNightShift);
-                }
+            UE_DECLARE_GAMEPLAY_TAG_EXTERN(CanSelectNightShift);
+            UE_DECLARE_GAMEPLAY_TAG_EXTERN(PendingNightShift);
         }
+
+        namespace NightShift
+        {
+        	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Basic);
+        	UE_DECLARE_GAMEPLAY_TAG_EXTERN(FootballMatch);
+        	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Riots);
+        }
+    }
 
 	// ------------------------------------------------------------------------
 	// Items

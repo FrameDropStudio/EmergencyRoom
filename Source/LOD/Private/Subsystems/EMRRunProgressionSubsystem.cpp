@@ -33,6 +33,7 @@ void UEMRRunProgressionSubsystem::CacheFromGameState(const AEMRRunGameState* Run
     bHasCachedState = true;
 }
 
+
 bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRRunGameState* RunGameState) const
 {
     if (!RunGameState || !RunGameState->HasAuthority() || !bHasCachedState)
@@ -64,6 +65,7 @@ bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRRunGameState* RunGameStat
     return true;
 }
 
+
 void UEMRRunProgressionSubsystem::ResetCachedState()
 {
     CachedState = FEMRRunProgressionState();
@@ -71,15 +73,18 @@ void UEMRRunProgressionSubsystem::ResetCachedState()
     PendingNightShiftForTravel.Reset();
 }
 
+
 void UEMRRunProgressionSubsystem::SetPendingNightShiftForTravel(UEMRNightShiftDefinition* NightShift)
 {
     PendingNightShiftForTravel = NightShift;
 }
 
+
 void UEMRRunProgressionSubsystem::ClearPendingNightShiftForTravel()
 {
     PendingNightShiftForTravel.Reset();
 }
+
 
 void UEMRRunProgressionSubsystem::GetCachedNextNightShifts(TArray<UEMRNightShiftDefinition*>& OutNightShifts) const
 {

@@ -18,7 +18,7 @@ UEMRGameplayAbility_PerformXRay::UEMRGameplayAbility_PerformXRay()
 	TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
 	AbilityTriggers.Add(TriggerData);
     
-    XRayMachineTag = EMRTags::Machine::XRay::Root;
+    XRayMachineTag = EMRTags::Machine::XRay;
 }
 
 

@@ -39,36 +39,6 @@ void UEMRGameplayWidget::ToggleShopVisibility()
 }
 
 
-void UEMRGameplayWidget::ToggleGameplayMenu()
-{
-	if (!WidgetSwitcher_Main || !RootPanel_GameplayMenuWidget || !RootPanel_GameplayWidget) { return; }
-
-	if (WidgetSwitcher_Main->GetActiveWidget() == RootPanel_GameplayMenuWidget)
-	{
-		WidgetSwitcher_Main->SetActiveWidget(RootPanel_GameplayWidget);
-		SetOwningPawnInputEnabled(true);
-		GetOwningPlayer()->SetShowMouseCursor(false);
-		SetFocusToGameOnly();
-	}
-	else
-	{
-		ShowGameplayMenu();
-	}
-}
-
-
-void UEMRGameplayWidget::ShowGameplayMenu()
-{
-	if (!WidgetSwitcher_Main || !RootPanel_GameplayMenuWidget) { return; }
-	
-	WidgetSwitcher_Main->SetActiveWidget(RootPanel_GameplayMenuWidget);
-	SetOwningPawnInputEnabled(false);
-	GetOwningPlayer()->SetShowMouseCursor(true);
-	SetFocusToGameAndUI();
-}
-
-
-
 void UEMRGameplayWidget::OpenShop()
 {
 	Widget_Shop->SetVisibility(ESlateVisibility::Visible);

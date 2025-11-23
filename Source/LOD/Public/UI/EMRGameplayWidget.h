@@ -18,11 +18,7 @@ class UEMRGameplayWidget : public UUserWidget
 public:
 	virtual void NativeConstruct() override;
 	void ToggleShopVisibility();
-	
-	void ShowGameplayMenu();
 
-	UFUNCTION()
-	void ToggleGameplayMenu();
 	
 private:
 	void OpenShop();
@@ -36,15 +32,6 @@ private:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRShopWidget> Widget_Shop;
 	
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UWidgetSwitcher> WidgetSwitcher_Main;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UCanvasPanel> RootPanel_GameplayWidget;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UCanvasPanel> RootPanel_GameplayMenuWidget;
-
 	UPROPERTY(Transient, meta = (BindWidgetAnim))
 	TObjectPtr<UWidgetAnimation> ShopPopupAnimation;
 };

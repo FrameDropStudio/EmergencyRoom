@@ -5,6 +5,7 @@
 #include "GameFramework/PlayerState.h"
 #include "EMRPlayerState.generated.h"
 
+class UGameplayEffect;
 class UEMRAbilitySystemComponent;
 class UEMRPatientAttributeSet;
 class UEMRTeamAttributeSet;
@@ -23,6 +24,8 @@ public:
 
 	void TryInitAbilityActorInfo();
 
+	TSubclassOf<UGameplayEffect> GetAddTagsToPlayerEffect() const { return AddTagsToPlayerEffect; };
+
 
 protected:
 	virtual void BeginPlay() override;
@@ -36,6 +39,9 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_AbilityActorInfoReady)
 	bool bAbilityActorInfoReady = false;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|GAS", meta=(AllowPrivateAccess="true"))
+	TSubclassOf<UGameplayEffect> AddTagsToPlayerEffect;
+	
 	UFUNCTION()
 	void OnRep_AbilityActorInfoReady();
 };

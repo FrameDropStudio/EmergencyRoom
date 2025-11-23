@@ -13,14 +13,14 @@ void UEMRReceptionMachineTaskWidget::NativeConstruct()
     Super::NativeConstruct();
 	
 	// Build button map
-	ExamButtonMap.Add(EMRTags::Machine::XRay::Root, Button_XRay);
-	ExamButtonMap.Add(EMRTags::Machine::CTScan::Root, Button_CTScan);
-	ExamButtonMap.Add(EMRTags::Machine::Ultrasound::Root, Button_Ultrasound);
-	ExamButtonMap.Add(EMRTags::Machine::Electrocardiogram::Root, Button_Electrocardiogram);
-	ExamButtonMap.Add(EMRTags::Machine::Oximeter::Root, Button_Oximeter);
-	ExamButtonMap.Add(EMRTags::Machine::LabAnalyzer::Root, Button_UrineDipstick);
-	ExamButtonMap.Add(EMRTags::Machine::LabAnalyzer::Root, Button_Troponin);
-	ExamButtonMap.Add(EMRTags::Machine::LabAnalyzer::Root, Button_Glucose);
+	ExamButtonMap.Add(EMRTags::Machine::XRay, Button_XRay);
+	ExamButtonMap.Add(EMRTags::Machine::CTScan, Button_CTScan);
+	ExamButtonMap.Add(EMRTags::Machine::Ultrasound, Button_Ultrasound);
+	ExamButtonMap.Add(EMRTags::Machine::Electrocardiogram, Button_Electrocardiogram);
+	ExamButtonMap.Add(EMRTags::Machine::Oximeter, Button_Oximeter);
+	ExamButtonMap.Add(EMRTags::Machine::LabAnalyzer, Button_UrineDipstick);
+	ExamButtonMap.Add(EMRTags::Machine::LabAnalyzer, Button_Troponin);
+	ExamButtonMap.Add(EMRTags::Machine::LabAnalyzer, Button_Glucose);
 	
 
 	// Bind exam buttons
@@ -265,47 +265,42 @@ bool UEMRReceptionMachineTaskWidget::CanSubmitResults_Implementation(const TArra
 
 void UEMRReceptionMachineTaskWidget::OnXRayButtonClicked()
 {
-	ToggleExamSelection(EMRTags::Machine::XRay::Root);
+	ToggleExamSelection(EMRTags::Machine::XRay);
 }
 
 void UEMRReceptionMachineTaskWidget::OnCTScanButtonClicked()
 {
-	ToggleExamSelection(EMRTags::Machine::CTScan::Root);
+	ToggleExamSelection(EMRTags::Machine::CTScan);
 }
 
 void UEMRReceptionMachineTaskWidget::OnUltrasoundButtonClicked()
 {
-	ToggleExamSelection(EMRTags::Machine::Ultrasound::Root);
+	ToggleExamSelection(EMRTags::Machine::Ultrasound);
 }
 
 void UEMRReceptionMachineTaskWidget::OnElectrocardiogramButtonClicked()
 {
-	ToggleExamSelection(EMRTags::Machine::Electrocardiogram::Root);
+	ToggleExamSelection(EMRTags::Machine::Electrocardiogram);
 }
 
 void UEMRReceptionMachineTaskWidget::OnOximeterButtonClicked()
 {
-	ToggleExamSelection(EMRTags::Machine::Oximeter::Root);
+	ToggleExamSelection(EMRTags::Machine::Oximeter);
 }
-
-/*void UEMRReceptionMachineTaskWidget::OnBloodTestButtonClicked()
-{
-	ToggleExamSelection(EMRTags::Machine::::BloodTest);
-}*/
 
 void UEMRReceptionMachineTaskWidget::OnUrineDipstickButtonClicked()
 {
-	ToggleExamSelection(EMRTags::Machine::LabAnalyzer::Root);
+	ToggleExamSelection(EMRTags::Machine::LabAnalyzer);
 }
 
 void UEMRReceptionMachineTaskWidget::OnTroponinButtonClicked()
 {
-	ToggleExamSelection(EMRTags::Machine::LabAnalyzer::Root);
+	ToggleExamSelection(EMRTags::Machine::LabAnalyzer);
 }
 
 void UEMRReceptionMachineTaskWidget::OnGlucoseButtonClicked()
 {
-	ToggleExamSelection(EMRTags::Machine::LabAnalyzer::Root);
+	ToggleExamSelection(EMRTags::Machine::LabAnalyzer);
 }
 
 

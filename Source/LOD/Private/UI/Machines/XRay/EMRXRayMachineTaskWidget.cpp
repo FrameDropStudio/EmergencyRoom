@@ -103,7 +103,7 @@ void UEMRXRayMachineTaskWidget::InitializePuzzle()
         return;
     }
 
-    const FGameplayTagContainer* PathologiesThatRequireXRay = MachineToPathologyMap.Find(EMRTags::Machine::XRay::Root);
+    const FGameplayTagContainer* PathologiesThatRequireXRay = MachineToPathologyMap.Find(EMRTags::Machine::XRay);
 	
     FGameplayTag TargetPathology;
     for (const FGameplayTag& Pathology : PatientPathologies)

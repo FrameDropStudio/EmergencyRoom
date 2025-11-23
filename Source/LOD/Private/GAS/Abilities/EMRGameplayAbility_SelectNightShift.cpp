@@ -1,6 +1,8 @@
 #include "GAS/Abilities/EMRGameplayAbility_SelectNightShift.h"
 
 #include "AbilitySystemComponent.h"
+#include "Characters/Player/EMRPlayerCharacter.h"
+#include "Characters/Player/EMRPlayerState.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "Framework/EMRHubGameMode.h"
 #include "Framework/EMRRunGameState.h"
@@ -13,12 +15,13 @@ UEMRGameplayAbility_SelectNightShift::UEMRGameplayAbility_SelectNightShift()
     NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
 
     FAbilityTriggerData TriggerData;
-    TriggerData.TriggerTag = EMRTags::Abilities::Player::SelectNightShift;
+    TriggerData.TriggerTag = EMRTags::Abilities::SelectNightShift;
     TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
     AbilityTriggers.Add(TriggerData);
 
-    ActivationBlockedTags.AddTag(EMRTags::State::Hub::PendingNightShift);
+    ActivationBlockedTags.AddTag(EMRTags::GameMode::Hub::PendingNightShift);
 }
+
 
 void UEMRGameplayAbility_SelectNightShift::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
     const FGameplayAbilityActorInfo* ActorInfo,
@@ -55,22 +58,63 @@ void UEMRGameplayAbility_SelectNightShift::ActivateAbility(const FGameplayAbilit
 
     CacheSelectionOnServer(ActorInfo, NightShiftDefinition);
 
-    if (ActorInfo && ActorInfo->AbilitySystemComponent)
-    {
-        ActorInfo->AbilitySystemComponent->AddLooseGameplayTag(EMRTags::State::Hub::PendingNightShift);
-    }
+	AActor* AvatarActor = GetAvatarActorFromActorInfo();
+	if (!AvatarActor)
+	{
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+
+	AController* Controller = GetAvatarActorFromActorInfo()->GetInstigatorController();
+	if (!Controller)
+	{
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+
+	
+	AEMRPlayerState* PlayerState = Controller->GetPlayerState<AEMRPlayerState>();
+	if (!PlayerState)
+	{
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+
+	TSubclassOf<UGameplayEffect> Effect = PlayerState->GetAddTagsToPlayerEffect();
+	if (!Effect)
+	{
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+
+	
+	// Apply effect
+	FGameplayEffectContextHandle EffectContext = PlayerState->GetAbilitySystemComponent()->MakeEffectContext();
+	EffectContext.AddSourceObject(this);
+
+	FGameplayEffectSpecHandle SpecHandle = PlayerState->GetAbilitySystemComponent()->MakeOutgoingSpec(Effect,1.0f,EffectContext);
+
+	if (SpecHandle.IsValid())
+	{
+		SpecHandle.Data->DynamicGrantedTags.AddTag(EMRTags::GameMode::Hub::PendingNightShift);
+		FActiveGameplayEffectHandle ActiveHandle = PlayerState->GetAbilitySystemComponent()->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+		PendingNightShiftEffects.Add(ActiveHandle);
+	}
+	
+ 
 
     EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
 
+
 bool UEMRGameplayAbility_SelectNightShift::ValidateSelection(const FGameplayAbilityActorInfo* ActorInfo, UEMRNightShiftDefinition* Definition) const
 {
-    if (!ActorInfo || !ActorInfo->AvatarActor.IsValid())
+    if (!ActorInfo || !GetAvatarActorFromActorInfo())
     {
         return false;
     }
 
-    const UWorld* World = ActorInfo->AvatarActor->GetWorld();
+    const UWorld* World = GetAvatarActorFromActorInfo()->GetWorld();
     const AEMRRunGameState* RunGameState = World ? World->GetGameState<AEMRRunGameState>() : nullptr;
     if (!RunGameState)
     {
@@ -96,7 +140,7 @@ bool UEMRGameplayAbility_SelectNightShift::ValidateSelection(const FGameplayAbil
 
 UEMRNightShiftDefinition* UEMRGameplayAbility_SelectNightShift::ResolveDefinitionFromOfferIndex(const FGameplayAbilityActorInfo* ActorInfo, int32 OfferIndex) const
 {
-    if (!ActorInfo || !ActorInfo->AvatarActor.IsValid())
+    if (!ActorInfo || !GetAvatarActorFromActorInfo())
     {
         return nullptr;
     }
@@ -106,7 +150,7 @@ UEMRNightShiftDefinition* UEMRGameplayAbility_SelectNightShift::ResolveDefinitio
         return nullptr;
     }
 
-    const UWorld* World = ActorInfo->AvatarActor->GetWorld();
+    const UWorld* World = GetAvatarActorFromActorInfo()->GetWorld();
     const AEMRRunGameState* RunGameState = World ? World->GetGameState<AEMRRunGameState>() : nullptr;
     if (!RunGameState)
     {
@@ -117,14 +161,15 @@ UEMRNightShiftDefinition* UEMRGameplayAbility_SelectNightShift::ResolveDefinitio
     return Offers.IsValidIndex(OfferIndex) ? Offers[OfferIndex] : nullptr;
 }
 
+
 void UEMRGameplayAbility_SelectNightShift::CacheSelectionOnServer(const FGameplayAbilityActorInfo* ActorInfo, UEMRNightShiftDefinition* Definition) const
 {
-    if (!ActorInfo || !ActorInfo->AvatarActor.IsValid())
+    if (!ActorInfo || !GetAvatarActorFromActorInfo())
     {
         return;
     }
 
-    UWorld* World = ActorInfo->AvatarActor->GetWorld();
+    UWorld* World = GetAvatarActorFromActorInfo()->GetWorld();
     if (!World)
     {
         return;

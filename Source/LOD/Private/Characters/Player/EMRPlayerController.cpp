@@ -240,11 +240,11 @@ void AEMRPlayerController::Server_RequestShopPurchase_Implementation(const TArra
 
     FGameplayEventData Payload;
     Payload.Instigator   = GetPawn();
-    Payload.EventTag     = EMRTags::Abilities::Player::ShopPurchase;
+    Payload.EventTag     = EMRTags::Abilities::ShopPurchase;
     Payload.EventMagnitude = ClientReportedCost;
     Payload.OptionalObject = CartPayload;
 
-    SendGameplayEvent(EMRTags::Abilities::Player::ShopPurchase, Payload);
+    SendGameplayEvent(EMRTags::Abilities::ShopPurchase, Payload);
 }
 
 
@@ -259,9 +259,9 @@ void AEMRPlayerController::Server_SelectNightShiftByIndex_Implementation(int32 O
     FGameplayEventData Payload;
     Payload.Instigator = GetPawn();
     Payload.EventMagnitude = OfferIndex;
-    Payload.EventTag = EMRTags::Abilities::Player::SelectNightShift;
+    Payload.EventTag = EMRTags::Abilities::SelectNightShift;
 
-    const bool bTriggered = SendGameplayEvent(EMRTags::Abilities::Player::SelectNightShift, Payload);
+    const bool bTriggered = SendGameplayEvent(EMRTags::Abilities::SelectNightShift, Payload);
     if (!bTriggered)
     {
         UE_LOG(LogTemp, Warning, TEXT("[PlayerController] NightShift selection event not handled by GAS."));
