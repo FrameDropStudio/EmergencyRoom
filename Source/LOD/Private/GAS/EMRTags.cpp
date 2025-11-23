@@ -83,12 +83,19 @@ namespace EMRTags
 	// ------------------------------------------------------------------------
 	// Abilities
 	// ------------------------------------------------------------------------
-	namespace Abilities
-	{
-		UE_DEFINE_GAMEPLAY_TAG_COMMENT(ActivateOnGiven, "EMR.Abilities.ActivateOnGiven", "For abilities that should activate on given");
-		
-		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Interact, "EMR.Abilities.Interact", "Interact with interactable actor");
-		UE_DEFINE_GAMEPLAY_TAG_COMMENT(ShopPurchase, "EMR.Abilities.ShopPurchase", "Try to purchase in shop");
+        namespace Abilities
+        {
+                UE_DEFINE_GAMEPLAY_TAG_COMMENT(ActivateOnGiven, "EMR.Abilities.ActivateOnGiven", "For abilities that should activate on given");
+
+                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Interact, "EMR.Abilities.Interact", "Interact with interactable actor");
+                UE_DEFINE_GAMEPLAY_TAG_COMMENT(ShopPurchase, "EMR.Abilities.ShopPurchase", "Try to purchase in shop");
+
+                namespace Player
+                {
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Interact, "EMR.Abilities.Player.Interact", "Player-triggered interaction gameplay event");
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(ShopPurchase, "EMR.Abilities.Player.ShopPurchase", "Client gameplay event for shop purchases");
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(SelectNightShift, "EMR.Abilities.Player.SelectNightShift", "Client gameplay event to pick a night shift from the hub");
+                }
 
 		namespace Exam
 		{
@@ -120,9 +127,21 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oxygen, "EMR.Abilities.Treatment.Oxygen", "Administer oxygen");
 
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(IntravenousMedication, "EMR.Abilities.Treatment.IntravenousMedication", "Place under IntravenousMedication");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(OralMedication, "EMR.Abilities.Treatment.OralMedication", "Place under OralMedication");
-		}
-	}
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(OralMedication, "EMR.Abilities.Treatment.OralMedication", "Place under OralMedication");
+                }
+        }
+
+        // ------------------------------------------------------------------------
+        // State
+        // ------------------------------------------------------------------------
+        namespace State
+        {
+                namespace Hub
+                {
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(CanSelectNightShift, "EMR.State.Hub.CanSelectNightShift", "Player is allowed to trigger NightShift selection from hub");
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(PendingNightShift, "EMR.State.Hub.PendingNightShift", "A NightShift has been validated and is pending travel");
+                }
+        }
 
     // ------------------------------------------------------------------------
     // Items

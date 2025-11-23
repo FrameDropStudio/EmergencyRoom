@@ -87,12 +87,19 @@ namespace EMRTags
 	// ------------------------------------------------------------------------
 	// Abilities
 	// ------------------------------------------------------------------------
-	namespace Abilities
-	{
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(ActivateOnGiven)
-		
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interact);
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(ShopPurchase)
+        namespace Abilities
+        {
+                UE_DECLARE_GAMEPLAY_TAG_EXTERN(ActivateOnGiven)
+
+                UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interact);
+                UE_DECLARE_GAMEPLAY_TAG_EXTERN(ShopPurchase)
+
+                namespace Player
+                {
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interact);
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(ShopPurchase);
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(SelectNightShift);
+                }
 
 		namespace Exam
 		{
@@ -126,12 +133,24 @@ namespace EMRTags
 			
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oxygen);
 
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(IntravenousMedication);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(OralMedication);
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(IntravenousMedication);
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(OralMedication);
 
 
-		}
-	}
+                }
+        }
+
+        // ------------------------------------------------------------------------
+        // State
+        // ------------------------------------------------------------------------
+        namespace State
+        {
+                namespace Hub
+                {
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(CanSelectNightShift);
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(PendingNightShift);
+                }
+        }
 
 	// ------------------------------------------------------------------------
 	// Items

@@ -69,6 +69,9 @@ public:
 
     void ClearPendingNightShiftForTravel();
 
+    /** Retrieve the cached NightShifts offered for the next selection (server-side). */
+    void GetCachedNextNightShifts(TArray<UEMRNightShiftDefinition*>& OutNightShifts) const;
+
 private:
     UPROPERTY()
     FEMRRunProgressionState CachedState;

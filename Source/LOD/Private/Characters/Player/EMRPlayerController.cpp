@@ -11,9 +11,12 @@
 #include "Blueprint/UserWidget.h"
 #include "Shop/EMRShopTypes.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
+#include "Subsystems/EMRRunProgressionSubsystem.h"
 #include "UI/EMRGameplayWidget.h"
 #include "UI/Machines/EMRMachineInteractionWidget.h"
 #include "UI/Patient/EMRPatientUIController.h"
+#include "Framework/EMRRunGameState.h"
+#include "Framework/EMRHubGameMode.h"
 
 
 void AEMRPlayerController::OnPossess(APawn* InPawn)
@@ -242,6 +245,27 @@ void AEMRPlayerController::Server_RequestShopPurchase_Implementation(const TArra
     Payload.OptionalObject = CartPayload;
 
     SendGameplayEvent(EMRTags::Abilities::Player::ShopPurchase, Payload);
+}
+
+
+void AEMRPlayerController::Server_SelectNightShiftByIndex_Implementation(int32 OfferIndex)
+{
+    if (OfferIndex < 0)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] NightShift selection rejected: invalid index."));
+        return;
+    }
+
+    FGameplayEventData Payload;
+    Payload.Instigator = GetPawn();
+    Payload.EventMagnitude = OfferIndex;
+    Payload.EventTag = EMRTags::Abilities::Player::SelectNightShift;
+
+    const bool bTriggered = SendGameplayEvent(EMRTags::Abilities::Player::SelectNightShift, Payload);
+    if (!bTriggered)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] NightShift selection event not handled by GAS."));
+    }
 }
 
 

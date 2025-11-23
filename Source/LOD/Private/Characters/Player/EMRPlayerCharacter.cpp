@@ -11,6 +11,7 @@
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
 #include "GAS/Abilities/EMRGameplayAbility_PickItemBox.h"
+#include "GAS/Abilities/EMRGameplayAbility_SelectNightShift.h"
 
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
@@ -30,9 +31,11 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
 	bUseControllerRotationRoll = false;
 	
 	GetCharacterMovement()->bOrientRotationToMovement = false;
-	GetCharacterMovement()->bUseControllerDesiredRotation = true;
-	// -1 in yaw make the rotation instant
-	GetCharacterMovement()->RotationRate = FRotator(0.f, -1.f, 0.f);
+        GetCharacterMovement()->bUseControllerDesiredRotation = true;
+        // -1 in yaw make the rotation instant
+        GetCharacterMovement()->RotationRate = FRotator(0.f, -1.f, 0.f);
+
+        PassiveAbilities.Add(UEMRGameplayAbility_SelectNightShift::StaticClass());
 }
 
 
