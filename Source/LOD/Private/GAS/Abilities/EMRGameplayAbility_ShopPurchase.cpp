@@ -10,7 +10,7 @@
 #include "Shop/EMRShopTypes.h"
 #include "Engine/World.h"
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
-#include "Framework/EMRGameState.h"
+#include "Framework/EMRRunGameState.h"
 #include "Shop/EMRShopItemActor.h"
 #include "Subsystems/EMRShopItemPoolSubsystem.h"
 #include "Shop/EMRItemBox.h"
@@ -195,7 +195,7 @@ UAbilitySystemComponent* UEMRGameplayAbility_ShopPurchase::GetTeamASC(const FGam
 	if (!ActorInfo || !ActorInfo->AvatarActor.IsValid()) return nullptr;
 	if (!ActorInfo->AvatarActor->GetWorld()) return nullptr;
 	
-	AEMRGameState* GameState = Cast<AEMRGameState>(GetWorld()->GetGameState());
+	AEMRRunGameState* GameState = Cast<AEMRRunGameState>(GetWorld()->GetGameState());
 	if (!GameState) return nullptr;
 	
 	if (IAbilitySystemInterface* GameStateASI = Cast<IAbilitySystemInterface>(GameState))

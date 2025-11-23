@@ -19,8 +19,8 @@ class UEMRTeamAttributeSet : public UAttributeSet
 	GENERATED_BODY()
 
 public:
-	ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, Money)
-	ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, Reputation)
+	ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, Budget)
+	ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, TotalRevenue)
 	
 	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue) override;
@@ -31,10 +31,10 @@ public:
 
 private:
 	UPROPERTY(ReplicatedUsing = OnRep_Money, BlueprintReadOnly, Category = "EMR|Attributes|VitalSigns", meta=(AllowPrivateAccess = "true"))
-	FGameplayAttributeData Money;
+	FGameplayAttributeData Budget;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Reputation, BlueprintReadOnly, Category = "EMR|Attributes|VitalSigns", meta=(AllowPrivateAccess = "true"))
-	FGameplayAttributeData Reputation;
+	FGameplayAttributeData TotalRevenue;
 
 	
 	UFUNCTION()
