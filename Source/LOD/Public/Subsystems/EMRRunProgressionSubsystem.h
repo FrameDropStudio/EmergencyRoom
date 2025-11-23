@@ -1,0 +1,81 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Framework/EMRRunGameState.h"
+#include "Subsystems/EMRRunProgressionSubsystem.generated.h"
+
+class UEMRNightShiftDefinition;
+
+/**
+ * Keeps run progression data alive across level travels (Hub <-> NightShift).
+ * This is a purely server-side cache used by GameModes to rehydrate GameStates.
+ */
+USTRUCT(BlueprintType)
+struct FEMRRunProgressionState
+{
+    GENERATED_BODY()
+
+    UPROPERTY()
+    EER_RunPhase RunPhase = EER_RunPhase::Hub;
+
+    UPROPERTY()
+    bool bRunFailed = false;
+
+    UPROPERTY()
+    bool bDirectorUnlocked = false;
+
+    UPROPERTY()
+    int32 CurrentCycleIndex = 0;
+
+    UPROPERTY()
+    int32 NightShiftIndexInCycle = 0;
+
+    UPROPERTY()
+    float CurrentCycleQuota = 0.f;
+
+    UPROPERTY()
+    float CurrentCycleStartRevenue = 0.f;
+
+    UPROPERTY()
+    float RemainingTimeInNightShift = 0.f;
+
+    UPROPERTY()
+    TSoftObjectPtr<UEMRNightShiftDefinition> CurrentNightShiftDefinition;
+
+    UPROPERTY()
+    TArray<TSoftObjectPtr<UEMRNightShiftDefinition>> NextNightShiftsAvailable;
+};
+
+UCLASS()
+class LOD_API UEMRRunProgressionSubsystem : public UGameInstanceSubsystem
+{
+    GENERATED_BODY()
+
+public:
+    UEMRRunProgressionSubsystem();
+
+    void CacheFromGameState(const AEMRRunGameState* RunGameState);
+
+    bool ApplyToGameState(AEMRRunGameState* RunGameState) const;
+
+    bool HasCachedState() const { return bHasCachedState; }
+
+    void ResetCachedState();
+
+    void SetPendingNightShiftForTravel(UEMRNightShiftDefinition* NightShift);
+
+    UEMRNightShiftDefinition* GetPendingNightShiftForTravel() const { return PendingNightShiftForTravel.Get(); }
+
+    void ClearPendingNightShiftForTravel();
+
+private:
+    UPROPERTY()
+    FEMRRunProgressionState CachedState;
+
+    UPROPERTY()
+    bool bHasCachedState = false;
+
+    UPROPERTY()
+    TWeakObjectPtr<UEMRNightShiftDefinition> PendingNightShiftForTravel;
+};

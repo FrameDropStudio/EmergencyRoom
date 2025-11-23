@@ -8,6 +8,7 @@
 
 class UEMRNightShiftDefinition;
 class AEMRRunGameState;
+class UEMRRunProgressionSubsystem;
 /**
  * Main GameMode orchestrating the whole run:
  * - cycles, nightshift, quotas
@@ -20,34 +21,39 @@ class LOD_API AEMRGameMode : public AGameModeBase
 	GENERATED_BODY()
 
 public:
-	AEMRGameMode();
+    AEMRGameMode();
 
 	/*-------------------------------------------------
 	   Public API (server-side)
 	   Typically called from PC/Blueprint to drive the flow.
 	 --------------------------------------------------*/
 
-	/**
-	 * Ask the GameMode to start a NightShift using the selected definition.
-	 * This MUST be called on the server (e.g. from a Server RPC on PlayerController).
-	 */
-	UFUNCTION(BlueprintCallable, Category="Run|Server")
-	void Server_StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift);
+    /**
+     * Ask the GameMode to start a NightShift using the selected definition.
+     * This MUST be called on the server (e.g. from a Server RPC on PlayerController).
+     */
+    UFUNCTION(BlueprintCallable, Category="Run|Server")
+    virtual void Server_StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift);
 
 	
 	/**
 	 * Notify the GameMode that the current NightShift is finished.
 	 * This should be called by the hospital-level logic (timer expired, win/lose condition, etc.).
 	 */
-	UFUNCTION(BlueprintCallable, Category="Run|Server")
-	void Server_NotifyNightShiftFinished();
+    UFUNCTION(BlueprintCallable, Category="Run|Server")
+    void Server_NotifyNightShiftFinished();
 
 	
 
 protected:
-	virtual void BeginPlay() override;
+    virtual void BeginPlay() override;
 
-	AEMRRunGameState* GetRunGameState() const;
+    AEMRRunGameState* GetRunGameState() const;
+
+    UEMRRunProgressionSubsystem* GetRunProgressionSubsystem() const;
+
+    /** Sync the authoritative GameState to the persistence subsystem. */
+    void SyncRunStateToSubsystem();
 
 	
 	/*-------------------------------------------------

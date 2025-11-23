@@ -3,6 +3,7 @@
 
 #include "Data/EMRNightShiftDefinition.h"
 #include "Framework/EMRRunGameState.h"
+#include "Subsystems/EMRRunProgressionSubsystem.h"
 
 
 AEMRGameMode::AEMRGameMode()
@@ -13,18 +14,45 @@ AEMRGameMode::AEMRGameMode()
 
 void AEMRGameMode::BeginPlay()
 {
-	Super::BeginPlay();
+        Super::BeginPlay();
 
-	if (HasAuthority())
-	{
-		StartNewRun();
-	}
+        if (HasAuthority())
+        {
+                // Try to restore data from a previous level travel (Hub <-> NightShift)
+                if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+                {
+                        if (ProgressionSubsystem->ApplyToGameState(GetRunGameState()))
+                        {
+                                return;
+                        }
+                }
+
+                StartNewRun();
+        }
 }
 
 
 AEMRRunGameState* AEMRGameMode::GetRunGameState() const
 {
-	return GetGameState<AEMRRunGameState>();
+        return GetGameState<AEMRRunGameState>();
+}
+
+UEMRRunProgressionSubsystem* AEMRGameMode::GetRunProgressionSubsystem() const
+{
+        if (!GetGameInstance())
+        {
+                return nullptr;
+        }
+
+        return GetGameInstance()->GetSubsystem<UEMRRunProgressionSubsystem>();
+}
+
+void AEMRGameMode::SyncRunStateToSubsystem()
+{
+        if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+        {
+                ProgressionSubsystem->CacheFromGameState(GetRunGameState());
+        }
 }
 
 
@@ -45,13 +73,15 @@ void AEMRGameMode::StartNewRun()
 	RunGS->SetRunFailed(false);
 	RunGS->SetFinalMissionUnlocked(false);
 
-	// Initialize first cycle
-	SetupCycle(/*CycleIndex=*/0);
+        // Initialize first cycle
+        SetupCycle(/*CycleIndex=*/0);
 
-	// We start in the Hub phase
-	RunGS->SetRunPhase(EER_RunPhase::Hub);
+        // We start in the Hub phase
+        RunGS->SetRunPhase(EER_RunPhase::Hub);
 
-	PrepareNextNightShiftSelection();
+        PrepareNextNightShiftSelection();
+
+        SyncRunStateToSubsystem();
 }
 
 
@@ -80,8 +110,10 @@ void AEMRGameMode::SetupCycle(int32 CycleIndex)
 
 	RunGS->SetCurrentCycleInfo(CycleIndex, CycleQuota, CurrentTotalRevenue);
 
-	// Reset NightShift index inside this cycle
-	RunGS->SetNightShiftIndexInCycle(0);
+        // Reset NightShift index inside this cycle
+        RunGS->SetNightShiftIndexInCycle(0);
+
+        SyncRunStateToSubsystem();
 }
 
 
@@ -112,6 +144,7 @@ void AEMRGameMode::PrepareNextNightShiftSelection()
         {
                 UE_LOG(LogTemp, Warning, TEXT("PrepareNextNightShiftSelection: no NightShift definitions in pool"));
                 RunGS->SetAvailableNextNightShifts({});
+                SyncRunStateToSubsystem();
                 return;
         }
 
@@ -252,6 +285,8 @@ void AEMRGameMode::PrepareNextNightShiftSelection()
         }
 
         RunGS->SetAvailableNextNightShifts(Selection);
+
+        SyncRunStateToSubsystem();
 }
 
 
@@ -282,16 +317,18 @@ void AEMRGameMode::StartNightShift(UEMRNightShiftDefinition* NightShiftDefinitio
 		return;
 	}
 
-	RunGS->SetCurrentNightShiftDefinition(NightShiftDefinition);
+        RunGS->SetCurrentNightShiftDefinition(NightShiftDefinition);
 
-	RunGS->SetRunPhase(EER_RunPhase::InNightShift);
+        RunGS->SetRunPhase(EER_RunPhase::InNightShift);
 
 	// Setup NightShift timer
 	const float NightShiftDuration = NightShiftDefinition->ExpectedDurationSeconds > 0.f
 		? NightShiftDefinition->ExpectedDurationSeconds
 		: DefaultNightShiftDurationSeconds;
 
-	RunGS->SetRemainingTimeInNightShift(NightShiftDuration);
+        RunGS->SetRemainingTimeInNightShift(NightShiftDuration);
+
+        SyncRunStateToSubsystem();
 
 	// TODO: You can start a timer here to automatically call Server_NotifyNightShiftFinished
 	// after NightShiftDuration seconds if you want the GameModeRun to control time directly.
@@ -330,9 +367,9 @@ void AEMRGameMode::HandleNightShiftFinished()
 		return;
 	}
 
-	RunGS->SetRunPhase(EER_RunPhase::InterNightShift);
+        RunGS->SetRunPhase(EER_RunPhase::InterNightShift);
 
-	RunGS->SetRemainingTimeInNightShift(0.f);
+        RunGS->SetRemainingTimeInNightShift(0.f);
 
 	// Move to next NightShift index inside the current cycle
         const int32 PrevNightShiftIndex = RunGS->GetNightShiftIndexInCycle();
@@ -347,9 +384,11 @@ void AEMRGameMode::HandleNightShiftFinished()
         }
         else
 	{
-		RunGS->SetRunPhase(EER_RunPhase::EndOfCycle);
-		EvaluateEndOfCycle();
-	}
+                RunGS->SetRunPhase(EER_RunPhase::EndOfCycle);
+                EvaluateEndOfCycle();
+        }
+
+        SyncRunStateToSubsystem();
 }
 
 
@@ -384,10 +423,12 @@ void AEMRGameMode::EvaluateEndOfCycle()
 		// Move to next cycle
 		SetupCycle(NextCycleIndex);
 
-		// Back to hub for new NightShift selection
-		RunGS->SetRunPhase(EER_RunPhase::Hub);
-		PrepareNextNightShiftSelection();
-	}
+                // Back to hub for new NightShift selection
+                RunGS->SetRunPhase(EER_RunPhase::Hub);
+                PrepareNextNightShiftSelection();
+        }
+
+        SyncRunStateToSubsystem();
 }
 
 
@@ -399,8 +440,10 @@ void AEMRGameMode::HandleRunFailed()
 		return;
 	}
 
-	RunGS->SetRunFailed(true);
-	RunGS->SetRunPhase(EER_RunPhase::RunFinished);
+        RunGS->SetRunFailed(true);
+        RunGS->SetRunPhase(EER_RunPhase::RunFinished);
+
+        SyncRunStateToSubsystem();
 
 	// TODO: here you can trigger:
 	// - end-of-run recap UI
@@ -417,8 +460,10 @@ void AEMRGameMode::HandleFinalMissionUnlocked()
 		return;
 	}
 
-	RunGS->SetFinalMissionUnlocked(true);
-	RunGS->SetRunPhase(EER_RunPhase::MissionFinal);
+        RunGS->SetFinalMissionUnlocked(true);
+        RunGS->SetRunPhase(EER_RunPhase::MissionFinal);
+
+        SyncRunStateToSubsystem();
 
 	// TODO:
 	// - Expose a special "final mission" contract in the hub
