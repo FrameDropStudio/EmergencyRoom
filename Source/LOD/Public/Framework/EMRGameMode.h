@@ -61,16 +61,29 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Run|Config")
     TArray<TSoftObjectPtr<UEMRNightShiftDefinition>> NightShiftDefinitionsPool;
 
-	
+
     // How many NightShifts are offered to the players at once.
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Run|Config")
     int32 NightShiftsOfferedPerSelection = 3;
 
+    /**
+     * Number of NightShifts that compose a cycle (e.g. 3 NightShifts per cycle by default).
+     * This is used to decide when to evaluate the quota and transition to the next cycle.
+     */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Run|Config")
+    int32 NightShiftsPerCycle = 3;
+
+    /**
+     * Total number of cycles before the final mission is unlocked.
+     */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Run|Config")
+    int32 MaxCycles = 3;
+
 	
     /**
      * Default cycle quotas for the run.
-     * For a 3-cycle run, you typically want 3 entries.
-     * Example: [15000, 40000, 80000]
+     * Provide as many entries as you have cycles (MaxCycles). Missing entries will be extrapolated.
+     * Example for 3 cycles: [15000, 40000, 80000]
      */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Run|Config")
     TArray<float> DefaultCycleQuotas;
@@ -79,6 +92,14 @@ protected:
     //This can be overridden per NightShift via UEMRNightShiftDefinition::ExpectedDurationSeconds,but acts as a fallback.
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Run|Config")
     float DefaultNightShiftDurationSeconds = 600.f;
+
+    /**
+     * Avoid immediately re-offering the same NightShifts between two consecutive selections.
+     * If true, the previous selection is blacklisted when generating the next one (unless not enough
+     * NightShifts exist to fill the offer).
+     */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Run|Config")
+    bool bAvoidRepeatingLastSelection = true;
 
 	
     /*-------------------------------------------------
@@ -110,8 +131,11 @@ protected:
 
     void HandleRunFailed();
 
-    /** Handle the moment when 3 cycles are completed and the final mission is unlocked. */
+    /** Handle the moment when all cycles are completed and the final mission is unlocked. */
     void HandleFinalMissionUnlocked();
-	
+
+private:
+    /** Cache of the last NightShift selection (not replicated). Used to avoid immediate re-rolls. */
+    TArray<TWeakObjectPtr<UEMRNightShiftDefinition>> LastNightShiftSelection;
 };
 
