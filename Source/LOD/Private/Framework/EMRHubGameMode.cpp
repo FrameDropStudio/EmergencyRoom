@@ -22,12 +22,31 @@ void AEMRHubGameMode::BeginPlay()
 
 void AEMRHubGameMode::Server_StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift)
 {
-    Super::Server_StartNightShiftFromSelection(SelectedNightShift);
-
-    if (!HasAuthority() || !SelectedNightShift)
+    if (!HasAuthority())
     {
         return;
     }
+
+    if (!SelectedNightShift)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[HubGameMode] Selection rejetée : NightShiftDefinition invalide."));
+        return;
+    }
+
+    AEMRRunGameState* RunGameState = GetRunGameState();
+    if (!RunGameState)
+    {
+        return;
+    }
+
+    const TArray<UEMRNightShiftDefinition*>& OfferedNightShifts = RunGameState->GetAvailableNextNightShifts();
+    if (!OfferedNightShifts.Contains(SelectedNightShift))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[HubGameMode] Selection rejetée : %s n'est pas dans l'offre courante."), *SelectedNightShift->GetName());
+        return;
+    }
+
+    RunGameState->SetCurrentNightShiftDefinition(SelectedNightShift);
 
     if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
     {

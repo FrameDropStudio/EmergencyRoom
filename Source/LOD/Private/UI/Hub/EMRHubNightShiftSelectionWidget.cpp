@@ -1,0 +1,200 @@
+#include "UI/Hub/EMRHubNightShiftSelectionWidget.h"
+
+#include "Components/Button.h"
+#include "Components/ListView.h"
+#include "Components/TextBlock.h"
+#include "Data/EMRNightShiftDefinition.h"
+#include "Framework/EMRRunGameState.h"
+#include "Subsystems/EMRRunProgressionSubsystem.h"
+#include "UI/Hub/EMRHubNightShiftEntryWidget.h"
+#include "Characters/Player/EMRPlayerController.h"
+
+void UEMRHubNightShiftSelectionWidget::NativeConstruct()
+{
+    Super::NativeConstruct();
+
+    if (ListView_NightShifts)
+    {
+        ListView_NightShifts->OnItemSelectionChanged().AddDynamic(this, &ThisClass::HandleSelectionChanged);
+    }
+
+    if (Button_Confirm)
+    {
+        Button_Confirm->OnClicked.AddDynamic(this, &ThisClass::OnConfirmClicked);
+    }
+
+    if (Button_Cancel)
+    {
+        Button_Cancel->OnClicked.AddDynamic(this, &ThisClass::OnCancelClicked);
+    }
+
+    RefreshNightShifts();
+}
+
+void UEMRHubNightShiftSelectionWidget::RefreshNightShifts()
+{
+    if (!ListView_NightShifts)
+    {
+        return;
+    }
+
+    ListView_NightShifts->ClearListItems();
+
+    bool bHasProgression = false;
+    TArray<UEMRHubNightShiftEntryObject*> Entries;
+    BuildEntriesFromSubsystem(Entries, bHasProgression);
+
+    if (Entries.Num() == 0)
+    {
+        BuildEntriesFromGameState(Entries, bHasProgression);
+    }
+
+    for (UEMRHubNightShiftEntryObject* Entry : Entries)
+    {
+        ListView_NightShifts->AddItem(Entry);
+    }
+
+    SelectedNightShift = nullptr;
+    UpdateMetadataDisplay(nullptr);
+    UpdateConfirmState(false);
+}
+
+void UEMRHubNightShiftSelectionWidget::BuildEntriesFromSubsystem(TArray<UEMRHubNightShiftEntryObject*>& OutEntries, bool& bOutHasProgression)
+{
+    const UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    UEMRRunProgressionSubsystem* ProgressionSubsystem = World->GetGameInstance()->GetSubsystem<UEMRRunProgressionSubsystem>();
+    if (!ProgressionSubsystem)
+    {
+        return;
+    }
+
+    bOutHasProgression = ProgressionSubsystem->HasCachedState();
+
+    TArray<UEMRNightShiftDefinition*> CachedNightShifts;
+    ProgressionSubsystem->GetCachedNextNightShifts(CachedNightShifts);
+
+    for (UEMRNightShiftDefinition* Definition : CachedNightShifts)
+    {
+        if (!Definition)
+        {
+            continue;
+        }
+
+        UEMRHubNightShiftEntryObject* EntryObject = NewObject<UEMRHubNightShiftEntryObject>(this);
+        EntryObject->Init(Definition, bOutHasProgression);
+        OutEntries.Add(EntryObject);
+    }
+}
+
+void UEMRHubNightShiftSelectionWidget::BuildEntriesFromGameState(TArray<UEMRHubNightShiftEntryObject*>& OutEntries, bool bSubsystemHasProgression)
+{
+    const UWorld* World = GetWorld();
+    const AEMRRunGameState* RunGS = World ? World->GetGameState<AEMRRunGameState>() : nullptr;
+    if (!RunGS)
+    {
+        return;
+    }
+
+    for (UEMRNightShiftDefinition* Definition : RunGS->GetAvailableNextNightShifts())
+    {
+        if (!Definition)
+        {
+            continue;
+        }
+
+        const bool bUnlocked = bSubsystemHasProgression || RunGS->GetRunPhase() == EER_RunPhase::Hub;
+
+        UEMRHubNightShiftEntryObject* EntryObject = NewObject<UEMRHubNightShiftEntryObject>(this);
+        EntryObject->Init(Definition, bUnlocked);
+        OutEntries.Add(EntryObject);
+    }
+}
+
+void UEMRHubNightShiftSelectionWidget::HandleSelectionChanged(UObject* SelectedItem)
+{
+    UpdateSelectionFromItem(SelectedItem);
+}
+
+void UEMRHubNightShiftSelectionWidget::UpdateSelectionFromItem(UObject* SelectedItem)
+{
+    UEMRHubNightShiftEntryObject* EntryObject = Cast<UEMRHubNightShiftEntryObject>(SelectedItem);
+    const bool bIsUnlockedSelection = EntryObject && EntryObject->bUnlocked;
+
+    SelectedNightShift = bIsUnlockedSelection ? EntryObject->Definition : nullptr;
+
+    UpdateMetadataDisplay(SelectedNightShift);
+    UpdateConfirmState(bIsUnlockedSelection);
+}
+
+void UEMRHubNightShiftSelectionWidget::UpdateMetadataDisplay(UEMRNightShiftDefinition* Definition)
+{
+    if (Text_Difficulty)
+    {
+        const int32 DangerRating = Definition ? Definition->DangerRating : 0;
+        Text_Difficulty->SetText(Definition ? FText::AsNumber(DangerRating) : FText());
+    }
+
+    if (Text_Reward)
+    {
+        FText RewardText;
+        if (Definition)
+        {
+            if (const UEnum* RevenueEnum = StaticEnum<EEMRRevenuePotential>())
+            {
+                RewardText = RevenueEnum->GetDisplayNameTextByValue(static_cast<int64>(Definition->RevenuePotential));
+            }
+        }
+        Text_Reward->SetText(RewardText);
+    }
+
+    if (Text_Map)
+    {
+        if (Definition && Definition->HospitalLevel.IsValid())
+        {
+            Text_Map->SetText(FText::FromString(Definition->HospitalLevel.ToSoftObjectPath().GetAssetName()));
+        }
+        else
+        {
+            Text_Map->SetText(FText());
+        }
+    }
+}
+
+void UEMRHubNightShiftSelectionWidget::UpdateConfirmState(bool bHasUnlockedSelection)
+{
+    if (Button_Confirm)
+    {
+        Button_Confirm->SetIsEnabled(bHasUnlockedSelection && SelectedNightShift != nullptr);
+    }
+}
+
+void UEMRHubNightShiftSelectionWidget::OnConfirmClicked()
+{
+    if (!SelectedNightShift)
+    {
+        return;
+    }
+
+    if (AEMRPlayerController* OwningPC = GetOwningPlayer<AEMRPlayerController>())
+    {
+        OwningPC->Server_SelectNightShift(SelectedNightShift);
+    }
+}
+
+void UEMRHubNightShiftSelectionWidget::OnCancelClicked()
+{
+    SelectedNightShift = nullptr;
+
+    if (ListView_NightShifts)
+    {
+        ListView_NightShifts->ClearSelection();
+    }
+
+    UpdateMetadataDisplay(nullptr);
+    UpdateConfirmState(false);
+}
