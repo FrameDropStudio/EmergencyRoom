@@ -14,10 +14,11 @@ class LOD_API UEMRHubNightShiftEntryObject : public UObject
     GENERATED_BODY()
 
 public:
-    void Init(UEMRNightShiftDefinition* InDefinition, bool bInUnlocked)
+    void Init(UEMRNightShiftDefinition* InDefinition, bool bInUnlocked, int32 InOfferIndex)
     {
         Definition = InDefinition;
         bUnlocked = bInUnlocked;
+        OfferIndex = InOfferIndex;
     }
 
     UPROPERTY()
@@ -25,6 +26,9 @@ public:
 
     UPROPERTY()
     bool bUnlocked = false;
+
+    UPROPERTY()
+    int32 OfferIndex = INDEX_NONE;
 };
 
 UCLASS()

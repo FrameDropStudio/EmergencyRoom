@@ -60,4 +60,7 @@ private:
 
     UPROPERTY()
     TObjectPtr<UEMRNightShiftDefinition> SelectedNightShift = nullptr;
+
+    UPROPERTY()
+    int32 SelectedOfferIndex = INDEX_NONE;
 };

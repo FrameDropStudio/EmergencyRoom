@@ -52,7 +52,7 @@ public:
         void Server_RequestShopPurchase(const TArray<FShoppingCartEntry>& CartEntries, int32 ClientReportedCost);
 
         UFUNCTION(Server, Reliable)
-        void Server_SelectNightShift(UEMRNightShiftDefinition* NightShiftDefinition);
+        void Server_SelectNightShiftByIndex(int32 OfferIndex);
 	
 private:
 	void SpawnGameplayWidget();

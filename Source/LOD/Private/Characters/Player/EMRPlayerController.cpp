@@ -15,7 +15,6 @@
 #include "UI/EMRGameplayWidget.h"
 #include "UI/Machines/EMRMachineInteractionWidget.h"
 #include "UI/Patient/EMRPatientUIController.h"
-#include "Data/EMRNightShiftDefinition.h"
 #include "Framework/EMRRunGameState.h"
 #include "Framework/EMRHubGameMode.h"
 
@@ -249,17 +248,17 @@ void AEMRPlayerController::Server_RequestShopPurchase_Implementation(const TArra
 }
 
 
-void AEMRPlayerController::Server_SelectNightShift_Implementation(UEMRNightShiftDefinition* NightShiftDefinition)
+void AEMRPlayerController::Server_SelectNightShiftByIndex_Implementation(int32 OfferIndex)
 {
-    if (!NightShiftDefinition)
+    if (OfferIndex < 0)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] NightShift selection rejected: null definition."));
+        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] NightShift selection rejected: invalid index."));
         return;
     }
 
     FGameplayEventData Payload;
     Payload.Instigator = GetPawn();
-    Payload.OptionalObject = NightShiftDefinition;
+    Payload.EventMagnitude = OfferIndex;
     Payload.EventTag = EMRTags::Abilities::Player::SelectNightShift;
 
     const bool bTriggered = SendGameplayEvent(EMRTags::Abilities::Player::SelectNightShift, Payload);

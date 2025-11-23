@@ -31,10 +31,18 @@ void UEMRGameplayAbility_SelectNightShift::ActivateAbility(const FGameplayAbilit
         return;
     }
 
-    UEMRNightShiftDefinition* NightShiftDefinition = TriggerEventData ? Cast<UEMRNightShiftDefinition>(TriggerEventData->OptionalObject) : nullptr;
+    const int32 OfferIndex = TriggerEventData ? FMath::RoundToInt(TriggerEventData->EventMagnitude) : INDEX_NONE;
+    if (OfferIndex < 0)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[GA_SelectNightShift] No valid offer index in event payload."));
+        EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+        return;
+    }
+
+    UEMRNightShiftDefinition* NightShiftDefinition = ResolveDefinitionFromOfferIndex(ActorInfo, OfferIndex);
     if (!NightShiftDefinition)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[GA_SelectNightShift] No NightShiftDefinition in event payload."));
+        UE_LOG(LogTemp, Warning, TEXT("[GA_SelectNightShift] Offer index %d could not be resolved."), OfferIndex);
         EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
         return;
     }
@@ -84,6 +92,29 @@ bool UEMRGameplayAbility_SelectNightShift::ValidateSelection(const FGameplayAbil
     }
 
     return true;
+}
+
+UEMRNightShiftDefinition* UEMRGameplayAbility_SelectNightShift::ResolveDefinitionFromOfferIndex(const FGameplayAbilityActorInfo* ActorInfo, int32 OfferIndex) const
+{
+    if (!ActorInfo || !ActorInfo->AvatarActor.IsValid())
+    {
+        return nullptr;
+    }
+
+    if (OfferIndex < 0)
+    {
+        return nullptr;
+    }
+
+    const UWorld* World = ActorInfo->AvatarActor->GetWorld();
+    const AEMRRunGameState* RunGameState = World ? World->GetGameState<AEMRRunGameState>() : nullptr;
+    if (!RunGameState)
+    {
+        return nullptr;
+    }
+
+    const TArray<UEMRNightShiftDefinition*>& Offers = RunGameState->GetAvailableNextNightShifts();
+    return Offers.IsValidIndex(OfferIndex) ? Offers[OfferIndex] : nullptr;
 }
 
 void UEMRGameplayAbility_SelectNightShift::CacheSelectionOnServer(const FGameplayAbilityActorInfo* ActorInfo, UEMRNightShiftDefinition* Definition) const

@@ -55,6 +55,7 @@ void UEMRHubNightShiftSelectionWidget::RefreshNightShifts()
     }
 
     SelectedNightShift = nullptr;
+    SelectedOfferIndex = INDEX_NONE;
     UpdateMetadataDisplay(nullptr);
     UpdateConfirmState(false);
 }
@@ -78,15 +79,16 @@ void UEMRHubNightShiftSelectionWidget::BuildEntriesFromSubsystem(TArray<UEMRHubN
     TArray<UEMRNightShiftDefinition*> CachedNightShifts;
     ProgressionSubsystem->GetCachedNextNightShifts(CachedNightShifts);
 
-    for (UEMRNightShiftDefinition* Definition : CachedNightShifts)
+    for (int32 Index = 0; Index < CachedNightShifts.Num(); ++Index)
     {
+        UEMRNightShiftDefinition* Definition = CachedNightShifts[Index];
         if (!Definition)
         {
             continue;
         }
 
         UEMRHubNightShiftEntryObject* EntryObject = NewObject<UEMRHubNightShiftEntryObject>(this);
-        EntryObject->Init(Definition, bOutHasProgression);
+        EntryObject->Init(Definition, bOutHasProgression, Index);
         OutEntries.Add(EntryObject);
     }
 }
@@ -100,8 +102,11 @@ void UEMRHubNightShiftSelectionWidget::BuildEntriesFromGameState(TArray<UEMRHubN
         return;
     }
 
-    for (UEMRNightShiftDefinition* Definition : RunGS->GetAvailableNextNightShifts())
+    const TArray<UEMRNightShiftDefinition*>& AvailableNightShifts = RunGS->GetAvailableNextNightShifts();
+
+    for (int32 Index = 0; Index < AvailableNightShifts.Num(); ++Index)
     {
+        UEMRNightShiftDefinition* Definition = AvailableNightShifts[Index];
         if (!Definition)
         {
             continue;
@@ -110,7 +115,7 @@ void UEMRHubNightShiftSelectionWidget::BuildEntriesFromGameState(TArray<UEMRHubN
         const bool bUnlocked = bSubsystemHasProgression || RunGS->GetRunPhase() == EER_RunPhase::Hub;
 
         UEMRHubNightShiftEntryObject* EntryObject = NewObject<UEMRHubNightShiftEntryObject>(this);
-        EntryObject->Init(Definition, bUnlocked);
+        EntryObject->Init(Definition, bUnlocked, Index);
         OutEntries.Add(EntryObject);
     }
 }
@@ -126,6 +131,7 @@ void UEMRHubNightShiftSelectionWidget::UpdateSelectionFromItem(UObject* Selected
     const bool bIsUnlockedSelection = EntryObject && EntryObject->bUnlocked;
 
     SelectedNightShift = bIsUnlockedSelection ? EntryObject->Definition : nullptr;
+    SelectedOfferIndex = bIsUnlockedSelection ? EntryObject->OfferIndex : INDEX_NONE;
 
     UpdateMetadataDisplay(SelectedNightShift);
     UpdateConfirmState(bIsUnlockedSelection);
@@ -175,20 +181,21 @@ void UEMRHubNightShiftSelectionWidget::UpdateConfirmState(bool bHasUnlockedSelec
 
 void UEMRHubNightShiftSelectionWidget::OnConfirmClicked()
 {
-    if (!SelectedNightShift)
+    if (!SelectedNightShift || SelectedOfferIndex == INDEX_NONE)
     {
         return;
     }
 
     if (AEMRPlayerController* OwningPC = GetOwningPlayer<AEMRPlayerController>())
     {
-        OwningPC->Server_SelectNightShift(SelectedNightShift);
+        OwningPC->Server_SelectNightShiftByIndex(SelectedOfferIndex);
     }
 }
 
 void UEMRHubNightShiftSelectionWidget::OnCancelClicked()
 {
     SelectedNightShift = nullptr;
+    SelectedOfferIndex = INDEX_NONE;
 
     if (ListView_NightShifts)
     {
