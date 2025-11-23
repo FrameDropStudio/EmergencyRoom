@@ -9,6 +9,7 @@
 #include "UI/Hub/EMRHubNightShiftEntryWidget.h"
 #include "Characters/Player/EMRPlayerController.h"
 
+
 void UEMRHubNightShiftSelectionWidget::NativeConstruct()
 {
     Super::NativeConstruct();
@@ -60,6 +61,7 @@ void UEMRHubNightShiftSelectionWidget::RefreshNightShifts()
     UpdateConfirmState(false);
 }
 
+
 void UEMRHubNightShiftSelectionWidget::BuildEntriesFromSubsystem(TArray<UEMRHubNightShiftEntryObject*>& OutEntries, bool& bOutHasProgression)
 {
     const UWorld* World = GetWorld();
@@ -93,6 +95,7 @@ void UEMRHubNightShiftSelectionWidget::BuildEntriesFromSubsystem(TArray<UEMRHubN
     }
 }
 
+
 void UEMRHubNightShiftSelectionWidget::BuildEntriesFromGameState(TArray<UEMRHubNightShiftEntryObject*>& OutEntries, bool bSubsystemHasProgression)
 {
     const UWorld* World = GetWorld();
@@ -120,10 +123,12 @@ void UEMRHubNightShiftSelectionWidget::BuildEntriesFromGameState(TArray<UEMRHubN
     }
 }
 
+
 void UEMRHubNightShiftSelectionWidget::HandleSelectionChanged(UObject* SelectedItem)
 {
     UpdateSelectionFromItem(SelectedItem);
 }
+
 
 void UEMRHubNightShiftSelectionWidget::UpdateSelectionFromItem(UObject* SelectedItem)
 {
@@ -136,6 +141,7 @@ void UEMRHubNightShiftSelectionWidget::UpdateSelectionFromItem(UObject* Selected
     UpdateMetadataDisplay(SelectedNightShift);
     UpdateConfirmState(bIsUnlockedSelection);
 }
+
 
 void UEMRHubNightShiftSelectionWidget::UpdateMetadataDisplay(UEMRNightShiftDefinition* Definition)
 {
@@ -158,18 +164,29 @@ void UEMRHubNightShiftSelectionWidget::UpdateMetadataDisplay(UEMRNightShiftDefin
         Text_Reward->SetText(RewardText);
     }
 
-    if (Text_Map)
-    {
-        if (Definition && Definition->HospitalLevel.IsValid())
-        {
-            Text_Map->SetText(FText::FromString(Definition->HospitalLevel.ToSoftObjectPath().GetAssetName()));
-        }
-        else
-        {
-            Text_Map->SetText(FText());
-        }
-    }
+	if (Text_Map)
+	{
+		FText MapText;
+        
+		if (Definition)
+		{
+			const FSoftObjectPath& MapPath = Definition->HospitalLevel.ToSoftObjectPath();
+            
+			if (!MapPath.IsNull())
+			{
+				const FString AssetName = MapPath.GetAssetName();
+				MapText = FText::FromString(AssetName);
+			}
+			else
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[NightShiftSelection] HospitalLevel path is null for: %s"), *Definition->GetName());
+			}
+		}
+        
+		Text_Map->SetText(MapText);
+	}
 }
+
 
 void UEMRHubNightShiftSelectionWidget::UpdateConfirmState(bool bHasUnlockedSelection)
 {
@@ -178,6 +195,7 @@ void UEMRHubNightShiftSelectionWidget::UpdateConfirmState(bool bHasUnlockedSelec
         Button_Confirm->SetIsEnabled(bHasUnlockedSelection && SelectedNightShift != nullptr);
     }
 }
+
 
 void UEMRHubNightShiftSelectionWidget::OnConfirmClicked()
 {
@@ -191,6 +209,7 @@ void UEMRHubNightShiftSelectionWidget::OnConfirmClicked()
         OwningPC->Server_SelectNightShiftByIndex(SelectedOfferIndex);
     }
 }
+
 
 void UEMRHubNightShiftSelectionWidget::OnCancelClicked()
 {
