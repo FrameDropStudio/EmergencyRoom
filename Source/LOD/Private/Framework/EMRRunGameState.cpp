@@ -6,6 +6,7 @@
 #include "Data/EMRNightShiftDefinition.h"
 #include "GAS/EMRAbilitySystemComponent.h"
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
+#include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Net/UnrealNetwork.h"
 
 
@@ -23,20 +24,31 @@ AEMRRunGameState::AEMRRunGameState()
 
 void AEMRRunGameState::BeginPlay()
 {
-	Super::BeginPlay();
+        Super::BeginPlay();
 
 	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] BeginPlay - Authority=%s"), HasAuthority() ? TEXT("YES") : TEXT("NO"));
 
-	if (!HasAuthority())
-	{
-		return;
-	}
+        if (!HasAuthority())
+        {
+                return;
+        }
 
-	UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
-	if (!ASC)
-	{
-		return;
-	}
+    if (RunPhase == EER_RunPhase::InNightShift && CurrentNightShiftDefinition)
+    {
+        if (UWorld* World = GetWorld())
+        {
+            if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+            {
+                SpawnSubsystem->StartNightShiftSpawning(CurrentNightShiftDefinition);
+            }
+        }
+    }
+
+        UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+        if (!ASC)
+        {
+                return;
+        }
 	
 	if (!InitTeamEffects.IsEmpty())
 	{
@@ -99,16 +111,40 @@ float AEMRRunGameState::GetBudget() const
 
 void AEMRRunGameState::SetRunPhase(EER_RunPhase NewPhase)
 {
-	if (!HasAuthority())
-	{
-		return;
-	}
+        if (!HasAuthority())
+        {
+                return;
+        }
 
-	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetRunPhase %d -> %d"), static_cast<int32>(RunPhase), static_cast<int32>(NewPhase));
-	RunPhase = NewPhase;
+    const EER_RunPhase PreviousPhase = RunPhase;
 
-	// Call on server if we need it to do someting on it
-	OnRep_RunPhase();
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetRunPhase %d -> %d"), static_cast<int32>(RunPhase), static_cast<int32>(NewPhase));
+        RunPhase = NewPhase;
+
+    if (PreviousPhase == EER_RunPhase::InNightShift && NewPhase != EER_RunPhase::InNightShift)
+    {
+        if (UWorld* World = GetWorld())
+        {
+            if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+            {
+                SpawnSubsystem->StopNightShiftSpawning();
+            }
+        }
+    }
+
+    if (PreviousPhase != EER_RunPhase::InNightShift && NewPhase == EER_RunPhase::InNightShift && CurrentNightShiftDefinition)
+    {
+        if (UWorld* World = GetWorld())
+        {
+            if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+            {
+                SpawnSubsystem->StartNightShiftSpawning(CurrentNightShiftDefinition);
+            }
+        }
+    }
+
+        // Call on server if we need it to do someting on it
+        OnRep_RunPhase();
 }
 
 

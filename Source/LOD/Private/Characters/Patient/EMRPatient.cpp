@@ -10,6 +10,7 @@
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "GAS/Attributes/EMRPatientAttributeSet.h"
 #include "Interaction/EMRInteractableComponent.h"
+#include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Net/UnrealNetwork.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 
@@ -66,6 +67,22 @@ void AEMRPatient::BeginPlay()
             NavigationSubsystem->RegisterPatient(this);
         }
     }
+}
+
+void AEMRPatient::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (HasAuthority())
+    {
+        if (UWorld* World = GetWorld())
+        {
+            if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+            {
+                SpawnSubsystem->NotifyActivePatientReleased();
+            }
+        }
+    }
+
+    Super::EndPlay(EndPlayReason);
 }
 
 
