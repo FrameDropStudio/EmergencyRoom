@@ -92,6 +92,8 @@ private:
     void GenerateBaseRequests(float DeltaTime);
     void GenerateModifierRequests(float DeltaTime);
     void PumpQueue();
+    bool TrySpawnPatient(const FEMRNightShiftSpawnRequest& Request);
+    FTransform BuildSpawnTransform() const;
     void EnqueueSpawnRequest(float AdditionalRewardScalar, const FGameplayTagContainer& SourceTags);
     void EnqueueImmediateRequest(float AdditionalRewardScalar, const FGameplayTagContainer& SourceTags);
     AEMRRunGameState* GetRunGameState() const;

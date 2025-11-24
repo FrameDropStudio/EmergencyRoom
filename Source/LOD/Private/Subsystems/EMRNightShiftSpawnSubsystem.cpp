@@ -1,7 +1,14 @@
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 
+#include "Characters/Patient/EMRPatient.h"
+#include "EngineUtils.h"
+#include "GAS/EMRTags.h"
+#include "Interaction/EMRBaseMachine.h"
 #include "Curves/CurveFloat.h"
 #include "Framework/EMRRunGameState.h"
+#include "GameFramework/PlayerController.h"
+#include "Subsystems/EMRNavigationIntentSubsystem.h"
+#include "Subsystems/EMRPatientPoolSubsystem.h"
 
 namespace
 {
@@ -251,9 +258,11 @@ void UEMRNightShiftSpawnSubsystem::PumpQueue()
     {
         FEMRNightShiftSpawnRequest Request;
         PendingSpawnRequests.HeapPop(Request);
-        ++ActivePatientCount;
-        SpawnRequestNativeDelegate.Broadcast(Request);
-        OnSpawnRequestReady_BP.Broadcast(Request);
+        if (!TrySpawnPatient(Request))
+        {
+            PendingSpawnRequests.HeapPush(Request);
+            break;
+        }
     }
 
     bImmediateRequestPending = false;
@@ -270,6 +279,81 @@ void UEMRNightShiftSpawnSubsystem::EnqueueSpawnRequest(float AdditionalRewardSca
     NewRequest.SourceTags = SourceTags;
 
 	PendingSpawnRequests.HeapPush(NewRequest);
+}
+
+
+bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequest& Request)
+{
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return false;
+    }
+
+    UEMRPatientPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>();
+    if (!PoolSubsystem)
+    {
+        return false;
+    }
+
+    AEMRPatient* Patient = PoolSubsystem->AcquirePatient();
+    if (!Patient)
+    {
+        return false;
+    }
+
+    const FTransform SpawnTransform = BuildSpawnTransform();
+    Patient->SetActorTransform(SpawnTransform, false, nullptr, ETeleportType::TeleportPhysics);
+
+    ++ActivePatientCount;
+    SpawnRequestNativeDelegate.Broadcast(Request);
+    OnSpawnRequestReady_BP.Broadcast(Request);
+    return true;
+}
+
+
+FTransform UEMRNightShiftSpawnSubsystem::BuildSpawnTransform() const
+{
+    FVector SpawnLocation = FVector::ZeroVector;
+    FRotator SpawnRotation = FRotator::ZeroRotator;
+
+    if (const UWorld* World = GetWorld())
+    {
+        AActor* ReferenceActor = nullptr;
+        for (FConstPawnIterator It = World->GetPawnIterator(); It; ++It)
+        {
+            if (It->IsValid())
+            {
+                ReferenceActor = It->Get();
+                break;
+            }
+        }
+
+        if (!ReferenceActor)
+        {
+            if (const APlayerController* PC = World->GetFirstPlayerController())
+            {
+                ReferenceActor = PC->GetPawn();
+            }
+        }
+
+        if (ReferenceActor)
+        {
+            if (const UGameInstance* GameInstance = World->GetGameInstance())
+            {
+                if (const UEMRNavigationIntentSubsystem* NavigationSubsystem = GameInstance->GetSubsystem<UEMRNavigationIntentSubsystem>())
+                {
+                    if (AEMRBaseMachine* ReceptionMachine = NavigationSubsystem->FindClosestMachine(ReferenceActor, EMRTags::Machine::Reception))
+                    {
+                        SpawnLocation = ReceptionMachine->GetActorLocation();
+                        SpawnRotation = ReceptionMachine->GetActorRotation();
+                    }
+                }
+            }
+        }
+    }
+
+    return FTransform(SpawnRotation, SpawnLocation);
 }
 
 
