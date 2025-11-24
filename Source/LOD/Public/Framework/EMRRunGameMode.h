@@ -2,9 +2,10 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
-#include "EMRGameMode.generated.h"
+#include "EMRRunGameMode.generated.h"
 
 
+class AEMRPatient;
 class UEMRNightShiftDefinition;
 class AEMRRunGameState;
 class AEMRPlayerController;
@@ -17,12 +18,12 @@ class UEMRPatientPoolSubsystem;
  * - nightshift selection in the hub
  */
 UCLASS()
-class LOD_API AEMRGameMode : public AGameModeBase
+class LOD_API AEMRRunGameMode : public AGameModeBase
 {
 	GENERATED_BODY()
 
 public:
-    AEMRGameMode();
+    AEMRRunGameMode();
 
 	/*-------------------------------------------------
 	   Public API (server-side)
@@ -36,12 +37,8 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|Server")
     virtual void Server_StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift);
 
-	
-	/**
-	 * Notify the GameMode that the current NightShift is finished.
-	 * This should be called by the hospital-level logic (timer expired, win/lose condition, etc.).
-	 */
-    // Function removed until end-of-night logic is wired for Blueprints.
+	UPROPERTY(EditDefaultsOnly, Category="EMR|Patients")
+	TSubclassOf<AEMRPatient> DefaultPatientBlueprintClass;
 
 	
 

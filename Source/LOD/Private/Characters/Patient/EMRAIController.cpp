@@ -1,4 +1,3 @@
-
 #include "Characters/Patient/EMRAIController.h"
 
 #include "Characters/Patient/EMRPatient.h"
@@ -56,6 +55,11 @@ void AEMRAIController::InitBehaviorTreeAndBlackboard()
     {
 		BlackboardComponent = GetBlackboardComponent();
     }
+}
+
+void AEMRAIController::RestartBehaviorTree()
+{
+    InitBehaviorTreeAndBlackboard();
 }
 
 

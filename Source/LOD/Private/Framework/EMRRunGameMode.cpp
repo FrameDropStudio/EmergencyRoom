@@ -1,21 +1,23 @@
-#include "Framework/EMRGameMode.h"
+#include "Framework/EMRRunGameMode.h"
 
+#include "Characters/Patient/EMRPatient.h"
 #include "Characters/Player/EMRPlayerController.h"
 #include "Data/EMRNightShiftDefinition.h"
+#include "Framework/EMRAssetManager.h"
 #include "Framework/EMRRunGameState.h"
 #include "Subsystems/EMRRunProgressionSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Engine/World.h"
 
-AEMRGameMode::AEMRGameMode()
+AEMRRunGameMode::AEMRRunGameMode()
 {
 	GameStateClass = AEMRRunGameState::StaticClass();
 	bUseSeamlessTravel = true;
 }
 
 
-void AEMRGameMode::BeginPlay()
+void AEMRRunGameMode::BeginPlay()
 {
     Super::BeginPlay();
 
@@ -25,6 +27,9 @@ void AEMRGameMode::BeginPlay()
     {
         return;
     }
+
+    // Ensure patient data assets are loaded before the first NightShift.
+    UEMRAssetManager::Get().LoadPatients(FStreamableDelegate());
 
     bool bRestoredRun = false;
     if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
@@ -48,13 +53,13 @@ void AEMRGameMode::BeginPlay()
 }
 
 
-AEMRRunGameState* AEMRGameMode::GetRunGameState() const
+AEMRRunGameState* AEMRRunGameMode::GetRunGameState() const
 {
     return GetGameState<AEMRRunGameState>();
 }
 
 
-UEMRRunProgressionSubsystem* AEMRGameMode::GetRunProgressionSubsystem() const
+UEMRRunProgressionSubsystem* AEMRRunGameMode::GetRunProgressionSubsystem() const
 {
     if (!GetGameInstance())
     {
@@ -65,7 +70,7 @@ UEMRRunProgressionSubsystem* AEMRGameMode::GetRunProgressionSubsystem() const
 }
 
 
-void AEMRGameMode::SyncRunStateToSubsystem()
+void AEMRRunGameMode::SyncRunStateToSubsystem()
 {
     if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
     {
@@ -78,7 +83,7 @@ void AEMRGameMode::SyncRunStateToSubsystem()
 	Run initialization
 --------------------------------------------------*/
 
-void AEMRGameMode::StartNewRun()
+void AEMRRunGameMode::StartNewRun()
 {
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] StartNewRun"));
 
@@ -89,14 +94,20 @@ void AEMRGameMode::StartNewRun()
 		return;
 	}
 
-        // Reset run flags
-        RunGS->SetRunFailed(false);
-        RunGS->SetFinalMissionUnlocked(false);
+
+    // Reset run flags
+    RunGS->SetRunFailed(false);
+    RunGS->SetFinalMissionUnlocked(false);
 
     if (UWorld* World = GetWorld())
     {
         if (UEMRPatientPoolSubsystem* PatientPoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
         {
+        	if (DefaultPatientBlueprintClass)
+        	{
+        		PatientPoolSubsystem->SetPatientClass(DefaultPatientBlueprintClass);
+        	}
+        	
             PatientPoolSubsystem->InitializePool(InitialPatientPoolSize);
         }
     }
@@ -114,7 +125,7 @@ void AEMRGameMode::StartNewRun()
 }
 
 
-void AEMRGameMode::SetupCycle(int32 CycleIndex)
+void AEMRRunGameMode::SetupCycle(int32 CycleIndex)
 {
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] SetupCycle %d"), CycleIndex);
 
@@ -149,7 +160,7 @@ void AEMRGameMode::SetupCycle(int32 CycleIndex)
 	NightShift selection & start
 --------------------------------------------------*/
 
-void AEMRGameMode::PrepareNextNightShiftSelection()
+void AEMRRunGameMode::PrepareNextNightShiftSelection()
 {
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] PrepareNextNightShiftSelection - Starting"));
 
@@ -330,24 +341,40 @@ void AEMRGameMode::PrepareNextNightShiftSelection()
 
 
 //Called from server-side when players have selected a NightShift from the hub UI.
-void AEMRGameMode::Server_StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift)
+void AEMRRunGameMode::Server_StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift)
 {
-	if (!HasAuthority())
-	{
-		return;
-	}
+    if (!HasAuthority())
+    {
+        return;
+    }
 
-	if (!SelectedNightShift)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("Server_StartNightShiftFromSelection: SelectedNightShift is null"));
-		return;
-	}
+    if (!SelectedNightShift)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Server_StartNightShiftFromSelection: SelectedNightShift is null"));
+        return;
+    }
 
-	StartNightShift(SelectedNightShift);
+    AEMRRunGameState* RunGS = GetRunGameState();
+    if (!RunGS)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Server_StartNightShiftFromSelection: RunGameState is null"));
+        return;
+    }
+
+    const TArray<UEMRNightShiftDefinition*>& OfferedNightShifts = RunGS->GetAvailableNextNightShifts();
+    if (!OfferedNightShifts.Contains(SelectedNightShift))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Server_StartNightShiftFromSelection: %s not in current offers"), *SelectedNightShift->GetName());
+        return;
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] Selection accepted: %s"), *SelectedNightShift->GetName());
+
+    StartNightShift(SelectedNightShift);
 }
 
 
-void AEMRGameMode::StartNightShift(UEMRNightShiftDefinition* NightShiftDefinition)
+void AEMRRunGameMode::StartNightShift(UEMRNightShiftDefinition* NightShiftDefinition)
 {
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] StartNightShift %s"), NightShiftDefinition ? *NightShiftDefinition->GetName() : TEXT("nullptr"));
 
@@ -376,7 +403,7 @@ void AEMRGameMode::StartNightShift(UEMRNightShiftDefinition* NightShiftDefinitio
 }
 
 
-bool AEMRGameMode::TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftDefinition)
+bool AEMRRunGameMode::TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftDefinition)
 {
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] TravelToNightShiftLevel requested"));
     if (!NightShiftDefinition)
@@ -438,7 +465,7 @@ bool AEMRGameMode::TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftD
 }
 
 
-void AEMRGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
+void AEMRRunGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
 {
     if (TravelURL.IsEmpty())
     {
@@ -465,7 +492,7 @@ void AEMRGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
 	NightShift end / cycle evaluation
 --------------------------------------------------*/
 
-/*void AEMRGameMode::Server_NotifyNightShiftFinished()
+/*void AEMRRunGameMode::Server_NotifyNightShiftFinished()
 {
     if (!HasAuthority())
     {
@@ -476,7 +503,7 @@ void AEMRGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
 }*/
 
 
-void AEMRGameMode::HandleNightShiftFinished()
+void AEMRRunGameMode::HandleNightShiftFinished()
 {
     if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = GetWorld()->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
     {
@@ -520,7 +547,7 @@ void AEMRGameMode::HandleNightShiftFinished()
 }
 
 
-void AEMRGameMode::EvaluateEndOfCycle()
+void AEMRRunGameMode::EvaluateEndOfCycle()
 {
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] EvaluateEndOfCycle"));
 
@@ -563,7 +590,7 @@ void AEMRGameMode::EvaluateEndOfCycle()
 }
 
 
-void AEMRGameMode::HandleRunFailed()
+void AEMRRunGameMode::HandleRunFailed()
 {
     UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][GameMode] Run failed"));
 
@@ -595,7 +622,7 @@ void AEMRGameMode::HandleRunFailed()
 }
 
 
-void AEMRGameMode::HandleFinalMissionUnlocked()
+void AEMRRunGameMode::HandleFinalMissionUnlocked()
 {
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] Final mission unlocked"));
 
@@ -616,7 +643,7 @@ void AEMRGameMode::HandleFinalMissionUnlocked()
 	// - Expose a special "final mission" contract in the hub
 }
 
-void AEMRGameMode::HandleRestoredRunState()
+void AEMRRunGameMode::HandleRestoredRunState()
 {
     AEMRRunGameState* RunGS = GetRunGameState();
     if (!RunGS)
@@ -663,7 +690,8 @@ void AEMRGameMode::HandleRestoredRunState()
     }
 }
 
-void AEMRGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* NightShiftDefinition)
+
+void AEMRRunGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* NightShiftDefinition)
 {
     if (!NightShiftDefinition)
     {

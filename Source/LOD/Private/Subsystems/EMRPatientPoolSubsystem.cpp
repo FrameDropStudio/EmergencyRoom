@@ -1,5 +1,7 @@
 #include "Subsystems/EMRPatientPoolSubsystem.h"
 
+#include "AIController.h"
+#include "Characters/Patient/EMRAIController.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Patient/EMRPatientData.h"
 #include "Data/EMRPatientSpawnPreferences.h"
@@ -91,6 +93,14 @@ AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient()
 
         if (Patient)
         {
+            if (AAIController* AIController = Cast<AAIController>(Patient->GetController()))
+            {
+                if (AEMRAIController* EMRController = Cast<AEMRAIController>(AIController))
+                {
+                    EMRController->RestartBehaviorTree();
+                }
+            }
+
             Patient->SetActorHiddenInGame(false);
             Patient->SetActorEnableCollision(true);
             Patient->ForceNetUpdate();
@@ -99,6 +109,7 @@ AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient()
         }
     }
 
+	
     if (AEMRPatient* Patient = SpawnPatient())
     {
         const UEMRPatientData* PatientData = SelectPatientDataWeighted();
@@ -106,6 +117,14 @@ AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient()
         {
             Patient->InitializeFromPatientData(PatientData);
             PatientDataByPatient.Add(Patient, PatientData);
+        }
+
+        if (AAIController* AIController = Cast<AAIController>(Patient->GetController()))
+        {
+            if (AEMRAIController* EMRController = Cast<AEMRAIController>(AIController))
+            {
+                EMRController->RestartBehaviorTree();
+            }
         }
 
         Patient->SetActorHiddenInGame(false);
@@ -118,6 +137,7 @@ AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient()
     return nullptr;
 }
 
+
 void UEMRPatientPoolSubsystem::ReleasePatient(AEMRPatient* Patient)
 {
     if (!Patient)
@@ -129,6 +149,7 @@ void UEMRPatientPoolSubsystem::ReleasePatient(AEMRPatient* Patient)
     PatientDataByPatient.Remove(Patient);
     InactivePatients.Add(Patient);
 }
+
 
 void UEMRPatientPoolSubsystem::PrewarmForNightShift(const UEMRNightShiftDefinition* Definition)
 {
@@ -145,6 +166,7 @@ void UEMRPatientPoolSubsystem::PrewarmForNightShift(const UEMRNightShiftDefiniti
 
     RefreshPatientDataCache();
 }
+
 
 void UEMRPatientPoolSubsystem::DestroyPooledPatients()
 {
@@ -165,17 +187,17 @@ void UEMRPatientPoolSubsystem::DestroyPooledPatients()
 void UEMRPatientPoolSubsystem::RefreshPatientDataCache()
 {
     TArray<const UEMRPatientData*> LoadedPatients;
-    if (UEMRAssetManager::Get().CollectLoadedPatients(LoadedPatients))
+	UEMRAssetManager::Get().CollectLoadedPatients(LoadedPatients);
+
+    CachedPatientData.Reset();
+    for (const UEMRPatientData* PatientData : LoadedPatients)
     {
-        CachedPatientData.Reset();
-        for (const UEMRPatientData* PatientData : LoadedPatients)
-        {
-            CachedPatientData.Add(PatientData);
-        }
+        CachedPatientData.Add(PatientData);
     }
 
     LoadSpawnPreferences();
 }
+
 
 void UEMRPatientPoolSubsystem::LoadSpawnPreferences()
 {
@@ -197,6 +219,7 @@ void UEMRPatientPoolSubsystem::LoadSpawnPreferences()
     }
 }
 
+
 const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientData() const
 {
     if (CachedPatientData.Num() == 0)
@@ -207,6 +230,7 @@ const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientData() const
     const int32 Index = FMath::RandRange(0, CachedPatientData.Num() - 1);
     return CachedPatientData[Index];
 }
+
 
 const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientDataWeighted() const
 {
@@ -315,4 +339,10 @@ void UEMRPatientPoolSubsystem::DeactivatePatient(AEMRPatient& Patient) const
     Patient.SetActorEnableCollision(false);
     Patient.DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
     Patient.ForceNetUpdate();
+}
+
+
+void UEMRPatientPoolSubsystem::SetPatientClass(TSubclassOf<AEMRPatient> InClass)
+{
+	PatientClass = InClass;
 }

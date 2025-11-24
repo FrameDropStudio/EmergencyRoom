@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Framework/EMRGameMode.h"
+#include "Framework/EMRRunGameMode.h"
 #include "EMRHubGameMode.generated.h"
 
 /**
@@ -9,7 +9,7 @@
  * the run state across level travels and uses AEMRHubGameState for hub-specific replication.
  */
 UCLASS()
-class LOD_API AEMRHubGameMode : public AEMRGameMode
+class LOD_API AEMRHubGameMode : public AEMRRunGameMode
 {
     GENERATED_BODY()
 
@@ -18,5 +18,5 @@ public:
 
     virtual void BeginPlay() override;
 
-    virtual void Server_StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift) override;
+	
 };

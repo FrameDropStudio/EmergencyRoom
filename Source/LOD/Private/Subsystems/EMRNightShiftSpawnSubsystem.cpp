@@ -1,7 +1,7 @@
+
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 
 #include "Characters/Patient/EMRPatient.h"
-#include "EngineUtils.h"
 #include "GAS/EMRTags.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "Curves/CurveFloat.h"
@@ -9,6 +9,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogNightShiftSpawn, Log, All);
 
 namespace
 {
@@ -50,6 +52,7 @@ void UEMRNightShiftSpawnSubsystem::Tick(float DeltaTime)
 
     if (!EnsureServerContext())
     {
+        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Tick] Lost server context, stopping spawning."));
         StopNightShiftSpawning();
         return;
     }
@@ -68,6 +71,7 @@ void UEMRNightShiftSpawnSubsystem::Tick(float DeltaTime)
 
     if (bImmediateRequestPending)
     {
+        UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Tick] Immediate request pending, forcing pump."));
         PumpQueue();
     }
 
@@ -79,16 +83,24 @@ bool UEMRNightShiftSpawnSubsystem::StartNightShiftSpawning(const UEMRNightShiftD
 {
     if (!Definition || !EnsureServerContext())
     {
+        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Start] Failed to start spawning (Definition=%p, ServerContext=%d)."), Definition, EnsureServerContext());
         return false;
     }
 
     ActiveDefinition = Definition;
     ActiveProfile = Definition->SpawnProfile;
 
+    UE_LOG(LogNightShiftSpawn, Log, TEXT("[Start] Starting NightShift \"%s\" | Difficulty=%s | MaxConcurrent=%d"),
+        *Definition->GetName(), *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(Definition->DifficultyTier), ActiveProfile.MaxConcurrentPatients);
+
     ResetRuntimeState();
 
     BaseSpawnCurve = Definition->SpawnProfile.SpawnRateCurve.LoadSynchronous();
     PlayerCountMultiplierCurve = Definition->SpawnProfile.PlayerCountMultiplierCurve.LoadSynchronous();
+
+    UE_LOG(LogNightShiftSpawn, Log, TEXT("[Start] BaseCurve=%s PlayerMultCurve=%s"),
+        BaseSpawnCurve ? *BaseSpawnCurve->GetPathName() : TEXT("None"),
+        PlayerCountMultiplierCurve ? *PlayerCountMultiplierCurve->GetPathName() : TEXT("None"));
 
     ModifierStates.Reset();
     for (const FEMRNightShiftSpawnModifier& Modifier : Definition->SpawnProfile.SpawnModifiers)
@@ -98,6 +110,10 @@ bool UEMRNightShiftSpawnSubsystem::StartNightShiftSpawning(const UEMRNightShiftD
         ModifierState.SpawnCurve = Modifier.SpawnRateCurve.LoadSynchronous();
         ModifierState.bEnabled = Modifier.bEnabledByDefault;
         ModifierState.Accumulator = 0.f;
+
+        UE_LOG(LogNightShiftSpawn, Log, TEXT("[Start] Modifier %s | Enabled=%d | Curve=%s"),
+            *Modifier.ModifierTag.ToString(), Modifier.bEnabledByDefault,
+            ModifierState.SpawnCurve ? *ModifierState.SpawnCurve->GetPathName() : TEXT("None"));
     }
 
     RefreshPlayerCount();
@@ -109,6 +125,11 @@ bool UEMRNightShiftSpawnSubsystem::StartNightShiftSpawning(const UEMRNightShiftD
 
 void UEMRNightShiftSpawnSubsystem::StopNightShiftSpawning()
 {
+    if (bSpawningEnabled)
+    {
+        UE_LOG(LogNightShiftSpawn, Log, TEXT("[Stop] Stopping NightShift spawning."));
+    }
+
     bSpawningEnabled = false;
     bImmediateRequestPending = false;
     ActiveDefinition.Reset();
@@ -123,6 +144,7 @@ void UEMRNightShiftSpawnSubsystem::SetSpawnModifierEnabled(FGameplayTag Modifier
     {
         if (ModifierState.ModifierDefinition.ModifierTag == ModifierTag)
         {
+            UE_LOG(LogNightShiftSpawn, Log, TEXT("[Modifier] %s -> Enabled=%d"), *ModifierTag.ToString(), bEnabled);
             ModifierState.bEnabled = bEnabled;
             ModifierState.Accumulator = 0.f;
             break;
@@ -134,6 +156,7 @@ void UEMRNightShiftSpawnSubsystem::SetSpawnModifierEnabled(FGameplayTag Modifier
 void UEMRNightShiftSpawnSubsystem::NotifyActivePatientReleased()
 {
     ActivePatientCount = FMath::Max(0, ActivePatientCount - 1);
+    UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Release] Active patients decremented -> %d"), ActivePatientCount);
 }
 
 
@@ -141,8 +164,12 @@ void UEMRNightShiftSpawnSubsystem::RequestImmediateSpawn(float AdditionalRewardS
 {
 	if (!bSpawningEnabled)
 	{
+        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Immediate] Request ignored, spawning disabled."));
 		return;
 	}
+
+    UE_LOG(LogNightShiftSpawn, Log, TEXT("[Immediate] Request queued | AdditionalScalar=%.2f | Tags=%s"),
+        AdditionalRewardScalar, *SourceTags.ToStringSimple());
 
 	EnqueueImmediateRequest(AdditionalRewardScalar, SourceTags);
 }
@@ -175,6 +202,7 @@ void UEMRNightShiftSpawnSubsystem::RefreshPlayerCount()
         }
     }
     CachedPlayerCount = FMath::Max(PlayerCount, 1);
+    UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Players] Count=%d"), CachedPlayerCount);
 }
 
 float UEMRNightShiftSpawnSubsystem::EvaluateRatePerSecond(const UCurveFloat* Curve) const
@@ -218,6 +246,7 @@ void UEMRNightShiftSpawnSubsystem::GenerateBaseRequests(float DeltaTime)
     while (BaseAccumulator >= 1.f)
     {
         BaseAccumulator -= 1.f;
+        UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Base] Enqueue request | Rate=%.2f | Pending=%d"), RatePerSecond, PendingSpawnRequests.Num());
         EnqueueSpawnRequest(0.f, {});
     }
 }
@@ -241,6 +270,7 @@ void UEMRNightShiftSpawnSubsystem::GenerateModifierRequests(float DeltaTime)
         while (ModifierState.Accumulator >= 1.f)
         {
             ModifierState.Accumulator -= 1.f;
+            UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Modifier] %s enqueued request | Rate=%.2f"), *ModifierState.ModifierDefinition.ModifierTag.ToString(), RatePerSecond);
             EnqueueSpawnRequest(ModifierState.ModifierDefinition.AdditionalRewardScalar, FGameplayTagContainer(ModifierState.ModifierDefinition.ModifierTag));
         }
     }
@@ -251,6 +281,7 @@ void UEMRNightShiftSpawnSubsystem::PumpQueue()
 {
     if (ActivePatientCount >= ActiveProfile.MaxConcurrentPatients)
     {
+        UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Pump] Active=%d / %d, waiting."), ActivePatientCount, ActiveProfile.MaxConcurrentPatients);
         return;
     }
 
@@ -258,8 +289,10 @@ void UEMRNightShiftSpawnSubsystem::PumpQueue()
     {
         FEMRNightShiftSpawnRequest Request;
         PendingSpawnRequests.HeapPop(Request);
+        UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Pump] Trying spawn | Seq=%d | Pending=%d"), Request.SequenceId, PendingSpawnRequests.Num());
         if (!TrySpawnPatient(Request))
         {
+            UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Pump] Spawn failed, requeue Seq=%d"), Request.SequenceId);
             PendingSpawnRequests.HeapPush(Request);
             break;
         }
@@ -278,6 +311,13 @@ void UEMRNightShiftSpawnSubsystem::EnqueueSpawnRequest(float AdditionalRewardSca
     NewRequest.RewardScalar = BuildRewardScalar(AdditionalRewardScalar);
     NewRequest.SourceTags = SourceTags;
 
+    UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Queue] Enqueued Seq=%d | Difficulty=%s | RewardScalar=%.2f | Tags=%s | Pending=%d"),
+        NewRequest.SequenceId,
+        *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(NewRequest.RequestedDifficulty),
+        NewRequest.RewardScalar,
+        *SourceTags.ToStringSimple(),
+        PendingSpawnRequests.Num() + 1);
+
 	PendingSpawnRequests.HeapPush(NewRequest);
 }
 
@@ -287,18 +327,21 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
     UWorld* World = GetWorld();
     if (!World)
     {
+        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn] World missing for Seq=%d"), Request.SequenceId);
         return false;
     }
 
     UEMRPatientPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>();
     if (!PoolSubsystem)
     {
+        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn] PatientPoolSubsystem missing for Seq=%d"), Request.SequenceId);
         return false;
     }
 
     AEMRPatient* Patient = PoolSubsystem->AcquirePatient();
     if (!Patient)
     {
+        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn] AcquirePatient returned null for Seq=%d"), Request.SequenceId);
         return false;
     }
 
@@ -306,6 +349,7 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
     Patient->SetActorTransform(SpawnTransform, false, nullptr, ETeleportType::TeleportPhysics);
 
     ++ActivePatientCount;
+    UE_LOG(LogNightShiftSpawn, Log, TEXT("[Spawn] Spawned Seq=%d | Active=%d | Location=%s"), Request.SequenceId, ActivePatientCount, *SpawnTransform.GetLocation().ToString());
     SpawnRequestNativeDelegate.Broadcast(Request);
     OnSpawnRequestReady_BP.Broadcast(Request);
     return true;
@@ -319,16 +363,7 @@ FTransform UEMRNightShiftSpawnSubsystem::BuildSpawnTransform() const
 
     if (const UWorld* World = GetWorld())
     {
-        AActor* ReferenceActor = nullptr;
-        for (FConstPawnIterator It = World->GetPawnIterator(); It; ++It)
-        {
-            if (It->IsValid())
-            {
-                ReferenceActor = It->Get();
-                break;
-            }
-        }
-
+		AActor* ReferenceActor = nullptr;
         if (!ReferenceActor)
         {
             if (const APlayerController* PC = World->GetFirstPlayerController())
@@ -361,6 +396,7 @@ void UEMRNightShiftSpawnSubsystem::EnqueueImmediateRequest(float AdditionalRewar
 {
     EnqueueSpawnRequest(AdditionalRewardScalar, SourceTags);
     bImmediateRequestPending = true;
+    UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Immediate] Flag set, queue size=%d"), PendingSpawnRequests.Num());
 }
 
 

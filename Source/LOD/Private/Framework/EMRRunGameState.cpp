@@ -112,15 +112,15 @@ float AEMRRunGameState::GetBudget() const
 
 void AEMRRunGameState::SetRunPhase(EER_RunPhase NewPhase)
 {
-        if (!HasAuthority())
-        {
-                return;
-        }
+    if (!HasAuthority())
+    {
+            return;
+    }
 
     const EER_RunPhase PreviousPhase = RunPhase;
 
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetRunPhase %d -> %d"), static_cast<int32>(RunPhase), static_cast<int32>(NewPhase));
-        RunPhase = NewPhase;
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetRunPhase %d -> %d"), static_cast<int32>(RunPhase), static_cast<int32>(NewPhase));
+    RunPhase = NewPhase;
 
     if (PreviousPhase != EER_RunPhase::RunFinished && NewPhase == EER_RunPhase::RunFinished)
     {
@@ -155,8 +155,8 @@ void AEMRRunGameState::SetRunPhase(EER_RunPhase NewPhase)
         }
     }
 
-        // Call on server if we need it to do someting on it
-        OnRep_RunPhase();
+    // Call on server if we need it to do someting on it
+    OnRep_RunPhase();
 }
 
 

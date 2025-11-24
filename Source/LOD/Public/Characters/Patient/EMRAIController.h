@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -22,6 +21,9 @@ public:
     AEMRAIController();
     virtual void OnPossess(APawn* InPawn) override;
     virtual void OnUnPossess() override;
+
+    /** Re-run the behavior tree / blackboard setup (used after seamless travel or pool reuse). */
+    void RestartBehaviorTree();
 
 protected:
     virtual void BeginPlay() override;

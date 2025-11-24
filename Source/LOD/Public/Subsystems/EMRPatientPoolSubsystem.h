@@ -34,6 +34,8 @@ public:
     /** Prepares the pool for the provided NightShift definition (eg. MaxConcurrentPatients). */
     void PrewarmForNightShift(const UEMRNightShiftDefinition* Definition);
 
+	void SetPatientClass(TSubclassOf<AEMRPatient> InClass);
+	
 private:
     void DestroyPooledPatients();
     void RefreshPatientDataCache();
@@ -43,6 +45,8 @@ private:
     float GetWeightBonusForDifficulty(EEMRNightShiftDifficultyTier NightShiftDifficulty, const FGameplayTag& PatientDifficultyTag) const;
     AEMRPatient* SpawnPatient() const;
     void DeactivatePatient(AEMRPatient& Patient) const;
+
+	
 
     UPROPERTY()
     TArray<TWeakObjectPtr<AEMRPatient>> InactivePatients;

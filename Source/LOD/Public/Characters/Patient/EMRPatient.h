@@ -21,7 +21,7 @@ class AEMRPatient : public ACharacter, public IAbilitySystemInterface, public IE
 
 public:
 	AEMRPatient();
-	
+
 	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 
 	// IAbilitySystemInterface
@@ -29,10 +29,10 @@ public:
 
 	// IEMRInteractableInterface
 	virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
-	
+
 	void InitializeFromPatientData(const UEMRPatientData* InPatientData);
 
-	
+
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	const UEMRPatientData* GetPatientData() const { return PatientData; }
 
@@ -42,11 +42,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "EMR|Patient")
 	void SetCanReceiveTreatment(bool CanReceiveTreatment) { bCanReceiveTreatment = CanReceiveTreatment; }
 
-	
+
 protected:
         virtual void BeginPlay() override;
         virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
-	
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Abilities")
 	TObjectPtr<UEMRAbilitySystemComponent> AbilitySystemComponent;
 
