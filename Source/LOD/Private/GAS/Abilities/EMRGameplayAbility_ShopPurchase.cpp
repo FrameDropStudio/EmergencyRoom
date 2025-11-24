@@ -574,14 +574,12 @@ bool UEMRGameplayAbility_ShopPurchase::ResolveEconomyConfig() const
 	}
 
 	TArray<const UEMREconomySystemGenerics*> Generics;
-	if (!UEMRAssetManager::Get().CollectLoadedEconomySystemGenerics(Generics) || Generics.IsEmpty())
+	if (UEMRAssetManager::Get().CollectLoadedEconomySystemGenerics(Generics))
 	{
-		return false;
+		const UEMREconomySystemGenerics* Config = Generics[0];
+		CachedSpendGoldEffect = Config->GetSpendMoneyEffect();
+		CachedSpendGoldTag    = Config->GetCostSetByCallerTag();	
 	}
-
-	const UEMREconomySystemGenerics* Config = Generics[0];
-	CachedSpendGoldEffect = Config->GetSpendMoneyEffect();
-	CachedSpendGoldTag    = Config->GetCostSetByCallerTag();
 
 	return CachedSpendGoldEffect != nullptr && CachedSpendGoldTag.IsValid();
 }

@@ -28,8 +28,11 @@ void AEMRRunGameMode::BeginPlay()
         return;
     }
 
-    // Ensure patient data assets are loaded before the first NightShift.
-    UEMRAssetManager::Get().LoadPatients(FStreamableDelegate());
+    UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
+    AssetManager.LoadPatients(FStreamableDelegate());
+    AssetManager.LoadShopItems(FStreamableDelegate());
+    AssetManager.LoadEconomySystemGenerics(FStreamableDelegate());
+    AssetManager.LoadSubsystemConfig(FStreamableDelegate());
 
     bool bRestoredRun = false;
     if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
