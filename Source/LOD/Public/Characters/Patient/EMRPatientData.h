@@ -24,32 +24,6 @@ struct FEMRAttributeValue
 };
 
 
-USTRUCT(BlueprintType)
-struct FEMRPatientDifficultyReward
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Patient|Economy")
-	float BaseReward = 10.f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Patient|Economy")
-	float DifficultyMultiplier = 1.0f;
-};
-
-
-UCLASS(BlueprintType)
-class LOD_API UEMRPatientDifficultyConfig : public UDataAsset
-{
-	GENERATED_BODY()
-
-public:
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Patient|Difficulty", meta = (Categories = "EMR.Patient.Difficulty"))
-	TMap<FGameplayTag, FEMRPatientDifficultyReward> DifficultyRewards;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Patient|Difficulty")
-	float GlobalRewardScalar = 1.0f;
-};
-
 
 UCLASS()
 class LOD_API UEMRPatientData : public UPrimaryDataAsset
@@ -79,6 +53,12 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	float GetBaseRewardOverride() const { return BaseRewardOverride; }
+
+	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+	float GetDifficultyRewardMultiplier() const { return DifficultyRewardMultiplier; }
+
+	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+	float GetSpawnWeight() const { return SpawnWeight; }
 
 	// Medical Getters
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
@@ -131,6 +111,14 @@ private:
 
 	UPROPERTY(EditAnywhere, Category = "EMR|Economy", meta = (ClampMin = "0"))
 	float BaseRewardOverride = 0.f;
+
+	/** Multiplier applied to the reward based on patient difficulty. Higher = more reward. */
+	UPROPERTY(EditAnywhere, Category = "EMR|Economy", meta = (ClampMin = "0.1", ClampMax = "10.0"))
+	float DifficultyRewardMultiplier = 1.0f;
+
+	/** Spawn weight for this patient. Higher weight = more likely to spawn. */
+	UPROPERTY(EditAnywhere, Category = "EMR|Spawning", meta = (ClampMin = "0.0", ClampMax = "100.0"))
+	float SpawnWeight = 1.0f;
 
 
 	// Medical

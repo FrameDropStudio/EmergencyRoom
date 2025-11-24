@@ -17,10 +17,7 @@ void AEMRHubGameMode::BeginPlay()
 
     if (HasAuthority())
     {
-        // Keep subsystem cache in sync when opening the hub level.
-        SyncRunStateToSubsystem();
-
-        // Log the current state for debugging
+        // Log the current state for debugging (no need to sync again, already done before travel)
         if (AEMRRunGameState* RunGS = GetRunGameState())
         {
             UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] BeginPlay - GameState has %d available NightShifts"),

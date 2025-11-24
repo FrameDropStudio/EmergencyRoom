@@ -11,9 +11,9 @@ void AEMRPatientSpawnerTest::BeginPlay()
 {
     Super::BeginPlay();
 
-    UEMRAssetManager::Get().LoadPatients(
+   /* UEMRAssetManager::Get().LoadPatients(
         FStreamableDelegate::CreateUObject(this, &AEMRPatientSpawnerTest::OnPatientsDataLoaded)
-    );
+    );*/
 }
 
 
@@ -21,7 +21,7 @@ void AEMRPatientSpawnerTest::OnPatientsDataLoaded()
 {
 	if (!HasAuthority()) return;
 
-    CreatePatientPool(PoolSize);
+   // CreatePatientPool(PoolSize);
 }
 
 

@@ -202,7 +202,7 @@ void UEMRHubNightShiftSelectionWidget::UpdateMetadataDisplay(UEMRNightShiftDefin
         FText RewardText;
         if (Definition)
         {
-            if (const UEnum* RevenueEnum = StaticEnum<EEMRRevenuePotential>())
+            if (const UEnum* RevenueEnum = StaticEnum<EEMRNightShiftRevenuePotential>())
             {
                 RewardText = RevenueEnum->GetDisplayNameTextByValue(static_cast<int64>(Definition->RevenuePotential));
             }

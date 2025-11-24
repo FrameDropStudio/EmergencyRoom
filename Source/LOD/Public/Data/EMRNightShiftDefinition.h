@@ -6,14 +6,13 @@
 
 class UWorld;
 class UCurveFloat;
-class UEMRPatientDifficultyConfig;
 
 /**
  * Qualitative revenue potential for a NightShift.
  * This is used for UI and balancing, not as exact numeric values.
  */
 UENUM(BlueprintType)
-enum class EEMRRevenuePotential : uint8
+enum class EEMRNightShiftRevenuePotential : uint8
 {
     Low         UMETA(DisplayName = "Low"),
     Medium      UMETA(DisplayName = "Medium"),
@@ -34,21 +33,25 @@ enum class EEMRNightShiftDifficultyTier : uint8
 
 
 USTRUCT(BlueprintType)
-struct FEMRNightShiftSpawnLayer
+struct FEMRNightShiftSpawnModifier
 {
     GENERATED_BODY()
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn", meta = (Categories = "EMR.NightShift.Layer"))
-    FGameplayTag ActivationTag;
+	/** Gameplay tag to identify and enable/disable this modifier. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn", meta = (Categories = "EMR.NightShift.Modifier"))
+	FGameplayTag ModifierTag;
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn")
-    bool bEnabledByDefault = false;
+	/** If true, this modifier is active from the start of the night shift. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn")
+	bool bEnabledByDefault = false;
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn", meta = (AssetBundles = "SpawnCurves"))
-    TSoftObjectPtr<UCurveFloat> SpawnRateCurve;
+	/** Additional spawn rate curve (additive to base spawn). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn", meta = (AssetBundles = "SpawnCurves"))
+	TSoftObjectPtr<UCurveFloat> SpawnRateCurve;
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn", meta = (ClampMin = "0"))
-    float AdditionalRewardScalar = 0.0f;
+	/** Reward scalar bonus applied to patients spawned by this modifier. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn", meta = (ClampMin = "0"))
+	float AdditionalRewardScalar = 0.0f;
 };
 
 
@@ -57,8 +60,6 @@ struct FEMRNightShiftSpawnProfile
 {
     GENERATED_BODY()
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn")
-    EEMRNightShiftDifficultyTier DifficultyTier = EEMRNightShiftDifficultyTier::Standard;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn", meta = (ClampMin = "1"))
     int32 MaxConcurrentPatients = 12;
@@ -72,8 +73,13 @@ struct FEMRNightShiftSpawnProfile
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Economy")
     float BaseRewardScalar = 1.0f;
 
+    /** Global reward multiplier applied to ALL patients in this NightShift. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Economy", meta = (ClampMin = "0.5", ClampMax = "3.0"))
+    float NightShiftRewardScalar = 1.0f;
+
+	/** Optional modifiers (events, contextual spawn boosts). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn")
-    TArray<FEMRNightShiftSpawnLayer> Layers;
+    TArray<FEMRNightShiftSpawnModifier> SpawnModifiers;
 };
 
 
@@ -118,7 +124,7 @@ public:
      * This does NOT directly define quotas, it only helps choose NightShifts and tune spawn logic.
      */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "NightShift")
-    EEMRRevenuePotential RevenuePotential = EEMRRevenuePotential::Medium;
+    EEMRNightShiftRevenuePotential RevenuePotential = EEMRNightShiftRevenuePotential::Medium;
 
 	
     /**
@@ -144,8 +150,4 @@ public:
     /** Optional tag to define the reception layout for this NightShift. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Patients", meta = (Categories = "EMR.NightShift.Reception"))
     FGameplayTag ReceptionLayoutTag;
-
-    /** Optional difficulty configuration for patients in this NightShift. */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Patients")
-    TSoftObjectPtr<UEMRPatientDifficultyConfig> PatientDifficultyConfig;
 };

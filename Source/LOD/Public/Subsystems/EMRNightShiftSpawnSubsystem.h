@@ -27,6 +27,11 @@ struct FEMRNightShiftSpawnRequest
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
     FGameplayTagContainer SourceTags;
+
+	bool operator<(const FEMRNightShiftSpawnRequest& Other) const
+	{
+		return SequenceId > Other.SequenceId; // Inverted: heap uses max-heap by default
+	}
 };
 
 
@@ -49,7 +54,7 @@ public:
     void StopNightShiftSpawning();
 
     UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
-    void SetSpawnLayerEnabled(FGameplayTag LayerTag, bool bEnabled);
+    void SetSpawnModifierEnabled(FGameplayTag ModifierTag, bool bEnabled);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
     void NotifyActivePatientReleased();
@@ -71,9 +76,9 @@ public:
     FNightShiftSpawnRequestBP OnSpawnRequestReady_BP;
 
 private:
-    struct FSpawnLayerState
+    struct FSpawnModifierState
     {
-        FEMRNightShiftSpawnLayer LayerDefinition;
+        FEMRNightShiftSpawnModifier ModifierDefinition;
         TObjectPtr<UCurveFloat> SpawnCurve = nullptr;
         float Accumulator = 0.f;
         bool bEnabled = false;
@@ -85,7 +90,7 @@ private:
     float EvaluateRatePerSecond(const UCurveFloat* Curve) const;
     float BuildRewardScalar(float AdditionalScalar) const;
     void GenerateBaseRequests(float DeltaTime);
-    void GenerateLayerRequests(float DeltaTime);
+    void GenerateModifierRequests(float DeltaTime);
     void PumpQueue();
     void EnqueueSpawnRequest(float AdditionalRewardScalar, const FGameplayTagContainer& SourceTags);
     void EnqueueImmediateRequest(float AdditionalRewardScalar, const FGameplayTagContainer& SourceTags);
@@ -100,7 +105,7 @@ private:
 	UPROPERTY()
     TObjectPtr<UCurveFloat> PlayerCountMultiplierCurve = nullptr;
 	
-    TArray<FSpawnLayerState> LayerStates;
+    TArray<FSpawnModifierState> ModifierStates;
 
     bool bSpawningEnabled = false;
     bool bImmediateRequestPending = false;

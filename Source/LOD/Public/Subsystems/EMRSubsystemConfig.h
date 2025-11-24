@@ -47,6 +47,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
     UDataTable* GetNavigationIntentMappingTable() const { return NavigationIntentMappingTable; }
 
+	UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
+	UDataTable* GetPatientSpawnPreferencesTable() const { return PatientSpawnPreferencesTable; }
+
 private:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRAttributeToTagMapping"))
 	TObjectPtr<UDataTable> AttributeToTagMapping = nullptr;
@@ -69,5 +72,8 @@ private:
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRNavigationTargetData"))
     TObjectPtr<UDataTable> NavigationIntentMappingTable = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRPatientSpawnPreferenceRow"))
+    TObjectPtr<UDataTable> PatientSpawnPreferencesTable = nullptr;
 };
 

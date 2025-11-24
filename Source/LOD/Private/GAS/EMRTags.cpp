@@ -141,6 +141,11 @@ namespace EMRTags
         	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Basic, "EMR.GameMode.NightShift.Basic", "The Basic NightShift.");
         	UE_DEFINE_GAMEPLAY_TAG_COMMENT(FootballMatch, "EMR.GameMode.NightShift.FootballMatch", "The FootballMatch NightShift.");
         	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Riots, "EMR.GameMode.NightShift.Riots", "The Riots NightShift.");
+        	
+	        namespace Modifier
+	        {
+	        	UE_DEFINE_GAMEPLAY_TAG_COMMENT(BusAccident, "EMR.GameMode.NightShift.Modifier.BusAccident", "The Basic NightShift.");
+	        }
         }
     }
 
@@ -353,12 +358,13 @@ namespace EMRTags
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(LabAnalyzer, "EMR.Patient.ExamCompleted.LabAnalyzer", "Patient has completed a laboratory analysis");
         }
 
-		namespace Severity
+		namespace Difficulty
 		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Level1, "EMR.Patient.Severity.Level1", "Green - Minor severity");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Level2, "EMR.Patient.Severity.Level2", "Yellow - Moderate severity");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Level3, "EMR.Patient.Severity.Level3", "Orange - Urgent severity");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Level4, "EMR.Patient.Severity.Level4", "Red - Critical severity");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Calm, "EMR.Patient.Difficulty.Calm", "Green - Minor severity");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Standard, "EMR.Patient.Difficulty.Standard", "Yellow - Moderate severity");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Intensifying, "EMR.Patient.Difficulty.Intensifying", "Orange - Urgent severity");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Critical, "EMR.Patient.Difficulty.Critical", "Red - Critical severity");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Catastrophic, "EMR.Patient.Difficulty.Catastrophic", "Red - Critical severity");
 		}
 
 		namespace ExamQueue

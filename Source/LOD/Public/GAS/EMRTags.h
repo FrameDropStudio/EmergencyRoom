@@ -149,6 +149,11 @@ namespace EMRTags
         	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Basic);
         	UE_DECLARE_GAMEPLAY_TAG_EXTERN(FootballMatch);
         	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Riots);
+        	
+	        namespace Modifier
+	        {
+	        	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BusAccident);
+	        }
         }
     }
 
@@ -302,7 +307,7 @@ namespace EMRTags
             UE_DECLARE_GAMEPLAY_TAG_EXTERN(LabAnalyzer);
         }
 
-		namespace Severity
+		namespace Difficulty
 		{
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Level1); 
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Level2);  

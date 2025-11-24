@@ -50,7 +50,7 @@ void AEMRGameMode::BeginPlay()
 
 AEMRRunGameState* AEMRGameMode::GetRunGameState() const
 {
-        return GetGameState<AEMRRunGameState>();
+    return GetGameState<AEMRRunGameState>();
 }
 
 
@@ -201,7 +201,7 @@ void AEMRGameMode::PrepareNextNightShiftSelection()
         }
 
         // Compute how many unique revenue potentials are available to guarantee one of each.
-        TSet<EEMRRevenuePotential> UniquePotentials;
+        TSet<EEMRNightShiftRevenuePotential> UniquePotentials;
         for (const UEMRNightShiftDefinition* NightShift : LoadedNightShifts)
         {
             if (NightShift)
@@ -215,7 +215,7 @@ void AEMRGameMode::PrepareNextNightShiftSelection()
 
         auto BuildBuckets = [](const TArray<UEMRNightShiftDefinition*>& Source)
         {
-            TMap<EEMRRevenuePotential, TArray<UEMRNightShiftDefinition*>> Buckets;
+            TMap<EEMRNightShiftRevenuePotential, TArray<UEMRNightShiftDefinition*>> Buckets;
             for (UEMRNightShiftDefinition* NightShift : Source)
             {
                 if (NightShift)
@@ -237,15 +237,15 @@ void AEMRGameMode::PrepareNextNightShiftSelection()
             return Bucket[Index];
         };
 
-        const TMap<EEMRRevenuePotential, TArray<UEMRNightShiftDefinition*>> PreferredBuckets = BuildBuckets(AvailableNightShifts);
-        const TMap<EEMRRevenuePotential, TArray<UEMRNightShiftDefinition*>> FallbackBuckets  = BuildBuckets(LoadedNightShifts);
+        const TMap<EEMRNightShiftRevenuePotential, TArray<UEMRNightShiftDefinition*>> PreferredBuckets = BuildBuckets(AvailableNightShifts);
+        const TMap<EEMRNightShiftRevenuePotential, TArray<UEMRNightShiftDefinition*>> FallbackBuckets  = BuildBuckets(LoadedNightShifts);
 
         TArray<UEMRNightShiftDefinition*> Selection;
         Selection.Reserve(TargetSelectionCount);
 
         // First, guarantee one NightShift per revenue potential when possible.
-        const EEMRRevenuePotential OrderedPotentials[] = {EEMRRevenuePotential::Low, EEMRRevenuePotential::Medium, EEMRRevenuePotential::High, EEMRRevenuePotential::VeryHigh};
-        for (EEMRRevenuePotential Potential : OrderedPotentials)
+        const EEMRNightShiftRevenuePotential OrderedPotentials[] = {EEMRNightShiftRevenuePotential::Low, EEMRNightShiftRevenuePotential::Medium, EEMRNightShiftRevenuePotential::High, EEMRNightShiftRevenuePotential::VeryHigh};
+        for (EEMRNightShiftRevenuePotential Potential : OrderedPotentials)
         {
             const TArray<UEMRNightShiftDefinition*>* PotentialBucket = PreferredBuckets.Find(Potential);
             const TArray<UEMRNightShiftDefinition*>* FallbackBucket   = FallbackBuckets.Find(Potential);
@@ -628,7 +628,18 @@ void AEMRGameMode::HandleRestoredRunState()
     {
     case EER_RunPhase::Hub:
         UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] Resuming in Hub phase"));
-        PrepareNextNightShiftSelection();
+        
+        // If NightShifts are already prepared (travel from Hub), skip preparation
+        if (RunGS->GetAvailableNextNightShifts().Num() > 0)
+        {
+            UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] NightShifts already prepared (%d), skipping"),
+                RunGS->GetAvailableNextNightShifts().Num());
+        }
+        else
+        {
+            // Otherwise (load from save), prepare now
+            PrepareNextNightShiftSelection();
+        }
         break;
 
     case EER_RunPhase::InNightShift:

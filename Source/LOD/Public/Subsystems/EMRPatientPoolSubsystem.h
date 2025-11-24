@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Data/EMRNightShiftDefinition.h"
 #include "Subsystems/WorldSubsystem.h"
 
 #include "EMRPatientPoolSubsystem.generated.h"
@@ -8,6 +9,7 @@
 class AEMRPatient;
 class UEMRNightShiftDefinition;
 class UEMRPatientData;
+class UDataTable;
 
 /**
  * Pool of patient actors that keeps a stable set of instances alive across a run.
@@ -35,7 +37,10 @@ public:
 private:
     void DestroyPooledPatients();
     void RefreshPatientDataCache();
+    void LoadSpawnPreferences();
     const UEMRPatientData* SelectPatientData() const;
+    const UEMRPatientData* SelectPatientDataWeighted() const;
+    float GetWeightBonusForDifficulty(EEMRNightShiftDifficultyTier NightShiftDifficulty, const FGameplayTag& PatientDifficultyTag) const;
     AEMRPatient* SpawnPatient() const;
     void DeactivatePatient(AEMRPatient& Patient) const;
 
@@ -50,6 +55,14 @@ private:
 
     UPROPERTY()
     TSubclassOf<AEMRPatient> PatientClass = nullptr;
+
+    /** Current NightShift definition used for spawn weighting. */
+    UPROPERTY()
+    TObjectPtr<const UEMRNightShiftDefinition> CurrentNightShiftDefinition = nullptr;
+
+    /** Cached spawn preferences table loaded from SubsystemConfig. */
+    UPROPERTY()
+    TObjectPtr<UDataTable> CachedSpawnPreferencesTable = nullptr;
 
     int32 TargetPoolSize = 0;
 

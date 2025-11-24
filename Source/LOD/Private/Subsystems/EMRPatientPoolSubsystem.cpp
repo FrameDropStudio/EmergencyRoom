@@ -1,19 +1,26 @@
 #include "Subsystems/EMRPatientPoolSubsystem.h"
 
 #include "Characters/Patient/EMRPatient.h"
+#include "Characters/Patient/EMRPatientData.h"
+#include "Data/EMRPatientSpawnPreferences.h"
 #include "Framework/EMRAssetManager.h"
 #include "Data/EMRNightShiftDefinition.h"
+#include "Subsystems/EMRSubsystemConfig.h"
 #include "GameFramework/Actor.h"
+#include "Engine/DataTable.h"
+
 
 namespace
 {
     static constexpr ESpawnActorCollisionHandlingMethod SpawnCollisionHandling = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 }
 
+
 bool UEMRPatientPoolSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
     return WorldType == EWorldType::Game || WorldType == EWorldType::PIE || WorldType == EWorldType::GamePreview;
 }
+
 
 void UEMRPatientPoolSubsystem::InitializePool(int32 Size)
 {
@@ -74,7 +81,7 @@ AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient()
         }
 
         AEMRPatient* Patient = Candidate.Get();
-        const UEMRPatientData* PatientData = SelectPatientData();
+        const UEMRPatientData* PatientData = SelectPatientDataWeighted();
         if (Patient && PatientData)
         {
             Patient->InitializeFromPatientData(PatientData);
@@ -94,7 +101,7 @@ AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient()
 
     if (AEMRPatient* Patient = SpawnPatient())
     {
-        const UEMRPatientData* PatientData = SelectPatientData();
+        const UEMRPatientData* PatientData = SelectPatientDataWeighted();
         if (PatientData)
         {
             Patient->InitializeFromPatientData(PatientData);
@@ -125,14 +132,11 @@ void UEMRPatientPoolSubsystem::ReleasePatient(AEMRPatient* Patient)
 
 void UEMRPatientPoolSubsystem::PrewarmForNightShift(const UEMRNightShiftDefinition* Definition)
 {
+    CurrentNightShiftDefinition = Definition;
+
     if (Definition)
     {
         InitializePool(Definition->SpawnProfile.MaxConcurrentPatients);
-
-        if (Definition->PatientDifficultyConfig.IsValid())
-        {
-            Definition->PatientDifficultyConfig.LoadSynchronous();
-        }
     }
     else
     {
@@ -157,19 +161,39 @@ void UEMRPatientPoolSubsystem::DestroyPooledPatients()
     CachedPatientData.Reset();
 }
 
+
 void UEMRPatientPoolSubsystem::RefreshPatientDataCache()
 {
-    if (UEMRAssetManager* AssetManager = UEMRAssetManager::GetIfValid())
+    TArray<const UEMRPatientData*> LoadedPatients;
+    if (UEMRAssetManager::Get().CollectLoadedPatients(LoadedPatients))
     {
-        TArray<const UEMRPatientData*> LoadedPatients;
-        if (AssetManager->CollectLoadedPatients(LoadedPatients))
+        CachedPatientData.Reset();
+        for (const UEMRPatientData* PatientData : LoadedPatients)
         {
-            CachedPatientData.Reset();
-            for (const UEMRPatientData* PatientData : LoadedPatients)
-            {
-                CachedPatientData.Add(PatientData);
-            }
+            CachedPatientData.Add(PatientData);
         }
+    }
+
+    LoadSpawnPreferences();
+}
+
+void UEMRPatientPoolSubsystem::LoadSpawnPreferences()
+{
+    if (CachedSpawnPreferencesTable)
+    {
+        return; // Already loaded
+    }
+
+    TArray<const UEMRSubsystemConfig*> Configs;
+    if (!UEMRAssetManager::Get().CollectLoadedSubsystemConfig(Configs) || Configs.Num() == 0)
+    {
+        return;
+    }
+
+    const UEMRSubsystemConfig* Config = Configs[0];
+    if (Config)
+    {
+        CachedSpawnPreferencesTable = Config->GetPatientSpawnPreferencesTable();
     }
 }
 
@@ -182,6 +206,95 @@ const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientData() const
 
     const int32 Index = FMath::RandRange(0, CachedPatientData.Num() - 1);
     return CachedPatientData[Index];
+}
+
+const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientDataWeighted() const
+{
+    if (CachedPatientData.Num() == 0)
+    {
+        return nullptr;
+    }
+
+    // If no NightShift definition, fallback to uniform random selection
+    if (!CurrentNightShiftDefinition)
+    {
+        return SelectPatientData();
+    }
+
+    // Build weighted array based on SpawnWeight and NightShift difficulty
+    TArray<float> Weights;
+    Weights.Reserve(CachedPatientData.Num());
+
+    float TotalWeight = 0.0f;
+
+    for (const UEMRPatientData* PatientData : CachedPatientData)
+    {
+        if (!PatientData)
+        {
+            Weights.Add(0.0f);
+            continue;
+        }
+
+        float Weight = PatientData->GetSpawnWeight();
+
+        // Apply difficulty tier matching bonus using DataTable lookup
+        const FGameplayTag PatientDifficultyTag = PatientData->GetDifficultyTier();
+        const EEMRNightShiftDifficultyTier NightShiftDifficulty = CurrentNightShiftDefinition->DifficultyTier;
+
+        const float WeightBonus = GetWeightBonusForDifficulty(NightShiftDifficulty, PatientDifficultyTag);
+        Weight *= WeightBonus;
+
+        Weights.Add(Weight);
+        TotalWeight += Weight;
+    }
+
+    // Weighted random selection
+    if (TotalWeight <= 0.0f)
+    {
+        return SelectPatientData(); // Fallback to uniform
+    }
+
+    const float RandomValue = FMath::FRandRange(0.0f, TotalWeight);
+    float Accumulator = 0.0f;
+
+    for (int32 Index = 0; Index < CachedPatientData.Num(); ++Index)
+    {
+        Accumulator += Weights[Index];
+        if (RandomValue <= Accumulator)
+        {
+            return CachedPatientData[Index];
+        }
+    }
+
+    // Fallback (should never happen)
+    return CachedPatientData.Last();
+}
+
+float UEMRPatientPoolSubsystem::GetWeightBonusForDifficulty(const EEMRNightShiftDifficultyTier NightShiftDifficulty, const FGameplayTag& PatientDifficultyTag) const
+{
+    if (!CachedSpawnPreferencesTable)
+    {
+        return 1.0f; // No bonus if no table
+    }
+
+    // Find the row matching the NightShift difficulty
+    TArray<FEMRPatientSpawnPreferenceRow*> AllRows;
+    CachedSpawnPreferencesTable->GetAllRows<FEMRPatientSpawnPreferenceRow>(TEXT("GetWeightBonusForDifficulty"), AllRows);
+
+    for (const FEMRPatientSpawnPreferenceRow* Row : AllRows)
+    {
+        if (Row && Row->NightShiftDifficulty == NightShiftDifficulty)
+        {
+            // Check if patient difficulty tag matches any preferred tags
+            if (Row->PreferredPatientDifficulties.HasTag(PatientDifficultyTag))
+            {
+                return Row->MatchingDifficultyWeightBonus;
+            }
+            break; // Found the right row, no match
+        }
+    }
+
+    return 1.0f; // Default: no bonus
 }
 
 AEMRPatient* UEMRPatientPoolSubsystem::SpawnPatient() const

@@ -8,10 +8,12 @@ namespace
     static constexpr float PlayerRefreshInterval = 1.0f;
 }
 
+
 void UEMRNightShiftSpawnSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
 }
+
 
 void UEMRNightShiftSpawnSubsystem::Deinitialize()
 {
@@ -19,15 +21,18 @@ void UEMRNightShiftSpawnSubsystem::Deinitialize()
     Super::Deinitialize();
 }
 
+
 void UEMRNightShiftSpawnSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
     Super::OnWorldBeginPlay(InWorld);
 }
 
+
 TStatId UEMRNightShiftSpawnSubsystem::GetStatId() const
 {
     RETURN_QUICK_DECLARE_CYCLE_STAT(UEMRNightShiftSpawnSubsystem, STATGROUP_Tickables);
 }
+
 
 void UEMRNightShiftSpawnSubsystem::Tick(float DeltaTime)
 {
@@ -52,7 +57,7 @@ void UEMRNightShiftSpawnSubsystem::Tick(float DeltaTime)
     }
 
     GenerateBaseRequests(DeltaTime);
-    GenerateLayerRequests(DeltaTime);
+    GenerateModifierRequests(DeltaTime);
 
     if (bImmediateRequestPending)
     {
@@ -61,6 +66,7 @@ void UEMRNightShiftSpawnSubsystem::Tick(float DeltaTime)
 
     PumpQueue();
 }
+
 
 bool UEMRNightShiftSpawnSubsystem::StartNightShiftSpawning(const UEMRNightShiftDefinition* Definition)
 {
@@ -77,14 +83,14 @@ bool UEMRNightShiftSpawnSubsystem::StartNightShiftSpawning(const UEMRNightShiftD
     BaseSpawnCurve = Definition->SpawnProfile.SpawnRateCurve.LoadSynchronous();
     PlayerCountMultiplierCurve = Definition->SpawnProfile.PlayerCountMultiplierCurve.LoadSynchronous();
 
-    LayerStates.Reset();
-    for (const FEMRNightShiftSpawnLayer& Layer : Definition->SpawnProfile.Layers)
+    ModifierStates.Reset();
+    for (const FEMRNightShiftSpawnModifier& Modifier : Definition->SpawnProfile.SpawnModifiers)
     {
-        FSpawnLayerState& LayerState = LayerStates.AddDefaulted_GetRef();
-        LayerState.LayerDefinition = Layer;
-        LayerState.SpawnCurve = Layer.SpawnRateCurve.LoadSynchronous();
-        LayerState.bEnabled = Layer.bEnabledByDefault;
-        LayerState.Accumulator = 0.f;
+        FSpawnModifierState& ModifierState = ModifierStates.AddDefaulted_GetRef();
+        ModifierState.ModifierDefinition = Modifier;
+        ModifierState.SpawnCurve = Modifier.SpawnRateCurve.LoadSynchronous();
+        ModifierState.bEnabled = Modifier.bEnabledByDefault;
+        ModifierState.Accumulator = 0.f;
     }
 
     RefreshPlayerCount();
@@ -93,32 +99,47 @@ bool UEMRNightShiftSpawnSubsystem::StartNightShiftSpawning(const UEMRNightShiftD
     return true;
 }
 
+
 void UEMRNightShiftSpawnSubsystem::StopNightShiftSpawning()
 {
     bSpawningEnabled = false;
     bImmediateRequestPending = false;
     ActiveDefinition.Reset();
-    LayerStates.Reset();
+    ModifierStates.Reset();
     PendingSpawnRequests.Reset();
 }
 
-void UEMRNightShiftSpawnSubsystem::SetSpawnLayerEnabled(FGameplayTag LayerTag, bool bEnabled)
+
+void UEMRNightShiftSpawnSubsystem::SetSpawnModifierEnabled(FGameplayTag ModifierTag, bool bEnabled)
 {
-    for (FSpawnLayerState& LayerState : LayerStates)
+    for (FSpawnModifierState& ModifierState : ModifierStates)
     {
-        if (LayerState.LayerDefinition.ActivationTag == LayerTag)
+        if (ModifierState.ModifierDefinition.ModifierTag == ModifierTag)
         {
-            LayerState.bEnabled = bEnabled;
-            LayerState.Accumulator = 0.f;
+            ModifierState.bEnabled = bEnabled;
+            ModifierState.Accumulator = 0.f;
             break;
         }
     }
 }
 
+
 void UEMRNightShiftSpawnSubsystem::NotifyActivePatientReleased()
 {
     ActivePatientCount = FMath::Max(0, ActivePatientCount - 1);
 }
+
+
+void UEMRNightShiftSpawnSubsystem::RequestImmediateSpawn(float AdditionalRewardScalar, const FGameplayTagContainer& SourceTags)
+{
+	if (!bSpawningEnabled)
+	{
+		return;
+	}
+
+	EnqueueImmediateRequest(AdditionalRewardScalar, SourceTags);
+}
+
 
 void UEMRNightShiftSpawnSubsystem::ResetRuntimeState()
 {
@@ -194,29 +215,30 @@ void UEMRNightShiftSpawnSubsystem::GenerateBaseRequests(float DeltaTime)
     }
 }
 
-void UEMRNightShiftSpawnSubsystem::GenerateLayerRequests(float DeltaTime)
+void UEMRNightShiftSpawnSubsystem::GenerateModifierRequests(float DeltaTime)
 {
-    for (FSpawnLayerState& LayerState : LayerStates)
+    for (FSpawnModifierState& ModifierState : ModifierStates)
     {
-        if (!LayerState.bEnabled || !LayerState.SpawnCurve)
+        if (!ModifierState.bEnabled || !ModifierState.SpawnCurve)
         {
             continue;
         }
 
-        const float RatePerSecond = EvaluateRatePerSecond(LayerState.SpawnCurve);
+        const float RatePerSecond = EvaluateRatePerSecond(ModifierState.SpawnCurve);
         if (RatePerSecond <= 0.f)
         {
             continue;
         }
 
-        LayerState.Accumulator += RatePerSecond * DeltaTime;
-        while (LayerState.Accumulator >= 1.f)
+        ModifierState.Accumulator += RatePerSecond * DeltaTime;
+        while (ModifierState.Accumulator >= 1.f)
         {
-            LayerState.Accumulator -= 1.f;
-            EnqueueSpawnRequest(LayerState.LayerDefinition.AdditionalRewardScalar, FGameplayTagContainer(LayerState.LayerDefinition.ActivationTag));
+            ModifierState.Accumulator -= 1.f;
+            EnqueueSpawnRequest(ModifierState.ModifierDefinition.AdditionalRewardScalar, FGameplayTagContainer(ModifierState.ModifierDefinition.ModifierTag));
         }
     }
 }
+
 
 void UEMRNightShiftSpawnSubsystem::PumpQueue()
 {
@@ -237,26 +259,26 @@ void UEMRNightShiftSpawnSubsystem::PumpQueue()
     bImmediateRequestPending = false;
 }
 
+
 void UEMRNightShiftSpawnSubsystem::EnqueueSpawnRequest(float AdditionalRewardScalar, const FGameplayTagContainer& SourceTags)
 {
     FEMRNightShiftSpawnRequest NewRequest;
     NewRequest.SequenceId = ++SpawnSequenceCounter;
     NewRequest.RequestTimestamp = ElapsedSeconds;
-    NewRequest.RequestedDifficulty = ActiveProfile.DifficultyTier;
+    NewRequest.RequestedDifficulty = ActiveDefinition.IsValid() ? ActiveDefinition->DifficultyTier : EEMRNightShiftDifficultyTier::Standard;
     NewRequest.RewardScalar = BuildRewardScalar(AdditionalRewardScalar);
     NewRequest.SourceTags = SourceTags;
 
-    PendingSpawnRequests.HeapPush(NewRequest, [](const FEMRNightShiftSpawnRequest& A, const FEMRNightShiftSpawnRequest& B)
-    {
-        return A.SequenceId > B.SequenceId;
-    });
+	PendingSpawnRequests.HeapPush(NewRequest);
 }
+
 
 void UEMRNightShiftSpawnSubsystem::EnqueueImmediateRequest(float AdditionalRewardScalar, const FGameplayTagContainer& SourceTags)
 {
     EnqueueSpawnRequest(AdditionalRewardScalar, SourceTags);
     bImmediateRequestPending = true;
 }
+
 
 AEMRRunGameState* UEMRNightShiftSpawnSubsystem::GetRunGameState() const
 {
