@@ -24,6 +24,33 @@ struct FEMRAttributeValue
 };
 
 
+USTRUCT(BlueprintType)
+struct FEMRPatientDifficultyReward
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Patient|Economy")
+	float BaseReward = 10.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Patient|Economy")
+	float DifficultyMultiplier = 1.0f;
+};
+
+
+UCLASS(BlueprintType)
+class LOD_API UEMRPatientDifficultyConfig : public UDataAsset
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Patient|Difficulty", meta = (Categories = "EMR.Patient.Difficulty"))
+	TMap<FGameplayTag, FEMRPatientDifficultyReward> DifficultyRewards;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Patient|Difficulty")
+	float GlobalRewardScalar = 1.0f;
+};
+
+
 UCLASS()
 class LOD_API UEMRPatientData : public UPrimaryDataAsset
 {
@@ -46,6 +73,12 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	FGameplayTag GetParticularity() const { return Type; }
+
+	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+	FGameplayTag GetDifficultyTier() const { return DifficultyTier; }
+
+	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+	float GetBaseRewardOverride() const { return BaseRewardOverride; }
 
 	// Medical Getters
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
@@ -92,6 +125,12 @@ private:
 
 	UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Type"))
 	FGameplayTag Type;
+
+	UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Difficulty"))
+	FGameplayTag DifficultyTier;
+
+	UPROPERTY(EditAnywhere, Category = "EMR|Economy", meta = (ClampMin = "0"))
+	float BaseRewardOverride = 0.f;
 
 
 	// Medical

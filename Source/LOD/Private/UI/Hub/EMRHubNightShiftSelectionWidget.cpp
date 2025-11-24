@@ -186,8 +186,15 @@ void UEMRHubNightShiftSelectionWidget::UpdateMetadataDisplay(UEMRNightShiftDefin
 {
     if (Text_Difficulty)
     {
-        const int32 DangerRating = Definition ? Definition->DangerRating : 0;
-        Text_Difficulty->SetText(Definition ? FText::AsNumber(DangerRating) : FText());
+        FText DifficultyText;
+        if (Definition)
+        {
+            if (const UEnum* DifficultyEnum = StaticEnum<EEMRNightShiftDifficultyTier>())
+            {
+                DifficultyText = DifficultyEnum->GetDisplayNameTextByValue(static_cast<int64>(Definition->DifficultyTier));
+            }
+        }
+        Text_Difficulty->SetText(DifficultyText);
     }
 
     if (Text_Reward)

@@ -4,6 +4,7 @@
 #include "Data/EMRNightShiftDefinition.h"
 #include "Framework/EMRRunGameState.h"
 #include "Subsystems/EMRRunProgressionSubsystem.h"
+#include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Engine/World.h"
 
 AEMRGameMode::AEMRGameMode()
@@ -19,18 +20,27 @@ void AEMRGameMode::BeginPlay()
 
     UE_LOG(LogTemp, Log, TEXT("[GameMode] BeginPlay - HasAuthority: %s"), HasAuthority() ? TEXT("YES") : TEXT("NO"));
 
-    if (HasAuthority())
+    if (!HasAuthority())
     {
-        // Try to restore data from a previous level travel (Hub <-> NightShift)
-        if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
-        {
-            if (ProgressionSubsystem->ApplyToGameState(GetRunGameState()))
-            {
-                UE_LOG(LogTemp, Log, TEXT("[GameMode] BeginPlay - Restored run from ProgressionSubsystem"));
-                return;
-            }
-        }
+        return;
+    }
 
+    bool bRestoredRun = false;
+    if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+    {
+        if (ProgressionSubsystem->ApplyToGameState(GetRunGameState()))
+        {
+            UE_LOG(LogTemp, Log, TEXT("[GameMode] BeginPlay - Restored run from ProgressionSubsystem"));
+            bRestoredRun = true;
+        }
+    }
+
+    if (bRestoredRun)
+    {
+        HandleRestoredRunState();
+    }
+    else
+    {
         UE_LOG(LogTemp, Log, TEXT("[GameMode] BeginPlay - Starting new run"));
         StartNewRun();
     }
@@ -332,25 +342,25 @@ void AEMRGameMode::StartNightShift(UEMRNightShiftDefinition* NightShiftDefinitio
 {
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] StartNightShift %s"), NightShiftDefinition ? *NightShiftDefinition->GetName() : TEXT("nullptr"));
 
-	AEMRRunGameState* RunGS = GetRunGameState();
-	if (!RunGS || !NightShiftDefinition)
-	{
-		return;
-	}
+    AEMRRunGameState* RunGS = GetRunGameState();
+    if (!RunGS || !NightShiftDefinition)
+    {
+        return;
+    }
 
     RunGS->SetCurrentNightShiftDefinition(NightShiftDefinition);
-
     RunGS->SetRunPhase(EER_RunPhase::InNightShift);
 
-	// Setup NightShift timer
-	const float NightShiftDuration = NightShiftDefinition->ExpectedDurationSeconds > 0.f
-		? NightShiftDefinition->ExpectedDurationSeconds
-		: DefaultNightShiftDurationSeconds;
+    const float NightShiftDuration = NightShiftDefinition->ExpectedDurationSeconds > 0.f
+        ? NightShiftDefinition->ExpectedDurationSeconds
+        : DefaultNightShiftDurationSeconds;
 
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] NightShift duration %.2fs"), NightShiftDuration);
     RunGS->SetRemainingTimeInNightShift(NightShiftDuration);
 
     SyncRunStateToSubsystem();
+
+    StartNightShiftRuntimeSystems(NightShiftDefinition);
 
     const bool bTravelTriggered = TravelToNightShiftLevel(NightShiftDefinition);
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] Travel triggered: %s"), bTravelTriggered ? TEXT("YES") : TEXT("NO"));
@@ -389,6 +399,11 @@ bool AEMRGameMode::TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftD
         UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][GameMode] ProgressionSubsystem not found"));
     }
 
+    if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+    {
+        SpawnSubsystem->StopNightShiftSpawning();
+    }
+
     const FSoftObjectPath LevelPath = NightShiftDefinition->HospitalLevel.ToSoftObjectPath();
     const FString LevelLongName = LevelPath.GetLongPackageName();
 
@@ -398,7 +413,6 @@ bool AEMRGameMode::TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftD
         return false;
     }
 
-    // Strip PIE prefixes so the URL is valid for both server travel and client RPC travel.
     const FString SanitizedLevelLongName = UWorld::RemovePIEPrefix(LevelLongName);
 
     const FString ClientTravelURL = SanitizedLevelLongName;
@@ -455,6 +469,11 @@ void AEMRGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
 
 void AEMRGameMode::HandleNightShiftFinished()
 {
+    if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = GetWorld()->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+    {
+        SpawnSubsystem->StopNightShiftSpawning();
+    }
+
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] HandleNightShiftFinished"));
 
 	AEMRRunGameState* RunGS = GetRunGameState();
@@ -578,4 +597,59 @@ void AEMRGameMode::HandleFinalMissionUnlocked()
 
 	// TODO:
 	// - Expose a special "final mission" contract in the hub
+}
+
+void AEMRGameMode::HandleRestoredRunState()
+{
+    AEMRRunGameState* RunGS = GetRunGameState();
+    if (!RunGS)
+    {
+        return;
+    }
+
+    switch (RunGS->GetRunPhase())
+    {
+    case EER_RunPhase::Hub:
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] Resuming in Hub phase"));
+        PrepareNextNightShiftSelection();
+        break;
+
+    case EER_RunPhase::InNightShift:
+    {
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] Resuming active NightShift"));
+        if (UEMRNightShiftDefinition* ActiveDefinition = RunGS->GetCurrentNightShiftDefinition())
+        {
+            StartNightShiftRuntimeSystems(ActiveDefinition);
+        }
+        else
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][GameMode] Missing NightShiftDefinition while resuming"));
+            PrepareNextNightShiftSelection();
+        }
+        break;
+    }
+
+    default:
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] Resuming phase %d"), static_cast<int32>(RunGS->GetRunPhase()));
+        break;
+    }
+}
+
+void AEMRGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* NightShiftDefinition)
+{
+    if (!NightShiftDefinition)
+    {
+        return;
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+        {
+            if (!SpawnSubsystem->StartNightShiftSpawning(NightShiftDefinition))
+            {
+                UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][GameMode] Failed to start spawn subsystem for %s"), *NightShiftDefinition->GetName());
+            }
+        }
+    }
 }

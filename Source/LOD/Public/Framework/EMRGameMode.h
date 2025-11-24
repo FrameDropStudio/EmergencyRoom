@@ -120,27 +120,23 @@ protected:
     /** Build the list of available NightShifts for the next selection in the hub. */
     void PrepareNextNightShiftSelection();
 
-
     void StartNightShift(UEMRNightShiftDefinition* NightShiftDefinition);
 
     bool TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftDefinition);
 
     void NotifyControllersOfPendingTravel(const FString& TravelURL);
 
-    // Called when a NightShift has finished (time elapsed or custom condition).
     void HandleNightShiftFinished();
 
-    /**
-     * Evaluate end of cycle:
-     * - check TotalRevenue vs CurrentCycleQuota
-     * - either fail run or advance to next cycle / mission final
-     */
     void EvaluateEndOfCycle();
 
     void HandleRunFailed();
 
-    /** Handle the moment when all cycles are completed and the final mission is unlocked. */
     void HandleFinalMissionUnlocked();
+
+    void HandleRestoredRunState();
+
+    void StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* NightShiftDefinition);
 
 private:
     /** Cache of the last NightShift selection (not replicated). Used to avoid immediate re-rolls. */

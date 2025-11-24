@@ -1,5 +1,5 @@
-﻿
-#include "Data/EMRNightShiftDefinition.h"
+﻿#include "Data/EMRNightShiftDefinition.h"
+#include "Curves/CurveFloat.h"
 
 FName UEMRNightShiftDefinition::GetEffectiveNightShiftId() const
 {
@@ -9,11 +9,5 @@ FName UEMRNightShiftDefinition::GetEffectiveNightShiftId() const
 		return NightShiftId;
 	}
 
-#if WITH_EDITOR
-	// In editor, GetName() is fine for debugging.
-	return FName(*GetName());
-#else
-	// At runtime you might prefer a more stable id; for now GetName() is acceptable.
-	return FName(*GetName());
-#endif
+	return GetPrimaryAssetId().PrimaryAssetName;
 }
