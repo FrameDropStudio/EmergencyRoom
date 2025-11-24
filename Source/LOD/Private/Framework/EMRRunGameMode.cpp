@@ -702,6 +702,11 @@ void AEMRRunGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* Ni
     {
         if (UEMRPatientPoolSubsystem* PatientPoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
         {
+            if (DefaultPatientBlueprintClass)
+            {
+                PatientPoolSubsystem->SetPatientClass(DefaultPatientBlueprintClass);
+            }
+
             PatientPoolSubsystem->PrewarmForNightShift(NightShiftDefinition);
         }
 
