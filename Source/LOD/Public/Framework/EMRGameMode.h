@@ -9,6 +9,7 @@ class UEMRNightShiftDefinition;
 class AEMRRunGameState;
 class AEMRPlayerController;
 class UEMRRunProgressionSubsystem;
+class UEMRPatientPoolSubsystem;
 /**
  * Main GameMode orchestrating the whole run:
  * - cycles, nightshift, quotas
@@ -105,6 +106,12 @@ protected:
      */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
     bool bAvoidRepeatingLastSelection = true;
+
+    /**
+     * Initial size for the patient pool when a run begins. Can be adjusted at runtime when a NightShift starts.
+     */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Patients")
+    int32 InitialPatientPoolSize = 12;
 
 	
     /*-------------------------------------------------

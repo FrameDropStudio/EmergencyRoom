@@ -6,6 +6,7 @@
 #include "Data/EMRNightShiftDefinition.h"
 #include "GAS/EMRAbilitySystemComponent.h"
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
+#include "Subsystems/EMRPatientPoolSubsystem.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Net/UnrealNetwork.h"
 
@@ -120,6 +121,17 @@ void AEMRRunGameState::SetRunPhase(EER_RunPhase NewPhase)
 
         UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetRunPhase %d -> %d"), static_cast<int32>(RunPhase), static_cast<int32>(NewPhase));
         RunPhase = NewPhase;
+
+    if (PreviousPhase != EER_RunPhase::RunFinished && NewPhase == EER_RunPhase::RunFinished)
+    {
+        if (UWorld* World = GetWorld())
+        {
+            if (UEMRPatientPoolSubsystem* PatientPoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
+            {
+                PatientPoolSubsystem->InitializePool(0);
+            }
+        }
+    }
 
     if (PreviousPhase == EER_RunPhase::InNightShift && NewPhase != EER_RunPhase::InNightShift)
     {

@@ -4,6 +4,7 @@
 #include "Data/EMRNightShiftDefinition.h"
 #include "Framework/EMRRunGameState.h"
 #include "Subsystems/EMRRunProgressionSubsystem.h"
+#include "Subsystems/EMRPatientPoolSubsystem.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Engine/World.h"
 
@@ -88,9 +89,17 @@ void AEMRGameMode::StartNewRun()
 		return;
 	}
 
-	// Reset run flags
-	RunGS->SetRunFailed(false);
-	RunGS->SetFinalMissionUnlocked(false);
+        // Reset run flags
+        RunGS->SetRunFailed(false);
+        RunGS->SetFinalMissionUnlocked(false);
+
+    if (UWorld* World = GetWorld())
+    {
+        if (UEMRPatientPoolSubsystem* PatientPoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
+        {
+            PatientPoolSubsystem->InitializePool(InitialPatientPoolSize);
+        }
+    }
 
     // Initialize first cycle
     SetupCycle(/*CycleIndex=*/0);
@@ -558,11 +567,19 @@ void AEMRGameMode::HandleRunFailed()
 {
     UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][GameMode] Run failed"));
 
-	AEMRRunGameState* RunGS = GetRunGameState();
-	if (!RunGS)
-	{
-		return;
-	}
+        AEMRRunGameState* RunGS = GetRunGameState();
+        if (!RunGS)
+        {
+                return;
+        }
+
+    if (UWorld* World = GetWorld())
+    {
+        if (UEMRPatientPoolSubsystem* PatientPoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
+        {
+            PatientPoolSubsystem->InitializePool(0);
+        }
+    }
 
     RunGS->ClearPendingTravelURL();
 
@@ -644,6 +661,11 @@ void AEMRGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* Night
 
     if (UWorld* World = GetWorld())
     {
+        if (UEMRPatientPoolSubsystem* PatientPoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
+        {
+            PatientPoolSubsystem->PrewarmForNightShift(NightShiftDefinition);
+        }
+
         if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
         {
             if (!SpawnSubsystem->StartNightShiftSpawning(NightShiftDefinition))
