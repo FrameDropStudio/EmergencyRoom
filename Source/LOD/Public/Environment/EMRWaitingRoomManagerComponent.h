@@ -22,7 +22,7 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|WaitingRoom")
     float ArrivalTime = 0.f;
 
-    bool IsValid() const { return Patient.IsValid() && Seat.IsValid(); }
+    bool IsValid() const { return Patient.IsValid(); }
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FEMRWaitingSeatAssignedSignature, UEMRWaitingSeatComponent*, Seat, AActor*, Patient);
@@ -51,6 +51,10 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
     bool AssignSeatToPatient(AActor* Patient);
 
+    /** Attempts to reserve a free seat for the patient. If none are available, the patient is queued and OutSeat remains null. */
+    UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
+    bool RequestSeatForPatient(AActor* Patient, UEMRWaitingSeatComponent*& OutSeat);
+
     UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
     bool AssignSpecificSeatToPatient(UEMRWaitingSeatComponent* Seat, AActor* Patient);
 
@@ -62,6 +66,9 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "EMR|WaitingRoom")
     TArray<FEMRWaitingPatientEntry> GetWaitingPatients() const { return WaitingPatients; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|WaitingRoom")
+    UEMRWaitingSeatComponent* GetSeatForPatient(const AActor* Patient) const;
 
     UFUNCTION(BlueprintPure, Category = "EMR|WaitingRoom")
     TArray<FEMRWaitingPatientEntry> GetNextCallablePatients(int32 MaxResults = 0) const;
@@ -87,6 +94,8 @@ protected:
     void AutoRegisterSeats();
     FEMRWaitingPatientEntry* FindEntryBySeat(const UEMRWaitingSeatComponent* Seat);
     FEMRWaitingPatientEntry* FindEntryByPatient(const AActor* Patient);
+    FEMRWaitingPatientEntry* FindOldestQueuedEntry();
+    bool AssignSeatToQueuedEntry(FEMRWaitingPatientEntry& Entry, UEMRWaitingSeatComponent* Seat);
 
     void GatherSeatComponentsFromOwner(TArray<UEMRWaitingSeatComponent*>& OutSeats) const;
     void GatherSeatComponentsFromAttachedActors(TArray<UEMRWaitingSeatComponent*>& OutSeats) const;

@@ -2,6 +2,7 @@
 
 #include "Environment/EMRWaitingSeatComponent.h"
 #include "Environment/EMRWaitingRoomArea.h"
+#include "HAL/NumericLimits.h"
 #include "Components/BoxComponent.h"
 #include "GameFramework/Actor.h"
 #include "UObject/UObjectIterator.h"
@@ -30,6 +31,14 @@ void UEMRWaitingRoomManagerComponent::RegisterSeat(UEMRWaitingSeatComponent* Sea
     }
 
     RegisteredSeats.Add(Seat);
+
+    if (Seat->IsFree())
+    {
+        if (FEMRWaitingPatientEntry* QueuedEntry = FindOldestQueuedEntry())
+        {
+            AssignSeatToQueuedEntry(*QueuedEntry, Seat);
+        }
+    }
 }
 
 void UEMRWaitingRoomManagerComponent::UnregisterSeat(UEMRWaitingSeatComponent* Seat)
@@ -45,24 +54,38 @@ void UEMRWaitingRoomManagerComponent::UnregisterSeat(UEMRWaitingSeatComponent* S
 
 bool UEMRWaitingRoomManagerComponent::AssignSeatToPatient(AActor* Patient)
 {
+    UEMRWaitingSeatComponent* AssignedSeat = nullptr;
+    return RequestSeatForPatient(Patient, AssignedSeat);
+}
+
+bool UEMRWaitingRoomManagerComponent::RequestSeatForPatient(AActor* Patient, UEMRWaitingSeatComponent*& OutSeat)
+{
+    OutSeat = nullptr;
+
     if (!Patient)
     {
         return false;
     }
 
-    if (FindEntryByPatient(Patient))
+    if (FEMRWaitingPatientEntry* ExistingEntry = FindEntryByPatient(Patient))
     {
-        return false;
+        OutSeat = ExistingEntry->Seat.Get();
+        return OutSeat != nullptr;
     }
 
     for (UEMRWaitingSeatComponent* Seat : RegisteredSeats)
     {
         if (Seat && Seat->IsFree())
         {
+            OutSeat = Seat;
             return AssignSpecificSeatToPatient(Seat, Patient);
         }
     }
 
+    FEMRWaitingPatientEntry& Entry = WaitingPatients.AddDefaulted_GetRef();
+    Entry.Patient = Patient;
+    Entry.Seat = nullptr;
+    Entry.ArrivalTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
     return false;
 }
 
@@ -114,6 +137,14 @@ void UEMRWaitingRoomManagerComponent::ReleaseSeat(UEMRWaitingSeatComponent* Seat
     }
 
     OnSeatReleased.Broadcast(Seat);
+
+    if (Seat->IsFree())
+    {
+        if (FEMRWaitingPatientEntry* QueuedEntry = FindOldestQueuedEntry())
+        {
+            AssignSeatToQueuedEntry(*QueuedEntry, Seat);
+        }
+    }
 }
 
 void UEMRWaitingRoomManagerComponent::CallPatient(AActor* Patient)
@@ -132,6 +163,17 @@ void UEMRWaitingRoomManagerComponent::CallPatient(AActor* Patient)
     const int32 EntryIndex = static_cast<int32>(Entry - WaitingPatients.GetData());
     WaitingPatients.RemoveAtSwap(EntryIndex);
     OnPatientCalled.Broadcast(Patient);
+}
+
+UEMRWaitingSeatComponent* UEMRWaitingRoomManagerComponent::GetSeatForPatient(const AActor* Patient) const
+{
+    if (const FEMRWaitingPatientEntry* Entry = WaitingPatients.FindByPredicate([Patient](const FEMRWaitingPatientEntry& InEntry)
+        { return InEntry.Patient.Get() == Patient; }))
+    {
+        return Entry->Seat.Get();
+    }
+
+    return nullptr;
 }
 
 TArray<FEMRWaitingPatientEntry> UEMRWaitingRoomManagerComponent::GetNextCallablePatients(int32 MaxResults) const
@@ -181,6 +223,45 @@ FEMRWaitingPatientEntry* UEMRWaitingRoomManagerComponent::FindEntryByPatient(con
     {
         return Entry.Patient.Get() == Patient;
     });
+}
+
+FEMRWaitingPatientEntry* UEMRWaitingRoomManagerComponent::FindOldestQueuedEntry()
+{
+    FEMRWaitingPatientEntry* OldestEntry = nullptr;
+    float OldestArrival = TNumericLimits<float>::Max();
+
+    for (FEMRWaitingPatientEntry& Entry : WaitingPatients)
+    {
+        if (Entry.Seat.IsValid())
+        {
+            continue;
+        }
+
+        if (Entry.ArrivalTime < OldestArrival)
+        {
+            OldestArrival = Entry.ArrivalTime;
+            OldestEntry = &Entry;
+        }
+    }
+
+    return OldestEntry;
+}
+
+bool UEMRWaitingRoomManagerComponent::AssignSeatToQueuedEntry(FEMRWaitingPatientEntry& Entry, UEMRWaitingSeatComponent* Seat)
+{
+    if (!Seat || !Seat->IsFree() || !Entry.Patient.IsValid())
+    {
+        return false;
+    }
+
+    if (!Seat->ReserveSeat(Entry.Patient.Get()))
+    {
+        return false;
+    }
+
+    Entry.Seat = Seat;
+    OnSeatAssigned.Broadcast(Seat, Entry.Patient.Get());
+    return true;
 }
 
 void UEMRWaitingRoomManagerComponent::GatherSeatComponentsFromOwner(TArray<UEMRWaitingSeatComponent*>& OutSeats) const
