@@ -1,4 +1,4 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
+// Fill out your copyright notice in the Description page of Project Settings.
 
 #pragma once
 
@@ -7,51 +7,41 @@
 #include "Blueprint/UserWidget.h"
 #include "EMRMachineInteractionWidget.generated.h"
 
+class UNamedSlot;
 class UEMRBaseMachineTaskWidget;
-class UEMRPatientFolderWidget;
-class UEMRPatientUIController;
 class AEMRPatient;
 
 
 UCLASS()
 class LOD_API UEMRMachineInteractionWidget : public UUserWidget
 {
-	GENERATED_BODY()
+        GENERATED_BODY()
 
 public:
-	/** Initialize with patient and machine type */
-	UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
-	void InitializeMachineInteraction(UEMRPatientUIController* InUIController,AEMRPatient* Patient, FGameplayTag MachineType);
+        /** Initialize with patient and machine type */
+        UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
+        void InitializeMachineInteraction(AEMRPatient* Patient, FGameplayTag MachineType);
 
 
 protected:
-	virtual void NativeConstruct() override;
-	virtual void NativeDestruct() override;
+        virtual void NativeConstruct() override;
+        virtual void NativeDestruct() override;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Machine", meta = (Categories = "EMR.Machine"))
-	TMap<FGameplayTag, TSubclassOf<UEMRBaseMachineTaskWidget>> MachineWidgetClassMap;
-	
-	/** Factory method to create the specific machine widget */
-	UFUNCTION(BlueprintNativeEvent, Category = "EMR|Machine")
-	TSubclassOf<UEMRBaseMachineTaskWidget> GetMachineWidgetClass(FGameplayTag MachineType) const;
+        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Machine", meta = (Categories = "EMR.Machine"))
+        TMap<FGameplayTag, TSubclassOf<UEMRBaseMachineTaskWidget>> MachineWidgetClassMap;
+
+        /** Factory method to create the specific machine widget */
+        UFUNCTION(BlueprintNativeEvent, Category = "EMR|Machine")
+        TSubclassOf<UEMRBaseMachineTaskWidget> GetMachineWidgetClass(FGameplayTag MachineType) const;
 
 private:
-	/** Left panel - Patient information */
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRPatientFolderWidget> Widget_PatientFolder;
+        /** Right panel - Machine specific widget (dynamically created) */
+        UPROPERTY(meta = (BindWidget))
+        TObjectPtr<UNamedSlot> Slot_MachineWidget;
 
-	/** Right panel - Machine specific widget (dynamically created) */
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UNamedSlot> Slot_MachineWidget;
+        UPROPERTY()
+        TObjectPtr<UEMRBaseMachineTaskWidget> CurrentMachineWidget;
 
-	UPROPERTY()
-	TObjectPtr<UEMRPatientUIController> UIController;
-
-	UPROPERTY()
-	TObjectPtr<UEMRBaseMachineTaskWidget> CurrentMachineWidget;
-
-	UPROPERTY()
-	TObjectPtr<const AEMRPatient> CurrentPatient;
-
-	FGameplayTag CurrentMachineType;
+        UPROPERTY()
+        TObjectPtr<const AEMRPatient> CurrentPatient;
 };

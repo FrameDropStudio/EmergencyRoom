@@ -10,109 +10,103 @@
 
 
 class UEMRMachineInteractionWidget;
-class UEMRPatientFolderWidget;
+class UEMRBaseMachineTaskWidget;
 class AEMRPatient;
 struct FShoppingCartEntry;
 class UInputAction;
 class UInputMappingContext;
 class UEMRGameplayWidget;
 class AEMRPlayerCharacter;
-class UEMRPatientUIController;
 class UEMRNightShiftDefinition;
-
 
 
 UCLASS()
 class AEMRPlayerController : public APlayerController, public IGenericTeamAgentInterface, public IEMRGameplayEventInterface
 {
-	GENERATED_BODY()
+        GENERATED_BODY()
 
-	
+
 public:
-	// Only called on the server
-	virtual void OnPossess(APawn* InPawn) override;
-	
-	// Only called on the client (or P2P listening server)
-	virtual void AcknowledgePossession(class APawn* InPawn) override;
+        // Only called on the server
+        virtual void OnPossess(APawn* InPawn) override;
 
-	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
+        // Only called on the client (or P2P listening server)
+        virtual void AcknowledgePossession(class APawn* InPawn) override;
 
-	// For UI Only
-	virtual void SetupInputComponent() override;
+        virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 
-	
-	UFUNCTION(BlueprintPure, Category = "EMR|UI")
-	bool IsMachineUIOpen() const;
-	
-    UFUNCTION(Server, Reliable)
-    void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams);
+        // For UI Only
+        virtual void SetupInputComponent() override;
 
-    UFUNCTION(Server, Reliable)
-    void Server_RequestShopPurchase(const TArray<FShoppingCartEntry>& CartEntries, int32 ClientReportedCost);
 
-    UFUNCTION(Server, Reliable)
-    void Server_SelectNightShiftByIndex(int32 OfferIndex);
-	
+        UFUNCTION(BlueprintPure, Category = "EMR|UI")
+        bool IsMachineUIOpen() const;
+
+        UFUNCTION(Server, Reliable)
+        void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams);
+
+        UFUNCTION(Server, Reliable)
+        void Server_RequestShopPurchase(const TArray<FShoppingCartEntry>& CartEntries, int32 ClientReportedCost);
+
+        UFUNCTION(Server, Reliable)
+        void Server_SelectNightShiftByIndex(int32 OfferIndex);
+
 private:
-	void SpawnGameplayWidget();
+        void SpawnGameplayWidget();
 
-	UFUNCTION()
-	void ToggleShopVisibility();
-	
-	UFUNCTION()
-	virtual bool SendGameplayEvent(FGameplayTag EventTag, const FGameplayEventData& Payload) override;
+        UFUNCTION()
+        void ToggleShopVisibility();
 
-	UFUNCTION()
-	virtual bool SendGameplayEventToActor(AActor* TargetActor, FGameplayTag EventTag, const FGameplayEventData& Payload) override;
-	
-	
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
-	TSubclassOf<UEMRGameplayWidget> GameplayWidgetClass;
+        UFUNCTION()
+        virtual bool SendGameplayEvent(FGameplayTag EventTag, const FGameplayEventData& Payload) override;
 
-	UPROPERTY(VisibleDefaultsOnly, Category = "EMR|Essential Variables")
-	TObjectPtr<AEMRPlayerCharacter> PlayerCharacter = nullptr;
-	
-	UPROPERTY(VisibleDefaultsOnly)
-	TObjectPtr<UEMRGameplayWidget> GameplayWidget = nullptr;
-	
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
-	TObjectPtr<UInputMappingContext> UIInputMappingContext = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
-	TObjectPtr<UInputAction> ToggleShopInputAction = nullptr;
+        UFUNCTION()
+        virtual bool SendGameplayEventToActor(AActor* TargetActor, FGameplayTag EventTag, const FGameplayEventData& Payload) override;
 
 
-	
-	/**************************/
-	/*********PATIENT**********/
-	/**************************/
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+        TSubclassOf<UEMRGameplayWidget> GameplayWidgetClass;
+
+        UPROPERTY(VisibleDefaultsOnly, Category = "EMR|Essential Variables")
+        TObjectPtr<AEMRPlayerCharacter> PlayerCharacter = nullptr;
+
+        UPROPERTY(VisibleDefaultsOnly)
+        TObjectPtr<UEMRGameplayWidget> GameplayWidget = nullptr;
+
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+        TObjectPtr<UInputMappingContext> UIInputMappingContext = nullptr;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+        TObjectPtr<UInputAction> ToggleShopInputAction = nullptr;
+
+
+        /**************************/
+        /*********PATIENT**********/
+        /**************************/
 
 public:
-	UFUNCTION(BlueprintCallable, Category = "EMR|UI")
-	void OpenMachineInteractionUI(AEMRPatient* Patient, FGameplayTag MachineType);
-	
-	UFUNCTION(BlueprintCallable, Category = "EMR|UI")
-	void CloseMachineInteractionUI();
+        UFUNCTION(BlueprintCallable, Category = "EMR|UI")
+        void OpenMachineInteractionUI(AEMRPatient* Patient, FGameplayTag MachineType);
+
+        UFUNCTION(BlueprintCallable, Category = "EMR|UI")
+        void CloseMachineInteractionUI();
 
 protected:
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI")
-	TSubclassOf<UEMRMachineInteractionWidget> MachineInteractionWidgetClass;
+        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI")
+        TSubclassOf<UEMRMachineInteractionWidget> MachineInteractionWidgetClass;
+
+        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI", meta = (Categories = "EMR.Machine"))
+        TMap<FGameplayTag, TSubclassOf<UEMRBaseMachineTaskWidget>> MachineWidgetClassMap;
 
 private:
-	UPROPERTY()
-	TObjectPtr<UEMRPatientUIController> PatientUIController;
-	
-	UPROPERTY()
-	TObjectPtr<UEMRPatientFolderWidget> CurrentPatientWidget;
+        UPROPERTY()
+        TObjectPtr<UEMRBaseMachineTaskWidget> ActiveMachineWidget;
 
-	UPROPERTY()
-	TObjectPtr<UEMRMachineInteractionWidget> CurrentMachineWidget;
+        void OnCloseMachineUI();
 
-	void OnCloseMachineUI();
-	
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
-	TObjectPtr<UInputAction> CloseMachineUIInputAction;
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+        TObjectPtr<UInputAction> CloseMachineUIInputAction;
 
 protected:
     virtual void BeginPlay() override;
