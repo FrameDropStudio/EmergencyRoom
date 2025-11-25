@@ -43,6 +43,7 @@ void UEMRWaitingSeatComponent::OccupySeat(AActor* InOccupant)
     SeatState = EEMRWaitingSeatState::Occupied;
 }
 
+
 void UEMRWaitingSeatComponent::ClearSeat()
 {
     SeatState = EEMRWaitingSeatState::Free;
