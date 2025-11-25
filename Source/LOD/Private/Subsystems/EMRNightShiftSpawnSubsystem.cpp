@@ -7,8 +7,14 @@
 #include "Framework/EMRRunGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "Environment/EMRPatientEntryPoint.h"
+#include "Environment/EMRWaitingRoomArea.h"
+#include "Environment/EMRWaitingRoomManagerComponent.h"
+#include "Environment/EMRWaitingSeatComponent.h"
+#include "GAS/Abilities/EMRGameplayAbility_MoveToWaitingSeat.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
+#include "AbilitySystemComponent.h"
+#include "GameplayEffectTypes.h"
 #include "EngineUtils.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogNightShiftSpawn, Log, All);
@@ -387,6 +393,34 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
 
     const FTransform SpawnTransform = BuildSpawnTransform();
     Patient->SetActorTransform(SpawnTransform, false, nullptr, ETeleportType::TeleportPhysics);
+
+    UEMRWaitingRoomManagerComponent* WaitingRoomManager = nullptr;
+    for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
+    {
+        if (AEMRWaitingRoomArea* WaitingArea = *It)
+        {
+            WaitingRoomManager = WaitingArea->GetManagerComponent();
+            if (WaitingRoomManager)
+            {
+                break;
+            }
+        }
+    }
+
+    if (WaitingRoomManager)
+    {
+        UEMRWaitingSeatComponent* AssignedSeat = nullptr;
+        WaitingRoomManager->RequestSeatForPatient(Patient, AssignedSeat);
+
+        if (UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent())
+        {
+            FGameplayEventData EventData;
+            EventData.EventTag = EMRTags::Abilities::MoveToSeat;
+            EventData.Target = Patient;
+            EventData.OptionalObject = AssignedSeat;
+            ASC->HandleGameplayEvent(EventData.EventTag, &EventData);
+        }
+    }
 
     ++ActivePatientCount;
     UE_LOG(LogNightShiftSpawn, Log, TEXT("[Spawn] Spawned Seq=%d | Active=%d | Location=%s"), Request.SequenceId, ActivePatientCount, *SpawnTransform.GetLocation().ToString());

@@ -22,14 +22,16 @@ namespace EMRTags
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToElectrocardiogram);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToCTScan);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToUltrasound);
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToOximeter);
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToLabAnalyzer);
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToBed);
+                                UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToOximeter);
+                                UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToLabAnalyzer);
+                                UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToBed);
 
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToExit);
-			}
-		}	
-	}
+                                UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToWaitingSeat);
+
+                                UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToExit);
+                        }
+                }
+        }
 
 	// ------------------------------------------------------------------------
 	// SetByCaller
@@ -85,15 +87,17 @@ namespace EMRTags
 	}
 	
 	// ------------------------------------------------------------------------
-	// Abilities
-	// ------------------------------------------------------------------------
+        // Abilities
+        // ------------------------------------------------------------------------
         namespace Abilities
         {
             UE_DECLARE_GAMEPLAY_TAG_EXTERN(ActivateOnGiven)
 
             UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interact);
             UE_DECLARE_GAMEPLAY_TAG_EXTERN(ShopPurchase);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(SelectNightShift);
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(SelectNightShift);
+
+            UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToSeat);
 		
 
 			namespace Exam
