@@ -115,9 +115,10 @@ void UEMRGameplayAbility_MoveToWaitingSeat::SendNavigationIntent(AEMRPatient* Pa
         return;
     }
 
+	AActor* SeatActor = Seat->GetOwner();
     if (UEMRNavigationIntentSubsystem* NavigationSubsystem = Patient->GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
         const FTransform SeatTransform = Seat->GetSeatTransform();
-        NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToWaitingSeat, nullptr, SeatTransform.GetLocation(), SeatTransform.GetRotation().Rotator());
+        NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToWaitingSeat, SeatActor, SeatTransform.GetLocation(), SeatTransform.GetRotation().Rotator());
     }
 }
