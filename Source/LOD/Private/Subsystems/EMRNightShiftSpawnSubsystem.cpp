@@ -9,6 +9,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
+#include "Algo/Sort.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogNightShiftSpawn, Log, All);
 
@@ -40,6 +41,38 @@ void UEMRNightShiftSpawnSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 TStatId UEMRNightShiftSpawnSubsystem::GetStatId() const
 {
     RETURN_QUICK_DECLARE_CYCLE_STAT(UEMRNightShiftSpawnSubsystem, STATGROUP_Tickables);
+}
+
+
+FEMRNightShiftSpawnDebugInfo UEMRNightShiftSpawnSubsystem::GetDebugInfo() const
+{
+    FEMRNightShiftSpawnDebugInfo Info;
+    Info.bSpawningEnabled = bSpawningEnabled;
+    Info.ElapsedSeconds = ElapsedSeconds;
+    Info.BaseAccumulator = BaseAccumulator;
+    Info.ActivePatientCount = ActivePatientCount;
+    Info.PendingRequestCount = PendingSpawnRequests.Num();
+    Info.SpawnSequenceCounter = SpawnSequenceCounter;
+    Info.CachedPlayerCount = CachedPlayerCount;
+    Info.bImmediateRequestPending = bImmediateRequestPending;
+    Info.ActiveProfile = ActiveProfile;
+
+    Info.Modifiers.Reserve(ModifierStates.Num());
+    for (const FSpawnModifierState& ModifierState : ModifierStates)
+    {
+        FEMRNightShiftSpawnModifierDebug& ModifierDebug = Info.Modifiers.AddDefaulted_GetRef();
+        ModifierDebug.ModifierDefinition = ModifierState.ModifierDefinition;
+        ModifierDebug.Accumulator = ModifierState.Accumulator;
+        ModifierDebug.bEnabled = ModifierState.bEnabled;
+    }
+
+    Info.PendingRequests = PendingSpawnRequests;
+    Algo::Sort(Info.PendingRequests, [](const FEMRNightShiftSpawnRequest& A, const FEMRNightShiftSpawnRequest& B)
+    {
+        return A.SequenceId < B.SequenceId;
+    });
+
+    return Info;
 }
 
 

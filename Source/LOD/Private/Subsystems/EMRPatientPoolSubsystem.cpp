@@ -168,6 +168,20 @@ void UEMRPatientPoolSubsystem::PrewarmForNightShift(const UEMRNightShiftDefiniti
 }
 
 
+FEMRPatientPoolDebugInfo UEMRPatientPoolSubsystem::GetDebugInfo() const
+{
+    FEMRPatientPoolDebugInfo Info;
+    Info.TargetPoolSize = TargetPoolSize;
+    Info.InactivePatients = InactivePatients.Num();
+    Info.ActiveTrackedPatients = PatientDataByPatient.Num();
+    Info.CachedPatientData = CachedPatientData.Num();
+    Info.PatientClassName = PatientClass ? PatientClass->GetName() : TEXT("None");
+    Info.CurrentNightShiftName = CurrentNightShiftDefinition ? CurrentNightShiftDefinition->GetName() : TEXT("None");
+    Info.SpawnPreferencesTableName = CachedSpawnPreferencesTable ? CachedSpawnPreferencesTable->GetName() : TEXT("None");
+    return Info;
+}
+
+
 void UEMRPatientPoolSubsystem::DestroyPooledPatients()
 {
     for (const TWeakObjectPtr<AEMRPatient>& Patient : InactivePatients)

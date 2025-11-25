@@ -1,5 +1,4 @@
 #pragma once
-
 #include "CoreMinimal.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "EMRNightShiftSpawnSubsystem.generated.h"
@@ -32,6 +31,61 @@ struct FEMRNightShiftSpawnRequest
 	{
 		return SequenceId > Other.SequenceId; // Inverted: heap uses max-heap by default
 	}
+};
+
+
+USTRUCT(BlueprintType)
+struct FEMRNightShiftSpawnModifierDebug
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    FEMRNightShiftSpawnModifier ModifierDefinition;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    float Accumulator = 0.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    bool bEnabled = false;
+};
+
+USTRUCT(BlueprintType)
+struct FEMRNightShiftSpawnDebugInfo
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    bool bSpawningEnabled = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    float ElapsedSeconds = 0.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    float BaseAccumulator = 0.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    int32 ActivePatientCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    int32 PendingRequestCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    int32 SpawnSequenceCounter = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    int32 CachedPlayerCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    bool bImmediateRequestPending = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    FEMRNightShiftSpawnProfile ActiveProfile;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    TArray<FEMRNightShiftSpawnModifierDebug> Modifiers;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    TArray<FEMRNightShiftSpawnRequest> PendingRequests;
 };
 
 
@@ -74,6 +128,9 @@ public:
 
     UPROPERTY(BlueprintAssignable, Category = "EMR|NightShift|Spawning")
     FNightShiftSpawnRequestBP OnSpawnRequestReady_BP;
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
+    FEMRNightShiftSpawnDebugInfo GetDebugInfo() const;
 
 private:
     struct FSpawnModifierState

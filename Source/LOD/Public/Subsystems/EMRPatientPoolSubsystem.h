@@ -11,6 +11,33 @@ class UEMRNightShiftDefinition;
 class UEMRPatientData;
 class UDataTable;
 
+USTRUCT(BlueprintType)
+struct FEMRPatientPoolDebugInfo
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Spawn")
+    int32 TargetPoolSize = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Spawn")
+    int32 InactivePatients = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Spawn")
+    int32 ActiveTrackedPatients = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Spawn")
+    int32 CachedPatientData = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Spawn")
+    FString PatientClassName;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Spawn")
+    FString CurrentNightShiftName;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Spawn")
+    FString SpawnPreferencesTableName;
+};
+
 /**
  * Pool of patient actors that keeps a stable set of instances alive across a run.
  */
@@ -34,8 +61,11 @@ public:
     /** Prepares the pool for the provided NightShift definition (eg. MaxConcurrentPatients). */
     void PrewarmForNightShift(const UEMRNightShiftDefinition* Definition);
 
-	void SetPatientClass(TSubclassOf<AEMRPatient> InClass);
-	
+    void SetPatientClass(TSubclassOf<AEMRPatient> InClass);
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
+    FEMRPatientPoolDebugInfo GetDebugInfo() const;
+
 private:
     void DestroyPooledPatients();
     void RefreshPatientDataCache();
