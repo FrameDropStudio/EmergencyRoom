@@ -11,10 +11,10 @@
 #include "Blueprint/UserWidget.h"
 #include "Shop/EMRShopTypes.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
+#include "UI/Machines/EMRBaseMachineTaskWidget.h"
 #include "UI/Machines/EMRMachineInteractionWidget.h"
 #include "Framework/EMRRunGameState.h"
 #include "UI/EMRGameplayWidget.h"
-#include "UI/Patient/EMRPatientUIController.h"
 
 
 void AEMRPlayerController::OnPossess(APawn* InPawn)
@@ -195,7 +195,7 @@ void AEMRPlayerController::SetupInputComponent()
 
 bool AEMRPlayerController::IsMachineUIOpen() const
 {
-	return CurrentMachineWidget != nullptr && CurrentMachineWidget->IsInViewport();
+return ActiveMachineWidget != nullptr && ActiveMachineWidget->IsInViewport();
 }
 
 
@@ -295,76 +295,74 @@ void AEMRPlayerController::OpenMachineInteractionUI(AEMRPatient* Patient, FGamep
 {
 	if (!Patient || !MachineType.IsValid())
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[PlayerController] Invalid patient or machine type"));
-		return;
+	UE_LOG(LogTemp, Warning, TEXT("[PlayerController] Invalid patient or machine type"));
+	return;
 	}
-	
+
 	// Prevent multiple opens
-	if (CurrentMachineWidget && CurrentMachineWidget->IsInViewport())
+	if (ActiveMachineWidget && ActiveMachineWidget->IsInViewport())
 	{
-		CloseMachineInteractionUI();
-		return;
+	CloseMachineInteractionUI();
+	return;
 	}
 
-	// Create UIController if needed
-	if (!PatientUIController)
+	TSubclassOf<UEMRBaseMachineTaskWidget> MachineWidgetClass = nullptr;
+
+	if (MachineWidgetClassMap.Num() > 0)
 	{
-		PatientUIController = NewObject<UEMRPatientUIController>(this);
+	if (const TSubclassOf<UEMRBaseMachineTaskWidget>* FoundClass = MachineWidgetClassMap.Find(MachineType))
+	{
+	MachineWidgetClass = *FoundClass;
+	}
 	}
 
-	PatientUIController->BindToPatient(Patient);
-	PatientUIController->StartMonitoring();
-
-
-	if (!MachineInteractionWidgetClass)
+	if (!MachineWidgetClass && MachineInteractionWidgetClass)
 	{
-		UE_LOG(LogTemp, Error, TEXT("[PlayerController] MachineInteractionWidgetClass not set"));
-		return;
+	const UEMRMachineInteractionWidget* MachineCDO = MachineInteractionWidgetClass->GetDefaultObject<UEMRMachineInteractionWidget>();
+	MachineWidgetClass = MachineCDO ? MachineCDO->GetMachineWidgetClass(MachineType) : nullptr;
 	}
 
-	CurrentMachineWidget = CreateWidget<UEMRMachineInteractionWidget>(this, MachineInteractionWidgetClass);
-	if (CurrentMachineWidget)
+	if (!MachineWidgetClass)
 	{
-		CurrentMachineWidget->AddToViewport();
-		CurrentMachineWidget->InitializeMachineInteraction(PatientUIController, Patient, MachineType);
+	UE_LOG(LogTemp, Error, TEXT("[PlayerController] No machine widget class set for %s"), *MachineType.ToString());
+	return;
+	}
 
-		SetShowMouseCursor(true);
-		
-		// Use GameAndUI mode to allow input actions
-		FInputModeGameAndUI InputMode;
-		InputMode.SetWidgetToFocus(CurrentMachineWidget->TakeWidget());
-		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-		InputMode.SetHideCursorDuringCapture(false); // Keep cursor visible
-		SetInputMode(InputMode);
+	ActiveMachineWidget = CreateWidget<UEMRBaseMachineTaskWidget>(this, MachineWidgetClass);
+	if (ActiveMachineWidget)
+	{
+	ActiveMachineWidget->AddToViewport();
+	ActiveMachineWidget->InitializeMachineWidget(Patient);
 
-		// Disable player movement
-		if (PlayerCharacter)
-		{
-			PlayerCharacter->DisableInput(this);
-		}
+	SetShowMouseCursor(true);
+
+	FInputModeGameAndUI InputMode;
+	InputMode.SetWidgetToFocus(ActiveMachineWidget->TakeWidget());
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	InputMode.SetHideCursorDuringCapture(false);
+	SetInputMode(InputMode);
+
+	if (PlayerCharacter)
+	{
+	PlayerCharacter->DisableInput(this);
+	}
 	}
 }
 
 
 void AEMRPlayerController::CloseMachineInteractionUI()
 {
-	if (PatientUIController)
+	if (ActiveMachineWidget)
 	{
-		PatientUIController->StopMonitoring();
-		PatientUIController = nullptr;
-	}
-
-	if (CurrentMachineWidget)
-	{
-		CurrentMachineWidget->RemoveFromParent();
-		CurrentMachineWidget = nullptr;
+	ActiveMachineWidget->RemoveFromParent();
+	ActiveMachineWidget = nullptr;
 	}
 
 	if (PlayerCharacter)
 	{
-		PlayerCharacter->EnableInput(this);
+	PlayerCharacter->EnableInput(this);
 	}
-	
+
 	SetShowMouseCursor(false);
 	SetInputMode(FInputModeGameOnly());
 }
