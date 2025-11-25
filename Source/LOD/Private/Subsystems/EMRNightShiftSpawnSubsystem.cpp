@@ -6,8 +6,10 @@
 #include "Curves/CurveFloat.h"
 #include "Framework/EMRRunGameState.h"
 #include "GameFramework/PlayerController.h"
+#include "Environment/EMRPatientEntryPoint.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
+#include "EngineUtils.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogNightShiftSpawn, Log, All);
 
@@ -401,25 +403,41 @@ FTransform UEMRNightShiftSpawnSubsystem::BuildSpawnTransform() const
 
     if (const UWorld* World = GetWorld())
     {
-		AActor* ReferenceActor = nullptr;
-        if (!ReferenceActor)
+        bool bFoundEntryPoint = false;
+        for (TActorIterator<AEMRPatientEntryPoint> It(World); It; ++It)
         {
-            if (const APlayerController* PC = World->GetFirstPlayerController())
+            if (AEMRPatientEntryPoint* EntryPoint = *It)
             {
-                ReferenceActor = PC->GetPawn();
+                const FTransform EntryTransform = EntryPoint->GetSpawnTransform();
+                SpawnLocation = EntryTransform.GetLocation();
+                SpawnRotation = EntryTransform.GetRotation().Rotator();
+                bFoundEntryPoint = true;
+                break;
             }
         }
 
-        if (ReferenceActor)
+        if (!bFoundEntryPoint)
         {
-            if (const UGameInstance* GameInstance = World->GetGameInstance())
+            AActor* ReferenceActor = nullptr;
+            if (!ReferenceActor)
             {
-                if (const UEMRNavigationIntentSubsystem* NavigationSubsystem = GameInstance->GetSubsystem<UEMRNavigationIntentSubsystem>())
+                if (const APlayerController* PC = World->GetFirstPlayerController())
                 {
-                    if (AEMRBaseMachine* ReceptionMachine = NavigationSubsystem->FindClosestMachine(ReferenceActor, EMRTags::Machine::Reception))
+                    ReferenceActor = PC->GetPawn();
+                }
+            }
+
+            if (ReferenceActor)
+            {
+                if (const UGameInstance* GameInstance = World->GetGameInstance())
+                {
+                    if (const UEMRNavigationIntentSubsystem* NavigationSubsystem = GameInstance->GetSubsystem<UEMRNavigationIntentSubsystem>())
                     {
-                        SpawnLocation = ReceptionMachine->GetActorLocation();
-                        SpawnRotation = ReceptionMachine->GetActorRotation();
+                        if (AEMRBaseMachine* ReceptionMachine = NavigationSubsystem->FindClosestMachine(ReferenceActor, EMRTags::Machine::Reception))
+                        {
+                            SpawnLocation = ReceptionMachine->GetActorLocation();
+                            SpawnRotation = ReceptionMachine->GetActorRotation();
+                        }
                     }
                 }
             }
