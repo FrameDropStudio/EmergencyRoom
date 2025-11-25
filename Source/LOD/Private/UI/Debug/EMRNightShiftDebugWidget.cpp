@@ -7,7 +7,6 @@
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
 #include "Blueprint/WidgetTree.h"
-#include "Containers/StringBuilder.h"
 
 UEMRNightShiftDebugWidget::UEMRNightShiftDebugWidget(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer)
@@ -45,9 +44,9 @@ void UEMRNightShiftDebugWidget::RefreshDebugInfo()
 
     AppendNightShiftSection(Builder, RunGameState);
     Builder.Append(TEXT("\n"));
-    AppendSpawnSubsystemSection(Builder, SpawnSubsystem);
+    AppendSpawnSubsystemSection(Builder, RunGameState, SpawnSubsystem);
     Builder.Append(TEXT("\n"));
-    AppendPatientPoolSection(Builder, PoolSubsystem);
+    AppendPatientPoolSection(Builder, RunGameState, PoolSubsystem);
 
     if (DebugTextBlock)
     {
@@ -109,17 +108,29 @@ void UEMRNightShiftDebugWidget::AppendNightShiftSection(FStringBuilderBase& Buil
     }
 }
 
-void UEMRNightShiftDebugWidget::AppendSpawnSubsystemSection(FStringBuilderBase& Builder, const UEMRNightShiftSpawnSubsystem* SpawnSubsystem) const
+void UEMRNightShiftDebugWidget::AppendSpawnSubsystemSection(FStringBuilderBase& Builder, const AEMRRunGameState* RunGameState, const UEMRNightShiftSpawnSubsystem* SpawnSubsystem) const
 {
     Builder.Append(TEXT("=== Spawn Subsystem ===\n"));
 
-    if (!SpawnSubsystem)
+    FEMRNightShiftSpawnDebugInfo DebugInfo;
+    bool bHasInfo = false;
+
+    if (RunGameState && RunGameState->HasReplicatedSpawnDebugInfo())
     {
-        Builder.Append(TEXT("Not found on this world.\n"));
-        return;
+        DebugInfo = RunGameState->GetReplicatedSpawnDebugInfo();
+        bHasInfo = true;
+    }
+    else if (SpawnSubsystem)
+    {
+        DebugInfo = SpawnSubsystem->GetDebugInfo();
+        bHasInfo = true;
     }
 
-    const FEMRNightShiftSpawnDebugInfo DebugInfo = SpawnSubsystem->GetDebugInfo();
+    if (!bHasInfo)
+    {
+        Builder.Append(TEXT("No debug info available.\n"));
+        return;
+    }
 
     Builder.Appendf(TEXT("Spawning: %s | Active: %d / %d | Pending: %d | SeqCounter: %d\n"),
         DebugInfo.bSpawningEnabled ? TEXT("ON") : TEXT("OFF"),
@@ -177,17 +188,29 @@ void UEMRNightShiftDebugWidget::AppendSpawnSubsystemSection(FStringBuilderBase& 
     }
 }
 
-void UEMRNightShiftDebugWidget::AppendPatientPoolSection(FStringBuilderBase& Builder, const UEMRPatientPoolSubsystem* PoolSubsystem) const
+void UEMRNightShiftDebugWidget::AppendPatientPoolSection(FStringBuilderBase& Builder, const AEMRRunGameState* RunGameState, const UEMRPatientPoolSubsystem* PoolSubsystem) const
 {
     Builder.Append(TEXT("=== Patient Pool ===\n"));
 
-    if (!PoolSubsystem)
+    FEMRPatientPoolDebugInfo DebugInfo;
+    bool bHasInfo = false;
+
+    if (RunGameState && RunGameState->HasReplicatedPatientPoolDebugInfo())
     {
-        Builder.Append(TEXT("Not found on this world.\n"));
-        return;
+        DebugInfo = RunGameState->GetReplicatedPatientPoolDebugInfo();
+        bHasInfo = true;
+    }
+    else if (PoolSubsystem)
+    {
+        DebugInfo = PoolSubsystem->GetDebugInfo();
+        bHasInfo = true;
     }
 
-    const FEMRPatientPoolDebugInfo DebugInfo = PoolSubsystem->GetDebugInfo();
+    if (!bHasInfo)
+    {
+        Builder.Append(TEXT("No debug info available.\n"));
+        return;
+    }
 
     Builder.Appendf(TEXT("TargetSize: %d | Inactive: %d | ActiveTracked: %d\n"), DebugInfo.TargetPoolSize, DebugInfo.InactivePatients, DebugInfo.ActiveTrackedPatients);
     Builder.Appendf(TEXT("CachedPatientData: %d | PatientClass: %s\n"), DebugInfo.CachedPatientData, *DebugInfo.PatientClassName);

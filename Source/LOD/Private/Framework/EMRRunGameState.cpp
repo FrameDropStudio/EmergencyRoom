@@ -4,16 +4,18 @@
 #include "Framework/EMRRunGameState.h"
 
 #include "Data/EMRNightShiftDefinition.h"
+#include "Framework/EMRRunGameMode.h"
 #include "GAS/EMRAbilitySystemComponent.h"
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Net/UnrealNetwork.h"
+#include "EngineUtils.h"
 
 
 AEMRRunGameState::AEMRRunGameState()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
 
 	TeamASC = CreateDefaultSubobject<UEMRAbilitySystemComponent>(TEXT("TeamASC"));
 	TeamASC->SetIsReplicated(true);
@@ -69,25 +71,87 @@ void AEMRRunGameState::BeginPlay()
 }
 
 
+void AEMRRunGameState::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+
+    if (HasAuthority())
+    {
+        if (GetRunPhase() == EER_RunPhase::InNightShift)
+        {
+            const float NewRemaining = FMath::Max(RemainingTimeInNightShift - DeltaSeconds, 0.f);
+            SetRemainingTimeInNightShift(NewRemaining);
+            if (NewRemaining <= 0.f)
+            {
+                if (AEMRRunGameMode* RunGameMode = GetWorld()->GetAuthGameMode<AEMRRunGameMode>())
+                {
+                    RunGameMode->HandleNightShiftFinished();
+                }
+            }
+        }
+
+        DebugSnapshotAccumulator += DeltaSeconds;
+        if (DebugSnapshotAccumulator >= DebugSnapshotInterval)
+        {
+            DebugSnapshotAccumulator = 0.f;
+            UpdateDebugSnapshots();
+        }
+    }
+}
+
+
+void AEMRRunGameState::UpdateDebugSnapshots()
+{
+    if (const UWorld* World = GetWorld())
+    {
+        if (const UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+        {
+            ReplicatedSpawnDebugInfo = SpawnSubsystem->GetDebugInfo();
+            bHasReplicatedSpawnDebugInfo = true;
+        }
+        else
+        {
+            bHasReplicatedSpawnDebugInfo = false;
+            ReplicatedSpawnDebugInfo = FEMRNightShiftSpawnDebugInfo();
+        }
+
+        if (const UEMRPatientPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
+        {
+            ReplicatedPatientPoolDebugInfo = PoolSubsystem->GetDebugInfo();
+            bHasReplicatedPatientPoolDebugInfo = true;
+        }
+        else
+        {
+            bHasReplicatedPatientPoolDebugInfo = false;
+            ReplicatedPatientPoolDebugInfo = FEMRPatientPoolDebugInfo();
+        }
+    }
+}
+
 void AEMRRunGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
-	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	DOREPLIFETIME(ThisClass, RunPhase);
-	DOREPLIFETIME(ThisClass, bRunFailed);
-	DOREPLIFETIME(ThisClass, bFinalMissionUnlocked);
+    DOREPLIFETIME(ThisClass, RunPhase);
+    DOREPLIFETIME(ThisClass, bRunFailed);
+    DOREPLIFETIME(ThisClass, bFinalMissionUnlocked);
 
-	DOREPLIFETIME(ThisClass, CurrentCycleIndex);
-	DOREPLIFETIME(ThisClass, NightShiftIndexInCycle);
-	DOREPLIFETIME(ThisClass, CurrentCycleQuota);
-	DOREPLIFETIME(ThisClass, CurrentCycleStartRevenue);
+    DOREPLIFETIME(ThisClass, CurrentCycleIndex);
+    DOREPLIFETIME(ThisClass, NightShiftIndexInCycle);
+    DOREPLIFETIME(ThisClass, CurrentCycleQuota);
+    DOREPLIFETIME(ThisClass, CurrentCycleStartRevenue);
 
-	DOREPLIFETIME(ThisClass, RemainingTimeInNightShift);
+    DOREPLIFETIME(ThisClass, RemainingTimeInNightShift);
 
-	DOREPLIFETIME(ThisClass, CurrentNightShiftDefinition);
-	DOREPLIFETIME(ThisClass, NextNightShiftsAvailable);
-	DOREPLIFETIME(ThisClass, bNightShiftSelectionLocked);
-	DOREPLIFETIME(ThisClass, PendingTravelURL);
+    DOREPLIFETIME(ThisClass, CurrentNightShiftDefinition);
+    DOREPLIFETIME(ThisClass, NextNightShiftsAvailable);
+    DOREPLIFETIME(ThisClass, bNightShiftSelectionLocked);
+    DOREPLIFETIME(ThisClass, PendingTravelURL);
+
+    DOREPLIFETIME(ThisClass, ReplicatedSpawnDebugInfo);
+    DOREPLIFETIME(ThisClass, ReplicatedPatientPoolDebugInfo);
+    DOREPLIFETIME(ThisClass, bHasReplicatedSpawnDebugInfo);
+    DOREPLIFETIME(ThisClass, bHasReplicatedPatientPoolDebugInfo);
 }
 
 
@@ -300,23 +364,27 @@ void AEMRRunGameState::ClearNightShiftSelectionLock()
 }
 
 
-
 void AEMRRunGameState::OnRep_RunPhase()
 {
+	
 }
+
 
 void AEMRRunGameState::OnRep_CurrentCycleQuota()
 {
+	
 }
+
 
 void AEMRRunGameState::OnRep_RemainingTimeInNightShift()
 {
+	
 }
 
 void AEMRRunGameState::OnRep_NextNightShiftsAvailable()
 {
 	UE_LOG(LogTemp, Log, TEXT("[RunGameState] OnRep_NextNightShiftsAvailable - %d NightShifts available"), 
-		NextNightShiftsAvailable.Num());
+	NextNightShiftsAvailable.Num());
 
 	NextNightShiftsChangedDelegate.Broadcast();
 }

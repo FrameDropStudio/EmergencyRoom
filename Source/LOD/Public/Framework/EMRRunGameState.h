@@ -5,6 +5,8 @@
 #include "CoreMinimal.h"
 #include "AbilitySystemInterface.h"
 #include "GameFramework/GameState.h"
+#include "Subsystems/EMRNightShiftSpawnSubsystem.h"
+#include "Subsystems/EMRPatientPoolSubsystem.h"
 #include "EMRRunGameState.generated.h"
 
 
@@ -12,6 +14,8 @@ class UEMRNightShiftDefinition;
 class UGameplayEffect;
 class UEMRAbilitySystemComponent;
 class UEMRTeamAttributeSet;
+class UEMRNightShiftSpawnSubsystem;
+class UEMRPatientPoolSubsystem;
 
 DECLARE_MULTICAST_DELEGATE(FOnNextNightShiftsAvailableChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionLockedChanged);
@@ -39,6 +43,8 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 
+	virtual void Tick(float DeltaSeconds) override;
+	
 	
 	UFUNCTION(BlueprintCallable, Category="EMR|Economy")
     float GetTotalRevenue() const;
@@ -196,4 +202,34 @@ public:
 
     UFUNCTION()
     void OnRep_PendingTravelURL();
+
+    /*-------------------------
+      Debug Info
+    --------------------------*/
+
+    UFUNCTION(BlueprintCallable, Category="EMR|Debug")
+    bool HasReplicatedSpawnDebugInfo() const { return bHasReplicatedSpawnDebugInfo; }
+    const FEMRNightShiftSpawnDebugInfo& GetReplicatedSpawnDebugInfo() const { return ReplicatedSpawnDebugInfo; }
+    bool HasReplicatedPatientPoolDebugInfo() const { return bHasReplicatedPatientPoolDebugInfo; }
+    const FEMRPatientPoolDebugInfo& GetReplicatedPatientPoolDebugInfo() const { return ReplicatedPatientPoolDebugInfo; }
+
+private:
+    void UpdateDebugSnapshots();
+
+    UPROPERTY(Replicated)
+    FEMRNightShiftSpawnDebugInfo ReplicatedSpawnDebugInfo;
+
+    UPROPERTY(Replicated)
+    FEMRPatientPoolDebugInfo ReplicatedPatientPoolDebugInfo;
+
+    UPROPERTY(Replicated)
+    bool bHasReplicatedSpawnDebugInfo = false;
+
+    UPROPERTY(Replicated)
+    bool bHasReplicatedPatientPoolDebugInfo = false;
+
+    UPROPERTY(EditDefaultsOnly, Category="EMR|Debug")
+    float DebugSnapshotInterval = 0.5f;
+
+    float DebugSnapshotAccumulator = 0.f;
 };

@@ -1,4 +1,3 @@
-
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 
 #include "Characters/Patient/EMRPatient.h"
@@ -9,7 +8,6 @@
 #include "GameFramework/PlayerController.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
-#include "Algo/Sort.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogNightShiftSpawn, Log, All);
 
@@ -337,6 +335,13 @@ void UEMRNightShiftSpawnSubsystem::PumpQueue()
 
 void UEMRNightShiftSpawnSubsystem::EnqueueSpawnRequest(float AdditionalRewardScalar, const FGameplayTagContainer& SourceTags)
 {
+    const int32 MaxPending = GetMaxPendingRequestCount();
+    if (MaxPending > 0 && PendingSpawnRequests.Num() >= MaxPending)
+    {
+        UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Queue] Pending limit reached (%d). Dropping oldest request."), MaxPending);
+        PendingSpawnRequests.HeapPopDiscard();
+    }
+
     FEMRNightShiftSpawnRequest NewRequest;
     NewRequest.SequenceId = ++SpawnSequenceCounter;
     NewRequest.RequestTimestamp = ElapsedSeconds;
@@ -440,4 +445,9 @@ AEMRRunGameState* UEMRNightShiftSpawnSubsystem::GetRunGameState() const
         return World->GetGameState<AEMRRunGameState>();
     }
     return nullptr;
+}
+
+int32 UEMRNightShiftSpawnSubsystem::GetMaxPendingRequestCount() const
+{
+    return FMath::Max(ActiveProfile.MaxConcurrentPatients * 2, 0);
 }

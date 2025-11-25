@@ -178,4 +178,6 @@ private:
     TArray<FEMRNightShiftSpawnRequest> PendingSpawnRequests;
 
     FNightShiftSpawnRequestNative SpawnRequestNativeDelegate;
+
+    int32 GetMaxPendingRequestCount() const;
 };

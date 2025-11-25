@@ -40,7 +40,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category="EMR|Patients")
 	TSubclassOf<AEMRPatient> DefaultPatientBlueprintClass;
 
-	
+	void HandleNightShiftFinished();
 
 protected:
     virtual void BeginPlay() override;
@@ -130,7 +130,7 @@ protected:
 
     void NotifyControllersOfPendingTravel(const FString& TravelURL);
 
-    void HandleNightShiftFinished();
+
 
     void EvaluateEndOfCycle();
 

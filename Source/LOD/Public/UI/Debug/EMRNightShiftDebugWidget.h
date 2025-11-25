@@ -1,8 +1,9 @@
+
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "UI/Debug/EMRNightShiftDebugWidget.generated.h"
+#include "EMRNightShiftDebugWidget.generated.h"
 
 class UTextBlock;
 class UScrollBox;
@@ -38,14 +39,14 @@ protected:
     TObjectPtr<UScrollBox> ScrollBoxContainer;
 
     /** Text block that receives the formatted debug content. */
-    UPROPERTY(Transient)
+    UPROPERTY(meta=(BindWidget))
     TObjectPtr<UTextBlock> DebugTextBlock;
 
 private:
     void EnsureWidgetHierarchy();
     void AppendNightShiftSection(FStringBuilderBase& Builder, const AEMRRunGameState* RunGameState) const;
-    void AppendSpawnSubsystemSection(FStringBuilderBase& Builder, const UEMRNightShiftSpawnSubsystem* SpawnSubsystem) const;
-    void AppendPatientPoolSection(FStringBuilderBase& Builder, const UEMRPatientPoolSubsystem* PoolSubsystem) const;
+    void AppendSpawnSubsystemSection(FStringBuilderBase& Builder,const AEMRRunGameState* RunGameState, const UEMRNightShiftSpawnSubsystem* SpawnSubsystem) const;
+    void AppendPatientPoolSection(FStringBuilderBase& Builder,const AEMRRunGameState* RunGameState, const UEMRPatientPoolSubsystem* PoolSubsystem) const;
 
     float RefreshAccumulator = 0.f;
 };
