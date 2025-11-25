@@ -1,0 +1,247 @@
+#include "Environment/EMRWaitingRoomManagerComponent.h"
+
+#include "Environment/EMRWaitingSeatComponent.h"
+#include "Environment/EMRWaitingRoomArea.h"
+#include "Components/BoxComponent.h"
+#include "GameFramework/Actor.h"
+#include "UObject/UObjectIterator.h"
+
+UEMRWaitingRoomManagerComponent::UEMRWaitingRoomManagerComponent()
+{
+    PrimaryComponentTick.bCanEverTick = false;
+    SetIsReplicatedByDefault(false);
+}
+
+void UEMRWaitingRoomManagerComponent::BeginPlay()
+{
+    Super::BeginPlay();
+
+    if (bAutoRegisterSeats)
+    {
+        AutoRegisterSeats();
+    }
+}
+
+void UEMRWaitingRoomManagerComponent::RegisterSeat(UEMRWaitingSeatComponent* Seat)
+{
+    if (!Seat || RegisteredSeats.Contains(Seat))
+    {
+        return;
+    }
+
+    RegisteredSeats.Add(Seat);
+}
+
+void UEMRWaitingRoomManagerComponent::UnregisterSeat(UEMRWaitingSeatComponent* Seat)
+{
+    if (!Seat)
+    {
+        return;
+    }
+
+    ReleaseSeat(Seat);
+    RegisteredSeats.Remove(Seat);
+}
+
+bool UEMRWaitingRoomManagerComponent::AssignSeatToPatient(AActor* Patient)
+{
+    if (!Patient)
+    {
+        return false;
+    }
+
+    if (FindEntryByPatient(Patient))
+    {
+        return false;
+    }
+
+    for (UEMRWaitingSeatComponent* Seat : RegisteredSeats)
+    {
+        if (Seat && Seat->IsFree())
+        {
+            return AssignSpecificSeatToPatient(Seat, Patient);
+        }
+    }
+
+    return false;
+}
+
+bool UEMRWaitingRoomManagerComponent::AssignSpecificSeatToPatient(UEMRWaitingSeatComponent* Seat, AActor* Patient)
+{
+    if (!Seat || !Patient || !Seat->IsFree())
+    {
+        return false;
+    }
+
+    if (RegisteredSeats.Contains(Seat) == false)
+    {
+        RegisterSeat(Seat);
+    }
+
+    if (FindEntryByPatient(Patient))
+    {
+        return false;
+    }
+
+    if (!Seat->ReserveSeat(Patient))
+    {
+        return false;
+    }
+
+    FEMRWaitingPatientEntry& Entry = WaitingPatients.AddDefaulted_GetRef();
+    Entry.Patient = Patient;
+    Entry.Seat = Seat;
+    Entry.ArrivalTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+
+    OnSeatAssigned.Broadcast(Seat, Patient);
+    return true;
+}
+
+void UEMRWaitingRoomManagerComponent::ReleaseSeat(UEMRWaitingSeatComponent* Seat, AActor* ReleasingActor)
+{
+    FEMRWaitingPatientEntry* Entry = FindEntryBySeat(Seat);
+    if (!Seat || (!Seat->IsReserved() && !Seat->IsOccupied()))
+    {
+        return;
+    }
+
+    Seat->ReleaseSeat(ReleasingActor);
+
+    if (Entry)
+    {
+        const int32 EntryIndex = static_cast<int32>(Entry - WaitingPatients.GetData());
+        WaitingPatients.RemoveAtSwap(EntryIndex);
+    }
+
+    OnSeatReleased.Broadcast(Seat);
+}
+
+void UEMRWaitingRoomManagerComponent::CallPatient(AActor* Patient)
+{
+    FEMRWaitingPatientEntry* Entry = FindEntryByPatient(Patient);
+    if (!Entry)
+    {
+        return;
+    }
+
+    if (UEMRWaitingSeatComponent* Seat = Entry->Seat.Get())
+    {
+        Seat->ReleaseSeat(Patient);
+    }
+
+    const int32 EntryIndex = static_cast<int32>(Entry - WaitingPatients.GetData());
+    WaitingPatients.RemoveAtSwap(EntryIndex);
+    OnPatientCalled.Broadcast(Patient);
+}
+
+TArray<FEMRWaitingPatientEntry> UEMRWaitingRoomManagerComponent::GetNextCallablePatients(int32 MaxResults) const
+{
+    TArray<FEMRWaitingPatientEntry> SortedEntries = WaitingPatients;
+    SortedEntries.Sort([](const FEMRWaitingPatientEntry& Lhs, const FEMRWaitingPatientEntry& Rhs)
+    {
+        return Lhs.ArrivalTime < Rhs.ArrivalTime;
+    });
+
+    if (MaxResults > 0 && SortedEntries.Num() > MaxResults)
+    {
+        SortedEntries.SetNum(MaxResults);
+    }
+
+    return SortedEntries;
+}
+
+void UEMRWaitingRoomManagerComponent::AutoRegisterSeats()
+{
+    TArray<UEMRWaitingSeatComponent*> SeatComponents;
+    GatherSeatComponentsFromOwner(SeatComponents);
+    GatherSeatComponentsFromAttachedActors(SeatComponents);
+
+    if (bSearchAreaVolumeForSeats)
+    {
+        GatherSeatComponentsFromAreaVolume(SeatComponents);
+    }
+
+    for (UEMRWaitingSeatComponent* SeatComponent : SeatComponents)
+    {
+        RegisterSeat(SeatComponent);
+    }
+}
+
+FEMRWaitingPatientEntry* UEMRWaitingRoomManagerComponent::FindEntryBySeat(const UEMRWaitingSeatComponent* Seat)
+{
+    return WaitingPatients.FindByPredicate([Seat](const FEMRWaitingPatientEntry& Entry)
+    {
+        return Entry.Seat.Get() == Seat;
+    });
+}
+
+FEMRWaitingPatientEntry* UEMRWaitingRoomManagerComponent::FindEntryByPatient(const AActor* Patient)
+{
+    return WaitingPatients.FindByPredicate([Patient](const FEMRWaitingPatientEntry& Entry)
+    {
+        return Entry.Patient.Get() == Patient;
+    });
+}
+
+void UEMRWaitingRoomManagerComponent::GatherSeatComponentsFromOwner(TArray<UEMRWaitingSeatComponent*>& OutSeats) const
+{
+    if (const AActor* OwnerActor = GetOwner())
+    {
+        TInlineComponentArray<UEMRWaitingSeatComponent*> OwnerSeatComponents;
+        OwnerActor->GetComponents(OwnerSeatComponents);
+        OutSeats.Append(OwnerSeatComponents);
+    }
+}
+
+void UEMRWaitingRoomManagerComponent::GatherSeatComponentsFromAttachedActors(TArray<UEMRWaitingSeatComponent*>& OutSeats) const
+{
+    if (const AActor* OwnerActor = GetOwner())
+    {
+        TArray<AActor*> AttachedActors;
+        OwnerActor->GetAttachedActors(AttachedActors);
+
+        for (AActor* Attached : AttachedActors)
+        {
+            if (!Attached)
+            {
+                continue;
+            }
+
+            TInlineComponentArray<UEMRWaitingSeatComponent*> AttachedSeatComponents;
+            Attached->GetComponents(AttachedSeatComponents);
+            OutSeats.Append(AttachedSeatComponents);
+        }
+    }
+}
+
+void UEMRWaitingRoomManagerComponent::GatherSeatComponentsFromAreaVolume(TArray<UEMRWaitingSeatComponent*>& OutSeats) const
+{
+    const AEMRWaitingRoomArea* WaitingRoomArea = Cast<AEMRWaitingRoomArea>(GetOwner());
+    if (!WaitingRoomArea)
+    {
+        return;
+    }
+
+    const UBoxComponent* AreaVolume = WaitingRoomArea->GetAreaVolume();
+    if (!AreaVolume)
+    {
+        return;
+    }
+
+    const FBoxSphereBounds Bounds = AreaVolume->Bounds;
+    const FBox AreaBox = Bounds.GetBox();
+
+    for (TObjectIterator<UEMRWaitingSeatComponent> It; It; ++It)
+    {
+        UEMRWaitingSeatComponent* SeatComponent = *It;
+        if (!SeatComponent || SeatComponent->GetWorld() != GetWorld())
+        {
+            continue;
+        }
+
+        if (AreaBox.IsInsideOrOn(SeatComponent->GetComponentLocation()))
+        {
+            OutSeats.Add(SeatComponent);
+        }
+    }
+}
