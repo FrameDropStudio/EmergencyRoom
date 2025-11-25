@@ -14,12 +14,12 @@ UEMRGameplayAbility_MoveToWaitingSeat::UEMRGameplayAbility_MoveToWaitingSeat()
 {
     InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
     NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
+	
 
-    AbilityTags.AddTag(EMRTags::Abilities::MoveToSeat);
-
-    FAbilityTriggerData& Trigger = AbilityTriggers.AddDefaulted_GetRef();
-    Trigger.TriggerTag = EMRTags::Abilities::MoveToSeat;
-    Trigger.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
+	FAbilityTriggerData TriggerData;
+    TriggerData.TriggerTag = EMRTags::Abilities::MoveToSeat;
+    TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
+	AbilityTriggers.Add(TriggerData);
 }
 
 void UEMRGameplayAbility_MoveToWaitingSeat::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)

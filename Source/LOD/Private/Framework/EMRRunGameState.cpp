@@ -283,7 +283,6 @@ void AEMRRunGameState::SetRemainingTimeInNightShift(float NewRemainingTime)
 		return;
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetRemainingTimeInNightShift %.2f"), NewRemainingTime);
 	RemainingTimeInNightShift = NewRemainingTime;
 	
 	OnRep_RemainingTimeInNightShift();

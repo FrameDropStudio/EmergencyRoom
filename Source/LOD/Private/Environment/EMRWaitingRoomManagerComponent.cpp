@@ -2,7 +2,6 @@
 
 #include "Environment/EMRWaitingSeatComponent.h"
 #include "Environment/EMRWaitingRoomArea.h"
-#include "HAL/NumericLimits.h"
 #include "Components/BoxComponent.h"
 #include "GameFramework/Actor.h"
 #include "UObject/UObjectIterator.h"
