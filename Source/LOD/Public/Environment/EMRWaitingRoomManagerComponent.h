@@ -72,7 +72,7 @@ public:
 
     /** If true, also search for waiting seats within the owning room volume instead of only on the owner actor. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|WaitingRoom")
-    bool bSearchAreaVolumeForSeats = true;
+    bool bSearchAreaVolumeForSeats = false;
 
     UPROPERTY(BlueprintAssignable, Category = "EMR|WaitingRoom")
     FEMRWaitingSeatAssignedSignature OnSeatAssigned;
