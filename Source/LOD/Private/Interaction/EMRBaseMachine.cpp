@@ -164,7 +164,7 @@ void AEMRBaseMachine::ReleasePatient()
     CurrentPatient = nullptr;
     bOccupied = false;
 
-        TryAssignNextPatient();
+    TryAssignNextPatient();
 }
 
 
