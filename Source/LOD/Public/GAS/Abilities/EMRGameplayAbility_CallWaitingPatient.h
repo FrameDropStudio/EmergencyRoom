@@ -24,7 +24,7 @@ protected:
 
 private:
     UEMRWaitingRoomManagerComponent* FindWaitingRoomManager(const UWorld* World) const;
-    AEMRBaseMachine* FindReceptionMachine(const AActor* ReferenceActor) const;
+    AEMRBaseMachine* FindReceptionMachine(AActor* ReferenceActor) const;
     bool IsPatientSeated(const AEMRPatient& Patient, const UEMRWaitingRoomManagerComponent& Manager) const;
     void SendNavigationIntent(AEMRPatient& Patient, AEMRBaseMachine& ReceptionMachine) const;
 };

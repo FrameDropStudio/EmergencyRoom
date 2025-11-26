@@ -23,8 +23,7 @@ class LOD_API UEMRPatientCallerEntryWidget : public UUserWidget
     GENERATED_BODY()
 
 public:
-    UEMRPatientCallerEntryWidget();
-
+	
     void InitializeEntry(AEMRPatient* InPatient, UEMRPatientUIController* InUIController);
 
     void ResetEntry();
@@ -40,7 +39,7 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|UI|PatientCaller")
     TSubclassOf<UEMRPatientFolderWidget> PatientFolderWidgetClass;
 
-    UPROPERTY()
+    UPROPERTY(meta = (BindWidget))
     TObjectPtr<UEMRPatientFolderWidget> PatientFolderWidget;
 
     UPROPERTY()
@@ -53,16 +52,16 @@ private:
     UFUNCTION()
     void OnCallButtonClicked();
 
-    UPROPERTY()
+    UPROPERTY(meta = (BindWidget))
     TObjectPtr<UHorizontalBox> RootBox;
 
-    UPROPERTY()
+    UPROPERTY(meta = (BindWidget))
     TObjectPtr<USizeBox> FolderSlot;
 
-    UPROPERTY()
+    UPROPERTY(meta = (BindWidget))
     TObjectPtr<UButton> Button_Call;
 
-    UPROPERTY()
+    UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> Text_CallLabel;
 
     TWeakObjectPtr<AEMRPatient> Patient;

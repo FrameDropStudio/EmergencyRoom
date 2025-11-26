@@ -108,9 +108,7 @@ private:
 	
 	UFUNCTION()
 	void OnBloodTestButtonClicked();
-
-	UFUNCTION()
-	void OnGlucoseButtonClicked();
+	
 
 	UFUNCTION()
 	void OnCloseButtonClicked();

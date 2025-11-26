@@ -1,3 +1,4 @@
+
 #include "UI/Machines/PatientCaller/EMRPatientCallerEntryWidget.h"
 
 #include "Components/Button.h"
@@ -10,10 +11,6 @@
 #include "Blueprint/WidgetTree.h"
 #include "Characters/Patient/EMRPatient.h"
 
-UEMRPatientCallerEntryWidget::UEMRPatientCallerEntryWidget()
-{
-    PatientFolderWidgetClass = UEMRPatientFolderWidget::StaticClass();
-}
 
 void UEMRPatientCallerEntryWidget::NativeConstruct()
 {

@@ -92,7 +92,7 @@ UEMRWaitingRoomManagerComponent* UEMRGameplayAbility_CallWaitingPatient::FindWai
     return nullptr;
 }
 
-AEMRBaseMachine* UEMRGameplayAbility_CallWaitingPatient::FindReceptionMachine(const AActor* ReferenceActor) const
+AEMRBaseMachine* UEMRGameplayAbility_CallWaitingPatient::FindReceptionMachine(AActor* ReferenceActor) const
 {
     if (!ReferenceActor)
     {

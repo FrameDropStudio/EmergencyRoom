@@ -13,10 +13,11 @@
 #include "Interaction/EMRBaseMachine.h"
 #include "EngineUtils.h"
 
+
 UEMRPatientCallerMachineTaskWidget::UEMRPatientCallerMachineTaskWidget()
 {
-    PatientEntryWidgetClass = UEMRPatientCallerEntryWidget::StaticClass();
 }
+
 
 void UEMRPatientCallerMachineTaskWidget::NativeConstruct()
 {
@@ -24,6 +25,7 @@ void UEMRPatientCallerMachineTaskWidget::NativeConstruct()
 
     RefreshPatientEntries();
 }
+
 
 void UEMRPatientCallerMachineTaskWidget::NativeDestruct()
 {
@@ -41,12 +43,14 @@ void UEMRPatientCallerMachineTaskWidget::NativeDestruct()
     Super::NativeDestruct();
 }
 
+
 void UEMRPatientCallerMachineTaskWidget::InitializeMachineWidget(AEMRPatient* Patient)
 {
     Super::InitializeMachineWidget(Patient);
 
     RefreshPatientEntries();
 }
+
 
 void UEMRPatientCallerMachineTaskWidget::RefreshPatientEntries()
 {
@@ -100,6 +104,7 @@ void UEMRPatientCallerMachineTaskWidget::RefreshPatientEntries()
     }
 }
 
+
 void UEMRPatientCallerMachineTaskWidget::ClearPatientEntries()
 {
     for (UEMRPatientCallerEntryWidget* Entry : ActiveEntries)
@@ -119,6 +124,7 @@ void UEMRPatientCallerMachineTaskWidget::ClearPatientEntries()
         Box_PatientList->ClearChildren();
     }
 }
+
 
 UEMRWaitingRoomManagerComponent* UEMRPatientCallerMachineTaskWidget::ResolveWaitingRoomManager()
 {
@@ -150,6 +156,7 @@ UEMRWaitingRoomManagerComponent* UEMRPatientCallerMachineTaskWidget::ResolveWait
 
     return nullptr;
 }
+
 
 bool UEMRPatientCallerMachineTaskWidget::IsReceptionOccupied() const
 {
@@ -190,20 +197,24 @@ bool UEMRPatientCallerMachineTaskWidget::IsReceptionOccupied() const
     return false;
 }
 
+
 void UEMRPatientCallerMachineTaskWidget::OnSeatAssigned(UEMRWaitingSeatComponent* Seat, AActor* PatientActor)
 {
     RefreshPatientEntries();
 }
+
 
 void UEMRPatientCallerMachineTaskWidget::OnSeatReleased(UEMRWaitingSeatComponent* Seat)
 {
     RefreshPatientEntries();
 }
 
+
 void UEMRPatientCallerMachineTaskWidget::OnPatientCalled(AActor* PatientActor)
 {
     RefreshPatientEntries();
 }
+
 
 void UEMRPatientCallerMachineTaskWidget::OnCallPatientRequested(AEMRPatient* Patient)
 {
