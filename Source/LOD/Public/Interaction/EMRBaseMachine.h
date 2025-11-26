@@ -33,6 +33,12 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Machine")
     FGameplayTag GetMachineTypeTag() const { return MachineTypeTag; }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Machine")
+    bool IsOccupied() const { return bOccupied; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Machine")
+    AEMRPatient* GetAssignedPatient() const { return CurrentPatient; }
+
 	
 protected:
 	virtual void BeginPlay() override;

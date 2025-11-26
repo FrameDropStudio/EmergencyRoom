@@ -118,4 +118,8 @@ private:
     void HandlePendingTravelUpdated();
 
     FDelegateHandle PendingTravelDelegateHandle;
+
+public:
+    UFUNCTION(Server, Reliable)
+    void Server_CallWaitingPatient(AEMRPatient* Patient);
 };
