@@ -2,6 +2,10 @@
 
 #include "Environment/EMRWaitingSeatComponent.h"
 #include "Environment/EMRWaitingRoomArea.h"
+#include "AbilitySystemInterface.h"
+#include "AbilitySystemComponent.h"
+#include "Abilities/GameplayAbilityTypes.h"
+#include "GAS/EMRTags.h"
 #include "Components/BoxComponent.h"
 #include "GameFramework/Actor.h"
 #include "UObject/UObjectIterator.h"
@@ -263,7 +267,31 @@ bool UEMRWaitingRoomManagerComponent::AssignSeatToQueuedEntry(FEMRWaitingPatient
 
     Entry.Seat = Seat;
     OnSeatAssigned.Broadcast(Seat, Entry.Patient.Get());
+    NotifyQueuedPatient(Entry.Patient.Get(), Seat);
     return true;
+}
+
+void UEMRWaitingRoomManagerComponent::NotifyQueuedPatient(AActor* PatientActor, UEMRWaitingSeatComponent* Seat) const
+{
+    if (!PatientActor || !Seat)
+    {
+        return;
+    }
+
+    const IAbilitySystemInterface* AbilitySystemInterface = Cast<IAbilitySystemInterface>(PatientActor);
+    if (!AbilitySystemInterface)
+    {
+        return;
+    }
+
+    if (UAbilitySystemComponent* ASC = AbilitySystemInterface->GetAbilitySystemComponent())
+    {
+        FGameplayEventData EventData;
+        EventData.EventTag = EMRTags::Abilities::MoveToSeat;
+        EventData.Target = PatientActor;
+        EventData.OptionalObject = Seat;
+        ASC->HandleGameplayEvent(EventData.EventTag, &EventData);
+    }
 }
 
 void UEMRWaitingRoomManagerComponent::GatherSeatComponentsFromOwner(TArray<UEMRWaitingSeatComponent*>& OutSeats) const
