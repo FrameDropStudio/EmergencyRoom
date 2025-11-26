@@ -20,14 +20,14 @@ namespace EMRTags
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToElectrocardiogram, "EMR.GMS.AI.Navigation.MoveToElectrocardiogram", "GMS tag to inform AI to move to Electrocardiogram");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToCTScan, "EMR.GMS.AI.Navigation.MoveToCTScan", "GMS tag to inform AI to move to CTScan");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToUltrasound, "EMR.GMS.AI.Navigation.MoveToUltrasound", "GMS tag to inform AI to move to Ultrasound");
-                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToOximeter, "EMR.GMS.AI.Navigation.MoveToOximeter", "GMS tag to inform AI to move to Oximeter");
-                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToLabAnalyzer, "EMR.GMS.AI.Navigation.MoveToLabAnalyzer", "GMS tag to inform AI to move to LabAnalyzer");
-                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToBed, "EMR.GMS.AI.Navigation.MoveToBed", "GMS tag to inform AI to move to Bed");
-                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToWaitingSeat, "EMR.GMS.AI.Navigation.MoveToWaitingSeat", "GMS tag to inform AI to move to a waiting seat");
-                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToExit, "EMR.GMS.AI.Navigation.MoveToExit", "GMS tag to inform AI to move to Exit");
-                        }
-                }
+                UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToOximeter, "EMR.GMS.AI.Navigation.MoveToOximeter", "GMS tag to inform AI to move to Oximeter");
+                UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToLabAnalyzer, "EMR.GMS.AI.Navigation.MoveToLabAnalyzer", "GMS tag to inform AI to move to LabAnalyzer");
+                UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToBed, "EMR.GMS.AI.Navigation.MoveToBed", "GMS tag to inform AI to move to Bed");
+                UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToWaitingSeat, "EMR.GMS.AI.Navigation.MoveToWaitingSeat", "GMS tag to inform AI to move to a waiting seat");
+                UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToExit, "EMR.GMS.AI.Navigation.MoveToExit", "GMS tag to inform AI to move to Exit");
+            }
         }
+    }
 
 	// ------------------------------------------------------------------------
 	// SetByCaller
@@ -90,7 +90,7 @@ namespace EMRTags
 
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(Interact, "EMR.Abilities.Interact", "Interact with interactable actor");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(ShopPurchase, "EMR.Abilities.ShopPurchase", "Try to purchase in shop");
-                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(SelectNightShift, "EMR.Abilities.SelectNightShift", "Client gameplay event to pick a night shift from the hub");
+            UE_DEFINE_GAMEPLAY_TAG_COMMENT(SelectNightShift, "EMR.Abilities.SelectNightShift", "Client gameplay event to pick a night shift from the hub");
 
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToSeat, "EMR.Abilities.MoveToSeat", "Trigger to move a patient toward an assigned waiting seat");
 
@@ -420,7 +420,8 @@ namespace EMRTags
 	namespace Machine
 	{
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Any, "EMR.Machine", "Any machine event");
-		
+
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(PatientCaller, "EMR.Machine.PatientCaller", "Any machine event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Reception, "EMR.Machine.Reception", "Any machine event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(CTScan, "EMR.Machine.CTScan", "Any machine event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(XRay, "EMR.Machine.XRay", "Any machine event");
