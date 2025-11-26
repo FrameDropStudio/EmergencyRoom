@@ -4,8 +4,9 @@
 #include "UI/Machines/EMRBaseMachineTaskWidget.h"
 #include "EMRPatientCallerMachineTaskWidget.generated.h"
 
-class UVerticalBox;
+class UTileView;
 class UEMRPatientCallerEntryWidget;
+class UEMRPatientCallerEntryItem;
 class UEMRWaitingRoomManagerComponent;
 class AEMRPatient;
 
@@ -32,13 +33,15 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|UI|PatientCaller")
     int32 MaxDisplayedPatients = 0;
 
-    /** Container that will receive one entry per seated patient. */
+    /** Tile view that displays waiting patient folders. */
     UPROPERTY(meta = (BindWidget))
-    TObjectPtr<UVerticalBox> Box_PatientList;
+    TObjectPtr<UTileView> TileView_PatientList;
 
 private:
     void RefreshPatientEntries();
     void ClearPatientEntries();
+    void HandleEntryWidgetGenerated(UUserWidget& Widget);
+    void HandleEntryWidgetReleased(UUserWidget& Widget);
 
     UEMRWaitingRoomManagerComponent* ResolveWaitingRoomManager();
     bool IsReceptionOccupied() const;
@@ -59,6 +62,5 @@ private:
     TWeakObjectPtr<UEMRWaitingRoomManagerComponent> WaitingRoomManager;
 
     UPROPERTY()
-    TArray<TObjectPtr<UEMRPatientCallerEntryWidget>> ActiveEntries;
+    TArray<TObjectPtr<UObject>> PatientEntryItems;
 };
-

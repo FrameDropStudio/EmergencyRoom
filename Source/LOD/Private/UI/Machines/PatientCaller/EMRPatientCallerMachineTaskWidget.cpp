@@ -1,17 +1,18 @@
+
 #include "UI/Machines/PatientCaller/EMRPatientCallerMachineTaskWidget.h"
 
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Player/EMRPlayerController.h"
-#include "Components/VerticalBox.h"
+#include "Components/TileView.h"
 #include "Environment/EMRWaitingRoomArea.h"
 #include "Environment/EMRWaitingRoomManagerComponent.h"
-#include "Environment/EMRWaitingSeatComponent.h"
 #include "GAS/EMRTags.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
-#include "UI/Machines/PatientCaller/EMRPatientCallerEntryWidget.h"
+#include "UI/Machines/PatientCaller/EMRPatientCallerEntryItem.h"
 #include "UI/Patient/EMRPatientUIController.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "EngineUtils.h"
+#include "UI/Machines/PatientCaller/EMRPatientCallerEntryWidget.h"
 
 
 UEMRPatientCallerMachineTaskWidget::UEMRPatientCallerMachineTaskWidget()
@@ -23,6 +24,12 @@ void UEMRPatientCallerMachineTaskWidget::NativeConstruct()
 {
     Super::NativeConstruct();
 
+    if (TileView_PatientList)
+    {
+        TileView_PatientList->OnEntryWidgetGenerated().AddUObject(this, &UEMRPatientCallerMachineTaskWidget::HandleEntryWidgetGenerated);
+        TileView_PatientList->OnEntryWidgetReleased().AddUObject(this, &UEMRPatientCallerMachineTaskWidget::HandleEntryWidgetReleased);
+    }
+
     RefreshPatientEntries();
 }
 
@@ -30,6 +37,12 @@ void UEMRPatientCallerMachineTaskWidget::NativeConstruct()
 void UEMRPatientCallerMachineTaskWidget::NativeDestruct()
 {
     ClearPatientEntries();
+
+    if (TileView_PatientList)
+    {
+        TileView_PatientList->OnEntryWidgetGenerated().RemoveAll(this);
+        TileView_PatientList->OnEntryWidgetReleased().RemoveAll(this);
+    }
 
     if (WaitingRoomManager.IsValid())
     {
@@ -63,9 +76,9 @@ void UEMRPatientCallerMachineTaskWidget::RefreshPatientEntries()
         return;
     }
 
-    if (!PatientEntryWidgetClass)
+    if (!PatientEntryWidgetClass || !TileView_PatientList)
     {
-        UE_LOG(LogTemp, Error, TEXT("[PatientCaller] PatientEntryWidgetClass not set"));
+        UE_LOG(LogTemp, Error, TEXT("[PatientCaller] Missing PatientEntryWidgetClass or TileView binding"));
         return;
     }
 
@@ -86,42 +99,29 @@ void UEMRPatientCallerMachineTaskWidget::RefreshPatientEntries()
 
         UIController->BindToPatient(Patient);
 
-        UEMRPatientCallerEntryWidget* EntryWidget = CreateWidget<UEMRPatientCallerEntryWidget>(this, PatientEntryWidgetClass);
-        if (!EntryWidget)
-        {
-            continue;
-        }
-
-        EntryWidget->InitializeEntry(Patient, UIController);
-        EntryWidget->OnPatientCallRequested.AddDynamic(this, &UEMRPatientCallerMachineTaskWidget::OnCallPatientRequested);
-
-        ActiveEntries.Add(EntryWidget);
-
-        if (Box_PatientList)
-        {
-            Box_PatientList->AddChild(EntryWidget);
-        }
+        UEMRPatientCallerEntryItem* Item = NewObject<UEMRPatientCallerEntryItem>(this);
+        Item->Initialize(Patient, UIController);
+        PatientEntryItems.Add(Item);
+        TileView_PatientList->AddItem(Item);
     }
 }
 
 
 void UEMRPatientCallerMachineTaskWidget::ClearPatientEntries()
 {
-    for (UEMRPatientCallerEntryWidget* Entry : ActiveEntries)
+    for (UObject* ItemObject : PatientEntryItems)
     {
-        if (Entry)
+        if (UEMRPatientCallerEntryItem* Item = Cast<UEMRPatientCallerEntryItem>(ItemObject))
         {
-            Entry->OnPatientCallRequested.RemoveDynamic(this, &UEMRPatientCallerMachineTaskWidget::OnCallPatientRequested);
-            Entry->ResetEntry();
-            Entry->RemoveFromParent();
+            Item->Cleanup();
         }
     }
 
-    ActiveEntries.Empty();
+    PatientEntryItems.Empty();
 
-    if (Box_PatientList)
+    if (TileView_PatientList)
     {
-        Box_PatientList->ClearChildren();
+        TileView_PatientList->ClearListItems();
     }
 }
 
@@ -237,3 +237,21 @@ void UEMRPatientCallerMachineTaskWidget::OnCallPatientRequested(AEMRPatient* Pat
     RefreshPatientEntries();
 }
 
+
+void UEMRPatientCallerMachineTaskWidget::HandleEntryWidgetGenerated(UUserWidget& Widget)
+{
+    if (UEMRPatientCallerEntryWidget* EntryWidget = Cast<UEMRPatientCallerEntryWidget>(&Widget))
+    {
+        EntryWidget->OnPatientCallRequested.AddDynamic(this, &UEMRPatientCallerMachineTaskWidget::OnCallPatientRequested);
+    }
+}
+
+
+void UEMRPatientCallerMachineTaskWidget::HandleEntryWidgetReleased(UUserWidget& Widget)
+{
+    if (UEMRPatientCallerEntryWidget* EntryWidget = Cast<UEMRPatientCallerEntryWidget>(&Widget))
+    {
+        EntryWidget->OnPatientCallRequested.RemoveDynamic(this, &UEMRPatientCallerMachineTaskWidget::OnCallPatientRequested);
+        EntryWidget->ResetEntry();
+    }
+}

@@ -1,25 +1,16 @@
-
 #include "UI/Machines/PatientCaller/EMRPatientCallerEntryWidget.h"
 
 #include "Components/Button.h"
-#include "Components/HorizontalBox.h"
-#include "Components/HorizontalBoxSlot.h"
-#include "Components/SizeBox.h"
-#include "Components/TextBlock.h"
+#include "UI/Machines/PatientCaller/EMRPatientCallerEntryItem.h"
 #include "UI/Patient/EMRPatientFolderWidget.h"
 #include "UI/Patient/EMRPatientUIController.h"
-#include "Blueprint/WidgetTree.h"
 #include "Characters/Patient/EMRPatient.h"
 
 
 void UEMRPatientCallerEntryWidget::NativeConstruct()
 {
     Super::NativeConstruct();
-
-    if (!RootBox)
-    {
-        BuildLayout();
-    }
+	
 }
 
 void UEMRPatientCallerEntryWidget::NativeDestruct()
@@ -29,10 +20,16 @@ void UEMRPatientCallerEntryWidget::NativeDestruct()
     Super::NativeDestruct();
 }
 
+void UEMRPatientCallerEntryWidget::NativeOnListItemObjectSet(UObject* ListItemObject)
+{
+    if (UEMRPatientCallerEntryItem* Item = Cast<UEMRPatientCallerEntryItem>(ListItemObject))
+    {
+        InitializeEntry(Item->GetPatient(), Item->GetUIController());
+    }
+}
+
 void UEMRPatientCallerEntryWidget::InitializeEntry(AEMRPatient* InPatient, UEMRPatientUIController* InUIController)
 {
-    ClearEntry();
-
     if (!InPatient || !InUIController)
     {
         UE_LOG(LogTemp, Warning, TEXT("[PatientCallerEntry] Invalid initialization parameters"));
@@ -41,22 +38,13 @@ void UEMRPatientCallerEntryWidget::InitializeEntry(AEMRPatient* InPatient, UEMRP
 
     Patient = InPatient;
     UIController = InUIController;
+	
 
-    if (!RootBox)
-    {
-        BuildLayout();
-    }
-
-    if (FolderSlot && PatientFolderWidgetClass)
-    {
-        PatientFolderWidget = WidgetTree->ConstructWidget<UEMRPatientFolderWidget>(PatientFolderWidgetClass);
-        if (PatientFolderWidget)
-        {
-            PatientFolderWidget->InitializePatientFolder(UIController);
-            FolderSlot->SetContent(PatientFolderWidget);
-        }
-    }
-
+	if (Widget_PatientFolderWidget)
+	{
+		Widget_PatientFolderWidget->InitializePatientFolder(InUIController);
+	}
+	
     if (Button_Call)
     {
         Button_Call->OnClicked.AddDynamic(this, &UEMRPatientCallerEntryWidget::OnCallButtonClicked);
@@ -73,43 +61,6 @@ void UEMRPatientCallerEntryWidget::ResetEntry()
     ClearEntry();
 }
 
-void UEMRPatientCallerEntryWidget::BuildLayout()
-{
-    if (WidgetTree->RootWidget)
-    {
-        return;
-    }
-
-    RootBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RootBox"));
-    WidgetTree->RootWidget = RootBox;
-
-    FolderSlot = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("FolderSlot"));
-    if (FolderSlot)
-    {
-        UHorizontalBoxSlot* FolderSlotContainer = RootBox->AddChildToHorizontalBox(FolderSlot);
-        if (FolderSlotContainer)
-        {
-            FolderSlotContainer->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-        }
-    }
-
-    Button_Call = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("Button_Call"));
-    if (Button_Call)
-    {
-        UHorizontalBoxSlot* ButtonSlot = RootBox->AddChildToHorizontalBox(Button_Call);
-        if (ButtonSlot)
-        {
-            ButtonSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
-        }
-
-        Text_CallLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Text_CallLabel"));
-        if (Text_CallLabel)
-        {
-            Text_CallLabel->SetText(FText::FromString(TEXT("Call")));
-            Button_Call->AddChild(Text_CallLabel);
-        }
-    }
-}
 
 void UEMRPatientCallerEntryWidget::ClearEntry()
 {
@@ -118,10 +69,10 @@ void UEMRPatientCallerEntryWidget::ClearEntry()
         Button_Call->OnClicked.RemoveDynamic(this, &UEMRPatientCallerEntryWidget::OnCallButtonClicked);
     }
 
-    if (PatientFolderWidget)
+    if (Widget_PatientFolderWidget)
     {
-        PatientFolderWidget->Cleanup();
-        PatientFolderWidget = nullptr;
+        Widget_PatientFolderWidget->Cleanup();
+        Widget_PatientFolderWidget = nullptr;
     }
 
     if (UIController)
@@ -143,4 +94,3 @@ void UEMRPatientCallerEntryWidget::OnCallButtonClicked()
 
     OnPatientCallRequested.Broadcast(Patient.Get());
 }
-
