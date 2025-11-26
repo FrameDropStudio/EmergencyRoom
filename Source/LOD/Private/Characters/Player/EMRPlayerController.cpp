@@ -11,10 +11,15 @@
 #include "Blueprint/UserWidget.h"
 #include "Shop/EMRShopTypes.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
+#include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "UI/Machines/EMRBaseMachineTaskWidget.h"
 #include "UI/Machines/EMRMachineInteractionWidget.h"
 #include "Framework/EMRRunGameState.h"
 #include "UI/EMRGameplayWidget.h"
+#include "Environment/EMRWaitingRoomArea.h"
+#include "Environment/EMRWaitingRoomManagerComponent.h"
+#include "Interaction/EMRBaseMachine.h"
+#include "EngineUtils.h"
 
 
 void AEMRPlayerController::OnPossess(APawn* InPawn)
@@ -201,9 +206,9 @@ return ActiveMachineWidget != nullptr && ActiveMachineWidget->IsInViewport();
 
 void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams)
 {
-	if (!Patient)
-	{
-		UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] Patient is NULL"));
+        if (!Patient)
+        {
+                UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] Patient is NULL"));
 		return;
 	}
     
@@ -219,9 +224,31 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
 		UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] ExamQueueSubsystem is NULL"));
 		return;
 	}
-	
 
-	ExamQueue->AddPatientToExamQueue(Patient, Exams);
+
+        ExamQueue->AddPatientToExamQueue(Patient, Exams);
+}
+
+
+void AEMRPlayerController::Server_CallWaitingPatient_Implementation(AEMRPatient* Patient)
+{
+    if (!Patient)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] CallWaitingPatient aborted: null patient."));
+        return;
+    }
+
+    FGameplayEventData Payload;
+    Payload.EventTag = EMRTags::Abilities::CallWaitingPatient;
+    Payload.Instigator = GetPawn();
+    Payload.Target = Patient;
+    Payload.OptionalObject = Patient;
+
+    const bool bTriggered = SendGameplayEvent(EMRTags::Abilities::CallWaitingPatient, Payload);
+    if (!bTriggered)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] Failed to trigger CallWaitingPatient gameplay event."));
+    }
 }
 
 
