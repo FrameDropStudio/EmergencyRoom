@@ -295,57 +295,57 @@ void AEMRPlayerController::OpenMachineInteractionUI(AEMRPatient* Patient, FGamep
 {
 	if (!Patient || !MachineType.IsValid())
 	{
-	UE_LOG(LogTemp, Warning, TEXT("[PlayerController] Invalid patient or machine type"));
-	return;
+		UE_LOG(LogTemp, Warning, TEXT("[PlayerController] Invalid patient or machine type"));
+		return;
 	}
 
 	// Prevent multiple opens
 	if (ActiveMachineWidget && ActiveMachineWidget->IsInViewport())
 	{
-	CloseMachineInteractionUI();
-	return;
+		CloseMachineInteractionUI();
+		return;
 	}
 
 	TSubclassOf<UEMRBaseMachineTaskWidget> MachineWidgetClass = nullptr;
 
 	if (MachineWidgetClassMap.Num() > 0)
 	{
-	if (const TSubclassOf<UEMRBaseMachineTaskWidget>* FoundClass = MachineWidgetClassMap.Find(MachineType))
-	{
-	MachineWidgetClass = *FoundClass;
-	}
+		if (const TSubclassOf<UEMRBaseMachineTaskWidget>* FoundClass = MachineWidgetClassMap.Find(MachineType))
+		{
+			MachineWidgetClass = *FoundClass;
+		}
 	}
 
 	if (!MachineWidgetClass && MachineInteractionWidgetClass)
 	{
-	const UEMRMachineInteractionWidget* MachineCDO = MachineInteractionWidgetClass->GetDefaultObject<UEMRMachineInteractionWidget>();
-	MachineWidgetClass = MachineCDO ? MachineCDO->GetMachineWidgetClass(MachineType) : nullptr;
+		const UEMRMachineInteractionWidget* MachineCDO = MachineInteractionWidgetClass->GetDefaultObject<UEMRMachineInteractionWidget>();
+		MachineWidgetClass = MachineCDO ? MachineCDO->GetMachineWidgetClass(MachineType) : nullptr;
 	}
 
 	if (!MachineWidgetClass)
 	{
-	UE_LOG(LogTemp, Error, TEXT("[PlayerController] No machine widget class set for %s"), *MachineType.ToString());
-	return;
+		UE_LOG(LogTemp, Error, TEXT("[PlayerController] No machine widget class set for %s"), *MachineType.ToString());
+		return;
 	}
 
 	ActiveMachineWidget = CreateWidget<UEMRBaseMachineTaskWidget>(this, MachineWidgetClass);
 	if (ActiveMachineWidget)
 	{
-	ActiveMachineWidget->AddToViewport();
-	ActiveMachineWidget->InitializeMachineWidget(Patient);
+		ActiveMachineWidget->AddToViewport();
+		ActiveMachineWidget->InitializeMachineWidget(Patient);
 
-	SetShowMouseCursor(true);
+		SetShowMouseCursor(true);
 
-	FInputModeGameAndUI InputMode;
-	InputMode.SetWidgetToFocus(ActiveMachineWidget->TakeWidget());
-	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-	InputMode.SetHideCursorDuringCapture(false);
-	SetInputMode(InputMode);
+		FInputModeGameAndUI InputMode;
+		InputMode.SetWidgetToFocus(ActiveMachineWidget->TakeWidget());
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		InputMode.SetHideCursorDuringCapture(false);
+		SetInputMode(InputMode);
 
-	if (PlayerCharacter)
-	{
-	PlayerCharacter->DisableInput(this);
-	}
+		if (PlayerCharacter)
+		{
+			PlayerCharacter->DisableInput(this);
+		}
 	}
 }
 
@@ -354,13 +354,13 @@ void AEMRPlayerController::CloseMachineInteractionUI()
 {
 	if (ActiveMachineWidget)
 	{
-	ActiveMachineWidget->RemoveFromParent();
-	ActiveMachineWidget = nullptr;
+		ActiveMachineWidget->RemoveFromParent();
+		ActiveMachineWidget = nullptr;
 	}
 
 	if (PlayerCharacter)
 	{
-	PlayerCharacter->EnableInput(this);
+		PlayerCharacter->EnableInput(this);
 	}
 
 	SetShowMouseCursor(false);

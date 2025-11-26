@@ -122,8 +122,6 @@ private:
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UCanvasPanel> Canvas_PuzzleArea;
 
-    UPROPERTY(meta = (BindWidget))
-    TObjectPtr<UImage> Image_CompletedXRay;
 
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UButton> Button_Validate;

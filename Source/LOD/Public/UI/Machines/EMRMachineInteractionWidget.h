@@ -21,6 +21,10 @@ public:
         /** Initialize with patient and machine type */
         UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
         void InitializeMachineInteraction(AEMRPatient* Patient, FGameplayTag MachineType);
+	
+		/** Factory method to create the specific machine widget */
+		UFUNCTION(BlueprintNativeEvent, Category = "EMR|Machine")
+		TSubclassOf<UEMRBaseMachineTaskWidget> GetMachineWidgetClass(FGameplayTag MachineType) const;
 
 
 protected:
@@ -30,10 +34,7 @@ protected:
         UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Machine", meta = (Categories = "EMR.Machine"))
         TMap<FGameplayTag, TSubclassOf<UEMRBaseMachineTaskWidget>> MachineWidgetClassMap;
 
-        /** Factory method to create the specific machine widget */
-        UFUNCTION(BlueprintNativeEvent, Category = "EMR|Machine")
-        TSubclassOf<UEMRBaseMachineTaskWidget> GetMachineWidgetClass(FGameplayTag MachineType) const;
-
+ 
 private:
         /** Right panel - Machine specific widget (dynamically created) */
         UPROPERTY(meta = (BindWidget))

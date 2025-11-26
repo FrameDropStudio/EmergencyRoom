@@ -77,20 +77,10 @@ private:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> Button_Oximeter;
-
 	
 	// LabAnalyzer
-	/*UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UButton> Button_BloodTest;*/
-
 	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UButton> Button_UrineDipstick;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UButton> Button_Troponin;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UButton> Button_Glucose;
+	TObjectPtr<UButton> Button_BloodTest;
 	
  
 	UPROPERTY(meta = (BindWidget))
@@ -116,14 +106,8 @@ private:
 	UFUNCTION()
 	void OnOximeterButtonClicked();
 	
-	/*UFUNCTION()
-	void OnBloodTestButtonClicked();*/
-
 	UFUNCTION()
-	void OnUrineDipstickButtonClicked();
-
-	UFUNCTION()
-	void OnTroponinButtonClicked();
+	void OnBloodTestButtonClicked();
 
 	UFUNCTION()
 	void OnGlucoseButtonClicked();

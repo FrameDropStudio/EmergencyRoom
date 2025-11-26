@@ -18,11 +18,9 @@ void UEMRReceptionMachineTaskWidget::NativeConstruct()
 	ExamButtonMap.Add(EMRTags::Machine::Ultrasound, Button_Ultrasound);
 	ExamButtonMap.Add(EMRTags::Machine::Electrocardiogram, Button_Electrocardiogram);
 	ExamButtonMap.Add(EMRTags::Machine::Oximeter, Button_Oximeter);
-	ExamButtonMap.Add(EMRTags::Machine::LabAnalyzer, Button_UrineDipstick);
-	ExamButtonMap.Add(EMRTags::Machine::LabAnalyzer, Button_Troponin);
-	ExamButtonMap.Add(EMRTags::Machine::LabAnalyzer, Button_Glucose);
-	
+	ExamButtonMap.Add(EMRTags::Machine::LabAnalyzer, Button_BloodTest);
 
+	
 	// Bind exam buttons
 	if (Button_XRay)
 	{
@@ -50,25 +48,11 @@ void UEMRReceptionMachineTaskWidget::NativeConstruct()
 	}
 
 
-	/*if (Button_BloodTest)
+	if (Button_BloodTest)
 	{
 		Button_BloodTest->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnBloodTestButtonClicked);
-	}*/
-
-	if (Button_UrineDipstick)
-	{
-		Button_UrineDipstick->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnUrineDipstickButtonClicked);
 	}
-
-	if (Button_Troponin)
-	{
-		Button_Troponin->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnTroponinButtonClicked);
-	}
-
-	if (Button_Glucose)
-	{
-		Button_Glucose->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnGlucoseButtonClicked);
-	}
+	
 	
 	if (Button_Validate)
 	{
@@ -109,21 +93,13 @@ void UEMRReceptionMachineTaskWidget::NativeDestruct()
 		Button_Oximeter->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnOximeterButtonClicked);
 	}
 
-	if (Button_UrineDipstick)
+
+	if (Button_BloodTest)
 	{
-		Button_UrineDipstick->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnUrineDipstickButtonClicked);
+		Button_BloodTest->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnBloodTestButtonClicked);
 	}
 
-	if (Button_Troponin)
-	{
-		Button_Troponin->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnTroponinButtonClicked);
-	}
-
-	if (Button_Glucose)
-	{
-		Button_Glucose->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnGlucoseButtonClicked);
-	}
-
+	
 	if (Button_Validate)
 	{
 		Button_Validate->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnValidateButtonClicked);
@@ -288,20 +264,12 @@ void UEMRReceptionMachineTaskWidget::OnOximeterButtonClicked()
 	ToggleExamSelection(EMRTags::Machine::Oximeter);
 }
 
-void UEMRReceptionMachineTaskWidget::OnUrineDipstickButtonClicked()
+
+void UEMRReceptionMachineTaskWidget::OnBloodTestButtonClicked()
 {
 	ToggleExamSelection(EMRTags::Machine::LabAnalyzer);
 }
 
-void UEMRReceptionMachineTaskWidget::OnTroponinButtonClicked()
-{
-	ToggleExamSelection(EMRTags::Machine::LabAnalyzer);
-}
-
-void UEMRReceptionMachineTaskWidget::OnGlucoseButtonClicked()
-{
-	ToggleExamSelection(EMRTags::Machine::LabAnalyzer);
-}
 
 
 void UEMRReceptionMachineTaskWidget::OnCloseButtonClicked()

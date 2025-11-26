@@ -234,11 +234,6 @@ void UEMRXRayMachineTaskWidget::OnPuzzleCompleted()
 	{
 		Button_Validate->SetIsEnabled(true);
 	}
-
-	if (Image_CompletedXRay)
-	{
-		Image_CompletedXRay->SetVisibility(ESlateVisibility::Visible);
-	}
 }
 
 
