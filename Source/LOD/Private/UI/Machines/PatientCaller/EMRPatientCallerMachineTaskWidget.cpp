@@ -1,8 +1,8 @@
-
 #include "UI/Machines/PatientCaller/EMRPatientCallerMachineTaskWidget.h"
 
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Player/EMRPlayerController.h"
+#include "Components/Button.h"
 #include "Components/TileView.h"
 #include "Environment/EMRWaitingRoomArea.h"
 #include "Environment/EMRWaitingRoomManagerComponent.h"
@@ -30,12 +30,22 @@ void UEMRPatientCallerMachineTaskWidget::NativeConstruct()
         TileView_PatientList->OnEntryWidgetReleased().AddUObject(this, &UEMRPatientCallerMachineTaskWidget::HandleEntryWidgetReleased);
     }
 
+    if (Button_Close)
+    {
+        Button_Close->OnClicked.AddDynamic(this, &UEMRPatientCallerMachineTaskWidget::OnCloseButtonClicked);
+    }
+
     RefreshPatientEntries();
 }
 
 
 void UEMRPatientCallerMachineTaskWidget::NativeDestruct()
 {
+    if (Button_Close)
+    {
+        Button_Close->OnClicked.RemoveDynamic(this, &UEMRPatientCallerMachineTaskWidget::OnCloseButtonClicked);
+    }
+
     ClearPatientEntries();
 
     if (TileView_PatientList)
@@ -235,6 +245,23 @@ void UEMRPatientCallerMachineTaskWidget::OnCallPatientRequested(AEMRPatient* Pat
     }
 
     RefreshPatientEntries();
+    CloseWidget();
+}
+
+
+void UEMRPatientCallerMachineTaskWidget::OnCloseButtonClicked()
+{
+    CloseWidget();
+}
+
+
+void UEMRPatientCallerMachineTaskWidget::CloseWidget()
+{
+    AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetOwningPlayer());
+	if (PlayerController)
+	{
+		PlayerController->CloseMachineInteractionUI();
+	}
 }
 
 

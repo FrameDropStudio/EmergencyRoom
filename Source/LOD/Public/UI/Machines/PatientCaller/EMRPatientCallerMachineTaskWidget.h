@@ -37,11 +37,20 @@ protected:
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTileView> TileView_PatientList;
 
+    /** Button to manually close the widget. */
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> Button_Close;
+
 private:
     void RefreshPatientEntries();
     void ClearPatientEntries();
     void HandleEntryWidgetGenerated(UUserWidget& Widget);
     void HandleEntryWidgetReleased(UUserWidget& Widget);
+    void CloseWidget();
+
+	UFUNCTION()
+    void OnCloseButtonClicked();
+	
 
     UEMRWaitingRoomManagerComponent* ResolveWaitingRoomManager();
     bool IsReceptionOccupied() const;
