@@ -39,6 +39,12 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Machine")
     AEMRPatient* GetAssignedPatient() const { return CurrentPatient; }
 
+    UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
+    void SetOccupiedByPatient(AEMRPatient* Patient);
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
+    void ClearOccupiedPatient(AEMRPatient* Patient);
+
 	
 protected:
 	virtual void BeginPlay() override;

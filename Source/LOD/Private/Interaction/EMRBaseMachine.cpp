@@ -164,14 +164,40 @@ void AEMRBaseMachine::ReleasePatient()
     CurrentPatient = nullptr;
     bOccupied = false;
 
-	TryAssignNextPatient();
+        TryAssignNextPatient();
+}
+
+
+void AEMRBaseMachine::SetOccupiedByPatient(AEMRPatient* Patient)
+{
+    if (!Patient)
+    {
+        return;
+    }
+
+    CurrentPatient = Patient;
+    bOccupied = true;
+}
+
+
+void AEMRBaseMachine::ClearOccupiedPatient(AEMRPatient* Patient)
+{
+    if (Patient && CurrentPatient && CurrentPatient != Patient)
+    {
+        return;
+    }
+
+    CurrentPatient = nullptr;
+    bOccupied = false;
+
+    TryAssignNextPatient();
 }
 
 
 AEMRPatient* AEMRBaseMachine::FindNearestPatient() const
 {
-	TArray<AActor*> OverlappingActors;
-	DetectionRadius->GetOverlappingActors(OverlappingActors, AEMRPatient::StaticClass());
+        TArray<AActor*> OverlappingActors;
+        DetectionRadius->GetOverlappingActors(OverlappingActors, AEMRPatient::StaticClass());
 
 	if (OverlappingActors.IsEmpty())
 	{

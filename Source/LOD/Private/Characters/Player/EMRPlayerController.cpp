@@ -218,15 +218,29 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
 		return;
 	}
 
-	UEMRExamQueueSubsystem* ExamQueue = GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
-	if (!ExamQueue)
-	{
-		UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] ExamQueueSubsystem is NULL"));
-		return;
-	}
+        UEMRExamQueueSubsystem* ExamQueue = GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
+        if (!ExamQueue)
+        {
+                UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] ExamQueueSubsystem is NULL"));
+                return;
+        }
 
 
         ExamQueue->AddPatientToExamQueue(Patient, Exams);
+
+    if (const UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+    {
+        AActor* ReferenceActor = GetPawn();
+        if (!ReferenceActor)
+        {
+            ReferenceActor = this;
+        }
+
+        if (AEMRBaseMachine* ReceptionMachine = NavigationSubsystem->FindClosestMachine(ReferenceActor, EMRTags::Machine::Reception))
+        {
+            ReceptionMachine->ClearOccupiedPatient(Patient);
+        }
+    }
 }
 
 
