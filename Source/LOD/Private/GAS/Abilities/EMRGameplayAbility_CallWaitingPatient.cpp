@@ -65,6 +65,7 @@ void UEMRGameplayAbility_CallWaitingPatient::ActivateAbility(const FGameplayAbil
 
     if (ReceptionMachine)
     {
+        ReceptionMachine->SetOccupiedByPatient(const_cast<AEMRPatient*>(Patient));
         SendNavigationIntent(*const_cast<AEMRPatient*>(Patient), *ReceptionMachine);
     }
 

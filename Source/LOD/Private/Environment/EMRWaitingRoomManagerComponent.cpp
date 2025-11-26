@@ -154,13 +154,16 @@ void UEMRWaitingRoomManagerComponent::CallPatient(AActor* Patient)
         return;
     }
 
+    const int32 EntryIndex = static_cast<int32>(Entry - WaitingPatients.GetData());
+
     if (UEMRWaitingSeatComponent* Seat = Entry->Seat.Get())
     {
-        Seat->ReleaseSeat(Patient);
+        ReleaseSeat(Seat, Patient);
     }
-
-    const int32 EntryIndex = static_cast<int32>(Entry - WaitingPatients.GetData());
-    WaitingPatients.RemoveAtSwap(EntryIndex);
+    else
+    {
+        WaitingPatients.RemoveAtSwap(EntryIndex);
+    }
     OnPatientCalled.Broadcast(Patient);
 }
 
