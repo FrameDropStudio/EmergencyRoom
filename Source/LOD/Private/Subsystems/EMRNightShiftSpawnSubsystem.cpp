@@ -391,7 +391,8 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
         return false;
     }
 
-    const FTransform SpawnTransform = BuildSpawnTransform();
+    FTransform SpawnTransform = BuildSpawnTransform();
+    SpawnTransform.AddToTranslation(ComputeSpawnOffset());
     Patient->SetActorTransform(SpawnTransform, false, nullptr, ETeleportType::TeleportPhysics);
 
     UEMRWaitingRoomManagerComponent* WaitingRoomManager = nullptr;
@@ -502,4 +503,21 @@ AEMRRunGameState* UEMRNightShiftSpawnSubsystem::GetRunGameState() const
 int32 UEMRNightShiftSpawnSubsystem::GetMaxPendingRequestCount() const
 {
     return FMath::Max(ActiveProfile.MaxConcurrentPatients * 2, 0);
+}
+
+FVector UEMRNightShiftSpawnSubsystem::ComputeSpawnOffset() const
+{
+    if (SpawnOffsetSpacing <= 0.f || SpawnOffsetColumns <= 0)
+    {
+        return FVector::ZeroVector;
+    }
+
+    const int32 Index = SpawnOffsetCounter++;
+    const int32 Column = Index % SpawnOffsetColumns;
+    const int32 Row = Index / SpawnOffsetColumns;
+
+    const float OffsetX = static_cast<float>(Row) * SpawnOffsetSpacing;
+    const float OffsetY = static_cast<float>(Column) * SpawnOffsetSpacing;
+
+    return FVector(OffsetX, OffsetY, 0.f);
 }

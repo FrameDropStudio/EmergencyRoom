@@ -155,6 +155,8 @@ private:
     void EnqueueImmediateRequest(float AdditionalRewardScalar, const FGameplayTagContainer& SourceTags);
     AEMRRunGameState* GetRunGameState() const;
 
+    FVector ComputeSpawnOffset() const;
+
     TWeakObjectPtr<const UEMRNightShiftDefinition> ActiveDefinition;
     FEMRNightShiftSpawnProfile ActiveProfile;
 
@@ -180,4 +182,10 @@ private:
     FNightShiftSpawnRequestNative SpawnRequestNativeDelegate;
 
     int32 GetMaxPendingRequestCount() const;
+	
+    float SpawnOffsetSpacing = 300.f;
+	
+    int32 SpawnOffsetColumns = 3;
+
+    mutable int32 SpawnOffsetCounter = 0;
 };

@@ -101,4 +101,6 @@ private:
     int32 TargetPoolSize = 0;
 
     bool bHasWarnedMissingPatientData = false;
+
+	FVector StorageLocation = FVector(-20000.f, -20000.f, -20000.f);
 };

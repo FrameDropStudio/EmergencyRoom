@@ -344,11 +344,12 @@ AEMRPatient* UEMRPatientPoolSubsystem::SpawnPatient() const
 
     FActorSpawnParameters SpawnParams;
     SpawnParams.SpawnCollisionHandlingOverride = SpawnCollisionHandling;
-    return GetWorld()->SpawnActor<AEMRPatient>(PatientClass, FTransform::Identity, SpawnParams);
+    return GetWorld()->SpawnActor<AEMRPatient>(PatientClass, FTransform(StorageLocation), SpawnParams);
 }
 
 void UEMRPatientPoolSubsystem::DeactivatePatient(AEMRPatient& Patient) const
 {
+    Patient.SetActorLocation(StorageLocation);
     Patient.SetActorHiddenInGame(true);
     Patient.SetActorEnableCollision(false);
     Patient.DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);

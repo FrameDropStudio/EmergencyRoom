@@ -72,7 +72,6 @@ void UEMRPatientCallerEntryWidget::ClearEntry()
     if (Widget_PatientFolderWidget)
     {
         Widget_PatientFolderWidget->Cleanup();
-        Widget_PatientFolderWidget = nullptr;
     }
 
     if (UIController)
