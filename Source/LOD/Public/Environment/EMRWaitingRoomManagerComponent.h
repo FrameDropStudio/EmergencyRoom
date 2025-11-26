@@ -96,6 +96,7 @@ protected:
     FEMRWaitingPatientEntry* FindEntryByPatient(const AActor* Patient);
     FEMRWaitingPatientEntry* FindOldestQueuedEntry();
     bool AssignSeatToQueuedEntry(FEMRWaitingPatientEntry& Entry, UEMRWaitingSeatComponent* Seat);
+    void NotifyQueuedPatient(AActor* PatientActor, UEMRWaitingSeatComponent* Seat) const;
 
     void GatherSeatComponentsFromOwner(TArray<UEMRWaitingSeatComponent*>& OutSeats) const;
     void GatherSeatComponentsFromAttachedActors(TArray<UEMRWaitingSeatComponent*>& OutSeats) const;
