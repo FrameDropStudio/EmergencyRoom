@@ -49,9 +49,6 @@ struct FEMRNightShiftSpawnModifier
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn", meta = (AssetBundles = "SpawnCurves"))
 	TSoftObjectPtr<UCurveFloat> SpawnRateCurve;
 
-	/** Reward scalar bonus applied to patients spawned by this modifier. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn", meta = (ClampMin = "0"))
-	float AdditionalRewardScalar = 0.0f;
 };
 
 
@@ -70,14 +67,7 @@ struct FEMRNightShiftSpawnProfile
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn", meta = (AssetBundles = "SpawnCurves"))
     TSoftObjectPtr<UCurveFloat> PlayerCountMultiplierCurve;
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Economy")
-    float BaseRewardScalar = 1.0f;
-
-    /** Global reward multiplier applied to ALL patients in this NightShift. */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Economy", meta = (ClampMin = "0.5", ClampMax = "3.0"))
-    float NightShiftRewardScalar = 1.0f;
-
-	/** Optional modifiers (events, contextual spawn boosts). */
+        /** Optional modifiers (events, contextual spawn boosts). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn")
     TArray<FEMRNightShiftSpawnModifier> SpawnModifiers;
 };
@@ -117,6 +107,10 @@ public:
     /** Overall difficulty tier used by spawn systems and UI. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "NightShift")
     EEMRNightShiftDifficultyTier DifficultyTier = EEMRNightShiftDifficultyTier::Standard;
+
+    /** Base reward value for this NightShift. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "NightShift", meta = (ClampMin = "0"))
+    float NightShiftReward = 0.f;
 
 	
     /**

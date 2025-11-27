@@ -99,7 +99,7 @@ void UEMRNightShiftDebugWidget::AppendNightShiftSection(FStringBuilderBase& Buil
             *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(Definition->DifficultyTier),
             *StaticEnum<EEMRNightShiftRevenuePotential>()->GetValueAsString(Definition->RevenuePotential),
             Definition->ExpectedDurationSeconds);
-        Builder.Appendf(TEXT("RewardScalar: %.2f | Tags: %s\n"), Definition->SpawnProfile.NightShiftRewardScalar, *Definition->NightShiftTags.ToStringSimple());
+        Builder.Appendf(TEXT("NightShiftReward: %.2f | Tags: %s\n"), Definition->NightShiftReward, *Definition->NightShiftTags.ToStringSimple());
         Builder.Appendf(TEXT("HospitalLevel: %s | ReceptionLayout: %s\n"), *Definition->HospitalLevel.ToString(), *Definition->ReceptionLayoutTag.ToString());
     }
     else
@@ -145,23 +145,20 @@ void UEMRNightShiftDebugWidget::AppendSpawnSubsystemSection(FStringBuilderBase& 
         DebugInfo.CachedPlayerCount,
         DebugInfo.bImmediateRequestPending ? TEXT("Yes") : TEXT("No"));
 
-    Builder.Appendf(TEXT("BaseRateCurve: %s | PlayerMultCurve: %s | BaseReward: %.2f | NightShiftReward: %.2f\n"),
+    Builder.Appendf(TEXT("BaseRateCurve: %s | PlayerMultCurve: %s\n"),
         *DebugInfo.ActiveProfile.SpawnRateCurve.ToString(),
-        *DebugInfo.ActiveProfile.PlayerCountMultiplierCurve.ToString(),
-        DebugInfo.ActiveProfile.BaseRewardScalar,
-        DebugInfo.ActiveProfile.NightShiftRewardScalar);
+        *DebugInfo.ActiveProfile.PlayerCountMultiplierCurve.ToString());
 
     if (DebugInfo.ActiveProfile.SpawnModifiers.Num() > 0)
     {
         Builder.Append(TEXT("Modifiers:\n"));
         for (const FEMRNightShiftSpawnModifierDebug& ModifierDebug : DebugInfo.Modifiers)
         {
-            Builder.Appendf(TEXT(" - %s | Enabled=%s | Curve=%s | Acc=%.2f | Reward+%.2f\n"),
+            Builder.Appendf(TEXT(" - %s | Enabled=%s | Curve=%s | Acc=%.2f\n"),
                 *ModifierDebug.ModifierDefinition.ModifierTag.ToString(),
                 ModifierDebug.bEnabled ? TEXT("Yes") : TEXT("No"),
                 *ModifierDebug.ModifierDefinition.SpawnRateCurve.ToString(),
-                ModifierDebug.Accumulator,
-                ModifierDebug.ModifierDefinition.AdditionalRewardScalar);
+                ModifierDebug.Accumulator);
         }
     }
     else
@@ -174,11 +171,11 @@ void UEMRNightShiftDebugWidget::AppendSpawnSubsystemSection(FStringBuilderBase& 
         Builder.Append(TEXT("Pending Requests (heap order):\n"));
         for (const FEMRNightShiftSpawnRequest& Request : DebugInfo.PendingRequests)
         {
-            Builder.Appendf(TEXT(" - Seq=%d | Time=%.2f | Difficulty=%s | Reward=%.2f | Tags=%s\n"),
+            Builder.Appendf(TEXT(" - Seq=%d | Time=%.2f | Difficulty=%s | NightShiftReward=%.2f | Tags=%s\n"),
                 Request.SequenceId,
                 Request.RequestTimestamp,
                 *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(Request.RequestedDifficulty),
-                Request.RewardScalar,
+                Request.NightShiftReward,
                 *Request.SourceTags.ToStringSimple());
         }
     }
