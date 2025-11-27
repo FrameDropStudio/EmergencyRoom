@@ -193,23 +193,23 @@ void UEMRTreatmentSubsystem::CompleteTreatmentForPatient(AEMRPatient* Patient, F
     {
 	    ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingToPay);
 
-    	
+
     	if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     	{
     		AEMRBaseMachine* ClosestMachine = NavigationSubsystem->FindClosestMachine(Patient, EMRTags::Machine::Reception);
     		FVector PatientWaitPointLocation = ClosestMachine->GetPatientWaitPointLocation();
     		FRotator PatientWaitPointRotation = ClosestMachine->GetPatientWaitPointRotation();
-    		
+
     		NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToReception, ClosestMachine, PatientWaitPointLocation, PatientWaitPointRotation);
     	}
-    	
-	
+
+
     	AEMRTreatmentBed* PatientBed = FindBedAssignedToPatient(Patient);
     	if (PatientBed)
     	{
     		PatientBed->ReleasePatient();
     	}
-    	
+
         OnPatientReadyToPay.Broadcast(Patient);
     }
 }
@@ -617,3 +617,4 @@ void UEMRTreatmentSubsystem::OnLoadedSubsystemConfig()
 	BuildTreatmentQueueMappingsCache();
 	BuildTreatmentsFromPathologyMappingsCache();
 }
+
