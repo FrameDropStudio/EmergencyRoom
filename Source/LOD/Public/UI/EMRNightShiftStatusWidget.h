@@ -4,6 +4,7 @@
 #include "Blueprint/UserWidget.h"
 #include "EMRNightShiftStatusWidget.generated.h"
 
+struct FOnAttributeChangeData;
 class UTextBlock;
 class UAbilitySystemComponent;
 class AEMRRunGameState;
@@ -31,12 +32,12 @@ private:
     void UpdateCycleRevenue(float NewRevenue);
     void UpdateReputation(float NewReputation);
 
-    UFUNCTION()
-    void HandleRevenueChanged(const FOnAttributeChangeData& ChangeData);
 
-    UFUNCTION()
-    void HandleReputationChanged(const FOnAttributeChangeData& ChangeData);
+    void OnRevenueChanged(const FOnAttributeChangeData& ChangeData);
+	
+    void OnReputationChanged(const FOnAttributeChangeData& ChangeData);
 
+	
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> Text_TimeRemaining;
 

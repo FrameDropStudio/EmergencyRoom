@@ -643,7 +643,6 @@ void UEMRTreatmentSubsystem::ApplyPatientReward(AEMRPatient* Patient, float Mone
 	ReputationEffectContext.AddSourceObject(Patient);
 
 	FGameplayEffectSpecHandle ReputationSpecHandle = TeamASC->MakeOutgoingSpec(GrantReputationEffect, 1.0f, ReputationEffectContext);
-
 	if (ReputationSpecHandle.IsValid())
 	{
 		ReputationSpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::GrantReputation, ReputationRewardAmount);
@@ -654,50 +653,50 @@ void UEMRTreatmentSubsystem::ApplyPatientReward(AEMRPatient* Patient, float Mone
 
 void UEMRTreatmentSubsystem::SendPatientToExit(AEMRPatient* Patient)
 {
-        if (!Patient)
-        {
-                return;
-        }
+    if (!Patient)
+    {
+            return;
+    }
 
-        AActor* ExitActor = FindClosestHospitalExit(Patient);
-        FVector ExitLocation = ExitActor ? ExitActor->GetActorLocation() : FVector::ZeroVector;
-        FRotator ExitRotation = ExitActor ? ExitActor->GetActorRotation() : FRotator::ZeroRotator;
+    AActor* ExitActor = FindClosestHospitalExit(Patient);
+    FVector ExitLocation = ExitActor ? ExitActor->GetActorLocation() : FVector::ZeroVector;
+    FRotator ExitRotation = ExitActor ? ExitActor->GetActorRotation() : FRotator::ZeroRotator;
 
-        if (const AEMRHospitalExit* HospitalExit = Cast<AEMRHospitalExit>(ExitActor))
-        {
-                const FTransform ExitTransform = HospitalExit->GetExitTransform();
-                ExitLocation = ExitTransform.GetLocation();
-                ExitRotation = ExitTransform.Rotator();
-        }
+    if (const AEMRHospitalExit* HospitalExit = Cast<AEMRHospitalExit>(ExitActor))
+    {
+            const FTransform ExitTransform = HospitalExit->GetExitTransform();
+            ExitLocation = ExitTransform.GetLocation();
+            ExitRotation = ExitTransform.Rotator();
+    }
 
-        if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
-        {
-                NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToExit, ExitActor, ExitLocation, ExitRotation);
-        }
+    if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+    {
+            NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToExit, ExitActor, ExitLocation, ExitRotation);
+    }
 }
 
 
 AActor* UEMRTreatmentSubsystem::FindClosestHospitalExit(AActor* OriginActor) const
 {
-        if (!OriginActor || !GetWorld())
-        {
-                return nullptr;
-        }
+    if (!OriginActor || !GetWorld())
+    {
+            return nullptr;
+    }
 
-        AActor* ClosestExit = nullptr;
-        float ClosestDistanceSq = TNumericLimits<float>::Max();
+    AActor* ClosestExit = nullptr;
+    float ClosestDistanceSq = TNumericLimits<float>::Max();
 
-        for (TActorIterator<AEMRHospitalExit> It(GetWorld()); It; ++It)
-        {
-                const float DistanceSq = FVector::DistSquared(OriginActor->GetActorLocation(), It->GetActorLocation());
-                if (DistanceSq < ClosestDistanceSq)
-                {
-                        ClosestDistanceSq = DistanceSq;
-                        ClosestExit = *It;
-                }
-        }
+    for (TActorIterator<AEMRHospitalExit> It(GetWorld()); It; ++It)
+    {
+            const float DistanceSq = FVector::DistSquared(OriginActor->GetActorLocation(), It->GetActorLocation());
+            if (DistanceSq < ClosestDistanceSq)
+            {
+                    ClosestDistanceSq = DistanceSq;
+                    ClosestExit = *It;
+            }
+    }
 
-        return ClosestExit;
+    return ClosestExit;
 }
 
 

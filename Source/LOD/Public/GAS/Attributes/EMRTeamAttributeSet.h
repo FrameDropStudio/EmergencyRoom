@@ -19,10 +19,10 @@ class UEMRTeamAttributeSet : public UAttributeSet
 	GENERATED_BODY()
 
 public:
-        ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, Budget)
-        ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, TotalRevenue)
-    ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, Reputation)
-	
+    ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, Budget)
+    ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, TotalRevenue)
+	ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, Reputation)
+
 	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue) override;
 	virtual void PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data) override;
@@ -31,7 +31,7 @@ public:
 
 
 private:
-	UPROPERTY(ReplicatedUsing = OnRep_Money, BlueprintReadOnly, Category = "EMR|Attributes", meta=(AllowPrivateAccess = "true"))
+	UPROPERTY(ReplicatedUsing = OnRep_Budget, BlueprintReadOnly, Category = "EMR|Attributes", meta=(AllowPrivateAccess = "true"))
 	FGameplayAttributeData Budget;
 
 	UPROPERTY(ReplicatedUsing = OnRep_TotalRevenue, BlueprintReadOnly, Category = "EMR|Attributes", meta=(AllowPrivateAccess = "true"))
@@ -42,7 +42,7 @@ private:
 
 	
 	UFUNCTION()
-	void OnRep_Money(const FGameplayAttributeData& OldValue);
+	void OnRep_Budget(const FGameplayAttributeData& OldValue);
     
 	UFUNCTION()
 	void OnRep_TotalRevenue(const FGameplayAttributeData& OldValue);

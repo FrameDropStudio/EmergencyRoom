@@ -19,7 +19,6 @@ void UEMRTeamAttributeSet::GetLifetimeReplicatedProps(TArray<class FLifetimeProp
 void UEMRTeamAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
 {
 	Super::PreAttributeChange(Attribute, NewValue);
-
 	
 }
 
@@ -31,10 +30,9 @@ void UEMRTeamAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCal
 }
 
 
-void UEMRTeamAttributeSet::OnRep_Money(const FGameplayAttributeData& OldValue)
+void UEMRTeamAttributeSet::OnRep_Budget(const FGameplayAttributeData& OldValue)
 {
 	GAMEPLAYATTRIBUTE_REPNOTIFY(ThisClass, Budget, OldValue)
-
 }
 
 
@@ -47,5 +45,4 @@ void UEMRTeamAttributeSet::OnRep_TotalRevenue(const FGameplayAttributeData& OldV
 void UEMRTeamAttributeSet::OnRep_Reputation(const FGameplayAttributeData& OldValue)
 {
 	GAMEPLAYATTRIBUTE_REPNOTIFY(ThisClass, Reputation, OldValue)
-
 }

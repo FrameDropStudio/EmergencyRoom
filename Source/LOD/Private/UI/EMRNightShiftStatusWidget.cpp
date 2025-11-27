@@ -93,10 +93,10 @@ void UEMRNightShiftStatusWidget::TryBindToTeamASC()
         UpdateReputation(InitialReputation);
 
         RevenueDelegateHandle = TeamASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetTotalRevenueAttribute())
-            .AddUObject(this, &UEMRNightShiftStatusWidget::HandleRevenueChanged);
+            .AddUObject(this, &UEMRNightShiftStatusWidget::OnRevenueChanged);
 
         ReputationDelegateHandle = TeamASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetReputationAttribute())
-            .AddUObject(this, &UEMRNightShiftStatusWidget::HandleReputationChanged);
+            .AddUObject(this, &UEMRNightShiftStatusWidget::OnReputationChanged);
     }
 }
 
@@ -184,7 +184,7 @@ void UEMRNightShiftStatusWidget::UpdateReputation(float NewReputation)
 }
 
 
-void UEMRNightShiftStatusWidget::HandleRevenueChanged(const FOnAttributeChangeData& ChangeData)
+void UEMRNightShiftStatusWidget::OnRevenueChanged(const FOnAttributeChangeData& ChangeData)
 {
     const float CycleRevenue = ChangeData.NewValue;
     if (CachedRunGameState.IsValid())
@@ -198,7 +198,7 @@ void UEMRNightShiftStatusWidget::HandleRevenueChanged(const FOnAttributeChangeDa
 }
 
 
-void UEMRNightShiftStatusWidget::HandleReputationChanged(const FOnAttributeChangeData& ChangeData)
+void UEMRNightShiftStatusWidget::OnReputationChanged(const FOnAttributeChangeData& ChangeData)
 {
     UpdateReputation(ChangeData.NewValue);
 }

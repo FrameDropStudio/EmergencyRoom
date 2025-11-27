@@ -104,9 +104,7 @@ private:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UProgressBar> ProgressBar_Patience;
-
-
-
+	
 
 	UPROPERTY()
 	TObjectPtr<UEMRPatientUIController> UIController;
