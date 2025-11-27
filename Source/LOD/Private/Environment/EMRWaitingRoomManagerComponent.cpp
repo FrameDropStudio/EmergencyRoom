@@ -9,6 +9,10 @@
 #include "Components/BoxComponent.h"
 #include "GameFramework/Actor.h"
 #include "UObject/UObjectIterator.h"
+#include "AbilitySystemComponent.h"
+#include "Characters/Patient/EMRPatient.h"
+#include "GAS/Attributes/EMRPatientAttributeSet.h"
+#include "Subsystems/EMRTreatmentSubsystem.h"
 
 UEMRWaitingRoomManagerComponent::UEMRWaitingRoomManagerComponent()
 {
@@ -73,6 +77,10 @@ bool UEMRWaitingRoomManagerComponent::RequestSeatForPatient(AActor* Patient, UEM
     if (FEMRWaitingPatientEntry* ExistingEntry = FindEntryByPatient(Patient))
     {
         OutSeat = ExistingEntry->Seat.Get();
+        if (OutSeat)
+        {
+            RegisterPatientPatienceListener(Patient);
+        }
         return OutSeat != nullptr;
     }
 
@@ -119,6 +127,7 @@ bool UEMRWaitingRoomManagerComponent::AssignSpecificSeatToPatient(UEMRWaitingSea
     Entry.Seat = Seat;
     Entry.ArrivalTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
 
+    RegisterPatientPatienceListener(Patient);
     OnSeatAssigned.Broadcast(Seat, Patient);
     return true;
 }
@@ -126,15 +135,23 @@ bool UEMRWaitingRoomManagerComponent::AssignSpecificSeatToPatient(UEMRWaitingSea
 void UEMRWaitingRoomManagerComponent::ReleaseSeat(UEMRWaitingSeatComponent* Seat, AActor* ReleasingActor)
 {
     FEMRWaitingPatientEntry* Entry = FindEntryBySeat(Seat);
-    if (!Seat || (!Seat->IsReserved() && !Seat->IsOccupied()))
+    if (!Seat && !Entry)
     {
         return;
     }
 
-    Seat->ReleaseSeat(ReleasingActor);
+    if (Seat && (Seat->IsReserved() || Seat->IsOccupied()))
+    {
+        Seat->ReleaseSeat(ReleasingActor);
+    }
 
     if (Entry)
     {
+        if (Entry->Patient.IsValid())
+        {
+            UnregisterPatientPatienceListener(Entry->Patient.Get());
+        }
+
         const int32 EntryIndex = static_cast<int32>(Entry - WaitingPatients.GetData());
         WaitingPatients.RemoveAtSwap(EntryIndex);
     }
@@ -166,6 +183,10 @@ void UEMRWaitingRoomManagerComponent::CallPatient(AActor* Patient)
     }
     else
     {
+        if (Entry->Patient.IsValid())
+        {
+            UnregisterPatientPatienceListener(Entry->Patient.Get());
+        }
         WaitingPatients.RemoveAtSwap(EntryIndex);
     }
     OnPatientCalled.Broadcast(Patient);
@@ -266,6 +287,7 @@ bool UEMRWaitingRoomManagerComponent::AssignSeatToQueuedEntry(FEMRWaitingPatient
     }
 
     Entry.Seat = Seat;
+    RegisterPatientPatienceListener(Entry.Patient.Get());
     OnSeatAssigned.Broadcast(Seat, Entry.Patient.Get());
     NotifyQueuedPatient(Entry.Patient.Get(), Seat);
     return true;
@@ -291,6 +313,87 @@ void UEMRWaitingRoomManagerComponent::NotifyQueuedPatient(AActor* PatientActor, 
         EventData.Target = PatientActor;
         EventData.OptionalObject = Seat;
         ASC->HandleGameplayEvent(EventData.EventTag, &EventData);
+    }
+}
+
+void UEMRWaitingRoomManagerComponent::RegisterPatientPatienceListener(AActor* Patient)
+{
+    const TWeakObjectPtr<AActor> PatientKey = Patient;
+
+    if (!Patient || PatientPatienceDelegateHandles.Contains(PatientKey))
+    {
+        return;
+    }
+
+    AEMRPatient* EMRPatient = Cast<AEMRPatient>(Patient);
+    if (!EMRPatient || !EMRPatient->HasAuthority())
+    {
+        return;
+    }
+
+    UAbilitySystemComponent* ASC = EMRPatient->GetAbilitySystemComponent();
+    if (!ASC)
+    {
+        return;
+    }
+
+    const FDelegateHandle DelegateHandle = ASC->GetGameplayAttributeValueChangeDelegate(UEMRPatientAttributeSet::GetPatienceAttribute())
+        .AddLambda([this, EMRPatient](const FOnAttributeChangeData& ChangeData)
+        {
+            OnPatientPatienceChanged(EMRPatient, ChangeData);
+        });
+
+    PatientPatienceDelegateHandles.Add(PatientKey, DelegateHandle);
+}
+
+void UEMRWaitingRoomManagerComponent::UnregisterPatientPatienceListener(AActor* Patient)
+{
+    const TWeakObjectPtr<AActor> PatientKey = Patient;
+
+    if (FDelegateHandle* Handle = PatientPatienceDelegateHandles.Find(PatientKey))
+    {
+        if (const AEMRPatient* EMRPatient = Cast<AEMRPatient>(Patient))
+        {
+            if (UAbilitySystemComponent* ASC = EMRPatient->GetAbilitySystemComponent())
+            {
+                ASC->GetGameplayAttributeValueChangeDelegate(UEMRPatientAttributeSet::GetPatienceAttribute()).Remove(*Handle);
+            }
+        }
+
+        PatientPatienceDelegateHandles.Remove(PatientKey);
+    }
+}
+
+void UEMRWaitingRoomManagerComponent::OnPatientPatienceChanged(AEMRPatient* Patient, const FOnAttributeChangeData& ChangeData)
+{
+    if (!Patient || !Patient->HasAuthority())
+    {
+        return;
+    }
+
+    if (ChangeData.NewValue > 0.f)
+    {
+        return;
+    }
+
+    UnregisterPatientPatienceListener(Patient);
+
+    if (FEMRWaitingPatientEntry* Entry = FindEntryByPatient(Patient))
+    {
+        if (UEMRWaitingSeatComponent* Seat = Entry->Seat.Get())
+        {
+            ReleaseSeat(Seat, Patient);
+        }
+        else
+        {
+            const int32 EntryIndex = static_cast<int32>(Entry - WaitingPatients.GetData());
+            WaitingPatients.RemoveAtSwap(EntryIndex);
+        }
+    }
+
+    if (UEMRTreatmentSubsystem* TreatmentSubsystem = GetWorld() ? GetWorld()->GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>() : nullptr)
+    {
+        TreatmentSubsystem->HandlePatientOutOfPatience(Patient);
     }
 }
 

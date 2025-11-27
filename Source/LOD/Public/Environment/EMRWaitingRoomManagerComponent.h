@@ -2,10 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "GameplayEffectTypes.h"
 #include "EMRWaitingRoomManagerComponent.generated.h"
 
 class AActor;
 class UEMRWaitingSeatComponent;
+class AEMRPatient;
 
 USTRUCT(BlueprintType)
 struct LOD_API FEMRWaitingPatientEntry
@@ -98,6 +100,10 @@ protected:
     bool AssignSeatToQueuedEntry(FEMRWaitingPatientEntry& Entry, UEMRWaitingSeatComponent* Seat);
     void NotifyQueuedPatient(AActor* PatientActor, UEMRWaitingSeatComponent* Seat) const;
 
+    void RegisterPatientPatienceListener(AActor* Patient);
+    void UnregisterPatientPatienceListener(AActor* Patient);
+    void OnPatientPatienceChanged(AEMRPatient* Patient, const FOnAttributeChangeData& ChangeData);
+
     void GatherSeatComponentsFromOwner(TArray<UEMRWaitingSeatComponent*>& OutSeats) const;
     void GatherSeatComponentsFromAttachedActors(TArray<UEMRWaitingSeatComponent*>& OutSeats) const;
     void GatherSeatComponentsFromAreaVolume(TArray<UEMRWaitingSeatComponent*>& OutSeats) const;
@@ -108,4 +114,7 @@ protected:
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|WaitingRoom")
     TArray<FEMRWaitingPatientEntry> WaitingPatients;
+
+    /** Patience attribute change delegate handles per patient */
+    TMap<TWeakObjectPtr<AActor>, FDelegateHandle> PatientPatienceDelegateHandles;
 };

@@ -85,9 +85,6 @@ public:
     /** Force a patient to exit when their patience reaches zero. */
     void HandlePatientOutOfPatience(AEMRPatient* Patient);
 
-    /** Attribute change handler for patient Patience reaching zero. */
-    void OnPatientPatienceChanged(AEMRPatient* Patient, const FOnAttributeChangeData& ChangeData);
-
     FGameplayTagContainer GetTreatmentsFromPatient(AEMRPatient* Patient);
 
 private:
@@ -126,9 +123,6 @@ private:
         UPROPERTY()
         TMap<AEMRPatient*, FEMRTreatmentQueueEffectHandles> PatientQueueEffects;
 
-        /** Patience attribute change delegate handles per patient */
-        TMap<AEMRPatient*, FDelegateHandle> PatientPatienceDelegateHandles;
-
 	
     // ─────────────────────────────────────────────────────────────────────
     // Internal methods
@@ -144,10 +138,6 @@ private:
         void ApplyQueueTagToPatient(AEMRPatient* Patient, FGameplayTag TreatmentTag);
 
         void ApplyQueueTagEffect(AEMRPatient* Patient, FGameplayTag TreatmentTag);
-
-        void RegisterPatientPatienceListener(AEMRPatient* Patient);
-
-        void UnregisterPatientPatienceListener(AEMRPatient* Patient);
 
         FGameplayTag GetQueueTagForTreatment(FGameplayTag TreatmentTag);
 
