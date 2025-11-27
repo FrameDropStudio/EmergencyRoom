@@ -1,6 +1,12 @@
 #include "Environment/EMRHospitalExit.h"
 
 #include "Components/ArrowComponent.h"
+#include "Components/SphereComponent.h"
+#include "Characters/Patient/EMRPatient.h"
+#include "GAS/EMRTags.h"
+#include "Subsystems/EMRPatientPoolSubsystem.h"
+#include "Subsystems/EMRNightShiftSpawnSubsystem.h"
+#include "AbilitySystemComponent.h"
 
 AEMRHospitalExit::AEMRHospitalExit()
 {
@@ -8,6 +14,17 @@ AEMRHospitalExit::AEMRHospitalExit()
 
         ExitPoint = CreateDefaultSubobject<UArrowComponent>(TEXT("ExitPoint"));
         SetRootComponent(ExitPoint);
+
+        ExitTrigger = CreateDefaultSubobject<USphereComponent>(TEXT("ExitTrigger"));
+        ExitTrigger->SetupAttachment(ExitPoint);
+        ExitTrigger->InitSphereRadius(150.f);
+        ExitTrigger->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        ExitTrigger->SetCollisionObjectType(ECC_WorldDynamic);
+        ExitTrigger->SetCollisionResponseToAllChannels(ECR_Ignore);
+        ExitTrigger->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+        ExitTrigger->SetGenerateOverlapEvents(true);
+
+        ExitTrigger->OnComponentBeginOverlap.AddDynamic(this, &ThisClass::HandleExitOverlap);
 }
 
 FTransform AEMRHospitalExit::GetExitTransform() const
@@ -18,4 +35,37 @@ FTransform AEMRHospitalExit::GetExitTransform() const
         }
 
         return GetActorTransform();
+}
+
+void AEMRHospitalExit::HandleExitOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
+{
+        if (!HasAuthority())
+        {
+                return;
+        }
+
+        AEMRPatient* Patient = Cast<AEMRPatient>(OtherActor);
+        if (!Patient)
+        {
+                return;
+        }
+
+        UAbilitySystemComponent* PatientASC = Patient->GetAbilitySystemComponent();
+        if (!PatientASC || !PatientASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving))
+        {
+                return;
+        }
+
+        if (UWorld* World = GetWorld())
+        {
+                if (UEMRPatientPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
+                {
+                        PoolSubsystem->ReleasePatient(Patient);
+                }
+
+                if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+                {
+                        SpawnSubsystem->NotifyActivePatientReleased();
+                }
+        }
 }
