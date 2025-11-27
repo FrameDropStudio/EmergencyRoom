@@ -1,0 +1,70 @@
+#include "GAS/Abilities/EMRGameplayAbility_StopNightShift.h"
+
+#include "Framework/EMRRunGameMode.h"
+#include "Framework/EMRRunGameState.h"
+#include "GAS/EMRTags.h"
+#include "GameFramework/GameModeBase.h"
+#include "Engine/World.h"
+
+UEMRGameplayAbility_StopNightShift::UEMRGameplayAbility_StopNightShift()
+{
+    InstancingPolicy   = EGameplayAbilityInstancingPolicy::InstancedPerActor;
+    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
+
+    FAbilityTriggerData TriggerData;
+    TriggerData.TriggerTag = EMRTags::Abilities::StopNightShift;
+    TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
+    AbilityTriggers.Add(TriggerData);
+}
+
+void UEMRGameplayAbility_StopNightShift::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
+    const FGameplayAbilityActorInfo* ActorInfo,
+    const FGameplayAbilityActivationInfo ActivationInfo,
+    const FGameplayEventData* TriggerEventData)
+{
+    if (!HasAuthority(&ActivationInfo))
+    {
+        EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+        return;
+    }
+
+    if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
+    {
+        EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+        return;
+    }
+
+    if (AEMRRunGameMode* RunGameMode = GetRunGameMode())
+    {
+        if (IsNightShiftInOvertime(*RunGameMode))
+        {
+            RunGameMode->Server_NotifyNightShiftFinished();
+        }
+        else
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[GA_StopNightShift] Ignored trigger outside overtime"));
+        }
+    }
+
+    EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+}
+
+AEMRRunGameMode* UEMRGameplayAbility_StopNightShift::GetRunGameMode() const
+{
+    if (const UWorld* World = GetWorld())
+    {
+        return World->GetAuthGameMode<AEMRRunGameMode>();
+    }
+
+    return nullptr;
+}
+
+bool UEMRGameplayAbility_StopNightShift::IsNightShiftInOvertime(const AEMRRunGameMode& GameMode) const
+{
+    if (const AEMRRunGameState* RunGameState = GameMode.GetGameState<AEMRRunGameState>())
+    {
+        return RunGameState->IsInNightShiftOvertime();
+    }
+
+    return false;
+}
