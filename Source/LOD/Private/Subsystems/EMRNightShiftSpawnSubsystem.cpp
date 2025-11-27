@@ -13,6 +13,9 @@
 #include "GAS/Abilities/EMRGameplayAbility_MoveToWaitingSeat.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
+#include "Data/EMRNightShiftDifficultyRewards.h"
+#include "Framework/EMRAssetManager.h"
+#include "Subsystems/EMRSubsystemConfig.h"
 #include "AbilitySystemComponent.h"
 #include "GameplayEffectTypes.h"
 #include "EngineUtils.h"
@@ -128,6 +131,7 @@ bool UEMRNightShiftSpawnSubsystem::StartNightShiftSpawning(const UEMRNightShiftD
 
     ActiveDefinition = Definition;
     ActiveProfile = Definition->SpawnProfile;
+    LoadDifficultyRewardTable();
 
     UE_LOG(LogNightShiftSpawn, Log, TEXT("[Start] Starting NightShift \"%s\" | Difficulty=%s | MaxConcurrent=%d"),
         *Definition->GetName(), *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(Definition->DifficultyTier), ActiveProfile.MaxConcurrentPatients);
@@ -199,18 +203,18 @@ void UEMRNightShiftSpawnSubsystem::NotifyActivePatientReleased()
 }
 
 
-void UEMRNightShiftSpawnSubsystem::RequestImmediateSpawn(float AdditionalRewardScalar, const FGameplayTagContainer& SourceTags)
+void UEMRNightShiftSpawnSubsystem::RequestImmediateSpawn(const FGameplayTagContainer& SourceTags)
 {
-	if (!bSpawningEnabled)
-	{
+        if (!bSpawningEnabled)
+        {
         UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Immediate] Request ignored, spawning disabled."));
-		return;
-	}
+                return;
+        }
 
-    UE_LOG(LogNightShiftSpawn, Log, TEXT("[Immediate] Request queued | AdditionalScalar=%.2f | Tags=%s"),
-        AdditionalRewardScalar, *SourceTags.ToStringSimple());
+    UE_LOG(LogNightShiftSpawn, Log, TEXT("[Immediate] Request queued | Tags=%s"),
+        *SourceTags.ToStringSimple());
 
-	EnqueueImmediateRequest(AdditionalRewardScalar, SourceTags);
+        EnqueueImmediateRequest(SourceTags);
 }
 
 
@@ -261,11 +265,56 @@ float UEMRNightShiftSpawnSubsystem::EvaluateRatePerSecond(const UCurveFloat* Cur
     return FMath::Max(CurveValue * PlayerMult, 0.f);
 }
 
-float UEMRNightShiftSpawnSubsystem::BuildRewardScalar(float AdditionalScalar) const
+float UEMRNightShiftSpawnSubsystem::BuildNightShiftReward() const
 {
-    float Scalar = ActiveProfile.BaseRewardScalar + AdditionalScalar;
-    Scalar = FMath::Max(Scalar, 0.f);
-    return Scalar;
+    if (!ActiveDefinition.IsValid())
+    {
+        return 0.f;
+    }
+
+    const float DifficultyMultiplier = GetDifficultyRewardMultiplier(ActiveDefinition->DifficultyTier);
+    const float Reward = FMath::Max(ActiveDefinition->NightShiftReward * DifficultyMultiplier, 0.f);
+    return Reward;
+}
+
+void UEMRNightShiftSpawnSubsystem::LoadDifficultyRewardTable()
+{
+    if (CachedDifficultyRewardTable)
+    {
+        return;
+    }
+
+    TArray<const UEMRSubsystemConfig*> Configs;
+    if (!UEMRAssetManager::Get().CollectLoadedSubsystemConfig(Configs) || Configs.Num() == 0)
+    {
+        return;
+    }
+
+    if (const UEMRSubsystemConfig* Config = Configs[0])
+    {
+        CachedDifficultyRewardTable = Config->GetNightShiftDifficultyRewardsTable();
+    }
+}
+
+float UEMRNightShiftSpawnSubsystem::GetDifficultyRewardMultiplier(EEMRNightShiftDifficultyTier Difficulty) const
+{
+    if (!CachedDifficultyRewardTable)
+    {
+        return 1.f;
+    }
+
+    TArray<FEMRNightShiftDifficultyRewardRow*> AllRows;
+    CachedDifficultyRewardTable->GetAllRows(TEXT("GetDifficultyRewardMultiplier"), AllRows);
+
+    for (const FEMRNightShiftDifficultyRewardRow* Row : AllRows)
+    {
+        if (Row && Row->NightShiftDifficulty == Difficulty)
+        {
+            return Row->RewardMultiplier;
+        }
+    }
+
+    return 1.f;
 }
 
 void UEMRNightShiftSpawnSubsystem::GenerateBaseRequests(float DeltaTime)
@@ -286,7 +335,7 @@ void UEMRNightShiftSpawnSubsystem::GenerateBaseRequests(float DeltaTime)
     {
         BaseAccumulator -= 1.f;
         UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Base] Enqueue request | Rate=%.2f | Pending=%d"), RatePerSecond, PendingSpawnRequests.Num());
-        EnqueueSpawnRequest(0.f, {});
+        EnqueueSpawnRequest({});
     }
 }
 
@@ -310,7 +359,7 @@ void UEMRNightShiftSpawnSubsystem::GenerateModifierRequests(float DeltaTime)
         {
             ModifierState.Accumulator -= 1.f;
             UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Modifier] %s enqueued request | Rate=%.2f"), *ModifierState.ModifierDefinition.ModifierTag.ToString(), RatePerSecond);
-            EnqueueSpawnRequest(ModifierState.ModifierDefinition.AdditionalRewardScalar, FGameplayTagContainer(ModifierState.ModifierDefinition.ModifierTag));
+            EnqueueSpawnRequest(FGameplayTagContainer(ModifierState.ModifierDefinition.ModifierTag));
         }
     }
 }
@@ -341,7 +390,7 @@ void UEMRNightShiftSpawnSubsystem::PumpQueue()
 }
 
 
-void UEMRNightShiftSpawnSubsystem::EnqueueSpawnRequest(float AdditionalRewardScalar, const FGameplayTagContainer& SourceTags)
+void UEMRNightShiftSpawnSubsystem::EnqueueSpawnRequest(const FGameplayTagContainer& SourceTags)
 {
     const int32 MaxPending = GetMaxPendingRequestCount();
     if (MaxPending > 0 && PendingSpawnRequests.Num() >= MaxPending)
@@ -354,13 +403,13 @@ void UEMRNightShiftSpawnSubsystem::EnqueueSpawnRequest(float AdditionalRewardSca
     NewRequest.SequenceId = ++SpawnSequenceCounter;
     NewRequest.RequestTimestamp = ElapsedSeconds;
     NewRequest.RequestedDifficulty = ActiveDefinition.IsValid() ? ActiveDefinition->DifficultyTier : EEMRNightShiftDifficultyTier::Standard;
-    NewRequest.RewardScalar = BuildRewardScalar(AdditionalRewardScalar);
+    NewRequest.NightShiftReward = BuildNightShiftReward();
     NewRequest.SourceTags = SourceTags;
 
-    UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Queue] Enqueued Seq=%d | Difficulty=%s | RewardScalar=%.2f | Tags=%s | Pending=%d"),
+    UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Queue] Enqueued Seq=%d | Difficulty=%s | NightShiftReward=%.2f | Tags=%s | Pending=%d"),
         NewRequest.SequenceId,
         *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(NewRequest.RequestedDifficulty),
-        NewRequest.RewardScalar,
+        NewRequest.NightShiftReward,
         *SourceTags.ToStringSimple(),
         PendingSpawnRequests.Num() + 1);
 
@@ -483,9 +532,9 @@ FTransform UEMRNightShiftSpawnSubsystem::BuildSpawnTransform() const
 }
 
 
-void UEMRNightShiftSpawnSubsystem::EnqueueImmediateRequest(float AdditionalRewardScalar, const FGameplayTagContainer& SourceTags)
+void UEMRNightShiftSpawnSubsystem::EnqueueImmediateRequest(const FGameplayTagContainer& SourceTags)
 {
-    EnqueueSpawnRequest(AdditionalRewardScalar, SourceTags);
+    EnqueueSpawnRequest(SourceTags);
     bImmediateRequestPending = true;
     UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Immediate] Flag set, queue size=%d"), PendingSpawnRequests.Num());
 }

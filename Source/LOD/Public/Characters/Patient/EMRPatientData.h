@@ -51,11 +51,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	FGameplayTag GetDifficultyTier() const { return DifficultyTier; }
 
-	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	float GetBaseRewardOverride() const { return BaseRewardOverride; }
-
-	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	float GetDifficultyRewardMultiplier() const { return DifficultyRewardMultiplier; }
+        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+        float GetFullReward() const { return FullReward; }
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	float GetSpawnWeight() const { return SpawnWeight; }
@@ -109,12 +106,8 @@ private:
 	UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Difficulty"))
 	FGameplayTag DifficultyTier;
 
-	UPROPERTY(EditAnywhere, Category = "EMR|Economy", meta = (ClampMin = "0"))
-	float BaseRewardOverride = 0.f;
-
-	/** Multiplier applied to the reward based on patient difficulty. Higher = more reward. */
-	UPROPERTY(EditAnywhere, Category = "EMR|Economy", meta = (ClampMin = "0.1", ClampMax = "10.0"))
-	float DifficultyRewardMultiplier = 1.0f;
+        UPROPERTY(EditAnywhere, Category = "EMR|Economy", meta = (ClampMin = "0"))
+        float FullReward = 0.f;
 
 	/** Spawn weight for this patient. Higher weight = more likely to spawn. */
 	UPROPERTY(EditAnywhere, Category = "EMR|Spawning", meta = (ClampMin = "0.0", ClampMax = "100.0"))

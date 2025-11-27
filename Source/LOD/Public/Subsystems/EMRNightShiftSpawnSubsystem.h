@@ -5,6 +5,7 @@
 
 class AEMRRunGameState;
 class UCurveFloat;
+class UDataTable;
 
 
 USTRUCT(BlueprintType)
@@ -22,7 +23,7 @@ struct FEMRNightShiftSpawnRequest
     EEMRNightShiftDifficultyTier RequestedDifficulty = EEMRNightShiftDifficultyTier::Standard;
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
-    float RewardScalar = 1.f;
+    float NightShiftReward = 0.f;
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
     FGameplayTagContainer SourceTags;
@@ -114,7 +115,7 @@ public:
     void NotifyActivePatientReleased();
 
     UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
-    void RequestImmediateSpawn(float AdditionalRewardScalar = 0.f, const FGameplayTagContainer& SourceTags = FGameplayTagContainer());
+    void RequestImmediateSpawn(const FGameplayTagContainer& SourceTags = FGameplayTagContainer());
 
     UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
     int32 GetPendingRequestCount() const { return PendingSpawnRequests.Num(); }
@@ -145,14 +146,16 @@ private:
     bool EnsureServerContext() const;
     void RefreshPlayerCount();
     float EvaluateRatePerSecond(const UCurveFloat* Curve) const;
-    float BuildRewardScalar(float AdditionalScalar) const;
+    float BuildNightShiftReward() const;
+    void LoadDifficultyRewardTable();
+    float GetDifficultyRewardMultiplier(EEMRNightShiftDifficultyTier Difficulty) const;
     void GenerateBaseRequests(float DeltaTime);
     void GenerateModifierRequests(float DeltaTime);
     void PumpQueue();
     bool TrySpawnPatient(const FEMRNightShiftSpawnRequest& Request);
     FTransform BuildSpawnTransform() const;
-    void EnqueueSpawnRequest(float AdditionalRewardScalar, const FGameplayTagContainer& SourceTags);
-    void EnqueueImmediateRequest(float AdditionalRewardScalar, const FGameplayTagContainer& SourceTags);
+    void EnqueueSpawnRequest(const FGameplayTagContainer& SourceTags);
+    void EnqueueImmediateRequest(const FGameplayTagContainer& SourceTags);
     AEMRRunGameState* GetRunGameState() const;
 
     FVector ComputeSpawnOffset() const;
@@ -178,6 +181,8 @@ private:
     int32 SpawnSequenceCounter = 0;
 
     TArray<FEMRNightShiftSpawnRequest> PendingSpawnRequests;
+
+    TObjectPtr<UDataTable> CachedDifficultyRewardTable = nullptr;
 
     FNightShiftSpawnRequestNative SpawnRequestNativeDelegate;
 
