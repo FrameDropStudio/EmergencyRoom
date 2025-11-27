@@ -4,6 +4,7 @@
 #include "AbilitySystemInterface.h"
 #include "GameFramework/Character.h"
 #include "Interfaces/EMRInteractableInterface.h"
+#include "GameplayEffectTypes.h"
 
 #include "EMRPatient.generated.h"
 
@@ -33,6 +34,9 @@ public:
 
         /** Reset all patient-specific state so the actor can safely return to the pool. */
         void ResetForPooling();
+
+        /** (Server) Applies or refreshes the patience drain effect with the provided overtime multiplier. */
+        void RefreshPatienceDrainEffect(float OvertimeMultiplier);
 
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
@@ -84,5 +88,7 @@ private:
 	FPrimaryAssetId PatientDataID;
 	
 
-	TMap<FGameplayAttribute, FGameplayTag> CachedAttributeToTagMap;
+        TMap<FGameplayAttribute, FGameplayTag> CachedAttributeToTagMap;
+
+        FActiveGameplayEffectHandle ActivePatienceDrainEffectHandle;
 };

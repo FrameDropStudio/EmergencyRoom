@@ -203,6 +203,24 @@ void UEMRPatientPoolSubsystem::DestroyPooledPatients()
     CachedPatientData.Reset();
 }
 
+void UEMRPatientPoolSubsystem::ApplyPatienceDrainMultiplier(float Multiplier)
+{
+    if (!GetWorld() || GetWorld()->GetNetMode() == NM_Client)
+    {
+        return;
+    }
+
+    CurrentPatienceDrainMultiplier = Multiplier;
+
+    for (TPair<TWeakObjectPtr<AEMRPatient>, TObjectPtr<const UEMRPatientData>>& Entry : PatientDataByPatient)
+    {
+        if (AEMRPatient* Patient = Entry.Key.Get())
+        {
+            Patient->RefreshPatienceDrainEffect(CurrentPatienceDrainMultiplier);
+        }
+    }
+}
+
 
 void UEMRPatientPoolSubsystem::RefreshPatientDataCache()
 {

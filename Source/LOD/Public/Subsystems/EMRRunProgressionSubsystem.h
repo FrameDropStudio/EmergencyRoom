@@ -48,6 +48,9 @@ struct FEMRRunProgressionState
     float RemainingTimeInNightShift = 0.f;
 
     UPROPERTY()
+    bool bIsInNightShiftOvertime = false;
+
+    UPROPERTY()
     TSoftObjectPtr<UEMRNightShiftDefinition> CurrentNightShiftDefinition;
 
     UPROPERTY()

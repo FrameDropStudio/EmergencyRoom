@@ -61,6 +61,9 @@ public:
     /** Prepares the pool for the provided NightShift definition (eg. MaxConcurrentPatients). */
     void PrewarmForNightShift(const UEMRNightShiftDefinition* Definition);
 
+    /** (Server) Refresh patience drain effect on all active patients using the provided multiplier. */
+    void ApplyPatienceDrainMultiplier(float Multiplier);
+
     void SetPatientClass(TSubclassOf<AEMRPatient> InClass);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
@@ -83,6 +86,8 @@ private:
 
     UPROPERTY()
     TMap<TWeakObjectPtr<AEMRPatient>, TObjectPtr<const UEMRPatientData>> PatientDataByPatient;
+
+    float CurrentPatienceDrainMultiplier = 1.0f;
 
     UPROPERTY()
     TArray<TObjectPtr<const UEMRPatientData>> CachedPatientData;

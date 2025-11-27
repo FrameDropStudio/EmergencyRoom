@@ -16,6 +16,7 @@ class UEMRAbilitySystemComponent;
 class UEMRTeamAttributeSet;
 class UEMRNightShiftSpawnSubsystem;
 class UEMRPatientPoolSubsystem;
+class UCurveFloat;
 
 DECLARE_MULTICAST_DELEGATE(FOnNextNightShiftsAvailableChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionLockedChanged);
@@ -90,6 +91,17 @@ public:
     UEMRNightShiftDefinition* GetCurrentNightShiftDefinition() const { return CurrentNightShiftDefinition; }
 
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
+    bool IsInNightShiftOvertime() const { return bIsInNightShiftOvertime; }
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
+    float GetOvertimeDifficultyMultiplier() const;
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
+    float GetOvertimeSpawnRateMultiplier() const;
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
+    float GetOvertimePatienceDrainMultiplier() const;
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     const TArray<UEMRNightShiftDefinition*>& GetAvailableNextNightShifts() const { return reinterpret_cast<const TArray<UEMRNightShiftDefinition*>&>(NextNightShiftsAvailable); }
 
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
@@ -113,6 +125,9 @@ public:
     void SetRemainingTimeInNightShift(float NewRemainingTime);
 
     void SetCurrentNightShiftDefinition(UEMRNightShiftDefinition* NewNightShift);
+
+    void SetNightShiftOvertimeActive(bool bInOvertime);
+    void ResetNightShiftOvertimeProgress();
     void SetAvailableNextNightShifts(const TArray<UEMRNightShiftDefinition*>& NewList);
 
     void ClearNightShiftSelectionLock();
@@ -176,11 +191,30 @@ private:
 	Current NightShift
 	--------------------------*/
 
-	UPROPERTY(ReplicatedUsing=OnRep_RemainingTimeInNightShift, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
-	float RemainingTimeInNightShift = 0.f;
+    UPROPERTY(ReplicatedUsing=OnRep_RemainingTimeInNightShift, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+    float RemainingTimeInNightShift = 0.f;
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
-	TObjectPtr<UEMRNightShiftDefinition> CurrentNightShiftDefinition = nullptr;
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+    TObjectPtr<UEMRNightShiftDefinition> CurrentNightShiftDefinition = nullptr;
+
+    UPROPERTY(ReplicatedUsing=OnRep_NightShiftOvertime, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+    bool bIsInNightShiftOvertime = false;
+
+    /** Seconds elapsed since overtime started. Resets when overtime ends. */
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+    float NightShiftOvertimeElapsedSeconds = 0.f;
+
+    /** Curve defining how overtime intensity scales over time. Value is multiplied by the per-feature scalars. */
+    UPROPERTY(EditDefaultsOnly, Category="EMR|NightShift|Overtime")
+    TObjectPtr<UCurveFloat> OvertimeDifficultyCurve = nullptr;
+
+    /** Additional scalar applied to patient spawn rate while in overtime. */
+    UPROPERTY(EditDefaultsOnly, Category="EMR|NightShift|Overtime", meta=(ClampMin="0.0"))
+    float OvertimeSpawnRateScalar = 1.0f;
+
+    /** Additional scalar applied to patience drain while in overtime. */
+    UPROPERTY(EditDefaultsOnly, Category="EMR|NightShift|Overtime", meta=(ClampMin="0.0"))
+    float OvertimePatienceDrainScalar = 1.0f;
 
 	UPROPERTY(ReplicatedUsing=OnRep_NextNightShiftsAvailable, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
 	TArray<TObjectPtr<UEMRNightShiftDefinition>> NextNightShiftsAvailable;
@@ -200,8 +234,11 @@ private:
 	UFUNCTION()
 	void OnRep_CurrentCycleQuota();
 
-	UFUNCTION()
-	void OnRep_RemainingTimeInNightShift();
+    UFUNCTION()
+    void OnRep_RemainingTimeInNightShift();
+
+    UFUNCTION()
+    void OnRep_NightShiftOvertime();
 
 	UFUNCTION()
 	void OnRep_NextNightShiftsAvailable();
@@ -225,6 +262,8 @@ public:
 
 private:
     void UpdateDebugSnapshots();
+
+    float CachedPatienceDrainMultiplier = 1.0f;
 
     UPROPERTY(Replicated)
     FEMRNightShiftSpawnDebugInfo ReplicatedSpawnDebugInfo;
