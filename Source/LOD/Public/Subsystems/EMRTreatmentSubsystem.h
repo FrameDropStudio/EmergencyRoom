@@ -12,6 +12,8 @@ class UGameplayEffect;
 class AEMRPatient;
 class APlayerController;
 class AEMRTreatmentBed;
+class UAbilitySystemComponent;
+class AActor;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientAddedToTreatmentQueue, FGameplayTag, PathologyTag);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientReadyToPay, AEMRPatient*, Patient);
@@ -131,18 +133,23 @@ private:
 
 	void ApplyQueueTagToPatient(AEMRPatient* Patient, FGameplayTag TreatmentTag);
 
-	void ApplyQueueTagEffect(AEMRPatient* Patient, FGameplayTag TreatmentTag);
+        void ApplyQueueTagEffect(AEMRPatient* Patient, FGameplayTag TreatmentTag);
 
-	FGameplayTag GetQueueTagForTreatment(FGameplayTag TreatmentTag);
+        FGameplayTag GetQueueTagForTreatment(FGameplayTag TreatmentTag);
 
-	void StoreQueueEffectHandle(AEMRPatient* Patient, FGameplayTag TreatmentTag, FActiveGameplayEffectHandle Handle);
+        void StoreQueueEffectHandle(AEMRPatient* Patient, FGameplayTag TreatmentTag, FActiveGameplayEffectHandle Handle);
 
-	
-	void ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag PhaseTag);
 
-	void BuildTreatmentQueueMappingsCache() const;
+        void ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag PhaseTag);
 
-	void BuildTreatmentsFromPathologyMappingsCache() const;
+        float ComputePatientReward(AEMRPatient* Patient, UAbilitySystemComponent* PatientASC) const;
+        void ApplyPatientPayment(AEMRPatient* Patient, float RewardAmount);
+        void SendPatientToExit(AEMRPatient* Patient);
+        AActor* FindClosestHospitalExit(AActor* OriginActor) const;
+
+        void BuildTreatmentQueueMappingsCache() const;
+
+        void BuildTreatmentsFromPathologyMappingsCache() const;
 
 	void LoadSubsystemConfig();
 
