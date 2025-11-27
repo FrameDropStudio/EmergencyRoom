@@ -1,0 +1,204 @@
+#include "UI/EMRNightShiftStatusWidget.h"
+
+#include "AbilitySystemComponent.h"
+#include "Components/TextBlock.h"
+#include "Framework/EMRRunGameState.h"
+#include "GAS/Attributes/EMRTeamAttributeSet.h"
+
+void UEMRNightShiftStatusWidget::NativeConstruct()
+{
+    Super::NativeConstruct();
+
+    CachedRunGameState = GetWorld() ? GetWorld()->GetGameState<AEMRRunGameState>() : nullptr;
+    InitializeFromRunState();
+    TryBindToTeamASC();
+}
+
+
+void UEMRNightShiftStatusWidget::NativeDestruct()
+{
+    UnbindFromTeamASC();
+    CachedRunGameState.Reset();
+
+    Super::NativeDestruct();
+}
+
+
+void UEMRNightShiftStatusWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+    Super::NativeTick(MyGeometry, InDeltaTime);
+
+    if (!CachedRunGameState.IsValid())
+    {
+        CachedRunGameState = GetWorld() ? GetWorld()->GetGameState<AEMRRunGameState>() : nullptr;
+        InitializeFromRunState();
+        TryBindToTeamASC();
+        return;
+    }
+
+    if (AEMRRunGameState* RunGS = CachedRunGameState.Get())
+    {
+        const float Remaining = RunGS->GetRemainingTimeInNightShift();
+        if (!FMath::IsNearlyEqual(Remaining, CachedRemainingTime))
+        {
+            CachedRemainingTime = Remaining;
+            UpdateTimeDisplay(Remaining);
+        }
+
+        const float NewQuota = RunGS->GetCurrentCycleQuota();
+        if (!FMath::IsNearlyEqual(NewQuota, CachedQuota))
+        {
+            CachedQuota = NewQuota;
+            UpdateCycleQuota(NewQuota);
+        }
+
+        UpdateCycleRevenue(RunGS->GetCurrentCycleRevenue());
+    }
+
+    if (!CachedTeamASC.IsValid())
+    {
+        TryBindToTeamASC();
+    }
+}
+
+
+void UEMRNightShiftStatusWidget::InitializeFromRunState()
+{
+    if (AEMRRunGameState* RunGS = CachedRunGameState.Get())
+    {
+        CachedQuota = RunGS->GetCurrentCycleQuota();
+        CachedRemainingTime = RunGS->GetRemainingTimeInNightShift();
+
+        UpdateCycleQuota(CachedQuota);
+        UpdateTimeDisplay(CachedRemainingTime);
+        UpdateCycleRevenue(RunGS->GetCurrentCycleRevenue());
+    }
+}
+
+
+void UEMRNightShiftStatusWidget::TryBindToTeamASC()
+{
+    if (!CachedRunGameState.IsValid())
+    {
+        return;
+    }
+
+    if (UAbilitySystemComponent* TeamASC = CachedRunGameState->GetAbilitySystemComponent())
+    {
+        CachedTeamASC = TeamASC;
+
+        const float InitialReputation = TeamASC->GetNumericAttribute(UEMRTeamAttributeSet::GetReputationAttribute());
+
+        UpdateCycleRevenue(CachedRunGameState->GetCurrentCycleRevenue());
+        UpdateReputation(InitialReputation);
+
+        RevenueDelegateHandle = TeamASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetTotalRevenueAttribute())
+            .AddUObject(this, &UEMRNightShiftStatusWidget::HandleRevenueChanged);
+
+        ReputationDelegateHandle = TeamASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetReputationAttribute())
+            .AddUObject(this, &UEMRNightShiftStatusWidget::HandleReputationChanged);
+    }
+}
+
+
+void UEMRNightShiftStatusWidget::UnbindFromTeamASC()
+{
+    if (UAbilitySystemComponent* TeamASC = CachedTeamASC.Get())
+    {
+        if (RevenueDelegateHandle.IsValid())
+        {
+            TeamASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetTotalRevenueAttribute()).Remove(RevenueDelegateHandle);
+            RevenueDelegateHandle.Reset();
+        }
+
+        if (ReputationDelegateHandle.IsValid())
+        {
+            TeamASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetReputationAttribute()).Remove(ReputationDelegateHandle);
+            ReputationDelegateHandle.Reset();
+        }
+    }
+
+    CachedTeamASC.Reset();
+}
+
+
+void UEMRNightShiftStatusWidget::UpdateTimeDisplay(float RemainingSeconds)
+{
+    if (!Text_TimeRemaining)
+    {
+        return;
+    }
+
+    const int32 TotalSeconds = FMath::Max(0, FMath::RoundToInt(RemainingSeconds));
+    if (TotalSeconds >= 60)
+    {
+        const int32 Minutes = TotalSeconds / 60;
+        const int32 Seconds = TotalSeconds % 60;
+
+        const FText Formatted = FText::Format(
+            NSLOCTEXT("NightShiftStatus", "TimeMinutes", "{0}:{1:00}"),
+            FText::AsNumber(Minutes),
+            FText::AsNumber(Seconds));
+
+        Text_TimeRemaining->SetText(Formatted);
+    }
+    else
+    {
+        Text_TimeRemaining->SetText(FText::Format(
+            NSLOCTEXT("NightShiftStatus", "TimeSeconds", "{0}s"),
+            FText::AsNumber(TotalSeconds)));
+    }
+}
+
+
+void UEMRNightShiftStatusWidget::UpdateCycleQuota(float NewQuota)
+{
+    if (!Text_CycleQuota)
+    {
+        return;
+    }
+
+    Text_CycleQuota->SetText(FText::AsNumber(FMath::FloorToInt(NewQuota)));
+}
+
+
+void UEMRNightShiftStatusWidget::UpdateCycleRevenue(float NewRevenue)
+{
+    if (!Text_CycleRevenue)
+    {
+        return;
+    }
+
+    Text_CycleRevenue->SetText(FText::AsNumber(FMath::RoundToInt(NewRevenue)));
+}
+
+
+void UEMRNightShiftStatusWidget::UpdateReputation(float NewReputation)
+{
+    if (!Text_Reputation)
+    {
+        return;
+    }
+
+    Text_Reputation->SetText(FText::AsNumber(FMath::RoundToInt(NewReputation)));
+}
+
+
+void UEMRNightShiftStatusWidget::HandleRevenueChanged(const FOnAttributeChangeData& ChangeData)
+{
+    const float CycleRevenue = ChangeData.NewValue;
+    if (CachedRunGameState.IsValid())
+    {
+        UpdateCycleRevenue(CycleRevenue - CachedRunGameState->GetCurrentCycleStartRevenue());
+    }
+    else
+    {
+        UpdateCycleRevenue(CycleRevenue);
+    }
+}
+
+
+void UEMRNightShiftStatusWidget::HandleReputationChanged(const FOnAttributeChangeData& ChangeData)
+{
+    UpdateReputation(ChangeData.NewValue);
+}

@@ -163,13 +163,26 @@ UAbilitySystemComponent* AEMRRunGameState::GetAbilitySystemComponent() const
 
 float AEMRRunGameState::GetTotalRevenue() const
 {
-	return TeamAttributeSet ? TeamAttributeSet->GetTotalRevenue() : 0.0f;
+        return TeamAttributeSet ? TeamAttributeSet->GetTotalRevenue() : 0.0f;
 }
 
 
 float AEMRRunGameState::GetBudget() const
 {
-	return TeamAttributeSet ? TeamAttributeSet->GetBudget() : 0.0f;
+        return TeamAttributeSet ? TeamAttributeSet->GetBudget() : 0.0f;
+}
+
+
+float AEMRRunGameState::GetReputation() const
+{
+    return TeamAttributeSet ? TeamAttributeSet->GetReputation() : 0.0f;
+}
+
+
+float AEMRRunGameState::GetCurrentCycleRevenue() const
+{
+    const float CycleRevenue = GetTotalRevenue() - CurrentCycleStartRevenue;
+    return FMath::Max(0.f, CycleRevenue);
 }
 
 

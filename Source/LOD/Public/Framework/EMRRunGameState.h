@@ -46,11 +46,17 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	
 	
-	UFUNCTION(BlueprintCallable, Category="EMR|Economy")
+    UFUNCTION(BlueprintCallable, Category="EMR|Economy")
     float GetTotalRevenue() const;
 
     UFUNCTION(BlueprintCallable, Category="EMR|Economy")
     float GetBudget() const;
+
+    UFUNCTION(BlueprintCallable, Category="EMR|Economy")
+    float GetReputation() const;
+
+    UFUNCTION(BlueprintCallable, Category="EMR|Economy")
+    float GetCurrentCycleRevenue() const;
 	
     UFUNCTION(BlueprintCallable, Category="EMR|State")
     EER_RunPhase GetRunPhase() const { return RunPhase; }
