@@ -79,16 +79,16 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Treatment")
     void UnregisterTreatmentBed(AEMRTreatmentBed* Bed);
 
-        UFUNCTION(BlueprintCallable, Category = "EMR|Exam")
-        void CompleteTreatmentForPatient(AEMRPatient* Patient, FGameplayTag TreatmentCompleted, bool bSuccess);
+    UFUNCTION(BlueprintCallable, Category = "EMR|Exam")
+    void CompleteTreatmentForPatient(AEMRPatient* Patient, FGameplayTag TreatmentCompleted, bool bSuccess);
 
-        /** Force a patient to exit when their patience reaches zero. */
-        void HandlePatientOutOfPatience(AEMRPatient* Patient);
+    /** Force a patient to exit when their patience reaches zero. */
+    void HandlePatientOutOfPatience(AEMRPatient* Patient);
 
-        /** Attribute change handler for patient Patience reaching zero. */
-        void OnPatientPatienceChanged(AEMRPatient* Patient, const FOnAttributeChangeData& ChangeData);
+    /** Attribute change handler for patient Patience reaching zero. */
+    void OnPatientPatienceChanged(AEMRPatient* Patient, const FOnAttributeChangeData& ChangeData);
 
-        FGameplayTagContainer GetTreatmentsFromPatient(AEMRPatient* Patient);
+    FGameplayTagContainer GetTreatmentsFromPatient(AEMRPatient* Patient);
 
 private:
     // ─────────────────────────────────────────────────────────────────────

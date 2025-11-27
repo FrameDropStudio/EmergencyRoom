@@ -31,36 +31,36 @@ void UEMRTreatmentSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 void UEMRTreatmentSubsystem::Deinitialize()
 {
-        for (auto& Pair : PatientPatienceDelegateHandles)
+    for (auto& Pair : PatientPatienceDelegateHandles)
+    {
+        if (AEMRPatient* Patient = Pair.Key)
         {
-                if (AEMRPatient* Patient = Pair.Key)
-                {
-                        if (UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent())
-                        {
-                                ASC->GetGameplayAttributeValueChangeDelegate(UEMRPatientAttributeSet::GetPatienceAttribute())
-                                        .Remove(Pair.Value);
-                        }
-                }
+            if (UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent())
+            {
+                ASC->GetGameplayAttributeValueChangeDelegate(UEMRPatientAttributeSet::GetPatienceAttribute())
+                        .Remove(Pair.Value);
+            }
         }
+    }
 
-        for (auto& Pair : PatientPhaseEffects)
+    for (auto& Pair : PatientPhaseEffects)
+    {
+        if (Pair.Key && Pair.Value.IsValid())
         {
-                if (Pair.Key && Pair.Value.IsValid())
-                {
-                        if (UAbilitySystemComponent* ASC = Pair.Key->GetAbilitySystemComponent())
-                        {
-                                ASC->RemoveActiveGameplayEffect(Pair.Value);
-                        }
-                }
+            if (UAbilitySystemComponent* ASC = Pair.Key->GetAbilitySystemComponent())
+            {
+                ASC->RemoveActiveGameplayEffect(Pair.Value);
+            }
         }
+    }
 
     RegisteredBeds.Empty();
     WaitingQueue.Empty();
     BedAssignmentsMap.Empty();
     LockedPatients.Empty();
-        PatientPhaseEffects.Empty();
-        PatientPatienceDelegateHandles.Empty();
-        CachedTreatmentQueueMappings.Empty();
+    PatientPhaseEffects.Empty();
+    PatientPatienceDelegateHandles.Empty();
+    CachedTreatmentQueueMappings.Empty();
 
     Super::Deinitialize();
     UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Deinitialized"));
@@ -69,7 +69,7 @@ void UEMRTreatmentSubsystem::Deinitialize()
 
 void UEMRTreatmentSubsystem::HandlePatientOutOfPatience(AEMRPatient* Patient)
 {
-    if (!Patient || !GetWorld() || GetWorld()->bIsTearingDown())
+    if (!Patient || !GetWorld() || GetWorld()->bIsTearingDown)
     {
         return;
     }
@@ -120,42 +120,42 @@ void UEMRTreatmentSubsystem::OnPatientPatienceChanged(AEMRPatient* Patient, cons
 {
     if (!Patient || !Patient->HasAuthority())
     {
-            return;
+        return;
     }
 
-        if (ChangeData.NewValue <= 0.f)
-        {
-                UnregisterPatientPatienceListener(Patient);
-                HandlePatientOutOfPatience(Patient);
-        }
+    if (ChangeData.NewValue <= 0.f)
+    {
+        UnregisterPatientPatienceListener(Patient);
+        HandlePatientOutOfPatience(Patient);
+    }
 }
 
 
 void UEMRTreatmentSubsystem::RegisterPatientPatienceListener(AEMRPatient* Patient)
 {
-        if (!Patient || PatientPatienceDelegateHandles.Contains(Patient))
-        {
-                return;
-        }
+    if (!Patient || PatientPatienceDelegateHandles.Contains(Patient))
+    {
+            return;
+    }
 
-        if (!Patient->HasAuthority())
-        {
-                return;
-        }
+    if (!Patient->HasAuthority())
+    {
+            return;
+    }
 
-        UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
-        if (!ASC)
-        {
-                return;
-        }
+    UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+    if (!ASC)
+    {
+            return;
+    }
 
-        FDelegateHandle DelegateHandle = ASC->GetGameplayAttributeValueChangeDelegate(UEMRPatientAttributeSet::GetPatienceAttribute())
-                .AddLambda([this, Patient](const FOnAttributeChangeData& ChangeData)
-                {
-                        OnPatientPatienceChanged(Patient, ChangeData);
-                });
+    FDelegateHandle DelegateHandle = ASC->GetGameplayAttributeValueChangeDelegate(UEMRPatientAttributeSet::GetPatienceAttribute())
+            .AddLambda([this, Patient](const FOnAttributeChangeData& ChangeData)
+            {
+                    OnPatientPatienceChanged(Patient, ChangeData);
+            });
 
-        PatientPatienceDelegateHandles.Add(Patient, DelegateHandle);
+    PatientPatienceDelegateHandles.Add(Patient, DelegateHandle);
 }
 
 
