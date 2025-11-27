@@ -82,17 +82,17 @@ public:
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	TArray<TSubclassOf<UGameplayAbility>> GetStartupAbilities() const { return StartupAbilities; }
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-        TArray<TSubclassOf<UGameplayEffect>> GetStartupEffects() const { return StartupEffects; }
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+    TArray<TSubclassOf<UGameplayEffect>> GetStartupEffects() const { return StartupEffects; }
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-        TSubclassOf<UGameplayEffect> GetInitializationEffect() const { return InitPatientEffect; }
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+    TSubclassOf<UGameplayEffect> GetInitializationEffect() const { return InitPatientEffect; }
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-        TSubclassOf<UGameplayEffect> GetAddTagToPatientEffect() const { return AddTagToPatientEffect; }
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+    TSubclassOf<UGameplayEffect> GetAddTagToPatientEffect() const { return AddTagToPatientEffect; }
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-        TSubclassOf<UGameplayEffect> GetPatienceDrainEffect() const { return PatienceDrainEffect; }
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+    TSubclassOf<UGameplayEffect> GetPatienceDrainEffect() const { return PatienceDrainEffect; }
 
 	
 private:
@@ -149,13 +149,13 @@ private:
 	UPROPERTY(EditAnywhere, Category = "EMR|GAS")
 	TArray<TSubclassOf<UGameplayEffect>> StartupEffects;
 	
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS", meta = (DisplayName = "Effect to initialize Patient Initial stats"))
-        TSubclassOf<UGameplayEffect> InitPatientEffect;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS", meta = (DisplayName = "Effect to initialize Patient Initial stats"))
+    TSubclassOf<UGameplayEffect> InitPatientEffect;
 
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS")
-        TSubclassOf<UGameplayEffect> AddTagToPatientEffect;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS")
+    TSubclassOf<UGameplayEffect> AddTagToPatientEffect;
 
-        /** GameplayEffect driving patience drain over time. Its level is scaled by the overtime multiplier. */
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS")
-        TSubclassOf<UGameplayEffect> PatienceDrainEffect;
+    /** GameplayEffect driving patience drain over time. Its level is scaled by the overtime multiplier. */
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS")
+    TSubclassOf<UGameplayEffect> PatienceDrainEffect;
 };
