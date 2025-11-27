@@ -38,6 +38,9 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|Server")
     virtual void Server_StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift);
 
+	UFUNCTION(BlueprintCallable, Category="EMR|Server")
+	void Server_NotifyNightShiftFinished();
+
 	UPROPERTY(EditDefaultsOnly, Category="EMR|Patients")
 	TSubclassOf<AEMRPatient> DefaultPatientBlueprintClass;
 

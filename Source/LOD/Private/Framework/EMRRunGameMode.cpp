@@ -196,150 +196,150 @@ void AEMRRunGameMode::PrepareNextNightShiftSelection()
         return;
     }
 
-        // Filter out the last offered selection if requested to avoid immediate repeats.
-        TArray<UEMRNightShiftDefinition*> AvailableNightShifts = LoadedNightShifts;
-        if (bAvoidRepeatingLastSelection && LastNightShiftSelection.Num() > 0)
+    // Filter out the last offered selection if requested to avoid immediate repeats.
+    TArray<UEMRNightShiftDefinition*> AvailableNightShifts = LoadedNightShifts;
+    if (bAvoidRepeatingLastSelection && LastNightShiftSelection.Num() > 0)
+    {
+        AvailableNightShifts.RemoveAll([this](const UEMRNightShiftDefinition* Candidate)
         {
-            AvailableNightShifts.RemoveAll([this](const UEMRNightShiftDefinition* Candidate)
+            return LastNightShiftSelection.ContainsByPredicate([Candidate](const TWeakObjectPtr<UEMRNightShiftDefinition>& Last)
             {
-                return LastNightShiftSelection.ContainsByPredicate([Candidate](const TWeakObjectPtr<UEMRNightShiftDefinition>& Last)
-                {
-                    return Last.IsValid() && Last.Get() == Candidate;
-                });
+                return Last.IsValid() && Last.Get() == Candidate;
             });
+        });
 
-            // If we removed everything, fall back to the full list so we always propose something.
-            if (AvailableNightShifts.Num() == 0)
-            {
-                AvailableNightShifts = LoadedNightShifts;
-            }
+        // If we removed everything, fall back to the full list so we always propose something.
+        if (AvailableNightShifts.Num() == 0)
+        {
+            AvailableNightShifts = LoadedNightShifts;
         }
+    }
 
-        // Compute how many unique revenue potentials are available to guarantee one of each.
-        TSet<EEMRNightShiftRevenuePotential> UniquePotentials;
-        for (const UEMRNightShiftDefinition* NightShift : LoadedNightShifts)
+    // Compute how many unique revenue potentials are available to guarantee one of each.
+    TSet<EEMRNightShiftRevenuePotential> UniquePotentials;
+    for (const UEMRNightShiftDefinition* NightShift : LoadedNightShifts)
+    {
+        if (NightShift)
+        {
+            UniquePotentials.Add(NightShift->RevenuePotential);
+        }
+    }
+
+    const int32 RequiredByPotential = UniquePotentials.Num();
+    const int32 TargetSelectionCount = FMath::Clamp(FMath::Max(NightShiftsOfferedPerSelection, RequiredByPotential), 1, LoadedNightShifts.Num());
+
+    auto BuildBuckets = [](const TArray<UEMRNightShiftDefinition*>& Source)
+    {
+        TMap<EEMRNightShiftRevenuePotential, TArray<UEMRNightShiftDefinition*>> Buckets;
+        for (UEMRNightShiftDefinition* NightShift : Source)
         {
             if (NightShift)
             {
-                UniquePotentials.Add(NightShift->RevenuePotential);
+                Buckets.FindOrAdd(NightShift->RevenuePotential).Add(NightShift);
             }
         }
+        return Buckets;
+    };
 
-        const int32 RequiredByPotential = UniquePotentials.Num();
-        const int32 TargetSelectionCount = FMath::Clamp(FMath::Max(NightShiftsOfferedPerSelection, RequiredByPotential), 1, LoadedNightShifts.Num());
-
-        auto BuildBuckets = [](const TArray<UEMRNightShiftDefinition*>& Source)
+    auto GetRandomFromBucket = [](const TArray<UEMRNightShiftDefinition*>& Bucket) -> UEMRNightShiftDefinition*
+    {
+        if (Bucket.Num() == 0)
         {
-            TMap<EEMRNightShiftRevenuePotential, TArray<UEMRNightShiftDefinition*>> Buckets;
-            for (UEMRNightShiftDefinition* NightShift : Source)
+            return nullptr;
+        }
+
+        const int32 Index = FMath::RandRange(0, Bucket.Num() - 1);
+        return Bucket[Index];
+    };
+
+    const TMap<EEMRNightShiftRevenuePotential, TArray<UEMRNightShiftDefinition*>> PreferredBuckets = BuildBuckets(AvailableNightShifts);
+    const TMap<EEMRNightShiftRevenuePotential, TArray<UEMRNightShiftDefinition*>> FallbackBuckets  = BuildBuckets(LoadedNightShifts);
+
+    TArray<UEMRNightShiftDefinition*> Selection;
+    Selection.Reserve(TargetSelectionCount);
+
+    // First, guarantee one NightShift per revenue potential when possible.
+    const EEMRNightShiftRevenuePotential OrderedPotentials[] = {EEMRNightShiftRevenuePotential::Low, EEMRNightShiftRevenuePotential::Medium, EEMRNightShiftRevenuePotential::High, EEMRNightShiftRevenuePotential::VeryHigh};
+    for (EEMRNightShiftRevenuePotential Potential : OrderedPotentials)
+    {
+        const TArray<UEMRNightShiftDefinition*>* PotentialBucket = PreferredBuckets.Find(Potential);
+        const TArray<UEMRNightShiftDefinition*>* FallbackBucket   = FallbackBuckets.Find(Potential);
+
+        const TArray<UEMRNightShiftDefinition*>* SelectedBucket = (PotentialBucket && PotentialBucket->Num() > 0)
+                ? PotentialBucket
+                : FallbackBucket;
+
+        if (SelectedBucket && SelectedBucket->Num() > 0)
+        {
+            if (UEMRNightShiftDefinition* Candidate = GetRandomFromBucket(*SelectedBucket))
             {
-                if (NightShift)
+                if (!Selection.Contains(Candidate))
                 {
-                    Buckets.FindOrAdd(NightShift->RevenuePotential).Add(NightShift);
-                }
-            }
-            return Buckets;
-        };
-
-        auto GetRandomFromBucket = [](const TArray<UEMRNightShiftDefinition*>& Bucket) -> UEMRNightShiftDefinition*
-        {
-            if (Bucket.Num() == 0)
-            {
-                return nullptr;
-            }
-
-            const int32 Index = FMath::RandRange(0, Bucket.Num() - 1);
-            return Bucket[Index];
-        };
-
-        const TMap<EEMRNightShiftRevenuePotential, TArray<UEMRNightShiftDefinition*>> PreferredBuckets = BuildBuckets(AvailableNightShifts);
-        const TMap<EEMRNightShiftRevenuePotential, TArray<UEMRNightShiftDefinition*>> FallbackBuckets  = BuildBuckets(LoadedNightShifts);
-
-        TArray<UEMRNightShiftDefinition*> Selection;
-        Selection.Reserve(TargetSelectionCount);
-
-        // First, guarantee one NightShift per revenue potential when possible.
-        const EEMRNightShiftRevenuePotential OrderedPotentials[] = {EEMRNightShiftRevenuePotential::Low, EEMRNightShiftRevenuePotential::Medium, EEMRNightShiftRevenuePotential::High, EEMRNightShiftRevenuePotential::VeryHigh};
-        for (EEMRNightShiftRevenuePotential Potential : OrderedPotentials)
-        {
-            const TArray<UEMRNightShiftDefinition*>* PotentialBucket = PreferredBuckets.Find(Potential);
-            const TArray<UEMRNightShiftDefinition*>* FallbackBucket   = FallbackBuckets.Find(Potential);
-
-            const TArray<UEMRNightShiftDefinition*>* SelectedBucket = (PotentialBucket && PotentialBucket->Num() > 0)
-                    ? PotentialBucket
-                    : FallbackBucket;
-
-            if (SelectedBucket && SelectedBucket->Num() > 0)
-            {
-                if (UEMRNightShiftDefinition* Candidate = GetRandomFromBucket(*SelectedBucket))
-                {
-                    if (!Selection.Contains(Candidate))
-                    {
-                        Selection.Add(Candidate);
-                    }
+                    Selection.Add(Candidate);
                 }
             }
         }
+    }
 
-        // Fill the remaining slots up to the target count, preferring non-repeated NightShifts.
-        TArray<UEMRNightShiftDefinition*> RemainingPreferred = AvailableNightShifts;
-        RemainingPreferred.RemoveAll([&Selection](const UEMRNightShiftDefinition* Candidate)
+    // Fill the remaining slots up to the target count, preferring non-repeated NightShifts.
+    TArray<UEMRNightShiftDefinition*> RemainingPreferred = AvailableNightShifts;
+    RemainingPreferred.RemoveAll([&Selection](const UEMRNightShiftDefinition* Candidate)
+    {
+        return Selection.Contains(Candidate);
+    });
+
+    auto PullFromPool = [&Selection, &GetRandomFromBucket](TArray<UEMRNightShiftDefinition*>& Pool) -> bool
+    {
+        if (Pool.Num() == 0)
+        {
+            return false;
+        }
+
+        if (UEMRNightShiftDefinition* Candidate = GetRandomFromBucket(Pool))
+        {
+            Selection.Add(Candidate);
+            Pool.Remove(Candidate);
+            return true;
+        }
+
+        return false;
+    };
+
+    while (Selection.Num() < TargetSelectionCount && PullFromPool(RemainingPreferred))
+    {
+        // keep pulling until target is met or the pool is empty
+    }
+
+    if (Selection.Num() < TargetSelectionCount)
+    {
+        // Use the full pool (including previously offered) if we still need more.
+        TArray<UEMRNightShiftDefinition*> RemainingFallback = LoadedNightShifts;
+        RemainingFallback.RemoveAll([&Selection](const UEMRNightShiftDefinition* Candidate)
         {
             return Selection.Contains(Candidate);
         });
 
-        auto PullFromPool = [&Selection, &GetRandomFromBucket](TArray<UEMRNightShiftDefinition*>& Pool) -> bool
-        {
-            if (Pool.Num() == 0)
-            {
-                return false;
-            }
-
-            if (UEMRNightShiftDefinition* Candidate = GetRandomFromBucket(Pool))
-            {
-                Selection.Add(Candidate);
-                Pool.Remove(Candidate);
-                return true;
-            }
-
-            return false;
-        };
-
-        while (Selection.Num() < TargetSelectionCount && PullFromPool(RemainingPreferred))
+        while (Selection.Num() < TargetSelectionCount && PullFromPool(RemainingFallback))
         {
             // keep pulling until target is met or the pool is empty
         }
+    }
 
-        if (Selection.Num() < TargetSelectionCount)
-        {
-            // Use the full pool (including previously offered) if we still need more.
-            TArray<UEMRNightShiftDefinition*> RemainingFallback = LoadedNightShifts;
-            RemainingFallback.RemoveAll([&Selection](const UEMRNightShiftDefinition* Candidate)
-            {
-                return Selection.Contains(Candidate);
-            });
+    // Remember the last selection to avoid immediate re-rolls next time.
+    LastNightShiftSelection.Reset();
+    for (UEMRNightShiftDefinition* Chosen : Selection)
+    {
+        LastNightShiftSelection.Add(Chosen);
+    }
 
-            while (Selection.Num() < TargetSelectionCount && PullFromPool(RemainingFallback))
-            {
-                // keep pulling until target is met or the pool is empty
-            }
-        }
+    UE_LOG(LogTemp, Log, TEXT("[GameMode] PrepareNextNightShiftSelection - Setting %d NightShifts in GameState"), Selection.Num());
+    RunGS->SetAvailableNextNightShifts(Selection);
+    RunGS->SetNightShiftSelectionLocked(false);
 
-        // Remember the last selection to avoid immediate re-rolls next time.
-        LastNightShiftSelection.Reset();
-        for (UEMRNightShiftDefinition* Chosen : Selection)
-        {
-            LastNightShiftSelection.Add(Chosen);
-        }
-
-        UE_LOG(LogTemp, Log, TEXT("[GameMode] PrepareNextNightShiftSelection - Setting %d NightShifts in GameState"), Selection.Num());
-        RunGS->SetAvailableNextNightShifts(Selection);
-        RunGS->SetNightShiftSelectionLocked(false);
-
-        SyncRunStateToSubsystem();
-        
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] PrepareNextNightShiftSelection - Complete. GameState now has %d available NightShifts"), 
-            RunGS->GetAvailableNextNightShifts().Num());
+    SyncRunStateToSubsystem();
+    
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] PrepareNextNightShiftSelection - Complete. GameState now has %d available NightShifts"), 
+        RunGS->GetAvailableNextNightShifts().Num());
 }
 
 
@@ -547,7 +547,7 @@ void AEMRRunGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
 	NightShift end / cycle evaluation
 --------------------------------------------------*/
 
-/*void AEMRRunGameMode::Server_NotifyNightShiftFinished()
+void AEMRRunGameMode::Server_NotifyNightShiftFinished()
 {
     if (!HasAuthority())
     {
@@ -555,7 +555,7 @@ void AEMRRunGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
     }
 
     HandleNightShiftFinished();
-}*/
+}
 
 
 void AEMRRunGameMode::HandleNightShiftFinished()
