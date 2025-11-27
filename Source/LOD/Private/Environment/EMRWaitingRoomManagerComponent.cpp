@@ -391,10 +391,7 @@ void UEMRWaitingRoomManagerComponent::OnPatientPatienceChanged(AEMRPatient* Pati
         }
     }
 
-    if (UEMRTreatmentSubsystem* TreatmentSubsystem = GetWorld() ? GetWorld()->GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>() : nullptr)
-    {
-        TreatmentSubsystem->HandlePatientOutOfPatience(Patient);
-    }
+    //TODO: Remove patient from all exam/treatmentqueue, and send it to exit, and apply a reputation penalty with RemoveReputation GE on Economysystemgenerics.
 }
 
 void UEMRWaitingRoomManagerComponent::GatherSeatComponentsFromOwner(TArray<UEMRWaitingSeatComponent*>& OutSeats) const
@@ -459,3 +456,4 @@ void UEMRWaitingRoomManagerComponent::GatherSeatComponentsFromAreaVolume(TArray<
         }
     }
 }
+

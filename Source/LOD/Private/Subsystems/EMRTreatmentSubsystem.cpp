@@ -54,53 +54,6 @@ void UEMRTreatmentSubsystem::Deinitialize()
 }
 
 
-void UEMRTreatmentSubsystem::HandlePatientOutOfPatience(AEMRPatient* Patient)
-{
-    if (!Patient || !GetWorld() || GetWorld()->bIsTearingDown)
-    {
-        return;
-    }
-
-    if (!Patient->HasAuthority())
-    {
-        return;
-    }
-
-    UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
-    if (!ASC || ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving))
-    {
-        return;
-    }
-
-    WaitingQueue.Remove(Patient);
-    LockedPatients.Remove(Patient);
-
-    if (FTimerHandle* TimerHandle = LockTimers.Find(Patient))
-    {
-        GetWorld()->GetTimerManager().ClearTimer(*TimerHandle);
-        LockTimers.Remove(Patient);
-    }
-
-    if (FEMRTreatmentQueueEffectHandles* QueueHandles = PatientQueueEffects.Find(Patient))
-    {
-        for (const TPair<FGameplayTag, FActiveGameplayEffectHandle>& HandlePair : QueueHandles->EffectHandles)
-        {
-            ASC->RemoveActiveGameplayEffect(HandlePair.Value);
-        }
-
-        PatientQueueEffects.Remove(Patient);
-    }
-
-    if (AEMRTreatmentBed* PatientBed = FindBedAssignedToPatient(Patient))
-    {
-        PatientBed->ReleasePatient();
-    }
-
-    ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::Leaving);
-    SendPatientToExit(Patient);
-    ApplyReputationPenaltyForPatientLeaving(Patient);
-}
-
 void UEMRTreatmentSubsystem::AddPatientToTreatmentQueue(AEMRPatient* Patient)
 {
     if (!Patient)
@@ -251,7 +204,6 @@ void UEMRTreatmentSubsystem::CompleteTreatmentForPatient(AEMRPatient* Patient, F
         ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::Paid);
         ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::Leaving);
 
-        UnregisterPatientPatienceListener(Patient);
 
         AEMRTreatmentBed* PatientBed = FindBedAssignedToPatient(Patient);
         if (PatientBed)
@@ -702,72 +654,11 @@ void UEMRTreatmentSubsystem::ApplyPatientReward(AEMRPatient* Patient, float Mone
 }
 
 
-void UEMRTreatmentSubsystem::ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient)
-{
-    if (!Patient)
-    {
-        return;
-    }
-
-    UWorld* World = GetWorld();
-    if (!World)
-    {
-        return;
-    }
-
-    AEMRRunGameMode* RunGameMode = World->GetAuthGameMode<AEMRRunGameMode>();
-    AEMRRunGameState* RunGameState = World->GetGameState<AEMRRunGameState>();
-    UAbilitySystemComponent* TeamASC = RunGameState ? RunGameState->GetAbilitySystemComponent() : nullptr;
-
-    if (!RunGameMode || !TeamASC)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Missing GameMode or Team ASC for reputation penalty"));
-        return;
-    }
-
-    const float PenaltyAmount = RunGameMode->GetPatienceReputationPenalty();
-    if (PenaltyAmount <= 0.f)
-    {
-        return;
-    }
-
-    TArray<const UEMREconomySystemGenerics*> LoadedEconomy;
-    if (!UEMRAssetManager::Get().CollectLoadedEconomySystemGenerics(LoadedEconomy) || LoadedEconomy.Num() <= 0)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] EconomySystemGenerics not loaded for reputation penalty"));
-        return;
-    }
-
-    const UEMREconomySystemGenerics* EconomyConfig = LoadedEconomy[0];
-    if (!EconomyConfig)
-    {
-        return;
-    }
-
-    TSubclassOf<UGameplayEffect> RemoveReputationEffect = EconomyConfig->GetRemoveReputationEffect();
-    if (!RemoveReputationEffect)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Missing RemoveReputation effect"));
-        return;
-    }
-
-    FGameplayEffectContextHandle ReputationEffectContext = TeamASC->MakeEffectContext();
-    ReputationEffectContext.AddSourceObject(Patient);
-
-    FGameplayEffectSpecHandle ReputationSpecHandle = TeamASC->MakeOutgoingSpec(RemoveReputationEffect, 1.0f, ReputationEffectContext);
-    if (ReputationSpecHandle.IsValid())
-    {
-        ReputationSpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::RemoveReputation, PenaltyAmount);
-        TeamASC->ApplyGameplayEffectSpecToSelf(*ReputationSpecHandle.Data.Get());
-    }
-}
-
-
 void UEMRTreatmentSubsystem::SendPatientToExit(AEMRPatient* Patient)
 {
     if (!Patient)
     {
-            return;
+        return;
     }
 
     AActor* ExitActor = FindClosestHospitalExit(Patient);
@@ -776,14 +667,14 @@ void UEMRTreatmentSubsystem::SendPatientToExit(AEMRPatient* Patient)
 
     if (const AEMRHospitalExit* HospitalExit = Cast<AEMRHospitalExit>(ExitActor))
     {
-            const FTransform ExitTransform = HospitalExit->GetExitTransform();
-            ExitLocation = ExitTransform.GetLocation();
-            ExitRotation = ExitTransform.Rotator();
+        const FTransform ExitTransform = HospitalExit->GetExitTransform();
+        ExitLocation = ExitTransform.GetLocation();
+        ExitRotation = ExitTransform.Rotator();
     }
 
     if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
-            NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToExit, ExitActor, ExitLocation, ExitRotation);
+        NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToExit, ExitActor, ExitLocation, ExitRotation);
     }
 }
 
@@ -792,7 +683,7 @@ AActor* UEMRTreatmentSubsystem::FindClosestHospitalExit(AActor* OriginActor) con
 {
     if (!OriginActor || !GetWorld())
     {
-            return nullptr;
+        return nullptr;
     }
 
     AActor* ClosestExit = nullptr;
@@ -800,12 +691,12 @@ AActor* UEMRTreatmentSubsystem::FindClosestHospitalExit(AActor* OriginActor) con
 
     for (TActorIterator<AEMRHospitalExit> It(GetWorld()); It; ++It)
     {
-            const float DistanceSq = FVector::DistSquared(OriginActor->GetActorLocation(), It->GetActorLocation());
-            if (DistanceSq < ClosestDistanceSq)
-            {
-                    ClosestDistanceSq = DistanceSq;
-                    ClosestExit = *It;
-            }
+        const float DistanceSq = FVector::DistSquared(OriginActor->GetActorLocation(), It->GetActorLocation());
+        if (DistanceSq < ClosestDistanceSq)
+        {
+            ClosestDistanceSq = DistanceSq;
+            ClosestExit = *It;
+        }
     }
 
     return ClosestExit;

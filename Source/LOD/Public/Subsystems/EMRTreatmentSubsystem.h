@@ -82,8 +82,6 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Exam")
     void CompleteTreatmentForPatient(AEMRPatient* Patient, FGameplayTag TreatmentCompleted, bool bSuccess);
 
-    /** Force a patient to exit when their patience reaches zero. */
-    void HandlePatientOutOfPatience(AEMRPatient* Patient);
 
     FGameplayTagContainer GetTreatmentsFromPatient(AEMRPatient* Patient);
 
@@ -120,8 +118,8 @@ private:
     UPROPERTY()
     TMap<AEMRPatient*, FActiveGameplayEffectHandle> PatientPhaseEffects;
 
-        UPROPERTY()
-        TMap<AEMRPatient*, FEMRTreatmentQueueEffectHandles> PatientQueueEffects;
+    UPROPERTY()
+    TMap<AEMRPatient*, FEMRTreatmentQueueEffectHandles> PatientQueueEffects;
 
 	
     // ─────────────────────────────────────────────────────────────────────
@@ -135,28 +133,28 @@ private:
 
 	void ChangePatientPhaseTag(AEMRPatient* Patient, FGameplayTag NewPhaseTag);
 
-        void ApplyQueueTagToPatient(AEMRPatient* Patient, FGameplayTag TreatmentTag);
+    void ApplyQueueTagToPatient(AEMRPatient* Patient, FGameplayTag TreatmentTag);
 
-        void ApplyQueueTagEffect(AEMRPatient* Patient, FGameplayTag TreatmentTag);
+    void ApplyQueueTagEffect(AEMRPatient* Patient, FGameplayTag TreatmentTag);
 
-        FGameplayTag GetQueueTagForTreatment(FGameplayTag TreatmentTag);
+    FGameplayTag GetQueueTagForTreatment(FGameplayTag TreatmentTag);
 
-        void StoreQueueEffectHandle(AEMRPatient* Patient, FGameplayTag TreatmentTag, FActiveGameplayEffectHandle Handle);
+    void StoreQueueEffectHandle(AEMRPatient* Patient, FGameplayTag TreatmentTag, FActiveGameplayEffectHandle Handle);
 
 
-        void ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag PhaseTag);
+    void ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag PhaseTag);
 
-        float ComputePatientMoneyReward(AEMRPatient* Patient, UAbilitySystemComponent* PatientASC) const;
-		float ComputePatientReputationReward(AEMRPatient* Patient, UAbilitySystemComponent* PatientASC) const;
-	
-        void ApplyPatientReward(AEMRPatient* Patient, float MoneyRewardAmount, float ReputationRewardAmount);
-        void ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient);
-        void SendPatientToExit(AEMRPatient* Patient);
-        AActor* FindClosestHospitalExit(AActor* OriginActor) const;
+    float ComputePatientMoneyReward(AEMRPatient* Patient, UAbilitySystemComponent* PatientASC) const;
+	float ComputePatientReputationReward(AEMRPatient* Patient, UAbilitySystemComponent* PatientASC) const;
 
-        void BuildTreatmentQueueMappingsCache() const;
+    void ApplyPatientReward(AEMRPatient* Patient, float MoneyRewardAmount, float ReputationRewardAmount);
+    void ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient);
+    void SendPatientToExit(AEMRPatient* Patient);
+    AActor* FindClosestHospitalExit(AActor* OriginActor) const;
 
-        void BuildTreatmentsFromPathologyMappingsCache() const;
+    void BuildTreatmentQueueMappingsCache() const;
+
+    void BuildTreatmentsFromPathologyMappingsCache() const;
 
 	void LoadSubsystemConfig();
 
