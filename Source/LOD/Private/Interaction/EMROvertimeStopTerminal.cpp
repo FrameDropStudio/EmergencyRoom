@@ -52,7 +52,6 @@ void AEMROvertimeStopTerminal::ApplyInteractionEnabledState(bool bEnable)
     {
         const FGameplayTag EventTag = bInteractionEnabled ? EMRTags::Abilities::StopNightShift : FGameplayTag();
         InteractableComponent->SetInteractionEventTag(EventTag);
-        InteractableComponent->SetHighlighted(false);
     }
 
     if (TerminalMesh)
@@ -105,19 +104,3 @@ FGameplayEventData AEMROvertimeStopTerminal::GetInteractionEventData_Implementat
 }
 
 
-void AEMROvertimeStopTerminal::OnInteractionFocused_Implementation(AActor* InterActor)
-{
-    if (InteractableComponent && bInteractionEnabled)
-    {
-        InteractableComponent->SetHighlighted(true);
-    }
-}
-
-
-void AEMROvertimeStopTerminal::OnInteractionFocusLost_Implementation(AActor* InterActor)
-{
-    if (InteractableComponent)
-    {
-        InteractableComponent->SetHighlighted(false);
-    }
-}

@@ -35,7 +35,6 @@ void AEMRShopItemActor::BeginPlay()
     if (StaticMeshComponent)
     {
         CarryableComponent->SetSimulatedComponent(StaticMeshComponent);
-        InteractableComponent->SetVisualComponent(StaticMeshComponent);
     }
 
     ApplyItemDataToMesh();

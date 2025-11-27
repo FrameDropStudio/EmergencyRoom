@@ -25,12 +25,5 @@ class LOD_API IEMRInteractableInterface
 public:
         UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "EMR|Interaction")
         FGameplayEventData GetInteractionEventData(AActor* InterActor) const;
-
-        /** Optional hook called when a pawn starts looking at the interactable. */
-        UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "EMR|Interaction")
-        void OnInteractionFocused(AActor* InterActor);
-
-        /** Optional hook called when a pawn stops looking at the interactable. */
-        UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "EMR|Interaction")
-        void OnInteractionFocusLost(AActor* InterActor);
+	
 };

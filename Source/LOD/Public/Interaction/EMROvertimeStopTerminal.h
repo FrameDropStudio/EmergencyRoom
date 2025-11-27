@@ -23,8 +23,6 @@ public:
 
     // IEMRInteractableInterface
     virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
-    virtual void OnInteractionFocused_Implementation(AActor* InterActor) override;
-    virtual void OnInteractionFocusLost_Implementation(AActor* InterActor) override;
 
 protected:
     virtual void BeginPlay() override;

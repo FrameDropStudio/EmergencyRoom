@@ -16,11 +16,7 @@ UEMRInteractableComponent::UEMRInteractableComponent()
 void UEMRInteractableComponent::BeginPlay()
 {
     Super::BeginPlay();
-
-    if (!VisualComponent)
-    {
-    	VisualComponent = Cast<UPrimitiveComponent>(GetOwner() ? GetOwner()->GetRootComponent() : nullptr);
-    }
+	
 }
 
 
@@ -40,35 +36,4 @@ FGameplayEventData UEMRInteractableComponent::BuildInteractionEventData(AActor* 
 }
 
 
-void UEMRInteractableComponent::SetHighlighted(const bool bInHighlighted)
-{
-    bHighlighted = bInHighlighted;
 
-    if (VisualComponent)
-    {
-    	VisualComponent->SetRenderCustomDepth(bHighlighted);
-    }
-
-    if (AActor* OwnerActor = GetOwner())
-    {
-        if (OwnerActor->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
-        {
-            if (bHighlighted)
-            {
-            	IEMRInteractableInterface::Execute_OnInteractionFocused(OwnerActor, nullptr);
-            }
-            else
-            {
-            	IEMRInteractableInterface::Execute_OnInteractionFocusLost(OwnerActor, nullptr);
-            }
-        }
-    }
-
-    OnHoverChanged.Broadcast(bHighlighted);
-}
-
-
-void UEMRInteractableComponent::SetVisualComponent(UPrimitiveComponent* InComponent)
-{
-	VisualComponent = InComponent;
-}

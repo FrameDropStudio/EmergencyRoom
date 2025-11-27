@@ -30,28 +30,10 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
     FGameplayEventData BuildInteractionEventData(AActor* InteractingActor, const FGameplayTag& OverrideEventTag = FGameplayTag()) const;
 
-    /** Optional highlight toggle (custom depth on VisualComponent). */
-    UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
-    void SetHighlighted(const bool bInHighlighted);
-
-    UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
-    bool IsHighlighted() const { return bHighlighted; }
-
-    UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
-    void SetVisualComponent(UPrimitiveComponent* InComponent);
-
-    UPROPERTY(BlueprintAssignable, Category = "EMR|Interaction")
-    FOnInteractableHoverChanged OnHoverChanged;
-
+	
 protected:
-    /** Component used for highlighting (falls back to root primitive if unset). */
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
-    TObjectPtr<UPrimitiveComponent> VisualComponent;
-
     /** Gameplay event sent to the interacting ability. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
     FGameplayTag InteractionEventTag;
-
-private:
-    bool bHighlighted = false;
+	
 };

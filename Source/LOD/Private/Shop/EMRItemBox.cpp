@@ -33,7 +33,6 @@ void AEMRItemBox::BeginPlay()
 
     if (BoxMesh)
     {
-        InteractableComponent->SetVisualComponent(BoxMesh);
         CarryableComponent->SetSimulatedComponent(BoxMesh);
     }
 
@@ -56,22 +55,6 @@ FGameplayEventData AEMRItemBox::GetInteractionEventData_Implementation(AActor* I
     EventData.EventMagnitude    = ContainedCount;
     EventData.Target            = const_cast<AEMRItemBox*>(this);
     return EventData;
-}
-
-void AEMRItemBox::OnInteractionFocused_Implementation(AActor* InterActor)
-{
-    if (InteractableComponent)
-    {
-        InteractableComponent->SetHighlighted(true);
-    }
-}
-
-void AEMRItemBox::OnInteractionFocusLost_Implementation(AActor* InterActor)
-{
-    if (InteractableComponent)
-    {
-        InteractableComponent->SetHighlighted(false);
-    }
 }
 
 

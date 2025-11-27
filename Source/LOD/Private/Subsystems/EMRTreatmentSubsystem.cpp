@@ -70,11 +70,8 @@ void UEMRTreatmentSubsystem::AddPatientToTreatmentQueue(AEMRPatient* Patient)
     }
 
     WaitingQueue.Add(Patient);
-
-    UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Patient %s added to treatment queue (size: %d)"),
-        *Patient->GetName(), WaitingQueue.Num());
-
-        ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingTreatment);
+	
+    ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingTreatment);
 
     TryAssignPatientToBed();
 }
@@ -150,8 +147,6 @@ void UEMRTreatmentSubsystem::RegisterTreatmentBed(AEMRTreatmentBed* Bed)
     RegisteredBeds.Add(Bed);
     BedAssignmentsMap.Add(Bed, nullptr); // Lit libre au départ
 
-    UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Registered bed %s (total: %d)"),
-        *Bed->GetName(), RegisteredBeds.Num());
 
     TryAssignPatientToBed();
 }
@@ -174,7 +169,6 @@ void UEMRTreatmentSubsystem::UnregisterTreatmentBed(AEMRTreatmentBed* Bed)
     RegisteredBeds.Remove(Bed);
     BedAssignmentsMap.Remove(Bed);
 
-    UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Unregistered bed %s"), *Bed->GetName());
 }
 
 
@@ -285,9 +279,7 @@ void UEMRTreatmentSubsystem::OnBedFreed(AEMRTreatmentBed* Bed)
     }
 
     BedAssignmentsMap.Add(Bed, nullptr);
-
-    UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Bed %s freed"), *Bed->GetName());
-
+	
     TryAssignPatientToBed();
 }
 
@@ -330,8 +322,6 @@ void UEMRTreatmentSubsystem::TryAssignPatientToBed()
 
     if (!FreeBed)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] No available bed for %d waiting patients"),
-            WaitingQueue.Num());
         return;
     }
 
@@ -584,8 +574,6 @@ void UEMRTreatmentSubsystem::ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag
 		SpecHandle.Data->DynamicGrantedTags.AddTag(PhaseTag);
 		FActiveGameplayEffectHandle ActiveHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
 		PatientPhaseEffects.Add(Patient, ActiveHandle);
-
-		UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Applied phase effect for tag: %s"), *PhaseTag.ToString());
 	}
     else
     {
