@@ -25,6 +25,9 @@ public:
     /** Re-run the behavior tree / blackboard setup (used after seamless travel or pool reuse). */
     void RestartBehaviorTree();
 
+    /** Clear navigation-related blackboard entries when the patient returns to the pool. */
+    void ResetBlackboardState();
+
 protected:
     virtual void BeginPlay() override;
 

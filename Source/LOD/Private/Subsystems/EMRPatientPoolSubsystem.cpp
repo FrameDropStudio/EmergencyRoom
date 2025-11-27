@@ -145,6 +145,11 @@ void UEMRPatientPoolSubsystem::ReleasePatient(AEMRPatient* Patient)
         return;
     }
 
+    if (AEMRAIController* PatientController = Patient->GetController<AEMRAIController>())
+    {
+        PatientController->ResetBlackboardState();
+    }
+
     DeactivatePatient(*Patient);
     PatientDataByPatient.Remove(Patient);
     InactivePatients.Add(Patient);

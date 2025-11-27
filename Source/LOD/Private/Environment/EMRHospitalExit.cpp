@@ -40,42 +40,39 @@ FTransform AEMRHospitalExit::GetExitTransform() const
 
 void AEMRHospitalExit::HandleExitOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
-        if (!HasAuthority())
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    AEMRPatient* Patient = Cast<AEMRPatient>(OtherActor);
+    if (!Patient)
+    {
+        return;
+    }
+
+    UAbilitySystemComponent* PatientASC = Patient->GetAbilitySystemComponent();
+    if (!PatientASC || !PatientASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving))
+    {
+        return;
+    }
+
+    // Reset the leaving phase tag before returning the patient to the pool
+    FGameplayTagContainer TagsToRemove;
+    TagsToRemove.AddTag(EMRTags::Patient::Phase::Leaving);
+	PatientASC->RemoveActiveEffectsWithGrantedTags(TagsToRemove);
+	
+
+    if (UWorld* World = GetWorld())
+    {
+        if (UEMRPatientPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
         {
-                return;
+            PoolSubsystem->ReleasePatient(Patient);
         }
 
-        AEMRPatient* Patient = Cast<AEMRPatient>(OtherActor);
-        if (!Patient)
+        if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
         {
-                return;
+            SpawnSubsystem->NotifyActivePatientReleased();
         }
-
-        UAbilitySystemComponent* PatientASC = Patient->GetAbilitySystemComponent();
-        if (!PatientASC || !PatientASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving))
-        {
-                return;
-        }
-
-        // Reset the leaving phase tag before returning the patient to the pool
-        FGameplayTagContainer TagsToRemove;
-        TagsToRemove.AddTag(EMRTags::Patient::Phase::Leaving);
-        PatientASC->RemoveActiveEffectsWithTags(TagsToRemove);
-        PatientASC->RemoveLooseGameplayTag(EMRTags::Patient::Phase::Leaving);
-
-        // Force a network update so tag removal is replicated immediately in multiplayer
-        Patient->ForceNetUpdate();
-
-        if (UWorld* World = GetWorld())
-        {
-                if (UEMRPatientPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
-                {
-                        PoolSubsystem->ReleasePatient(Patient);
-                }
-
-                if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
-                {
-                        SpawnSubsystem->NotifyActivePatientReleased();
-                }
-        }
+    }
 }

@@ -104,3 +104,15 @@ void AEMRAIController::HandleNavigationIntentMessage(FGameplayTag ChannelTag, co
 		BlackboardComponent->SetValueAsRotator(TEXT("PatientWaitPointRotation"), TargetActor->GetActorRotation());
 	}
 }
+
+void AEMRAIController::ResetBlackboardState()
+{
+    if (!BlackboardComponent)
+    {
+        return;
+    }
+
+    BlackboardComponent->ClearValue(PatientTargetKeyName);
+    BlackboardComponent->ClearValue(PatientWaitPointLocationKeyName);
+    BlackboardComponent->ClearValue(PatientWaitPointRotationKeyName);
+}

@@ -479,9 +479,9 @@ FGameplayTagContainer UEMRTreatmentSubsystem::GetTreatmentsFromPatient(AEMRPatie
 
 void UEMRTreatmentSubsystem::ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag PhaseTag)
 {
-        if (!Patient || !PhaseTag.IsValid())
-        {
-                return;
+    if (!Patient || !PhaseTag.IsValid())
+    {
+        return;
 	}
 
 	if (!GetWorld() || GetWorld()->bIsTearingDown)
@@ -524,10 +524,10 @@ void UEMRTreatmentSubsystem::ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag
 
 		UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Applied phase effect for tag: %s"), *PhaseTag.ToString());
 	}
-        else
-        {
-                UE_LOG(LogTemp, Error, TEXT("[TreatmentSubsystem] Failed to create spec for phase effect"));
-        }
+    else
+    {
+        UE_LOG(LogTemp, Error, TEXT("[TreatmentSubsystem] Failed to create spec for phase effect"));
+    }
 }
 
 
