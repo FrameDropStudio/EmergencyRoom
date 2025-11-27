@@ -514,6 +514,11 @@ void AEMRRunGameState::OnRep_RemainingTimeInNightShift()
 void AEMRRunGameState::OnRep_NightShiftOvertime()
 {
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] OnRep_NightShiftOvertime - Active=%s"), bIsInNightShiftOvertime ? TEXT("true") : TEXT("false"));
+
+    if (bIsInNightShiftOvertime)
+    {
+        NightShiftOvertimeStartedDelegate.Broadcast();
+    }
 }
 
 void AEMRRunGameState::OnRep_NextNightShiftsAvailable()

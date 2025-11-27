@@ -21,6 +21,7 @@ class UCurveFloat;
 DECLARE_MULTICAST_DELEGATE(FOnNextNightShiftsAvailableChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionLockedChanged);
 DECLARE_MULTICAST_DELEGATE(FOnPendingTravelChanged);
+DECLARE_MULTICAST_DELEGATE(FOnNightShiftOvertimeStarted);
 
 UENUM(BlueprintType)
 enum class EER_RunPhase : uint8
@@ -112,6 +113,7 @@ public:
     FOnNextNightShiftsAvailableChanged& OnNextNightShiftsAvailableChanged() { return NextNightShiftsChangedDelegate; }
     FOnNightShiftSelectionLockedChanged& OnNightShiftSelectionLockedChanged() { return NightShiftSelectionLockedDelegate; }
     FOnPendingTravelChanged& OnPendingTravelChanged() { return PendingTravelChangedDelegate; }
+    FOnNightShiftOvertimeStarted& OnNightShiftOvertimeStarted() { return NightShiftOvertimeStartedDelegate; }
 
 	
 	// Functions call on GameMode
@@ -216,13 +218,14 @@ private:
     UPROPERTY(EditDefaultsOnly, Category="EMR|NightShift|Overtime", meta=(ClampMin="0.0"))
     float OvertimePatienceDrainScalar = 1.0f;
 
-	UPROPERTY(ReplicatedUsing=OnRep_NextNightShiftsAvailable, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
-	TArray<TObjectPtr<UEMRNightShiftDefinition>> NextNightShiftsAvailable;
+        UPROPERTY(ReplicatedUsing=OnRep_NextNightShiftsAvailable, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+        TArray<TObjectPtr<UEMRNightShiftDefinition>> NextNightShiftsAvailable;
 
 
-	FOnNextNightShiftsAvailableChanged NextNightShiftsChangedDelegate;
+        FOnNextNightShiftsAvailableChanged NextNightShiftsChangedDelegate;
     FOnNightShiftSelectionLockedChanged NightShiftSelectionLockedDelegate;
     FOnPendingTravelChanged PendingTravelChangedDelegate;
+    FOnNightShiftOvertimeStarted NightShiftOvertimeStartedDelegate;
 
     /*-------------------------
       OnRep for UI

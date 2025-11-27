@@ -30,9 +30,9 @@ protected:
     virtual void BeginPlay() override;
 
 private:
-    void UpdateInteractableState();
     void ApplyInteractionEnabledState(bool bEnable);
     bool IsNightShiftInOvertime() const;
+    void HandleNightShiftOvertimeStarted();
 
     UFUNCTION()
     void OnRep_InteractionEnabled();
@@ -46,6 +46,4 @@ private:
 
     UPROPERTY(ReplicatedUsing=OnRep_InteractionEnabled)
     bool bInteractionEnabled = false;
-
-    FTimerHandle OvertimePollHandle;
 };
