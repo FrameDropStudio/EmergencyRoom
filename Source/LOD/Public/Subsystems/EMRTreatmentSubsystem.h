@@ -142,8 +142,10 @@ private:
 
         void ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag PhaseTag);
 
-        float ComputePatientReward(AEMRPatient* Patient, UAbilitySystemComponent* PatientASC) const;
-        void ApplyPatientPayment(AEMRPatient* Patient, float RewardAmount);
+        float ComputePatientMoneyReward(AEMRPatient* Patient, UAbilitySystemComponent* PatientASC) const;
+		float ComputePatientReputationReward(AEMRPatient* Patient, UAbilitySystemComponent* PatientASC) const;
+	
+        void ApplyPatientReward(AEMRPatient* Patient, float MoneyRewardAmount, float ReputationRewardAmount);
         void SendPatientToExit(AEMRPatient* Patient);
         AActor* FindClosestHospitalExit(AActor* OriginActor) const;
 

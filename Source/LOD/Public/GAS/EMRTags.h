@@ -22,23 +22,26 @@ namespace EMRTags
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToElectrocardiogram);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToCTScan);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToUltrasound);
-                                UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToOximeter);
-                                UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToLabAnalyzer);
-                                UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToBed);
+                UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToOximeter);
+                UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToLabAnalyzer);
+                UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToBed);
 
-                                UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToWaitingSeat);
+                UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToWaitingSeat);
 
-                                UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToExit);
-                        }
-                }
+                UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToExit);
+			}
         }
+    }
 
 	// ------------------------------------------------------------------------
 	// SetByCaller
 	// ------------------------------------------------------------------------
 	namespace SetByCaller
 	{
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(CostMoney);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(SpendMoney);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(GrantMoney);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(RemoveReputation);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(GrantReputation);
 	}
 
 	

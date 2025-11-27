@@ -1,4 +1,3 @@
-
 #include "Characters/Patient/EMRPatient.h"
 
 #include "Characters/Patient/EMRAIController.h"
@@ -104,7 +103,54 @@ void AEMRPatient::InitializeFromPatientData(const UEMRPatientData* InPatientData
 		ApplyPatientAttributes();
 		GrantStartupAbilities();
 		GrantStartupEffects();
+		ApplyPathologyTags();
 	}
+}
+
+
+void AEMRPatient::ApplyPathologyTags()
+{
+    if (!PatientData || !HasAuthority())
+    {
+        return;
+    }
+
+    UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+    if (!ASC)
+    {
+        return;
+    }
+
+    TSubclassOf<UGameplayEffect> TagEffect = PatientData->GetAddTagToPatientEffect();
+    if (!TagEffect)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] AddTagToPatientEffect not defined for %s"), *GetName());
+        return;
+    }
+
+    const FGameplayTagContainer Pathologies = PatientData->GetPathologies();
+    if (Pathologies.IsEmpty())
+    {
+        return;
+    }
+
+    FGameplayEffectContextHandle EffectContext = ASC->MakeEffectContext();
+    EffectContext.AddSourceObject(this);
+
+    for (const FGameplayTag& PathologyTag : Pathologies)
+    {
+        if (!PathologyTag.IsValid())
+        {
+            continue;
+        }
+
+        FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(TagEffect, 1.0f, EffectContext);
+        if (SpecHandle.IsValid())
+        {
+            SpecHandle.Data->DynamicGrantedTags.AddTag(PathologyTag);
+            ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+        }
+    }
 }
 
 

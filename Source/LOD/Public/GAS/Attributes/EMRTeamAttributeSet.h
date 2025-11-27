@@ -30,16 +30,22 @@ public:
 
 
 private:
-	UPROPERTY(ReplicatedUsing = OnRep_Money, BlueprintReadOnly, Category = "EMR|Attributes|VitalSigns", meta=(AllowPrivateAccess = "true"))
+	UPROPERTY(ReplicatedUsing = OnRep_Money, BlueprintReadOnly, Category = "EMR|Attributes", meta=(AllowPrivateAccess = "true"))
 	FGameplayAttributeData Budget;
 
-	UPROPERTY(ReplicatedUsing = OnRep_Reputation, BlueprintReadOnly, Category = "EMR|Attributes|VitalSigns", meta=(AllowPrivateAccess = "true"))
+	UPROPERTY(ReplicatedUsing = OnRep_TotalRevenue, BlueprintReadOnly, Category = "EMR|Attributes", meta=(AllowPrivateAccess = "true"))
 	FGameplayAttributeData TotalRevenue;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Reputation, BlueprintReadOnly, Category = "EMR|Attributes", meta=(AllowPrivateAccess = "true"))
+	FGameplayAttributeData Reputation;
 
 	
 	UFUNCTION()
 	void OnRep_Money(const FGameplayAttributeData& OldValue);
     
+	UFUNCTION()
+	void OnRep_TotalRevenue(const FGameplayAttributeData& OldValue);
+
 	UFUNCTION()
 	void OnRep_Reputation(const FGameplayAttributeData& OldValue);
 };

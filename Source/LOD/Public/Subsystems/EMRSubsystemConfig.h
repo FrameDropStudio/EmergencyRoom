@@ -45,11 +45,11 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
     UDataTable* GetExamCompletionMappingTable() const { return ExamCompletionMappingTable; }
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
-        UDataTable* GetNavigationIntentMappingTable() const { return NavigationIntentMappingTable; }
+    UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
+    UDataTable* GetNavigationIntentMappingTable() const { return NavigationIntentMappingTable; }
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
-        UDataTable* GetPatientSpawnPreferencesTable() const { return PatientSpawnPreferencesTable; }
+    UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
+    UDataTable* GetPatientSpawnPreferencesTable() const { return PatientSpawnPreferencesTable; }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
     UDataTable* GetNightShiftDifficultyRewardsTable() const { return NightShiftDifficultyRewardsTable; }

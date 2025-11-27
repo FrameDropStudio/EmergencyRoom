@@ -149,7 +149,7 @@ void UEMRGameplayAbility_ShopPurchase::ApplyCost(const FGameplayAbilitySpecHandl
 		return;
 	}
 
-	if (!SourceASC || !TeamASC || !CachedSpendGoldEffect || !CachedSpendGoldTag.IsValid())
+	if (!SourceASC || !TeamASC || !CachedSpendGoldEffect)
 	{
 		UE_LOG(LogTemp, Error, TEXT("[GA_ShopPurchase] ApplyCost — missing ASC/GE/Tag."));
 		return;
@@ -165,7 +165,7 @@ void UEMRGameplayAbility_ShopPurchase::ApplyCost(const FGameplayAbilitySpecHandl
 		return;
 	}
 
-	SpecHandle.Data->SetSetByCallerMagnitude(CachedSpendGoldTag, -PurchaseCost);
+	SpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::SpendMoney, -PurchaseCost);
 	SourceASC->ApplyGameplayEffectSpecToTarget(*SpecHandle.Data.Get(), TeamASC);
 }
 
@@ -184,7 +184,6 @@ void UEMRGameplayAbility_ShopPurchase::EndAbility(const FGameplayAbilitySpecHand
     SpawnQueue.Reset();
     ItemBoxSpawnQueue.Reset();
     CachedSpendGoldEffect = nullptr;
-    CachedSpendGoldTag    = FGameplayTag::EmptyTag;
 
     Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
@@ -568,7 +567,7 @@ FGameplayTag UEMRGameplayAbility_ShopPurchase::ResolveItemTypeForEntry(const UEM
 
 bool UEMRGameplayAbility_ShopPurchase::ResolveEconomyConfig() const
 {
-	if (CachedSpendGoldEffect && CachedSpendGoldTag.IsValid())
+	if (CachedSpendGoldEffect)
 	{
 		return true;
 	}
@@ -578,8 +577,7 @@ bool UEMRGameplayAbility_ShopPurchase::ResolveEconomyConfig() const
 	{
 		const UEMREconomySystemGenerics* Config = Generics[0];
 		CachedSpendGoldEffect = Config->GetSpendMoneyEffect();
-		CachedSpendGoldTag    = Config->GetCostSetByCallerTag();	
 	}
 
-	return CachedSpendGoldEffect != nullptr && CachedSpendGoldTag.IsValid();
+	return CachedSpendGoldEffect != nullptr;
 }

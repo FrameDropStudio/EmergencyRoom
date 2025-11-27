@@ -27,14 +27,14 @@ AEMRRunGameState::AEMRRunGameState()
 
 void AEMRRunGameState::BeginPlay()
 {
-        Super::BeginPlay();
+    Super::BeginPlay();
 
 	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] BeginPlay - Authority=%s"), HasAuthority() ? TEXT("YES") : TEXT("NO"));
 
-        if (!HasAuthority())
-        {
-                return;
-        }
+    if (!HasAuthority())
+    {
+        return;
+    }
 
     if (RunPhase == EER_RunPhase::InNightShift && CurrentNightShiftDefinition)
     {
@@ -47,11 +47,11 @@ void AEMRRunGameState::BeginPlay()
         }
     }
 
-        UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
-        if (!ASC)
-        {
-                return;
-        }
+    UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+    if (!ASC)
+    {
+        return;
+    }
 	
 	if (!InitTeamEffects.IsEmpty())
 	{
@@ -178,7 +178,7 @@ void AEMRRunGameState::SetRunPhase(EER_RunPhase NewPhase)
 {
     if (!HasAuthority())
     {
-            return;
+        return;
     }
 
     const EER_RunPhase PreviousPhase = RunPhase;

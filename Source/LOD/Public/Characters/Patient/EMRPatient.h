@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -58,6 +57,7 @@ private:
 	void ApplyPatientAttributes();
 	void GrantStartupAbilities();
 	void GrantStartupEffects();
+	void ApplyPathologyTags();
 	void LoadPatientDataFromID();
 
 	void BuildAttributeToTagMap();

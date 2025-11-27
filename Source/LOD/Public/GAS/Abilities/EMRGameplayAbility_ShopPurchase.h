@@ -116,9 +116,6 @@ private:
     UPROPERTY(Transient)
     mutable TSubclassOf<UGameplayEffect> CachedSpendGoldEffect;
 
-    UPROPERTY(Transient)
-    mutable FGameplayTag CachedSpendGoldTag;
-
     bool ResolveEconomyConfig() const;
 
     /** Resolve Team ASC (hosted on GameState implementing IAbilitySystemInterface). */

@@ -196,18 +196,19 @@ void UEMRTreatmentSubsystem::CompleteTreatmentForPatient(AEMRPatient* Patient, F
     // Handle payout and exit if no more pathologies
     if (!ASC->HasMatchingGameplayTag(EMRTags::Patient::Pathology::Root))
     {
-            const float FinalReward = ComputePatientReward(Patient, ASC);
-            ApplyPatientPayment(Patient, FinalReward);
-            ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::Paid);
-            ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::Leaving);
+        const float FinalMoneyReward = ComputePatientMoneyReward(Patient, ASC);
+    	const float FinalReputationReward = ComputePatientReputationReward(Patient, ASC);
+        ApplyPatientReward(Patient, FinalMoneyReward, FinalReputationReward);
+        ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::Paid);
+        ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::Leaving);
 
         AEMRTreatmentBed* PatientBed = FindBedAssignedToPatient(Patient);
         if (PatientBed)
         {
-                PatientBed->ReleasePatient();
+            PatientBed->ReleasePatient();
         }
 
-            SendPatientToExit(Patient);
+        SendPatientToExit(Patient);
     }
 }
 
@@ -530,82 +531,124 @@ void UEMRTreatmentSubsystem::ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag
 }
 
 
-float UEMRTreatmentSubsystem::ComputePatientReward(AEMRPatient* Patient, UAbilitySystemComponent* PatientASC) const
+float UEMRTreatmentSubsystem::ComputePatientMoneyReward(AEMRPatient* Patient, UAbilitySystemComponent* PatientASC) const
 {
-        if (!Patient || !PatientASC)
-        {
-                return 0.f;
-        }
+    if (!Patient || !PatientASC)
+    {
+        return 0.f;
+    }
 
-        const UEMRPatientData* PatientData = Patient->GetPatientData();
-        if (!PatientData)
-        {
-                return 0.f;
-        }
+    const UEMRPatientData* PatientData = Patient->GetPatientData();
+    if (!PatientData)
+    {
+        return 0.f;
+    }
 
-        const float FullReward = PatientData->GetFullReward();
-        const float CurrentPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetPatienceAttribute());
-        const float MaxPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetMaxPatienceAttribute());
+    const float FullMoneyReward = PatientData->GetFullMoneyReward();
+    const float CurrentPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetPatienceAttribute());
+    const float MaxPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetMaxPatienceAttribute());
 
-        const float PatienceRatio = MaxPatience > 0.f ? FMath::Clamp(CurrentPatience / MaxPatience, 0.f, 1.f) : 1.f;
+    const float PatienceRatio = MaxPatience > 0.f ? FMath::Clamp(CurrentPatience / MaxPatience, 0.f, 1.f) : 1.f;
 
-        return FMath::Max(0.f, FullReward * PatienceRatio);
+    return FMath::Max(0.f, FullMoneyReward * PatienceRatio);
 }
 
 
-void UEMRTreatmentSubsystem::ApplyPatientPayment(AEMRPatient* Patient, float RewardAmount)
+float UEMRTreatmentSubsystem::ComputePatientReputationReward(AEMRPatient* Patient, UAbilitySystemComponent* PatientASC) const
 {
-        if (!Patient || RewardAmount <= 0.f)
-        {
-                return;
-        }
+	if (!Patient || !PatientASC)
+	{
+		return 0.f;
+	}
 
-        UWorld* World = GetWorld();
-        if (!World)
-        {
-                return;
-        }
+	const UEMRPatientData* PatientData = Patient->GetPatientData();
+	if (!PatientData)
+	{
+		return 0.f;
+	}
 
-        AEMRRunGameState* RunGameState = World->GetGameState<AEMRRunGameState>();
-        UAbilitySystemComponent* TeamASC = RunGameState ? RunGameState->GetAbilitySystemComponent() : nullptr;
-        if (!TeamASC)
-        {
-                UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Team ASC not available for payment"));
-                return;
-        }
+	const float FullReputationReward = PatientData->GetFullReputationReward();
+	const float CurrentPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetPatienceAttribute());
+	const float MaxPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetMaxPatienceAttribute());
 
-        TArray<const UEMREconomySystemGenerics*> LoadedEconomy;
-        if (!UEMRAssetManager::Get().CollectLoadedEconomySystemGenerics(LoadedEconomy) || LoadedEconomy.Num() <= 0)
-        {
-                UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] EconomySystemGenerics not loaded"));
-                return;
-        }
+	const float PatienceRatio = MaxPatience > 0.f ? FMath::Clamp(CurrentPatience / MaxPatience, 0.f, 1.f) : 1.f;
 
-        const UEMREconomySystemGenerics* EconomyConfig = LoadedEconomy[0];
-        if (!EconomyConfig)
-        {
-                return;
-        }
+	return FMath::Max(0.f, FullReputationReward * PatienceRatio);
+}
 
-        TSubclassOf<UGameplayEffect> GrantMoneyEffect = EconomyConfig->GetGrantMoneyEffect();
-        const FGameplayTag CostTag = EconomyConfig->GetCostSetByCallerTag();
 
-        if (!GrantMoneyEffect || !CostTag.IsValid())
-        {
-                UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Missing GrantMoney config"));
-                return;
-        }
+void UEMRTreatmentSubsystem::ApplyPatientReward(AEMRPatient* Patient, float MoneyRewardAmount, float ReputationRewardAmount)
+{
+	if (!Patient || MoneyRewardAmount <= 0.f || ReputationRewardAmount <= 0.f)
+	{	
+        return;
+    }
 
-        FGameplayEffectContextHandle EffectContext = TeamASC->MakeEffectContext();
-        EffectContext.AddSourceObject(Patient);
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
 
-        FGameplayEffectSpecHandle SpecHandle = TeamASC->MakeOutgoingSpec(GrantMoneyEffect, 1.0f, EffectContext);
+    AEMRRunGameState* RunGameState = World->GetGameState<AEMRRunGameState>();
+    UAbilitySystemComponent* TeamASC = RunGameState ? RunGameState->GetAbilitySystemComponent() : nullptr;
+    if (!TeamASC)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Team ASC not available for payment"));
+        return;
+    }
 
-        if (SpecHandle.IsValid())
-        {
-                SpecHandle.Data->SetSetByCallerMagnitude(CostTag, RewardAmount);
-                TeamASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
-        }
+    TArray<const UEMREconomySystemGenerics*> LoadedEconomy;
+    if (!UEMRAssetManager::Get().CollectLoadedEconomySystemGenerics(LoadedEconomy) || LoadedEconomy.Num() <= 0)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] EconomySystemGenerics not loaded"));
+        return;
+    }
+
+    const UEMREconomySystemGenerics* EconomyConfig = LoadedEconomy[0];
+    if (!EconomyConfig)
+    {
+        return;
+    }
+
+    TSubclassOf<UGameplayEffect> GrantMoneyEffect = EconomyConfig->GetGrantMoneyEffect();
+
+    if (!GrantMoneyEffect)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Missing GrantMoney config"));
+        return;
+    }
+
+    FGameplayEffectContextHandle MoneyEffectContext = TeamASC->MakeEffectContext();
+    MoneyEffectContext.AddSourceObject(Patient);
+
+    FGameplayEffectSpecHandle MoneySpecHandle = TeamASC->MakeOutgoingSpec(GrantMoneyEffect, 1.0f, MoneyEffectContext);
+
+    if (MoneySpecHandle.IsValid())
+    {
+        MoneySpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::GrantMoney, MoneyRewardAmount);
+        TeamASC->ApplyGameplayEffectSpecToSelf(*MoneySpecHandle.Data.Get());
+    }
+
+
+	
+	TSubclassOf<UGameplayEffect> GrantReputationEffect = EconomyConfig->GetGrantReputationEffect();
+	if (!GrantReputationEffect)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Missing GrantReputation effect"));
+		return;
+	}
+
+	FGameplayEffectContextHandle ReputationEffectContext = TeamASC->MakeEffectContext();
+	ReputationEffectContext.AddSourceObject(Patient);
+
+	FGameplayEffectSpecHandle ReputationSpecHandle = TeamASC->MakeOutgoingSpec(GrantReputationEffect, 1.0f, ReputationEffectContext);
+
+	if (ReputationSpecHandle.IsValid())
+	{
+		ReputationSpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::GrantReputation, ReputationRewardAmount);
+		TeamASC->ApplyGameplayEffectSpecToSelf(*ReputationSpecHandle.Data.Get());
+	}
 }
 
 

@@ -34,7 +34,10 @@ namespace EMRTags
 	// ------------------------------------------------------------------------
 	namespace SetByCaller
 	{
-		UE_DEFINE_GAMEPLAY_TAG_COMMENT(CostMoney, "EMR.SetByCaller.CostMoney", "SetByCallerTag for GE_Cost_Money");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(SpendMoney, "EMR.SetByCaller.SpendMoney", "SetByCallerTag for GE_Spend_Money");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(GrantMoney, "EMR.SetByCaller.GrantMoney", "SetByCallerTag for GE_Grant_Money");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(RemoveReputation, "EMR.SetByCaller.RemoveReputation", "SetByCallerTag for GE_Remove_Reputation");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(GrantReputation, "EMR.SetByCaller.GrantReputation", "SetByCallerTag for GE_Grant_Reputation");
 	}
 
 	// ------------------------------------------------------------------------
