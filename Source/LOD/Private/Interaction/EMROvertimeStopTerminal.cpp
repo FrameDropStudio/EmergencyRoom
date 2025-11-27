@@ -5,9 +5,10 @@
 #include "Engine/World.h"
 #include "Framework/EMRRunGameState.h"
 #include "GAS/EMRTags.h"
+#include "Framework/EMRRunGameState.h"
+#include "GAS/EMRTags.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Net/UnrealNetwork.h"
-#include "TimerManager.h"
 
 
 AEMROvertimeStopTerminal::AEMROvertimeStopTerminal()
@@ -33,22 +34,34 @@ void AEMROvertimeStopTerminal::BeginPlay()
 {
     Super::BeginPlay();
 
-    ApplyInteractionEnabledState(IsNightShiftInOvertime());
-
-    if (HasAuthority())
+    if (UWorld* World = GetWorld())
     {
-        if (UWorld* World = GetWorld())
+        if (AEMRRunGameState* RunGS = World->GetGameState<AEMRRunGameState>())
         {
-            World->GetTimerManager().SetTimer(OvertimePollHandle, this, &ThisClass::UpdateInteractableState, 0.5f, true);
+            OvertimeChangedHandle = RunGS->OnNightShiftOvertimeChanged().AddUObject(this, &ThisClass::HandleOvertimeStateChanged);
+            HandleOvertimeStateChanged(RunGS->IsInNightShiftOvertime());
         }
     }
 }
 
 
+void AEMROvertimeStopTerminal::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (UWorld* World = GetWorld())
+    {
+        if (AEMRRunGameState* RunGS = World->GetGameState<AEMRRunGameState>())
+        {
+            RunGS->OnNightShiftOvertimeChanged().Remove(OvertimeChangedHandle);
+        }
+    }
+
+    Super::EndPlay(EndPlayReason);
+}
+
+
 void AEMROvertimeStopTerminal::UpdateInteractableState()
 {
-    const bool bIsOvertime = IsNightShiftInOvertime();
-    ApplyInteractionEnabledState(bIsOvertime);
+    HandleOvertimeStateChanged(IsNightShiftInOvertime());
 }
 
 
@@ -82,6 +95,12 @@ bool AEMROvertimeStopTerminal::IsNightShiftInOvertime() const
     }
 
     return false;
+}
+
+
+void AEMROvertimeStopTerminal::HandleOvertimeStateChanged(bool bIsOvertime)
+{
+    ApplyInteractionEnabledState(bIsOvertime);
 }
 
 

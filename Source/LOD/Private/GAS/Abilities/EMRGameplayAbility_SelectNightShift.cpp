@@ -276,7 +276,7 @@ bool UEMRGameplayAbility_SelectNightShift::ValidateSelection(const FGameplayAbil
         return false;
     }
 
-    const TArray<UEMRNightShiftDefinition*>& AvailableNightShifts = RunGameState->GetAvailableNextNightShifts();
+    const TArray<UEMRNightShiftDefinition*> AvailableNightShifts = RunGameState->GetAvailableNextNightShifts();
     if (!AvailableNightShifts.Contains(Definition))
     {
         UE_LOG(LogTemp, Warning, TEXT("[GA_SelectNightShift] Selection rejected: %s not in offers."), *Definition->GetName());
@@ -307,7 +307,7 @@ UEMRNightShiftDefinition* UEMRGameplayAbility_SelectNightShift::ResolveDefinitio
         return nullptr;
     }
 
-    const TArray<UEMRNightShiftDefinition*>& Offers = RunGameState->GetAvailableNextNightShifts();
+    const TArray<UEMRNightShiftDefinition*> Offers = RunGameState->GetAvailableNextNightShifts();
     return Offers.IsValidIndex(OfferIndex) ? Offers[OfferIndex] : nullptr;
 }
 

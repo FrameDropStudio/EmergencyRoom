@@ -344,8 +344,9 @@ void AEMRRunGameMode::PrepareNextNightShiftSelection()
 
     SyncRunStateToSubsystem();
     
-    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] PrepareNextNightShiftSelection - Complete. GameState now has %d available NightShifts"), 
-        RunGS->GetAvailableNextNightShifts().Num());
+    const TArray<UEMRNightShiftDefinition*> AvailableNightShifts = RunGS->GetAvailableNextNightShifts();
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] PrepareNextNightShiftSelection - Complete. GameState now has %d available NightShifts"),
+        AvailableNightShifts.Num());
 }
 
 
@@ -371,7 +372,7 @@ void AEMRRunGameMode::StartNightShiftFromSelection(UEMRNightShiftDefinition* Sel
         return;
     }
 
-    const TArray<UEMRNightShiftDefinition*>& OfferedNightShifts = RunGS->GetAvailableNextNightShifts();
+    const TArray<UEMRNightShiftDefinition*> OfferedNightShifts = RunGS->GetAvailableNextNightShifts();
     if (!OfferedNightShifts.Contains(SelectedNightShift))
     {
         UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: %s not in current offers"), *SelectedNightShift->GetName());
@@ -741,10 +742,11 @@ void AEMRRunGameMode::HandleRestoredRunState()
         UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] Resuming in Hub phase"));
         
         // If NightShifts are already prepared (travel from Hub), skip preparation
-        if (RunGS->GetAvailableNextNightShifts().Num() > 0)
+        const TArray<UEMRNightShiftDefinition*> RestoredNightShifts = RunGS->GetAvailableNextNightShifts();
+        if (RestoredNightShifts.Num() > 0)
         {
             UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] NightShifts already prepared (%d), skipping"),
-                RunGS->GetAvailableNextNightShifts().Num());
+                RestoredNightShifts.Num());
         }
         else
         {

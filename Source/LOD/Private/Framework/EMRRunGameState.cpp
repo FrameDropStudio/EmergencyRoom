@@ -72,6 +72,20 @@ void AEMRRunGameState::BeginPlay()
 }
 
 
+TArray<UEMRNightShiftDefinition*> AEMRRunGameState::GetAvailableNextNightShifts() const
+{
+    TArray<UEMRNightShiftDefinition*> Result;
+    Result.Reserve(NextNightShiftsAvailable.Num());
+
+    for (const TObjectPtr<UEMRNightShiftDefinition>& NightShift : NextNightShiftsAvailable)
+    {
+        Result.Add(NightShift.Get());
+    }
+
+    return Result;
+}
+
+
 void AEMRRunGameState::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
@@ -514,6 +528,7 @@ void AEMRRunGameState::OnRep_RemainingTimeInNightShift()
 void AEMRRunGameState::OnRep_NightShiftOvertime()
 {
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] OnRep_NightShiftOvertime - Active=%s"), bIsInNightShiftOvertime ? TEXT("true") : TEXT("false"));
+    NightShiftOvertimeChangedDelegate.Broadcast(bIsInNightShiftOvertime);
 }
 
 void AEMRRunGameState::OnRep_NextNightShiftsAvailable()

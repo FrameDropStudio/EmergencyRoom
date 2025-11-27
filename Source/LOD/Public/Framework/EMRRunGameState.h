@@ -21,6 +21,7 @@ class UCurveFloat;
 DECLARE_MULTICAST_DELEGATE(FOnNextNightShiftsAvailableChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionLockedChanged);
 DECLARE_MULTICAST_DELEGATE(FOnPendingTravelChanged);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnNightShiftOvertimeChanged, bool /*bIsOvertime*/);
 
 UENUM(BlueprintType)
 enum class EER_RunPhase : uint8
@@ -102,7 +103,7 @@ public:
     float GetOvertimePatienceDrainMultiplier() const;
 
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
-    const TArray<UEMRNightShiftDefinition*>& GetAvailableNextNightShifts() const { return reinterpret_cast<const TArray<UEMRNightShiftDefinition*>&>(NextNightShiftsAvailable); }
+    TArray<UEMRNightShiftDefinition*> GetAvailableNextNightShifts() const;
 
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     bool IsNightShiftSelectionLocked() const { return bNightShiftSelectionLocked; }
@@ -112,6 +113,7 @@ public:
     FOnNextNightShiftsAvailableChanged& OnNextNightShiftsAvailableChanged() { return NextNightShiftsChangedDelegate; }
     FOnNightShiftSelectionLockedChanged& OnNightShiftSelectionLockedChanged() { return NightShiftSelectionLockedDelegate; }
     FOnPendingTravelChanged& OnPendingTravelChanged() { return PendingTravelChangedDelegate; }
+    FOnNightShiftOvertimeChanged& OnNightShiftOvertimeChanged() { return NightShiftOvertimeChangedDelegate; }
 
 	
 	// Functions call on GameMode
@@ -217,12 +219,13 @@ private:
     float OvertimePatienceDrainScalar = 1.0f;
 
 	UPROPERTY(ReplicatedUsing=OnRep_NextNightShiftsAvailable, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
-	TArray<TObjectPtr<UEMRNightShiftDefinition>> NextNightShiftsAvailable;
+        TArray<TObjectPtr<UEMRNightShiftDefinition>> NextNightShiftsAvailable;
 
 
-	FOnNextNightShiftsAvailableChanged NextNightShiftsChangedDelegate;
+        FOnNextNightShiftsAvailableChanged NextNightShiftsChangedDelegate;
     FOnNightShiftSelectionLockedChanged NightShiftSelectionLockedDelegate;
     FOnPendingTravelChanged PendingTravelChangedDelegate;
+    FOnNightShiftOvertimeChanged NightShiftOvertimeChangedDelegate;
 
     /*-------------------------
       OnRep for UI

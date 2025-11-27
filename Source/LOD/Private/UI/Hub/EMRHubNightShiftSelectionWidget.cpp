@@ -138,7 +138,7 @@ void UEMRHubNightShiftSelectionWidget::BuildEntriesFromGameState(TArray<UEMRHubN
         }
     }
 
-    const TArray<UEMRNightShiftDefinition*>& AvailableNightShifts = RunGS->GetAvailableNextNightShifts();
+    const TArray<UEMRNightShiftDefinition*> AvailableNightShifts = RunGS->GetAvailableNextNightShifts();
     
     UE_LOG(LogTemp, Log, TEXT("[NightShiftSelection] BuildEntriesFromGameState - Found %d NightShifts"), 
         AvailableNightShifts.Num());

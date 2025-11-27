@@ -28,11 +28,13 @@ public:
 
 protected:
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
     void UpdateInteractableState();
     void ApplyInteractionEnabledState(bool bEnable);
     bool IsNightShiftInOvertime() const;
+    void HandleOvertimeStateChanged(bool bIsOvertime);
 
     UFUNCTION()
     void OnRep_InteractionEnabled();
@@ -47,5 +49,5 @@ private:
     UPROPERTY(ReplicatedUsing=OnRep_InteractionEnabled)
     bool bInteractionEnabled = false;
 
-    FTimerHandle OvertimePollHandle;
+    FDelegateHandle OvertimeChangedHandle;
 };

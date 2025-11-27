@@ -28,7 +28,8 @@ void UEMRRunProgressionSubsystem::CacheFromGameState(const AEMRRunGameState* Run
     CachedState.CurrentNightShiftDefinition = RunGameState->GetCurrentNightShiftDefinition();
 
     CachedState.NextNightShiftsAvailable.Reset();
-    for (UEMRNightShiftDefinition* NightShift : RunGameState->GetAvailableNextNightShifts())
+    const TArray<UEMRNightShiftDefinition*> AvailableNightShifts = RunGameState->GetAvailableNextNightShifts();
+    for (UEMRNightShiftDefinition* NightShift : AvailableNightShifts)
     {
         CachedState.NextNightShiftsAvailable.Add(NightShift);
     }

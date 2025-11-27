@@ -20,8 +20,9 @@ void AEMRHubGameMode::BeginPlay()
         // Log the current state for debugging (no need to sync again, already done before travel)
         if (AEMRRunGameState* RunGS = GetRunGameState())
         {
+            const TArray<UEMRNightShiftDefinition*> AvailableNightShifts = RunGS->GetAvailableNextNightShifts();
             UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] BeginPlay - GameState has %d available NightShifts"),
-                RunGS->GetAvailableNextNightShifts().Num());
+                AvailableNightShifts.Num());
         }
     }
 }
