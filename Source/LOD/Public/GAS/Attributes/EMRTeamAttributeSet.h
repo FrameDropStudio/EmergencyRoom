@@ -19,8 +19,9 @@ class UEMRTeamAttributeSet : public UAttributeSet
 	GENERATED_BODY()
 
 public:
-	ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, Budget)
-	ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, TotalRevenue)
+        ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, Budget)
+        ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, TotalRevenue)
+    ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, Reputation)
 	
 	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue) override;

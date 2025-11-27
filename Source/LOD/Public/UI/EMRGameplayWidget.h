@@ -9,6 +9,7 @@
 class UCanvasPanel;
 class UWidgetSwitcher;
 class UEMRShopWidget;
+class UEMRNightShiftStatusWidget;
 
 UCLASS()
 class UEMRGameplayWidget : public UUserWidget
@@ -29,8 +30,11 @@ private:
 	void SetFocusToGameOnly();
 	
 
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRShopWidget> Widget_Shop;
+        UPROPERTY(meta = (BindWidget))
+        TObjectPtr<UEMRShopWidget> Widget_Shop;
+
+        UPROPERTY(meta = (BindWidgetOptional))
+        TObjectPtr<UEMRNightShiftStatusWidget> Widget_NightShiftStatus;
 	
 	UPROPERTY(Transient, meta = (BindWidgetAnim))
 	TObjectPtr<UWidgetAnimation> ShopPopupAnimation;
