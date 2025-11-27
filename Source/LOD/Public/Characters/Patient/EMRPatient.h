@@ -67,8 +67,12 @@ private:
 	void ApplyPathologyTags();
 	void LoadPatientDataFromID();
 
-	void BuildAttributeToTagMap();
-	FGameplayTag GetAttributeTag(const FGameplayAttribute& Attribute) const;
+        void BuildAttributeToTagMap();
+        FGameplayTag GetAttributeTag(const FGameplayAttribute& Attribute) const;
+
+        void RegisterPatienceChangeDelegate();
+        void UnregisterPatienceChangeDelegate();
+        void HandlePatienceChanged(const FOnAttributeChangeData& ChangeData);
 
 	
 	UFUNCTION()
@@ -91,4 +95,6 @@ private:
         TMap<FGameplayAttribute, FGameplayTag> CachedAttributeToTagMap;
 
         FActiveGameplayEffectHandle ActivePatienceDrainEffectHandle;
+
+        FDelegateHandle PatienceChangeDelegateHandle;
 };

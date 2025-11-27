@@ -6,6 +6,7 @@
 #include "Characters/Patient/EMRPatientData.h"
 #include "Engine/StreamableManager.h"
 #include "Framework/EMRAssetManager.h"
+#include "Framework/EMRRunGameMode.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "GAS/Attributes/EMRPatientAttributeSet.h"
 #include "Interaction/EMRInteractableComponent.h"
@@ -61,8 +62,9 @@ void AEMRPatient::BeginPlay()
 
     if (HasAuthority())
     {
-    	AbilitySystemComponent->InitAbilityActorInfo(this, this);
-    	BuildAttributeToTagMap();
+        AbilitySystemComponent->InitAbilityActorInfo(this, this);
+        BuildAttributeToTagMap();
+        RegisterPatienceChangeDelegate();
 
         if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
         {
@@ -75,6 +77,8 @@ void AEMRPatient::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     if (HasAuthority())
     {
+        UnregisterPatienceChangeDelegate();
+
         if (UWorld* World = GetWorld())
         {
             if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
@@ -104,6 +108,7 @@ void AEMRPatient::InitializeFromPatientData(const UEMRPatientData* InPatientData
 
                 ApplyPatientVisuals();
                 ApplyPatientAttributes();
+                RegisterPatienceChangeDelegate();
                 GrantStartupAbilities();
                 GrantStartupEffects();
 
@@ -364,10 +369,60 @@ void AEMRPatient::ResetForPooling()
                 ASC->ForceReplication();
         }
 
+        UnregisterPatienceChangeDelegate();
+
         PatientData = nullptr;
         PatientDataID = FPrimaryAssetId();
         bCanReceiveTreatment = false;
         ActivePatienceDrainEffectHandle.Invalidate();
+}
+
+
+void AEMRPatient::RegisterPatienceChangeDelegate()
+{
+        if (PatienceChangeDelegateHandle.IsValid() || !HasAuthority())
+        {
+                return;
+        }
+
+        if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+        {
+                PatienceChangeDelegateHandle = ASC->GetGameplayAttributeValueChangeDelegate(UEMRPatientAttributeSet::GetPatienceAttribute())
+                        .AddUObject(this, &ThisClass::HandlePatienceChanged);
+        }
+}
+
+void AEMRPatient::UnregisterPatienceChangeDelegate()
+{
+        if (!PatienceChangeDelegateHandle.IsValid())
+        {
+                return;
+        }
+
+        if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+        {
+                ASC->GetGameplayAttributeValueChangeDelegate(UEMRPatientAttributeSet::GetPatienceAttribute()).Remove(PatienceChangeDelegateHandle);
+        }
+
+        PatienceChangeDelegateHandle = FDelegateHandle();
+}
+
+void AEMRPatient::HandlePatienceChanged(const FOnAttributeChangeData& ChangeData)
+{
+        if (!HasAuthority() || ChangeData.NewValue > 0.f)
+        {
+                return;
+        }
+
+        UnregisterPatienceChangeDelegate();
+
+        if (UWorld* World = GetWorld())
+        {
+                if (AEMRRunGameMode* RunGameMode = World->GetAuthGameMode<AEMRRunGameMode>())
+                {
+                        RunGameMode->HandlePatientOutOfPatience(this);
+                }
+        }
 }
 
 

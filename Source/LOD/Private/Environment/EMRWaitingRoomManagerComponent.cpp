@@ -391,13 +391,9 @@ void UEMRWaitingRoomManagerComponent::OnPatientPatienceChanged(AEMRPatient* Pati
         }
     }
 
-    if (UWorld* World = GetWorld())
-    {
-        if (AEMRRunGameMode* RunGameMode = World->GetAuthGameMode<AEMRRunGameMode>())
-        {
-            RunGameMode->HandlePatientOutOfPatience(Patient);
-        }
-    }
+    // Patience depletion is now handled globally by AEMRPatient. We still clean up
+    // waiting room state here but avoid re-invoking the game mode handler to
+    // prevent double penalties when the patient is seated.
 }
 
 void UEMRWaitingRoomManagerComponent::GatherSeatComponentsFromOwner(TArray<UEMRWaitingSeatComponent*>& OutSeats) const
