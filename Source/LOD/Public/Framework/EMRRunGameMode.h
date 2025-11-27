@@ -48,6 +48,9 @@ public:
 
     void HandleNightShiftOvertimeStarted();
 
+    /** Called when a patient loses all patience and leaves the hospital. */
+    void HandlePatientOutOfPatience(AEMRPatient* Patient);
+
         float GetPatienceReputationPenalty() const { return PatienceReputationPenalty; }
 
 protected:
@@ -160,6 +163,8 @@ protected:
     void HandleRestoredRunState();
 
     void StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* NightShiftDefinition);
+
+    void ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient);
 
 private:
     /** Cache of the last NightShift selection (not replicated). Used to avoid immediate re-rolls. */

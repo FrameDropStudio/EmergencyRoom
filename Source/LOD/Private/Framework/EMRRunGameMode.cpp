@@ -3,12 +3,18 @@
 #include "GameMapsSettings.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Player/EMRPlayerController.h"
+#include "Characters/Patient/EMRPatientData.h"
+#include "Data/EMREconomySystemGenerics.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "Framework/EMRAssetManager.h"
 #include "Framework/EMRRunGameState.h"
 #include "Subsystems/EMRRunProgressionSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
+#include "Subsystems/EMRExamQueueSubsystem.h"
+#include "Subsystems/EMRTreatmentSubsystem.h"
+#include "GAS/EMRTags.h"
+#include "AbilitySystemComponent.h"
 #include "Engine/World.h"
 
 AEMRRunGameMode::AEMRRunGameMode()
@@ -795,5 +801,96 @@ void AEMRRunGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* Ni
                 UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][GameMode] Failed to start spawn subsystem for %s"), *NightShiftDefinition->GetName());
             }
         }
+    }
+}
+
+void AEMRRunGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
+{
+    if (!Patient || !HasAuthority())
+    {
+        return;
+    }
+
+    UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+    if (ASC && ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving))
+    {
+        return;
+    }
+
+    UGameInstance* GameInstance = GetGameInstance();
+    if (!GameInstance)
+    {
+        return;
+    }
+
+    ApplyReputationPenaltyForPatientLeaving(Patient);
+
+    if (UEMRExamQueueSubsystem* ExamQueueSubsystem = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
+    {
+        ExamQueueSubsystem->RemovePatientFromAllQueues(Patient);
+    }
+
+    if (UEMRTreatmentSubsystem* TreatmentSubsystem = GameInstance->GetSubsystem<UEMRTreatmentSubsystem>())
+    {
+        TreatmentSubsystem->HandlePatientAbandonment(Patient);
+    }
+}
+
+void AEMRRunGameMode::ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient)
+{
+    if (!Patient)
+    {
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    const UEMRPatientData* PatientData = Patient->GetPatientData();
+    const float ReputationPenaltyAmount = PatientData ? PatientData->GetFullReputationReward() : 0.f;
+    if (ReputationPenaltyAmount <= 0.f)
+    {
+        return;
+    }
+
+    AEMRRunGameState* RunGameState = World->GetGameState<AEMRRunGameState>();
+    UAbilitySystemComponent* TeamASC = RunGameState ? RunGameState->GetAbilitySystemComponent() : nullptr;
+    if (!TeamASC)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[GameMode] Team ASC not available for reputation penalty"));
+        return;
+    }
+
+    TArray<const UEMREconomySystemGenerics*> LoadedEconomy;
+    if (!UEMRAssetManager::Get().CollectLoadedEconomySystemGenerics(LoadedEconomy) || LoadedEconomy.Num() <= 0)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[GameMode] EconomySystemGenerics not loaded for penalty"));
+        return;
+    }
+
+    const UEMREconomySystemGenerics* EconomyConfig = LoadedEconomy[0];
+    if (!EconomyConfig)
+    {
+        return;
+    }
+
+    const TSubclassOf<UGameplayEffect> RemoveReputationEffect = EconomyConfig->GetRemoveReputationEffect();
+    if (!RemoveReputationEffect)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[GameMode] Missing RemoveReputation config"));
+        return;
+    }
+
+    FGameplayEffectContextHandle ReputationPenaltyContext = TeamASC->MakeEffectContext();
+    ReputationPenaltyContext.AddSourceObject(Patient);
+
+    FGameplayEffectSpecHandle PenaltySpecHandle = TeamASC->MakeOutgoingSpec(RemoveReputationEffect, 1.0f, ReputationPenaltyContext);
+    if (PenaltySpecHandle.IsValid())
+    {
+        PenaltySpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::RemoveReputation, -ReputationPenaltyAmount);
+        TeamASC->ApplyGameplayEffectSpecToSelf(*PenaltySpecHandle.Data.Get());
     }
 }
