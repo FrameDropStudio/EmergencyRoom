@@ -9,6 +9,7 @@
 #include "AbilitySystemComponent.h"
 #include "Framework/EMRAssetManager.h"
 #include "Framework/EMRRunGameState.h"
+#include "Framework/EMRRunGameMode.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "Characters/Patient/EMRPatientData.h"
@@ -17,6 +18,7 @@
 #include "Interaction/EMRBaseMachine.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "EngineUtils.h"
+#include "TimerManager.h"
 
 
 void UEMRTreatmentSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -29,28 +31,151 @@ void UEMRTreatmentSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 void UEMRTreatmentSubsystem::Deinitialize()
 {
-	for (auto& Pair : PatientPhaseEffects)
-	{
-		if (Pair.Key && Pair.Value.IsValid())
-		{
-			if (UAbilitySystemComponent* ASC = Pair.Key->GetAbilitySystemComponent())
-			{
-				ASC->RemoveActiveGameplayEffect(Pair.Value);
-			}
-		}
-	}
-	
+        for (auto& Pair : PatientPatienceDelegateHandles)
+        {
+                if (AEMRPatient* Patient = Pair.Key)
+                {
+                        if (UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent())
+                        {
+                                ASC->GetGameplayAttributeValueChangeDelegate(UEMRPatientAttributeSet::GetPatienceAttribute())
+                                        .Remove(Pair.Value);
+                        }
+                }
+        }
+
+        for (auto& Pair : PatientPhaseEffects)
+        {
+                if (Pair.Key && Pair.Value.IsValid())
+                {
+                        if (UAbilitySystemComponent* ASC = Pair.Key->GetAbilitySystemComponent())
+                        {
+                                ASC->RemoveActiveGameplayEffect(Pair.Value);
+                        }
+                }
+        }
+
     RegisteredBeds.Empty();
     WaitingQueue.Empty();
     BedAssignmentsMap.Empty();
     LockedPatients.Empty();
-	PatientPhaseEffects.Empty();
-	CachedTreatmentQueueMappings.Empty();
-    
+        PatientPhaseEffects.Empty();
+        PatientPatienceDelegateHandles.Empty();
+        CachedTreatmentQueueMappings.Empty();
+
     Super::Deinitialize();
     UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Deinitialized"));
 }
 
+
+void UEMRTreatmentSubsystem::HandlePatientOutOfPatience(AEMRPatient* Patient)
+{
+    if (!Patient || !GetWorld() || GetWorld()->bIsTearingDown())
+    {
+        return;
+    }
+
+    if (!Patient->HasAuthority())
+    {
+        return;
+    }
+
+    UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+    if (!ASC || ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving))
+    {
+        return;
+    }
+
+    UnregisterPatientPatienceListener(Patient);
+
+    WaitingQueue.Remove(Patient);
+    LockedPatients.Remove(Patient);
+
+    if (FTimerHandle* TimerHandle = LockTimers.Find(Patient))
+    {
+        GetWorld()->GetTimerManager().ClearTimer(*TimerHandle);
+        LockTimers.Remove(Patient);
+    }
+
+    if (FEMRTreatmentQueueEffectHandles* QueueHandles = PatientQueueEffects.Find(Patient))
+    {
+        for (const TPair<FGameplayTag, FActiveGameplayEffectHandle>& HandlePair : QueueHandles->EffectHandles)
+        {
+            ASC->RemoveActiveGameplayEffect(HandlePair.Value);
+        }
+
+        PatientQueueEffects.Remove(Patient);
+    }
+
+    if (AEMRTreatmentBed* PatientBed = FindBedAssignedToPatient(Patient))
+    {
+        PatientBed->ReleasePatient();
+    }
+
+    ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::Leaving);
+    SendPatientToExit(Patient);
+    ApplyReputationPenaltyForPatientLeaving(Patient);
+}
+
+void UEMRTreatmentSubsystem::OnPatientPatienceChanged(AEMRPatient* Patient, const FOnAttributeChangeData& ChangeData)
+{
+    if (!Patient || !Patient->HasAuthority())
+    {
+            return;
+    }
+
+        if (ChangeData.NewValue <= 0.f)
+        {
+                UnregisterPatientPatienceListener(Patient);
+                HandlePatientOutOfPatience(Patient);
+        }
+}
+
+
+void UEMRTreatmentSubsystem::RegisterPatientPatienceListener(AEMRPatient* Patient)
+{
+        if (!Patient || PatientPatienceDelegateHandles.Contains(Patient))
+        {
+                return;
+        }
+
+        if (!Patient->HasAuthority())
+        {
+                return;
+        }
+
+        UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+        if (!ASC)
+        {
+                return;
+        }
+
+        FDelegateHandle DelegateHandle = ASC->GetGameplayAttributeValueChangeDelegate(UEMRPatientAttributeSet::GetPatienceAttribute())
+                .AddLambda([this, Patient](const FOnAttributeChangeData& ChangeData)
+                {
+                        OnPatientPatienceChanged(Patient, ChangeData);
+                });
+
+        PatientPatienceDelegateHandles.Add(Patient, DelegateHandle);
+}
+
+
+void UEMRTreatmentSubsystem::UnregisterPatientPatienceListener(AEMRPatient* Patient)
+{
+        if (!Patient)
+        {
+                return;
+        }
+
+        if (FDelegateHandle* Handle = PatientPatienceDelegateHandles.Find(Patient))
+        {
+                if (UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent())
+                {
+                        ASC->GetGameplayAttributeValueChangeDelegate(UEMRPatientAttributeSet::GetPatienceAttribute()).Remove(*Handle);
+                }
+
+        PatientPatienceDelegateHandles.Remove(Patient);
+        }
+}
 
 void UEMRTreatmentSubsystem::AddPatientToTreatmentQueue(AEMRPatient* Patient)
 {
@@ -72,8 +197,10 @@ void UEMRTreatmentSubsystem::AddPatientToTreatmentQueue(AEMRPatient* Patient)
     UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Patient %s added to treatment queue (size: %d)"),
         *Patient->GetName(), WaitingQueue.Num());
 
-	ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingTreatment);
-	
+        ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingTreatment);
+
+        RegisterPatientPatienceListener(Patient);
+
     TryAssignPatientToBed();
 }
 
@@ -197,10 +324,12 @@ void UEMRTreatmentSubsystem::CompleteTreatmentForPatient(AEMRPatient* Patient, F
     if (!ASC->HasMatchingGameplayTag(EMRTags::Patient::Pathology::Root))
     {
         const float FinalMoneyReward = ComputePatientMoneyReward(Patient, ASC);
-    	const float FinalReputationReward = ComputePatientReputationReward(Patient, ASC);
+        const float FinalReputationReward = ComputePatientReputationReward(Patient, ASC);
         ApplyPatientReward(Patient, FinalMoneyReward, FinalReputationReward);
         ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::Paid);
         ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::Leaving);
+
+        UnregisterPatientPatienceListener(Patient);
 
         AEMRTreatmentBed* PatientBed = FindBedAssignedToPatient(Patient);
         if (PatientBed)
@@ -579,8 +708,8 @@ float UEMRTreatmentSubsystem::ComputePatientReputationReward(AEMRPatient* Patien
 
 void UEMRTreatmentSubsystem::ApplyPatientReward(AEMRPatient* Patient, float MoneyRewardAmount, float ReputationRewardAmount)
 {
-	if (!Patient || MoneyRewardAmount <= 0.f || ReputationRewardAmount <= 0.f)
-	{	
+        if (!Patient || MoneyRewardAmount <= 0.f || ReputationRewardAmount <= 0.f)
+        {
         return;
     }
 
@@ -644,10 +773,71 @@ void UEMRTreatmentSubsystem::ApplyPatientReward(AEMRPatient* Patient, float Mone
 
 	FGameplayEffectSpecHandle ReputationSpecHandle = TeamASC->MakeOutgoingSpec(GrantReputationEffect, 1.0f, ReputationEffectContext);
 	if (ReputationSpecHandle.IsValid())
-	{
-		ReputationSpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::GrantReputation, ReputationRewardAmount);
-		TeamASC->ApplyGameplayEffectSpecToSelf(*ReputationSpecHandle.Data.Get());
-	}
+        {
+                ReputationSpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::GrantReputation, ReputationRewardAmount);
+                TeamASC->ApplyGameplayEffectSpecToSelf(*ReputationSpecHandle.Data.Get());
+        }
+}
+
+
+void UEMRTreatmentSubsystem::ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient)
+{
+    if (!Patient)
+    {
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    AEMRRunGameMode* RunGameMode = World->GetAuthGameMode<AEMRRunGameMode>();
+    AEMRRunGameState* RunGameState = World->GetGameState<AEMRRunGameState>();
+    UAbilitySystemComponent* TeamASC = RunGameState ? RunGameState->GetAbilitySystemComponent() : nullptr;
+
+    if (!RunGameMode || !TeamASC)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Missing GameMode or Team ASC for reputation penalty"));
+        return;
+    }
+
+    const float PenaltyAmount = RunGameMode->GetPatienceReputationPenalty();
+    if (PenaltyAmount <= 0.f)
+    {
+        return;
+    }
+
+    TArray<const UEMREconomySystemGenerics*> LoadedEconomy;
+    if (!UEMRAssetManager::Get().CollectLoadedEconomySystemGenerics(LoadedEconomy) || LoadedEconomy.Num() <= 0)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] EconomySystemGenerics not loaded for reputation penalty"));
+        return;
+    }
+
+    const UEMREconomySystemGenerics* EconomyConfig = LoadedEconomy[0];
+    if (!EconomyConfig)
+    {
+        return;
+    }
+
+    TSubclassOf<UGameplayEffect> RemoveReputationEffect = EconomyConfig->GetRemoveReputationEffect();
+    if (!RemoveReputationEffect)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Missing RemoveReputation effect"));
+        return;
+    }
+
+    FGameplayEffectContextHandle ReputationEffectContext = TeamASC->MakeEffectContext();
+    ReputationEffectContext.AddSourceObject(Patient);
+
+    FGameplayEffectSpecHandle ReputationSpecHandle = TeamASC->MakeOutgoingSpec(RemoveReputationEffect, 1.0f, ReputationEffectContext);
+    if (ReputationSpecHandle.IsValid())
+    {
+        ReputationSpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::RemoveReputation, PenaltyAmount);
+        TeamASC->ApplyGameplayEffectSpecToSelf(*ReputationSpecHandle.Data.Get());
+    }
 }
 
 

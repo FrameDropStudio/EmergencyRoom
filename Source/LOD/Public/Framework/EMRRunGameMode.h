@@ -41,10 +41,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category="EMR|Server")
 	void Server_NotifyNightShiftFinished();
 
-	UPROPERTY(EditDefaultsOnly, Category="EMR|Patients")
-	TSubclassOf<AEMRPatient> DefaultPatientBlueprintClass;
+        UPROPERTY(EditDefaultsOnly, Category="EMR|Patients")
+        TSubclassOf<AEMRPatient> DefaultPatientBlueprintClass;
 
-	void HandleNightShiftFinished();
+        void HandleNightShiftFinished();
+
+        float GetPatienceReputationPenalty() const { return PatienceReputationPenalty; }
 
 protected:
     virtual void BeginPlay() override;
@@ -118,6 +120,10 @@ protected:
      */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Patients")
     int32 InitialPatientPoolSize = 12;
+
+    /** Flat reputation loss applied when a patient leaves due to zero patience. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Economy")
+    float PatienceReputationPenalty = 5.f;
 
 	
     /*-------------------------------------------------
