@@ -108,7 +108,7 @@ protected:
     void GatherSeatComponentsFromAttachedActors(TArray<UEMRWaitingSeatComponent*>& OutSeats) const;
     void GatherSeatComponentsFromAreaVolume(TArray<UEMRWaitingSeatComponent*>& OutSeats) const;
 
-        void HandlePatientOutOfPatience(AEMRPatient* Patient);
+        void OnPatientOutOfPatience(AEMRPatient* Patient);
     void ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient);
 protected:
     UPROPERTY(VisibleAnywhere, Category = "EMR|WaitingRoom")

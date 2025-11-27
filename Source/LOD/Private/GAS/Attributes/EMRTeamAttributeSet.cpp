@@ -3,6 +3,7 @@
 
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
 
+#include "GameplayEffectExtension.h"
 #include "Net/UnrealNetwork.h"
 
 
@@ -19,14 +20,23 @@ void UEMRTeamAttributeSet::GetLifetimeReplicatedProps(TArray<class FLifetimeProp
 void UEMRTeamAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
 {
 	Super::PreAttributeChange(Attribute, NewValue);
-	
+
+	if (Attribute == GetReputationAttribute())
+	{
+		NewValue = FMath::Clamp(NewValue, 0.f, 100.f);
+	}
 }
 
 
 void UEMRTeamAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data)
 {
 	Super::PostGameplayEffectExecute(Data);
-	
+
+	if (Data.EvaluatedData.Attribute == GetReputationAttribute())
+	{
+		const float ClampedValue = FMath::Clamp(GetReputation(), 0.f, 100.f);
+		SetReputation(ClampedValue);
+	}
 }
 
 

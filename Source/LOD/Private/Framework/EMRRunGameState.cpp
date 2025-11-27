@@ -413,12 +413,22 @@ float AEMRRunGameState::GetOvertimeDifficultyMultiplier() const
 
 float AEMRRunGameState::GetOvertimeSpawnRateMultiplier() const
 {
-    return GetOvertimeDifficultyMultiplier() * OvertimeSpawnRateScalar;
+	if (!bIsInNightShiftOvertime)
+	{
+		return 1.f;
+	}
+
+	return GetOvertimeDifficultyMultiplier() * OvertimeSpawnRateScalar;
 }
 
 float AEMRRunGameState::GetOvertimePatienceDrainMultiplier() const
 {
-    return GetOvertimeDifficultyMultiplier() * OvertimePatienceDrainScalar;
+	if (!bIsInNightShiftOvertime)
+	{
+		return 1.f;
+	}
+
+	return GetOvertimeDifficultyMultiplier() * OvertimePatienceDrainScalar;
 }
 
 void AEMRRunGameState::SetAvailableNextNightShifts(const TArray<UEMRNightShiftDefinition*>& NewList)

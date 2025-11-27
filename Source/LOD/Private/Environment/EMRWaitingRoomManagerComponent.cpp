@@ -396,10 +396,10 @@ void UEMRWaitingRoomManagerComponent::OnPatientPatienceChanged(AEMRPatient* Pati
         }
     }
 
-    HandlePatientOutOfPatience(Patient);
+    OnPatientOutOfPatience(Patient);
 }
 
-void UEMRWaitingRoomManagerComponent::HandlePatientOutOfPatience(AEMRPatient* Patient)
+void UEMRWaitingRoomManagerComponent::OnPatientOutOfPatience(AEMRPatient* Patient)
 {
     if (!Patient || !Patient->HasAuthority())
     {
@@ -486,7 +486,7 @@ void UEMRWaitingRoomManagerComponent::ApplyReputationPenaltyForPatientLeaving(AE
     FGameplayEffectSpecHandle PenaltySpecHandle = TeamASC->MakeOutgoingSpec(RemoveReputationEffect, 1.0f, ReputationPenaltyContext);
     if (PenaltySpecHandle.IsValid())
     {
-        PenaltySpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::RemoveReputation, ReputationPenaltyAmount);
+        PenaltySpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::RemoveReputation, -ReputationPenaltyAmount);
         TeamASC->ApplyGameplayEffectSpecToSelf(*PenaltySpecHandle.Data.Get());
     }
 }
