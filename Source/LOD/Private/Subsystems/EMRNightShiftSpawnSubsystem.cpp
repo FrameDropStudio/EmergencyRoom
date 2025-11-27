@@ -262,7 +262,13 @@ float UEMRNightShiftSpawnSubsystem::EvaluateRatePerSecond(const UCurveFloat* Cur
         PlayerMult = PlayerCountMultiplierCurve->GetFloatValue(static_cast<float>(CachedPlayerCount));
     }
 
-    return FMath::Max(CurveValue * PlayerMult, 0.f);
+    float OvertimeMult = 1.f;
+    if (const AEMRRunGameState* RunGameState = GetRunGameState())
+    {
+        OvertimeMult = RunGameState->GetOvertimeSpawnRateMultiplier();
+    }
+
+    return FMath::Max(CurveValue * PlayerMult * OvertimeMult, 0.f);
 }
 
 float UEMRNightShiftSpawnSubsystem::BuildNightShiftReward() const

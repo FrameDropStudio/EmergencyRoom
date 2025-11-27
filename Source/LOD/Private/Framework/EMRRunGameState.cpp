@@ -11,6 +11,7 @@
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Net/UnrealNetwork.h"
 #include "EngineUtils.h"
+#include "Curves/CurveFloat.h"
 
 
 AEMRRunGameState::AEMRRunGameState()
@@ -79,13 +80,34 @@ void AEMRRunGameState::Tick(float DeltaSeconds)
     {
         if (GetRunPhase() == EER_RunPhase::InNightShift)
         {
-            const float NewRemaining = FMath::Max(RemainingTimeInNightShift - DeltaSeconds, 0.f);
-            SetRemainingTimeInNightShift(NewRemaining);
-            if (NewRemaining <= 0.f)
+            if (!IsInNightShiftOvertime())
             {
-                if (AEMRRunGameMode* RunGameMode = GetWorld()->GetAuthGameMode<AEMRRunGameMode>())
+                const float NewRemaining = FMath::Max(RemainingTimeInNightShift - DeltaSeconds, 0.f);
+                SetRemainingTimeInNightShift(NewRemaining);
+                if (NewRemaining <= 0.f)
                 {
-                    RunGameMode->HandleNightShiftFinished();
+                    if (AEMRRunGameMode* RunGameMode = GetWorld()->GetAuthGameMode<AEMRRunGameMode>())
+                    {
+                        RunGameMode->HandleNightShiftOvertimeStarted();
+                    }
+                }
+            }
+            else
+            {
+                NightShiftOvertimeElapsedSeconds += DeltaSeconds;
+
+                const float NewDrainMultiplier = GetOvertimePatienceDrainMultiplier();
+                if (!FMath::IsNearlyEqual(NewDrainMultiplier, CachedPatienceDrainMultiplier))
+                {
+                    CachedPatienceDrainMultiplier = NewDrainMultiplier;
+
+                    if (UWorld* World = GetWorld())
+                    {
+                        if (UEMRPatientPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
+                        {
+                            PoolSubsystem->ApplyPatienceDrainMultiplier(NewDrainMultiplier);
+                        }
+                    }
                 }
             }
         }
@@ -142,6 +164,8 @@ void AEMRRunGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
     DOREPLIFETIME(ThisClass, CurrentCycleStartRevenue);
 
     DOREPLIFETIME(ThisClass, RemainingTimeInNightShift);
+    DOREPLIFETIME(ThisClass, bIsInNightShiftOvertime);
+    DOREPLIFETIME(ThisClass, NightShiftOvertimeElapsedSeconds);
 
     DOREPLIFETIME(ThisClass, CurrentNightShiftDefinition);
     DOREPLIFETIME(ThisClass, NextNightShiftsAvailable);
@@ -232,6 +256,8 @@ void AEMRRunGameState::SetRunPhase(EER_RunPhase NewPhase)
 
     if (PreviousPhase == EER_RunPhase::InNightShift && NewPhase != EER_RunPhase::InNightShift)
     {
+        SetNightShiftOvertimeActive(false);
+
         if (UWorld* World = GetWorld())
         {
             if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
@@ -324,13 +350,75 @@ void AEMRRunGameState::SetRemainingTimeInNightShift(float NewRemainingTime)
 
 void AEMRRunGameState::SetCurrentNightShiftDefinition(UEMRNightShiftDefinition* NewNightShift)
 {
-	if (!HasAuthority())
-	{
-		return;
-	}
+        if (!HasAuthority())
+        {
+                return;
+        }
 
-	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetCurrentNightShiftDefinition %s"), NewNightShift ? *NewNightShift->GetName() : TEXT("nullptr"));
-	CurrentNightShiftDefinition = NewNightShift;
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetCurrentNightShiftDefinition %s"), NewNightShift ? *NewNightShift->GetName() : TEXT("nullptr"));
+        CurrentNightShiftDefinition = NewNightShift;
+}
+
+void AEMRRunGameState::SetNightShiftOvertimeActive(bool bInOvertime)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (bIsInNightShiftOvertime == bInOvertime)
+    {
+        return;
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetNightShiftOvertimeActive %d"), bInOvertime);
+    bIsInNightShiftOvertime = bInOvertime;
+    ResetNightShiftOvertimeProgress();
+
+    OnRep_NightShiftOvertime();
+}
+
+void AEMRRunGameState::ResetNightShiftOvertimeProgress()
+{
+    NightShiftOvertimeElapsedSeconds = 0.f;
+    CachedPatienceDrainMultiplier = GetOvertimePatienceDrainMultiplier();
+
+    if (HasAuthority())
+    {
+        if (UWorld* World = GetWorld())
+        {
+            if (UEMRPatientPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
+            {
+                PoolSubsystem->ApplyPatienceDrainMultiplier(CachedPatienceDrainMultiplier);
+            }
+        }
+    }
+}
+
+float AEMRRunGameState::GetOvertimeDifficultyMultiplier() const
+{
+    if (!bIsInNightShiftOvertime)
+    {
+        return 1.f;
+    }
+
+    if (OvertimeDifficultyCurve)
+    {
+        const float CurveValue = OvertimeDifficultyCurve->GetFloatValue(NightShiftOvertimeElapsedSeconds);
+        return FMath::Max(CurveValue, 1.f);
+    }
+
+    return 1.f;
+}
+
+float AEMRRunGameState::GetOvertimeSpawnRateMultiplier() const
+{
+    return GetOvertimeDifficultyMultiplier() * OvertimeSpawnRateScalar;
+}
+
+float AEMRRunGameState::GetOvertimePatienceDrainMultiplier() const
+{
+    return GetOvertimeDifficultyMultiplier() * OvertimePatienceDrainScalar;
 }
 
 void AEMRRunGameState::SetAvailableNextNightShifts(const TArray<UEMRNightShiftDefinition*>& NewList)
@@ -410,7 +498,12 @@ void AEMRRunGameState::OnRep_CurrentCycleQuota()
 
 void AEMRRunGameState::OnRep_RemainingTimeInNightShift()
 {
-	
+
+}
+
+void AEMRRunGameState::OnRep_NightShiftOvertime()
+{
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] OnRep_NightShiftOvertime - Active=%s"), bIsInNightShiftOvertime ? TEXT("true") : TEXT("false"));
 }
 
 void AEMRRunGameState::OnRep_NextNightShiftsAvailable()

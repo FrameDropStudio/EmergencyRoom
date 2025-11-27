@@ -389,6 +389,7 @@ void AEMRRunGameMode::StartNightShift(UEMRNightShiftDefinition* NightShiftDefini
     }
 
     RunGS->SetCurrentNightShiftDefinition(NightShiftDefinition);
+    RunGS->SetNightShiftOvertimeActive(false);
     RunGS->SetRunPhase(EER_RunPhase::InNightShift);
 
     const float NightShiftDuration = NightShiftDefinition->ExpectedDurationSeconds > 0.f
@@ -538,8 +539,31 @@ void AEMRRunGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
 }
 
 /*-------------------------------------------------
-	NightShift end / cycle evaluation
+        NightShift end / cycle evaluation
 --------------------------------------------------*/
+
+void AEMRRunGameMode::HandleNightShiftOvertimeStarted()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    AEMRRunGameState* RunGS = GetRunGameState();
+    if (!RunGS)
+    {
+        return;
+    }
+
+    if (RunGS->IsInNightShiftOvertime())
+    {
+        return;
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] HandleNightShiftOvertimeStarted"));
+
+    RunGS->SetNightShiftOvertimeActive(true);
+}
 
 void AEMRRunGameMode::Server_NotifyNightShiftFinished()
 {
@@ -561,11 +585,13 @@ void AEMRRunGameMode::HandleNightShiftFinished()
 
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] HandleNightShiftFinished"));
 
-	AEMRRunGameState* RunGS = GetRunGameState();
-	if (!RunGS)
-	{
-		return;
-	}
+        AEMRRunGameState* RunGS = GetRunGameState();
+        if (!RunGS)
+        {
+                return;
+        }
+
+    RunGS->SetNightShiftOvertimeActive(false);
 
     RunGS->ClearPendingTravelURL();
 

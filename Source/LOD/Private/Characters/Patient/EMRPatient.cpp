@@ -10,6 +10,7 @@
 #include "GAS/Attributes/EMRPatientAttributeSet.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
+#include "Framework/EMRRunGameState.h"
 #include "GameplayTagContainer.h"
 #include "GameplayEffectTypes.h"
 #include "Net/UnrealNetwork.h"
@@ -97,16 +98,27 @@ void AEMRPatient::InitializeFromPatientData(const UEMRPatientData* InPatientData
 
 	PatientData = InPatientData;
 
-	if (HasAuthority())
-	{
-		PatientDataID = InPatientData->GetPrimaryAssetId();
+        if (HasAuthority())
+        {
+                PatientDataID = InPatientData->GetPrimaryAssetId();
 
-		ApplyPatientVisuals();
-		ApplyPatientAttributes();
-		GrantStartupAbilities();
-		GrantStartupEffects();
-		ApplyPathologyTags();
-	}
+                ApplyPatientVisuals();
+                ApplyPatientAttributes();
+                GrantStartupAbilities();
+                GrantStartupEffects();
+
+                float OvertimeMultiplier = 1.0f;
+                if (const UWorld* World = GetWorld())
+                {
+                    if (const AEMRRunGameState* RunGS = World->GetGameState<AEMRRunGameState>())
+                    {
+                        OvertimeMultiplier = RunGS->GetOvertimePatienceDrainMultiplier();
+                    }
+                }
+
+                RefreshPatienceDrainEffect(OvertimeMultiplier);
+                ApplyPathologyTags();
+        }
 }
 
 
@@ -279,7 +291,7 @@ void AEMRPatient::GrantStartupEffects()
         if (!PatientData || !GetAbilitySystemComponent() || !HasAuthority())
         {
                 return;
-	}
+        }
 
 	const TArray<TSubclassOf<UGameplayEffect>>& Effects = PatientData->GetStartupEffects();
 	for (const TSubclassOf<UGameplayEffect>& Effect : Effects)
@@ -298,8 +310,43 @@ void AEMRPatient::GrantStartupEffects()
 			if (SpecHandle.IsValid())
 			{
 				GetAbilitySystemComponent()->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
-			}
+                        }
                 }
+        }
+}
+
+void AEMRPatient::RefreshPatienceDrainEffect(float OvertimeMultiplier)
+{
+        if (!HasAuthority())
+        {
+                return;
+        }
+
+        if (!PatientData || !GetAbilitySystemComponent())
+        {
+                return;
+        }
+
+        UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+        if (ActivePatienceDrainEffectHandle.IsValid())
+        {
+                ASC->RemoveActiveGameplayEffect(ActivePatienceDrainEffectHandle);
+                ActivePatienceDrainEffectHandle.Invalidate();
+        }
+
+        TSubclassOf<UGameplayEffect> PatienceDrainEffect = PatientData->GetPatienceDrainEffect();
+        if (!PatienceDrainEffect)
+        {
+                return;
+        }
+
+        FGameplayEffectContextHandle EffectContext = ASC->MakeEffectContext();
+        EffectContext.AddSourceObject(this);
+
+        FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(PatienceDrainEffect, OvertimeMultiplier, EffectContext);
+        if (SpecHandle.IsValid())
+        {
+                ActivePatienceDrainEffectHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
         }
 }
 
@@ -320,6 +367,7 @@ void AEMRPatient::ResetForPooling()
         PatientData = nullptr;
         PatientDataID = FPrimaryAssetId();
         bCanReceiveTreatment = false;
+        ActivePatienceDrainEffectHandle.Invalidate();
 }
 
 
