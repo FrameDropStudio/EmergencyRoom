@@ -4,6 +4,7 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "GameplayTagContainer.h"
 #include "ActiveGameplayEffectHandle.h"
+#include "GameplayEffectTypes.h"
 #include "Data/EMRTreatmentForPathologyMapping.h"
 #include "Data/EMRTreatmentQueueMapping.h"
 #include "EMRTreatmentSubsystem.generated.h"
@@ -78,10 +79,16 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Treatment")
     void UnregisterTreatmentBed(AEMRTreatmentBed* Bed);
 
-	UFUNCTION(BlueprintCallable, Category = "EMR|Exam")
-	void CompleteTreatmentForPatient(AEMRPatient* Patient, FGameplayTag TreatmentCompleted, bool bSuccess);
+        UFUNCTION(BlueprintCallable, Category = "EMR|Exam")
+        void CompleteTreatmentForPatient(AEMRPatient* Patient, FGameplayTag TreatmentCompleted, bool bSuccess);
 
-	FGameplayTagContainer GetTreatmentsFromPatient(AEMRPatient* Patient);
+        /** Force a patient to exit when their patience reaches zero. */
+        void HandlePatientOutOfPatience(AEMRPatient* Patient);
+
+        /** Attribute change handler for patient Patience reaching zero. */
+        void OnPatientPatienceChanged(AEMRPatient* Patient, const FOnAttributeChangeData& ChangeData);
+
+        FGameplayTagContainer GetTreatmentsFromPatient(AEMRPatient* Patient);
 
 private:
     // ─────────────────────────────────────────────────────────────────────
@@ -116,8 +123,11 @@ private:
     UPROPERTY()
     TMap<AEMRPatient*, FActiveGameplayEffectHandle> PatientPhaseEffects;
 
-	UPROPERTY()
-	TMap<AEMRPatient*, FEMRTreatmentQueueEffectHandles> PatientQueueEffects;
+        UPROPERTY()
+        TMap<AEMRPatient*, FEMRTreatmentQueueEffectHandles> PatientQueueEffects;
+
+        /** Patience attribute change delegate handles per patient */
+        TMap<AEMRPatient*, FDelegateHandle> PatientPatienceDelegateHandles;
 
 	
     // ─────────────────────────────────────────────────────────────────────
@@ -131,9 +141,13 @@ private:
 
 	void ChangePatientPhaseTag(AEMRPatient* Patient, FGameplayTag NewPhaseTag);
 
-	void ApplyQueueTagToPatient(AEMRPatient* Patient, FGameplayTag TreatmentTag);
+        void ApplyQueueTagToPatient(AEMRPatient* Patient, FGameplayTag TreatmentTag);
 
         void ApplyQueueTagEffect(AEMRPatient* Patient, FGameplayTag TreatmentTag);
+
+        void RegisterPatientPatienceListener(AEMRPatient* Patient);
+
+        void UnregisterPatientPatienceListener(AEMRPatient* Patient);
 
         FGameplayTag GetQueueTagForTreatment(FGameplayTag TreatmentTag);
 
@@ -146,6 +160,7 @@ private:
 		float ComputePatientReputationReward(AEMRPatient* Patient, UAbilitySystemComponent* PatientASC) const;
 	
         void ApplyPatientReward(AEMRPatient* Patient, float MoneyRewardAmount, float ReputationRewardAmount);
+        void ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient);
         void SendPatientToExit(AEMRPatient* Patient);
         AActor* FindClosestHospitalExit(AActor* OriginActor) const;
 

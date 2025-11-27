@@ -3,6 +3,7 @@
 
 #include "Net/UnrealNetwork.h"
 #include "GameplayEffectExtension.h"
+#include "Characters/Patient/EMRPatient.h"
 
 
 void UEMRPatientAttributeSet::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
@@ -38,10 +39,16 @@ void UEMRPatientAttributeSet::PreAttributeChange(const FGameplayAttribute& Attri
 void UEMRPatientAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data)
 {
     Super::PostGameplayEffectExecute(Data);
-	
+
     if (Data.EvaluatedData.Attribute == GetPatienceAttribute())
     {
         SetPatience(FMath::Clamp(GetPatience(), 0.f, GetMaxPatience()));
+
+        if (GetPatience() <= 0.f)
+        {
+            // The treatment subsystem listens for Patience reaching zero via
+            // attribute change delegates and handles the exit flow server-side.
+        }
     }
 }
 
