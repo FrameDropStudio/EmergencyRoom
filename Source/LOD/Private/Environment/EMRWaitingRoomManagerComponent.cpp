@@ -13,6 +13,11 @@
 #include "Characters/Patient/EMRPatient.h"
 #include "GAS/Attributes/EMRPatientAttributeSet.h"
 #include "Subsystems/EMRTreatmentSubsystem.h"
+#include "Subsystems/EMRExamQueueSubsystem.h"
+#include "Characters/Patient/EMRPatientData.h"
+#include "Data/EMREconomySystemGenerics.h"
+#include "Framework/EMRAssetManager.h"
+#include "Framework/EMRRunGameState.h"
 
 UEMRWaitingRoomManagerComponent::UEMRWaitingRoomManagerComponent()
 {
@@ -391,7 +396,99 @@ void UEMRWaitingRoomManagerComponent::OnPatientPatienceChanged(AEMRPatient* Pati
         }
     }
 
-    //TODO: Remove patient from all exam/treatmentqueue, and send it to exit, and apply a reputation penalty with RemoveReputation GE on Economysystemgenerics.
+    HandlePatientOutOfPatience(Patient);
+}
+
+void UEMRWaitingRoomManagerComponent::HandlePatientOutOfPatience(AEMRPatient* Patient)
+{
+    if (!Patient || !Patient->HasAuthority())
+    {
+        return;
+    }
+
+    UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+    if (ASC && ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving))
+    {
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
+    if (!GameInstance)
+    {
+        return;
+    }
+
+    ApplyReputationPenaltyForPatientLeaving(Patient);
+
+    if (UEMRExamQueueSubsystem* ExamQueueSubsystem = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
+    {
+        ExamQueueSubsystem->RemovePatientFromAllQueues(Patient);
+    }
+
+    if (UEMRTreatmentSubsystem* TreatmentSubsystem = GameInstance->GetSubsystem<UEMRTreatmentSubsystem>())
+    {
+        TreatmentSubsystem->HandlePatientAbandonment(Patient);
+    }
+}
+
+void UEMRWaitingRoomManagerComponent::ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient)
+{
+    if (!Patient)
+    {
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    const UEMRPatientData* PatientData = Patient->GetPatientData();
+    const float ReputationPenaltyAmount = PatientData ? PatientData->GetFullReputationReward() : 0.f;
+    if (ReputationPenaltyAmount <= 0.f)
+    {
+        return;
+    }
+
+    AEMRRunGameState* RunGameState = World->GetGameState<AEMRRunGameState>();
+    UAbilitySystemComponent* TeamASC = RunGameState ? RunGameState->GetAbilitySystemComponent() : nullptr;
+    if (!TeamASC)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[WaitingRoomManager] Team ASC not available for reputation penalty"));
+        return;
+    }
+
+    TArray<const UEMREconomySystemGenerics*> LoadedEconomy;
+    if (!UEMRAssetManager::Get().CollectLoadedEconomySystemGenerics(LoadedEconomy) || LoadedEconomy.Num() <= 0)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[WaitingRoomManager] EconomySystemGenerics not loaded for penalty"));
+        return;
+    }
+
+    const UEMREconomySystemGenerics* EconomyConfig = LoadedEconomy[0];
+    if (!EconomyConfig)
+    {
+        return;
+    }
+
+    const TSubclassOf<UGameplayEffect> RemoveReputationEffect = EconomyConfig->GetRemoveReputationEffect();
+    if (!RemoveReputationEffect)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[WaitingRoomManager] Missing RemoveReputation config"));
+        return;
+    }
+
+    FGameplayEffectContextHandle ReputationPenaltyContext = TeamASC->MakeEffectContext();
+    ReputationPenaltyContext.AddSourceObject(Patient);
+
+    FGameplayEffectSpecHandle PenaltySpecHandle = TeamASC->MakeOutgoingSpec(RemoveReputationEffect, 1.0f, ReputationPenaltyContext);
+    if (PenaltySpecHandle.IsValid())
+    {
+        PenaltySpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::RemoveReputation, ReputationPenaltyAmount);
+        TeamASC->ApplyGameplayEffectSpecToSelf(*PenaltySpecHandle.Data.Get());
+    }
 }
 
 void UEMRWaitingRoomManagerComponent::GatherSeatComponentsFromOwner(TArray<UEMRWaitingSeatComponent*>& OutSeats) const
