@@ -27,9 +27,12 @@ public:
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 
 	// IEMRInteractableInterface
-	virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
+        virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
 
-	void InitializeFromPatientData(const UEMRPatientData* InPatientData);
+        void InitializeFromPatientData(const UEMRPatientData* InPatientData);
+
+        /** Reset all patient-specific state so the actor can safely return to the pool. */
+        void ResetForPooling();
 
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")

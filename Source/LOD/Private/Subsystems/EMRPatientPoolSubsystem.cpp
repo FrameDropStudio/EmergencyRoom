@@ -150,6 +150,7 @@ void UEMRPatientPoolSubsystem::ReleasePatient(AEMRPatient* Patient)
         PatientController->ResetBlackboardState();
     }
 
+    Patient->ResetForPooling();
     DeactivatePatient(*Patient);
     PatientDataByPatient.Remove(Patient);
     InactivePatients.Add(Patient);

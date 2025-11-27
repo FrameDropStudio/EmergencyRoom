@@ -10,6 +10,8 @@
 #include "GAS/Attributes/EMRPatientAttributeSet.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
+#include "GameplayTagContainer.h"
+#include "GameplayEffectTypes.h"
 #include "Net/UnrealNetwork.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 
@@ -274,9 +276,9 @@ void AEMRPatient::GrantStartupAbilities()
 
 void AEMRPatient::GrantStartupEffects()
 {
-	if (!PatientData || !GetAbilitySystemComponent() || !HasAuthority())
-	{
-		return;
+        if (!PatientData || !GetAbilitySystemComponent() || !HasAuthority())
+        {
+                return;
 	}
 
 	const TArray<TSubclassOf<UGameplayEffect>>& Effects = PatientData->GetStartupEffects();
@@ -297,14 +299,33 @@ void AEMRPatient::GrantStartupEffects()
 			{
 				GetAbilitySystemComponent()->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
 			}
-		}
-	}
+                }
+        }
+}
+
+
+void AEMRPatient::ResetForPooling()
+{
+        if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+        {
+                ASC->CancelAllAbilities();
+                ASC->ClearAllAbilities();
+                ASC->RemoveAllGameplayCues();
+
+                const FGameplayEffectQuery RemoveAllEffects = FGameplayEffectQuery::MakeQuery_MatchAllEffectTags(FGameplayTagContainer());
+                ASC->RemoveActiveEffects(RemoveAllEffects);
+                ASC->ForceReplication();
+        }
+
+        PatientData = nullptr;
+        PatientDataID = FPrimaryAssetId();
+        bCanReceiveTreatment = false;
 }
 
 
 void AEMRPatient::BuildAttributeToTagMap()
 {
-	if (!CachedAttributeToTagMap.IsEmpty()) return;
+        if (!CachedAttributeToTagMap.IsEmpty()) return;
 	
 	TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
 	UEMRAssetManager::Get().CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
