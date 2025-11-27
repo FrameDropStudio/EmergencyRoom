@@ -7,7 +7,6 @@
 #include "GAS/EMRTags.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Net/UnrealNetwork.h"
-#include "TimerManager.h"
 
 
 AEMROvertimeStopTerminal::AEMROvertimeStopTerminal()
@@ -35,20 +34,13 @@ void AEMROvertimeStopTerminal::BeginPlay()
 
     ApplyInteractionEnabledState(IsNightShiftInOvertime());
 
-    if (HasAuthority())
+    if (UWorld* World = GetWorld())
     {
-        if (UWorld* World = GetWorld())
+        if (AEMRRunGameState* RunGameState = World->GetGameState<AEMRRunGameState>())
         {
-            World->GetTimerManager().SetTimer(OvertimePollHandle, this, &ThisClass::UpdateInteractableState, 0.5f, true);
+            RunGameState->OnNightShiftOvertimeStarted().AddUObject(this, &ThisClass::HandleNightShiftOvertimeStarted);
         }
     }
-}
-
-
-void AEMROvertimeStopTerminal::UpdateInteractableState()
-{
-    const bool bIsOvertime = IsNightShiftInOvertime();
-    ApplyInteractionEnabledState(bIsOvertime);
 }
 
 
@@ -82,6 +74,12 @@ bool AEMROvertimeStopTerminal::IsNightShiftInOvertime() const
     }
 
     return false;
+}
+
+
+void AEMROvertimeStopTerminal::HandleNightShiftOvertimeStarted()
+{
+    ApplyInteractionEnabledState(true);
 }
 
 
