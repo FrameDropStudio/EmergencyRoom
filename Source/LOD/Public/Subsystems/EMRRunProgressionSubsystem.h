@@ -39,6 +39,12 @@ struct FEMRRunProgressionState
     float CurrentCycleStartRevenue = 0.f;
 
     UPROPERTY()
+    float CachedTotalRevenue = 0.f;
+
+    UPROPERTY()
+    float CachedBudget = 0.f;
+
+    UPROPERTY()
     float RemainingTimeInNightShift = 0.f;
 
     UPROPERTY()

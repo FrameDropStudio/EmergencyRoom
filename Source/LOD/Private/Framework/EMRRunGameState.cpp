@@ -172,6 +172,26 @@ float AEMRRunGameState::GetBudget() const
         return TeamAttributeSet ? TeamAttributeSet->GetBudget() : 0.0f;
 }
 
+void AEMRRunGameState::SetTotalRevenue(float NewTotalRevenue)
+{
+    if (!HasAuthority() || !TeamAttributeSet)
+    {
+        return;
+    }
+
+    TeamAttributeSet->SetTotalRevenue(NewTotalRevenue);
+}
+
+void AEMRRunGameState::SetBudget(float NewBudget)
+{
+    if (!HasAuthority() || !TeamAttributeSet)
+    {
+        return;
+    }
+
+    TeamAttributeSet->SetBudget(NewBudget);
+}
+
 
 float AEMRRunGameState::GetReputation() const
 {
