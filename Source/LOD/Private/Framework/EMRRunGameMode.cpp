@@ -1,5 +1,6 @@
 #include "Framework/EMRRunGameMode.h"
 
+#include "GameMapsSettings.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Player/EMRPlayerController.h"
 #include "Data/EMRNightShiftDefinition.h"
@@ -8,7 +9,6 @@
 #include "Subsystems/EMRRunProgressionSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
-#include "Engine/GameMapsSettings.h"
 #include "Engine/World.h"
 
 AEMRRunGameMode::AEMRRunGameMode()
@@ -480,24 +480,7 @@ bool AEMRRunGameMode::TravelToHubLevel()
         UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][GameMode] TravelToHubLevel aborted: missing World or GameState"));
         return false;
     }
-
-    FString HubMapPathString;
-    if (!HubLevel.IsNull())
-    {
-        HubMapPathString = HubLevel.ToSoftObjectPath().ToString();
-    }
-    else
-    {
-        HubMapPathString = UGameMapsSettings::GetGameDefaultMap();
-    }
-
-    const FSoftObjectPath HubPath(HubMapPathString);
-    const FString LevelLongName = HubPath.GetLongPackageName();
-    if (LevelLongName.IsEmpty())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][GameMode] TravelToHubLevel aborted: invalid hub map path (%s)"), *HubMapPathString);
-        return false;
-    }
+	
 
     if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
     {
@@ -505,18 +488,29 @@ bool AEMRRunGameMode::TravelToHubLevel()
         ProgressionSubsystem->CacheFromGameState(RunGS);
     }
 
-    const FString SanitizedLevelLongName = UWorld::RemovePIEPrefix(LevelLongName);
-    const FString ClientTravelURL = SanitizedLevelLongName;
-    const FString ServerTravelURL = SanitizedLevelLongName.Contains(TEXT("?"))
-        ? SanitizedLevelLongName + TEXT("&listen")
-        : SanitizedLevelLongName + TEXT("?listen");
+	
+	const FSoftObjectPath LevelPath = HubLevel.ToSoftObjectPath();
+	const FString LevelLongName = LevelPath.GetLongPackageName();
 
-    RunGS->SetPendingTravelURL(ClientTravelURL);
-    NotifyControllersOfPendingTravel(ClientTravelURL);
+	if (LevelLongName.IsEmpty())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][GameMode] Travel aborted: invalid level for %s"), *HubLevel->GetName());
+		return false;
+	}
 
-    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] ServerTravel (Hub) -> %s"), *ServerTravelURL);
-    World->ServerTravel(ServerTravelURL, true);
-    return true;
+	const FString SanitizedLevelLongName = UWorld::RemovePIEPrefix(LevelLongName);
+
+	const FString ClientTravelURL = SanitizedLevelLongName;
+	const FString ServerTravelURL = SanitizedLevelLongName.Contains(TEXT("?"))
+		? SanitizedLevelLongName + TEXT("&listen")
+		: SanitizedLevelLongName + TEXT("?listen");
+
+	RunGS->SetPendingTravelURL(ClientTravelURL);
+	NotifyControllersOfPendingTravel(ClientTravelURL);
+
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] ServerTravel -> %s"), *ServerTravelURL);
+	World->ServerTravel(ServerTravelURL, true);
+	return true;
 }
 
 
@@ -655,7 +649,7 @@ void AEMRRunGameMode::HandleRunFailed()
         AEMRRunGameState* RunGS = GetRunGameState();
         if (!RunGS)
         {
-                return;
+            return;
         }
 
     if (UWorld* World = GetWorld())
