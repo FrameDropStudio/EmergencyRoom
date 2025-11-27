@@ -139,9 +139,6 @@ void UEMRXRayMachineTaskWidget::InitializePuzzle()
     }
 
     UTexture2D* FullXRayTexture = FoundTexture;
-    UE_LOG(LogTemp, Log, TEXT("[XRayWidget] Using X-Ray texture for pathology: %s"), 
-        *TargetPathology.ToString());
-
 	
     // Clear previous puzzle
     for (UEMRXRayPieceWidget* Widget : PieceWidgets)
@@ -176,9 +173,6 @@ void UEMRXRayMachineTaskWidget::GeneratePuzzlePieces(UTexture2D* FullXRayTexture
 
 	const float UVStepX = 1.0f / GridColumns;
 	const float UVStepY = 1.0f / GridRows;
-
-	UE_LOG(LogTemp, Warning, TEXT("[DEBUG] Texture Size: %dx%d | Grid: %dx%d | Piece Size: %.2fx%.2f"),
-		TextureWidth, TextureHeight, GridColumns, GridRows, PieceWidth, PieceHeight);
 	
 	PuzzlePieces.Empty();
 	int32 PieceID = 0;
@@ -197,18 +191,11 @@ void UEMRXRayMachineTaskWidget::GeneratePuzzlePieces(UTexture2D* FullXRayTexture
 
 			PieceData.UVPosition = FVector2D(Col * UVStepX, Row * UVStepY);
 			PieceData.UVSize = FVector2D(UVStepX, UVStepY);
-
-			UE_LOG(LogTemp, Warning, TEXT("[DEBUG] Piece %d | UV Pos: (%.3f, %.3f) | UV Size: (%.3f, %.3f) | Correct Pos: (%.2f, %.2f)"),
-			   PieceData.PieceID, PieceData.UVPosition.X, PieceData.UVPosition.Y,
-			   PieceData.UVSize.X, PieceData.UVSize.Y,
-			   PieceData.CorrectPosition.X, PieceData.CorrectPosition.Y);
 			
 			PuzzlePieces.Add(PieceData);
 		}
 	}
-
-	UE_LOG(LogTemp, Log, TEXT("[XRayWidget] Generated %d puzzle pieces (%dx%d grid)"), PuzzlePieces.Num(), GridRows, GridColumns);
-
+	
 	CreatePieceWidgets();
 
 	FTimerHandle ShuffleTimerHandle;
@@ -228,8 +215,6 @@ bool UEMRXRayMachineTaskWidget::IsPieceCorrectlyPlaced(const FEMRXRayPieceData& 
 
 void UEMRXRayMachineTaskWidget::OnPuzzleCompleted()
 {
-	UE_LOG(LogTemp, Log, TEXT("[XRayWidget] Puzzle completed!"));
-	
 	if (Button_Validate)
 	{
 		Button_Validate->SetIsEnabled(true);
@@ -255,8 +240,6 @@ void UEMRXRayMachineTaskWidget::CreatePieceWidgets()
 	const float ActualPieceWidth = static_cast<float>(FirstTexture->GetSizeX()) / GridColumns;
 	const float ActualPieceHeight = static_cast<float>(FirstTexture->GetSizeY()) / GridRows;
 
-	UE_LOG(LogTemp, Warning, TEXT("[DEBUG] Widget Creation | Piece Size: %.2fx%.2f | Total Pieces: %d"),
-		ActualPieceWidth, ActualPieceHeight, PuzzlePieces.Num());
 	
 	for (const FEMRXRayPieceData& PieceData : PuzzlePieces)
 	{
@@ -270,10 +253,6 @@ void UEMRXRayMachineTaskWidget::CreatePieceWidgets()
 			{
 				CanvasSlot->SetSize(FVector2D(ActualPieceWidth, ActualPieceHeight));
 				CanvasSlot->SetPosition(PieceData.CurrentPosition);
-
-				UE_LOG(LogTemp, Warning, TEXT("[DEBUG] Widget %d | Slot Size: %.2fx%.2f | Slot Pos: (%.2f, %.2f)"),
-					PieceData.PieceID, ActualPieceWidth, ActualPieceHeight,
-					PieceData.CurrentPosition.X, PieceData.CurrentPosition.Y);
 			}
 
 			PieceWidget->OnPiecePickedUp.AddDynamic(this, &UEMRXRayMachineTaskWidget::OnPiecePickedUp);
@@ -282,8 +261,6 @@ void UEMRXRayMachineTaskWidget::CreatePieceWidgets()
 			PieceWidgets.Add(PieceWidget);
 		}
 	}
-
-    UE_LOG(LogTemp, Log, TEXT("[XRayWidget] Created %d piece widgets"), PieceWidgets.Num());
 }
 
 
@@ -295,19 +272,12 @@ void UEMRXRayMachineTaskWidget::ShufflePieces()
     }
 
     FVector2D CanvasSize = Canvas_PuzzleArea->GetCachedGeometry().GetLocalSize();
-
-	UE_LOG(LogTemp, Warning, TEXT("[DEBUG] Shuffle | Canvas Size: %.2fx%.2f | PieceSize: %.2f"),
-		CanvasSize.X, CanvasSize.Y, PieceSize);
-
 	
     for (int32 PieceID = 0; PieceID < PuzzlePieces.Num(); ++PieceID)
     {
     	const float RandomX = FMath::RandRange(0.0f, static_cast<float>(FMath::Max(0.0f, CanvasSize.X - PieceSize)));
     	const float RandomY = FMath::RandRange(0.0f, static_cast<float>(FMath::Max(0.0f, CanvasSize.Y - PieceSize)));
         const FVector2D RandomPos = FVector2D(RandomX, RandomY);
-
-    	UE_LOG(LogTemp, Warning, TEXT("[DEBUG] Shuffle Piece %d | Random Pos: (%.2f, %.2f)"),
-			PieceID, RandomPos.X, RandomPos.Y);
     	
         PuzzlePieces[PieceID].CurrentPosition = RandomPos;
         PuzzlePieces[PieceID].bCorrectlyPlaced = false;
@@ -322,8 +292,6 @@ void UEMRXRayMachineTaskWidget::ShufflePieces()
             }
         }
     }
-
-    UE_LOG(LogTemp, Log, TEXT("[XRayWidget] Shuffled %d pieces"), PuzzlePieces.Num());
 }
 
 
@@ -336,7 +304,6 @@ void UEMRXRayMachineTaskWidget::OnPiecePickedUp(UEMRXRayPieceWidget* PieceWidget
 
 	if (CurrentlyDraggedPiece && CurrentlyDraggedPiece != PieceWidget)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[XRayWidget] Forcing stop drag on piece %d (new piece picked up)"), CurrentlyDraggedPiece->GetPieceID());
 		CurrentlyDraggedPiece->StopDragging();
 	}
 	
@@ -347,8 +314,6 @@ void UEMRXRayMachineTaskWidget::OnPiecePickedUp(UEMRXRayPieceWidget* PieceWidget
 	{
 		CanvasSlot->SetZOrder(1000);
 	}
-
-	UE_LOG(LogTemp, Log, TEXT("[XRayWidget] Picked up piece %d"), PieceWidget->GetPieceID());
 }
 
 
@@ -469,8 +434,6 @@ void UEMRXRayMachineTaskWidget::OnValidateButtonClicked()
 
 void UEMRXRayMachineTaskWidget::OnCloseButtonClicked()
 {
-    UE_LOG(LogTemp, Log, TEXT("[XRayWidget] Close button clicked"));
-
     if (APlayerController* PC = GetOwningPlayer())
     {
         if (AEMRPlayerController* EMRPC = Cast<AEMRPlayerController>(PC))

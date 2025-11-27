@@ -135,10 +135,13 @@ void UEMRNightShiftStatusWidget::UpdateTimeDisplay(float RemainingSeconds)
         const int32 Minutes = TotalSeconds / 60;
         const int32 Seconds = TotalSeconds % 60;
 
+        const FText MinutesText = FText::AsNumber(Minutes);
+        const FText SecondsText = FText::FromString(FString::Printf(TEXT("%02d"), Seconds));
+
         const FText Formatted = FText::Format(
-            NSLOCTEXT("NightShiftStatus", "TimeMinutes", "{0}:{1:00}"),
-            FText::AsNumber(Minutes),
-            FText::AsNumber(Seconds));
+            NSLOCTEXT("NightShiftStatus", "TimeMinutes", "{0}:{1}"),
+            MinutesText,
+            SecondsText);
 
         Text_TimeRemaining->SetText(Formatted);
     }

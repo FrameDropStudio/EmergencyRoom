@@ -66,9 +66,6 @@ void UEMRXRayPieceWidget::InitializePiece(const FEMRXRayPieceData& InPieceData)
     }
 
     UpdateVisualFeedback();
-
-    UE_LOG(LogTemp, Log, TEXT("[XRayPiece] Initialized piece %d at position (%.2f, %.2f)"),
-        PieceID, CurrentPosition.X, CurrentPosition.Y);
 }
 
 
@@ -134,8 +131,6 @@ void UEMRXRayPieceWidget::StartDragging()
     UpdateVisualFeedback();
 
     OnPiecePickedUp.Broadcast(this);
-
-    UE_LOG(LogTemp, Log, TEXT("[XRayPiece] Started dragging piece %d"), PieceID);
 }
 
 
@@ -150,9 +145,6 @@ void UEMRXRayPieceWidget::StopDragging()
     UpdateVisualFeedback();
 
     OnPieceDropped.Broadcast(this, CurrentPosition);
-
-    UE_LOG(LogTemp, Log, TEXT("[XRayPiece] Stopped dragging piece %d at (%.2f, %.2f)"),
-        PieceID, CurrentPosition.X, CurrentPosition.Y);
 }
 
 
@@ -174,12 +166,7 @@ FReply UEMRXRayPieceWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry,
 				FVector2D LocalPositionInCanvas = ParentCanvas->GetCachedGeometry().AbsoluteToLocal(ScreenSpacePosition);
 
 				DragOffset = LocalPositionInCanvas - CanvasSlot->GetPosition();
-
-				UE_LOG(LogTemp, Warning, TEXT("[DEBUG] MouseDown Piece %d | Canvas Pos: (%.2f,%.2f) | Mouse Canvas: (%.2f,%.2f) | Offset: (%.2f,%.2f)"),
-					PieceID,
-					CanvasSlot->GetPosition().X, CanvasSlot->GetPosition().Y,
-					LocalPositionInCanvas.X, LocalPositionInCanvas.Y,
-					DragOffset.X, DragOffset.Y);
+				
 
 				StartDragging();
 
@@ -211,7 +198,6 @@ FReply UEMRXRayPieceWidget::NativeOnMouseMove(const FGeometry& InGeometry, const
 {
 	if (bDragging && !InMouseEvent.IsMouseButtonDown(EKeys::LeftMouseButton))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[XRayPiece] Force stopping drag for piece %d (mouse button released)"), PieceID);
 		StopDragging();
 		return FReply::Handled().ReleaseMouseCapture();
 		return FReply::Handled();
@@ -242,5 +228,4 @@ FReply UEMRXRayPieceWidget::NativeOnMouseMove(const FGeometry& InGeometry, const
 
 void UEMRXRayPieceWidget::OnPieceButtonClicked()
 {
-    UE_LOG(LogTemp, Log, TEXT("[XRayPiece] Piece %d button clicked"), PieceID);
 }
