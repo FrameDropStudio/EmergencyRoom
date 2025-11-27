@@ -52,6 +52,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|Economy")
     float GetBudget() const;
 
+    void SetTotalRevenue(float NewTotalRevenue);
+
+    void SetBudget(float NewBudget);
+
     UFUNCTION(BlueprintCallable, Category="EMR|Economy")
     float GetReputation() const;
 

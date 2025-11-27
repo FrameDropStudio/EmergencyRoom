@@ -8,6 +8,7 @@
 #include "Subsystems/EMRRunProgressionSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
+#include "Engine/GameMapsSettings.h"
 #include "Engine/World.h"
 
 AEMRRunGameMode::AEMRRunGameMode()
@@ -468,6 +469,57 @@ bool AEMRRunGameMode::TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShi
 }
 
 
+bool AEMRRunGameMode::TravelToHubLevel()
+{
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] TravelToHubLevel requested"));
+
+    UWorld* World = GetWorld();
+    AEMRRunGameState* RunGS = GetRunGameState();
+    if (!World || !RunGS)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][GameMode] TravelToHubLevel aborted: missing World or GameState"));
+        return false;
+    }
+
+    FString HubMapPathString;
+    if (!HubLevel.IsNull())
+    {
+        HubMapPathString = HubLevel.ToSoftObjectPath().ToString();
+    }
+    else
+    {
+        HubMapPathString = UGameMapsSettings::GetGameDefaultMap();
+    }
+
+    const FSoftObjectPath HubPath(HubMapPathString);
+    const FString LevelLongName = HubPath.GetLongPackageName();
+    if (LevelLongName.IsEmpty())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][GameMode] TravelToHubLevel aborted: invalid hub map path (%s)"), *HubMapPathString);
+        return false;
+    }
+
+    if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+    {
+        ProgressionSubsystem->ClearPendingNightShiftForTravel();
+        ProgressionSubsystem->CacheFromGameState(RunGS);
+    }
+
+    const FString SanitizedLevelLongName = UWorld::RemovePIEPrefix(LevelLongName);
+    const FString ClientTravelURL = SanitizedLevelLongName;
+    const FString ServerTravelURL = SanitizedLevelLongName.Contains(TEXT("?"))
+        ? SanitizedLevelLongName + TEXT("&listen")
+        : SanitizedLevelLongName + TEXT("?listen");
+
+    RunGS->SetPendingTravelURL(ClientTravelURL);
+    NotifyControllersOfPendingTravel(ClientTravelURL);
+
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] ServerTravel (Hub) -> %s"), *ServerTravelURL);
+    World->ServerTravel(ServerTravelURL, true);
+    return true;
+}
+
+
 void AEMRRunGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
 {
     if (TravelURL.IsEmpty())
@@ -547,6 +599,9 @@ void AEMRRunGameMode::HandleNightShiftFinished()
     }
 
     SyncRunStateToSubsystem();
+
+    const bool bTravelTriggered = TravelToHubLevel();
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] Travel to Hub triggered: %s"), bTravelTriggered ? TEXT("YES") : TEXT("NO"));
 }
 
 

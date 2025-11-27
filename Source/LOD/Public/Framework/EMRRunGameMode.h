@@ -11,6 +11,7 @@ class AEMRRunGameState;
 class AEMRPlayerController;
 class UEMRRunProgressionSubsystem;
 class UEMRPatientPoolSubsystem;
+class UWorld;
 /**
  * Main GameMode orchestrating the whole run:
  * - cycles, nightshift, quotas
@@ -63,6 +64,11 @@ protected:
      */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
     TArray<TSoftObjectPtr<UEMRNightShiftDefinition>> NightShiftDefinitionsPool;
+
+
+    /** Hub map to load after a NightShift ends. Falls back to GameDefaultMap when unset. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
+    TSoftObjectPtr<UWorld> HubLevel;
 
 
     // How many NightShifts are offered to the players at once.
@@ -127,6 +133,8 @@ protected:
     void StartNightShift(UEMRNightShiftDefinition* NightShiftDefinition);
 
     bool TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftDefinition);
+
+    bool TravelToHubLevel();
 
     void NotifyControllersOfPendingTravel(const FString& TravelURL);
 
