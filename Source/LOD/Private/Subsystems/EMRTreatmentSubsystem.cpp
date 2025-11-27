@@ -3,15 +3,20 @@
 
 #include "Interaction/EMRTreatmentBed.h"
 #include "Characters/Patient/EMRPatient.h"
+#include "Environment/EMRHospitalExit.h"
 #include "GAS/EMRTags.h"
+#include "GAS/Attributes/EMRPatientAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Framework/EMRAssetManager.h"
+#include "Framework/EMRRunGameState.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "Characters/Patient/EMRPatientData.h"
+#include "Data/EMREconomySystemGenerics.h"
 #include "Engine/StreamableManager.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "Subsystems/EMRSubsystemConfig.h"
+#include "EngineUtils.h"
 
 
 void UEMRTreatmentSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -188,29 +193,21 @@ void UEMRTreatmentSubsystem::CompleteTreatmentForPatient(AEMRPatient* Patient, F
         UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Removed pathology tags for %s"), *GetNameSafe(Patient));
     }
 
-    // Transition to waiting to pay if no more pathologies
+    // Handle payout and exit if no more pathologies
     if (!ASC->HasMatchingGameplayTag(EMRTags::Patient::Pathology::Root))
     {
-	    ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingToPay);
+            const float FinalReward = ComputePatientReward(Patient, ASC);
+            ApplyPatientPayment(Patient, FinalReward);
+            ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::Paid);
+            ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::Leaving);
 
+        AEMRTreatmentBed* PatientBed = FindBedAssignedToPatient(Patient);
+        if (PatientBed)
+        {
+                PatientBed->ReleasePatient();
+        }
 
-    	if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
-    	{
-    		AEMRBaseMachine* ClosestMachine = NavigationSubsystem->FindClosestMachine(Patient, EMRTags::Machine::Reception);
-    		FVector PatientWaitPointLocation = ClosestMachine->GetPatientWaitPointLocation();
-    		FRotator PatientWaitPointRotation = ClosestMachine->GetPatientWaitPointRotation();
-
-    		NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToReception, ClosestMachine, PatientWaitPointLocation, PatientWaitPointRotation);
-    	}
-
-
-    	AEMRTreatmentBed* PatientBed = FindBedAssignedToPatient(Patient);
-    	if (PatientBed)
-    	{
-    		PatientBed->ReleasePatient();
-    	}
-
-        OnPatientReadyToPay.Broadcast(Patient);
+            SendPatientToExit(Patient);
     }
 }
 
@@ -481,9 +478,9 @@ FGameplayTagContainer UEMRTreatmentSubsystem::GetTreatmentsFromPatient(AEMRPatie
 
 void UEMRTreatmentSubsystem::ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag PhaseTag)
 {
-	if (!Patient || !PhaseTag.IsValid())
-	{
-		return;
+        if (!Patient || !PhaseTag.IsValid())
+        {
+                return;
 	}
 
 	if (!GetWorld() || GetWorld()->bIsTearingDown)
@@ -526,10 +523,138 @@ void UEMRTreatmentSubsystem::ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag
 
 		UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Applied phase effect for tag: %s"), *PhaseTag.ToString());
 	}
-	else
-	{
-		UE_LOG(LogTemp, Error, TEXT("[TreatmentSubsystem] Failed to create spec for phase effect"));
-	}
+        else
+        {
+                UE_LOG(LogTemp, Error, TEXT("[TreatmentSubsystem] Failed to create spec for phase effect"));
+        }
+}
+
+
+float UEMRTreatmentSubsystem::ComputePatientReward(AEMRPatient* Patient, UAbilitySystemComponent* PatientASC) const
+{
+        if (!Patient || !PatientASC)
+        {
+                return 0.f;
+        }
+
+        const UEMRPatientData* PatientData = Patient->GetPatientData();
+        if (!PatientData)
+        {
+                return 0.f;
+        }
+
+        const float FullReward = PatientData->GetFullReward();
+        const float CurrentPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetPatienceAttribute());
+        const float MaxPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetMaxPatienceAttribute());
+
+        const float PatienceRatio = MaxPatience > 0.f ? FMath::Clamp(CurrentPatience / MaxPatience, 0.f, 1.f) : 1.f;
+
+        return FMath::Max(0.f, FullReward * PatienceRatio);
+}
+
+
+void UEMRTreatmentSubsystem::ApplyPatientPayment(AEMRPatient* Patient, float RewardAmount)
+{
+        if (!Patient || RewardAmount <= 0.f)
+        {
+                return;
+        }
+
+        UWorld* World = GetWorld();
+        if (!World)
+        {
+                return;
+        }
+
+        AEMRRunGameState* RunGameState = World->GetGameState<AEMRRunGameState>();
+        UAbilitySystemComponent* TeamASC = RunGameState ? RunGameState->GetAbilitySystemComponent() : nullptr;
+        if (!TeamASC)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Team ASC not available for payment"));
+                return;
+        }
+
+        TArray<const UEMREconomySystemGenerics*> LoadedEconomy;
+        if (!UEMRAssetManager::Get().CollectLoadedEconomySystemGenerics(LoadedEconomy) || LoadedEconomy.Num() <= 0)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] EconomySystemGenerics not loaded"));
+                return;
+        }
+
+        const UEMREconomySystemGenerics* EconomyConfig = LoadedEconomy[0];
+        if (!EconomyConfig)
+        {
+                return;
+        }
+
+        TSubclassOf<UGameplayEffect> GrantMoneyEffect = EconomyConfig->GetGrantMoneyEffect();
+        const FGameplayTag CostTag = EconomyConfig->GetCostSetByCallerTag();
+
+        if (!GrantMoneyEffect || !CostTag.IsValid())
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Missing GrantMoney config"));
+                return;
+        }
+
+        FGameplayEffectContextHandle EffectContext = TeamASC->MakeEffectContext();
+        EffectContext.AddSourceObject(Patient);
+
+        FGameplayEffectSpecHandle SpecHandle = TeamASC->MakeOutgoingSpec(GrantMoneyEffect, 1.0f, EffectContext);
+
+        if (SpecHandle.IsValid())
+        {
+                SpecHandle.Data->SetSetByCallerMagnitude(CostTag, RewardAmount);
+                TeamASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+        }
+}
+
+
+void UEMRTreatmentSubsystem::SendPatientToExit(AEMRPatient* Patient)
+{
+        if (!Patient)
+        {
+                return;
+        }
+
+        AActor* ExitActor = FindClosestHospitalExit(Patient);
+        FVector ExitLocation = ExitActor ? ExitActor->GetActorLocation() : FVector::ZeroVector;
+        FRotator ExitRotation = ExitActor ? ExitActor->GetActorRotation() : FRotator::ZeroRotator;
+
+        if (const AEMRHospitalExit* HospitalExit = Cast<AEMRHospitalExit>(ExitActor))
+        {
+                const FTransform ExitTransform = HospitalExit->GetExitTransform();
+                ExitLocation = ExitTransform.GetLocation();
+                ExitRotation = ExitTransform.Rotator();
+        }
+
+        if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+        {
+                NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToExit, ExitActor, ExitLocation, ExitRotation);
+        }
+}
+
+
+AActor* UEMRTreatmentSubsystem::FindClosestHospitalExit(AActor* OriginActor) const
+{
+        if (!OriginActor || !GetWorld())
+        {
+                return nullptr;
+        }
+
+        AActor* ClosestExit = nullptr;
+        float ClosestDistanceSq = TNumericLimits<float>::Max();
+
+        for (TActorIterator<AEMRHospitalExit> It(GetWorld()); It; ++It)
+        {
+                const float DistanceSq = FVector::DistSquared(OriginActor->GetActorLocation(), It->GetActorLocation());
+                if (DistanceSq < ClosestDistanceSq)
+                {
+                        ClosestDistanceSq = DistanceSq;
+                        ClosestExit = *It;
+                }
+        }
+
+        return ClosestExit;
 }
 
 
