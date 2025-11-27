@@ -79,6 +79,66 @@ void UEMRTreatmentSubsystem::AddPatientToTreatmentQueue(AEMRPatient* Patient)
     TryAssignPatientToBed();
 }
 
+void UEMRTreatmentSubsystem::HandlePatientAbandonment(AEMRPatient* Patient)
+{
+    if (!Patient)
+    {
+        return;
+    }
+
+    UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+    if (ASC && ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving))
+    {
+        return;
+    }
+
+    WaitingQueue.Remove(Patient);
+
+    for (TPair<AEMRTreatmentBed*, AEMRPatient*>& Pair : BedAssignmentsMap)
+    {
+        if (Pair.Value == Patient)
+        {
+            if (Pair.Key)
+            {
+                Pair.Key->ReleasePatient();
+            }
+
+            Pair.Value = nullptr;
+        }
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        if (FTimerHandle* TimerHandle = LockTimers.Find(Patient))
+        {
+            World->GetTimerManager().ClearTimer(*TimerHandle);
+            LockTimers.Remove(Patient);
+        }
+    }
+
+    LockedPatients.Remove(Patient);
+
+    if (ASC)
+    {
+        if (FEMRTreatmentQueueEffectHandles* PatientEffects = PatientQueueEffects.Find(Patient))
+        {
+            for (const TPair<FGameplayTag, FActiveGameplayEffectHandle>& EffectPair : PatientEffects->EffectHandles)
+            {
+                if (EffectPair.Value.IsValid())
+                {
+                    ASC->RemoveActiveGameplayEffect(EffectPair.Value);
+                }
+            }
+
+            PatientQueueEffects.Remove(Patient);
+        }
+
+        ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::Leaving);
+    }
+
+    SendPatientToExit(Patient);
+}
+
 
 void UEMRTreatmentSubsystem::RegisterTreatmentBed(AEMRTreatmentBed* Bed)
 {
@@ -646,13 +706,12 @@ void UEMRTreatmentSubsystem::ApplyPatientReward(AEMRPatient* Patient, float Mone
 	ReputationEffectContext.AddSourceObject(Patient);
 
 	FGameplayEffectSpecHandle ReputationSpecHandle = TeamASC->MakeOutgoingSpec(GrantReputationEffect, 1.0f, ReputationEffectContext);
-	if (ReputationSpecHandle.IsValid())
+        if (ReputationSpecHandle.IsValid())
         {
                 ReputationSpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::GrantReputation, ReputationRewardAmount);
                 TeamASC->ApplyGameplayEffectSpecToSelf(*ReputationSpecHandle.Data.Get());
         }
 }
-
 
 void UEMRTreatmentSubsystem::SendPatientToExit(AEMRPatient* Patient)
 {

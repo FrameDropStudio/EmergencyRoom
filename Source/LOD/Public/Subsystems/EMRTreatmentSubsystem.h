@@ -59,6 +59,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Treatment")
     void AddPatientToTreatmentQueue(AEMRPatient* Patient);
 
+    UFUNCTION(BlueprintCallable, Category = "EMR|Treatment")
+    void HandlePatientAbandonment(AEMRPatient* Patient);
+
    
     UFUNCTION(BlueprintPure, Category = "EMR|Treatment")
     bool HasAvailableBed() const;
@@ -148,7 +151,6 @@ private:
 	float ComputePatientReputationReward(AEMRPatient* Patient, UAbilitySystemComponent* PatientASC) const;
 
     void ApplyPatientReward(AEMRPatient* Patient, float MoneyRewardAmount, float ReputationRewardAmount);
-    void ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient);
     void SendPatientToExit(AEMRPatient* Patient);
     AActor* FindClosestHospitalExit(AActor* OriginActor) const;
 
