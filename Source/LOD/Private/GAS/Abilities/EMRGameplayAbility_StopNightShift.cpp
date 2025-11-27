@@ -6,6 +6,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "Engine/World.h"
 
+
 UEMRGameplayAbility_StopNightShift::UEMRGameplayAbility_StopNightShift()
 {
     InstancingPolicy   = EGameplayAbilityInstancingPolicy::InstancedPerActor;
@@ -38,7 +39,7 @@ void UEMRGameplayAbility_StopNightShift::ActivateAbility(const FGameplayAbilityS
     {
         if (IsNightShiftInOvertime(*RunGameMode))
         {
-            RunGameMode->Server_NotifyNightShiftFinished();
+            RunGameMode->NotifyNightShiftFinished();
         }
         else
         {

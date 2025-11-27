@@ -1,3 +1,4 @@
+
 #include "Interaction/EMROvertimeStopTerminal.h"
 
 #include "Components/StaticMeshComponent.h"
@@ -8,18 +9,17 @@
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
 
-using ThisClass = AEMROvertimeStopTerminal;
 
 AEMROvertimeStopTerminal::AEMROvertimeStopTerminal()
 {
     bReplicates = true;
 
     TerminalMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TerminalMesh"));
-    RootComponent = TerminalMesh;
+    SetRootComponent(TerminalMesh);
 
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
-    InteractableComponent->SetInteractionEventTag(FGameplayTag());
 }
+
 
 void AEMROvertimeStopTerminal::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
 {
@@ -27,6 +27,7 @@ void AEMROvertimeStopTerminal::GetLifetimeReplicatedProps(TArray<class FLifetime
 
     DOREPLIFETIME(ThisClass, bInteractionEnabled);
 }
+
 
 void AEMROvertimeStopTerminal::BeginPlay()
 {
@@ -43,11 +44,13 @@ void AEMROvertimeStopTerminal::BeginPlay()
     }
 }
 
+
 void AEMROvertimeStopTerminal::UpdateInteractableState()
 {
     const bool bIsOvertime = IsNightShiftInOvertime();
     ApplyInteractionEnabledState(bIsOvertime);
 }
+
 
 void AEMROvertimeStopTerminal::ApplyInteractionEnabledState(bool bEnable)
 {
@@ -67,6 +70,7 @@ void AEMROvertimeStopTerminal::ApplyInteractionEnabledState(bool bEnable)
     }
 }
 
+
 bool AEMROvertimeStopTerminal::IsNightShiftInOvertime() const
 {
     if (const UWorld* World = GetWorld())
@@ -80,10 +84,12 @@ bool AEMROvertimeStopTerminal::IsNightShiftInOvertime() const
     return false;
 }
 
+
 void AEMROvertimeStopTerminal::OnRep_InteractionEnabled()
 {
     ApplyInteractionEnabledState(bInteractionEnabled);
 }
+
 
 FGameplayEventData AEMROvertimeStopTerminal::GetInteractionEventData_Implementation(AActor* InterActor) const
 {
@@ -100,6 +106,7 @@ FGameplayEventData AEMROvertimeStopTerminal::GetInteractionEventData_Implementat
     return FGameplayEventData();
 }
 
+
 void AEMROvertimeStopTerminal::OnInteractionFocused_Implementation(AActor* InterActor)
 {
     if (InteractableComponent && bInteractionEnabled)
@@ -107,6 +114,7 @@ void AEMROvertimeStopTerminal::OnInteractionFocused_Implementation(AActor* Inter
         InteractableComponent->SetHighlighted(true);
     }
 }
+
 
 void AEMROvertimeStopTerminal::OnInteractionFocusLost_Implementation(AActor* InterActor)
 {
