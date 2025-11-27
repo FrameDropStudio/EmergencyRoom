@@ -7,6 +7,7 @@
 #include "Subsystems/EMRPatientPoolSubsystem.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "AbilitySystemComponent.h"
+#include "GameplayTagContainer.h"
 
 AEMRHospitalExit::AEMRHospitalExit()
 {
@@ -55,6 +56,15 @@ void AEMRHospitalExit::HandleExitOverlap(UPrimitiveComponent* OverlappedComponen
         {
                 return;
         }
+
+        // Reset the leaving phase tag before returning the patient to the pool
+        FGameplayTagContainer TagsToRemove;
+        TagsToRemove.AddTag(EMRTags::Patient::Phase::Leaving);
+        PatientASC->RemoveActiveEffectsWithTags(TagsToRemove);
+        PatientASC->RemoveLooseGameplayTag(EMRTags::Patient::Phase::Leaving);
+
+        // Force a network update so tag removal is replicated immediately in multiplayer
+        Patient->ForceNetUpdate();
 
         if (UWorld* World = GetWorld())
         {
