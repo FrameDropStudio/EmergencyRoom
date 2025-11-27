@@ -77,10 +77,6 @@ bool UEMRWaitingRoomManagerComponent::RequestSeatForPatient(AActor* Patient, UEM
     if (FEMRWaitingPatientEntry* ExistingEntry = FindEntryByPatient(Patient))
     {
         OutSeat = ExistingEntry->Seat.Get();
-        if (OutSeat)
-        {
-            RegisterPatientPatienceListener(Patient);
-        }
         return OutSeat != nullptr;
     }
 
@@ -126,8 +122,7 @@ bool UEMRWaitingRoomManagerComponent::AssignSpecificSeatToPatient(UEMRWaitingSea
     Entry.Patient = Patient;
     Entry.Seat = Seat;
     Entry.ArrivalTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-
-    RegisterPatientPatienceListener(Patient);
+	
     OnSeatAssigned.Broadcast(Seat, Patient);
     return true;
 }
@@ -147,11 +142,6 @@ void UEMRWaitingRoomManagerComponent::ReleaseSeat(UEMRWaitingSeatComponent* Seat
 
     if (Entry)
     {
-        if (Entry->Patient.IsValid())
-        {
-            UnregisterPatientPatienceListener(Entry->Patient.Get());
-        }
-
         const int32 EntryIndex = static_cast<int32>(Entry - WaitingPatients.GetData());
         WaitingPatients.RemoveAtSwap(EntryIndex);
     }
@@ -183,10 +173,6 @@ void UEMRWaitingRoomManagerComponent::CallPatient(AActor* Patient)
     }
     else
     {
-        if (Entry->Patient.IsValid())
-        {
-            UnregisterPatientPatienceListener(Entry->Patient.Get());
-        }
         WaitingPatients.RemoveAtSwap(EntryIndex);
     }
     OnPatientCalled.Broadcast(Patient);
@@ -287,7 +273,6 @@ bool UEMRWaitingRoomManagerComponent::AssignSeatToQueuedEntry(FEMRWaitingPatient
     }
 
     Entry.Seat = Seat;
-    RegisterPatientPatienceListener(Entry.Patient.Get());
     OnSeatAssigned.Broadcast(Seat, Entry.Patient.Get());
     NotifyQueuedPatient(Entry.Patient.Get(), Seat);
     return true;
@@ -316,85 +301,6 @@ void UEMRWaitingRoomManagerComponent::NotifyQueuedPatient(AActor* PatientActor, 
     }
 }
 
-void UEMRWaitingRoomManagerComponent::RegisterPatientPatienceListener(AActor* Patient)
-{
-    const TWeakObjectPtr<AActor> PatientKey = Patient;
-
-    if (!Patient || PatientPatienceDelegateHandles.Contains(PatientKey))
-    {
-        return;
-    }
-
-    AEMRPatient* EMRPatient = Cast<AEMRPatient>(Patient);
-    if (!EMRPatient || !EMRPatient->HasAuthority())
-    {
-        return;
-    }
-
-    UAbilitySystemComponent* ASC = EMRPatient->GetAbilitySystemComponent();
-    if (!ASC)
-    {
-        return;
-    }
-
-    const FDelegateHandle DelegateHandle = ASC->GetGameplayAttributeValueChangeDelegate(UEMRPatientAttributeSet::GetPatienceAttribute())
-        .AddLambda([this, EMRPatient](const FOnAttributeChangeData& ChangeData)
-        {
-            OnPatientPatienceChanged(EMRPatient, ChangeData);
-        });
-
-    PatientPatienceDelegateHandles.Add(PatientKey, DelegateHandle);
-}
-
-void UEMRWaitingRoomManagerComponent::UnregisterPatientPatienceListener(AActor* Patient)
-{
-    const TWeakObjectPtr<AActor> PatientKey = Patient;
-
-    if (FDelegateHandle* Handle = PatientPatienceDelegateHandles.Find(PatientKey))
-    {
-        if (const AEMRPatient* EMRPatient = Cast<AEMRPatient>(Patient))
-        {
-            if (UAbilitySystemComponent* ASC = EMRPatient->GetAbilitySystemComponent())
-            {
-                ASC->GetGameplayAttributeValueChangeDelegate(UEMRPatientAttributeSet::GetPatienceAttribute()).Remove(*Handle);
-            }
-        }
-
-        PatientPatienceDelegateHandles.Remove(PatientKey);
-    }
-}
-
-void UEMRWaitingRoomManagerComponent::OnPatientPatienceChanged(AEMRPatient* Patient, const FOnAttributeChangeData& ChangeData)
-{
-    if (!Patient || !Patient->HasAuthority())
-    {
-        return;
-    }
-
-    if (ChangeData.NewValue > 0.f)
-    {
-        return;
-    }
-
-    UnregisterPatientPatienceListener(Patient);
-
-    if (FEMRWaitingPatientEntry* Entry = FindEntryByPatient(Patient))
-    {
-        if (UEMRWaitingSeatComponent* Seat = Entry->Seat.Get())
-        {
-            ReleaseSeat(Seat, Patient);
-        }
-        else
-        {
-            const int32 EntryIndex = static_cast<int32>(Entry - WaitingPatients.GetData());
-            WaitingPatients.RemoveAtSwap(EntryIndex);
-        }
-    }
-
-    // Patience depletion is now handled globally by AEMRPatient. We still clean up
-    // waiting room state here but avoid re-invoking the game mode handler to
-    // prevent double penalties when the patient is seated.
-}
 
 void UEMRWaitingRoomManagerComponent::GatherSeatComponentsFromOwner(TArray<UEMRWaitingSeatComponent*>& OutSeats) const
 {

@@ -36,15 +36,15 @@ public:
      * This MUST be called on the server (e.g. from a Server RPC on PlayerController).
      */
     UFUNCTION(BlueprintCallable, Category="EMR|Server")
-    virtual void Server_StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift);
+    virtual void StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift);
 
-        UFUNCTION(BlueprintCallable, Category="EMR|Server")
-        void Server_NotifyNightShiftFinished();
+    UFUNCTION(BlueprintCallable, Category="EMR|Server")
+    void NotifyNightShiftFinished();
 
-        UPROPERTY(EditDefaultsOnly, Category="EMR|Patients")
-        TSubclassOf<AEMRPatient> DefaultPatientBlueprintClass;
+    UPROPERTY(EditDefaultsOnly, Category="EMR|Patients")
+    TSubclassOf<AEMRPatient> DefaultPatientBlueprintClass;
 
-        void HandleNightShiftFinished();
+    void HandleNightShiftFinished();
 
     void HandleNightShiftOvertimeStarted();
 

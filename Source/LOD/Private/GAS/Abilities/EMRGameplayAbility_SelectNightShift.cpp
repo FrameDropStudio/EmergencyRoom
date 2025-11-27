@@ -328,7 +328,7 @@ void UEMRGameplayAbility_SelectNightShift::CacheSelectionOnServer(const FGamepla
     if (AEMRHubGameMode* HubGameMode = World->GetAuthGameMode<AEMRHubGameMode>())
     {
         UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GA] Forwarding selection to HubGameMode"));
-        HubGameMode->Server_StartNightShiftFromSelection(Definition);
+        HubGameMode->StartNightShiftFromSelection(Definition);
         return;
     }
 

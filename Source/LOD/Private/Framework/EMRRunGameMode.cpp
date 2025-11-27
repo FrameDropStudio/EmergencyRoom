@@ -351,7 +351,7 @@ void AEMRRunGameMode::PrepareNextNightShiftSelection()
 
 
 //Called from server-side when players have selected a NightShift from the hub UI.
-void AEMRRunGameMode::Server_StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift)
+void AEMRRunGameMode::StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift)
 {
     if (!HasAuthority())
     {
@@ -360,21 +360,21 @@ void AEMRRunGameMode::Server_StartNightShiftFromSelection(UEMRNightShiftDefiniti
 
     if (!SelectedNightShift)
     {
-        UE_LOG(LogTemp, Warning, TEXT("Server_StartNightShiftFromSelection: SelectedNightShift is null"));
+        UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: SelectedNightShift is null"));
         return;
     }
 
     AEMRRunGameState* RunGS = GetRunGameState();
     if (!RunGS)
     {
-        UE_LOG(LogTemp, Warning, TEXT("Server_StartNightShiftFromSelection: RunGameState is null"));
+        UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: RunGameState is null"));
         return;
     }
 
     const TArray<UEMRNightShiftDefinition*>& OfferedNightShifts = RunGS->GetAvailableNextNightShifts();
     if (!OfferedNightShifts.Contains(SelectedNightShift))
     {
-        UE_LOG(LogTemp, Warning, TEXT("Server_StartNightShiftFromSelection: %s not in current offers"), *SelectedNightShift->GetName());
+        UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: %s not in current offers"), *SelectedNightShift->GetName());
         return;
     }
 
@@ -571,7 +571,7 @@ void AEMRRunGameMode::HandleNightShiftOvertimeStarted()
     RunGS->SetNightShiftOvertimeActive(true);
 }
 
-void AEMRRunGameMode::Server_NotifyNightShiftFinished()
+void AEMRRunGameMode::NotifyNightShiftFinished()
 {
     if (!HasAuthority())
     {
