@@ -1,4 +1,6 @@
-#include "Run/NightShiftGameMode.h"
+#include "Framework/EMRNightShiftGameMode.h"
+
+
 
 #include "GameMapsSettings.h"
 #include "Characters/Patient/EMRPatient.h"
@@ -18,13 +20,13 @@
 #include "AbilitySystemComponent.h"
 #include "Engine/World.h"
 
-ANightShiftGameMode::ANightShiftGameMode()
+AEMRNightShiftGameMode::AEMRNightShiftGameMode()
 {
         GameStateClass = AEMRNightShiftGameState::StaticClass();
         bUseSeamlessTravel = true;
 }
 
-void ANightShiftGameMode::BeginPlay()
+void AEMRNightShiftGameMode::BeginPlay()
 {
         Super::BeginPlay();
 
@@ -52,12 +54,12 @@ void ANightShiftGameMode::BeginPlay()
         HandleRestoredRunState();
 }
 
-AEMRNightShiftGameState* ANightShiftGameMode::GetNightShiftGameState() const
+AEMRNightShiftGameState* AEMRNightShiftGameMode::GetNightShiftGameState() const
 {
         return GetGameState<AEMRNightShiftGameState>();
 }
 
-UEMRRunProgressionSubsystem* ANightShiftGameMode::GetRunProgressionSubsystem() const
+UEMRRunProgressionSubsystem* AEMRNightShiftGameMode::GetRunProgressionSubsystem() const
 {
         if (!GetGameInstance())
         {
@@ -67,23 +69,23 @@ UEMRRunProgressionSubsystem* ANightShiftGameMode::GetRunProgressionSubsystem() c
         return GetGameInstance()->GetSubsystem<UEMRRunProgressionSubsystem>();
 }
 
-UEMRRunRulesSubsystem* ANightShiftGameMode::GetRunRulesSubsystem() const
+UEMRRunRulesSubsystem* AEMRNightShiftGameMode::GetRunRulesSubsystem() const
 {
-        if (RunRulesSubsystem.IsValid())
-        {
-                return RunRulesSubsystem.Get();
-        }
-
-        if (!GetGameInstance())
-        {
-                return nullptr;
-        }
-
-        RunRulesSubsystem = GetGameInstance()->GetSubsystem<UEMRRunRulesSubsystem>();
+    if (RunRulesSubsystem.IsValid())
+    {
         return RunRulesSubsystem.Get();
+    }
+
+    if (!GetGameInstance())
+    {
+        return nullptr;
+    }
+
+    RunRulesSubsystem = GetGameInstance()->GetSubsystem<UEMRRunRulesSubsystem>();
+    return RunRulesSubsystem.Get();
 }
 
-void ANightShiftGameMode::SyncRunStateToSubsystem()
+void AEMRNightShiftGameMode::SyncRunStateToSubsystem()
 {
         if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
         {
@@ -91,7 +93,7 @@ void ANightShiftGameMode::SyncRunStateToSubsystem()
         }
 }
 
-bool ANightShiftGameMode::TravelToHubLevel()
+bool AEMRNightShiftGameMode::TravelToHubLevel()
 {
         UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] TravelToHubLevel requested"));
 
@@ -142,7 +144,7 @@ bool ANightShiftGameMode::TravelToHubLevel()
         return true;
 }
 
-void ANightShiftGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
+void AEMRNightShiftGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
 {
         if (TravelURL.IsEmpty())
         {
@@ -165,7 +167,7 @@ void ANightShiftGameMode::NotifyControllersOfPendingTravel(const FString& Travel
         }
 }
 
-void ANightShiftGameMode::HandleNightShiftOvertimeStarted()
+void AEMRNightShiftGameMode::HandleNightShiftOvertimeStarted()
 {
         if (!HasAuthority())
         {
@@ -188,7 +190,7 @@ void ANightShiftGameMode::HandleNightShiftOvertimeStarted()
         RunGS->SetNightShiftOvertimeActive(true);
 }
 
-void ANightShiftGameMode::NotifyNightShiftFinished()
+void AEMRNightShiftGameMode::NotifyNightShiftFinished()
 {
         if (!HasAuthority())
         {
@@ -198,7 +200,7 @@ void ANightShiftGameMode::NotifyNightShiftFinished()
         HandleNightShiftFinished();
 }
 
-void ANightShiftGameMode::HandleNightShiftFinished()
+void AEMRNightShiftGameMode::HandleNightShiftFinished()
 {
         if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = GetWorld()->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
         {
@@ -228,7 +230,7 @@ void ANightShiftGameMode::HandleNightShiftFinished()
         UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] Travel to Hub triggered: %s"), bTravelTriggered ? TEXT("YES") : TEXT("NO"));
 }
 
-void ANightShiftGameMode::HandleRestoredRunState()
+void AEMRNightShiftGameMode::HandleRestoredRunState()
 {
         AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
         if (!RunGS)
@@ -258,7 +260,7 @@ void ANightShiftGameMode::HandleRestoredRunState()
         }
 }
 
-void ANightShiftGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* NightShiftDefinition)
+void AEMRNightShiftGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* NightShiftDefinition)
 {
         if (!NightShiftDefinition)
         {
@@ -287,7 +289,7 @@ void ANightShiftGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinition
         }
 }
 
-void ANightShiftGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
+void AEMRNightShiftGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
 {
         if (!Patient || !HasAuthority())
         {
@@ -319,7 +321,7 @@ void ANightShiftGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
         }
 }
 
-void ANightShiftGameMode::ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient)
+void AEMRNightShiftGameMode::ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient)
 {
         if (!Patient)
         {

@@ -81,6 +81,6 @@ private:
         TArray<TWeakObjectPtr<UEMRNightShiftDefinition>> LastNightShiftSelection;
 
         UPROPERTY()
-        TWeakObjectPtr<UEMRRunRulesSubsystem> RunRulesSubsystem;
+        mutable TWeakObjectPtr<UEMRRunRulesSubsystem> RunRulesSubsystem;
 };
 

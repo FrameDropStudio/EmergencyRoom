@@ -67,6 +67,5 @@ protected:
 
 private:
         UPROPERTY()
-        TWeakObjectPtr<UEMRRunRulesSubsystem> RunRulesSubsystem;
+        mutable TWeakObjectPtr<UEMRRunRulesSubsystem> RunRulesSubsystem;
 };
-
