@@ -28,6 +28,8 @@ void UEMRRunProgressionSubsystem::CacheFromGameState(const AEMRNightShiftGameSta
     CachedState.RemainingTimeInNightShift = NightShiftGameState->GetRemainingTimeInNightShift();
     CachedState.bIsInNightShiftOvertime = NightShiftGameState->IsInNightShiftOvertime();
 
+    CachedState.LastNightShiftSummary = NightShiftGameState->GetLastNightShiftSummary();
+
     CachedState.CurrentNightShiftDefinition = NightShiftGameState->GetCurrentNightShiftDefinition();
 
     CachedState.NextNightShiftsAvailable.Reset();
@@ -60,6 +62,8 @@ bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRNightShiftGameState* Nigh
     NightShiftGameState->SetBudget(CachedState.CachedBudget);
     NightShiftGameState->SetRemainingTimeInNightShift(CachedState.RemainingTimeInNightShift);
     NightShiftGameState->SetNightShiftOvertimeActive(CachedState.bIsInNightShiftOvertime);
+
+    NightShiftGameState->SetLastNightShiftSummary(CachedState.LastNightShiftSummary);
 
     UEMRNightShiftDefinition* CurrentNightShift = CachedState.CurrentNightShiftDefinition.LoadSynchronous();
     NightShiftGameState->SetCurrentNightShiftDefinition(CurrentNightShift);

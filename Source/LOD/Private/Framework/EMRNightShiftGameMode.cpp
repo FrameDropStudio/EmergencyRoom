@@ -252,6 +252,7 @@ void AEMRNightShiftGameMode::HandleNightShiftFinished()
         RunRules->HandleNightShiftCompletion(RunGS);
     }
 
+    BuildAndPublishNightShiftSummary();
     SyncRunStateToSubsystem();
 
     const bool bTravelTriggered = TravelToHubLevel();
@@ -344,6 +345,38 @@ void AEMRNightShiftGameMode::HandleNightShiftFailureByReputation()
     HandleNightShiftFinished();
 }
 
+void AEMRNightShiftGameMode::BuildAndPublishNightShiftSummary()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        return;
+    }
+
+    if (RunGS->GetRunPhase() == EER_RunPhase::RunFinished)
+    {
+        return;
+    }
+
+    FEMRNightShiftSummary Summary = RunGS->GetLastNightShiftSummary();
+
+    const float NightShiftStartRevenue =
+        (GetRunProgressionSubsystem() && GetRunProgressionSubsystem()->HasCachedState())
+            ? GetRunProgressionSubsystem()->GetNightShiftStartTotalRevenue()
+            : RunGS->GetCurrentCycleStartRevenue();
+
+    Summary.NightShiftRevenue = FMath::Max(0.f, RunGS->GetTotalRevenue() - NightShiftStartRevenue);
+    Summary.RevenueToCycleQuota = FMath::Max(0.f, RunGS->GetCurrentCycleQuota() - RunGS->GetTotalRevenue());
+    Summary.bIsValid = true;
+
+    RunGS->SetLastNightShiftSummary(Summary);
+}
+
 void AEMRNightShiftGameMode::HandleRestoredRunState()
 {
     AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
@@ -426,6 +459,11 @@ void AEMRNightShiftGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
     if (!GameInstance)
     {
         return;
+    }
+
+    if (AEMRNightShiftGameState* NightShiftGameState = GetNightShiftGameState())
+    {
+        NightShiftGameState->RegisterPatientLeftWithoutPay();
     }
 
     ApplyReputationPenaltyForPatientLeaving(Patient);

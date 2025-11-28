@@ -61,6 +61,9 @@ struct FEMRRunProgressionState
     bool bIsInNightShiftOvertime = false;
 
     UPROPERTY()
+    FEMRNightShiftSummary LastNightShiftSummary;
+
+    UPROPERTY()
     TSoftObjectPtr<UEMRNightShiftDefinition> CurrentNightShiftDefinition;
 
     UPROPERTY()

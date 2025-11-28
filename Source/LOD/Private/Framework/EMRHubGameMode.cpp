@@ -375,6 +375,7 @@ void AEMRHubGameMode::StartNightShift(UEMRNightShiftDefinition* NightShiftDefini
         return;
     }
 
+    RunGS->ResetNightShiftSummary();
     RunGS->SetCurrentNightShiftDefinition(NightShiftDefinition);
     RunGS->SetNightShiftOvertimeActive(false);
     RunGS->SetRunPhase(EER_RunPhase::InNightShift);

@@ -254,6 +254,10 @@ void UEMRTreatmentSubsystem::CompleteTreatmentForPatient(AEMRPatient* Patient, F
         const float FinalMoneyReward = ComputePatientMoneyReward(Patient, ASC);
         const float FinalReputationReward = ComputePatientReputationReward(Patient, ASC);
         ApplyPatientReward(Patient, FinalMoneyReward, FinalReputationReward);
+        if (AEMRNightShiftGameState* NightShiftGameState = World->GetGameState<AEMRNightShiftGameState>())
+        {
+            NightShiftGameState->RegisterPatientPaid();
+        }
         ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::Paid);
         ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::Leaving);
 
