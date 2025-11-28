@@ -9,7 +9,7 @@ class UTextBlock;
 class UScrollBox;
 class UEMRNightShiftSpawnSubsystem;
 class UEMRPatientPoolSubsystem;
-class AEMRRunGameState;
+class AEMRNightShiftGameState;
 
 /**
  * Debug widget that dumps the current NightShift definition and patient spawn runtime state.
@@ -44,9 +44,9 @@ protected:
 
 private:
     void EnsureWidgetHierarchy();
-    void AppendNightShiftSection(FStringBuilderBase& Builder, const AEMRRunGameState* RunGameState) const;
-    void AppendSpawnSubsystemSection(FStringBuilderBase& Builder,const AEMRRunGameState* RunGameState, const UEMRNightShiftSpawnSubsystem* SpawnSubsystem) const;
-    void AppendPatientPoolSection(FStringBuilderBase& Builder,const AEMRRunGameState* RunGameState, const UEMRPatientPoolSubsystem* PoolSubsystem) const;
+    void AppendNightShiftSection(FStringBuilderBase& Builder, const AEMRNightShiftGameState* NightShiftGameState) const;
+    void AppendSpawnSubsystemSection(FStringBuilderBase& Builder,const AEMRNightShiftGameState* NightShiftGameState, const UEMRNightShiftSpawnSubsystem* SpawnSubsystem) const;
+    void AppendPatientPoolSection(FStringBuilderBase& Builder,const AEMRNightShiftGameState* NightShiftGameState, const UEMRPatientPoolSubsystem* PoolSubsystem) const;
 
     float RefreshAccumulator = 0.f;
 };

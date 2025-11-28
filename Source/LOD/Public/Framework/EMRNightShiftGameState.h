@@ -7,7 +7,7 @@
 #include "GameFramework/GameState.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
-#include "EMRRunGameState.generated.h"
+#include "EMRNightShiftGameState.generated.h"
 
 
 class UEMRNightShiftDefinition;
@@ -36,12 +36,12 @@ enum class EER_RunPhase : uint8
 
 
 UCLASS()
-class LOD_API AEMRRunGameState : public AGameStateBase, public IAbilitySystemInterface
+class LOD_API AEMRNightShiftGameState : public AGameStateBase, public IAbilitySystemInterface
 {
-	GENERATED_BODY()
+        GENERATED_BODY()
 
 public:
-	AEMRRunGameState();
+        AEMRNightShiftGameState();
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 

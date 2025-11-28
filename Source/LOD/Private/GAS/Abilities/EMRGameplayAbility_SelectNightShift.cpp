@@ -4,7 +4,7 @@
 #include "Characters/Player/EMRPlayerState.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "Framework/EMRHubGameMode.h"
-#include "Framework/EMRRunGameState.h"
+#include "Framework/EMRNightShiftGameState.h"
 #include "GAS/EMRTags.h"
 #include "AbilitySystemGlobals.h"
 #include "GameFramework/GameplayMessageSubsystem.h"
@@ -77,17 +77,17 @@ void UEMRGameplayAbility_SelectNightShift::ActivateAbility(const FGameplayAbilit
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GA] Selection accepted for %s"), *NightShiftDefinition->GetName());
     CacheSelectionOnServer(ActorInfo, NightShiftDefinition);
 
-    AEMRRunGameState* RunGameState = nullptr;
+    AEMRNightShiftGameState* NightShiftGameState = nullptr;
     if (const UWorld* World = GetWorld())
     {
-        RunGameState = World->GetGameState<AEMRRunGameState>();
+        NightShiftGameState = World->GetGameState<AEMRNightShiftGameState>();
     }
 
-    if (RunGameState)
+    if (NightShiftGameState)
     {
         UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GA] Locking selection on GameState"));
-        SetNightShiftSelectionLocked(RunGameState, true);
-        NotifySelectionLocked(RunGameState, NightShiftDefinition);
+        SetNightShiftSelectionLocked(NightShiftGameState, true);
+        NotifySelectionLocked(NightShiftGameState, NightShiftDefinition);
     }
 	
 	AController* Controller = GetAvatarActorFromActorInfo()->GetInstigatorController();
@@ -212,27 +212,27 @@ void UEMRGameplayAbility_SelectNightShift::ClearAllPendingTags() const
 }
 
 
-void UEMRGameplayAbility_SelectNightShift::SetNightShiftSelectionLocked(AEMRRunGameState* RunGameState, bool bLocked) const
+void UEMRGameplayAbility_SelectNightShift::SetNightShiftSelectionLocked(AEMRNightShiftGameState* NightShiftGameState, bool bLocked) const
 {
-    if (!RunGameState || !RunGameState->HasAuthority())
+    if (!NightShiftGameState || !NightShiftGameState->HasAuthority())
     {
         UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][GA] Cannot set selection lock (GS invalid or no authority)"));
         return;
     }
 
-    if (RunGameState->IsNightShiftSelectionLocked() == bLocked)
+    if (NightShiftGameState->IsNightShiftSelectionLocked() == bLocked)
     {
         return;
     }
 
-    RunGameState->bNightShiftSelectionLocked = bLocked;
-    RunGameState->OnRep_NightShiftSelectionLocked();
+    NightShiftGameState->bNightShiftSelectionLocked = bLocked;
+    NightShiftGameState->OnRep_NightShiftSelectionLocked();
 }
 
 
-void UEMRGameplayAbility_SelectNightShift::NotifySelectionLocked(AEMRRunGameState* RunGameState, UEMRNightShiftDefinition* Definition) const
+void UEMRGameplayAbility_SelectNightShift::NotifySelectionLocked(AEMRNightShiftGameState* NightShiftGameState, UEMRNightShiftDefinition* Definition) const
 {
-    if (!RunGameState || !Definition)
+    if (!NightShiftGameState || !Definition)
     {
         return;
     }
@@ -257,26 +257,26 @@ bool UEMRGameplayAbility_SelectNightShift::ValidateSelection(const FGameplayAbil
     }
 
     const UWorld* World = GetAvatarActorFromActorInfo()->GetWorld();
-    AEMRRunGameState* RunGameState = World ? World->GetGameState<AEMRRunGameState>() : nullptr;
-    if (!RunGameState)
+    AEMRNightShiftGameState* NightShiftGameState = World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
+    if (!NightShiftGameState)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[GA_SelectNightShift] RunGameState unavailable."));
+        UE_LOG(LogTemp, Warning, TEXT("[GA_SelectNightShift] NightShiftGameState unavailable."));
         return false;
     }
 
-    if (RunGameState->IsNightShiftSelectionLocked())
+    if (NightShiftGameState->IsNightShiftSelectionLocked())
     {
         UE_LOG(LogTemp, Warning, TEXT("[GA_SelectNightShift] Selection rejected: already locked."));
         return false;
     }
 
-    if (RunGameState->GetRunPhase() != EER_RunPhase::Hub)
+    if (NightShiftGameState->GetRunPhase() != EER_RunPhase::Hub)
     {
         UE_LOG(LogTemp, Warning, TEXT("[GA_SelectNightShift] Selection rejected: phase is not Hub."));
         return false;
     }
 
-    const TArray<UEMRNightShiftDefinition*>& AvailableNightShifts = RunGameState->GetAvailableNextNightShifts();
+    const TArray<UEMRNightShiftDefinition*>& AvailableNightShifts = NightShiftGameState->GetAvailableNextNightShifts();
     if (!AvailableNightShifts.Contains(Definition))
     {
         UE_LOG(LogTemp, Warning, TEXT("[GA_SelectNightShift] Selection rejected: %s not in offers."), *Definition->GetName());
@@ -301,13 +301,13 @@ UEMRNightShiftDefinition* UEMRGameplayAbility_SelectNightShift::ResolveDefinitio
     }
 
     const UWorld* World = GetAvatarActorFromActorInfo()->GetWorld();
-    const AEMRRunGameState* RunGameState = World ? World->GetGameState<AEMRRunGameState>() : nullptr;
-    if (!RunGameState)
+    const AEMRNightShiftGameState* NightShiftGameState = World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
+    if (!NightShiftGameState)
     {
         return nullptr;
     }
 
-    const TArray<UEMRNightShiftDefinition*>& Offers = RunGameState->GetAvailableNextNightShifts();
+    const TArray<UEMRNightShiftDefinition*>& Offers = NightShiftGameState->GetAvailableNextNightShifts();
     return Offers.IsValidIndex(OfferIndex) ? Offers[OfferIndex] : nullptr;
 }
 

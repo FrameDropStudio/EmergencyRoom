@@ -3,7 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
-#include "Framework/EMRRunGameState.h"
+#include "Framework/EMRNightShiftGameState.h"
 #include "EMRRunProgressionSubsystem.generated.h"
 
 class UEMRNightShiftDefinition;
@@ -65,9 +65,9 @@ class LOD_API UEMRRunProgressionSubsystem : public UGameInstanceSubsystem
 public:
     UEMRRunProgressionSubsystem();
 
-    void CacheFromGameState(const AEMRRunGameState* RunGameState);
+    void CacheFromGameState(const AEMRNightShiftGameState* NightShiftGameState);
 
-    bool ApplyToGameState(AEMRRunGameState* RunGameState) const;
+    bool ApplyToGameState(AEMRNightShiftGameState* NightShiftGameState) const;
 
     bool HasCachedState() const { return bHasCachedState; }
 

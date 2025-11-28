@@ -9,7 +9,7 @@ class UListView;
 class UTextBlock;
 class UEMRNightShiftDefinition;
 class UEMRHubNightShiftEntryObject;
-class AEMRRunGameState;
+class AEMRNightShiftGameState;
 
 /** Widget displayed in the hub to pick the next NightShift. */
 UCLASS()
@@ -66,13 +66,13 @@ private:
     UPROPERTY()
     int32 SelectedOfferIndex = INDEX_NONE;
 
-    TWeakObjectPtr<AEMRRunGameState> CachedRunGameState;
+    TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
     FDelegateHandle GameStateDelegateHandle;
     FTimerHandle GameStateBindingRetryHandle;
 
     void BindToGameStateUpdates();
     void UnbindFromGameStateUpdates();
-    AEMRRunGameState* ResolveRunGameState() const;
+    AEMRNightShiftGameState* ResolveNightShiftGameState() const;
     void OnGameStateNightShiftsUpdated();
     void OnGameStateSelectionLockChanged();
 };

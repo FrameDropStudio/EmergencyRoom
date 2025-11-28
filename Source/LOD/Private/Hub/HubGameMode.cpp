@@ -5,7 +5,8 @@
 #include "Data/EMRNightShiftDefinition.h"
 #include "Framework/EMRAssetManager.h"
 #include "Framework/EMRHubGameState.h"
-#include "Framework/EMRRunGameState.h"
+#include "Framework/EMRNightShiftGameState.h"
+#include "Subsystems/EMRRunRulesSubsystem.h"
 #include "Characters/Player/EMRPlayerController.h"
 #include "Subsystems/EMRRunProgressionSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
@@ -38,7 +39,7 @@ void AHubGameMode::BeginPlay()
         bool bRestoredRun = false;
         if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
         {
-                if (ProgressionSubsystem->ApplyToGameState(GetRunGameState()))
+                if (ProgressionSubsystem->ApplyToGameState(GetNightShiftGameState()))
                 {
                         UE_LOG(LogTemp, Log, TEXT("[HubGameMode] BeginPlay - Restored run from ProgressionSubsystem"));
                         bRestoredRun = true;
@@ -56,9 +57,9 @@ void AHubGameMode::BeginPlay()
         }
 }
 
-AEMRRunGameState* AHubGameMode::GetRunGameState() const
+AEMRNightShiftGameState* AHubGameMode::GetNightShiftGameState() const
 {
-        return GetGameState<AEMRRunGameState>();
+        return GetGameState<AEMRNightShiftGameState>();
 }
 
 UEMRRunProgressionSubsystem* AHubGameMode::GetRunProgressionSubsystem() const
@@ -71,11 +72,27 @@ UEMRRunProgressionSubsystem* AHubGameMode::GetRunProgressionSubsystem() const
         return GetGameInstance()->GetSubsystem<UEMRRunProgressionSubsystem>();
 }
 
+UEMRRunRulesSubsystem* AHubGameMode::GetRunRulesSubsystem() const
+{
+        if (RunRulesSubsystem.IsValid())
+        {
+                return RunRulesSubsystem.Get();
+        }
+
+        if (!GetGameInstance())
+        {
+                return nullptr;
+        }
+
+        RunRulesSubsystem = GetGameInstance()->GetSubsystem<UEMRRunRulesSubsystem>();
+        return RunRulesSubsystem.Get();
+}
+
 void AHubGameMode::SyncRunStateToSubsystem()
 {
         if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
         {
-                ProgressionSubsystem->CacheFromGameState(GetRunGameState());
+                ProgressionSubsystem->CacheFromGameState(GetNightShiftGameState());
         }
 }
 
@@ -83,16 +100,17 @@ void AHubGameMode::StartNewRun()
 {
         UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] StartNewRun"));
 
-        AEMRRunGameState* RunGS = GetRunGameState();
+        AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
         if (!RunGS)
         {
                 UE_LOG(LogTemp, Warning, TEXT("[HubGameMode] StartNewRun: Run GameState is null"));
                 return;
         }
 
-        RunGS->SetRunFailed(false);
-        RunGS->SetFinalMissionUnlocked(false);
-        RunGS->SetRunPhase(EER_RunPhase::Hub);
+        if (UEMRRunRulesSubsystem* RunRules = GetRunRulesSubsystem())
+        {
+                RunRules->InitializeNewRun(RunGS);
+        }
 
         if (UWorld* World = GetWorld())
         {
@@ -115,24 +133,16 @@ void AHubGameMode::SetupCycle(int32 CycleIndex)
 {
         UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] SetupCycle %d"), CycleIndex);
 
-        AEMRRunGameState* RunGS = GetRunGameState();
+        AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
         if (!RunGS)
         {
                 return;
         }
 
-        const float CurrentTotalRevenue = RunGS->GetTotalRevenue();
-
-        float CycleQuota = CurrentTotalRevenue + 20000.f * (CycleIndex + 1);
-        if (DefaultCycleQuotas.IsValidIndex(CycleIndex))
+        if (UEMRRunRulesSubsystem* RunRules = GetRunRulesSubsystem())
         {
-                CycleQuota = DefaultCycleQuotas[CycleIndex];
+                RunRules->SetupCycle(RunGS, CycleIndex);
         }
-
-        RunGS->SetCurrentCycleInfo(CycleIndex, CycleQuota, CurrentTotalRevenue);
-        RunGS->SetNightShiftIndexInCycle(0);
-
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Cycle %d quota set to %.2f"), CycleIndex, CycleQuota);
 
         SyncRunStateToSubsystem();
 }
@@ -141,7 +151,7 @@ void AHubGameMode::PrepareNextNightShiftSelection()
 {
         UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] PrepareNextNightShiftSelection - Starting"));
 
-        AEMRRunGameState* RunGS = GetRunGameState();
+        AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
         if (!RunGS)
         {
                 UE_LOG(LogTemp, Warning, TEXT("[HubGameMode] PrepareNextNightShiftSelection - No GameState!"));
@@ -318,10 +328,10 @@ void AHubGameMode::StartNightShiftFromSelection(UEMRNightShiftDefinition* Select
                 return;
         }
 
-        AEMRRunGameState* RunGS = GetRunGameState();
+        AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
         if (!RunGS)
         {
-                UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: RunGameState is null"));
+                UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: NightShiftGameState is null"));
                 return;
         }
 
@@ -341,7 +351,7 @@ void AHubGameMode::StartNightShift(UEMRNightShiftDefinition* NightShiftDefinitio
 {
         UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] StartNightShift %s"), NightShiftDefinition ? *NightShiftDefinition->GetName() : TEXT("nullptr"));
 
-        AEMRRunGameState* RunGS = GetRunGameState();
+        AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
         if (!RunGS || !NightShiftDefinition)
         {
                 return;
@@ -379,7 +389,7 @@ bool AHubGameMode::TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftD
                 return false;
         }
 
-        AEMRRunGameState* RunGS = GetRunGameState();
+        AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
         if (!RunGS)
         {
                 return false;
@@ -388,7 +398,7 @@ bool AHubGameMode::TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftD
         if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
         {
                 ProgressionSubsystem->SetPendingNightShiftForTravel(NightShiftDefinition);
-                ProgressionSubsystem->CacheFromGameState(GetRunGameState());
+                ProgressionSubsystem->CacheFromGameState(GetNightShiftGameState());
         }
         else
         {
@@ -449,7 +459,7 @@ void AHubGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
 
 void AHubGameMode::HandleRestoredRunState()
 {
-        AEMRRunGameState* RunGS = GetRunGameState();
+        AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
         if (!RunGS)
         {
                 return;

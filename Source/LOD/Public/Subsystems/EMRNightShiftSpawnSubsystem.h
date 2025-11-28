@@ -3,7 +3,7 @@
 #include "Data/EMRNightShiftDefinition.h"
 #include "EMRNightShiftSpawnSubsystem.generated.h"
 
-class AEMRRunGameState;
+class AEMRNightShiftGameState;
 class UCurveFloat;
 class UDataTable;
 
@@ -156,7 +156,7 @@ private:
     FTransform BuildSpawnTransform() const;
     void EnqueueSpawnRequest(const FGameplayTagContainer& SourceTags);
     void EnqueueImmediateRequest(const FGameplayTagContainer& SourceTags);
-    AEMRRunGameState* GetRunGameState() const;
+    AEMRNightShiftGameState* GetNightShiftGameState() const;
 
     FVector ComputeSpawnOffset() const;
 

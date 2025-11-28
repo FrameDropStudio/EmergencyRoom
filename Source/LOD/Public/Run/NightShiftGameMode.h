@@ -6,8 +6,9 @@
 
 class AEMRPatient;
 class UEMRNightShiftDefinition;
-class AEMRRunGameState;
+class AEMRNightShiftGameState;
 class UEMRRunProgressionSubsystem;
+class UEMRRunRulesSubsystem;
 class UEMRNightShiftSpawnSubsystem;
 class UEMRPatientPoolSubsystem;
 class UEMRExamQueueSubsystem;
@@ -35,23 +36,19 @@ public:
         float GetPatienceReputationPenalty() const { return PatienceReputationPenalty; }
 
 protected:
-        AEMRRunGameState* GetRunGameState() const;
+        AEMRNightShiftGameState* GetNightShiftGameState() const;
         UEMRRunProgressionSubsystem* GetRunProgressionSubsystem() const;
+        UEMRRunRulesSubsystem* GetRunRulesSubsystem() const;
         void SyncRunStateToSubsystem();
 
         bool TravelToHubLevel();
         void NotifyControllersOfPendingTravel(const FString& TravelURL);
 
         void HandleNightShiftFinished();
-        void EvaluateEndOfCycle();
-        void HandleRunFailed();
-        void HandleFinalMissionUnlocked();
         void HandleRestoredRunState();
 
         void StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* NightShiftDefinition);
         void ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient);
-
-        void SetupCycle(int32 CycleIndex);
 
         /*-------------------------------------------------
             Data & configuration
@@ -64,20 +61,12 @@ protected:
         UPROPERTY(EditDefaultsOnly, Category="EMR|Patients")
         TSubclassOf<AEMRPatient> DefaultPatientBlueprintClass;
 
-        /** Number of NightShifts that compose a cycle. */
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
-        int32 NightShiftsPerCycle = 3;
-
-        /** Total number of cycles before the final mission is unlocked. */
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
-        int32 MaxCycles = 3;
-
-        /** Default cycle quotas for the run. */
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
-        TArray<float> DefaultCycleQuotas;
-
         /** Flat reputation loss applied when a patient leaves due to zero patience. */
         UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Economy")
         float PatienceReputationPenalty = 5.f;
+
+private:
+        UPROPERTY()
+        TWeakObjectPtr<UEMRRunRulesSubsystem> RunRulesSubsystem;
 };
 

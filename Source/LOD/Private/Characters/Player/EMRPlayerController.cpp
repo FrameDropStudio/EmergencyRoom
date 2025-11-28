@@ -14,7 +14,7 @@
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "UI/Machines/EMRBaseMachineTaskWidget.h"
 #include "UI/Machines/EMRMachineInteractionWidget.h"
-#include "Framework/EMRRunGameState.h"
+#include "Framework/EMRNightShiftGameState.h"
 #include "UI/EMRGameplayWidget.h"
 #include "Environment/EMRWaitingRoomArea.h"
 #include "Environment/EMRWaitingRoomManagerComponent.h"
@@ -427,7 +427,7 @@ void AEMRPlayerController::BeginPlay()
 
     if (IsLocalController())
     {
-        if (AEMRRunGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRRunGameState>() : nullptr)
+        if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
         {
             PendingTravelDelegateHandle = RunGS->OnPendingTravelChanged().AddUObject(this, &ThisClass::HandlePendingTravelUpdated);
             HandlePendingTravelUpdated();
@@ -441,7 +441,7 @@ void AEMRPlayerController::OnRep_PlayerState()
 
     if (IsLocalController())
     {
-        if (AEMRRunGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRRunGameState>() : nullptr)
+        if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
         {
             if (!PendingTravelDelegateHandle.IsValid())
             {
@@ -457,7 +457,7 @@ void AEMRPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     if (PendingTravelDelegateHandle.IsValid())
     {
-        if (AEMRRunGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRRunGameState>() : nullptr)
+        if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
         {
             RunGS->OnPendingTravelChanged().Remove(PendingTravelDelegateHandle);
         }
@@ -475,7 +475,7 @@ void AEMRPlayerController::HandlePendingTravelUpdated()
     }
 
     const UWorld* World = GetWorld();
-    const AEMRRunGameState* RunGS = World ? World->GetGameState<AEMRRunGameState>() : nullptr;
+    const AEMRNightShiftGameState* RunGS = World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
     if (!RunGS)
     {
         return;

@@ -1,7 +1,7 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "Framework/EMRRunGameState.h"
+#include "Framework/EMRNightShiftGameState.h"
 
 #include "Data/EMRNightShiftDefinition.h"
 #include "Run/NightShiftGameMode.h"
@@ -14,7 +14,7 @@
 #include "Curves/CurveFloat.h"
 
 
-AEMRRunGameState::AEMRRunGameState()
+AEMRNightShiftGameState::AEMRNightShiftGameState()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
@@ -26,11 +26,11 @@ AEMRRunGameState::AEMRRunGameState()
 }
 
 
-void AEMRRunGameState::BeginPlay()
+void AEMRNightShiftGameState::BeginPlay()
 {
     Super::BeginPlay();
 
-	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] BeginPlay - Authority=%s"), HasAuthority() ? TEXT("YES") : TEXT("NO"));
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] BeginPlay - Authority=%s"), HasAuthority() ? TEXT("YES") : TEXT("NO"));
 
     if (!HasAuthority())
     {
@@ -66,13 +66,13 @@ void AEMRRunGameState::BeginPlay()
 
 	if (NextNightShiftsAvailable.Num() > 0)
 	{
-		UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] BeginPlay - NextNightShiftsAlreadyAvailable=%d"), NextNightShiftsAvailable.Num());
+		UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] BeginPlay - NextNightShiftsAlreadyAvailable=%d"), NextNightShiftsAvailable.Num());
 		NextNightShiftsChangedDelegate.Broadcast();
 	}
 }
 
 
-void AEMRRunGameState::Tick(float DeltaSeconds)
+void AEMRNightShiftGameState::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
 
@@ -122,7 +122,7 @@ void AEMRRunGameState::Tick(float DeltaSeconds)
 }
 
 
-void AEMRRunGameState::UpdateDebugSnapshots()
+void AEMRNightShiftGameState::UpdateDebugSnapshots()
 {
     if (const UWorld* World = GetWorld())
     {
@@ -150,7 +150,7 @@ void AEMRRunGameState::UpdateDebugSnapshots()
     }
 }
 
-void AEMRRunGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+void AEMRNightShiftGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
@@ -179,24 +179,24 @@ void AEMRRunGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 }
 
 
-UAbilitySystemComponent* AEMRRunGameState::GetAbilitySystemComponent() const
+UAbilitySystemComponent* AEMRNightShiftGameState::GetAbilitySystemComponent() const
 {
 	return TeamASC;
 }
 
 
-float AEMRRunGameState::GetTotalRevenue() const
+float AEMRNightShiftGameState::GetTotalRevenue() const
 {
         return TeamAttributeSet ? TeamAttributeSet->GetTotalRevenue() : 0.0f;
 }
 
 
-float AEMRRunGameState::GetBudget() const
+float AEMRNightShiftGameState::GetBudget() const
 {
         return TeamAttributeSet ? TeamAttributeSet->GetBudget() : 0.0f;
 }
 
-void AEMRRunGameState::SetTotalRevenue(float NewTotalRevenue)
+void AEMRNightShiftGameState::SetTotalRevenue(float NewTotalRevenue)
 {
     if (!HasAuthority() || !TeamAttributeSet)
     {
@@ -206,7 +206,7 @@ void AEMRRunGameState::SetTotalRevenue(float NewTotalRevenue)
     TeamAttributeSet->SetTotalRevenue(NewTotalRevenue);
 }
 
-void AEMRRunGameState::SetBudget(float NewBudget)
+void AEMRNightShiftGameState::SetBudget(float NewBudget)
 {
     if (!HasAuthority() || !TeamAttributeSet)
     {
@@ -217,13 +217,13 @@ void AEMRRunGameState::SetBudget(float NewBudget)
 }
 
 
-float AEMRRunGameState::GetReputation() const
+float AEMRNightShiftGameState::GetReputation() const
 {
     return TeamAttributeSet ? TeamAttributeSet->GetReputation() : 0.0f;
 }
 
 
-float AEMRRunGameState::GetCurrentCycleRevenue() const
+float AEMRNightShiftGameState::GetCurrentCycleRevenue() const
 {
     const float CycleRevenue = GetTotalRevenue() - CurrentCycleStartRevenue;
     return FMath::Max(0.f, CycleRevenue);
@@ -231,7 +231,7 @@ float AEMRRunGameState::GetCurrentCycleRevenue() const
 
 
 
-void AEMRRunGameState::SetRunPhase(EER_RunPhase NewPhase)
+void AEMRNightShiftGameState::SetRunPhase(EER_RunPhase NewPhase)
 {
     if (!HasAuthority())
     {
@@ -240,7 +240,7 @@ void AEMRRunGameState::SetRunPhase(EER_RunPhase NewPhase)
 
     const EER_RunPhase PreviousPhase = RunPhase;
 
-    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetRunPhase %d -> %d"), static_cast<int32>(RunPhase), static_cast<int32>(NewPhase));
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] SetRunPhase %d -> %d"), static_cast<int32>(RunPhase), static_cast<int32>(NewPhase));
     RunPhase = NewPhase;
 
     if (PreviousPhase != EER_RunPhase::RunFinished && NewPhase == EER_RunPhase::RunFinished)
@@ -283,38 +283,38 @@ void AEMRRunGameState::SetRunPhase(EER_RunPhase NewPhase)
 }
 
 
-void AEMRRunGameState::SetRunFailed(bool bFailed)
+void AEMRNightShiftGameState::SetRunFailed(bool bFailed)
 {
 	if (!HasAuthority())
 	{
 		return;
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetRunFailed %d"), bFailed);
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] SetRunFailed %d"), bFailed);
 	bRunFailed = bFailed;
 }
 
 
-void AEMRRunGameState::SetFinalMissionUnlocked(bool bUnlocked)
+void AEMRNightShiftGameState::SetFinalMissionUnlocked(bool bUnlocked)
 {
 	if (!HasAuthority())
 	{
 		return;
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetFinalMissionUnlocked %d"), bUnlocked);
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] SetFinalMissionUnlocked %d"), bUnlocked);
 	bFinalMissionUnlocked = bUnlocked;
 }
 
 
-void AEMRRunGameState::SetCurrentCycleInfo(int32 NewCycleIndex, float NewCycleQuota, float NewCycleStartRevenue)
+void AEMRNightShiftGameState::SetCurrentCycleInfo(int32 NewCycleIndex, float NewCycleQuota, float NewCycleStartRevenue)
 {
 	if (!HasAuthority())
 	{
 		return;
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetCurrentCycleInfo Cycle=%d Quota=%.2f StartRevenue=%.2f"), NewCycleIndex, NewCycleQuota, NewCycleStartRevenue);
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] SetCurrentCycleInfo Cycle=%d Quota=%.2f StartRevenue=%.2f"), NewCycleIndex, NewCycleQuota, NewCycleStartRevenue);
 
 	CurrentCycleIndex        = NewCycleIndex;
 	CurrentCycleQuota        = NewCycleQuota;
@@ -323,19 +323,19 @@ void AEMRRunGameState::SetCurrentCycleInfo(int32 NewCycleIndex, float NewCycleQu
 	OnRep_CurrentCycleQuota();
 }
 
-void AEMRRunGameState::SetNightShiftIndexInCycle(int32 NewNightShiftIndex)
+void AEMRNightShiftGameState::SetNightShiftIndexInCycle(int32 NewNightShiftIndex)
 {
 	if (!HasAuthority())
 	{
 		return;
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetNightShiftIndexInCycle %d"), NewNightShiftIndex);
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] SetNightShiftIndexInCycle %d"), NewNightShiftIndex);
 	NightShiftIndexInCycle = NewNightShiftIndex;
 }
 
 
-void AEMRRunGameState::SetRemainingTimeInNightShift(float NewRemainingTime)
+void AEMRNightShiftGameState::SetRemainingTimeInNightShift(float NewRemainingTime)
 {
 	if (!HasAuthority())
 	{
@@ -348,18 +348,18 @@ void AEMRRunGameState::SetRemainingTimeInNightShift(float NewRemainingTime)
 }
 
 
-void AEMRRunGameState::SetCurrentNightShiftDefinition(UEMRNightShiftDefinition* NewNightShift)
+void AEMRNightShiftGameState::SetCurrentNightShiftDefinition(UEMRNightShiftDefinition* NewNightShift)
 {
         if (!HasAuthority())
         {
                 return;
         }
 
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetCurrentNightShiftDefinition %s"), NewNightShift ? *NewNightShift->GetName() : TEXT("nullptr"));
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] SetCurrentNightShiftDefinition %s"), NewNightShift ? *NewNightShift->GetName() : TEXT("nullptr"));
         CurrentNightShiftDefinition = NewNightShift;
 }
 
-void AEMRRunGameState::SetNightShiftOvertimeActive(bool bInOvertime)
+void AEMRNightShiftGameState::SetNightShiftOvertimeActive(bool bInOvertime)
 {
     if (!HasAuthority())
     {
@@ -371,14 +371,14 @@ void AEMRRunGameState::SetNightShiftOvertimeActive(bool bInOvertime)
         return;
     }
 
-    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetNightShiftOvertimeActive %d"), bInOvertime);
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] SetNightShiftOvertimeActive %d"), bInOvertime);
     bIsInNightShiftOvertime = bInOvertime;
     ResetNightShiftOvertimeProgress();
 
     OnRep_NightShiftOvertime();
 }
 
-void AEMRRunGameState::ResetNightShiftOvertimeProgress()
+void AEMRNightShiftGameState::ResetNightShiftOvertimeProgress()
 {
     NightShiftOvertimeElapsedSeconds = 0.f;
     CachedPatienceDrainMultiplier = GetOvertimePatienceDrainMultiplier();
@@ -395,7 +395,7 @@ void AEMRRunGameState::ResetNightShiftOvertimeProgress()
     }
 }
 
-float AEMRRunGameState::GetOvertimeDifficultyMultiplier() const
+float AEMRNightShiftGameState::GetOvertimeDifficultyMultiplier() const
 {
     if (!bIsInNightShiftOvertime)
     {
@@ -411,7 +411,7 @@ float AEMRRunGameState::GetOvertimeDifficultyMultiplier() const
     return 1.f;
 }
 
-float AEMRRunGameState::GetOvertimeSpawnRateMultiplier() const
+float AEMRNightShiftGameState::GetOvertimeSpawnRateMultiplier() const
 {
 	if (!bIsInNightShiftOvertime)
 	{
@@ -421,7 +421,7 @@ float AEMRRunGameState::GetOvertimeSpawnRateMultiplier() const
 	return GetOvertimeDifficultyMultiplier() * OvertimeSpawnRateScalar;
 }
 
-float AEMRRunGameState::GetOvertimePatienceDrainMultiplier() const
+float AEMRNightShiftGameState::GetOvertimePatienceDrainMultiplier() const
 {
 	if (!bIsInNightShiftOvertime)
 	{
@@ -431,14 +431,14 @@ float AEMRRunGameState::GetOvertimePatienceDrainMultiplier() const
 	return GetOvertimeDifficultyMultiplier() * OvertimePatienceDrainScalar;
 }
 
-void AEMRRunGameState::SetAvailableNextNightShifts(const TArray<UEMRNightShiftDefinition*>& NewList)
+void AEMRNightShiftGameState::SetAvailableNextNightShifts(const TArray<UEMRNightShiftDefinition*>& NewList)
 {
 	if (!HasAuthority())
 	{
 		return;
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetAvailableNextNightShifts Count=%d"), NewList.Num());
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] SetAvailableNextNightShifts Count=%d"), NewList.Num());
 	NextNightShiftsAvailable.Reset();
 	for (UEMRNightShiftDefinition* NightShiftDef : NewList)
 	{
@@ -450,7 +450,7 @@ void AEMRRunGameState::SetAvailableNextNightShifts(const TArray<UEMRNightShiftDe
 	OnRep_NextNightShiftsAvailable();
 }
 
-void AEMRRunGameState::SetNightShiftSelectionLocked(bool bLocked)
+void AEMRNightShiftGameState::SetNightShiftSelectionLocked(bool bLocked)
 {
 	if (!HasAuthority())
 	{
@@ -462,12 +462,12 @@ void AEMRRunGameState::SetNightShiftSelectionLocked(bool bLocked)
 		return;
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] SetNightShiftSelectionLocked %d"), bLocked);
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] SetNightShiftSelectionLocked %d"), bLocked);
 	bNightShiftSelectionLocked = bLocked;
 	OnRep_NightShiftSelectionLocked();
 }
 
-void AEMRRunGameState::SetPendingTravelURL(const FString& NewURL)
+void AEMRNightShiftGameState::SetPendingTravelURL(const FString& NewURL)
 {
 	if (!HasAuthority())
 	{
@@ -483,37 +483,37 @@ void AEMRRunGameState::SetPendingTravelURL(const FString& NewURL)
 	OnRep_PendingTravelURL();
 }
 
-void AEMRRunGameState::ClearPendingTravelURL()
+void AEMRNightShiftGameState::ClearPendingTravelURL()
 {
 	SetPendingTravelURL(TEXT(""));
 }
 
-void AEMRRunGameState::ClearNightShiftSelectionLock()
+void AEMRNightShiftGameState::ClearNightShiftSelectionLock()
 {
 	SetNightShiftSelectionLocked(false);
 }
 
 
-void AEMRRunGameState::OnRep_RunPhase()
+void AEMRNightShiftGameState::OnRep_RunPhase()
 {
 	
 }
 
 
-void AEMRRunGameState::OnRep_CurrentCycleQuota()
+void AEMRNightShiftGameState::OnRep_CurrentCycleQuota()
 {
 	
 }
 
 
-void AEMRRunGameState::OnRep_RemainingTimeInNightShift()
+void AEMRNightShiftGameState::OnRep_RemainingTimeInNightShift()
 {
 
 }
 
-void AEMRRunGameState::OnRep_NightShiftOvertime()
+void AEMRNightShiftGameState::OnRep_NightShiftOvertime()
 {
-    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] OnRep_NightShiftOvertime - Active=%s"), bIsInNightShiftOvertime ? TEXT("true") : TEXT("false"));
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] OnRep_NightShiftOvertime - Active=%s"), bIsInNightShiftOvertime ? TEXT("true") : TEXT("false"));
 
     if (bIsInNightShiftOvertime)
     {
@@ -521,22 +521,22 @@ void AEMRRunGameState::OnRep_NightShiftOvertime()
     }
 }
 
-void AEMRRunGameState::OnRep_NextNightShiftsAvailable()
+void AEMRNightShiftGameState::OnRep_NextNightShiftsAvailable()
 {
-	UE_LOG(LogTemp, Log, TEXT("[RunGameState] OnRep_NextNightShiftsAvailable - %d NightShifts available"), 
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftGameState] OnRep_NextNightShiftsAvailable - %d NightShifts available"), 
 	NextNightShiftsAvailable.Num());
 
 	NextNightShiftsChangedDelegate.Broadcast();
 }
 
-void AEMRRunGameState::OnRep_NightShiftSelectionLocked()
+void AEMRNightShiftGameState::OnRep_NightShiftSelectionLocked()
 {
-	UE_LOG(LogTemp, Log, TEXT("[RunGameState] OnRep_NightShiftSelectionLocked - Locked=%s"), bNightShiftSelectionLocked ? TEXT("true") : TEXT("false"));
+	UE_LOG(LogTemp, Log, TEXT("[NightShiftGameState] OnRep_NightShiftSelectionLocked - Locked=%s"), bNightShiftSelectionLocked ? TEXT("true") : TEXT("false"));
 	NightShiftSelectionLockedDelegate.Broadcast();
 }
 
-void AEMRRunGameState::OnRep_PendingTravelURL()
+void AEMRNightShiftGameState::OnRep_PendingTravelURL()
 {
-    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] OnRep_PendingTravelURL -> %s"), PendingTravelURL.IsEmpty() ? TEXT("<none>") : *PendingTravelURL);
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] OnRep_PendingTravelURL -> %s"), PendingTravelURL.IsEmpty() ? TEXT("<none>") : *PendingTravelURL);
     PendingTravelChangedDelegate.Broadcast();
 }

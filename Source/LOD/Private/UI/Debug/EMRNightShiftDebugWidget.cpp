@@ -3,7 +3,7 @@
 #include "Components/ScrollBox.h"
 #include "Components/TextBlock.h"
 #include "Data/EMRNightShiftDefinition.h"
-#include "Framework/EMRRunGameState.h"
+#include "Framework/EMRNightShiftGameState.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
 #include "Blueprint/WidgetTree.h"
@@ -38,15 +38,15 @@ void UEMRNightShiftDebugWidget::RefreshDebugInfo()
     TStringBuilder<2048> Builder;
 
     const UWorld* World = GetWorld();
-    const AEMRRunGameState* RunGameState = World ? World->GetGameState<AEMRRunGameState>() : nullptr;
+    const AEMRNightShiftGameState* NightShiftGameState = World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
     const UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World ? World->GetSubsystem<UEMRNightShiftSpawnSubsystem>() : nullptr;
     const UEMRPatientPoolSubsystem* PoolSubsystem = World ? World->GetSubsystem<UEMRPatientPoolSubsystem>() : nullptr;
 
-    AppendNightShiftSection(Builder, RunGameState);
+    AppendNightShiftSection(Builder, NightShiftGameState);
     Builder.Append(TEXT("\n"));
-    AppendSpawnSubsystemSection(Builder, RunGameState, SpawnSubsystem);
+    AppendSpawnSubsystemSection(Builder, NightShiftGameState, SpawnSubsystem);
     Builder.Append(TEXT("\n"));
-    AppendPatientPoolSection(Builder, RunGameState, PoolSubsystem);
+    AppendPatientPoolSection(Builder, NightShiftGameState, PoolSubsystem);
 
     if (DebugTextBlock)
     {
@@ -80,19 +80,19 @@ void UEMRNightShiftDebugWidget::EnsureWidgetHierarchy()
     }
 }
 
-void UEMRNightShiftDebugWidget::AppendNightShiftSection(FStringBuilderBase& Builder, const AEMRRunGameState* RunGameState) const
+void UEMRNightShiftDebugWidget::AppendNightShiftSection(FStringBuilderBase& Builder, const AEMRNightShiftGameState* NightShiftGameState) const
 {
     Builder.Append(TEXT("=== NightShift ===\n"));
 
-    if (!RunGameState)
+    if (!NightShiftGameState)
     {
-        Builder.Append(TEXT("No RunGameState available.\n"));
+        Builder.Append(TEXT("No NightShiftGameState available.\n"));
         return;
     }
 
-    Builder.Appendf(TEXT("RunPhase: %d | RemainingTime: %.2fs\n"), static_cast<int32>(RunGameState->GetRunPhase()), RunGameState->GetRemainingTimeInNightShift());
+    Builder.Appendf(TEXT("RunPhase: %d | RemainingTime: %.2fs\n"), static_cast<int32>(NightShiftGameState->GetRunPhase()), NightShiftGameState->GetRemainingTimeInNightShift());
 
-    if (const UEMRNightShiftDefinition* Definition = RunGameState->GetCurrentNightShiftDefinition())
+    if (const UEMRNightShiftDefinition* Definition = NightShiftGameState->GetCurrentNightShiftDefinition())
     {
         Builder.Appendf(TEXT("Definition: %s (%s)\n"), *Definition->GetName(), *Definition->GetEffectiveNightShiftId().ToString());
         Builder.Appendf(TEXT("Difficulty: %s | Revenue: %s | ExpectedDuration: %.0fs\n"),
@@ -108,16 +108,16 @@ void UEMRNightShiftDebugWidget::AppendNightShiftSection(FStringBuilderBase& Buil
     }
 }
 
-void UEMRNightShiftDebugWidget::AppendSpawnSubsystemSection(FStringBuilderBase& Builder, const AEMRRunGameState* RunGameState, const UEMRNightShiftSpawnSubsystem* SpawnSubsystem) const
+void UEMRNightShiftDebugWidget::AppendSpawnSubsystemSection(FStringBuilderBase& Builder, const AEMRNightShiftGameState* NightShiftGameState, const UEMRNightShiftSpawnSubsystem* SpawnSubsystem) const
 {
     Builder.Append(TEXT("=== Spawn Subsystem ===\n"));
 
     FEMRNightShiftSpawnDebugInfo DebugInfo;
     bool bHasInfo = false;
 
-    if (RunGameState && RunGameState->HasReplicatedSpawnDebugInfo())
+    if (NightShiftGameState && NightShiftGameState->HasReplicatedSpawnDebugInfo())
     {
-        DebugInfo = RunGameState->GetReplicatedSpawnDebugInfo();
+        DebugInfo = NightShiftGameState->GetReplicatedSpawnDebugInfo();
         bHasInfo = true;
     }
     else if (SpawnSubsystem)
@@ -185,16 +185,16 @@ void UEMRNightShiftDebugWidget::AppendSpawnSubsystemSection(FStringBuilderBase& 
     }
 }
 
-void UEMRNightShiftDebugWidget::AppendPatientPoolSection(FStringBuilderBase& Builder, const AEMRRunGameState* RunGameState, const UEMRPatientPoolSubsystem* PoolSubsystem) const
+void UEMRNightShiftDebugWidget::AppendPatientPoolSection(FStringBuilderBase& Builder, const AEMRNightShiftGameState* NightShiftGameState, const UEMRPatientPoolSubsystem* PoolSubsystem) const
 {
     Builder.Append(TEXT("=== Patient Pool ===\n"));
 
     FEMRPatientPoolDebugInfo DebugInfo;
     bool bHasInfo = false;
 
-    if (RunGameState && RunGameState->HasReplicatedPatientPoolDebugInfo())
+    if (NightShiftGameState && NightShiftGameState->HasReplicatedPatientPoolDebugInfo())
     {
-        DebugInfo = RunGameState->GetReplicatedPatientPoolDebugInfo();
+        DebugInfo = NightShiftGameState->GetReplicatedPatientPoolDebugInfo();
         bHasInfo = true;
     }
     else if (PoolSubsystem)

@@ -2,14 +2,14 @@
 
 #include "AbilitySystemComponent.h"
 #include "Components/TextBlock.h"
-#include "Framework/EMRRunGameState.h"
+#include "Framework/EMRNightShiftGameState.h"
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
 
 void UEMRNightShiftStatusWidget::NativeConstruct()
 {
     Super::NativeConstruct();
 
-    CachedRunGameState = GetWorld() ? GetWorld()->GetGameState<AEMRRunGameState>() : nullptr;
+    CachedNightShiftGameState = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr;
     InitializeFromRunState();
     TryBindToTeamASC();
 }
@@ -18,7 +18,7 @@ void UEMRNightShiftStatusWidget::NativeConstruct()
 void UEMRNightShiftStatusWidget::NativeDestruct()
 {
     UnbindFromTeamASC();
-    CachedRunGameState.Reset();
+    CachedNightShiftGameState.Reset();
 
     Super::NativeDestruct();
 }
@@ -28,15 +28,15 @@ void UEMRNightShiftStatusWidget::NativeTick(const FGeometry& MyGeometry, float I
 {
     Super::NativeTick(MyGeometry, InDeltaTime);
 
-    if (!CachedRunGameState.IsValid())
+    if (!CachedNightShiftGameState.IsValid())
     {
-        CachedRunGameState = GetWorld() ? GetWorld()->GetGameState<AEMRRunGameState>() : nullptr;
+        CachedNightShiftGameState = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr;
         InitializeFromRunState();
         TryBindToTeamASC();
         return;
     }
 
-    if (AEMRRunGameState* RunGS = CachedRunGameState.Get())
+    if (AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get())
     {
         const float Remaining = RunGS->GetRemainingTimeInNightShift();
         if (!FMath::IsNearlyEqual(Remaining, CachedRemainingTime))
@@ -64,7 +64,7 @@ void UEMRNightShiftStatusWidget::NativeTick(const FGeometry& MyGeometry, float I
 
 void UEMRNightShiftStatusWidget::InitializeFromRunState()
 {
-    if (AEMRRunGameState* RunGS = CachedRunGameState.Get())
+    if (AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get())
     {
         CachedQuota = RunGS->GetCurrentCycleQuota();
         CachedRemainingTime = RunGS->GetRemainingTimeInNightShift();
@@ -78,18 +78,18 @@ void UEMRNightShiftStatusWidget::InitializeFromRunState()
 
 void UEMRNightShiftStatusWidget::TryBindToTeamASC()
 {
-    if (!CachedRunGameState.IsValid())
+    if (!CachedNightShiftGameState.IsValid())
     {
         return;
     }
 
-    if (UAbilitySystemComponent* TeamASC = CachedRunGameState->GetAbilitySystemComponent())
+    if (UAbilitySystemComponent* TeamASC = CachedNightShiftGameState->GetAbilitySystemComponent())
     {
         CachedTeamASC = TeamASC;
 
         const float InitialReputation = TeamASC->GetNumericAttribute(UEMRTeamAttributeSet::GetReputationAttribute());
 
-        UpdateCycleRevenue(CachedRunGameState->GetCurrentCycleRevenue());
+        UpdateCycleRevenue(CachedNightShiftGameState->GetCurrentCycleRevenue());
         UpdateReputation(InitialReputation);
 
         RevenueDelegateHandle = TeamASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetTotalRevenueAttribute())
@@ -190,9 +190,9 @@ void UEMRNightShiftStatusWidget::UpdateReputation(float NewReputation)
 void UEMRNightShiftStatusWidget::OnRevenueChanged(const FOnAttributeChangeData& ChangeData)
 {
     const float CycleRevenue = ChangeData.NewValue;
-    if (CachedRunGameState.IsValid())
+    if (CachedNightShiftGameState.IsValid())
     {
-        UpdateCycleRevenue(CycleRevenue - CachedRunGameState->GetCurrentCycleStartRevenue());
+        UpdateCycleRevenue(CycleRevenue - CachedNightShiftGameState->GetCurrentCycleStartRevenue());
     }
     else
     {

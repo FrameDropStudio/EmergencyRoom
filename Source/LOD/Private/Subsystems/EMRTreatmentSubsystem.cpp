@@ -8,7 +8,7 @@
 #include "GAS/Attributes/EMRPatientAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Framework/EMRAssetManager.h"
-#include "Framework/EMRRunGameState.h"
+#include "Framework/EMRNightShiftGameState.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "Characters/Patient/EMRPatientData.h"
@@ -640,8 +640,8 @@ void UEMRTreatmentSubsystem::ApplyPatientReward(AEMRPatient* Patient, float Mone
         return;
     }
 
-    AEMRRunGameState* RunGameState = World->GetGameState<AEMRRunGameState>();
-    UAbilitySystemComponent* TeamASC = RunGameState ? RunGameState->GetAbilitySystemComponent() : nullptr;
+    AEMRNightShiftGameState* NightShiftGameState = World->GetGameState<AEMRNightShiftGameState>();
+    UAbilitySystemComponent* TeamASC = NightShiftGameState ? NightShiftGameState->GetAbilitySystemComponent() : nullptr;
     if (!TeamASC)
     {
         UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Team ASC not available for payment"));
