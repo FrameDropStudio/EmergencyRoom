@@ -219,30 +219,30 @@ bool UEMRAssetManager::CollectLoadedSubsystemConfig(TArray<const UEMRSubsystemCo
 
 void UEMRAssetManager::LoadRunRulesData(const FStreamableDelegate& LoadFinishedCallback)
 {
-        LoadPrimaryAssetsWithType(UEMRRunRulesData::GetRunRulesAssetType(), TArray<FName>(), FStreamableDelegate::CreateUObject(this, &ThisClass::OnRunRulesDataLoadFinished, LoadFinishedCallback));
+    LoadPrimaryAssetsWithType(UEMRRunRulesData::GetRunRulesAssetType(), TArray<FName>(), FStreamableDelegate::CreateUObject(this, &ThisClass::OnRunRulesDataLoadFinished, LoadFinishedCallback));
 }
 
 
 void UEMRAssetManager::OnRunRulesDataLoadFinished(FStreamableDelegate Callback)
 {
-        CollectLoadedRunRulesData(LoadedRunRulesData);
-        Callback.ExecuteIfBound();
+    CollectLoadedRunRulesData(LoadedRunRulesData);
+    Callback.ExecuteIfBound();
 }
 
 
 bool UEMRAssetManager::CollectLoadedRunRulesData(TArray<const UEMRRunRulesData*>& OutLoadedRunRulesData)
 {
-        TArray<UObject*> LoadedObjects;
-        const bool bIsLoaded = GetPrimaryAssetObjectList(UEMRRunRulesData::GetRunRulesAssetType(), LoadedObjects);
+    TArray<UObject*> LoadedObjects;
+    const bool bIsLoaded = GetPrimaryAssetObjectList(UEMRRunRulesData::GetRunRulesAssetType(), LoadedObjects);
 
-        if (bIsLoaded)
+    if (bIsLoaded)
+    {
+        for (UObject* ObjectLoaded : LoadedObjects)
         {
-                for (UObject* ObjectLoaded : LoadedObjects)
-                {
-                        OutLoadedRunRulesData.Add(Cast<UEMRRunRulesData>(ObjectLoaded));
-                }
+            OutLoadedRunRulesData.Add(Cast<UEMRRunRulesData>(ObjectLoaded));
         }
+    }
 
-        return bIsLoaded;
+    return bIsLoaded;
 }
 

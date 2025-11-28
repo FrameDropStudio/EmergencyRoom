@@ -27,8 +27,8 @@ public class LOD : ModuleRules
                         "SlateCore",
                         "AIModule",
                         "Niagara",
-                        "GameplayMessageRuntime"
-
+                        "GameplayMessageRuntime",
+                        "EngineSettings"
                 });
 
 		// Uncomment if you are using Slate UI

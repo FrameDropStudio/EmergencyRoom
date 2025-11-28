@@ -15,136 +15,143 @@
 
 AEMRHubGameMode::AEMRHubGameMode()
 {
-        GameStateClass = AEMRHubGameState::StaticClass();
-        bUseSeamlessTravel = true;
+    GameStateClass = AEMRHubGameState::StaticClass();
+    bUseSeamlessTravel = true;
 }
 
 void AEMRHubGameMode::BeginPlay()
 {
-        Super::BeginPlay();
+    Super::BeginPlay();
 
-        UE_LOG(LogTemp, Log, TEXT("[HubGameMode] BeginPlay - HasAuthority: %s"), HasAuthority() ? TEXT("YES") : TEXT("NO"));
+    UE_LOG(LogTemp, Log, TEXT("[HubGameMode] BeginPlay - HasAuthority: %s"), HasAuthority() ? TEXT("YES") : TEXT("NO"));
 
-        if (!HasAuthority())
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
+    AssetManager.LoadPatients(FStreamableDelegate());
+    AssetManager.LoadShopItems(FStreamableDelegate());
+    AssetManager.LoadEconomySystemGenerics(FStreamableDelegate());
+    AssetManager.LoadSubsystemConfig(FStreamableDelegate());
+	AssetManager.LoadRunRulesData(FStreamableDelegate());
+
+    bool bRestoredRun = false;
+    if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+    {
+        if (ProgressionSubsystem->ApplyToGameState(GetNightShiftGameState()))
         {
-                return;
+            UE_LOG(LogTemp, Log, TEXT("[HubGameMode] BeginPlay - Restored run from ProgressionSubsystem"));
+            bRestoredRun = true;
         }
+    }
 
-        UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
-        AssetManager.LoadPatients(FStreamableDelegate());
-        AssetManager.LoadShopItems(FStreamableDelegate());
-        AssetManager.LoadEconomySystemGenerics(FStreamableDelegate());
-        AssetManager.LoadSubsystemConfig(FStreamableDelegate());
-
-        bool bRestoredRun = false;
-        if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
-        {
-                if (ProgressionSubsystem->ApplyToGameState(GetNightShiftGameState()))
-                {
-                        UE_LOG(LogTemp, Log, TEXT("[HubGameMode] BeginPlay - Restored run from ProgressionSubsystem"));
-                        bRestoredRun = true;
-                }
-        }
-
-        if (bRestoredRun)
-        {
-                HandleRestoredRunState();
-        }
-        else
-        {
-                UE_LOG(LogTemp, Log, TEXT("[HubGameMode] BeginPlay - Starting new run"));
-                StartNewRun();
-        }
+    if (bRestoredRun)
+    {
+        HandleRestoredRunState();
+    }
+    else
+    {
+        UE_LOG(LogTemp, Log, TEXT("[HubGameMode] BeginPlay - Starting new run"));
+        StartNewRun();
+    }
 }
+
 
 AEMRNightShiftGameState* AEMRHubGameMode::GetNightShiftGameState() const
 {
-        return GetGameState<AEMRNightShiftGameState>();
+    return GetGameState<AEMRNightShiftGameState>();
 }
+
 
 UEMRRunProgressionSubsystem* AEMRHubGameMode::GetRunProgressionSubsystem() const
 {
-        if (!GetGameInstance())
-        {
-                return nullptr;
-        }
+    if (!GetGameInstance())
+    {
+        return nullptr;
+    }
 
-        return GetGameInstance()->GetSubsystem<UEMRRunProgressionSubsystem>();
+    return GetGameInstance()->GetSubsystem<UEMRRunProgressionSubsystem>();
 }
+
 
 UEMRRunRulesSubsystem* AEMRHubGameMode::GetRunRulesSubsystem() const
 {
-        if (RunRulesSubsystem.IsValid())
-        {
-                return RunRulesSubsystem.Get();
-        }
-
-        if (!GetGameInstance())
-        {
-                return nullptr;
-        }
-
-        RunRulesSubsystem = GetGameInstance()->GetSubsystem<UEMRRunRulesSubsystem>();
+    if (RunRulesSubsystem.IsValid())
+    {
         return RunRulesSubsystem.Get();
+    }
+
+    if (!GetGameInstance())
+    {
+        return nullptr;
+    }
+
+    RunRulesSubsystem = GetGameInstance()->GetSubsystem<UEMRRunRulesSubsystem>();
+    return RunRulesSubsystem.Get();
 }
+
 
 void AEMRHubGameMode::SyncRunStateToSubsystem()
 {
-        if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
-        {
-                ProgressionSubsystem->CacheFromGameState(GetNightShiftGameState());
-        }
+    if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+    {
+        ProgressionSubsystem->CacheFromGameState(GetNightShiftGameState());
+    }
 }
+
 
 void AEMRHubGameMode::StartNewRun()
 {
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] StartNewRun"));
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] StartNewRun"));
 
-        AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
-        if (!RunGS)
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[HubGameMode] StartNewRun: Run GameState is null"));
+        return;
+    }
+
+    if (UEMRRunRulesSubsystem* RunRules = GetRunRulesSubsystem())
+    {
+        RunRules->InitializeNewRun(RunGS);
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        if (UEMRPatientPoolSubsystem* PatientPoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
         {
-                UE_LOG(LogTemp, Warning, TEXT("[HubGameMode] StartNewRun: Run GameState is null"));
-                return;
+            if (DefaultPatientBlueprintClass)
+            {
+                PatientPoolSubsystem->SetPatientClass(DefaultPatientBlueprintClass);
+            }
+
+            PatientPoolSubsystem->InitializePool(InitialPatientPoolSize);
         }
+    }
 
-        if (UEMRRunRulesSubsystem* RunRules = GetRunRulesSubsystem())
-        {
-                RunRules->InitializeNewRun(RunGS);
-        }
-
-        if (UWorld* World = GetWorld())
-        {
-                if (UEMRPatientPoolSubsystem* PatientPoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
-                {
-                        if (DefaultPatientBlueprintClass)
-                        {
-                                PatientPoolSubsystem->SetPatientClass(DefaultPatientBlueprintClass);
-                        }
-
-                        PatientPoolSubsystem->InitializePool(InitialPatientPoolSize);
-                }
-        }
-
-        SetupCycle(0);
-        PrepareNextNightShiftSelection();
+    SetupCycle(0);
+    PrepareNextNightShiftSelection();
 }
+
 
 void AEMRHubGameMode::SetupCycle(int32 CycleIndex)
 {
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] SetupCycle %d"), CycleIndex);
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] SetupCycle %d"), CycleIndex);
 
-        AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
-        if (!RunGS)
-        {
-                return;
-        }
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        return;
+    }
 
-        if (UEMRRunRulesSubsystem* RunRules = GetRunRulesSubsystem())
-        {
-                RunRules->SetupCycle(RunGS, CycleIndex);
-        }
+    if (UEMRRunRulesSubsystem* RunRules = GetRunRulesSubsystem())
+    {
+        RunRules->SetupCycle(RunGS, CycleIndex);
+    }
 
-        SyncRunStateToSubsystem();
+    SyncRunStateToSubsystem();
 }
 
 void AEMRHubGameMode::PrepareNextNightShiftSelection()

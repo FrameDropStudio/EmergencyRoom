@@ -39,17 +39,12 @@ public:
     int32 GetMaxCycles() const { return MaxCycles; }
 
 private:
-    void ApplyRunRulesData(const UEMRRunRulesData* Data);
-    void OnRunRulesDataLoaded();
+    void ApplyRunRulesData();
 
     void HandleRunFailed(AEMRNightShiftGameState* RunState) const;
     void HandleFinalMissionUnlocked(AEMRNightShiftGameState* RunState) const;
 
 private:
-    /** Optional data asset providing designer-editable run rules. */
-    UPROPERTY(EditDefaultsOnly, Category="EMR|Config")
-    TSoftObjectPtr<UEMRRunRulesData> RunRulesData;
-
     /** Number of NightShifts that compose a cycle. */
     UPROPERTY(VisibleDefaultsOnly, Category="EMR|Config")
     int32 NightShiftsPerCycle = 1;

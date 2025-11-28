@@ -4,11 +4,12 @@
 #include "Framework/EMRAssetManager.h"
 #include "Framework/EMRNightShiftGameState.h"
 
+
 void UEMRRunRulesSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
 
-    UEMRAssetManager::Get().LoadRunRulesData(FStreamableDelegate::CreateUObject(this, &ThisClass::OnRunRulesDataLoaded));
+	ApplyRunRulesData();
 }
 
 
@@ -27,28 +28,25 @@ void UEMRRunRulesSubsystem::InitializeNewRun(AEMRNightShiftGameState* RunState) 
 }
 
 
-void UEMRRunRulesSubsystem::ApplyRunRulesData(const UEMRRunRulesData* Data)
+void UEMRRunRulesSubsystem::ApplyRunRulesData()
 {
-    if (!Data)
-    {
-        return;
-    }
+	TArray<const UEMRRunRulesData*> LoadedRunRules;
+	UEMRAssetManager::Get().CollectLoadedRunRulesData(LoadedRunRules);
 
-    NightShiftsPerCycle = FMath::Max(1, Data->NightShiftsPerCycle);
-    MaxCycles = FMath::Max(1, Data->MaxCycles);
-    DefaultCycleQuotas = Data->DefaultCycleQuotas;
+	const UEMRRunRulesData* RunRulesData = nullptr;
+	if (LoadedRunRules.Num() > 0)
+	{
+		RunRulesData = LoadedRunRules[0];
+	}
+
+	if (RunRulesData)
+	{
+		NightShiftsPerCycle = FMath::Max(1, RunRulesData->NightShiftsPerCycle);
+		MaxCycles = FMath::Max(1, RunRulesData->MaxCycles);
+		DefaultCycleQuotas = RunRulesData->DefaultCycleQuotas;
+	}
 }
 
-void UEMRRunRulesSubsystem::OnRunRulesDataLoaded()
-{
-    TArray<const UEMRRunRulesData*> LoadedRunRules;
-    UEMRAssetManager::Get().CollectLoadedRunRulesData(LoadedRunRules);
-
-    if (LoadedRunRules.Num() > 0)
-    {
-        ApplyRunRulesData(LoadedRunRules[0]);
-    }
-}
 
 void UEMRRunRulesSubsystem::SetupCycle(AEMRNightShiftGameState* RunState, int32 CycleIndex) const
 {
@@ -70,6 +68,7 @@ void UEMRRunRulesSubsystem::SetupCycle(AEMRNightShiftGameState* RunState, int32 
     RunState->SetCurrentCycleInfo(CycleIndex, CycleQuota, CurrentTotalRevenue);
     RunState->SetNightShiftIndexInCycle(0);
 }
+
 
 EER_RunPhase UEMRRunRulesSubsystem::HandleNightShiftCompletion(AEMRNightShiftGameState* RunState) const
 {
@@ -97,6 +96,7 @@ EER_RunPhase UEMRRunRulesSubsystem::HandleNightShiftCompletion(AEMRNightShiftGam
     EvaluateEndOfCycle(RunState);
     return RunState->GetRunPhase();
 }
+
 
 void UEMRRunRulesSubsystem::EvaluateEndOfCycle(AEMRNightShiftGameState* RunState) const
 {
@@ -132,6 +132,7 @@ void UEMRRunRulesSubsystem::EvaluateEndOfCycle(AEMRNightShiftGameState* RunState
     RunState->SetRunPhase(EER_RunPhase::Hub);
 }
 
+
 void UEMRRunRulesSubsystem::HandleRunFailed(AEMRNightShiftGameState* RunState) const
 {
     if (!RunState || !RunState->HasAuthority())
@@ -142,6 +143,7 @@ void UEMRRunRulesSubsystem::HandleRunFailed(AEMRNightShiftGameState* RunState) c
     RunState->SetRunFailed(true);
     RunState->SetRunPhase(EER_RunPhase::RunFinished);
 }
+
 
 void UEMRRunRulesSubsystem::HandleFinalMissionUnlocked(AEMRNightShiftGameState* RunState) const
 {
