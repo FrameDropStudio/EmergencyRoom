@@ -1,20 +1,15 @@
-﻿#include "Framework/EMRGameInstance.h"
+#include "Subsystems/EMRCoreEngineSubsystem.h"
 
 #include "Framework/EMRAssetManager.h"
 
-void UEMRGameInstance::Init()
+void UEMRCoreEngineSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
-    Super::Init();
+    Super::Initialize(Collection);
 
     LoadCorePrimaryAssets();
 }
 
-void UEMRGameInstance::Shutdown()
-{
-    Super::Shutdown();
-}
-
-void UEMRGameInstance::LoadCorePrimaryAssets()
+void UEMRCoreEngineSubsystem::LoadCorePrimaryAssets()
 {
     if (bHasLoadedCoreAssets)
     {
@@ -30,4 +25,3 @@ void UEMRGameInstance::LoadCorePrimaryAssets()
 
     bHasLoadedCoreAssets = true;
 }
-
