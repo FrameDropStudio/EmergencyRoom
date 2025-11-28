@@ -8,6 +8,7 @@
 #include "GAS/EMRTags.h"
 #include "Components/BoxComponent.h"
 #include "GameFramework/Actor.h"
+#include "Net/UnrealNetwork.h"
 #include "UObject/UObjectIterator.h"
 #include "AbilitySystemComponent.h"
 #include "Characters/Patient/EMRPatient.h"
@@ -16,7 +17,15 @@
 UEMRWaitingRoomManagerComponent::UEMRWaitingRoomManagerComponent()
 {
     PrimaryComponentTick.bCanEverTick = false;
-    SetIsReplicatedByDefault(false);
+    SetIsReplicatedByDefault(true);
+}
+
+void UEMRWaitingRoomManagerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+    DOREPLIFETIME(UEMRWaitingRoomManagerComponent, RegisteredSeats);
+    DOREPLIFETIME(UEMRWaitingRoomManagerComponent, WaitingPatients);
 }
 
 void UEMRWaitingRoomManagerComponent::BeginPlay()
