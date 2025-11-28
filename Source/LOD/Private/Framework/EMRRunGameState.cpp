@@ -4,7 +4,7 @@
 #include "Framework/EMRRunGameState.h"
 
 #include "Data/EMRNightShiftDefinition.h"
-#include "Framework/EMRRunGameMode.h"
+#include "Run/NightShiftGameMode.h"
 #include "GAS/EMRAbilitySystemComponent.h"
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
@@ -86,7 +86,7 @@ void AEMRRunGameState::Tick(float DeltaSeconds)
                 SetRemainingTimeInNightShift(NewRemaining);
                 if (NewRemaining <= 0.f)
                 {
-                    if (AEMRRunGameMode* RunGameMode = GetWorld()->GetAuthGameMode<AEMRRunGameMode>())
+                    if (ANightShiftGameMode* RunGameMode = GetWorld()->GetAuthGameMode<ANightShiftGameMode>())
                     {
                         RunGameMode->HandleNightShiftOvertimeStarted();
                     }

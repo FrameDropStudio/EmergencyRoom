@@ -9,7 +9,6 @@
 #include "AbilitySystemComponent.h"
 #include "Framework/EMRAssetManager.h"
 #include "Framework/EMRRunGameState.h"
-#include "Framework/EMRRunGameMode.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "Characters/Patient/EMRPatientData.h"

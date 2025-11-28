@@ -1,0 +1,478 @@
+#include "Hub/HubGameMode.h"
+
+#include "GameMapsSettings.h"
+#include "Characters/Patient/EMRPatient.h"
+#include "Data/EMRNightShiftDefinition.h"
+#include "Framework/EMRAssetManager.h"
+#include "Framework/EMRHubGameState.h"
+#include "Framework/EMRRunGameState.h"
+#include "Characters/Player/EMRPlayerController.h"
+#include "Subsystems/EMRRunProgressionSubsystem.h"
+#include "Subsystems/EMRPatientPoolSubsystem.h"
+#include "Subsystems/EMRNightShiftSpawnSubsystem.h"
+#include "Engine/World.h"
+
+AHubGameMode::AHubGameMode()
+{
+        GameStateClass = AEMRHubGameState::StaticClass();
+        bUseSeamlessTravel = true;
+}
+
+void AHubGameMode::BeginPlay()
+{
+        Super::BeginPlay();
+
+        UE_LOG(LogTemp, Log, TEXT("[HubGameMode] BeginPlay - HasAuthority: %s"), HasAuthority() ? TEXT("YES") : TEXT("NO"));
+
+        if (!HasAuthority())
+        {
+                return;
+        }
+
+        UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
+        AssetManager.LoadPatients(FStreamableDelegate());
+        AssetManager.LoadShopItems(FStreamableDelegate());
+        AssetManager.LoadEconomySystemGenerics(FStreamableDelegate());
+        AssetManager.LoadSubsystemConfig(FStreamableDelegate());
+
+        bool bRestoredRun = false;
+        if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+        {
+                if (ProgressionSubsystem->ApplyToGameState(GetRunGameState()))
+                {
+                        UE_LOG(LogTemp, Log, TEXT("[HubGameMode] BeginPlay - Restored run from ProgressionSubsystem"));
+                        bRestoredRun = true;
+                }
+        }
+
+        if (bRestoredRun)
+        {
+                HandleRestoredRunState();
+        }
+        else
+        {
+                UE_LOG(LogTemp, Log, TEXT("[HubGameMode] BeginPlay - Starting new run"));
+                StartNewRun();
+        }
+}
+
+AEMRRunGameState* AHubGameMode::GetRunGameState() const
+{
+        return GetGameState<AEMRRunGameState>();
+}
+
+UEMRRunProgressionSubsystem* AHubGameMode::GetRunProgressionSubsystem() const
+{
+        if (!GetGameInstance())
+        {
+                return nullptr;
+        }
+
+        return GetGameInstance()->GetSubsystem<UEMRRunProgressionSubsystem>();
+}
+
+void AHubGameMode::SyncRunStateToSubsystem()
+{
+        if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+        {
+                ProgressionSubsystem->CacheFromGameState(GetRunGameState());
+        }
+}
+
+void AHubGameMode::StartNewRun()
+{
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] StartNewRun"));
+
+        AEMRRunGameState* RunGS = GetRunGameState();
+        if (!RunGS)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[HubGameMode] StartNewRun: Run GameState is null"));
+                return;
+        }
+
+        RunGS->SetRunFailed(false);
+        RunGS->SetFinalMissionUnlocked(false);
+
+        if (UWorld* World = GetWorld())
+        {
+                if (UEMRPatientPoolSubsystem* PatientPoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
+                {
+                        if (DefaultPatientBlueprintClass)
+                        {
+                                PatientPoolSubsystem->SetPatientClass(DefaultPatientBlueprintClass);
+                        }
+
+                        PatientPoolSubsystem->InitializePool(InitialPatientPoolSize);
+                }
+        }
+
+        SetupCycle(0);
+        PrepareNextNightShiftSelection();
+}
+
+void AHubGameMode::SetupCycle(int32 CycleIndex)
+{
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] SetupCycle %d"), CycleIndex);
+
+        AEMRRunGameState* RunGS = GetRunGameState();
+        if (!RunGS)
+        {
+                return;
+        }
+
+        const float CurrentTotalRevenue = RunGS->GetTotalRevenue();
+
+        float CycleQuota = CurrentTotalRevenue + 20000.f * (CycleIndex + 1);
+        if (DefaultCycleQuotas.IsValidIndex(CycleIndex))
+        {
+                CycleQuota = DefaultCycleQuotas[CycleIndex];
+        }
+
+        RunGS->SetCurrentCycleInfo(CycleIndex, CycleQuota, CurrentTotalRevenue);
+        RunGS->SetNightShiftIndexInCycle(0);
+
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Cycle %d quota set to %.2f"), CycleIndex, CycleQuota);
+
+        SyncRunStateToSubsystem();
+}
+
+void AHubGameMode::PrepareNextNightShiftSelection()
+{
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] PrepareNextNightShiftSelection - Starting"));
+
+        AEMRRunGameState* RunGS = GetRunGameState();
+        if (!RunGS)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[HubGameMode] PrepareNextNightShiftSelection - No GameState!"));
+                return;
+        }
+
+        TArray<UEMRNightShiftDefinition*> LoadedNightShifts;
+
+        for (const TSoftObjectPtr<UEMRNightShiftDefinition>& SoftNightShift : NightShiftDefinitionsPool)
+        {
+                if (UEMRNightShiftDefinition* NightShift = SoftNightShift.LoadSynchronous())
+                {
+                        LoadedNightShifts.Add(NightShift);
+                }
+        }
+
+        UE_LOG(LogTemp, Log, TEXT("[HubGameMode] PrepareNextNightShiftSelection - Loaded %d NightShifts from pool"), LoadedNightShifts.Num());
+
+        if (LoadedNightShifts.Num() == 0)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[HubGameMode] PrepareNextNightShiftSelection: no NightShift definitions in pool"));
+                RunGS->SetAvailableNextNightShifts({});
+                SyncRunStateToSubsystem();
+                return;
+        }
+
+        TArray<UEMRNightShiftDefinition*> AvailableNightShifts = LoadedNightShifts;
+        if (bAvoidRepeatingLastSelection && LastNightShiftSelection.Num() > 0)
+        {
+                AvailableNightShifts.RemoveAll([this](const UEMRNightShiftDefinition* Candidate)
+                {
+                        return LastNightShiftSelection.ContainsByPredicate([Candidate](const TWeakObjectPtr<UEMRNightShiftDefinition>& Last)
+                        {
+                                return Last.IsValid() && Last.Get() == Candidate;
+                        });
+                });
+
+                if (AvailableNightShifts.Num() == 0)
+                {
+                        AvailableNightShifts = LoadedNightShifts;
+                }
+        }
+
+        TSet<EEMRNightShiftRevenuePotential> UniquePotentials;
+        for (const UEMRNightShiftDefinition* NightShift : LoadedNightShifts)
+        {
+                if (NightShift)
+                {
+                        UniquePotentials.Add(NightShift->RevenuePotential);
+                }
+        }
+
+        const int32 RequiredByPotential = UniquePotentials.Num();
+        const int32 TargetSelectionCount = FMath::Clamp(FMath::Max(NightShiftsOfferedPerSelection, RequiredByPotential), 1, LoadedNightShifts.Num());
+
+        auto BuildBuckets = [](const TArray<UEMRNightShiftDefinition*>& Source)
+        {
+                TMap<EEMRNightShiftRevenuePotential, TArray<UEMRNightShiftDefinition*>> Buckets;
+                for (UEMRNightShiftDefinition* NightShift : Source)
+                {
+                        if (NightShift)
+                        {
+                                Buckets.FindOrAdd(NightShift->RevenuePotential).Add(NightShift);
+                        }
+                }
+                return Buckets;
+        };
+
+        auto GetRandomFromBucket = [](const TArray<UEMRNightShiftDefinition*>& Bucket) -> UEMRNightShiftDefinition*
+        {
+                if (Bucket.Num() == 0)
+                {
+                        return nullptr;
+                }
+
+                const int32 Index = FMath::RandRange(0, Bucket.Num() - 1);
+                return Bucket[Index];
+        };
+
+        const TMap<EEMRNightShiftRevenuePotential, TArray<UEMRNightShiftDefinition*>> PreferredBuckets = BuildBuckets(AvailableNightShifts);
+        const TMap<EEMRNightShiftRevenuePotential, TArray<UEMRNightShiftDefinition*>> FallbackBuckets  = BuildBuckets(LoadedNightShifts);
+
+        TArray<UEMRNightShiftDefinition*> Selection;
+        Selection.Reserve(TargetSelectionCount);
+
+        const EEMRNightShiftRevenuePotential OrderedPotentials[] = {EEMRNightShiftRevenuePotential::Low, EEMRNightShiftRevenuePotential::Medium, EEMRNightShiftRevenuePotential::High, EEMRNightShiftRevenuePotential::VeryHigh};
+        for (EEMRNightShiftRevenuePotential Potential : OrderedPotentials)
+        {
+                const TArray<UEMRNightShiftDefinition*>* PotentialBucket = PreferredBuckets.Find(Potential);
+                const TArray<UEMRNightShiftDefinition*>* FallbackBucket   = FallbackBuckets.Find(Potential);
+
+                const TArray<UEMRNightShiftDefinition*>* SelectedBucket = (PotentialBucket && PotentialBucket->Num() > 0)
+                        ? PotentialBucket
+                        : FallbackBucket;
+
+                if (SelectedBucket && SelectedBucket->Num() > 0)
+                {
+                        if (UEMRNightShiftDefinition* Candidate = GetRandomFromBucket(*SelectedBucket))
+                        {
+                                if (!Selection.Contains(Candidate))
+                                {
+                                        Selection.Add(Candidate);
+                                }
+                        }
+                }
+        }
+
+        TArray<UEMRNightShiftDefinition*> RemainingPreferred = AvailableNightShifts;
+        RemainingPreferred.RemoveAll([&Selection](const UEMRNightShiftDefinition* Candidate)
+        {
+                return Selection.Contains(Candidate);
+        });
+
+        auto PullFromPool = [&Selection, &GetRandomFromBucket](TArray<UEMRNightShiftDefinition*>& Pool) -> bool
+        {
+                if (Pool.Num() == 0)
+                {
+                        return false;
+                }
+
+                if (UEMRNightShiftDefinition* Candidate = GetRandomFromBucket(Pool))
+                {
+                        Selection.Add(Candidate);
+                        Pool.Remove(Candidate);
+                        return true;
+                }
+
+                return false;
+        };
+
+        while (Selection.Num() < TargetSelectionCount && PullFromPool(RemainingPreferred))
+        {
+        }
+
+        if (Selection.Num() < TargetSelectionCount)
+        {
+                TArray<UEMRNightShiftDefinition*> RemainingFallback = LoadedNightShifts;
+                RemainingFallback.RemoveAll([&Selection](const UEMRNightShiftDefinition* Candidate)
+                {
+                        return Selection.Contains(Candidate);
+                });
+
+                while (Selection.Num() < TargetSelectionCount && PullFromPool(RemainingFallback))
+                {
+                }
+        }
+
+        LastNightShiftSelection.Reset();
+        for (UEMRNightShiftDefinition* Chosen : Selection)
+        {
+                LastNightShiftSelection.Add(Chosen);
+        }
+
+        UE_LOG(LogTemp, Log, TEXT("[HubGameMode] PrepareNextNightShiftSelection - Setting %d NightShifts in GameState"), Selection.Num());
+        RunGS->SetAvailableNextNightShifts(Selection);
+        RunGS->SetNightShiftSelectionLocked(false);
+
+        SyncRunStateToSubsystem();
+
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] PrepareNextNightShiftSelection - Complete. GameState now has %d available NightShifts"),
+                RunGS->GetAvailableNextNightShifts().Num());
+}
+
+void AHubGameMode::StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift)
+{
+        if (!HasAuthority())
+        {
+                return;
+        }
+
+        if (!SelectedNightShift)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: SelectedNightShift is null"));
+                return;
+        }
+
+        AEMRRunGameState* RunGS = GetRunGameState();
+        if (!RunGS)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: RunGameState is null"));
+                return;
+        }
+
+        const TArray<UEMRNightShiftDefinition*>& OfferedNightShifts = RunGS->GetAvailableNextNightShifts();
+        if (!OfferedNightShifts.Contains(SelectedNightShift))
+        {
+                UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: %s not in current offers"), *SelectedNightShift->GetName());
+                return;
+        }
+
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Selection accepted: %s"), *SelectedNightShift->GetName());
+
+        StartNightShift(SelectedNightShift);
+}
+
+void AHubGameMode::StartNightShift(UEMRNightShiftDefinition* NightShiftDefinition)
+{
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] StartNightShift %s"), NightShiftDefinition ? *NightShiftDefinition->GetName() : TEXT("nullptr"));
+
+        AEMRRunGameState* RunGS = GetRunGameState();
+        if (!RunGS || !NightShiftDefinition)
+        {
+                return;
+        }
+
+        RunGS->SetCurrentNightShiftDefinition(NightShiftDefinition);
+        RunGS->SetNightShiftOvertimeActive(false);
+        RunGS->SetRunPhase(EER_RunPhase::InNightShift);
+
+        const float NightShiftDuration = NightShiftDefinition->ExpectedDurationSeconds > 0.f
+                ? NightShiftDefinition->ExpectedDurationSeconds
+                : DefaultNightShiftDurationSeconds;
+
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] NightShift duration %.2fs"), NightShiftDuration);
+        RunGS->SetRemainingTimeInNightShift(NightShiftDuration);
+
+        SyncRunStateToSubsystem();
+
+        const bool bTravelTriggered = TravelToNightShiftLevel(NightShiftDefinition);
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Travel triggered: %s"), bTravelTriggered ? TEXT("YES") : TEXT("NO"));
+}
+
+bool AHubGameMode::TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftDefinition)
+{
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] TravelToNightShiftLevel requested"));
+        if (!NightShiftDefinition)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][HubGameMode] Travel aborted: null definition"));
+                return false;
+        }
+
+        UWorld* World = GetWorld();
+        if (!World)
+        {
+                return false;
+        }
+
+        AEMRRunGameState* RunGS = GetRunGameState();
+        if (!RunGS)
+        {
+                return false;
+        }
+
+        if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+        {
+                ProgressionSubsystem->SetPendingNightShiftForTravel(NightShiftDefinition);
+                ProgressionSubsystem->CacheFromGameState(GetRunGameState());
+        }
+        else
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][HubGameMode] ProgressionSubsystem not found"));
+        }
+
+        if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+        {
+                SpawnSubsystem->StopNightShiftSpawning();
+        }
+
+        const FSoftObjectPath LevelPath = NightShiftDefinition->HospitalLevel.ToSoftObjectPath();
+        const FString LevelLongName = LevelPath.GetLongPackageName();
+
+        if (LevelLongName.IsEmpty())
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][HubGameMode] Travel aborted: invalid level for %s"), *NightShiftDefinition->GetName());
+                return false;
+        }
+
+        const FString SanitizedLevelLongName = UWorld::RemovePIEPrefix(LevelLongName);
+
+        const FString ClientTravelURL = SanitizedLevelLongName;
+        const FString ServerTravelURL = SanitizedLevelLongName.Contains(TEXT("?"))
+                ? SanitizedLevelLongName + TEXT("&listen")
+                : SanitizedLevelLongName + TEXT("?listen");
+
+        RunGS->SetPendingTravelURL(ClientTravelURL);
+        NotifyControllersOfPendingTravel(ClientTravelURL);
+
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] ServerTravel -> %s"), *ServerTravelURL);
+        World->ServerTravel(ServerTravelURL, true);
+        return true;
+}
+
+void AHubGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
+{
+        if (TravelURL.IsEmpty())
+        {
+                return;
+        }
+
+        for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+        {
+                if (AEMRPlayerController* EMRPC = Cast<AEMRPlayerController>(It->Get()))
+                {
+                        if (EMRPC->IsLocalController())
+                        {
+                                UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Local controller %s already travelling with ServerTravel"), *EMRPC->GetName());
+                                continue;
+                        }
+
+                        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Notifying remote controller %s of travel %s"), *EMRPC->GetName(), *TravelURL);
+                        EMRPC->ClientTravel(TravelURL, TRAVEL_Relative, true, FGuid());
+                }
+        }
+}
+
+void AHubGameMode::HandleRestoredRunState()
+{
+        AEMRRunGameState* RunGS = GetRunGameState();
+        if (!RunGS)
+        {
+                return;
+        }
+
+        switch (RunGS->GetRunPhase())
+        {
+        case EER_RunPhase::Hub:
+                UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Resuming in Hub phase"));
+
+                if (RunGS->GetAvailableNextNightShifts().Num() > 0)
+                {
+                        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] NightShifts already prepared (%d), skipping"),
+                                RunGS->GetAvailableNextNightShifts().Num());
+                }
+                else
+                {
+                        PrepareNextNightShiftSelection();
+                }
+                break;
+
+        default:
+                UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Resuming phase %d"), static_cast<int32>(RunGS->GetRunPhase()));
+                break;
+        }
+}
+
