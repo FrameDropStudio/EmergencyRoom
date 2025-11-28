@@ -26,6 +26,7 @@ public:
         AEMRHubGameMode();
 
         virtual void BeginPlay() override;
+        virtual bool ShouldUseSeamlessTravel() const override;
 
         /** Ask the GameMode to start a NightShift using the selected definition. */
         UFUNCTION(BlueprintCallable, Category="EMR|Server")

@@ -47,11 +47,29 @@ void AEMRNightShiftGameMode::BeginPlay()
         {
                 if (ProgressionSubsystem->ApplyToGameState(GetNightShiftGameState()))
                 {
+                        if (const AEMRNightShiftGameState* RestoredRunState = GetNightShiftGameState())
+                        {
+                                UE_LOG(
+                                    LogTemp,
+                                    Log,
+                                    TEXT("[NightShiftGameMode] BeginPlay - Restored run from ProgressionSubsystem (Phase=%d, Cycle=%d, NightShift=%d, TotalRevenue=%.2f, Budget=%.2f)"),
+                                    static_cast<int32>(RestoredRunState->GetRunPhase()),
+                                    RestoredRunState->GetCurrentCycleIndex(),
+                                    RestoredRunState->GetNightShiftIndexInCycle(),
+                                    RestoredRunState->GetTotalRevenue(),
+                                    RestoredRunState->GetBudget());
+                        }
+
                         UE_LOG(LogTemp, Log, TEXT("[NightShiftGameMode] BeginPlay - Restored run from ProgressionSubsystem"));
                 }
         }
 
         HandleRestoredRunState();
+}
+
+bool AEMRNightShiftGameMode::ShouldUseSeamlessTravel() const
+{
+        return true;
 }
 
 AEMRNightShiftGameState* AEMRNightShiftGameMode::GetNightShiftGameState() const

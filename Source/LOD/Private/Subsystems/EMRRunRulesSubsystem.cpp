@@ -57,7 +57,23 @@ void UEMRRunRulesSubsystem::SetupCycle(AEMRNightShiftGameState* RunState, int32 
 
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunRules] SetupCycle %d"), CycleIndex);
 
-    const float CurrentTotalRevenue = RunState->GetTotalRevenue();
+    const int32 PreviousCycleIndex = RunState->GetCurrentCycleIndex();
+    const bool bCycleChanged = PreviousCycleIndex != CycleIndex;
+
+    float CurrentTotalRevenue = RunState->GetTotalRevenue();
+    if (bCycleChanged)
+    {
+        UE_LOG(
+            LogTemp,
+            Log,
+            TEXT("[NightShiftFlow][RunRules] Cycle index changed from %d to %d - resetting revenue and budget"),
+            PreviousCycleIndex,
+            CycleIndex);
+
+        RunState->SetTotalRevenue(0.f);
+        RunState->SetBudget(0.f);
+        CurrentTotalRevenue = 0.f;
+    }
 
     float CycleQuota = CurrentTotalRevenue + 20000.f * (CycleIndex + 1);
     if (DefaultCycleQuotas.IsValidIndex(CycleIndex))
