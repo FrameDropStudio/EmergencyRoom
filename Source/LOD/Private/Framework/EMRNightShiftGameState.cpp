@@ -4,7 +4,6 @@
 #include "Framework/EMRNightShiftGameState.h"
 
 #include "Data/EMRNightShiftDefinition.h"
-#include "Run/NightShiftGameMode.h"
 #include "GAS/EMRAbilitySystemComponent.h"
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
@@ -12,6 +11,7 @@
 #include "Net/UnrealNetwork.h"
 #include "EngineUtils.h"
 #include "Curves/CurveFloat.h"
+#include "Framework/EMRNightShiftGameMode.h"
 
 
 AEMRNightShiftGameState::AEMRNightShiftGameState()
@@ -86,7 +86,7 @@ void AEMRNightShiftGameState::Tick(float DeltaSeconds)
                 SetRemainingTimeInNightShift(NewRemaining);
                 if (NewRemaining <= 0.f)
                 {
-                    if (ANightShiftGameMode* RunGameMode = GetWorld()->GetAuthGameMode<ANightShiftGameMode>())
+                    if (AEMRNightShiftGameMode* RunGameMode = GetWorld()->GetAuthGameMode<AEMRNightShiftGameMode>())
                     {
                         RunGameMode->HandleNightShiftOvertimeStarted();
                     }

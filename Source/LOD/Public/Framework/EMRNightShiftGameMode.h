@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
-#include "NightShiftGameMode.generated.h"
+#include "EMRNightShiftGameMode.generated.h"
 
 class AEMRPatient;
 class UEMRNightShiftDefinition;
@@ -18,12 +18,12 @@ class UWorld;
 
 /** GameMode used during NightShifts (objectives, overtime, extraction). */
 UCLASS()
-class LOD_API ANightShiftGameMode : public AGameModeBase
+class LOD_API AEMRNightShiftGameMode : public AGameModeBase
 {
         GENERATED_BODY()
 
 public:
-        ANightShiftGameMode();
+        AEMRNightShiftGameMode();
 
         virtual void BeginPlay() override;
 

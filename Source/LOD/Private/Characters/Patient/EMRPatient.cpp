@@ -1,12 +1,10 @@
 #include "Characters/Patient/EMRPatient.h"
 
-#include "Characters/Patient/EMRAIController.h"
 #include "GAS/EMRAbilitySystemComponent.h"
 #include "Data/EMRAttributeToTagMapping.h"
 #include "Characters/Patient/EMRPatientData.h"
 #include "Engine/StreamableManager.h"
 #include "Framework/EMRAssetManager.h"
-#include "Run/NightShiftGameMode.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "GAS/Attributes/EMRPatientAttributeSet.h"
 #include "Interaction/EMRInteractableComponent.h"
@@ -14,8 +12,10 @@
 #include "Framework/EMRNightShiftGameState.h"
 #include "GameplayTagContainer.h"
 #include "GameplayEffectTypes.h"
+#include "Framework/EMRNightShiftGameMode.h"
 #include "Net/UnrealNetwork.h"
 #include "Subsystems/EMRSubsystemConfig.h"
+
 
 
 AEMRPatient::AEMRPatient()
@@ -418,7 +418,7 @@ void AEMRPatient::HandlePatienceChanged(const FOnAttributeChangeData& ChangeData
 
         if (UWorld* World = GetWorld())
         {
-                if (ANightShiftGameMode* NightShiftGameMode = World->GetAuthGameMode<ANightShiftGameMode>())
+                if (AEMRNightShiftGameMode* NightShiftGameMode = World->GetAuthGameMode<AEMRNightShiftGameMode>())
                 {
                         NightShiftGameMode->HandlePatientOutOfPatience(this);
                 }

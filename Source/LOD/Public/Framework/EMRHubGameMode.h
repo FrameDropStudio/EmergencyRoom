@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
-#include "HubGameMode.generated.h"
+#include "EMRHubGameMode.generated.h"
 
 class AEMRPatient;
 class UEMRNightShiftDefinition;
@@ -18,12 +18,12 @@ class UWorld;
  * travel to NightShift levels).
  */
 UCLASS()
-class LOD_API AHubGameMode : public AGameModeBase
+class LOD_API AEMRHubGameMode : public AGameModeBase
 {
         GENERATED_BODY()
 
 public:
-        AHubGameMode();
+        AEMRHubGameMode();
 
         virtual void BeginPlay() override;
 

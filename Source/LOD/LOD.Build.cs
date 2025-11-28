@@ -27,7 +27,8 @@ public class LOD : ModuleRules
 			"SlateCore",
 			"AIModule",
 			"Niagara",
-			"GameplayMessageRuntime"
+			"GameplayMessageRuntime",
+			"EngineSettings"
 			
 		});
 

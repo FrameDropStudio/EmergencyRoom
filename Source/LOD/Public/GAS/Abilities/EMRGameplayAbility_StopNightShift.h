@@ -4,7 +4,7 @@
 #include "Abilities/GameplayAbility.h"
 #include "EMRGameplayAbility_StopNightShift.generated.h"
 
-class ANightShiftGameMode;
+class AEMRNightShiftGameMode;
 
 /**
  * Server-only ability triggered by a gameplay event to end the current NightShift while in overtime.
@@ -24,6 +24,6 @@ protected:
         const FGameplayEventData* TriggerEventData) override;
 
 private:
-    ANightShiftGameMode* GetNightShiftGameMode() const;
-    bool IsNightShiftInOvertime(const ANightShiftGameMode& GameMode) const;
+    AEMRNightShiftGameMode* GetNightShiftGameMode() const;
+    bool IsNightShiftInOvertime(const AEMRNightShiftGameMode& GameMode) const;
 };
