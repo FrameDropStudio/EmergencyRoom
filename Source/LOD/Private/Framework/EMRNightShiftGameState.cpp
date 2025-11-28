@@ -356,18 +356,18 @@ void AEMRNightShiftGameState::SetFinalMissionUnlocked(bool bUnlocked)
 
 void AEMRNightShiftGameState::SetCurrentCycleInfo(int32 NewCycleIndex, float NewCycleQuota, float NewCycleStartRevenue)
 {
-	if (!HasAuthority())
-	{
-		return;
-	}
+        if (!HasAuthority())
+        {
+                return;
+        }
 
-	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] SetCurrentCycleInfo Cycle=%d Quota=%.2f StartRevenue=%.2f"), NewCycleIndex, NewCycleQuota, NewCycleStartRevenue);
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] SetCurrentCycleInfo Cycle=%d Quota=%.2f StartRevenue=%.2f"), NewCycleIndex, NewCycleQuota, NewCycleStartRevenue);
 
-	CurrentCycleIndex        = NewCycleIndex;
-	CurrentCycleQuota        = NewCycleQuota;
-	CurrentCycleStartRevenue = NewCycleStartRevenue;
+        CurrentCycleIndex        = NewCycleIndex;
+        CurrentCycleQuota        = NewCycleQuota;
+        CurrentCycleStartRevenue = NewCycleStartRevenue;
 
-	OnRep_CurrentCycleQuota();
+        OnRep_CurrentCycleQuota();
 }
 
 void AEMRNightShiftGameState::SetNightShiftIndexInCycle(int32 NewNightShiftIndex)
@@ -549,7 +549,15 @@ void AEMRNightShiftGameState::OnRep_RunPhase()
 
 void AEMRNightShiftGameState::OnRep_CurrentCycleQuota()
 {
-	
+    UE_LOG(
+        LogTemp,
+        Log,
+        TEXT("[NightShiftFlow][NightShiftGameState] OnRep_CurrentCycleQuota - Cycle=%d Quota=%.2f StartRevenue=%.2f"),
+        CurrentCycleIndex,
+        CurrentCycleQuota,
+        CurrentCycleStartRevenue);
+
+    CycleInfoUpdatedDelegate.Broadcast(CurrentCycleIndex, CurrentCycleQuota, CurrentCycleStartRevenue);
 }
 
 

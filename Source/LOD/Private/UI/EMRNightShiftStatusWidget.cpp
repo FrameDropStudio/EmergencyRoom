@@ -10,6 +10,7 @@ void UEMRNightShiftStatusWidget::NativeConstruct()
     Super::NativeConstruct();
 
     CachedNightShiftGameState = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr;
+    BindToRunState();
     InitializeFromRunState();
     TryBindToTeamASC();
 }
@@ -18,6 +19,7 @@ void UEMRNightShiftStatusWidget::NativeConstruct()
 void UEMRNightShiftStatusWidget::NativeDestruct()
 {
     UnbindFromTeamASC();
+    UnbindFromRunState();
     CachedNightShiftGameState.Reset();
 
     Super::NativeDestruct();
@@ -30,7 +32,9 @@ void UEMRNightShiftStatusWidget::NativeTick(const FGeometry& MyGeometry, float I
 
     if (!CachedNightShiftGameState.IsValid())
     {
+        UnbindFromRunState();
         CachedNightShiftGameState = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr;
+        BindToRunState();
         InitializeFromRunState();
         TryBindToTeamASC();
         return;
@@ -85,11 +89,79 @@ void UEMRNightShiftStatusWidget::InitializeFromRunState()
         CachedCycleIndex = RunGS->GetCurrentCycleIndex();
         CachedNightShiftIndex = RunGS->GetNightShiftIndexInCycle();
 
+        UE_LOG(
+            LogTemp,
+            Log,
+            TEXT("[NightShiftFlow][UI][StatusWidget] InitializeFromRunState - Cycle=%d NightShift=%d Quota=%.2f Remaining=%.2f"),
+            CachedCycleIndex,
+            CachedNightShiftIndex,
+            CachedQuota,
+            CachedRemainingTime);
+
         UpdateCycleQuota(CachedQuota);
         UpdateTimeDisplay(CachedRemainingTime);
         UpdateCycleRevenue(RunGS->GetCurrentCycleRevenue());
         UpdateCycleIndexDisplay(CachedCycleIndex);
         UpdateNightShiftIndexDisplay(CachedNightShiftIndex);
+    }
+}
+
+
+void UEMRNightShiftStatusWidget::BindToRunState()
+{
+    if (!CachedNightShiftGameState.IsValid())
+    {
+        return;
+    }
+
+    if (!CycleInfoDelegateHandle.IsValid())
+    {
+        CycleInfoDelegateHandle = CachedNightShiftGameState->OnCycleInfoUpdated().AddUObject(
+            this,
+            &ThisClass::HandleCycleInfoUpdated);
+    }
+
+    UE_LOG(
+        LogTemp,
+        Log,
+        TEXT("[NightShiftFlow][UI][StatusWidget] Bound to GameState %s (Cycle=%d Quota=%.2f StartRevenue=%.2f)"),
+        *CachedNightShiftGameState->GetName(),
+        CachedNightShiftGameState->GetCurrentCycleIndex(),
+        CachedNightShiftGameState->GetCurrentCycleQuota(),
+        CachedNightShiftGameState->GetCurrentCycleStartRevenue());
+}
+
+
+void UEMRNightShiftStatusWidget::UnbindFromRunState()
+{
+    if (AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get())
+    {
+        if (CycleInfoDelegateHandle.IsValid())
+        {
+            RunGS->OnCycleInfoUpdated().Remove(CycleInfoDelegateHandle);
+            CycleInfoDelegateHandle.Reset();
+        }
+    }
+}
+
+
+void UEMRNightShiftStatusWidget::HandleCycleInfoUpdated(int32 CycleIndex, float CycleQuota, float CycleStartRevenue)
+{
+    UE_LOG(
+        LogTemp,
+        Log,
+        TEXT("[NightShiftFlow][UI][StatusWidget] HandleCycleInfoUpdated - Cycle=%d Quota=%.2f StartRevenue=%.2f"),
+        CycleIndex,
+        CycleQuota,
+        CycleStartRevenue);
+
+    CachedCycleIndex = CycleIndex;
+    CachedQuota = CycleQuota;
+    UpdateCycleQuota(CycleQuota);
+    UpdateCycleIndexDisplay(CycleIndex);
+    if (CachedNightShiftGameState.IsValid())
+    {
+        UpdateCycleRevenue(CachedNightShiftGameState->GetCurrentCycleRevenue());
     }
 }
 
@@ -178,6 +250,8 @@ void UEMRNightShiftStatusWidget::UpdateCycleQuota(float NewQuota)
     {
         return;
     }
+
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][UI][StatusWidget] UpdateCycleQuota -> %.2f"), NewQuota);
 
     Text_CycleQuota->SetText(FText::AsNumber(FMath::FloorToInt(NewQuota)));
 }
