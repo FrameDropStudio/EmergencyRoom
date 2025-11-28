@@ -176,6 +176,7 @@ void AEMRNightShiftGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
     DOREPLIFETIME(ThisClass, ReplicatedPatientPoolDebugInfo);
     DOREPLIFETIME(ThisClass, bHasReplicatedSpawnDebugInfo);
     DOREPLIFETIME(ThisClass, bHasReplicatedPatientPoolDebugInfo);
+    DOREPLIFETIME(ThisClass, LastNightShiftSummary);
 }
 
 
@@ -280,6 +281,52 @@ void AEMRNightShiftGameState::SetRunPhase(EER_RunPhase NewPhase)
 
     // Call on server if we need it to do someting on it
     OnRep_RunPhase();
+}
+
+void AEMRNightShiftGameState::ResetNightShiftSummary()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    LastNightShiftSummary = FEMRNightShiftSummary();
+    OnRep_LastNightShiftSummary();
+}
+
+void AEMRNightShiftGameState::RegisterPatientPaid()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    ++LastNightShiftSummary.PatientsTreated;
+    LastNightShiftSummary.bIsValid = true;
+    OnRep_LastNightShiftSummary();
+}
+
+void AEMRNightShiftGameState::RegisterPatientLeftWithoutPay()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    ++LastNightShiftSummary.PatientsLeftWithoutPay;
+    LastNightShiftSummary.bIsValid = true;
+    OnRep_LastNightShiftSummary();
+}
+
+void AEMRNightShiftGameState::SetLastNightShiftSummary(const FEMRNightShiftSummary& Summary)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    LastNightShiftSummary = Summary;
+    OnRep_LastNightShiftSummary();
 }
 
 
@@ -539,4 +586,9 @@ void AEMRNightShiftGameState::OnRep_PendingTravelURL()
 {
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] OnRep_PendingTravelURL -> %s"), PendingTravelURL.IsEmpty() ? TEXT("<none>") : *PendingTravelURL);
     PendingTravelChangedDelegate.Broadcast();
+}
+
+void AEMRNightShiftGameState::OnRep_LastNightShiftSummary()
+{
+    NightShiftSummaryChangedDelegate.Broadcast(LastNightShiftSummary);
 }

@@ -55,6 +55,7 @@ protected:
 
     void StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* NightShiftDefinition);
     void ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient);
+    void BuildAndPublishNightShiftSummary();
 
     /*-------------------------------------------------
         Data & configuration
