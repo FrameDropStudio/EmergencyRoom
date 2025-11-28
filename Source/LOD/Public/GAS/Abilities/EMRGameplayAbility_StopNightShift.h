@@ -24,6 +24,6 @@ protected:
         const FGameplayEventData* TriggerEventData) override;
 
 private:
-    ANightShiftGameMode* GetRunGameMode() const;
+    ANightShiftGameMode* GetNightShiftGameMode() const;
     bool IsNightShiftInOvertime(const ANightShiftGameMode& GameMode) const;
 };

@@ -35,11 +35,11 @@ void UEMRGameplayAbility_StopNightShift::ActivateAbility(const FGameplayAbilityS
         return;
     }
 
-    if (ANightShiftGameMode* RunGameMode = GetRunGameMode())
+    if (ANightShiftGameMode* NightShiftGameMode = GetNightShiftGameMode())
     {
-        if (IsNightShiftInOvertime(*RunGameMode))
+        if (IsNightShiftInOvertime(*NightShiftGameMode))
         {
-            RunGameMode->NotifyNightShiftFinished();
+            NightShiftGameMode->NotifyNightShiftFinished();
         }
         else
         {
@@ -50,7 +50,7 @@ void UEMRGameplayAbility_StopNightShift::ActivateAbility(const FGameplayAbilityS
     EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
 
-ANightShiftGameMode* UEMRGameplayAbility_StopNightShift::GetRunGameMode() const
+ANightShiftGameMode* UEMRGameplayAbility_StopNightShift::GetNightShiftGameMode() const
 {
     if (const UWorld* World = GetWorld())
     {

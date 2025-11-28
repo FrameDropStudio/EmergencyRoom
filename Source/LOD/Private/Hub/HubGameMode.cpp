@@ -92,6 +92,7 @@ void AHubGameMode::StartNewRun()
 
         RunGS->SetRunFailed(false);
         RunGS->SetFinalMissionUnlocked(false);
+        RunGS->SetRunPhase(EER_RunPhase::Hub);
 
         if (UWorld* World = GetWorld())
         {

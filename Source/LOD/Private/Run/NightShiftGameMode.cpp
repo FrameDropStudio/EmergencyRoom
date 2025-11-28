@@ -92,12 +92,21 @@ bool ANightShiftGameMode::TravelToHubLevel()
                 ProgressionSubsystem->CacheFromGameState(RunGS);
         }
 
-        const FSoftObjectPath LevelPath = HubLevel.ToSoftObjectPath();
-        const FString LevelLongName = LevelPath.GetLongPackageName();
+        FString LevelLongName;
+        if (HubLevel.IsNull())
+        {
+                const UGameMapsSettings* GameMapsSettings = GetDefault<UGameMapsSettings>();
+                LevelLongName                               = GameMapsSettings ? GameMapsSettings->GetGameDefaultMap() : FString();
+        }
+        else
+        {
+                const FSoftObjectPath LevelPath = HubLevel.ToSoftObjectPath();
+                LevelLongName                     = LevelPath.GetLongPackageName();
+        }
 
         if (LevelLongName.IsEmpty())
         {
-                UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][NightShiftGameMode] Travel aborted: invalid level for %s"), *HubLevel->GetName());
+                UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][NightShiftGameMode] Travel aborted: invalid Hub level"));
                 return false;
         }
 
@@ -417,8 +426,14 @@ void ANightShiftGameMode::ApplyReputationPenaltyForPatientLeaving(AEMRPatient* P
                 return;
         }
 
-        const UEMRPatientData* PatientData = Patient->GetPatientData();
-        const float ReputationPenaltyAmount = PatientData ? PatientData->GetFullReputationReward() : 0.f;
+        float ReputationPenaltyAmount = PatienceReputationPenalty;
+        if (ReputationPenaltyAmount <= 0.f)
+        {
+                if (const UEMRPatientData* PatientData = Patient->GetPatientData())
+                {
+                        ReputationPenaltyAmount = PatientData->GetFullReputationReward();
+                }
+        }
         if (ReputationPenaltyAmount <= 0.f)
         {
                 return;
