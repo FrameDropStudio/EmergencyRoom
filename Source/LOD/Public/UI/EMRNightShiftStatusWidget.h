@@ -26,6 +26,8 @@ private:
     void InitializeFromRunState();
     void TryBindToTeamASC();
     void UnbindFromTeamASC();
+    void BindToRunState();
+    void UnbindFromRunState();
 
     void UpdateTimeDisplay(float RemainingSeconds);
     void UpdateCycleQuota(float NewQuota);
@@ -35,8 +37,9 @@ private:
     void UpdateNightShiftIndexDisplay(int32 NightShiftIndex);
 
 
+    void HandleCycleInfoUpdated(int32 CycleIndex, float CycleQuota, float CycleStartRevenue);
     void OnRevenueChanged(const FOnAttributeChangeData& ChangeData);
-    
+
     void OnReputationChanged(const FOnAttributeChangeData& ChangeData);
 
     
@@ -63,6 +66,7 @@ private:
 
     FDelegateHandle RevenueDelegateHandle;
     FDelegateHandle ReputationDelegateHandle;
+    FDelegateHandle CycleInfoDelegateHandle;
 
     float CachedQuota = 0.f;
     float CachedRemainingTime = -1.f;

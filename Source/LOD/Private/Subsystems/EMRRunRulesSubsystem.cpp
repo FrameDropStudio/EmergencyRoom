@@ -12,7 +12,34 @@ void UEMRRunRulesSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
 
-	ApplyRunRulesData();
+    const TCHAR* NetModeString = TEXT("Unknown");
+    if (UWorld* World = GetWorld())
+    {
+        switch (World->GetNetMode())
+        {
+        case NM_Client:
+            NetModeString = TEXT("Client");
+            break;
+        case NM_DedicatedServer:
+            NetModeString = TEXT("DedicatedServer");
+            break;
+        case NM_ListenServer:
+            NetModeString = TEXT("ListenServer");
+            break;
+        case NM_Standalone:
+            NetModeString = TEXT("Standalone");
+            break;
+        default:
+            break;
+        }
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunRules] Initialize - NetMode=%s"), NetModeString);
+
+    UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
+    AssetManager.LoadRunRulesData(FStreamableDelegate::CreateUObject(this, &ThisClass::ApplyRunRulesData));
+
+    ApplyRunRulesData();
 }
 
 
@@ -33,21 +60,45 @@ void UEMRRunRulesSubsystem::InitializeNewRun(AEMRNightShiftGameState* RunState) 
 
 void UEMRRunRulesSubsystem::ApplyRunRulesData()
 {
-	TArray<const UEMRRunRulesData*> LoadedRunRules;
-	UEMRAssetManager::Get().CollectLoadedRunRulesData(LoadedRunRules);
+    TArray<const UEMRRunRulesData*> LoadedRunRules;
+    const bool bHadLoadedAssets = UEMRAssetManager::Get().CollectLoadedRunRulesData(LoadedRunRules);
 
-	const UEMRRunRulesData* RunRulesData = nullptr;
-	if (LoadedRunRules.Num() > 0)
-	{
-		RunRulesData = LoadedRunRules[0];
-	}
+    const UEMRRunRulesData* RunRulesData = nullptr;
+    if (LoadedRunRules.Num() > 0)
+    {
+        RunRulesData = LoadedRunRules[0];
+    }
 
-	if (RunRulesData)
-	{
-		NightShiftsPerCycle = FMath::Max(1, RunRulesData->NightShiftsPerCycle);
-		MaxCycles = FMath::Max(1, RunRulesData->MaxCycles);
-		DefaultCycleQuotas = RunRulesData->DefaultCycleQuotas;
-	}
+    UE_LOG(
+        LogTemp,
+        Log,
+        TEXT("[NightShiftFlow][RunRules] ApplyRunRulesData - Loaded=%d bHadLoadedAssets=%s"),
+        LoadedRunRules.Num(),
+        bHadLoadedAssets ? TEXT("true") : TEXT("false"));
+
+    if (RunRulesData)
+    {
+        NightShiftsPerCycle = FMath::Max(1, RunRulesData->NightShiftsPerCycle);
+        MaxCycles = FMath::Max(1, RunRulesData->MaxCycles);
+        DefaultCycleQuotas = RunRulesData->DefaultCycleQuotas;
+
+        UE_LOG(
+            LogTemp,
+            Log,
+            TEXT("[NightShiftFlow][RunRules] Loaded data asset %s - NightShiftsPerCycle=%d MaxCycles=%d DefaultQuotas=%d"),
+            *RunRulesData->GetName(),
+            NightShiftsPerCycle,
+            MaxCycles,
+            DefaultCycleQuotas.Num());
+    }
+    else
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[NightShiftFlow][RunRules] No RunRulesData loaded yet - keeping defaults (Quotas=%d)"),
+            DefaultCycleQuotas.Num());
+    }
 }
 
 
@@ -80,6 +131,14 @@ void UEMRRunRulesSubsystem::SetupCycle(AEMRNightShiftGameState* RunState, int32 
     {
         CycleQuota = DefaultCycleQuotas[CycleIndex];
     }
+
+    UE_LOG(
+        LogTemp,
+        Log,
+        TEXT("[NightShiftFlow][RunRules] SetupCycle %d using quota %.2f (HasDefault=%s)"),
+        CycleIndex,
+        CycleQuota,
+        DefaultCycleQuotas.IsValidIndex(CycleIndex) ? TEXT("true") : TEXT("false"));
 
     UEMRRunProgressionSubsystem* ProgressionSubsystem = nullptr;
     if (UWorld* World = RunState->GetWorld())

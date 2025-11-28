@@ -23,6 +23,7 @@ DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionLockedChanged);
 DECLARE_MULTICAST_DELEGATE(FOnPendingTravelChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftOvertimeStarted);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnNightShiftSummaryChanged, const struct FEMRNightShiftSummary&);
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnCycleInfoUpdated, int32 /*CycleIndex*/, float /*CycleQuota*/, float /*CycleStartRevenue*/);
 
 USTRUCT(BlueprintType)
 struct FEMRNightShiftSummary
@@ -171,6 +172,7 @@ public:
     void RegisterPatientLeftWithoutPay();
     void SetLastNightShiftSummary(const FEMRNightShiftSummary& Summary);
     FOnNightShiftSummaryChanged& OnNightShiftSummaryChanged() { return NightShiftSummaryChangedDelegate; }
+    FOnCycleInfoUpdated& OnCycleInfoUpdated() { return CycleInfoUpdatedDelegate; }
 
 	UPROPERTY(ReplicatedUsing = OnRep_NightShiftSelectionLocked, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
 	bool bNightShiftSelectionLocked = false;
@@ -219,11 +221,11 @@ private:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|Cycle", meta=(AllowPrivateAccess="true"))
 	int32 NightShiftIndexInCycle = 0;
 
-	UPROPERTY(ReplicatedUsing=OnRep_CurrentCycleQuota, BlueprintReadOnly, Category="EMR|Cycle", meta=(AllowPrivateAccess="true"))
-	float CurrentCycleQuota = 0.f;
+        UPROPERTY(ReplicatedUsing=OnRep_CurrentCycleQuota, BlueprintReadOnly, Category="EMR|Cycle", meta=(AllowPrivateAccess="true"))
+        float CurrentCycleQuota = 0.f;
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|Cycle", meta=(AllowPrivateAccess="true"))
-	float CurrentCycleStartRevenue = 0.f;
+        UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|Cycle", meta=(AllowPrivateAccess="true"))
+        float CurrentCycleStartRevenue = 0.f;
 
 
 	/*-------------------------
@@ -257,6 +259,8 @@ private:
 
     UPROPERTY(ReplicatedUsing=OnRep_NextNightShiftsAvailable, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     TArray<TObjectPtr<UEMRNightShiftDefinition>> NextNightShiftsAvailable;
+
+    FOnCycleInfoUpdated CycleInfoUpdatedDelegate;
 
 
     FOnNextNightShiftsAvailableChanged NextNightShiftsChangedDelegate;
