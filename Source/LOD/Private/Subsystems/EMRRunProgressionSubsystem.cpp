@@ -189,3 +189,4 @@ void UEMRRunProgressionSubsystem::RestoreNightShiftStartEconomy(AEMRNightShiftGa
 
     CacheFromGameState(NightShiftGameState);
 }
+
