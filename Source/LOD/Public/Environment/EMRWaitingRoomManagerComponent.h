@@ -110,6 +110,9 @@ protected:
     UPROPERTY(VisibleAnywhere, Replicated, Category = "EMR|WaitingRoom")
     TArray<TObjectPtr<UEMRWaitingSeatComponent>> RegisteredSeats;
 
-    UPROPERTY(VisibleAnywhere, Replicated, Category = "EMR|WaitingRoom")
+    UPROPERTY(VisibleAnywhere, ReplicatedUsing = OnRep_WaitingPatients, Category = "EMR|WaitingRoom")
     TArray<FEMRWaitingPatientEntry> WaitingPatients;
+
+    UFUNCTION()
+    void OnRep_WaitingPatients(const TArray<FEMRWaitingPatientEntry>& PreviousPatients);
 };
