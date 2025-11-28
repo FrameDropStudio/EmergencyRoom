@@ -7,7 +7,7 @@
 struct FOnAttributeChangeData;
 class UTextBlock;
 class UAbilitySystemComponent;
-class AEMRRunGameState;
+class AEMRNightShiftGameState;
 
 /**
  * Displays the key information for the active NightShift (timer, quota, revenue, reputation).
@@ -50,7 +50,7 @@ private:
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> Text_Reputation;
 
-    TWeakObjectPtr<AEMRRunGameState> CachedRunGameState;
+    TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
     TWeakObjectPtr<UAbilitySystemComponent> CachedTeamASC;
 
     FDelegateHandle RevenueDelegateHandle;

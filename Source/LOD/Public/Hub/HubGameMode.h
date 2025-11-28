@@ -6,8 +6,9 @@
 
 class AEMRPatient;
 class UEMRNightShiftDefinition;
-class AEMRRunGameState;
+class AEMRNightShiftGameState;
 class UEMRRunProgressionSubsystem;
+class UEMRRunRulesSubsystem;
 class UEMRPatientPoolSubsystem;
 class AEMRPlayerController;
 class UWorld;
@@ -31,8 +32,9 @@ public:
         void StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift);
 
 protected:
-        AEMRRunGameState* GetRunGameState() const;
+        AEMRNightShiftGameState* GetNightShiftGameState() const;
         UEMRRunProgressionSubsystem* GetRunProgressionSubsystem() const;
+        UEMRRunRulesSubsystem* GetRunRulesSubsystem() const;
         void SyncRunStateToSubsystem();
 
         void StartNewRun();
@@ -59,18 +61,6 @@ protected:
         UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
         int32 NightShiftsOfferedPerSelection = 3;
 
-        /** Number of NightShifts that compose a cycle. */
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
-        int32 NightShiftsPerCycle = 3;
-
-        /** Total number of cycles before the final mission is unlocked. */
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
-        int32 MaxCycles = 3;
-
-        /** Default cycle quotas for the run. */
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
-        TArray<float> DefaultCycleQuotas;
-
         /** Default NightShift duration when not specified on the definition. */
         UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
         float DefaultNightShiftDurationSeconds = 600.f;
@@ -89,5 +79,8 @@ protected:
 private:
         /** Cache of the last NightShift selection (not replicated). Used to avoid immediate re-rolls. */
         TArray<TWeakObjectPtr<UEMRNightShiftDefinition>> LastNightShiftSelection;
+
+        UPROPERTY()
+        TWeakObjectPtr<UEMRRunRulesSubsystem> RunRulesSubsystem;
 };
 

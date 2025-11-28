@@ -6,29 +6,29 @@ UEMRRunProgressionSubsystem::UEMRRunProgressionSubsystem()
 {
 }
 
-void UEMRRunProgressionSubsystem::CacheFromGameState(const AEMRRunGameState* RunGameState)
+void UEMRRunProgressionSubsystem::CacheFromGameState(const AEMRNightShiftGameState* NightShiftGameState)
 {
-    if (!RunGameState || !RunGameState->HasAuthority())
+    if (!NightShiftGameState || !NightShiftGameState->HasAuthority())
     {
         return;
     }
 
-    CachedState.RunPhase = RunGameState->GetRunPhase();
-    CachedState.bRunFailed = RunGameState->HasRunFailed();
-    CachedState.bDirectorUnlocked = RunGameState->IsFinalMissionUnlocked();
-    CachedState.CurrentCycleIndex = RunGameState->GetCurrentCycleIndex();
-    CachedState.NightShiftIndexInCycle = RunGameState->GetNightShiftIndexInCycle();
-    CachedState.CurrentCycleQuota = RunGameState->GetCurrentCycleQuota();
-    CachedState.CurrentCycleStartRevenue = RunGameState->GetCurrentCycleStartRevenue();
-    CachedState.CachedTotalRevenue = RunGameState->GetTotalRevenue();
-    CachedState.CachedBudget = RunGameState->GetBudget();
-    CachedState.RemainingTimeInNightShift = RunGameState->GetRemainingTimeInNightShift();
-    CachedState.bIsInNightShiftOvertime = RunGameState->IsInNightShiftOvertime();
+    CachedState.RunPhase = NightShiftGameState->GetRunPhase();
+    CachedState.bRunFailed = NightShiftGameState->HasRunFailed();
+    CachedState.bDirectorUnlocked = NightShiftGameState->IsFinalMissionUnlocked();
+    CachedState.CurrentCycleIndex = NightShiftGameState->GetCurrentCycleIndex();
+    CachedState.NightShiftIndexInCycle = NightShiftGameState->GetNightShiftIndexInCycle();
+    CachedState.CurrentCycleQuota = NightShiftGameState->GetCurrentCycleQuota();
+    CachedState.CurrentCycleStartRevenue = NightShiftGameState->GetCurrentCycleStartRevenue();
+    CachedState.CachedTotalRevenue = NightShiftGameState->GetTotalRevenue();
+    CachedState.CachedBudget = NightShiftGameState->GetBudget();
+    CachedState.RemainingTimeInNightShift = NightShiftGameState->GetRemainingTimeInNightShift();
+    CachedState.bIsInNightShiftOvertime = NightShiftGameState->IsInNightShiftOvertime();
 
-    CachedState.CurrentNightShiftDefinition = RunGameState->GetCurrentNightShiftDefinition();
+    CachedState.CurrentNightShiftDefinition = NightShiftGameState->GetCurrentNightShiftDefinition();
 
     CachedState.NextNightShiftsAvailable.Reset();
-    for (UEMRNightShiftDefinition* NightShift : RunGameState->GetAvailableNextNightShifts())
+    for (UEMRNightShiftDefinition* NightShift : NightShiftGameState->GetAvailableNextNightShifts())
     {
         CachedState.NextNightShiftsAvailable.Add(NightShift);
     }
@@ -40,26 +40,26 @@ void UEMRRunProgressionSubsystem::CacheFromGameState(const AEMRRunGameState* Run
 }
 
 
-bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRRunGameState* RunGameState) const
+bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRNightShiftGameState* NightShiftGameState) const
 {
-    if (!RunGameState || !RunGameState->HasAuthority() || !bHasCachedState)
+    if (!NightShiftGameState || !NightShiftGameState->HasAuthority() || !bHasCachedState)
     {
         return false;
     }
 
-    RunGameState->SetRunPhase(CachedState.RunPhase);
-    RunGameState->SetRunFailed(CachedState.bRunFailed);
-    RunGameState->SetFinalMissionUnlocked(CachedState.bDirectorUnlocked);
+    NightShiftGameState->SetRunPhase(CachedState.RunPhase);
+    NightShiftGameState->SetRunFailed(CachedState.bRunFailed);
+    NightShiftGameState->SetFinalMissionUnlocked(CachedState.bDirectorUnlocked);
 
-    RunGameState->SetCurrentCycleInfo(CachedState.CurrentCycleIndex, CachedState.CurrentCycleQuota, CachedState.CurrentCycleStartRevenue);
-    RunGameState->SetNightShiftIndexInCycle(CachedState.NightShiftIndexInCycle);
-    RunGameState->SetTotalRevenue(CachedState.CachedTotalRevenue);
-    RunGameState->SetBudget(CachedState.CachedBudget);
-    RunGameState->SetRemainingTimeInNightShift(CachedState.RemainingTimeInNightShift);
-    RunGameState->SetNightShiftOvertimeActive(CachedState.bIsInNightShiftOvertime);
+    NightShiftGameState->SetCurrentCycleInfo(CachedState.CurrentCycleIndex, CachedState.CurrentCycleQuota, CachedState.CurrentCycleStartRevenue);
+    NightShiftGameState->SetNightShiftIndexInCycle(CachedState.NightShiftIndexInCycle);
+    NightShiftGameState->SetTotalRevenue(CachedState.CachedTotalRevenue);
+    NightShiftGameState->SetBudget(CachedState.CachedBudget);
+    NightShiftGameState->SetRemainingTimeInNightShift(CachedState.RemainingTimeInNightShift);
+    NightShiftGameState->SetNightShiftOvertimeActive(CachedState.bIsInNightShiftOvertime);
 
     UEMRNightShiftDefinition* CurrentNightShift = CachedState.CurrentNightShiftDefinition.LoadSynchronous();
-    RunGameState->SetCurrentNightShiftDefinition(CurrentNightShift);
+    NightShiftGameState->SetCurrentNightShiftDefinition(CurrentNightShift);
 
     TArray<UEMRNightShiftDefinition*> NextNightShifts;
     for (const TSoftObjectPtr<UEMRNightShiftDefinition>& Entry : CachedState.NextNightShiftsAvailable)
@@ -69,7 +69,7 @@ bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRRunGameState* RunGameStat
             NextNightShifts.Add(Loaded);
         }
     }
-    RunGameState->SetAvailableNextNightShifts(NextNightShifts);
+    NightShiftGameState->SetAvailableNextNightShifts(NextNightShifts);
 
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][Subsystem] ApplyToGameState - Restoring Phase=%d"), static_cast<int32>(CachedState.RunPhase));
 

@@ -4,7 +4,7 @@
 #include "GAS/EMRTags.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "Curves/CurveFloat.h"
-#include "Framework/EMRRunGameState.h"
+#include "Framework/EMRNightShiftGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "Environment/EMRPatientEntryPoint.h"
 #include "Environment/EMRWaitingRoomArea.h"
@@ -263,9 +263,9 @@ float UEMRNightShiftSpawnSubsystem::EvaluateRatePerSecond(const UCurveFloat* Cur
     }
 
     float OvertimeMult = 1.f;
-    if (const AEMRRunGameState* RunGameState = GetRunGameState())
+    if (const AEMRNightShiftGameState* NightShiftGameState = GetNightShiftGameState())
     {
-        OvertimeMult = RunGameState->GetOvertimeSpawnRateMultiplier();
+        OvertimeMult = NightShiftGameState->GetOvertimeSpawnRateMultiplier();
     }
 
     return FMath::Max(CurveValue * PlayerMult * OvertimeMult, 0.f);
@@ -546,11 +546,11 @@ void UEMRNightShiftSpawnSubsystem::EnqueueImmediateRequest(const FGameplayTagCon
 }
 
 
-AEMRRunGameState* UEMRNightShiftSpawnSubsystem::GetRunGameState() const
+AEMRNightShiftGameState* UEMRNightShiftSpawnSubsystem::GetNightShiftGameState() const
 {
     if (const UWorld* World = GetWorld())
     {
-        return World->GetGameState<AEMRRunGameState>();
+        return World->GetGameState<AEMRNightShiftGameState>();
     }
     return nullptr;
 }

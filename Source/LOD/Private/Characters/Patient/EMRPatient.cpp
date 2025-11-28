@@ -11,7 +11,7 @@
 #include "GAS/Attributes/EMRPatientAttributeSet.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
-#include "Framework/EMRRunGameState.h"
+#include "Framework/EMRNightShiftGameState.h"
 #include "GameplayTagContainer.h"
 #include "GameplayEffectTypes.h"
 #include "Net/UnrealNetwork.h"
@@ -115,7 +115,7 @@ void AEMRPatient::InitializeFromPatientData(const UEMRPatientData* InPatientData
                 float OvertimeMultiplier = 1.0f;
                 if (const UWorld* World = GetWorld())
                 {
-                    if (const AEMRRunGameState* RunGS = World->GetGameState<AEMRRunGameState>())
+                    if (const AEMRNightShiftGameState* RunGS = World->GetGameState<AEMRNightShiftGameState>())
                     {
                         OvertimeMultiplier = RunGS->GetOvertimePatienceDrainMultiplier();
                     }

@@ -3,7 +3,7 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
-#include "Framework/EMRRunGameState.h"
+#include "Framework/EMRNightShiftGameState.h"
 #include "GAS/EMRTags.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Net/UnrealNetwork.h"
@@ -36,9 +36,9 @@ void AEMROvertimeStopTerminal::BeginPlay()
 
     if (UWorld* World = GetWorld())
     {
-        if (AEMRRunGameState* RunGameState = World->GetGameState<AEMRRunGameState>())
+        if (AEMRNightShiftGameState* NightShiftGameState = World->GetGameState<AEMRNightShiftGameState>())
         {
-            RunGameState->OnNightShiftOvertimeStarted().AddUObject(this, &ThisClass::HandleNightShiftOvertimeStarted);
+            NightShiftGameState->OnNightShiftOvertimeStarted().AddUObject(this, &ThisClass::HandleNightShiftOvertimeStarted);
         }
     }
 }
@@ -66,7 +66,7 @@ bool AEMROvertimeStopTerminal::IsNightShiftInOvertime() const
 {
     if (const UWorld* World = GetWorld())
     {
-        if (const AEMRRunGameState* RunGS = World->GetGameState<AEMRRunGameState>())
+        if (const AEMRNightShiftGameState* RunGS = World->GetGameState<AEMRNightShiftGameState>())
         {
             return RunGS->IsInNightShiftOvertime();
         }

@@ -7,7 +7,7 @@
 
 class UEMRNightShiftDefinition;
 class AEMRPlayerState;
-class AEMRRunGameState;
+class AEMRNightShiftGameState;
 
 
 USTRUCT(BlueprintType)
@@ -66,9 +66,9 @@ private:
     UPROPERTY()
     mutable TArray<FNighShiftPendingTagHandles> PendingTagEffects;
 
-    void SetNightShiftSelectionLocked(AEMRRunGameState* RunGameState, bool bLocked) const;
+    void SetNightShiftSelectionLocked(AEMRNightShiftGameState* NightShiftGameState, bool bLocked) const;
 
-    void NotifySelectionLocked(AEMRRunGameState* RunGameState, UEMRNightShiftDefinition* Definition) const;
+    void NotifySelectionLocked(AEMRNightShiftGameState* NightShiftGameState, UEMRNightShiftDefinition* Definition) const;
 
     UPROPERTY(EditDefaultsOnly, Category="EMR|Ability|Tags")
     FGameplayTag SelectionLockedTag = EMRTags::GameMode::Hub::PendingNightShift;
