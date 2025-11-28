@@ -48,27 +48,11 @@ void AEMRRunGameState::BeginPlay()
         }
     }
 
-    UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
-    if (!ASC)
-    {
-        return;
-    }
-	
-	if (!InitTeamEffects.IsEmpty())
-	{
-		for (const TSubclassOf<UGameplayEffect>& Effect : InitTeamEffects)
-		{
-			FGameplayEffectContextHandle ContextHandle = ASC->MakeEffectContext();
-			FGameplayEffectSpecHandle EffectSpec = ASC->MakeOutgoingSpec(Effect, 1, ContextHandle);
-			ASC->ApplyGameplayEffectSpecToSelf(*EffectSpec.Data.Get());
-		}
-	}
-
-	if (NextNightShiftsAvailable.Num() > 0)
-	{
-		UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] BeginPlay - NextNightShiftsAlreadyAvailable=%d"), NextNightShiftsAvailable.Num());
-		NextNightShiftsChangedDelegate.Broadcast();
-	}
+        if (NextNightShiftsAvailable.Num() > 0)
+        {
+                UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunGameState] BeginPlay - NextNightShiftsAlreadyAvailable=%d"), NextNightShiftsAvailable.Num());
+                NextNightShiftsChangedDelegate.Broadcast();
+        }
 }
 
 
@@ -227,6 +211,33 @@ float AEMRRunGameState::GetCurrentCycleRevenue() const
 {
     const float CycleRevenue = GetTotalRevenue() - CurrentCycleStartRevenue;
     return FMath::Max(0.f, CycleRevenue);
+}
+
+
+void AEMRRunGameState::ApplyInitTeamEffectsIfNeeded()
+{
+    if (!HasAuthority() || bInitTeamEffectsApplied)
+    {
+        return;
+    }
+
+    UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+    if (!ASC)
+    {
+        return;
+    }
+
+    if (!InitTeamEffects.IsEmpty())
+    {
+        for (const TSubclassOf<UGameplayEffect>& Effect : InitTeamEffects)
+        {
+            FGameplayEffectContextHandle ContextHandle = ASC->MakeEffectContext();
+            FGameplayEffectSpecHandle   EffectSpec     = ASC->MakeOutgoingSpec(Effect, 1, ContextHandle);
+            ASC->ApplyGameplayEffectSpecToSelf(*EffectSpec.Data.Get());
+        }
+    }
+
+    bInitTeamEffectsApplied = true;
 }
 
 

@@ -97,12 +97,14 @@ void AEMRRunGameMode::StartNewRun()
 {
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GameMode] StartNewRun"));
 
-	AEMRRunGameState* RunGS = GetRunGameState();
-	if (!RunGS)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[GameMode] StartNewRun: Run GameState is null"));
-		return;
-	}
+        AEMRRunGameState* RunGS = GetRunGameState();
+        if (!RunGS)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[GameMode] StartNewRun: Run GameState is null"));
+                return;
+        }
+
+    RunGS->ApplyInitTeamEffectsIfNeeded();
 
 
     // Reset run flags

@@ -63,6 +63,9 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="EMR|Economy")
     float GetCurrentCycleRevenue() const;
+
+    /** Apply the team initialization effects once per run (server only). */
+    void ApplyInitTeamEffectsIfNeeded();
 	
     UFUNCTION(BlueprintCallable, Category="EMR|State")
     EER_RunPhase GetRunPhase() const { return RunPhase; }
@@ -148,14 +151,18 @@ protected:
 	virtual void BeginPlay() override;
 	
 private:
-	UPROPERTY(VisibleAnywhere, Category = "EMR|ASC")
-	TObjectPtr<UEMRAbilitySystemComponent> TeamASC;
+    UPROPERTY(VisibleAnywhere, Category = "EMR|ASC")
+    TObjectPtr<UEMRAbilitySystemComponent> TeamASC;
 
 	UPROPERTY(VisibleAnywhere, Category = "EMR|ASC")
 	TObjectPtr<UEMRTeamAttributeSet> TeamAttributeSet;
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|ASC")
-	TArray<TSubclassOf<UGameplayEffect>> InitTeamEffects;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ASC")
+    TArray<TSubclassOf<UGameplayEffect>> InitTeamEffects;
+
+    /** Ensures InitTeamEffects are only applied once per run. */
+    UPROPERTY()
+    bool bInitTeamEffectsApplied = false;
 
 	
 	/*-------------------------
