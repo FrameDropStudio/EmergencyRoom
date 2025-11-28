@@ -350,13 +350,13 @@ void AEMRNightShiftGameState::SetRemainingTimeInNightShift(float NewRemainingTim
 
 void AEMRNightShiftGameState::SetCurrentNightShiftDefinition(UEMRNightShiftDefinition* NewNightShift)
 {
-        if (!HasAuthority())
-        {
-                return;
-        }
+    if (!HasAuthority())
+    {
+        return;
+    }
 
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] SetCurrentNightShiftDefinition %s"), NewNightShift ? *NewNightShift->GetName() : TEXT("nullptr"));
-        CurrentNightShiftDefinition = NewNightShift;
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] SetCurrentNightShiftDefinition %s"), NewNightShift ? *NewNightShift->GetName() : TEXT("nullptr"));
+    CurrentNightShiftDefinition = NewNightShift;
 }
 
 void AEMRNightShiftGameState::SetNightShiftOvertimeActive(bool bInOvertime)

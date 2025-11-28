@@ -1,4 +1,3 @@
-
 #include "Framework/EMRHubGameMode.h"
 
 #include "Characters/Patient/EMRPatient.h"
@@ -61,6 +60,12 @@ void AEMRHubGameMode::BeginPlay()
 
     if (bRestoredRun)
     {
+        if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+        {
+            ProgressionSubsystem->LogAuthoritativeState(TEXT("Hub.BeginPlay.Restored"), GetNightShiftGameState());
+            ProgressionSubsystem->CacheFromGameState(GetNightShiftGameState());
+        }
+
         HandleRestoredRunState();
     }
     else
@@ -166,6 +171,11 @@ void AEMRHubGameMode::SetupCycle(int32 CycleIndex)
     if (UEMRRunRulesSubsystem* RunRules = GetRunRulesSubsystem())
     {
         RunRules->SetupCycle(RunGS, CycleIndex);
+    }
+
+    if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+    {
+        ProgressionSubsystem->LogAuthoritativeState(TEXT("Hub.SetupCycle"), RunGS);
     }
 
     SyncRunStateToSubsystem();
@@ -341,121 +351,122 @@ void AEMRHubGameMode::PrepareNextNightShiftSelection()
 
 void AEMRHubGameMode::StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift)
 {
-        if (!HasAuthority())
-        {
-                return;
-        }
+    if (!HasAuthority())
+    {
+        return;
+    }
 
-        if (!SelectedNightShift)
-        {
-                UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: SelectedNightShift is null"));
-                return;
-        }
+    if (!SelectedNightShift)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: SelectedNightShift is null"));
+        return;
+    }
 
-        AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
-        if (!RunGS)
-        {
-                UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: NightShiftGameState is null"));
-                return;
-        }
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: NightShiftGameState is null"));
+        return;
+    }
 
-        const TArray<UEMRNightShiftDefinition*>& OfferedNightShifts = RunGS->GetAvailableNextNightShifts();
-        if (!OfferedNightShifts.Contains(SelectedNightShift))
-        {
-                UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: %s not in current offers"), *SelectedNightShift->GetName());
-                return;
-        }
+    const TArray<UEMRNightShiftDefinition*>& OfferedNightShifts = RunGS->GetAvailableNextNightShifts();
+    if (!OfferedNightShifts.Contains(SelectedNightShift))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: %s not in current offers"), *SelectedNightShift->GetName());
+        return;
+    }
 
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Selection accepted: %s"), *SelectedNightShift->GetName());
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Selection accepted: %s"), *SelectedNightShift->GetName());
 
-        StartNightShift(SelectedNightShift);
+    StartNightShift(SelectedNightShift);
 }
 
 void AEMRHubGameMode::StartNightShift(UEMRNightShiftDefinition* NightShiftDefinition)
 {
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] StartNightShift %s"), NightShiftDefinition ? *NightShiftDefinition->GetName() : TEXT("nullptr"));
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] StartNightShift %s"), NightShiftDefinition ? *NightShiftDefinition->GetName() : TEXT("nullptr"));
 
-        AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
-        if (!RunGS || !NightShiftDefinition)
-        {
-                return;
-        }
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS || !NightShiftDefinition)
+    {
+        return;
+    }
 
-        RunGS->SetCurrentNightShiftDefinition(NightShiftDefinition);
-        RunGS->SetNightShiftOvertimeActive(false);
-        RunGS->SetRunPhase(EER_RunPhase::InNightShift);
+    RunGS->SetCurrentNightShiftDefinition(NightShiftDefinition);
+    RunGS->SetNightShiftOvertimeActive(false);
+    RunGS->SetRunPhase(EER_RunPhase::InNightShift);
 
-        const float NightShiftDuration = NightShiftDefinition->ExpectedDurationSeconds > 0.f
-                ? NightShiftDefinition->ExpectedDurationSeconds
-                : DefaultNightShiftDurationSeconds;
+    const float NightShiftDuration = NightShiftDefinition->ExpectedDurationSeconds > 0.f
+            ? NightShiftDefinition->ExpectedDurationSeconds
+            : DefaultNightShiftDurationSeconds;
 
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] NightShift duration %.2fs"), NightShiftDuration);
-        RunGS->SetRemainingTimeInNightShift(NightShiftDuration);
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] NightShift duration %.2fs"), NightShiftDuration);
+    RunGS->SetRemainingTimeInNightShift(NightShiftDuration);
 
-        SyncRunStateToSubsystem();
+    SyncRunStateToSubsystem();
 
-        const bool bTravelTriggered = TravelToNightShiftLevel(NightShiftDefinition);
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Travel triggered: %s"), bTravelTriggered ? TEXT("YES") : TEXT("NO"));
+    const bool bTravelTriggered = TravelToNightShiftLevel(NightShiftDefinition);
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Travel triggered: %s"), bTravelTriggered ? TEXT("YES") : TEXT("NO"));
 }
+
 
 bool AEMRHubGameMode::TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftDefinition)
 {
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] TravelToNightShiftLevel requested"));
-        if (!NightShiftDefinition)
-        {
-                UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][HubGameMode] Travel aborted: null definition"));
-                return false;
-        }
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] TravelToNightShiftLevel requested"));
+    if (!NightShiftDefinition)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][HubGameMode] Travel aborted: null definition"));
+        return false;
+    }
 
-        UWorld* World = GetWorld();
-        if (!World)
-        {
-                return false;
-        }
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return false;
+    }
 
-        AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
-        if (!RunGS)
-        {
-                return false;
-        }
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        return false;
+    }
 
-        if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
-        {
-                ProgressionSubsystem->SetPendingNightShiftForTravel(NightShiftDefinition);
-                ProgressionSubsystem->CacheFromGameState(GetNightShiftGameState());
-        }
-        else
-        {
-                UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][HubGameMode] ProgressionSubsystem not found"));
-        }
+    if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+    {
+        ProgressionSubsystem->SetPendingNightShiftForTravel(NightShiftDefinition);
+        ProgressionSubsystem->CacheFromGameState(GetNightShiftGameState());
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][HubGameMode] ProgressionSubsystem not found"));
+    }
 
-        if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
-        {
-                SpawnSubsystem->StopNightShiftSpawning();
-        }
+    if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+    {
+        SpawnSubsystem->StopNightShiftSpawning();
+    }
 
-        const FSoftObjectPath LevelPath = NightShiftDefinition->HospitalLevel.ToSoftObjectPath();
-        const FString LevelLongName = LevelPath.GetLongPackageName();
+    const FSoftObjectPath LevelPath = NightShiftDefinition->HospitalLevel.ToSoftObjectPath();
+    const FString LevelLongName = LevelPath.GetLongPackageName();
 
-        if (LevelLongName.IsEmpty())
-        {
-                UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][HubGameMode] Travel aborted: invalid level for %s"), *NightShiftDefinition->GetName());
-                return false;
-        }
+    if (LevelLongName.IsEmpty())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][HubGameMode] Travel aborted: invalid level for %s"), *NightShiftDefinition->GetName());
+        return false;
+    }
 
-        const FString SanitizedLevelLongName = UWorld::RemovePIEPrefix(LevelLongName);
+    const FString SanitizedLevelLongName = UWorld::RemovePIEPrefix(LevelLongName);
 
-        const FString ClientTravelURL = SanitizedLevelLongName;
-        const FString ServerTravelURL = SanitizedLevelLongName.Contains(TEXT("?"))
-                ? SanitizedLevelLongName + TEXT("&listen")
-                : SanitizedLevelLongName + TEXT("?listen");
+    const FString ClientTravelURL = SanitizedLevelLongName;
+    const FString ServerTravelURL = SanitizedLevelLongName.Contains(TEXT("?"))
+            ? SanitizedLevelLongName + TEXT("&listen")
+            : SanitizedLevelLongName + TEXT("?listen");
 
-        RunGS->SetPendingTravelURL(ClientTravelURL);
-        NotifyControllersOfPendingTravel(ClientTravelURL);
+    RunGS->SetPendingTravelURL(ClientTravelURL);
+    NotifyControllersOfPendingTravel(ClientTravelURL);
 
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] ServerTravel -> %s"), *ServerTravelURL);
-        World->ServerTravel(ServerTravelURL, true);
-        return true;
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] ServerTravel -> %s"), *ServerTravelURL);
+    World->ServerTravel(ServerTravelURL, true);
+    return true;
 }
 
 void AEMRHubGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
@@ -510,4 +521,3 @@ void AEMRHubGameMode::HandleRestoredRunState()
                 break;
         }
 }
-

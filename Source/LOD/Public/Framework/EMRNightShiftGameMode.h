@@ -26,7 +26,7 @@ public:
         AEMRNightShiftGameMode();
 
         virtual void BeginPlay() override;
-        virtual bool ShouldUseSeamlessTravel() const override;
+        bool ShouldUseSeamlessTravel() const;
 
         UFUNCTION(BlueprintCallable, Category="EMR|Server")
         void NotifyNightShiftFinished();

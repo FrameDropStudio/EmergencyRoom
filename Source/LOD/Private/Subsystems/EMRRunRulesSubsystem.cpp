@@ -3,6 +3,9 @@
 #include "Data/EMRRunRulesData.h"
 #include "Framework/EMRAssetManager.h"
 #include "Framework/EMRNightShiftGameState.h"
+#include "Subsystems/EMRRunProgressionSubsystem.h"
+#include "Engine/World.h"
+#include "Engine/GameInstance.h"
 
 
 void UEMRRunRulesSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -60,25 +63,37 @@ void UEMRRunRulesSubsystem::SetupCycle(AEMRNightShiftGameState* RunState, int32 
     const int32 PreviousCycleIndex = RunState->GetCurrentCycleIndex();
     const bool bCycleChanged = PreviousCycleIndex != CycleIndex;
 
-    float CurrentTotalRevenue = RunState->GetTotalRevenue();
     if (bCycleChanged)
     {
         UE_LOG(
             LogTemp,
             Log,
-            TEXT("[NightShiftFlow][RunRules] Cycle index changed from %d to %d - resetting revenue and budget"),
+            TEXT("[NightShiftFlow][RunRules] Cycle index changed from %d to %d"),
             PreviousCycleIndex,
             CycleIndex);
-
-        RunState->SetTotalRevenue(0.f);
-        RunState->SetBudget(0.f);
-        CurrentTotalRevenue = 0.f;
     }
+
+    const float CurrentTotalRevenue = RunState->GetTotalRevenue();
 
     float CycleQuota = CurrentTotalRevenue + 20000.f * (CycleIndex + 1);
     if (DefaultCycleQuotas.IsValidIndex(CycleIndex))
     {
         CycleQuota = DefaultCycleQuotas[CycleIndex];
+    }
+
+    UEMRRunProgressionSubsystem* ProgressionSubsystem = nullptr;
+    if (UWorld* World = RunState->GetWorld())
+    {
+        if (UGameInstance* GameInstance = World->GetGameInstance())
+        {
+            ProgressionSubsystem = GameInstance->GetSubsystem<UEMRRunProgressionSubsystem>();
+        }
+    }
+
+    if (ProgressionSubsystem)
+    {
+        ProgressionSubsystem->CommitCycleSetup(RunState, CycleIndex, CycleQuota);
+        return;
     }
 
     RunState->SetCurrentCycleInfo(CycleIndex, CycleQuota, CurrentTotalRevenue);
@@ -171,4 +186,3 @@ void UEMRRunRulesSubsystem::HandleFinalMissionUnlocked(AEMRNightShiftGameState* 
     RunState->SetFinalMissionUnlocked(true);
     RunState->SetRunPhase(EER_RunPhase::MissionFinal);
 }
-

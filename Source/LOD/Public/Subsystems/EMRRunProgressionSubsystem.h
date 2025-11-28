@@ -1,10 +1,11 @@
-
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "EMRRunProgressionSubsystem.generated.h"
+
+DECLARE_LOG_CATEGORY_EXTERN(LogEMRRunProgression, Log, Log);
 
 class UEMRNightShiftDefinition;
 
@@ -24,7 +25,7 @@ struct FEMRRunProgressionState
     bool bRunFailed = false;
 
     UPROPERTY()
-    bool bDirectorUnlocked = false;
+    bool bFinalMissionUnlocked = false;
 
     UPROPERTY()
     int32 CurrentCycleIndex = 0;
@@ -81,6 +82,10 @@ public:
 
     /** Retrieve the cached NightShifts offered for the next selection (server-side). */
     void GetCachedNextNightShifts(TArray<UEMRNightShiftDefinition*>& OutNightShifts) const;
+
+    /** Centralized helpers for cycle transitions + diagnostics. */
+    void CommitCycleSetup(AEMRNightShiftGameState* NightShiftGameState, int32 CycleIndex, float CycleQuota);
+    void LogAuthoritativeState(const TCHAR* Context, const AEMRNightShiftGameState* NightShiftGameState) const;
 
 private:
     UPROPERTY()

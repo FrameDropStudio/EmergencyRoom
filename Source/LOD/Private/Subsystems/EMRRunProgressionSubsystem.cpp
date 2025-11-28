@@ -2,6 +2,8 @@
 
 #include "Data/EMRNightShiftDefinition.h"
 
+DEFINE_LOG_CATEGORY(LogEMRRunProgression);
+
 UEMRRunProgressionSubsystem::UEMRRunProgressionSubsystem()
 {
 }
@@ -15,7 +17,7 @@ void UEMRRunProgressionSubsystem::CacheFromGameState(const AEMRNightShiftGameSta
 
     CachedState.RunPhase = NightShiftGameState->GetRunPhase();
     CachedState.bRunFailed = NightShiftGameState->HasRunFailed();
-    CachedState.bDirectorUnlocked = NightShiftGameState->IsFinalMissionUnlocked();
+    CachedState.bFinalMissionUnlocked = NightShiftGameState->IsFinalMissionUnlocked();
     CachedState.CurrentCycleIndex = NightShiftGameState->GetCurrentCycleIndex();
     CachedState.NightShiftIndexInCycle = NightShiftGameState->GetNightShiftIndexInCycle();
     CachedState.CurrentCycleQuota = NightShiftGameState->GetCurrentCycleQuota();
@@ -49,7 +51,7 @@ bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRNightShiftGameState* Nigh
 
     NightShiftGameState->SetRunPhase(CachedState.RunPhase);
     NightShiftGameState->SetRunFailed(CachedState.bRunFailed);
-    NightShiftGameState->SetFinalMissionUnlocked(CachedState.bDirectorUnlocked);
+    NightShiftGameState->SetFinalMissionUnlocked(CachedState.bFinalMissionUnlocked);
 
     NightShiftGameState->SetCurrentCycleInfo(CachedState.CurrentCycleIndex, CachedState.CurrentCycleQuota, CachedState.CurrentCycleStartRevenue);
     NightShiftGameState->SetNightShiftIndexInCycle(CachedState.NightShiftIndexInCycle);
@@ -115,4 +117,40 @@ void UEMRRunProgressionSubsystem::GetCachedNextNightShifts(TArray<UEMRNightShift
             OutNightShifts.Add(Loaded);
         }
     }
+}
+
+void UEMRRunProgressionSubsystem::CommitCycleSetup(AEMRNightShiftGameState* NightShiftGameState, int32 CycleIndex, float CycleQuota)
+{
+    if (!NightShiftGameState || !NightShiftGameState->HasAuthority())
+    {
+        return;
+    }
+
+    NightShiftGameState->SetCurrentCycleInfo(CycleIndex, CycleQuota, NightShiftGameState->GetTotalRevenue());
+    NightShiftGameState->SetNightShiftIndexInCycle(0);
+
+    CacheFromGameState(NightShiftGameState);
+
+    LogAuthoritativeState(TEXT("CommitCycleSetup"), NightShiftGameState);
+}
+
+void UEMRRunProgressionSubsystem::LogAuthoritativeState(const TCHAR* Context, const AEMRNightShiftGameState* NightShiftGameState) const
+{
+    if (!NightShiftGameState)
+    {
+        return;
+    }
+
+    UE_LOG(
+        LogEMRRunProgression,
+        Log,
+        TEXT("[%s] Phase=%d Cycle=%d NightShift=%d Revenue=%.2f Budget=%.2f StartRevenue=%.2f Quota=%.2f"),
+        Context ? Context : TEXT("RunProgression"),
+        static_cast<int32>(NightShiftGameState->GetRunPhase()),
+        NightShiftGameState->GetCurrentCycleIndex(),
+        NightShiftGameState->GetNightShiftIndexInCycle(),
+        NightShiftGameState->GetTotalRevenue(),
+        NightShiftGameState->GetBudget(),
+        NightShiftGameState->GetCurrentCycleStartRevenue(),
+        NightShiftGameState->GetCurrentCycleQuota());
 }
