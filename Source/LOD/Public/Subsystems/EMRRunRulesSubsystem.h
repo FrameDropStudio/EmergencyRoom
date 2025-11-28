@@ -46,6 +46,10 @@ private:
     void HandleFinalMissionUnlocked(AEMRNightShiftGameState* RunState) const;
 
 private:
+    /** Optional data asset providing designer-editable run rules. */
+    UPROPERTY(EditDefaultsOnly, Category="EMR|Config")
+    TSoftObjectPtr<UEMRRunRulesData> RunRulesData;
+
     /** Number of NightShifts that compose a cycle. */
     UPROPERTY(EditDefaultsOnly, Category="EMR|Config")
     int32 NightShiftsPerCycle = 3;
