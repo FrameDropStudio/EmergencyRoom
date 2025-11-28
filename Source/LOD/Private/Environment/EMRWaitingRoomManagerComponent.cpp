@@ -10,9 +10,7 @@
 #include "GameFramework/Actor.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/UObjectIterator.h"
-#include "AbilitySystemComponent.h"
-#include "Characters/Patient/EMRPatient.h"
-#include "GAS/Attributes/EMRPatientAttributeSet.h"
+
 
 UEMRWaitingRoomManagerComponent::UEMRWaitingRoomManagerComponent()
 {
@@ -371,5 +369,52 @@ void UEMRWaitingRoomManagerComponent::GatherSeatComponentsFromAreaVolume(TArray<
             OutSeats.Add(SeatComponent);
         }
     }
+}
+
+
+void UEMRWaitingRoomManagerComponent::OnRep_WaitingPatients(const TArray<FEMRWaitingPatientEntry>& PreviousPatients)
+{
+	TMap<TWeakObjectPtr<AActor>, TWeakObjectPtr<UEMRWaitingSeatComponent>> PreviousPatientSeats;
+
+	for (const FEMRWaitingPatientEntry& PreviousEntry : PreviousPatients)
+	{
+		if (PreviousEntry.Patient.IsValid())
+		{
+			PreviousPatientSeats.Add(PreviousEntry.Patient, PreviousEntry.Seat);
+		}
+	}
+
+	for (const FEMRWaitingPatientEntry& Entry : WaitingPatients)
+	{
+		if (!Entry.Patient.IsValid())
+		{
+			continue;
+		}
+
+		if (const TWeakObjectPtr<UEMRWaitingSeatComponent>* PreviousSeatPtr = PreviousPatientSeats.Find(Entry.Patient))
+		{
+			if (Entry.Seat.IsValid() && PreviousSeatPtr->Get() != Entry.Seat)
+			{
+				OnSeatAssigned.Broadcast(Entry.Seat.Get(), Entry.Patient.Get());
+			}
+
+			PreviousPatientSeats.Remove(Entry.Patient);
+		}
+		else if (Entry.Seat.IsValid())
+		{
+			OnSeatAssigned.Broadcast(Entry.Seat.Get(), Entry.Patient.Get());
+		}
+	}
+
+	for (const TPair<TWeakObjectPtr<AActor>, TWeakObjectPtr<UEMRWaitingSeatComponent>>& RemovedEntry : PreviousPatientSeats)
+	{
+		UEMRWaitingSeatComponent* Seat = RemovedEntry.Value.Get();
+		OnSeatReleased.Broadcast(Seat);
+
+		if (AActor* PatientActor = RemovedEntry.Key.Get())
+		{
+			OnPatientCalled.Broadcast(PatientActor);
+		}
+	}
 }
 
