@@ -2,6 +2,7 @@
 #include "Framework/EMRAssetManager.h"
 
 #include "Data/EMREconomySystemGenerics.h"
+#include "Data/EMRRunRulesData.h"
 #include "Shop/EMRShopItemData.h"
 #include "Characters/Patient/EMRPatientData.h"
 #include "Subsystems/EMRSubsystemConfig.h"
@@ -197,17 +198,51 @@ void UEMRAssetManager::OnSubsystemConfigLoadFinished(FStreamableDelegate Callbac
 
 bool UEMRAssetManager::CollectLoadedSubsystemConfig(TArray<const UEMRSubsystemConfig*>& OutLoadedSubsystemConfig)
 {
-	TArray<UObject*> LoadedObjects;
-	const bool bIsLoaded = GetPrimaryAssetObjectList(UEMRSubsystemConfig::GetSubsystemConfigAssetType(), LoadedObjects);
+        TArray<UObject*> LoadedObjects;
+        const bool bIsLoaded = GetPrimaryAssetObjectList(UEMRSubsystemConfig::GetSubsystemConfigAssetType(), LoadedObjects);
 
-	if (bIsLoaded)
-	{
-		for (UObject* ObjectLoaded : LoadedObjects)
-		{
-			OutLoadedSubsystemConfig.Add(Cast<UEMRSubsystemConfig>(ObjectLoaded));
-		}
-	}
+        if (bIsLoaded)
+        {
+                for (UObject* ObjectLoaded : LoadedObjects)
+                {
+                        OutLoadedSubsystemConfig.Add(Cast<UEMRSubsystemConfig>(ObjectLoaded));
+                }
+        }
 
-	return bIsLoaded;
+        return bIsLoaded;
+}
+
+
+/*******************************************/
+/******************RUN RULES****************/
+/*******************************************/
+
+void UEMRAssetManager::LoadRunRulesData(const FStreamableDelegate& LoadFinishedCallback)
+{
+        LoadPrimaryAssetsWithType(UEMRRunRulesData::GetRunRulesAssetType(), TArray<FName>(), FStreamableDelegate::CreateUObject(this, &ThisClass::OnRunRulesDataLoadFinished, LoadFinishedCallback));
+}
+
+
+void UEMRAssetManager::OnRunRulesDataLoadFinished(FStreamableDelegate Callback)
+{
+        CollectLoadedRunRulesData(LoadedRunRulesData);
+        Callback.ExecuteIfBound();
+}
+
+
+bool UEMRAssetManager::CollectLoadedRunRulesData(TArray<const UEMRRunRulesData*>& OutLoadedRunRulesData)
+{
+        TArray<UObject*> LoadedObjects;
+        const bool bIsLoaded = GetPrimaryAssetObjectList(UEMRRunRulesData::GetRunRulesAssetType(), LoadedObjects);
+
+        if (bIsLoaded)
+        {
+                for (UObject* ObjectLoaded : LoadedObjects)
+                {
+                        OutLoadedRunRulesData.Add(Cast<UEMRRunRulesData>(ObjectLoaded));
+                }
+        }
+
+        return bIsLoaded;
 }
 

@@ -1,13 +1,14 @@
 #include "Subsystems/EMRRunRulesSubsystem.h"
 
 #include "Data/EMRRunRulesData.h"
+#include "Framework/EMRAssetManager.h"
 #include "Framework/EMRNightShiftGameState.h"
 
 void UEMRRunRulesSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
 
-    ApplyRunRulesData(RunRulesData.LoadSynchronous());
+    UEMRAssetManager::Get().LoadRunRulesData(FStreamableDelegate::CreateUObject(this, &ThisClass::OnRunRulesDataLoaded));
 }
 
 void UEMRRunRulesSubsystem::InitializeNewRun(AEMRNightShiftGameState* RunState) const
@@ -34,6 +35,17 @@ void UEMRRunRulesSubsystem::ApplyRunRulesData(const UEMRRunRulesData* Data)
     NightShiftsPerCycle = FMath::Max(1, Data->NightShiftsPerCycle);
     MaxCycles = FMath::Max(1, Data->MaxCycles);
     DefaultCycleQuotas = Data->DefaultCycleQuotas;
+}
+
+void UEMRRunRulesSubsystem::OnRunRulesDataLoaded()
+{
+    TArray<const UEMRRunRulesData*> LoadedRunRules;
+    UEMRAssetManager::Get().CollectLoadedRunRulesData(LoadedRunRules);
+
+    if (LoadedRunRules.Num() > 0)
+    {
+        ApplyRunRulesData(LoadedRunRules[0]);
+    }
 }
 
 void UEMRRunRulesSubsystem::SetupCycle(AEMRNightShiftGameState* RunState, int32 CycleIndex) const

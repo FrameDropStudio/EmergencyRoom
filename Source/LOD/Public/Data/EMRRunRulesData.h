@@ -14,6 +14,9 @@ class LOD_API UEMRRunRulesData : public UPrimaryDataAsset
     GENERATED_BODY()
 
 public:
+    virtual FPrimaryAssetId GetPrimaryAssetId() const override;
+    static FPrimaryAssetType GetRunRulesAssetType();
+
     /** Number of NightShifts that compose a cycle. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|RunRules", meta=(ClampMin="1"))
     int32 NightShiftsPerCycle = 3;

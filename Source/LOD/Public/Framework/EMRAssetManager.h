@@ -4,12 +4,14 @@
 #include "Shop/EMRShopItemData.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "Engine/AssetManager.h"
+#include "Data/EMRRunRulesData.h"
 
 #include "EMRAssetManager.generated.h"
 
 
 class UEMREconomySystemGenerics;
 class UEMRPatientData;
+class UEMRRunRulesData;
 struct FItemCollection;
 class UEMRShopItemData;
 class UEMRSubsystemConfig;
@@ -78,13 +80,28 @@ private:
 	/*******************************************/
 
 public:
-	void LoadSubsystemConfig(const FStreamableDelegate& LoadFinishedCallback);
-	bool CollectLoadedSubsystemConfig(TArray<const UEMRSubsystemConfig*>& OutLoadedSubsystemConfig);
+        void LoadSubsystemConfig(const FStreamableDelegate& LoadFinishedCallback);
+        bool CollectLoadedSubsystemConfig(TArray<const UEMRSubsystemConfig*>& OutLoadedSubsystemConfig);
 
-	UPROPERTY()
-	TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
-	
+        UPROPERTY()
+        TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
+
 private:
-	void OnSubsystemConfigLoadFinished(FStreamableDelegate Callback);
+        void OnSubsystemConfigLoadFinished(FStreamableDelegate Callback);
+
+
+        /*******************************************/
+        /*****************RUN RULES*****************/
+        /*******************************************/
+
+public:
+        void LoadRunRulesData(const FStreamableDelegate& LoadFinishedCallback);
+        bool CollectLoadedRunRulesData(TArray<const UEMRRunRulesData*>& OutLoadedRunRulesData);
+
+private:
+        void OnRunRulesDataLoadFinished(FStreamableDelegate Callback);
+
+        UPROPERTY()
+        TArray<const UEMRRunRulesData*> LoadedRunRulesData;
 
 };

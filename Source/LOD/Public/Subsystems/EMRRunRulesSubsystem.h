@@ -40,6 +40,7 @@ public:
 
 private:
     void ApplyRunRulesData(const UEMRRunRulesData* Data);
+    void OnRunRulesDataLoaded();
 
     void HandleRunFailed(AEMRNightShiftGameState* RunState) const;
     void HandleFinalMissionUnlocked(AEMRNightShiftGameState* RunState) const;
