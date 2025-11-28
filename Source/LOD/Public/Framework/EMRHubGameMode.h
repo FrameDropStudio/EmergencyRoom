@@ -23,65 +23,55 @@ class LOD_API AEMRHubGameMode : public AGameModeBase
         GENERATED_BODY()
 
 public:
-        AEMRHubGameMode();
+    AEMRHubGameMode();
 
-        virtual void BeginPlay() override;
-		bool ShouldUseSeamlessTravel() const;
+    virtual void BeginPlay() override;
+	bool ShouldUseSeamlessTravel() const;
 
-        /** Ask the GameMode to start a NightShift using the selected definition. */
-        UFUNCTION(BlueprintCallable, Category="EMR|Server")
-        void StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift);
+    /** Ask the GameMode to start a NightShift using the selected definition. */
+    UFUNCTION(BlueprintCallable, Category="EMR|Server")
+    void StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift);
 
 protected:
-        AEMRNightShiftGameState* GetNightShiftGameState() const;
-        UEMRRunProgressionSubsystem* GetRunProgressionSubsystem() const;
-        UEMRRunRulesSubsystem* GetRunRulesSubsystem() const;
-        void SyncRunStateToSubsystem();
+    AEMRNightShiftGameState* GetNightShiftGameState() const;
+    UEMRRunProgressionSubsystem* GetRunProgressionSubsystem() const;
+    UEMRRunRulesSubsystem* GetRunRulesSubsystem() const;
+    void SyncRunStateToSubsystem();
 
-        void StartNewRun();
-        void SetupCycle(int32 CycleIndex);
+    void StartNewRun();
+    void SetupCycle(int32 CycleIndex);
 
-        /** Build the list of available NightShifts for the next selection in the hub. */
-        void PrepareNextNightShiftSelection();
+    /** Build the list of available NightShifts for the next selection in the hub. */
+    void PrepareNextNightShiftSelection();
 
-        void StartNightShift(UEMRNightShiftDefinition* NightShiftDefinition);
-        bool TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftDefinition);
-        void NotifyControllersOfPendingTravel(const FString& TravelURL);
+    void StartNightShift(UEMRNightShiftDefinition* NightShiftDefinition);
+    bool TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftDefinition);
+    void NotifyControllersOfPendingTravel(const FString& TravelURL);
 
-        void HandleRestoredRunState();
+    void HandleRestoredRunState();
 
-        /*-------------------------------------------------
-            Data & configuration
-        --------------------------------------------------*/
+    /*-------------------------------------------------
+        Data & configuration
+    --------------------------------------------------*/
 
-        /** Pool of NightShift definitions (contracts) that can be offered to the players in the hub. */
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
-        TArray<TSoftObjectPtr<UEMRNightShiftDefinition>> NightShiftDefinitionsPool;
+    /** Pool of NightShift definitions (contracts) that can be offered to the players in the hub. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
+    TArray<TSoftObjectPtr<UEMRNightShiftDefinition>> NightShiftDefinitionsPool;
 
-        /** Hub offers this many NightShifts per selection. */
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
-        int32 NightShiftsOfferedPerSelection = 3;
+    /** Hub offers this many NightShifts per selection. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
+    int32 NightShiftsOfferedPerSelection = 3;
 
-        /** Default NightShift duration when not specified on the definition. */
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
-        float DefaultNightShiftDurationSeconds = 600.f;
-
-        /** Avoid immediately re-offering the same NightShifts between two consecutive selections. */
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
-        bool bAvoidRepeatingLastSelection = true;
-
-        /** Initial size for the patient pool when a run begins. */
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Patients")
-        int32 InitialPatientPoolSize = 12;
-
-        UPROPERTY(EditDefaultsOnly, Category="EMR|Patients")
-        TSubclassOf<AEMRPatient> DefaultPatientBlueprintClass;
+	
+    /** Avoid immediately re-offering the same NightShifts between two consecutive selections. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
+    bool bAvoidRepeatingLastSelection = true;
 
 private:
-        /** Cache of the last NightShift selection (not replicated). Used to avoid immediate re-rolls. */
-        TArray<TWeakObjectPtr<UEMRNightShiftDefinition>> LastNightShiftSelection;
+    /** Cache of the last NightShift selection (not replicated). Used to avoid immediate re-rolls. */
+    TArray<TWeakObjectPtr<UEMRNightShiftDefinition>> LastNightShiftSelection;
 
-        UPROPERTY()
-        mutable TWeakObjectPtr<UEMRRunRulesSubsystem> RunRulesSubsystem;
+    UPROPERTY()
+    mutable TWeakObjectPtr<UEMRRunRulesSubsystem> RunRulesSubsystem;
 };
 

@@ -1,20 +1,16 @@
 #include "Framework/EMRHubGameMode.h"
 
-#include "Characters/Patient/EMRPatient.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "Framework/EMRAssetManager.h"
-#include "Framework/EMRHubGameState.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "Subsystems/EMRRunRulesSubsystem.h"
 #include "Characters/Player/EMRPlayerController.h"
 #include "Subsystems/EMRRunProgressionSubsystem.h"
-#include "Subsystems/EMRPatientPoolSubsystem.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Engine/World.h"
 
 AEMRHubGameMode::AEMRHubGameMode()
 {
-    GameStateClass = AEMRHubGameState::StaticClass();
     bUseSeamlessTravel = true;
 }
 
@@ -74,6 +70,7 @@ void AEMRHubGameMode::BeginPlay()
         StartNewRun();
     }
 }
+
 
 bool AEMRHubGameMode::ShouldUseSeamlessTravel() const
 {
@@ -138,19 +135,6 @@ void AEMRHubGameMode::StartNewRun()
     if (UEMRRunRulesSubsystem* RunRules = GetRunRulesSubsystem())
     {
         RunRules->InitializeNewRun(RunGS);
-    }
-
-    if (UWorld* World = GetWorld())
-    {
-        if (UEMRPatientPoolSubsystem* PatientPoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
-        {
-            if (DefaultPatientBlueprintClass)
-            {
-                PatientPoolSubsystem->SetPatientClass(DefaultPatientBlueprintClass);
-            }
-
-            PatientPoolSubsystem->InitializePool(InitialPatientPoolSize);
-        }
     }
 
     SetupCycle(0);
@@ -395,12 +379,14 @@ void AEMRHubGameMode::StartNightShift(UEMRNightShiftDefinition* NightShiftDefini
     RunGS->SetNightShiftOvertimeActive(false);
     RunGS->SetRunPhase(EER_RunPhase::InNightShift);
 
-    const float NightShiftDuration = NightShiftDefinition->ExpectedDurationSeconds > 0.f
-            ? NightShiftDefinition->ExpectedDurationSeconds
-            : DefaultNightShiftDurationSeconds;
+    const float NightShiftDuration = NightShiftDefinition->ExpectedDurationSeconds;
 
-    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] NightShift duration %.2fs"), NightShiftDuration);
     RunGS->SetRemainingTimeInNightShift(NightShiftDuration);
+
+    if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+    {
+        ProgressionSubsystem->StoreNightShiftStartSnapshot(RunGS);
+    }
 
     SyncRunStateToSubsystem();
 
@@ -494,30 +480,30 @@ void AEMRHubGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
 
 void AEMRHubGameMode::HandleRestoredRunState()
 {
-        AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
-        if (!RunGS)
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        return;
+    }
+
+    switch (RunGS->GetRunPhase())
+    {
+    case EER_RunPhase::Hub:
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Resuming in Hub phase"));
+
+        if (RunGS->GetAvailableNextNightShifts().Num() > 0)
         {
-                return;
+            UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] NightShifts already prepared (%d), skipping"),
+                RunGS->GetAvailableNextNightShifts().Num());
         }
-
-        switch (RunGS->GetRunPhase())
+        else
         {
-        case EER_RunPhase::Hub:
-                UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Resuming in Hub phase"));
-
-                if (RunGS->GetAvailableNextNightShifts().Num() > 0)
-                {
-                        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] NightShifts already prepared (%d), skipping"),
-                                RunGS->GetAvailableNextNightShifts().Num());
-                }
-                else
-                {
-                        PrepareNextNightShiftSelection();
-                }
-                break;
-
-        default:
-                UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Resuming phase %d"), static_cast<int32>(RunGS->GetRunPhase()));
-                break;
+            PrepareNextNightShiftSelection();
         }
+        break;
+
+    default:
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Resuming phase %d"), static_cast<int32>(RunGS->GetRunPhase()));
+        break;
+    }
 }

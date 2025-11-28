@@ -52,6 +52,20 @@ void UEMRNightShiftStatusWidget::NativeTick(const FGeometry& MyGeometry, float I
             UpdateCycleQuota(NewQuota);
         }
 
+        const int32 CurrentCycleIndex = RunGS->GetCurrentCycleIndex();
+        if (CachedCycleIndex != CurrentCycleIndex)
+        {
+            CachedCycleIndex = CurrentCycleIndex;
+            UpdateCycleIndexDisplay(CurrentCycleIndex);
+        }
+
+        const int32 NightShiftIndex = RunGS->GetNightShiftIndexInCycle();
+        if (CachedNightShiftIndex != NightShiftIndex)
+        {
+            CachedNightShiftIndex = NightShiftIndex;
+            UpdateNightShiftIndexDisplay(NightShiftIndex);
+        }
+
         UpdateCycleRevenue(RunGS->GetCurrentCycleRevenue());
     }
 
@@ -68,10 +82,14 @@ void UEMRNightShiftStatusWidget::InitializeFromRunState()
     {
         CachedQuota = RunGS->GetCurrentCycleQuota();
         CachedRemainingTime = RunGS->GetRemainingTimeInNightShift();
+        CachedCycleIndex = RunGS->GetCurrentCycleIndex();
+        CachedNightShiftIndex = RunGS->GetNightShiftIndexInCycle();
 
         UpdateCycleQuota(CachedQuota);
         UpdateTimeDisplay(CachedRemainingTime);
         UpdateCycleRevenue(RunGS->GetCurrentCycleRevenue());
+        UpdateCycleIndexDisplay(CachedCycleIndex);
+        UpdateNightShiftIndexDisplay(CachedNightShiftIndex);
     }
 }
 
@@ -184,6 +202,30 @@ void UEMRNightShiftStatusWidget::UpdateReputation(float NewReputation)
     }
 
     Text_Reputation->SetText(FText::AsNumber(FMath::RoundToInt(NewReputation)));
+}
+
+void UEMRNightShiftStatusWidget::UpdateCycleIndexDisplay(int32 CycleIndex)
+{
+    if (!Text_CycleIndex)
+    {
+        return;
+    }
+
+    Text_CycleIndex->SetText(FText::Format(
+        NSLOCTEXT("NightShiftStatus", "CycleIndex", "Cycle {0}"),
+        FText::AsNumber(CycleIndex + 1)));
+}
+
+void UEMRNightShiftStatusWidget::UpdateNightShiftIndexDisplay(int32 NightShiftIndex)
+{
+    if (!Text_NightShiftIndex)
+    {
+        return;
+    }
+
+    Text_NightShiftIndex->SetText(FText::Format(
+        NSLOCTEXT("NightShiftStatus", "NightShiftIndex", "NightShift {0}"),
+        FText::AsNumber(NightShiftIndex + 1)));
 }
 
 

@@ -17,6 +17,7 @@
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "Subsystems/EMRTreatmentSubsystem.h"
 #include "GAS/EMRTags.h"
+#include "GAS/Attributes/EMRTeamAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Engine/World.h"
 
@@ -28,45 +29,48 @@ AEMRNightShiftGameMode::AEMRNightShiftGameMode()
 
 void AEMRNightShiftGameMode::BeginPlay()
 {
-        Super::BeginPlay();
+    Super::BeginPlay();
 
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftGameMode] BeginPlay - HasAuthority: %s"), HasAuthority() ? TEXT("YES") : TEXT("NO"));
 
-        if (!HasAuthority())
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
+    AssetManager.LoadPatients(FStreamableDelegate());
+    AssetManager.LoadShopItems(FStreamableDelegate());
+    AssetManager.LoadEconomySystemGenerics(FStreamableDelegate());
+    AssetManager.LoadSubsystemConfig(FStreamableDelegate());
+
+    if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+    {
+        if (ProgressionSubsystem->ApplyToGameState(GetNightShiftGameState()))
         {
-                return;
+            if (const AEMRNightShiftGameState* RestoredRunState = GetNightShiftGameState())
+            {
+                UE_LOG(
+                    LogTemp,
+                    Log,
+                    TEXT("[NightShiftGameMode] BeginPlay - Restored run from ProgressionSubsystem (Phase=%d, Cycle=%d, NightShift=%d, TotalRevenue=%.2f, Budget=%.2f)"),
+                    static_cast<int32>(RestoredRunState->GetRunPhase()),
+                    RestoredRunState->GetCurrentCycleIndex(),
+                    RestoredRunState->GetNightShiftIndexInCycle(),
+                    RestoredRunState->GetTotalRevenue(),
+                    RestoredRunState->GetBudget());
+            }
+
+            ProgressionSubsystem->LogAuthoritativeState(TEXT("NightShift.BeginPlay.Restored"), GetNightShiftGameState());
+            ProgressionSubsystem->StoreNightShiftStartSnapshot(GetNightShiftGameState());
+
+            UE_LOG(LogTemp, Log, TEXT("[NightShiftGameMode] BeginPlay - Restored run from ProgressionSubsystem"));
         }
+    }
 
-        UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
-        AssetManager.LoadPatients(FStreamableDelegate());
-        AssetManager.LoadShopItems(FStreamableDelegate());
-        AssetManager.LoadEconomySystemGenerics(FStreamableDelegate());
-        AssetManager.LoadSubsystemConfig(FStreamableDelegate());
+    bNightShiftEndedByReputation = false;
+    RegisterReputationListener();
 
-        if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
-        {
-                if (ProgressionSubsystem->ApplyToGameState(GetNightShiftGameState()))
-                {
-                        if (const AEMRNightShiftGameState* RestoredRunState = GetNightShiftGameState())
-                        {
-                                UE_LOG(
-                                    LogTemp,
-                                    Log,
-                                    TEXT("[NightShiftGameMode] BeginPlay - Restored run from ProgressionSubsystem (Phase=%d, Cycle=%d, NightShift=%d, TotalRevenue=%.2f, Budget=%.2f)"),
-                                    static_cast<int32>(RestoredRunState->GetRunPhase()),
-                                    RestoredRunState->GetCurrentCycleIndex(),
-                                    RestoredRunState->GetNightShiftIndexInCycle(),
-                                    RestoredRunState->GetTotalRevenue(),
-                                    RestoredRunState->GetBudget());
-                        }
-
-                        ProgressionSubsystem->LogAuthoritativeState(TEXT("NightShift.BeginPlay.Restored"), GetNightShiftGameState());
-
-                        UE_LOG(LogTemp, Log, TEXT("[NightShiftGameMode] BeginPlay - Restored run from ProgressionSubsystem"));
-                }
-        }
-
-        HandleRestoredRunState();
+    HandleRestoredRunState();
 }
 
 
@@ -118,53 +122,53 @@ void AEMRNightShiftGameMode::SyncRunStateToSubsystem()
 
 bool AEMRNightShiftGameMode::TravelToHubLevel()
 {
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] TravelToHubLevel requested"));
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] TravelToHubLevel requested"));
 
-        UWorld* World = GetWorld();
-        AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
-        if (!World || !RunGS)
-        {
-                UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][NightShiftGameMode] TravelToHubLevel aborted: missing World or GameState"));
-                return false;
-        }
+    UWorld* World = GetWorld();
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!World || !RunGS)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][NightShiftGameMode] TravelToHubLevel aborted: missing World or GameState"));
+        return false;
+    }
 
-        if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
-        {
-                ProgressionSubsystem->ClearPendingNightShiftForTravel();
-                ProgressionSubsystem->CacheFromGameState(RunGS);
-        }
+    if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+    {
+        ProgressionSubsystem->ClearPendingNightShiftForTravel();
+        ProgressionSubsystem->CacheFromGameState(RunGS);
+    }
 
-        FString LevelLongName;
-        if (HubLevel.IsNull())
-        {
-                const UGameMapsSettings* GameMapsSettings = GetDefault<UGameMapsSettings>();
-                LevelLongName                               = GameMapsSettings ? GameMapsSettings->GetGameDefaultMap() : FString();
-        }
-        else
-        {
-                const FSoftObjectPath LevelPath = HubLevel.ToSoftObjectPath();
-                LevelLongName                     = LevelPath.GetLongPackageName();
-        }
+    FString LevelLongName;
+    if (HubLevel.IsNull())
+    {
+        const UGameMapsSettings* GameMapsSettings = GetDefault<UGameMapsSettings>();
+        LevelLongName = GameMapsSettings ? GameMapsSettings->GetGameDefaultMap() : FString();
+    }
+    else
+    {
+        const FSoftObjectPath LevelPath = HubLevel.ToSoftObjectPath();
+        LevelLongName = LevelPath.GetLongPackageName();
+    }
 
-        if (LevelLongName.IsEmpty())
-        {
-                UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][NightShiftGameMode] Travel aborted: invalid Hub level"));
-                return false;
-        }
+    if (LevelLongName.IsEmpty())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][NightShiftGameMode] Travel aborted: invalid Hub level"));
+        return false;
+    }
 
-        const FString SanitizedLevelLongName = UWorld::RemovePIEPrefix(LevelLongName);
+    const FString SanitizedLevelLongName = UWorld::RemovePIEPrefix(LevelLongName);
 
-        const FString ClientTravelURL = SanitizedLevelLongName;
-        const FString ServerTravelURL = SanitizedLevelLongName.Contains(TEXT("?"))
-                ? SanitizedLevelLongName + TEXT("&listen")
-                : SanitizedLevelLongName + TEXT("?listen");
+    const FString ClientTravelURL = SanitizedLevelLongName;
+    const FString ServerTravelURL = SanitizedLevelLongName.Contains(TEXT("?"))
+            ? SanitizedLevelLongName + TEXT("&listen")
+            : SanitizedLevelLongName + TEXT("?listen");
 
-        RunGS->SetPendingTravelURL(ClientTravelURL);
-        NotifyControllersOfPendingTravel(ClientTravelURL);
+    RunGS->SetPendingTravelURL(ClientTravelURL);
+    NotifyControllersOfPendingTravel(ClientTravelURL);
 
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] ServerTravel -> %s"), *ServerTravelURL);
-        World->ServerTravel(ServerTravelURL, true);
-        return true;
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] ServerTravel -> %s"), *ServerTravelURL);
+    World->ServerTravel(ServerTravelURL, true);
+    return true;
 }
 
 void AEMRNightShiftGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
@@ -192,25 +196,25 @@ void AEMRNightShiftGameMode::NotifyControllersOfPendingTravel(const FString& Tra
 
 void AEMRNightShiftGameMode::HandleNightShiftOvertimeStarted()
 {
-        if (!HasAuthority())
-        {
-                return;
-        }
+    if (!HasAuthority())
+    {
+            return;
+    }
 
-        AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
-        if (!RunGS)
-        {
-                return;
-        }
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+            return;
+    }
 
-        if (RunGS->IsInNightShiftOvertime())
-        {
-                return;
-        }
+    if (RunGS->IsInNightShiftOvertime())
+    {
+            return;
+    }
 
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] HandleNightShiftOvertimeStarted"));
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] HandleNightShiftOvertimeStarted"));
 
-        RunGS->SetNightShiftOvertimeActive(true);
+    RunGS->SetNightShiftOvertimeActive(true);
 }
 
 void AEMRNightShiftGameMode::NotifyNightShiftFinished()
@@ -254,34 +258,126 @@ void AEMRNightShiftGameMode::HandleNightShiftFinished()
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] Travel to Hub triggered: %s"), bTravelTriggered ? TEXT("YES") : TEXT("NO"));
 }
 
+
+void AEMRNightShiftGameMode::RegisterReputationListener()
+{
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        return;
+    }
+
+    UAbilitySystemComponent* TeamASC = RunGS->GetAbilitySystemComponent();
+    if (!TeamASC)
+    {
+        return;
+    }
+
+    if (TeamReputationChangedHandle.IsValid())
+    {
+        TeamASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetReputationAttribute()).Remove(TeamReputationChangedHandle);
+    }
+
+    TeamReputationChangedHandle = TeamASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetReputationAttribute()).AddUObject(this, &ThisClass::HandleTeamReputationChanged);
+}
+
+
+void AEMRNightShiftGameMode::HandleTeamReputationChanged(const FOnAttributeChangeData& Data)
+{
+    if (!HasAuthority() || bNightShiftEndedByReputation)
+    {
+        return;
+    }
+
+    if (Data.NewValue > KINDA_SMALL_NUMBER)
+    {
+        return;
+    }
+
+    if (const AEMRNightShiftGameState* RunGS = GetNightShiftGameState())
+    {
+        if (RunGS->GetRunPhase() != EER_RunPhase::InNightShift)
+        {
+            return;
+        }
+    }
+
+    HandleNightShiftFailureByReputation();
+}
+
+
+void AEMRNightShiftGameMode::HandleNightShiftFailureByReputation()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (bNightShiftEndedByReputation)
+    {
+        return;
+    }
+
+    bNightShiftEndedByReputation = true;
+
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        return;
+    }
+
+
+    if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+    {
+        ProgressionSubsystem->RestoreNightShiftStartEconomy(RunGS);
+        ProgressionSubsystem->LogAuthoritativeState(TEXT("NightShift.Fail.Reputation"), RunGS);
+    }
+    else
+    {
+        // Fallback: reset to current values (already consistent)
+        RunGS->SetTotalRevenue(RunGS->GetTotalRevenue());
+        RunGS->SetBudget(RunGS->GetBudget());
+    }
+
+    SyncRunStateToSubsystem();
+
+    HandleNightShiftFinished();
+}
+
 void AEMRNightShiftGameMode::HandleRestoredRunState()
 {
-        AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
-        if (!RunGS)
-        {
-                return;
-        }
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        return;
+    }
 
-        switch (RunGS->GetRunPhase())
+    switch (RunGS->GetRunPhase())
+    {
+    case EER_RunPhase::InNightShift:
+    {
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] Resuming active NightShift"));
+        if (UEMRNightShiftDefinition* ActiveDefinition = RunGS->GetCurrentNightShiftDefinition())
         {
-        case EER_RunPhase::InNightShift:
-        {
-                UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] Resuming active NightShift"));
-                if (UEMRNightShiftDefinition* ActiveDefinition = RunGS->GetCurrentNightShiftDefinition())
-                {
-                        StartNightShiftRuntimeSystems(ActiveDefinition);
-                }
-                else
-                {
-                        UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][NightShiftGameMode] Missing NightShiftDefinition while resuming"));
-                }
-                break;
-        }
+            if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+            {
+                    ProgressionSubsystem->StoreNightShiftStartSnapshot(RunGS);
+            }
 
-        default:
-                UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] Resuming phase %d"), static_cast<int32>(RunGS->GetRunPhase()));
-                break;
+            RegisterReputationListener();
+            StartNightShiftRuntimeSystems(ActiveDefinition);
         }
+        else
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][NightShiftGameMode] Missing NightShiftDefinition while resuming"));
+        }
+        break;
+    }
+
+    default:
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] Resuming phase %d"), static_cast<int32>(RunGS->GetRunPhase()));
+        break;
+    }
 }
 
 void AEMRNightShiftGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* NightShiftDefinition)
@@ -345,6 +441,7 @@ void AEMRNightShiftGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
     }
 }
 
+
 void AEMRNightShiftGameMode::ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient)
 {
     if (!Patient)
@@ -361,15 +458,9 @@ void AEMRNightShiftGameMode::ApplyReputationPenaltyForPatientLeaving(AEMRPatient
     float ReputationPenaltyAmount = PatienceReputationPenalty;
     if (ReputationPenaltyAmount <= 0.f)
     {
-        if (const UEMRPatientData* PatientData = Patient->GetPatientData())
-        {
-            ReputationPenaltyAmount = PatientData->GetFullReputationReward();
-        }
+    	return;
     }
-    if (ReputationPenaltyAmount <= 0.f)
-    {
-        return;
-    }
+	
 
     AEMRNightShiftGameState* NightShiftGameState = World->GetGameState<AEMRNightShiftGameState>();
     UAbilitySystemComponent* TeamASC = NightShiftGameState ? NightShiftGameState->GetAbilitySystemComponent() : nullptr;

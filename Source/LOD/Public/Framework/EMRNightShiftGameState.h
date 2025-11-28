@@ -41,7 +41,7 @@ class LOD_API AEMRNightShiftGameState : public AGameStateBase, public IAbilitySy
         GENERATED_BODY()
 
 public:
-        AEMRNightShiftGameState();
+    AEMRNightShiftGameState();
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 

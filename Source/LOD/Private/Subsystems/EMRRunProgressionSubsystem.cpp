@@ -24,6 +24,7 @@ void UEMRRunProgressionSubsystem::CacheFromGameState(const AEMRNightShiftGameSta
     CachedState.CurrentCycleStartRevenue = NightShiftGameState->GetCurrentCycleStartRevenue();
     CachedState.CachedTotalRevenue = NightShiftGameState->GetTotalRevenue();
     CachedState.CachedBudget = NightShiftGameState->GetBudget();
+    CachedState.CachedReputation = NightShiftGameState->GetReputation();
     CachedState.RemainingTimeInNightShift = NightShiftGameState->GetRemainingTimeInNightShift();
     CachedState.bIsInNightShiftOvertime = NightShiftGameState->IsInNightShiftOvertime();
 
@@ -119,6 +120,7 @@ void UEMRRunProgressionSubsystem::GetCachedNextNightShifts(TArray<UEMRNightShift
     }
 }
 
+
 void UEMRRunProgressionSubsystem::CommitCycleSetup(AEMRNightShiftGameState* NightShiftGameState, int32 CycleIndex, float CycleQuota)
 {
     if (!NightShiftGameState || !NightShiftGameState->HasAuthority())
@@ -130,9 +132,12 @@ void UEMRRunProgressionSubsystem::CommitCycleSetup(AEMRNightShiftGameState* Nigh
     NightShiftGameState->SetNightShiftIndexInCycle(0);
 
     CacheFromGameState(NightShiftGameState);
+    CachedState.NightShiftStartTotalRevenue = NightShiftGameState->GetTotalRevenue();
+    CachedState.NightShiftStartBudget = NightShiftGameState->GetBudget();
 
     LogAuthoritativeState(TEXT("CommitCycleSetup"), NightShiftGameState);
 }
+
 
 void UEMRRunProgressionSubsystem::LogAuthoritativeState(const TCHAR* Context, const AEMRNightShiftGameState* NightShiftGameState) const
 {
@@ -153,4 +158,30 @@ void UEMRRunProgressionSubsystem::LogAuthoritativeState(const TCHAR* Context, co
         NightShiftGameState->GetBudget(),
         NightShiftGameState->GetCurrentCycleStartRevenue(),
         NightShiftGameState->GetCurrentCycleQuota());
+}
+
+
+void UEMRRunProgressionSubsystem::StoreNightShiftStartSnapshot(const AEMRNightShiftGameState* NightShiftGameState)
+{
+    if (!NightShiftGameState || !NightShiftGameState->HasAuthority())
+    {
+        return;
+    }
+
+    CachedState.NightShiftStartTotalRevenue = NightShiftGameState->GetTotalRevenue();
+    CachedState.NightShiftStartBudget = NightShiftGameState->GetBudget();
+}
+
+
+void UEMRRunProgressionSubsystem::RestoreNightShiftStartEconomy(AEMRNightShiftGameState* NightShiftGameState)
+{
+    if (!NightShiftGameState || !NightShiftGameState->HasAuthority())
+    {
+        return;
+    }
+
+    NightShiftGameState->SetTotalRevenue(CachedState.NightShiftStartTotalRevenue);
+    NightShiftGameState->SetBudget(CachedState.NightShiftStartBudget);
+
+    CacheFromGameState(NightShiftGameState);
 }

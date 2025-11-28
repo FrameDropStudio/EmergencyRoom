@@ -15,6 +15,7 @@ class UEMRExamQueueSubsystem;
 class UEMRTreatmentSubsystem;
 class AEMRPlayerController;
 class UWorld;
+struct FOnAttributeChangeData;
 
 /** GameMode used during NightShifts (objectives, overtime, extraction). */
 UCLASS()
@@ -23,50 +24,58 @@ class LOD_API AEMRNightShiftGameMode : public AGameModeBase
         GENERATED_BODY()
 
 public:
-        AEMRNightShiftGameMode();
+    AEMRNightShiftGameMode();
 
-        virtual void BeginPlay() override;
-        bool ShouldUseSeamlessTravel() const;
+    virtual void BeginPlay() override;
+    bool ShouldUseSeamlessTravel() const;
 
-        UFUNCTION(BlueprintCallable, Category="EMR|Server")
-        void NotifyNightShiftFinished();
+    UFUNCTION(BlueprintCallable, Category="EMR|Server")
+    void NotifyNightShiftFinished();
 
-        void HandleNightShiftOvertimeStarted();
-        void HandlePatientOutOfPatience(AEMRPatient* Patient);
+    void HandleNightShiftOvertimeStarted();
+    void HandlePatientOutOfPatience(AEMRPatient* Patient);
 
-        float GetPatienceReputationPenalty() const { return PatienceReputationPenalty; }
+    float GetPatienceReputationPenalty() const { return PatienceReputationPenalty; }
 
 protected:
-        AEMRNightShiftGameState* GetNightShiftGameState() const;
-        UEMRRunProgressionSubsystem* GetRunProgressionSubsystem() const;
-        UEMRRunRulesSubsystem* GetRunRulesSubsystem() const;
-        void SyncRunStateToSubsystem();
+    AEMRNightShiftGameState* GetNightShiftGameState() const;
+    UEMRRunProgressionSubsystem* GetRunProgressionSubsystem() const;
+    UEMRRunRulesSubsystem* GetRunRulesSubsystem() const;
+    void SyncRunStateToSubsystem();
 
-        bool TravelToHubLevel();
-        void NotifyControllersOfPendingTravel(const FString& TravelURL);
+    void RegisterReputationListener();
+    void HandleTeamReputationChanged(const FOnAttributeChangeData& Data);
+    void HandleNightShiftFailureByReputation();
 
-        void HandleNightShiftFinished();
-        void HandleRestoredRunState();
+    bool TravelToHubLevel();
+    void NotifyControllersOfPendingTravel(const FString& TravelURL);
 
-        void StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* NightShiftDefinition);
-        void ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient);
+    void HandleNightShiftFinished();
+    void HandleRestoredRunState();
 
-        /*-------------------------------------------------
-            Data & configuration
-        --------------------------------------------------*/
+    void StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* NightShiftDefinition);
+    void ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient);
 
-        /** Hub map to load after a NightShift ends. Falls back to GameDefaultMap when unset. */
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
-        TSoftObjectPtr<UWorld> HubLevel;
+    /*-------------------------------------------------
+        Data & configuration
+    --------------------------------------------------*/
 
-        UPROPERTY(EditDefaultsOnly, Category="EMR|Patients")
-        TSubclassOf<AEMRPatient> DefaultPatientBlueprintClass;
+    /** Hub map to load after a NightShift ends. Falls back to GameDefaultMap when unset. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
+    TSoftObjectPtr<UWorld> HubLevel;
 
-        /** Flat reputation loss applied when a patient leaves due to zero patience. */
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Economy")
-        float PatienceReputationPenalty = 5.f;
+    UPROPERTY(EditDefaultsOnly, Category="EMR|Patients")
+    TSubclassOf<AEMRPatient> DefaultPatientBlueprintClass;
+
+    /** Flat reputation loss applied when a patient leaves due to zero patience. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Economy")
+    float PatienceReputationPenalty = 5.f;
 
 private:
-        UPROPERTY()
-        mutable TWeakObjectPtr<UEMRRunRulesSubsystem> RunRulesSubsystem;
+    UPROPERTY()
+    mutable TWeakObjectPtr<UEMRRunRulesSubsystem> RunRulesSubsystem;
+
+    FDelegateHandle TeamReputationChangedHandle;
+	
+    bool bNightShiftEndedByReputation = false;
 };

@@ -31,13 +31,15 @@ private:
     void UpdateCycleQuota(float NewQuota);
     void UpdateCycleRevenue(float NewRevenue);
     void UpdateReputation(float NewReputation);
+    void UpdateCycleIndexDisplay(int32 CycleIndex);
+    void UpdateNightShiftIndexDisplay(int32 NightShiftIndex);
 
 
     void OnRevenueChanged(const FOnAttributeChangeData& ChangeData);
-	
+    
     void OnReputationChanged(const FOnAttributeChangeData& ChangeData);
 
-	
+    
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> Text_TimeRemaining;
 
@@ -50,6 +52,12 @@ private:
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> Text_Reputation;
 
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UTextBlock> Text_CycleIndex;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UTextBlock> Text_NightShiftIndex;
+
     TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
     TWeakObjectPtr<UAbilitySystemComponent> CachedTeamASC;
 
@@ -58,4 +66,6 @@ private:
 
     float CachedQuota = 0.f;
     float CachedRemainingTime = -1.f;
+    int32 CachedCycleIndex = INDEX_NONE;
+    int32 CachedNightShiftIndex = INDEX_NONE;
 };
