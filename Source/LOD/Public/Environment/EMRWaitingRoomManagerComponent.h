@@ -42,6 +42,8 @@ class LOD_API UEMRWaitingRoomManagerComponent : public UActorComponent
 public:
     UEMRWaitingRoomManagerComponent();
 
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
     virtual void BeginPlay() override;
 
     UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
@@ -105,9 +107,12 @@ protected:
     void GatherSeatComponentsFromAttachedActors(TArray<UEMRWaitingSeatComponent*>& OutSeats) const;
     void GatherSeatComponentsFromAreaVolume(TArray<UEMRWaitingSeatComponent*>& OutSeats) const;
 protected:
-    UPROPERTY(VisibleAnywhere, Category = "EMR|WaitingRoom")
+    UPROPERTY(VisibleAnywhere, Replicated, Category = "EMR|WaitingRoom")
     TArray<TObjectPtr<UEMRWaitingSeatComponent>> RegisteredSeats;
 
-    UPROPERTY(VisibleAnywhere, Category = "EMR|WaitingRoom")
+    UPROPERTY(VisibleAnywhere, ReplicatedUsing = OnRep_WaitingPatients, Category = "EMR|WaitingRoom")
     TArray<FEMRWaitingPatientEntry> WaitingPatients;
+
+    UFUNCTION()
+    void OnRep_WaitingPatients(const TArray<FEMRWaitingPatientEntry>& PreviousPatients);
 };
