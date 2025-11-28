@@ -34,21 +34,25 @@ void UEMRRunRulesSubsystem::Initialize(FSubsystemCollectionBase& Collection)
         }
     }
 
+
+	UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
+	AssetManager.LoadRunRulesData(
+		FStreamableDelegate::CreateUObject(this, &ThisClass::ApplyRunRulesData));
+
+
+	ApplyRunRulesData();
+	
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunRules] Initialize - NetMode=%s"), NetModeString);
-
-    UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
-    AssetManager.LoadRunRulesData(FStreamableDelegate::CreateUObject(this, &ThisClass::ApplyRunRulesData));
-
-    ApplyRunRulesData();
 }
 
 
-void UEMRRunRulesSubsystem::InitializeNewRun(AEMRNightShiftGameState* RunState) const
+void UEMRRunRulesSubsystem::InitializeNewRun(AEMRNightShiftGameState* RunState)
 {
     if (!RunState || !RunState->HasAuthority())
     {
         return;
     }
+	ApplyRunRulesData();
 
     RunState->SetRunFailed(false);
     RunState->SetFinalMissionUnlocked(false);

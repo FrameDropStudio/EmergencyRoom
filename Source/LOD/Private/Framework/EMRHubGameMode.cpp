@@ -24,13 +24,7 @@ void AEMRHubGameMode::BeginPlay()
     {
         return;
     }
-
-    UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
-    AssetManager.LoadPatients(FStreamableDelegate());
-    AssetManager.LoadShopItems(FStreamableDelegate());
-    AssetManager.LoadEconomySystemGenerics(FStreamableDelegate());
-    AssetManager.LoadSubsystemConfig(FStreamableDelegate());
-	AssetManager.LoadRunRulesData(FStreamableDelegate());
+	
 
     bool bRestoredRun = false;
     if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())

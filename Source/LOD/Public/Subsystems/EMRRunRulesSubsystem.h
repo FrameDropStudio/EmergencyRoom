@@ -21,7 +21,7 @@ public:
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 
     /** Prepare a new run with clean state. */
-    void InitializeNewRun(AEMRNightShiftGameState* RunState) const;
+    void InitializeNewRun(AEMRNightShiftGameState* RunState);
 
     /** Configure quotas and indices for a given cycle. */
     void SetupCycle(AEMRNightShiftGameState* RunState, int32 CycleIndex) const;
