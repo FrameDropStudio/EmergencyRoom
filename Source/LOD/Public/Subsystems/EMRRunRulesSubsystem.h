@@ -6,6 +6,7 @@
 #include "EMRRunRulesSubsystem.generated.h"
 
 class AEMRNightShiftGameState;
+class UEMRRunRulesData;
 
 /**
  * Authority-only subsystem that centralizes the run rules shared across Hub and NightShift maps.
@@ -17,6 +18,8 @@ class LOD_API UEMRRunRulesSubsystem : public UGameInstanceSubsystem
     GENERATED_BODY()
 
 public:
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+
     /** Prepare a new run with clean state. */
     void InitializeNewRun(AEMRNightShiftGameState* RunState) const;
 
@@ -36,10 +39,16 @@ public:
     int32 GetMaxCycles() const { return MaxCycles; }
 
 private:
+    void ApplyRunRulesData(const UEMRRunRulesData* Data);
+
     void HandleRunFailed(AEMRNightShiftGameState* RunState) const;
     void HandleFinalMissionUnlocked(AEMRNightShiftGameState* RunState) const;
 
 private:
+    /** Optional data asset providing designer-editable run rules. */
+    UPROPERTY(EditDefaultsOnly, Category="EMR|Config")
+    TSoftObjectPtr<UEMRRunRulesData> RunRulesData;
+
     /** Number of NightShifts that compose a cycle. */
     UPROPERTY(EditDefaultsOnly, Category="EMR|Config")
     int32 NightShiftsPerCycle = 3;
