@@ -6,7 +6,7 @@
 #include "Characters/Patient/EMRPatientData.h"
 #include "Engine/StreamableManager.h"
 #include "Framework/EMRAssetManager.h"
-#include "Framework/EMRRunGameMode.h"
+#include "Run/NightShiftGameMode.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "GAS/Attributes/EMRPatientAttributeSet.h"
 #include "Interaction/EMRInteractableComponent.h"
@@ -418,9 +418,9 @@ void AEMRPatient::HandlePatienceChanged(const FOnAttributeChangeData& ChangeData
 
         if (UWorld* World = GetWorld())
         {
-                if (AEMRRunGameMode* RunGameMode = World->GetAuthGameMode<AEMRRunGameMode>())
+                if (ANightShiftGameMode* NightShiftGameMode = World->GetAuthGameMode<ANightShiftGameMode>())
                 {
-                        RunGameMode->HandlePatientOutOfPatience(this);
+                        NightShiftGameMode->HandlePatientOutOfPatience(this);
                 }
         }
 }

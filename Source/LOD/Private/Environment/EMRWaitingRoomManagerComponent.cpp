@@ -12,7 +12,6 @@
 #include "AbilitySystemComponent.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "GAS/Attributes/EMRPatientAttributeSet.h"
-#include "Framework/EMRRunGameMode.h"
 
 UEMRWaitingRoomManagerComponent::UEMRWaitingRoomManagerComponent()
 {

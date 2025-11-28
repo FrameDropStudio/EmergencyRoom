@@ -1,6 +1,6 @@
 #include "GAS/Abilities/EMRGameplayAbility_StopNightShift.h"
 
-#include "Framework/EMRRunGameMode.h"
+#include "Run/NightShiftGameMode.h"
 #include "Framework/EMRRunGameState.h"
 #include "GAS/EMRTags.h"
 #include "GameFramework/GameModeBase.h"
@@ -35,7 +35,7 @@ void UEMRGameplayAbility_StopNightShift::ActivateAbility(const FGameplayAbilityS
         return;
     }
 
-    if (AEMRRunGameMode* RunGameMode = GetRunGameMode())
+    if (ANightShiftGameMode* RunGameMode = GetRunGameMode())
     {
         if (IsNightShiftInOvertime(*RunGameMode))
         {
@@ -50,17 +50,17 @@ void UEMRGameplayAbility_StopNightShift::ActivateAbility(const FGameplayAbilityS
     EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
 
-AEMRRunGameMode* UEMRGameplayAbility_StopNightShift::GetRunGameMode() const
+ANightShiftGameMode* UEMRGameplayAbility_StopNightShift::GetRunGameMode() const
 {
     if (const UWorld* World = GetWorld())
     {
-        return World->GetAuthGameMode<AEMRRunGameMode>();
+        return World->GetAuthGameMode<ANightShiftGameMode>();
     }
 
     return nullptr;
 }
 
-bool UEMRGameplayAbility_StopNightShift::IsNightShiftInOvertime(const AEMRRunGameMode& GameMode) const
+bool UEMRGameplayAbility_StopNightShift::IsNightShiftInOvertime(const ANightShiftGameMode& GameMode) const
 {
     if (const AEMRRunGameState* RunGameState = GameMode.GetGameState<AEMRRunGameState>())
     {
