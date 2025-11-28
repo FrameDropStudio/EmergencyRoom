@@ -218,11 +218,11 @@ private:
     UPROPERTY(EditDefaultsOnly, Category="EMR|NightShift|Overtime", meta=(ClampMin="0.0"))
     float OvertimePatienceDrainScalar = 1.0f;
 
-        UPROPERTY(ReplicatedUsing=OnRep_NextNightShiftsAvailable, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
-        TArray<TObjectPtr<UEMRNightShiftDefinition>> NextNightShiftsAvailable;
+    UPROPERTY(ReplicatedUsing=OnRep_NextNightShiftsAvailable, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+    TArray<TObjectPtr<UEMRNightShiftDefinition>> NextNightShiftsAvailable;
 
 
-        FOnNextNightShiftsAvailableChanged NextNightShiftsChangedDelegate;
+    FOnNextNightShiftsAvailableChanged NextNightShiftsChangedDelegate;
     FOnNightShiftSelectionLockedChanged NightShiftSelectionLockedDelegate;
     FOnPendingTravelChanged PendingTravelChangedDelegate;
     FOnNightShiftOvertimeStarted NightShiftOvertimeStartedDelegate;
