@@ -9,6 +9,8 @@ AEMRWaitingRoomArea::AEMRWaitingRoomArea()
     WaitingRoomManager = CreateDefaultSubobject<UEMRWaitingRoomManagerComponent>(TEXT("WaitingRoomManager"));
     SetRootComponent(AreaVolume);
 
+    SetReplicates(true);
+
     AreaVolume->SetBoxExtent(FVector(200.f));
     AreaVolume->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
