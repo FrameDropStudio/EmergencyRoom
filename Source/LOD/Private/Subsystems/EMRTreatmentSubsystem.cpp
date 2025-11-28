@@ -254,7 +254,7 @@ void UEMRTreatmentSubsystem::CompleteTreatmentForPatient(AEMRPatient* Patient, F
         const float FinalMoneyReward = ComputePatientMoneyReward(Patient, ASC);
         const float FinalReputationReward = ComputePatientReputationReward(Patient, ASC);
         ApplyPatientReward(Patient, FinalMoneyReward, FinalReputationReward);
-        if (AEMRNightShiftGameState* NightShiftGameState = World->GetGameState<AEMRNightShiftGameState>())
+        if (AEMRNightShiftGameState* NightShiftGameState = GetWorld()->GetGameState<AEMRNightShiftGameState>())
         {
             NightShiftGameState->RegisterPatientPaid();
         }

@@ -24,16 +24,16 @@ protected:
     void UnbindFromRunState();
     void InitializeFromExistingState();
 
-    UPROPERTY(meta = (BindWidgetOptional))
+    UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> Text_PatientsTreated;
 
-    UPROPERTY(meta = (BindWidgetOptional))
+    UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> Text_PatientsLeft;
 
-    UPROPERTY(meta = (BindWidgetOptional))
+    UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> Text_RevenueEarned;
 
-    UPROPERTY(meta = (BindWidgetOptional))
+    UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> Text_RevenueToQuota;
 
 private:
