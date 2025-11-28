@@ -11,6 +11,7 @@ void UEMRRunRulesSubsystem::Initialize(FSubsystemCollectionBase& Collection)
     UEMRAssetManager::Get().LoadRunRulesData(FStreamableDelegate::CreateUObject(this, &ThisClass::OnRunRulesDataLoaded));
 }
 
+
 void UEMRRunRulesSubsystem::InitializeNewRun(AEMRNightShiftGameState* RunState) const
 {
     if (!RunState || !RunState->HasAuthority())
@@ -24,6 +25,7 @@ void UEMRRunRulesSubsystem::InitializeNewRun(AEMRNightShiftGameState* RunState) 
     RunState->SetNightShiftIndexInCycle(0);
     RunState->SetCurrentCycleInfo(0, 0.f, RunState->GetTotalRevenue());
 }
+
 
 void UEMRRunRulesSubsystem::ApplyRunRulesData(const UEMRRunRulesData* Data)
 {

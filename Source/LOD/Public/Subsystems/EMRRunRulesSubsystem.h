@@ -51,15 +51,15 @@ private:
     TSoftObjectPtr<UEMRRunRulesData> RunRulesData;
 
     /** Number of NightShifts that compose a cycle. */
-    UPROPERTY(EditDefaultsOnly, Category="EMR|Config")
-    int32 NightShiftsPerCycle = 3;
+    UPROPERTY(VisibleDefaultsOnly, Category="EMR|Config")
+    int32 NightShiftsPerCycle = 1;
 
     /** Total number of cycles before the final mission is unlocked. */
-    UPROPERTY(EditDefaultsOnly, Category="EMR|Config")
+    UPROPERTY(VisibleDefaultsOnly, Category="EMR|Config")
     int32 MaxCycles = 3;
 
     /** Default cycle quotas for the run. */
-    UPROPERTY(EditDefaultsOnly, Category="EMR|Config")
+    UPROPERTY(VisibleDefaultsOnly, Category="EMR|Config")
     TArray<float> DefaultCycleQuotas;
 };
 
