@@ -72,6 +72,9 @@ public:
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetBaseSpawnRatePerSecond() const { return BaseSpawnRatePerSecond; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
     float GetPatienceDrainMultiplier(const EEMRNightShiftDifficultyTier Difficulty) const
     {
         return PatienceDrainMultipliers.GetValue(Difficulty, 1.0f);
@@ -100,6 +103,10 @@ public:
     /** Difficulty -> reward multiplier (replaces curve/table usage for discrete tiers). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap RewardMultipliers;
+
+    /** Baseline spawn rate per second before difficulty/player modifiers. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (ClampMin = "0.0"))
+    float BaseSpawnRatePerSecond = 0.0f;
 
     /** PlayerCount -> spawn multiplier (replaces integer-indexed curves). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")

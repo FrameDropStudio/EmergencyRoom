@@ -103,11 +103,6 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "NightShift")
     EEMRNightShiftDifficultyTier DifficultyTier = EEMRNightShiftDifficultyTier::Standard;
 
-    /** Base reward value for this NightShift. */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "NightShift", meta = (ClampMin = "0"))
-    float NightShiftReward = 0.f;
-
-	
     /**
      * Qualitative revenue potential.
      * This does NOT directly define quotas, it only helps choose NightShifts and tune spawn logic.
