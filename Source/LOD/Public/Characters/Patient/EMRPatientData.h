@@ -37,7 +37,10 @@ struct FPatientAttributeRow : public FTableRowBase
         FText DisplayName;
 
         UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "EMR|Attribute")
-        TArray<FEMRAttributeValue> Attributes;
+        FGameplayAttribute Attribute;
+
+        UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "EMR|Attribute")
+        float Value = 0.0f;
 };
 
 
@@ -151,7 +154,7 @@ private:
 
         // GAS
         UPROPERTY(EditAnywhere, Category = "EMR|GAS")
-        FDataTableRowHandle PatientAttributesRow;
+        TObjectPtr<UDataTable> PatientAttributesTable;
 
         UPROPERTY(EditAnywhere, Category = "EMR|GAS")
         TArray<FEMRAttributeValue> InitialVitalStats;

@@ -20,20 +20,45 @@ FPrimaryAssetType UEMRPatientData::GetPatientAssetType()
 
 TArray<FEMRAttributeValue> UEMRPatientData::GetDefaultVitalStats() const
 {
-        if (PatientAttributesRow.IsNull() || !PatientAttributesRow.IsValid() || PatientAttributesRow.RowName.IsNone())
+        if (!PatientAttributesTable)
         {
                 return InitialVitalStats;
         }
 
-        static const FString Context(TEXT("PatientAttributesRow"));
-        if (const FPatientAttributeRow* Row = PatientAttributesRow.GetRow<FPatientAttributeRow>(Context))
+        static const FString Context(TEXT("PatientAttributesTable"));
+        TArray<FEMRAttributeValue> Result;
+
+        TArray<FPatientAttributeRow*> Rows;
+        PatientAttributesTable->GetAllRows(Context, Rows);
+        Result.Reserve(Rows.Num());
+
+        for (const FPatientAttributeRow* Row : Rows)
         {
-                return Row->Attributes;
+                if (!Row)
+                {
+                        continue;
+                }
+
+                if (!Row->Attribute.IsValid())
+                {
+                        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientData] Invalid attribute on row Id '%s' in table '%s' for patient data asset '%s'"),
+                                *Row->Id.ToString(), *PatientAttributesTable->GetName(), *GetName());
+                        continue;
+                }
+
+                FEMRAttributeValue Value;
+                Value.Attribute = Row->Attribute;
+                Value.Value = Row->Value;
+
+                Result.Add(Value);
         }
 
-        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientData] Failed to resolve PatientAttributesRow '%s' on '%s'"),
-                *PatientAttributesRow.RowName.ToString(), *GetName());
-        return InitialVitalStats;
+        if (Result.Num() == 0)
+        {
+                return InitialVitalStats;
+        }
+
+        return Result;
 }
 
 
