@@ -23,9 +23,6 @@ struct FEMRNightShiftSpawnRequest
     EEMRNightShiftDifficultyTier RequestedDifficulty = EEMRNightShiftDifficultyTier::Standard;
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
-    float NightShiftReward = 0.f;
-
-    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
     FGameplayTagContainer SourceTags;
 
 	bool operator<(const FEMRNightShiftSpawnRequest& Other) const
@@ -75,6 +72,9 @@ struct FEMRNightShiftSpawnDebugInfo
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
     bool bImmediateRequestPending = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    float BaseSpawnRatePerSecond = 0.f;
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
     float DifficultySpawnRateMultiplier = 1.0f;
@@ -147,11 +147,9 @@ private:
 
     void ResetRuntimeState();
     bool EnsureServerContext() const;
-    float EvaluateRatePerSecond(const UCurveFloat* Curve) const;
-    float BuildNightShiftReward() const;
+    float ApplySpawnRateMultipliers(float BaseRate) const;
     void LoadDifficultyTuningData();
     int32 GetConnectedPlayerCount() const;
-    float GetDifficultyRewardMultiplier(EEMRNightShiftDifficultyTier Difficulty) const;
     void GenerateBaseRequests(float DeltaTime);
     void GenerateModifierRequests(float DeltaTime);
     void PumpQueue();
@@ -166,8 +164,7 @@ private:
     TWeakObjectPtr<const UEMRNightShiftDefinition> ActiveDefinition;
     FEMRNightShiftSpawnProfile ActiveProfile;
 
-        UPROPERTY()
-    TObjectPtr<UCurveFloat> BaseSpawnCurve = nullptr;
+    float BaseSpawnRatePerSecond = 0.f;
 	
     TArray<FSpawnModifierState> ModifierStates;
 

@@ -99,7 +99,7 @@ void UEMRNightShiftDebugWidget::AppendNightShiftSection(FStringBuilderBase& Buil
             *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(Definition->DifficultyTier),
             *StaticEnum<EEMRNightShiftRevenuePotential>()->GetValueAsString(Definition->RevenuePotential),
             Definition->ExpectedDurationSeconds);
-        Builder.Appendf(TEXT("NightShiftReward: %.2f | Tags: %s\n"), Definition->NightShiftReward, *Definition->NightShiftTags.ToStringSimple());
+        Builder.Appendf(TEXT("Tags: %s\n"), *Definition->NightShiftTags.ToStringSimple());
         Builder.Appendf(TEXT("HospitalLevel: %s | ReceptionLayout: %s\n"), *Definition->HospitalLevel.ToString(), *Definition->ReceptionLayoutTag.ToString());
     }
     else
@@ -144,8 +144,8 @@ void UEMRNightShiftDebugWidget::AppendSpawnSubsystemSection(FStringBuilderBase& 
         DebugInfo.BaseAccumulator,
         DebugInfo.bImmediateRequestPending ? TEXT("Yes") : TEXT("No"));
 
-    Builder.Appendf(TEXT("BaseRateCurve: %s | DifficultySpawnMult: %.2f | PlayerCountMult: %.2f\n"),
-        *DebugInfo.ActiveProfile.SpawnRateCurve.ToString(),
+    Builder.Appendf(TEXT("BaseRate: %.2f/s | DifficultySpawnMult: %.2f | PlayerCountMult: %.2f\n"),
+        DebugInfo.BaseSpawnRatePerSecond,
         DebugInfo.DifficultySpawnRateMultiplier,
         DebugInfo.PlayerCountMultiplier);
 
@@ -171,11 +171,10 @@ void UEMRNightShiftDebugWidget::AppendSpawnSubsystemSection(FStringBuilderBase& 
         Builder.Append(TEXT("Pending Requests (heap order):\n"));
         for (const FEMRNightShiftSpawnRequest& Request : DebugInfo.PendingRequests)
         {
-            Builder.Appendf(TEXT(" - Seq=%d | Time=%.2f | Difficulty=%s | NightShiftReward=%.2f | Tags=%s\n"),
+            Builder.Appendf(TEXT(" - Seq=%d | Time=%.2f | Difficulty=%s | Tags=%s\n"),
                 Request.SequenceId,
                 Request.RequestTimestamp,
                 *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(Request.RequestedDifficulty),
-                Request.NightShiftReward,
                 *Request.SourceTags.ToStringSimple());
         }
     }

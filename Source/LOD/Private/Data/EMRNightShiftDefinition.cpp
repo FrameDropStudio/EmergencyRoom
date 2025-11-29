@@ -1,5 +1,4 @@
 ﻿#include "Data/EMRNightShiftDefinition.h"
-#include "Curves/CurveFloat.h"
 
 FName UEMRNightShiftDefinition::GetEffectiveNightShiftId() const
 {
