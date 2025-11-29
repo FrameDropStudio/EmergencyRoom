@@ -9,6 +9,7 @@ AEMRLobbyGameState::AEMRLobbyGameState()
     ConnectedPlayers = 0;
 }
 
+
 void AEMRLobbyGameState::HandlePlayerReadyStateChanged(AEMRLobbyPlayerState* PlayerState)
 {
     if (!HasAuthority())

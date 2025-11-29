@@ -51,20 +51,22 @@ bool UEMRSessionSubsystem::HostLobbySession(int32 NumPublicConnections, bool bIs
 
 void UEMRSessionSubsystem::FindSessions(int32 MaxSearchResults, bool bIsLANQuery)
 {
-    CachedSearchResults.Reset();
+	CachedSearchResults.Reset();
 
-    if (!GetSessionInterface().IsValid())
-    {
-        OnSessionsFound.Broadcast(CachedSearchResults);
-        return;
-    }
+	if (!GetSessionInterface().IsValid())
+	{
+		OnSessionsFound.Broadcast({});
+		return;
+	}
 
-    LastSessionSearch = MakeShared<FOnlineSessionSearch>();
-    LastSessionSearch->MaxSearchResults = MaxSearchResults;
-    LastSessionSearch->QuerySettings.Set(SEARCH_PRESENCE, true, EOnlineComparisonOp::Equals);
-    LastSessionSearch->bIsLanQuery = bIsLANQuery;
+	LastSessionSearch = MakeShared<FOnlineSessionSearch>();
+	LastSessionSearch->MaxSearchResults = MaxSearchResults;
+	LastSessionSearch->bIsLanQuery = bIsLANQuery;
 
-    GetSessionInterface()->FindSessions(0, LastSessionSearch.ToSharedRef());
+	// Use the lobby-aware search key to align with the updated OSS contract.
+	LastSessionSearch->QuerySettings.Set(SEARCH_LOBBIES, true, EOnlineComparisonOp::Equals);
+
+	GetSessionInterface()->FindSessions(0, LastSessionSearch.ToSharedRef());
 }
 
 bool UEMRSessionSubsystem::JoinSessionBySearchIndex(int32 ResultIndex)
