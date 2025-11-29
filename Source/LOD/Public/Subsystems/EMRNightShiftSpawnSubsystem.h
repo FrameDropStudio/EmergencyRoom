@@ -80,7 +80,7 @@ struct FEMRNightShiftSpawnDebugInfo
     float DifficultySpawnRateMultiplier = 1.0f;
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
-    float DifficultyPlayerCountMultiplier = 1.0f;
+    float PlayerCountMultiplier = 1.0f;
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
     FEMRNightShiftSpawnProfile ActiveProfile;
@@ -150,6 +150,7 @@ private:
     float EvaluateRatePerSecond(const UCurveFloat* Curve) const;
     float BuildNightShiftReward() const;
     void LoadDifficultyTuningData();
+    int32 GetConnectedPlayerCount() const;
     float GetDifficultyRewardMultiplier(EEMRNightShiftDifficultyTier Difficulty) const;
     void GenerateBaseRequests(float DeltaTime);
     void GenerateModifierRequests(float DeltaTime);
@@ -183,7 +184,7 @@ private:
     TObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuning = nullptr;
 
     float DifficultySpawnRateMultiplier = 1.0f;
-    float DifficultyPlayerCountMultiplier = 1.0f;
+    float PlayerCountMultiplier = 1.0f;
 
     FNightShiftSpawnRequestNative SpawnRequestNativeDelegate;
 

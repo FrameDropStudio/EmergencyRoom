@@ -24,6 +24,34 @@ struct FEMRDifficultyScalarMap
     }
 };
 
+/** Map wrapper to expose player-count based tuning values. */
+USTRUCT(BlueprintType)
+struct FEMRPlayerCountScalarMap
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    TMap<int32, float> Values;
+
+    /** Returns the value for the closest lower-or-equal player count, or DefaultValue if none is defined. */
+    float GetValue(const int32 PlayerCount, const float DefaultValue = 1.0f) const
+    {
+        float BestValue = DefaultValue;
+        int32 BestKey = TNumericLimits<int32>::Min();
+
+        for (const TPair<int32, float>& Entry : Values)
+        {
+            if (Entry.Key <= PlayerCount && Entry.Key > BestKey)
+            {
+                BestKey = Entry.Key;
+                BestValue = Entry.Value;
+            }
+        }
+
+        return BestValue;
+    }
+};
+
 /**
  * Global tuning asset to centralize per-difficulty scalars.
  * Replaces integer-indexed curves for coarse tuning (spawn, patience drain, rewards...).
@@ -56,9 +84,9 @@ public:
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
-    float GetPlayerCountMultiplier(const EEMRNightShiftDifficultyTier Difficulty) const
+    float GetPlayerCountMultiplier(const int32 PlayerCount) const
     {
-        return PlayerCountMultipliers.GetValue(Difficulty, 1.0f);
+        return PlayerCountMultipliers.GetValue(PlayerCount, 1.0f);
     }
 
     /** Difficulty -> spawn rate multiplier (applied on top of curves). */
@@ -73,8 +101,8 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap RewardMultipliers;
 
-    /** Difficulty -> player-count spawn multiplier (replaces integer-indexed curves). */
+    /** PlayerCount -> spawn multiplier (replaces integer-indexed curves). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
-    FEMRDifficultyScalarMap PlayerCountMultipliers;
+    FEMRPlayerCountScalarMap PlayerCountMultipliers;
 };
 

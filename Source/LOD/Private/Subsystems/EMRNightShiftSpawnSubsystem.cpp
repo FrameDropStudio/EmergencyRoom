@@ -18,6 +18,7 @@
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "AbilitySystemComponent.h"
 #include "GameplayEffectTypes.h"
+#include "GameFramework/GameStateBase.h"
 #include "EngineUtils.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogNightShiftSpawn, Log, All);
@@ -58,7 +59,7 @@ FEMRNightShiftSpawnDebugInfo UEMRNightShiftSpawnSubsystem::GetDebugInfo() const
     Info.SpawnSequenceCounter = SpawnSequenceCounter;
     Info.bImmediateRequestPending = bImmediateRequestPending;
     Info.DifficultySpawnRateMultiplier = DifficultySpawnRateMultiplier;
-    Info.DifficultyPlayerCountMultiplier = DifficultyPlayerCountMultiplier;
+    Info.PlayerCountMultiplier = PlayerCountMultiplier;
     Info.ActiveProfile = ActiveProfile;
 
     Info.Modifiers.Reserve(ModifierStates.Num());
@@ -123,8 +124,9 @@ bool UEMRNightShiftSpawnSubsystem::StartNightShiftSpawning(const UEMRNightShiftD
     DifficultySpawnRateMultiplier = (CachedDifficultyTuning && Definition)
         ? CachedDifficultyTuning->GetSpawnRateMultiplier(Definition->DifficultyTier)
         : 1.0f;
-    DifficultyPlayerCountMultiplier = (CachedDifficultyTuning && Definition)
-        ? CachedDifficultyTuning->GetPlayerCountMultiplier(Definition->DifficultyTier)
+    const int32 PlayerCount = FMath::Max(GetConnectedPlayerCount(), 1);
+    PlayerCountMultiplier = CachedDifficultyTuning
+        ? CachedDifficultyTuning->GetPlayerCountMultiplier(PlayerCount)
         : 1.0f;
 
     UE_LOG(LogNightShiftSpawn, Log, TEXT("[Start] Starting NightShift \"%s\" | Difficulty=%s | MaxConcurrent=%d"),
@@ -134,9 +136,9 @@ bool UEMRNightShiftSpawnSubsystem::StartNightShiftSpawning(const UEMRNightShiftD
 
     BaseSpawnCurve = Definition->SpawnProfile.SpawnRateCurve.LoadSynchronous();
 
-    UE_LOG(LogNightShiftSpawn, Log, TEXT("[Start] BaseCurve=%s | DifficultyPlayerMult=%.2f | DifficultySpawnMult=%.2f"),
+    UE_LOG(LogNightShiftSpawn, Log, TEXT("[Start] BaseCurve=%s | PlayerCountMult=%.2f | DifficultySpawnMult=%.2f"),
         BaseSpawnCurve ? *BaseSpawnCurve->GetPathName() : TEXT("None"),
-        DifficultyPlayerCountMultiplier,
+        PlayerCountMultiplier,
         DifficultySpawnRateMultiplier);
 
     ModifierStates.Reset();
@@ -241,7 +243,7 @@ float UEMRNightShiftSpawnSubsystem::EvaluateRatePerSecond(const UCurveFloat* Cur
         OvertimeMult = NightShiftGameState->GetOvertimeSpawnRateMultiplier();
     }
 
-    return FMath::Max(CurveValue * DifficultyPlayerCountMultiplier * OvertimeMult * DifficultySpawnRateMultiplier, 0.f);
+    return FMath::Max(CurveValue * PlayerCountMultiplier * OvertimeMult * DifficultySpawnRateMultiplier, 0.f);
 }
 
 float UEMRNightShiftSpawnSubsystem::BuildNightShiftReward() const
@@ -273,6 +275,21 @@ void UEMRNightShiftSpawnSubsystem::LoadDifficultyTuningData()
     {
         CachedDifficultyTuning = Config->GetDifficultyTuning();
     }
+}
+
+int32 UEMRNightShiftSpawnSubsystem::GetConnectedPlayerCount() const
+{
+    if (const UWorld* World = GetWorld())
+    {
+        if (const AGameStateBase* GameState = World->GetGameState())
+        {
+            return GameState->PlayerArray.Num();
+        }
+
+        return World->GetNumPlayerControllers();
+    }
+
+    return 0;
 }
 
 float UEMRNightShiftSpawnSubsystem::GetDifficultyRewardMultiplier(EEMRNightShiftDifficultyTier Difficulty) const

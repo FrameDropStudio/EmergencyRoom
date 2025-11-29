@@ -144,10 +144,10 @@ void UEMRNightShiftDebugWidget::AppendSpawnSubsystemSection(FStringBuilderBase& 
         DebugInfo.BaseAccumulator,
         DebugInfo.bImmediateRequestPending ? TEXT("Yes") : TEXT("No"));
 
-    Builder.Appendf(TEXT("BaseRateCurve: %s | DifficultySpawnMult: %.2f | DifficultyPlayerMult: %.2f\n"),
+    Builder.Appendf(TEXT("BaseRateCurve: %s | DifficultySpawnMult: %.2f | PlayerCountMult: %.2f\n"),
         *DebugInfo.ActiveProfile.SpawnRateCurve.ToString(),
         DebugInfo.DifficultySpawnRateMultiplier,
-        DebugInfo.DifficultyPlayerCountMultiplier);
+        DebugInfo.PlayerCountMultiplier);
 
     if (DebugInfo.ActiveProfile.SpawnModifiers.Num() > 0)
     {
