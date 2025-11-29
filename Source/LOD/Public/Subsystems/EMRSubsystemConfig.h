@@ -52,7 +52,7 @@ public:
     UDataTable* GetPatientSpawnPreferencesTable() const { return PatientSpawnPreferencesTable; }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
-    const UEMRDifficultyTuningData* GetDifficultyTuning() const { return DifficultyTuning.LoadSynchronous(); }
+    const UEMRDifficultyTuningData* GetDifficultyTuning() const;
 
 private:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRAttributeToTagMapping"))
