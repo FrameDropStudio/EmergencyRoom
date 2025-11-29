@@ -1,0 +1,223 @@
+#include "EMRSessionSubsystem.h"
+
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "OnlineSubsystem.h"
+#include "Online/OnlineSessionNames.h"
+#include "OnlineSubsystemUtils.h"
+
+namespace
+{
+    static const FName EMRSessionName(TEXT("EMRSession"));
+}
+
+UEMRSessionSubsystem::UEMRSessionSubsystem()
+{
+}
+
+void UEMRSessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+    Super::Initialize(Collection);
+
+    if (IOnlineSessionPtr SessionInterface = GetSessionInterface())
+    {
+        CreateSessionCompleteHandle = SessionInterface->AddOnCreateSessionCompleteDelegate_Handle(FOnCreateSessionCompleteDelegate::CreateUObject(this, &UEMRSessionSubsystem::HandleCreateSessionCompleted));
+        StartSessionCompleteHandle = SessionInterface->AddOnStartSessionCompleteDelegate_Handle(FOnStartSessionCompleteDelegate::CreateUObject(this, &UEMRSessionSubsystem::HandleStartSessionCompleted));
+        DestroySessionCompleteHandle = SessionInterface->AddOnDestroySessionCompleteDelegate_Handle(FOnDestroySessionCompleteDelegate::CreateUObject(this, &UEMRSessionSubsystem::HandleDestroySessionCompleted));
+        FindSessionsCompleteHandle = SessionInterface->AddOnFindSessionsCompleteDelegate_Handle(FOnFindSessionsCompleteDelegate::CreateUObject(this, &UEMRSessionSubsystem::HandleFindSessionsCompleted));
+        JoinSessionCompleteHandle = SessionInterface->AddOnJoinSessionCompleteDelegate_Handle(FOnJoinSessionCompleteDelegate::CreateUObject(this, &UEMRSessionSubsystem::HandleJoinSessionCompleted));
+    }
+}
+
+void UEMRSessionSubsystem::Deinitialize()
+{
+    if (IOnlineSessionPtr SessionInterface = GetSessionInterface())
+    {
+        SessionInterface->ClearOnCreateSessionCompleteDelegate_Handle(CreateSessionCompleteHandle);
+        SessionInterface->ClearOnStartSessionCompleteDelegate_Handle(StartSessionCompleteHandle);
+        SessionInterface->ClearOnDestroySessionCompleteDelegate_Handle(DestroySessionCompleteHandle);
+        SessionInterface->ClearOnFindSessionsCompleteDelegate_Handle(FindSessionsCompleteHandle);
+        SessionInterface->ClearOnJoinSessionCompleteDelegate_Handle(JoinSessionCompleteHandle);
+    }
+
+    Super::Deinitialize();
+}
+
+bool UEMRSessionSubsystem::HostLobbySession(int32 NumPublicConnections, bool bIsLANMatch, const FString& LobbyMapPath)
+{
+    PendingLobbyMap = LobbyMapPath;
+    return CreateSessionInternal(NumPublicConnections, bIsLANMatch);
+}
+
+void UEMRSessionSubsystem::FindSessions(int32 MaxSearchResults, bool bIsLANQuery)
+{
+    CachedSearchResults.Reset();
+
+    if (!GetSessionInterface().IsValid())
+    {
+        OnSessionsFound.Broadcast(CachedSearchResults);
+        return;
+    }
+
+    LastSessionSearch = MakeShared<FOnlineSessionSearch>();
+    LastSessionSearch->MaxSearchResults = MaxSearchResults;
+    LastSessionSearch->QuerySettings.Set(SEARCH_PRESENCE, true, EOnlineComparisonOp::Equals);
+    LastSessionSearch->bIsLanQuery = bIsLANQuery;
+
+    GetSessionInterface()->FindSessions(0, LastSessionSearch.ToSharedRef());
+}
+
+bool UEMRSessionSubsystem::JoinSession(const FOnlineSessionSearchResult& SessionResult)
+{
+    if (!GetSessionInterface().IsValid())
+    {
+        return false;
+    }
+
+    return GetSessionInterface()->JoinSession(0, EMRSessionName, SessionResult);
+}
+
+bool UEMRSessionSubsystem::JoinSessionByAddress(const FString& ConnectionAddress)
+{
+    if (ConnectionAddress.IsEmpty())
+    {
+        return false;
+    }
+
+    TravelToAddress(ConnectionAddress);
+    return true;
+}
+
+bool UEMRSessionSubsystem::StartActiveSession()
+{
+    if (!GetSessionInterface().IsValid())
+    {
+        return false;
+    }
+
+    return GetSessionInterface()->StartSession(EMRSessionName);
+}
+
+bool UEMRSessionSubsystem::DestroyActiveSession()
+{
+    if (!GetSessionInterface().IsValid())
+    {
+        return false;
+    }
+
+    return GetSessionInterface()->DestroySession(EMRSessionName);
+}
+
+bool UEMRSessionSubsystem::CreateSessionInternal(int32 NumPublicConnections, bool bIsLANMatch)
+{
+    if (!GetSessionInterface().IsValid())
+    {
+        return false;
+    }
+
+    // Destroy any running session before creating a new one.
+    if (FNamedOnlineSession* ExistingSession = GetSessionInterface()->GetNamedSession(EMRSessionName))
+    {
+        GetSessionInterface()->DestroySession(ExistingSession->SessionName);
+    }
+
+    LastSessionSettings = MakeShared<FOnlineSessionSettings>();
+    LastSessionSettings->bIsLANMatch = bIsLANMatch;
+    LastSessionSettings->NumPublicConnections = NumPublicConnections;
+    LastSessionSettings->bShouldAdvertise = true;
+    LastSessionSettings->bAllowJoinInProgress = true;
+    LastSessionSettings->bAllowJoinViaPresence = true;
+    LastSessionSettings->bUsesPresence = true;
+    LastSessionSettings->bUseLobbiesIfAvailable = true;
+
+    return GetSessionInterface()->CreateSession(0, EMRSessionName, *LastSessionSettings);
+}
+
+void UEMRSessionSubsystem::TravelToLobby(const FString& LobbyMapPath)
+{
+    if (LobbyMapPath.IsEmpty())
+    {
+        return;
+    }
+
+    FString TravelURL = LobbyMapPath;
+    if (!LobbyMapPath.Contains(TEXT("?")))
+    {
+        TravelURL += TEXT("?listen");
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        World->ServerTravel(TravelURL, true);
+    }
+}
+
+void UEMRSessionSubsystem::TravelToAddress(const FString& ConnectionAddress) const
+{
+    if (ConnectionAddress.IsEmpty())
+    {
+        return;
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        if (APlayerController* PlayerController = World->GetFirstPlayerController())
+        {
+            PlayerController->ClientTravel(ConnectionAddress, TRAVEL_Absolute);
+        }
+    }
+}
+
+void UEMRSessionSubsystem::HandleCreateSessionCompleted(FName SessionName, bool bWasSuccessful)
+{
+    OnSessionCreated.Broadcast(bWasSuccessful);
+
+    if (bWasSuccessful && !PendingLobbyMap.IsEmpty())
+    {
+        TravelToLobby(PendingLobbyMap);
+    }
+}
+
+void UEMRSessionSubsystem::HandleStartSessionCompleted(FName SessionName, bool bWasSuccessful)
+{
+    OnSessionStarted.Broadcast(bWasSuccessful);
+}
+
+void UEMRSessionSubsystem::HandleDestroySessionCompleted(FName SessionName, bool bWasSuccessful)
+{
+    OnSessionDestroyed.Broadcast(bWasSuccessful);
+}
+
+void UEMRSessionSubsystem::HandleFindSessionsCompleted(bool bWasSuccessful)
+{
+    CachedSearchResults.Reset();
+
+    if (bWasSuccessful && LastSessionSearch.IsValid())
+    {
+        CachedSearchResults = LastSessionSearch->SearchResults;
+    }
+
+    OnSessionsFound.Broadcast(CachedSearchResults);
+}
+
+void UEMRSessionSubsystem::HandleJoinSessionCompleted(FName SessionName, EOnJoinSessionCompleteResult::Type Result)
+{
+    FString ConnectionString;
+    if (Result == EOnJoinSessionCompleteResult::Success && GetSessionInterface().IsValid())
+    {
+        GetSessionInterface()->GetResolvedConnectString(SessionName, ConnectionString);
+        TravelToAddress(ConnectionString);
+    }
+
+    OnSessionJoined.Broadcast(Result, ConnectionString);
+}
+
+IOnlineSessionPtr UEMRSessionSubsystem::GetSessionInterface() const
+{
+    if (const IOnlineSubsystem* OnlineSubsystem = Online::GetSubsystem(GetWorld()))
+    {
+        return OnlineSubsystem->GetSessionInterface();
+    }
+
+    return nullptr;
+}
