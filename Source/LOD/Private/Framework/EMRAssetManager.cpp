@@ -20,15 +20,8 @@ UEMRAssetManager& UEMRAssetManager::Get()
 	return (*NewObject<UEMRAssetManager>());
 }
 
-void UEMRAssetManager::StartInitialLoading()
-{
-	Super::StartInitialLoading();
 
-	LoadPrimaryAssetsWithType(FPrimaryAssetType("Patient"));
-	LoadPrimaryAssetsWithType(FPrimaryAssetType("ShopItem"));
-	LoadPrimaryAssetsWithType(FPrimaryAssetType("RunRules"));
-	LoadPrimaryAssetsWithType(FPrimaryAssetType("EconomySystemGenerics"));
-}
+
 
 
 /*******************************************/

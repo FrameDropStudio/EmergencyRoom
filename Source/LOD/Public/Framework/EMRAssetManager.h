@@ -25,8 +25,7 @@ class LOD_API UEMRAssetManager : public UAssetManager
 
 public:
 	static UEMRAssetManager& Get();
-	virtual void StartInitialLoading() override;
-	
+
 	/*******************************************/
 	/******************PATIENTS*****************/
 	/*******************************************/

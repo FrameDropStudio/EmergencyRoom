@@ -12,6 +12,13 @@ void UEMRRunRulesSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
 
+	UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
+	AssetManager.LoadPatients(FStreamableDelegate());
+	AssetManager.LoadShopItems(FStreamableDelegate());
+	AssetManager.LoadEconomySystemGenerics(FStreamableDelegate());
+	AssetManager.LoadRunRulesData(FStreamableDelegate());
+	AssetManager.LoadSubsystemConfig(FStreamableDelegate());
+	
     const TCHAR* NetModeString = TEXT("Unknown");
     if (UWorld* World = GetWorld())
     {
@@ -33,15 +40,8 @@ void UEMRRunRulesSubsystem::Initialize(FSubsystemCollectionBase& Collection)
             break;
         }
     }
-
-
-	UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
-	AssetManager.LoadRunRulesData(
-		FStreamableDelegate::CreateUObject(this, &ThisClass::ApplyRunRulesData));
-
-
-	ApplyRunRulesData();
 	
+
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunRules] Initialize - NetMode=%s"), NetModeString);
 }
 
@@ -52,8 +52,9 @@ void UEMRRunRulesSubsystem::InitializeNewRun(AEMRNightShiftGameState* RunState)
     {
         return;
     }
-	ApplyRunRulesData();
 
+	ApplyRunRulesData();
+	
     RunState->SetRunFailed(false);
     RunState->SetFinalMissionUnlocked(false);
     RunState->SetRunPhase(EER_RunPhase::Hub);

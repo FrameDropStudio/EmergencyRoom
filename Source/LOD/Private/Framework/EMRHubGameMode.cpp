@@ -14,6 +14,12 @@ AEMRHubGameMode::AEMRHubGameMode()
     bUseSeamlessTravel = true;
 }
 
+void AEMRHubGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+
+}
+
 void AEMRHubGameMode::BeginPlay()
 {
     Super::BeginPlay();
@@ -26,6 +32,7 @@ void AEMRHubGameMode::BeginPlay()
     }
 	
 
+	
     bool bRestoredRun = false;
     if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
     {
