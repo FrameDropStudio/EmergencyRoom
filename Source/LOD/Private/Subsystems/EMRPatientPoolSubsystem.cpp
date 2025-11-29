@@ -5,6 +5,7 @@
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Patient/EMRPatientData.h"
 #include "Data/EMRPatientSpawnPreferences.h"
+#include "Data/EMRDifficultyTuningData.h"
 #include "Framework/EMRAssetManager.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "Subsystems/EMRSubsystemConfig.h"
@@ -161,6 +162,13 @@ void UEMRPatientPoolSubsystem::PrewarmForNightShift(const UEMRNightShiftDefiniti
 {
     CurrentNightShiftDefinition = Definition;
 
+    LoadDifficultyTuning();
+    BasePatienceDrainMultiplier = 1.0f;
+    if (Definition && CachedDifficultyTuning)
+    {
+        BasePatienceDrainMultiplier = CachedDifficultyTuning->GetPatienceDrainMultiplier(Definition->DifficultyTier);
+    }
+
     if (Definition)
     {
         InitializePool(Definition->SpawnProfile.MaxConcurrentPatients);
@@ -171,6 +179,7 @@ void UEMRPatientPoolSubsystem::PrewarmForNightShift(const UEMRNightShiftDefiniti
     }
 
     RefreshPatientDataCache();
+    ApplyPatienceDrainMultiplier(1.0f);
 }
 
 
@@ -210,13 +219,14 @@ void UEMRPatientPoolSubsystem::ApplyPatienceDrainMultiplier(float Multiplier)
         return;
     }
 
-    CurrentPatienceDrainMultiplier = Multiplier;
+    const float EffectiveMultiplier = BasePatienceDrainMultiplier * Multiplier;
+    CurrentPatienceDrainMultiplier = EffectiveMultiplier;
 
     for (TPair<TWeakObjectPtr<AEMRPatient>, TObjectPtr<const UEMRPatientData>>& Entry : PatientDataByPatient)
     {
         if (AEMRPatient* Patient = Entry.Key.Get())
         {
-            Patient->RefreshPatienceDrainEffect(CurrentPatienceDrainMultiplier);
+            Patient->RefreshPatienceDrainEffect(EffectiveMultiplier);
         }
     }
 }
@@ -254,6 +264,26 @@ void UEMRPatientPoolSubsystem::LoadSpawnPreferences()
     if (Config)
     {
         CachedSpawnPreferencesTable = Config->GetPatientSpawnPreferencesTable();
+    }
+}
+
+void UEMRPatientPoolSubsystem::LoadDifficultyTuning()
+{
+    if (CachedDifficultyTuning)
+    {
+        return;
+    }
+
+    TArray<const UEMRSubsystemConfig*> Configs;
+    if (!UEMRAssetManager::Get().CollectLoadedSubsystemConfig(Configs) || Configs.Num() == 0)
+    {
+        return;
+    }
+
+    const UEMRSubsystemConfig* Config = Configs[0];
+    if (Config)
+    {
+        CachedDifficultyTuning = Config->GetDifficultyTuning();
     }
 }
 
