@@ -13,7 +13,9 @@ public class LOD : ModuleRules
                         "CoreUObject",
                         "Engine",
                         "InputCore",
-                        "EnhancedInput"
+                        "EnhancedInput",
+                        "OnlineSubsystem",
+                        "OnlineSubsystemUtils"
 
                 });
 
@@ -28,7 +30,9 @@ public class LOD : ModuleRules
                         "AIModule",
                         "Niagara",
                         "GameplayMessageRuntime",
-                        "EngineSettings"
+                        "EngineSettings",
+                        "Networking",
+                        "Sockets"
                 });
 
 		// Uncomment if you are using Slate UI
