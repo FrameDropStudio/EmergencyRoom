@@ -246,10 +246,6 @@ private:
     UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     float NightShiftOvertimeElapsedSeconds = 0.f;
 
-    /** Curve defining how overtime intensity scales over time. Value is multiplied by the per-feature scalars. */
-    UPROPERTY(EditDefaultsOnly, Category="EMR|NightShift|Overtime")
-    TObjectPtr<UCurveFloat> OvertimeDifficultyCurve = nullptr;
-
     UPROPERTY(ReplicatedUsing=OnRep_NextNightShiftsAvailable, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     TArray<TObjectPtr<UEMRNightShiftDefinition>> NextNightShiftsAvailable;
 
