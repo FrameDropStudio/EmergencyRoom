@@ -1,11 +1,13 @@
+
 #pragma once
 
 #include "CoreMinimal.h"
+
+#include "Templates/Function.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "EMRRunRulesSubsystem.generated.h"
 
-#include "Templates/Function.h"
 
 class AEMRNightShiftGameState;
 class UEMRRunRulesData;
