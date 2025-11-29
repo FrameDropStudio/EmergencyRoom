@@ -55,6 +55,12 @@ public:
         return RewardMultipliers.GetValue(Difficulty, 1.0f);
     }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetPlayerCountMultiplier(const EEMRNightShiftDifficultyTier Difficulty) const
+    {
+        return PlayerCountMultipliers.GetValue(Difficulty, 1.0f);
+    }
+
     /** Difficulty -> spawn rate multiplier (applied on top of curves). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap SpawnRateMultipliers;
@@ -66,5 +72,9 @@ public:
     /** Difficulty -> reward multiplier (replaces curve/table usage for discrete tiers). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap RewardMultipliers;
+
+    /** Difficulty -> player-count spawn multiplier (replaces integer-indexed curves). */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRDifficultyScalarMap PlayerCountMultipliers;
 };
 

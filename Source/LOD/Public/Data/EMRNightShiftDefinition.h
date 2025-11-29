@@ -64,9 +64,6 @@ struct FEMRNightShiftSpawnProfile
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn", meta = (AssetBundles = "SpawnCurves"))
     TSoftObjectPtr<UCurveFloat> SpawnRateCurve;
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn", meta = (AssetBundles = "SpawnCurves"))
-    TSoftObjectPtr<UCurveFloat> PlayerCountMultiplierCurve;
-
         /** Optional modifiers (events, contextual spawn boosts). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn")
     TArray<FEMRNightShiftSpawnModifier> SpawnModifiers;
