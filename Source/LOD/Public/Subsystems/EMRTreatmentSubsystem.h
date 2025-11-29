@@ -15,6 +15,7 @@ class APlayerController;
 class AEMRTreatmentBed;
 class UAbilitySystemComponent;
 class AActor;
+class UEMRDifficultyTuningData;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientAddedToTreatmentQueue, FGameplayTag, PathologyTag);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientReadyToPay, AEMRPatient*, Patient);
@@ -158,13 +159,18 @@ private:
 
     void BuildTreatmentsFromPathologyMappingsCache() const;
 
-	void LoadSubsystemConfig();
+        void LoadSubsystemConfig();
 
-	void OnLoadedSubsystemConfig();
-	
-	AEMRTreatmentBed* FindBedAssignedToPatient(AEMRPatient* Patient) const;
-	
-	mutable TArray<FEMRTreatmentQueueMapping> CachedTreatmentQueueMappings;
+        void OnLoadedSubsystemConfig();
 
-	mutable TMap<FGameplayTag, FGameplayTagContainer> CachedTreatmentsByPathology;
+    void LoadDifficultyTuning() const;
+    const UEMRDifficultyTuningData* GetDifficultyTuning() const;
+
+        AEMRTreatmentBed* FindBedAssignedToPatient(AEMRPatient* Patient) const;
+
+        mutable TArray<FEMRTreatmentQueueMapping> CachedTreatmentQueueMappings;
+
+        mutable TMap<FGameplayTag, FGameplayTagContainer> CachedTreatmentsByPathology;
+
+    mutable TWeakObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuning;
 };

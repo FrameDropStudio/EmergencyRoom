@@ -13,6 +13,7 @@
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "Characters/Patient/EMRPatientData.h"
 #include "Data/EMREconomySystemGenerics.h"
+#include "Data/EMRDifficultyTuningData.h"
 #include "Engine/StreamableManager.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "Subsystems/EMRSubsystemConfig.h"
@@ -598,7 +599,10 @@ float UEMRTreatmentSubsystem::ComputePatientMoneyReward(AEMRPatient* Patient, UA
         return 0.f;
     }
 
-    const float FullMoneyReward = PatientData->GetFullMoneyReward();
+    const UEMRDifficultyTuningData* DifficultyTuning = GetDifficultyTuning();
+    const float FullMoneyReward = DifficultyTuning
+        ? DifficultyTuning->GetPatientMoneyReward(PatientData->GetDifficultyTier())
+        : 0.f;
     const float CurrentPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetPatienceAttribute());
     const float MaxPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetMaxPatienceAttribute());
 
@@ -616,16 +620,19 @@ float UEMRTreatmentSubsystem::ComputePatientReputationReward(AEMRPatient* Patien
 	}
 
 	const UEMRPatientData* PatientData = Patient->GetPatientData();
-	if (!PatientData)
-	{
-		return 0.f;
-	}
+        if (!PatientData)
+        {
+                return 0.f;
+        }
 
-	const float FullReputationReward = PatientData->GetFullReputationReward();
-	const float CurrentPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetPatienceAttribute());
-	const float MaxPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetMaxPatienceAttribute());
+        const UEMRDifficultyTuningData* DifficultyTuning = GetDifficultyTuning();
+        const float FullReputationReward = DifficultyTuning
+            ? DifficultyTuning->GetPatientReputationReward(PatientData->GetDifficultyTier())
+            : 0.f;
+        const float CurrentPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetPatienceAttribute());
+        const float MaxPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetMaxPatienceAttribute());
 
-	const float PatienceRatio = MaxPatience > 0.f ? FMath::Clamp(CurrentPatience / MaxPatience, 0.f, 1.f) : 1.f;
+        const float PatienceRatio = MaxPatience > 0.f ? FMath::Clamp(CurrentPatience / MaxPatience, 0.f, 1.f) : 1.f;
 
 	return FMath::Max(0.f, FullReputationReward * PatienceRatio);
 }
@@ -834,7 +841,38 @@ void UEMRTreatmentSubsystem::LoadSubsystemConfig()
 
 void UEMRTreatmentSubsystem::OnLoadedSubsystemConfig()
 {
-	BuildTreatmentQueueMappingsCache();
-	BuildTreatmentsFromPathologyMappingsCache();
+        BuildTreatmentQueueMappingsCache();
+        BuildTreatmentsFromPathologyMappingsCache();
+    LoadDifficultyTuning();
+}
+
+
+void UEMRTreatmentSubsystem::LoadDifficultyTuning() const
+{
+    if (CachedDifficultyTuning.IsValid())
+    {
+        return;
+    }
+
+    TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
+    if (!UEMRAssetManager::Get().CollectLoadedSubsystemConfig(LoadedSubsystemConfig) || LoadedSubsystemConfig.Num() <= 0)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] SubsystemConfig not loaded, cannot fetch DifficultyTuning"));
+        return;
+    }
+
+    CachedDifficultyTuning = LoadedSubsystemConfig[0]->GetDifficultyTuning();
+
+    if (!CachedDifficultyTuning.IsValid())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] DifficultyTuning not set in SubsystemConfig"));
+    }
+}
+
+
+const UEMRDifficultyTuningData* UEMRTreatmentSubsystem::GetDifficultyTuning() const
+{
+    LoadDifficultyTuning();
+    return CachedDifficultyTuning.Get();
 }
 
