@@ -221,11 +221,11 @@ private:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|Cycle", meta=(AllowPrivateAccess="true"))
 	int32 NightShiftIndexInCycle = 0;
 
-        UPROPERTY(ReplicatedUsing=OnRep_CurrentCycleQuota, BlueprintReadOnly, Category="EMR|Cycle", meta=(AllowPrivateAccess="true"))
-        float CurrentCycleQuota = 0.f;
+    UPROPERTY(ReplicatedUsing=OnRep_CurrentCycleQuota, BlueprintReadOnly, Category="EMR|Cycle", meta=(AllowPrivateAccess="true"))
+    float CurrentCycleQuota = 0.f;
 
-        UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|Cycle", meta=(AllowPrivateAccess="true"))
-        float CurrentCycleStartRevenue = 0.f;
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|Cycle", meta=(AllowPrivateAccess="true"))
+    float CurrentCycleStartRevenue = 0.f;
 
 
 	/*-------------------------
