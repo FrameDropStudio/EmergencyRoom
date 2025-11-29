@@ -25,8 +25,8 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "EMR|Lobby")
     FOnLobbyReadinessChanged OnLobbyReadinessChanged;
 
-	UFUNCTION()
-    void HandlePlayerReadyStateChanged(AEMRLobbyPlayerState* PlayerState);
+    UFUNCTION()
+    void HandlePlayerReadyStateChanged(bool bIsReady);
 
 	UFUNCTION()
     void HandlePlayerAdded(APlayerState* PlayerState);
