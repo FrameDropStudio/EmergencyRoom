@@ -65,17 +65,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	FGameplayTag GetBloodType() const { return BloodType; }
 
-	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	FGameplayTag GetParticularity() const { return Type; }
+        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+        FGameplayTag GetParticularity() const { return Type; }
 
-	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	FGameplayTag GetDifficultyTier() const { return DifficultyTier; }
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-    float GetFullMoneyReward() const { return FullMoneyReward; }
-
-	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	float GetFullReputationReward() const { return FullReputationReward; }
+        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+        FGameplayTag GetDifficultyTier() const { return DifficultyTier; }
 
         // Medical Getters
         UFUNCTION(BlueprintPure, Category = "EMR|Patient")
@@ -123,22 +117,16 @@ private:
 	UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.BloodType"))
 	FGameplayTag BloodType;
 
-	UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Type"))
-	FGameplayTag Type;
+        UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Type"))
+        FGameplayTag Type;
 
-	UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Difficulty"))
-	FGameplayTag DifficultyTier;
-
-    UPROPERTY(EditAnywhere, Category = "EMR|Economy", meta = (ClampMin = "0"))
-    float FullMoneyReward = 0.f;
-
-	UPROPERTY(EditAnywhere, Category = "EMR|Economy", meta = (ClampMin = "0"))
-	float FullReputationReward = 0.f;
+        UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Difficulty"))
+        FGameplayTag DifficultyTier;
 
 
     // Medical
     UPROPERTY(EditAnywhere, Category = "EMR|Medical", meta = (Categories = "EMR.Patient.Pathology"))
-	FGameplayTagContainer Pathologies;
+        FGameplayTagContainer Pathologies;
 
 	UPROPERTY(EditAnywhere, Category = "EMR|Medical", meta = (Categories = "EMR.Patient.Symptom"))
 	FGameplayTagContainer Symptoms;

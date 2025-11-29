@@ -73,6 +73,26 @@ struct FEMRPatientDifficultyWeightMap
     }
 };
 
+/** Map wrapper to expose per-patient-difficulty reward values. */
+USTRUCT(BlueprintType)
+struct FEMRPatientDifficultyRewardMap
+{
+    GENERATED_BODY();
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (Categories = "EMR.Patient.Difficulty"))
+    TMap<FGameplayTag, float> Values;
+
+    float GetValue(const FGameplayTag& PatientDifficulty, const float DefaultValue = 0.0f) const
+    {
+        if (const float* FoundValue = Values.Find(PatientDifficulty))
+        {
+            return *FoundValue;
+        }
+
+        return DefaultValue;
+    }
+};
+
 /** Map wrapper to expose spawn weights per NightShift difficulty and patient difficulty tier. */
 USTRUCT(BlueprintType)
 struct FEMRNightShiftPatientWeightMap
@@ -158,6 +178,18 @@ public:
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetPatientMoneyReward(const FGameplayTag& PatientDifficulty) const
+    {
+        return PatientMoneyRewards.GetValue(PatientDifficulty, 0.0f);
+    }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetPatientReputationReward(const FGameplayTag& PatientDifficulty) const
+    {
+        return PatientReputationRewards.GetValue(PatientDifficulty, 0.0f);
+    }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
     const UCurveFloat* GetOvertimeDifficultyCurve() const { return OvertimeDifficultyCurve; }
 
     /** Difficulty -> spawn rate multiplier (applied on top of curves). */
@@ -199,6 +231,14 @@ public:
     /** NightShift difficulty -> overtime patience drain penalty. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap OvertimePatienceDrainScalars;
+
+    /** Patient difficulty -> full money reward. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRPatientDifficultyRewardMap PatientMoneyRewards;
+
+    /** Patient difficulty -> full reputation reward. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRPatientDifficultyRewardMap PatientReputationRewards;
 
     /** Curve defining how overtime intensity scales over time. Value is multiplied by the per-feature scalars. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
