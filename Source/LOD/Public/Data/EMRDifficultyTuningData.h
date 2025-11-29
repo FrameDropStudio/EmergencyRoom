@@ -127,6 +127,12 @@ public:
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetPatientReputationPenalty(const EEMRNightShiftDifficultyTier Difficulty) const
+    {
+        return PatientReputationPenalties.GetValue(Difficulty, DefaultPatientReputationPenalty);
+    }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
     float GetPlayerCountMultiplier(const int32 PlayerCount) const
     {
         return PlayerCountMultipliers.GetValue(PlayerCount, 1.0f);
@@ -149,6 +155,14 @@ public:
     /** Difficulty -> reward multiplier (replaces curve/table usage for discrete tiers). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap RewardMultipliers;
+
+    /** Difficulty -> reputation penalty when a patient leaves without treatment. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRDifficultyScalarMap PatientReputationPenalties;
+
+    /** Baseline penalty used when no difficulty-specific value is provided. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (ClampMin = "0.0"))
+    float DefaultPatientReputationPenalty = 5.0f;
 
     /** Baseline spawn rate per second before difficulty/player modifiers. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (ClampMin = "0.0"))

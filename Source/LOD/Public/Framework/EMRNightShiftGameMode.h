@@ -14,6 +14,7 @@ class UEMRPatientPoolSubsystem;
 class UEMRExamQueueSubsystem;
 class UEMRTreatmentSubsystem;
 class AEMRPlayerController;
+class UEMRDifficultyTuningData;
 class UWorld;
 struct FOnAttributeChangeData;
 
@@ -35,7 +36,7 @@ public:
     void HandleNightShiftOvertimeStarted();
     void HandlePatientOutOfPatience(AEMRPatient* Patient);
 
-    float GetPatienceReputationPenalty() const { return PatienceReputationPenalty; }
+    float GetPatienceReputationPenalty() const;
 
 protected:
     AEMRNightShiftGameState* GetNightShiftGameState() const;
@@ -55,6 +56,7 @@ protected:
 
     void StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* NightShiftDefinition);
     void ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient);
+    const UEMRDifficultyTuningData* GetDifficultyTuning() const;
     void BuildAndPublishNightShiftSummary();
 
     /*-------------------------------------------------
@@ -68,13 +70,12 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category="EMR|Patients")
     TSubclassOf<AEMRPatient> DefaultPatientBlueprintClass;
 
-    /** Flat reputation loss applied when a patient leaves due to zero patience. */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Economy")
-    float PatienceReputationPenalty = 5.f;
-
 private:
     UPROPERTY()
     mutable TWeakObjectPtr<UEMRRunRulesSubsystem> RunRulesSubsystem;
+
+    UPROPERTY()
+    mutable TWeakObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuning;
 
     FDelegateHandle TeamReputationChangedHandle;
 	

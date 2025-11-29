@@ -6,6 +6,7 @@
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Player/EMRPlayerController.h"
 #include "Characters/Patient/EMRPatientData.h"
+#include "Data/EMRDifficultyTuningData.h"
 #include "Data/EMREconomySystemGenerics.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "Framework/EMRAssetManager.h"
@@ -16,10 +17,16 @@
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "Subsystems/EMRTreatmentSubsystem.h"
+#include "Subsystems/EMRSubsystemConfig.h"
 #include "GAS/EMRTags.h"
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Engine/World.h"
+
+namespace
+{
+    constexpr float DefaultReputationPenalty = 5.0f;
+}
 
 AEMRNightShiftGameMode::AEMRNightShiftGameMode()
 {
@@ -110,6 +117,28 @@ UEMRRunRulesSubsystem* AEMRNightShiftGameMode::GetRunRulesSubsystem() const
 
     RunRulesSubsystem = GetGameInstance()->GetSubsystem<UEMRRunRulesSubsystem>();
     return RunRulesSubsystem.Get();
+}
+
+const UEMRDifficultyTuningData* AEMRNightShiftGameMode::GetDifficultyTuning() const
+{
+    if (CachedDifficultyTuning.IsValid())
+    {
+        return CachedDifficultyTuning.Get();
+    }
+
+    TArray<const UEMRSubsystemConfig*> Configs;
+    if (!UEMRAssetManager::Get().CollectLoadedSubsystemConfig(Configs) || Configs.Num() == 0)
+    {
+        return nullptr;
+    }
+
+    const UEMRSubsystemConfig* Config = Configs[0];
+    if (Config)
+    {
+        CachedDifficultyTuning = Config->GetDifficultyTuning();
+    }
+
+    return CachedDifficultyTuning.Get();
 }
 
 void AEMRNightShiftGameMode::SyncRunStateToSubsystem()
@@ -442,6 +471,23 @@ void AEMRNightShiftGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinit
     }
 }
 
+float AEMRNightShiftGameMode::GetPatienceReputationPenalty() const
+{
+    const AEMRNightShiftGameState* NightShiftGameState = GetNightShiftGameState();
+    const UEMRNightShiftDefinition* ActiveNightShift =
+        NightShiftGameState ? NightShiftGameState->GetCurrentNightShiftDefinition() : nullptr;
+
+    const EEMRNightShiftDifficultyTier Difficulty =
+        ActiveNightShift ? ActiveNightShift->DifficultyTier : EEMRNightShiftDifficultyTier::Standard;
+
+    if (const UEMRDifficultyTuningData* DifficultyTuning = GetDifficultyTuning())
+    {
+        return DifficultyTuning->GetPatientReputationPenalty(Difficulty);
+    }
+
+    return DefaultReputationPenalty;
+}
+
 void AEMRNightShiftGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
 {
     if (!Patient || !HasAuthority())
@@ -493,7 +539,7 @@ void AEMRNightShiftGameMode::ApplyReputationPenaltyForPatientLeaving(AEMRPatient
         return;
     }
 
-    float ReputationPenaltyAmount = PatienceReputationPenalty;
+    const float ReputationPenaltyAmount = GetPatienceReputationPenalty();
     if (ReputationPenaltyAmount <= 0.f)
     {
     	return;
