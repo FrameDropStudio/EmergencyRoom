@@ -4,20 +4,21 @@
 #include "Framework/EMRAssetManager.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "Subsystems/EMRRunProgressionSubsystem.h"
-#include "Engine/World.h"
 #include "Engine/GameInstance.h"
+#include "Engine/World.h"
 
 
 void UEMRRunRulesSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
 
-	UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
-	AssetManager.LoadPatients(FStreamableDelegate());
-	AssetManager.LoadShopItems(FStreamableDelegate());
-	AssetManager.LoadEconomySystemGenerics(FStreamableDelegate());
-	AssetManager.LoadRunRulesData(FStreamableDelegate());
-	AssetManager.LoadSubsystemConfig(FStreamableDelegate());
+    UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
+    AssetManager.LoadPatients(FStreamableDelegate());
+    AssetManager.LoadShopItems(FStreamableDelegate());
+    AssetManager.LoadEconomySystemGenerics(FStreamableDelegate());
+    AssetManager.LoadSubsystemConfig(FStreamableDelegate());
+
+    RequestRunRulesDataLoad();
 	
     const TCHAR* NetModeString = TEXT("Unknown");
     if (UWorld* World = GetWorld())
@@ -53,17 +54,24 @@ void UEMRRunRulesSubsystem::InitializeNewRun(AEMRNightShiftGameState* RunState)
         return;
     }
 
-	ApplyRunRulesData();
-	
-    RunState->SetRunFailed(false);
-    RunState->SetFinalMissionUnlocked(false);
-    RunState->SetRunPhase(EER_RunPhase::Hub);
-    RunState->SetNightShiftIndexInCycle(0);
-    RunState->SetCurrentCycleInfo(0, 0.f, RunState->GetTotalRevenue());
+    const TWeakObjectPtr<AEMRNightShiftGameState> RunStateWeak = RunState;
+    EnsureRunRulesDataReady([this, RunStateWeak]()
+    {
+        if (!RunStateWeak.IsValid() || !RunStateWeak->HasAuthority())
+        {
+            return;
+        }
+
+        RunStateWeak->SetRunFailed(false);
+        RunStateWeak->SetFinalMissionUnlocked(false);
+        RunStateWeak->SetRunPhase(EER_RunPhase::Hub);
+        RunStateWeak->SetNightShiftIndexInCycle(0);
+        RunStateWeak->SetCurrentCycleInfo(0, 0.f, RunStateWeak->GetTotalRevenue());
+    });
 }
 
 
-void UEMRRunRulesSubsystem::ApplyRunRulesData()
+void UEMRRunRulesSubsystem::ApplyRunRulesData() const
 {
     TArray<const UEMRRunRulesData*> LoadedRunRules;
     const bool bHadLoadedAssets = UEMRAssetManager::Get().CollectLoadedRunRulesData(LoadedRunRules);
@@ -114,54 +122,63 @@ void UEMRRunRulesSubsystem::SetupCycle(AEMRNightShiftGameState* RunState, int32 
         return;
     }
 
-    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunRules] SetupCycle %d"), CycleIndex);
-
-    const int32 PreviousCycleIndex = RunState->GetCurrentCycleIndex();
-    const bool bCycleChanged = PreviousCycleIndex != CycleIndex;
-
-    if (bCycleChanged)
+    const TWeakObjectPtr<AEMRNightShiftGameState> RunStateWeak = RunState;
+    EnsureRunRulesDataReady([this, RunStateWeak, CycleIndex]()
     {
+        if (!RunStateWeak.IsValid() || !RunStateWeak->HasAuthority())
+        {
+            return;
+        }
+
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunRules] SetupCycle %d"), CycleIndex);
+
+        const int32 PreviousCycleIndex = RunStateWeak->GetCurrentCycleIndex();
+        const bool bCycleChanged = PreviousCycleIndex != CycleIndex;
+
+        if (bCycleChanged)
+        {
+            UE_LOG(
+                LogTemp,
+                Log,
+                TEXT("[NightShiftFlow][RunRules] Cycle index changed from %d to %d"),
+                PreviousCycleIndex,
+                CycleIndex);
+        }
+
+        const float CurrentTotalRevenue = RunStateWeak->GetTotalRevenue();
+
+        float CycleQuota = CurrentTotalRevenue + 20000.f * (CycleIndex + 1);
+        if (DefaultCycleQuotas.IsValidIndex(CycleIndex))
+        {
+            CycleQuota = DefaultCycleQuotas[CycleIndex];
+        }
+
         UE_LOG(
             LogTemp,
             Log,
-            TEXT("[NightShiftFlow][RunRules] Cycle index changed from %d to %d"),
-            PreviousCycleIndex,
-            CycleIndex);
-    }
+            TEXT("[NightShiftFlow][RunRules] SetupCycle %d using quota %.2f (HasDefault=%s)"),
+            CycleIndex,
+            CycleQuota,
+            DefaultCycleQuotas.IsValidIndex(CycleIndex) ? TEXT("true") : TEXT("false"));
 
-    const float CurrentTotalRevenue = RunState->GetTotalRevenue();
-
-    float CycleQuota = CurrentTotalRevenue + 20000.f * (CycleIndex + 1);
-    if (DefaultCycleQuotas.IsValidIndex(CycleIndex))
-    {
-        CycleQuota = DefaultCycleQuotas[CycleIndex];
-    }
-
-    UE_LOG(
-        LogTemp,
-        Log,
-        TEXT("[NightShiftFlow][RunRules] SetupCycle %d using quota %.2f (HasDefault=%s)"),
-        CycleIndex,
-        CycleQuota,
-        DefaultCycleQuotas.IsValidIndex(CycleIndex) ? TEXT("true") : TEXT("false"));
-
-    UEMRRunProgressionSubsystem* ProgressionSubsystem = nullptr;
-    if (UWorld* World = RunState->GetWorld())
-    {
-        if (UGameInstance* GameInstance = World->GetGameInstance())
+        UEMRRunProgressionSubsystem* ProgressionSubsystem = nullptr;
+        if (UWorld* World = RunStateWeak->GetWorld())
         {
-            ProgressionSubsystem = GameInstance->GetSubsystem<UEMRRunProgressionSubsystem>();
+            if (UGameInstance* GameInstance = World->GetGameInstance())
+            {
+                ProgressionSubsystem = GameInstance->GetSubsystem<UEMRRunProgressionSubsystem>();
+            }
         }
-    }
 
-    if (ProgressionSubsystem)
-    {
-        ProgressionSubsystem->CommitCycleSetup(RunState, CycleIndex, CycleQuota);
-        return;
-    }
+        if (ProgressionSubsystem)
+        {
+            ProgressionSubsystem->CommitCycleSetup(RunStateWeak.Get(), CycleIndex, CycleQuota);
+            return;
+        }
 
-    RunState->SetCurrentCycleInfo(CycleIndex, CycleQuota, CurrentTotalRevenue);
-    RunState->SetNightShiftIndexInCycle(0);
+        RunStateWeak->SetCurrentCycleInfo(CycleIndex, CycleQuota, CurrentTotalRevenue);
+        RunStateWeak->SetNightShiftIndexInCycle(0);
+    });
 }
 
 
@@ -249,4 +266,61 @@ void UEMRRunRulesSubsystem::HandleFinalMissionUnlocked(AEMRNightShiftGameState* 
 
     RunState->SetFinalMissionUnlocked(true);
     RunState->SetRunPhase(EER_RunPhase::MissionFinal);
+}
+
+
+void UEMRRunRulesSubsystem::EnsureRunRulesDataReady(TFunction<void()> Callback) const
+{
+    if (!Callback)
+    {
+        return;
+    }
+
+    if (bRunRulesDataLoaded)
+    {
+        Callback();
+        return;
+    }
+
+    PendingReadyCallbacks.Add(MoveTemp(Callback));
+    RequestRunRulesDataLoad();
+}
+
+
+void UEMRRunRulesSubsystem::RequestRunRulesDataLoad() const
+{
+    if (bRunRulesDataLoadRequested)
+    {
+        return;
+    }
+
+    bRunRulesDataLoadRequested = true;
+
+    FStreamableDelegate OnLoadFinished;
+    OnLoadFinished.BindUObject(this, &ThisClass::HandleRunRulesDataLoaded);
+
+    UEMRAssetManager::Get().LoadRunRulesData(OnLoadFinished);
+}
+
+
+void UEMRRunRulesSubsystem::HandleRunRulesDataLoaded() const
+{
+    bRunRulesDataLoaded = true;
+    ApplyRunRulesData();
+    FlushPendingCallbacks();
+}
+
+
+void UEMRRunRulesSubsystem::FlushPendingCallbacks() const
+{
+    const TArray<TFunction<void()>> Callbacks = PendingReadyCallbacks;
+    PendingReadyCallbacks.Reset();
+
+    for (const TFunction<void()>& Callback : Callbacks)
+    {
+        if (Callback)
+        {
+            Callback();
+        }
+    }
 }
