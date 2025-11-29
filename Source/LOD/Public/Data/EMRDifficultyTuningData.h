@@ -52,6 +52,26 @@ struct FEMRPlayerCountScalarMap
     }
 };
 
+/** Map wrapper to expose spawn weights per patient difficulty tier. */
+USTRUCT(BlueprintType)
+struct FEMRPatientDifficultyWeightMap
+{
+    GENERATED_BODY();
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    TMap<FGameplayTag, float> Values;
+
+    float GetValue(const FGameplayTag& PatientDifficulty, const float DefaultValue = 1.0f) const
+    {
+        if (const float* FoundValue = Values.Find(PatientDifficulty))
+        {
+            return *FoundValue;
+        }
+
+        return DefaultValue;
+    }
+};
+
 /**
  * Global tuning asset to centralize per-difficulty scalars.
  * Replaces integer-indexed curves for coarse tuning (spawn, patience drain, rewards...).
@@ -92,6 +112,12 @@ public:
         return PlayerCountMultipliers.GetValue(PlayerCount, 1.0f);
     }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetPatientSpawnWeight(const FGameplayTag& PatientDifficulty) const
+    {
+        return PatientSpawnWeights.GetValue(PatientDifficulty, 1.0f);
+    }
+
     /** Difficulty -> spawn rate multiplier (applied on top of curves). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap SpawnRateMultipliers;
@@ -111,5 +137,9 @@ public:
     /** PlayerCount -> spawn multiplier (replaces integer-indexed curves). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRPlayerCountScalarMap PlayerCountMultipliers;
+
+    /** Patient difficulty -> spawn weighting map. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRPatientDifficultyWeightMap PatientSpawnWeights;
 };
 
