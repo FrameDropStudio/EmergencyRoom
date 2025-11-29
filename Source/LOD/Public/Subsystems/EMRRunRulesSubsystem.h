@@ -5,6 +5,8 @@
 #include "Framework/EMRNightShiftGameState.h"
 #include "EMRRunRulesSubsystem.generated.h"
 
+#include "Templates/Function.h"
+
 class AEMRNightShiftGameState;
 class UEMRRunRulesData;
 
@@ -39,7 +41,12 @@ public:
     int32 GetMaxCycles() const { return MaxCycles; }
 
 private:
-    void ApplyRunRulesData();
+    void EnsureRunRulesDataReady(TFunction<void()> Callback) const;
+    void RequestRunRulesDataLoad() const;
+    void HandleRunRulesDataLoaded() const;
+    void FlushPendingCallbacks() const;
+
+    void ApplyRunRulesData() const;
 
     void HandleRunFailed(AEMRNightShiftGameState* RunState) const;
     void HandleFinalMissionUnlocked(AEMRNightShiftGameState* RunState) const;
@@ -47,14 +54,18 @@ private:
 private:
     /** Number of NightShifts that compose a cycle. */
     UPROPERTY(VisibleDefaultsOnly, Category="EMR|Config")
-    int32 NightShiftsPerCycle = 1;
+    mutable int32 NightShiftsPerCycle = 1;
 
     /** Total number of cycles before the final mission is unlocked. */
     UPROPERTY(VisibleDefaultsOnly, Category="EMR|Config")
-    int32 MaxCycles = 3;
+    mutable int32 MaxCycles = 3;
 
     /** Default cycle quotas for the run. */
     UPROPERTY(VisibleDefaultsOnly, Category="EMR|Config")
-    TArray<float> DefaultCycleQuotas;
+    mutable TArray<float> DefaultCycleQuotas;
+
+    mutable TArray<TFunction<void()>> PendingReadyCallbacks;
+    mutable bool bRunRulesDataLoadRequested = false;
+    mutable bool bRunRulesDataLoaded = false;
 };
 
