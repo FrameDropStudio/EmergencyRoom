@@ -58,7 +58,7 @@ struct FEMRPatientDifficultyWeightMap
 {
     GENERATED_BODY();
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (Categories = "EMR.Patient.Difficulty"))
     TMap<FGameplayTag, float> Values;
 
     float GetValue(const FGameplayTag& PatientDifficulty, const float DefaultValue = 1.0f) const
