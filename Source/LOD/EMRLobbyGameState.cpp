@@ -10,7 +10,7 @@ AEMRLobbyGameState::AEMRLobbyGameState()
 }
 
 
-void AEMRLobbyGameState::HandlePlayerReadyStateChanged(AEMRLobbyPlayerState* PlayerState)
+void AEMRLobbyGameState::HandlePlayerReadyStateChanged(bool bIsReady)
 {
     if (!HasAuthority())
     {
@@ -42,7 +42,7 @@ void AEMRLobbyGameState::HandlePlayerAdded(APlayerState* PlayerState)
         LobbyPS->OnReadyStateChanged.AddDynamic(this, &AEMRLobbyGameState::HandlePlayerReadyStateChanged);
     }
 
-    HandlePlayerReadyStateChanged(nullptr);
+    HandlePlayerReadyStateChanged(false);
 }
 
 void AEMRLobbyGameState::HandlePlayerRemoved(APlayerState* PlayerState)
@@ -58,7 +58,7 @@ void AEMRLobbyGameState::HandlePlayerRemoved(APlayerState* PlayerState)
         LobbyPS->OnReadyStateChanged.RemoveDynamic(this, &AEMRLobbyGameState::HandlePlayerReadyStateChanged);
     }
 
-    HandlePlayerReadyStateChanged(nullptr);
+    HandlePlayerReadyStateChanged(false);
 }
 
 void AEMRLobbyGameState::OnRep_LobbyCounts()
