@@ -4,6 +4,10 @@
 #include "EMRLobbyPlayerController.h"
 #include "EMRLobbyPlayerState.h"
 #include "EMRSessionSubsystem.h"
+#include "LOD/EMRLobbyGameState.h"
+#include "LOD/EMRLobbyPlayerController.h"
+#include "LOD/EMRLobbyPlayerState.h"
+#include "LOD/EMRSessionSubsystem.h"
 
 UEMRLobbyMenuWidget::UEMRLobbyMenuWidget(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer)
@@ -18,6 +22,7 @@ void UEMRLobbyMenuWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
 
+	
     BindToSessionSubsystem();
     BindToLobbyState();
 }
@@ -44,6 +49,7 @@ void UEMRLobbyMenuWidget::NativeDestruct()
     Super::NativeDestruct();
 }
 
+
 void UEMRLobbyMenuWidget::HostLobby()
 {
     if (UEMRSessionSubsystem* SessionSubsystem = GetSessionSubsystem())
@@ -51,6 +57,7 @@ void UEMRLobbyMenuWidget::HostLobby()
         SessionSubsystem->HostLobbySession(DefaultPublicConnections, bIsLANMatch, LobbyMapPath);
     }
 }
+
 
 void UEMRLobbyMenuWidget::RefreshSessions()
 {
