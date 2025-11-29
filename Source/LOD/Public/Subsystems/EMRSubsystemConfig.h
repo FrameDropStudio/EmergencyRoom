@@ -6,13 +6,13 @@
 
 
 class UDataTable;
+class UEMRDifficultyTuningData;
 struct FEMRExamQueueMapping;
 struct FEMROralTreatmentMappingRow;
 struct FEMRTreatmentForPathologyMapping;
 struct FEMRExamRequirementsForPathologyMapping;
 struct FEMRExamMachineCompletionMapping;
 struct FEMRNavigationTargetData;
-struct FEMRNightShiftDifficultyRewardRow;
 
 /**
  * Centralized configuration asset listing data tables required by EMR subsystems.
@@ -52,7 +52,7 @@ public:
     UDataTable* GetPatientSpawnPreferencesTable() const { return PatientSpawnPreferencesTable; }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
-    UDataTable* GetNightShiftDifficultyRewardsTable() const { return NightShiftDifficultyRewardsTable; }
+    const UEMRDifficultyTuningData* GetDifficultyTuning() const { return DifficultyTuning.LoadSynchronous(); }
 
 private:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRAttributeToTagMapping"))
@@ -80,7 +80,7 @@ private:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRPatientSpawnPreferenceRow"))
     TObjectPtr<UDataTable> PatientSpawnPreferencesTable = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRNightShiftDifficultyRewardRow"))
-    TObjectPtr<UDataTable> NightShiftDifficultyRewardsTable = nullptr;
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true"))
+    TSoftObjectPtr<UEMRDifficultyTuningData> DifficultyTuning;
 };
 
