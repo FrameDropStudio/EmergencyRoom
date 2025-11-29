@@ -8,10 +8,13 @@
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
+#include "Subsystems/EMRAssetManager.h"
+#include "Subsystems/EMRSubsystemConfig.h"
 #include "Net/UnrealNetwork.h"
 #include "EngineUtils.h"
 #include "Curves/CurveFloat.h"
 #include "Framework/EMRNightShiftGameMode.h"
+#include "Data/EMRDifficultyTuningData.h"
 
 
 AEMRNightShiftGameState::AEMRNightShiftGameState()
@@ -30,7 +33,9 @@ void AEMRNightShiftGameState::BeginPlay()
 {
     Super::BeginPlay();
 
-	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] BeginPlay - Authority=%s"), HasAuthority() ? TEXT("YES") : TEXT("NO"));
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] BeginPlay - Authority=%s"), HasAuthority() ? TEXT("YES") : TEXT("NO"));
+
+    LoadDifficultyTuning();
 
     if (!HasAuthority())
     {
@@ -460,22 +465,34 @@ float AEMRNightShiftGameState::GetOvertimeDifficultyMultiplier() const
 
 float AEMRNightShiftGameState::GetOvertimeSpawnRateMultiplier() const
 {
-	if (!bIsInNightShiftOvertime)
-	{
-		return 1.f;
-	}
+        if (!bIsInNightShiftOvertime)
+        {
+                return 1.f;
+        }
 
-	return GetOvertimeDifficultyMultiplier() * OvertimeSpawnRateScalar;
+        const float DifficultyScalar = GetDifficultySpecificOvertimeScalar(
+            [](const UEMRDifficultyTuningData& Tuning, const EEMRNightShiftDifficultyTier Difficulty)
+            {
+                return Tuning.GetOvertimeSpawnRateScalar(Difficulty);
+            });
+
+        return GetOvertimeDifficultyMultiplier() * DifficultyScalar;
 }
 
 float AEMRNightShiftGameState::GetOvertimePatienceDrainMultiplier() const
 {
-	if (!bIsInNightShiftOvertime)
-	{
-		return 1.f;
-	}
+        if (!bIsInNightShiftOvertime)
+        {
+                return 1.f;
+        }
 
-	return GetOvertimeDifficultyMultiplier() * OvertimePatienceDrainScalar;
+        const float DifficultyScalar = GetDifficultySpecificOvertimeScalar(
+            [](const UEMRDifficultyTuningData& Tuning, const EEMRNightShiftDifficultyTier Difficulty)
+            {
+                return Tuning.GetOvertimePatienceDrainScalar(Difficulty);
+            });
+
+        return GetOvertimeDifficultyMultiplier() * DifficultyScalar;
 }
 
 void AEMRNightShiftGameState::SetAvailableNextNightShifts(const TArray<UEMRNightShiftDefinition*>& NewList)
@@ -598,5 +615,41 @@ void AEMRNightShiftGameState::OnRep_PendingTravelURL()
 
 void AEMRNightShiftGameState::OnRep_LastNightShiftSummary()
 {
-    NightShiftSummaryChangedDelegate.Broadcast(LastNightShiftSummary);
+        NightShiftSummaryChangedDelegate.Broadcast(LastNightShiftSummary);
+}
+
+float AEMRNightShiftGameState::GetDifficultySpecificOvertimeScalar(const TFunction<float(const UEMRDifficultyTuningData&, EEMRNightShiftDifficultyTier)>& Getter) const
+{
+    const UEMRDifficultyTuningData* DifficultyTuning = GetDifficultyTuning();
+
+    const EEMRNightShiftDifficultyTier DifficultyTier = CurrentNightShiftDefinition
+        ? CurrentNightShiftDefinition->DifficultyTier
+        : EEMRNightShiftDifficultyTier::Calm;
+
+    return DifficultyTuning ? Getter(*DifficultyTuning, DifficultyTier) : 1.f;
+}
+
+const UEMRDifficultyTuningData* AEMRNightShiftGameState::GetDifficultyTuning() const
+{
+    LoadDifficultyTuning();
+    return CachedDifficultyTuning.Get();
+}
+
+void AEMRNightShiftGameState::LoadDifficultyTuning() const
+{
+    if (CachedDifficultyTuning.IsValid())
+    {
+        return;
+    }
+
+    TArray<const UEMRSubsystemConfig*> Configs;
+    if (!UEMRAssetManager::Get().CollectLoadedSubsystemConfig(Configs) || Configs.Num() == 0)
+    {
+        return;
+    }
+
+    if (const UEMRSubsystemConfig* Config = Configs[0])
+    {
+        CachedDifficultyTuning = Config->GetDifficultyTuning();
+    }
 }
