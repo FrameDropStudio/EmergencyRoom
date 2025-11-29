@@ -5,7 +5,7 @@
 
 class AEMRNightShiftGameState;
 class UCurveFloat;
-class UDataTable;
+class UEMRDifficultyTuningData;
 
 
 USTRUCT(BlueprintType)
@@ -74,10 +74,13 @@ struct FEMRNightShiftSpawnDebugInfo
     int32 SpawnSequenceCounter = 0;
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
-    int32 CachedPlayerCount = 0;
+    bool bImmediateRequestPending = false;
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
-    bool bImmediateRequestPending = false;
+    float DifficultySpawnRateMultiplier = 1.0f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    float DifficultyPlayerCountMultiplier = 1.0f;
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
     FEMRNightShiftSpawnProfile ActiveProfile;
@@ -144,10 +147,9 @@ private:
 
     void ResetRuntimeState();
     bool EnsureServerContext() const;
-    void RefreshPlayerCount();
     float EvaluateRatePerSecond(const UCurveFloat* Curve) const;
     float BuildNightShiftReward() const;
-    void LoadDifficultyRewardTable();
+    void LoadDifficultyTuningData();
     float GetDifficultyRewardMultiplier(EEMRNightShiftDifficultyTier Difficulty) const;
     void GenerateBaseRequests(float DeltaTime);
     void GenerateModifierRequests(float DeltaTime);
@@ -163,11 +165,8 @@ private:
     TWeakObjectPtr<const UEMRNightShiftDefinition> ActiveDefinition;
     FEMRNightShiftSpawnProfile ActiveProfile;
 
-	UPROPERTY()
+        UPROPERTY()
     TObjectPtr<UCurveFloat> BaseSpawnCurve = nullptr;
-
-	UPROPERTY()
-    TObjectPtr<UCurveFloat> PlayerCountMultiplierCurve = nullptr;
 	
     TArray<FSpawnModifierState> ModifierStates;
 
@@ -175,14 +174,16 @@ private:
     bool bImmediateRequestPending = false;
     float ElapsedSeconds = 0.f;
     float BaseAccumulator = 0.f;
-    float PlayerRefreshAccumulator = 0.f;
     int32 ActivePatientCount = 0;
-    int32 CachedPlayerCount = 1;
     int32 SpawnSequenceCounter = 0;
 
     TArray<FEMRNightShiftSpawnRequest> PendingSpawnRequests;
 
-    TObjectPtr<UDataTable> CachedDifficultyRewardTable = nullptr;
+    UPROPERTY()
+    TObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuning = nullptr;
+
+    float DifficultySpawnRateMultiplier = 1.0f;
+    float DifficultyPlayerCountMultiplier = 1.0f;
 
     FNightShiftSpawnRequestNative SpawnRequestNativeDelegate;
 
