@@ -57,12 +57,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	float GetFullReputationReward() const { return FullReputationReward; }
 
-	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	float GetSpawnWeight() const { return SpawnWeight; }
-
-	// Medical Getters
-	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	FGameplayTagContainer GetPathologies() const { return Pathologies; }
+        // Medical Getters
+        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+        FGameplayTagContainer GetPathologies() const { return Pathologies; }
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	FGameplayTagContainer GetSymptoms() const { return Symptoms; }
@@ -118,13 +115,9 @@ private:
 	UPROPERTY(EditAnywhere, Category = "EMR|Economy", meta = (ClampMin = "0"))
 	float FullReputationReward = 0.f;
 
-	/** Spawn weight for this patient. Higher weight = more likely to spawn. */
-	UPROPERTY(EditAnywhere, Category = "EMR|Spawning", meta = (ClampMin = "0.0", ClampMax = "100.0"))
-	float SpawnWeight = 1.0f;
 
-
-	// Medical
-	UPROPERTY(EditAnywhere, Category = "EMR|Medical", meta = (Categories = "EMR.Patient.Pathology"))
+        // Medical
+        UPROPERTY(EditAnywhere, Category = "EMR|Medical", meta = (Categories = "EMR.Patient.Pathology"))
 	FGameplayTagContainer Pathologies;
 
 	UPROPERTY(EditAnywhere, Category = "EMR|Medical", meta = (Categories = "EMR.Patient.Symptom"))
