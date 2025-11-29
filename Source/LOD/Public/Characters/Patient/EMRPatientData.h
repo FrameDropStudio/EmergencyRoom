@@ -152,12 +152,12 @@ private:
 	TSoftObjectPtr<USkeletalMesh> CharacterMesh;
 
 
-        // GAS
-        UPROPERTY(EditAnywhere, Category = "EMR|GAS")
-        TObjectPtr<UDataTable> PatientAttributesTable;
+    // GAS
+    UPROPERTY(EditAnywhere, Category = "EMR|GAS")
+    TObjectPtr<UDataTable> PatientAttributesTable;
 
-        UPROPERTY(EditAnywhere, Category = "EMR|GAS")
-        TArray<FEMRAttributeValue> InitialVitalStats;
+    UPROPERTY(EditAnywhere, Category = "EMR|GAS")
+    TArray<FEMRAttributeValue> InitialVitalStats;
 
 	UPROPERTY(EditAnywhere, Category = "EMR|GAS")
 	TArray<TSubclassOf<UGameplayAbility>> StartupAbilities;
