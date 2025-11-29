@@ -11,11 +11,46 @@
 
 class UWorld;
 
+UENUM(BlueprintType)
+enum class EEMRJoinSessionResult : uint8
+{
+    Success,
+    SessionIsFull,
+    SessionDoesNotExist,
+    CouldNotRetrieveAddress,
+    AlreadyInSession,
+    UnknownError
+};
+
+USTRUCT(BlueprintType)
+struct LOD_API FEMRSessionSearchEntry
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Sessions")
+    int32 ResultIndex = INDEX_NONE;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Sessions")
+    FString SessionId;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Sessions")
+    FString HostName;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Sessions")
+    int32 ConnectedPlayers = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Sessions")
+    int32 MaxPlayers = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Sessions")
+    int32 PingInMs = 0;
+};
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEMRSessionCreated, bool, bWasSuccessful);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEMRSessionStarted, bool, bWasSuccessful);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEMRSessionDestroyed, bool, bWasSuccessful);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEMRSessionSearched, const TArray<FOnlineSessionSearchResult>&, SearchResults);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnEMRSessionJoined, EOnJoinSessionCompleteResult::Type, Result, const FString&, ConnectionInfo);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEMRSessionSearched, const TArray<FEMRSessionSearchEntry>&, SearchResults);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnEMRSessionJoined, EEMRJoinSessionResult, Result, const FString&, ConnectionInfo);
 
 /**
  * Lightweight session manager built for hosting a lobby and traveling players to the hub map.
@@ -44,6 +79,9 @@ public:
 
     /** Joins an advertised session result and triggers a client travel. */
     UFUNCTION(BlueprintCallable, Category = "EMR|Sessions")
+    bool JoinSessionBySearchIndex(int32 ResultIndex);
+
+    /** Low-level join helper used internally when a raw session result is available. */
     bool JoinSession(const FOnlineSessionSearchResult& SessionResult);
 
     /** Direct join using an IP address or URL string. */
@@ -78,6 +116,9 @@ public:
     FOnEMRSessionJoined OnSessionJoined;
 
 private:
+    FEMRSessionSearchEntry BuildBlueprintResult(const FOnlineSessionSearchResult& Result, int32 Index) const;
+    EEMRJoinSessionResult ToEMRJoinResult(EOnJoinSessionCompleteResult::Type Result) const;
+
     bool CreateSessionInternal(int32 NumPublicConnections, bool bIsLANMatch);
     void TravelToLobby(const FString& LobbyMapPath);
     void TravelToAddress(const FString& ConnectionAddress) const;

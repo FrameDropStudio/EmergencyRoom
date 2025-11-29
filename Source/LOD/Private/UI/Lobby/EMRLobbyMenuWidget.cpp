@@ -10,7 +10,6 @@
 #include "Components/EditableTextBox.h"
 #include "Components/SpinBox.h"
 #include "Components/TextBlock.h"
-#include "Interfaces/OnlineSessionInterface.h"
 
 
 UEMRLobbyMenuWidget::UEMRLobbyMenuWidget(const FObjectInitializer& ObjectInitializer)
@@ -75,14 +74,9 @@ void UEMRLobbyMenuWidget::RefreshSessions()
 
 void UEMRLobbyMenuWidget::JoinSessionByIndex(int32 SearchResultIndex)
 {
-    if (!CachedResults.IsValidIndex(SearchResultIndex))
-    {
-        return;
-    }
-
     if (UEMRSessionSubsystem* SessionSubsystem = GetSessionSubsystem())
     {
-        SessionSubsystem->JoinSession(CachedResults[SearchResultIndex]);
+        SessionSubsystem->JoinSessionBySearchIndex(SearchResultIndex);
     }
 }
 
@@ -141,22 +135,14 @@ void UEMRLobbyMenuWidget::RegisterLocalPlayerStateCallbacks()
     }
 }
 
-void UEMRLobbyMenuWidget::HandleSessionsFound(const TArray<FOnlineSessionSearchResult>& SearchResults)
+void UEMRLobbyMenuWidget::HandleSessionsFound(const TArray<FEMRSessionSearchEntry>& SearchResults)
 {
     CachedResults = SearchResults;
 
-    TArray<FEMRSessionSearchEntry> BlueprintResults;
-    BlueprintResults.Reserve(CachedResults.Num());
+    OnSessionsUpdated.Broadcast(CachedResults);
 
-    for (int32 Index = 0; Index < CachedResults.Num(); ++Index)
-    {
-        BlueprintResults.Add(BuildBlueprintEntry(CachedResults[Index], Index));
-    }
-
-    OnSessionsUpdated.Broadcast(BlueprintResults);
-
-    const FString Status = BlueprintResults.Num() > 0
-                               ? FString::Printf(TEXT("%d session(s) trouvée(s)."), BlueprintResults.Num())
+    const FString Status = CachedResults.Num() > 0
+                               ? FString::Printf(TEXT("%d session(s) trouvée(s)."), CachedResults.Num())
                                : TEXT("Aucune session trouvée.");
 
     UpdateStatusMessage(Status);
@@ -170,9 +156,9 @@ void UEMRLobbyMenuWidget::HandleSessionCreated(bool bWasSuccessful)
     OnStatusMessage.Broadcast(Status);
 }
 
-void UEMRLobbyMenuWidget::HandleSessionJoined(EOnJoinSessionCompleteResult::Type Result, const FString& ConnectionInfo)
+void UEMRLobbyMenuWidget::HandleSessionJoined(EEMRJoinSessionResult Result, const FString& ConnectionInfo)
 {
-    const bool bSuccess = Result == EOnJoinSessionCompleteResult::Success;
+    const bool bSuccess = Result == EEMRJoinSessionResult::Success;
     const FString Status = bSuccess ? FString::Printf(TEXT("Connexion à %s en cours…"), *ConnectionInfo) : TEXT("Échec de la connexion à la session." );
     UpdateStatusMessage(Status);
     OnStatusMessage.Broadcast(Status);
@@ -292,23 +278,6 @@ void UEMRLobbyMenuWidget::UpdateReadyToggle(bool bIsReady)
         CheckBox_Ready->SetIsChecked(bIsReady);
         bApplyingReadyFromState = false;
     }
-}
-
-FEMRSessionSearchEntry UEMRLobbyMenuWidget::BuildBlueprintEntry(const FOnlineSessionSearchResult& Result, int32 Index) const
-{
-    FEMRSessionSearchEntry Entry;
-    Entry.ResultIndex = Index;
-    Entry.SessionId = Result.GetSessionIdStr();
-    Entry.HostName = Result.Session.OwningUserName;
-    Entry.PingInMs = Result.PingInMs;
-
-    const int32 MaxPublicConnections = Result.Session.SessionSettings.NumPublicConnections;
-    const int32 OpenPublicConnections = Result.Session.NumOpenPublicConnections;
-
-    Entry.MaxPlayers = MaxPublicConnections;
-    Entry.ConnectedPlayers = FMath::Clamp(MaxPublicConnections - OpenPublicConnections, 0, MaxPublicConnections);
-
-    return Entry;
 }
 
 UEMRSessionSubsystem* UEMRLobbyMenuWidget::GetSessionSubsystem() const
