@@ -453,10 +453,13 @@ float AEMRNightShiftGameState::GetOvertimeDifficultyMultiplier() const
         return 1.f;
     }
 
-    if (OvertimeDifficultyCurve)
+    if (const UEMRDifficultyTuningData* DifficultyTuning = GetDifficultyTuning())
     {
-        const float CurveValue = OvertimeDifficultyCurve->GetFloatValue(NightShiftOvertimeElapsedSeconds);
-        return FMath::Max(CurveValue, 1.f);
+        if (const UCurveFloat* OvertimeDifficultyCurve = DifficultyTuning->GetOvertimeDifficultyCurve())
+        {
+            const float CurveValue = OvertimeDifficultyCurve->GetFloatValue(NightShiftOvertimeElapsedSeconds);
+            return FMath::Max(CurveValue, 1.f);
+        }
     }
 
     return 1.f;

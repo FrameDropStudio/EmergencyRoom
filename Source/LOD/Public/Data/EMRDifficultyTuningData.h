@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Curves/CurveFloat.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "EMRDifficultyTuningData.generated.h"
 
@@ -156,6 +157,9 @@ public:
         return OvertimePatienceDrainScalars.GetValue(Difficulty, 1.0f);
     }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    const UCurveFloat* GetOvertimeDifficultyCurve() const { return OvertimeDifficultyCurve; }
+
     /** Difficulty -> spawn rate multiplier (applied on top of curves). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap SpawnRateMultipliers;
@@ -195,5 +199,9 @@ public:
     /** NightShift difficulty -> overtime patience drain penalty. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap OvertimePatienceDrainScalars;
+
+    /** Curve defining how overtime intensity scales over time. Value is multiplied by the per-feature scalars. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    TObjectPtr<UCurveFloat> OvertimeDifficultyCurve = nullptr;
 };
 
