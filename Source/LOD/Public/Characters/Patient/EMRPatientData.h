@@ -6,6 +6,7 @@
 #include "AttributeSet.h"
 #include "GameplayTagContainer.h"
 #include "Engine/DataAsset.h"
+#include "Engine/DataTable.h"
 #include "EMRPatientData.generated.h"
 
 class UGameplayEffect;
@@ -14,13 +15,32 @@ class UGameplayAbility;
 USTRUCT(BlueprintType)
 struct FEMRAttributeValue
 {
-	GENERATED_BODY()
+        GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "EMR|Attribute")
 	FGameplayAttribute Attribute;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "EMR|Attribute")
-	float Value = 0.0f;
+        UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "EMR|Attribute")
+        float Value = 0.0f;
+};
+
+
+USTRUCT(BlueprintType)
+struct FPatientAttributeRow : public FTableRowBase
+{
+        GENERATED_BODY()
+
+        UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "EMR|Attribute")
+        FName Id;
+
+        UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "EMR|Attribute")
+        FText DisplayName;
+
+        UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "EMR|Attribute")
+        FGameplayAttribute Attribute;
+
+        UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "EMR|Attribute")
+        float Value = 0.0f;
 };
 
 
@@ -73,8 +93,8 @@ public:
 	TSoftObjectPtr<USkeletalMesh> GetCharacterMesh() const { return CharacterMesh; }
 
 	// GAS Getters
-	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	const TArray<FEMRAttributeValue>& GetDefaultVitalStats() const { return InitialVitalStats; }
+        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+        TArray<FEMRAttributeValue> GetDefaultVitalStats() const;
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	TArray<TSubclassOf<UGameplayAbility>> GetStartupAbilities() const { return StartupAbilities; }
@@ -132,9 +152,12 @@ private:
 	TSoftObjectPtr<USkeletalMesh> CharacterMesh;
 
 
-	// GAS
-	UPROPERTY(EditAnywhere, Category = "EMR|GAS")
-	TArray<FEMRAttributeValue> InitialVitalStats;
+        // GAS
+        UPROPERTY(EditAnywhere, Category = "EMR|GAS")
+        TObjectPtr<UDataTable> PatientAttributesTable;
+
+        UPROPERTY(EditAnywhere, Category = "EMR|GAS")
+        TArray<FEMRAttributeValue> InitialVitalStats;
 
 	UPROPERTY(EditAnywhere, Category = "EMR|GAS")
 	TArray<TSubclassOf<UGameplayAbility>> StartupAbilities;

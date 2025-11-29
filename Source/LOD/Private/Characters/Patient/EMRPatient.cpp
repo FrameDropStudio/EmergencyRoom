@@ -246,10 +246,15 @@ void AEMRPatient::ApplyPatientAttributes()
 
 	if (SpecHandle.IsValid())
 	{
-		const TArray<FEMRAttributeValue>& VitalStats = PatientData->GetDefaultVitalStats();
-		for (const FEMRAttributeValue& Stat : VitalStats)
-		{
-			if (Stat.Attribute.IsValid())
+                const TArray<FEMRAttributeValue> VitalStats = PatientData->GetDefaultVitalStats();
+                if (VitalStats.Num() == 0)
+                {
+                        UE_LOG(LogTemp, Warning, TEXT("[Server] No vital stats defined for patient data %s"), *PatientData->GetName());
+                }
+
+                for (const FEMRAttributeValue& Stat : VitalStats)
+                {
+                        if (Stat.Attribute.IsValid())
 			{
 				FGameplayTag AttributeTag = GetAttributeTag(Stat.Attribute);
 				if (AttributeTag.IsValid())
