@@ -601,7 +601,7 @@ float UEMRTreatmentSubsystem::ComputePatientMoneyReward(AEMRPatient* Patient, UA
 
     const UEMRDifficultyTuningData* DifficultyTuning = GetDifficultyTuning();
     const float FullMoneyReward = DifficultyTuning
-        ? DifficultyTuning->GetPatientMoneyReward(PatientData->GetDifficultyTier())
+        ? DifficultyTuning->GetPatientMoneyReward(PatientData->GetSeverity())
         : 0.f;
     const float CurrentPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetPatienceAttribute());
     const float MaxPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetMaxPatienceAttribute());
@@ -627,7 +627,7 @@ float UEMRTreatmentSubsystem::ComputePatientReputationReward(AEMRPatient* Patien
 
         const UEMRDifficultyTuningData* DifficultyTuning = GetDifficultyTuning();
         const float FullReputationReward = DifficultyTuning
-            ? DifficultyTuning->GetPatientReputationReward(PatientData->GetDifficultyTier())
+            ? DifficultyTuning->GetPatientReputationReward(PatientData->GetSeverity())
             : 0.f;
         const float CurrentPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetPatienceAttribute());
         const float MaxPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetMaxPatienceAttribute());
