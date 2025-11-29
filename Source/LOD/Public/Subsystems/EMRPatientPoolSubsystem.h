@@ -10,6 +10,7 @@ class AEMRPatient;
 class UEMRNightShiftDefinition;
 class UEMRPatientData;
 class UDataTable;
+class UEMRDifficultyTuningData;
 
 USTRUCT(BlueprintType)
 struct FEMRPatientPoolDebugInfo
@@ -73,6 +74,7 @@ private:
     void DestroyPooledPatients();
     void RefreshPatientDataCache();
     void LoadSpawnPreferences();
+    void LoadDifficultyTuning();
     const UEMRPatientData* SelectPatientData() const;
     const UEMRPatientData* SelectPatientDataWeighted() const;
     float GetWeightBonusForDifficulty(EEMRNightShiftDifficultyTier NightShiftDifficulty, const FGameplayTag& PatientDifficultyTag) const;
@@ -103,7 +105,12 @@ private:
     UPROPERTY()
     TObjectPtr<UDataTable> CachedSpawnPreferencesTable = nullptr;
 
+    UPROPERTY()
+    TObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuning = nullptr;
+
     int32 TargetPoolSize = 0;
+
+    float BasePatienceDrainMultiplier = 1.0f;
 
     bool bHasWarnedMissingPatientData = false;
 

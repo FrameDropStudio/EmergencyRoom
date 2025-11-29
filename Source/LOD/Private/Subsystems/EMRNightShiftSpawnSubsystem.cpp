@@ -13,7 +13,7 @@
 #include "GAS/Abilities/EMRGameplayAbility_MoveToWaitingSeat.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
-#include "Data/EMRNightShiftDifficultyRewards.h"
+#include "Data/EMRDifficultyTuningData.h"
 #include "Framework/EMRAssetManager.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "AbilitySystemComponent.h"
@@ -131,7 +131,10 @@ bool UEMRNightShiftSpawnSubsystem::StartNightShiftSpawning(const UEMRNightShiftD
 
     ActiveDefinition = Definition;
     ActiveProfile = Definition->SpawnProfile;
-    LoadDifficultyRewardTable();
+    LoadDifficultyTuningData();
+    DifficultySpawnRateMultiplier = (CachedDifficultyTuning && Definition)
+        ? CachedDifficultyTuning->GetSpawnRateMultiplier(Definition->DifficultyTier)
+        : 1.0f;
 
     UE_LOG(LogNightShiftSpawn, Log, TEXT("[Start] Starting NightShift \"%s\" | Difficulty=%s | MaxConcurrent=%d"),
         *Definition->GetName(), *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(Definition->DifficultyTier), ActiveProfile.MaxConcurrentPatients);
@@ -268,7 +271,7 @@ float UEMRNightShiftSpawnSubsystem::EvaluateRatePerSecond(const UCurveFloat* Cur
         OvertimeMult = NightShiftGameState->GetOvertimeSpawnRateMultiplier();
     }
 
-    return FMath::Max(CurveValue * PlayerMult * OvertimeMult, 0.f);
+    return FMath::Max(CurveValue * PlayerMult * OvertimeMult * DifficultySpawnRateMultiplier, 0.f);
 }
 
 float UEMRNightShiftSpawnSubsystem::BuildNightShiftReward() const
@@ -283,9 +286,9 @@ float UEMRNightShiftSpawnSubsystem::BuildNightShiftReward() const
     return Reward;
 }
 
-void UEMRNightShiftSpawnSubsystem::LoadDifficultyRewardTable()
+void UEMRNightShiftSpawnSubsystem::LoadDifficultyTuningData()
 {
-    if (CachedDifficultyRewardTable)
+    if (CachedDifficultyTuning)
     {
         return;
     }
@@ -298,29 +301,18 @@ void UEMRNightShiftSpawnSubsystem::LoadDifficultyRewardTable()
 
     if (const UEMRSubsystemConfig* Config = Configs[0])
     {
-        CachedDifficultyRewardTable = Config->GetNightShiftDifficultyRewardsTable();
+        CachedDifficultyTuning = Config->GetDifficultyTuning();
     }
 }
 
 float UEMRNightShiftSpawnSubsystem::GetDifficultyRewardMultiplier(EEMRNightShiftDifficultyTier Difficulty) const
 {
-    if (!CachedDifficultyRewardTable)
+    if (!CachedDifficultyTuning)
     {
         return 1.f;
     }
 
-    TArray<FEMRNightShiftDifficultyRewardRow*> AllRows;
-    CachedDifficultyRewardTable->GetAllRows(TEXT("GetDifficultyRewardMultiplier"), AllRows);
-
-    for (const FEMRNightShiftDifficultyRewardRow* Row : AllRows)
-    {
-        if (Row && Row->NightShiftDifficulty == Difficulty)
-        {
-            return Row->RewardMultiplier;
-        }
-    }
-
-    return 1.f;
+    return FMath::Max(CachedDifficultyTuning->GetRewardMultiplier(Difficulty), 0.f);
 }
 
 void UEMRNightShiftSpawnSubsystem::GenerateBaseRequests(float DeltaTime)

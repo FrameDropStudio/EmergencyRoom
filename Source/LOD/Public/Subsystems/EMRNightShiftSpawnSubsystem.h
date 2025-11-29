@@ -5,7 +5,7 @@
 
 class AEMRNightShiftGameState;
 class UCurveFloat;
-class UDataTable;
+class UEMRDifficultyTuningData;
 
 
 USTRUCT(BlueprintType)
@@ -147,7 +147,7 @@ private:
     void RefreshPlayerCount();
     float EvaluateRatePerSecond(const UCurveFloat* Curve) const;
     float BuildNightShiftReward() const;
-    void LoadDifficultyRewardTable();
+    void LoadDifficultyTuningData();
     float GetDifficultyRewardMultiplier(EEMRNightShiftDifficultyTier Difficulty) const;
     void GenerateBaseRequests(float DeltaTime);
     void GenerateModifierRequests(float DeltaTime);
@@ -182,7 +182,10 @@ private:
 
     TArray<FEMRNightShiftSpawnRequest> PendingSpawnRequests;
 
-    TObjectPtr<UDataTable> CachedDifficultyRewardTable = nullptr;
+    UPROPERTY()
+    TObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuning = nullptr;
+
+    float DifficultySpawnRateMultiplier = 1.0f;
 
     FNightShiftSpawnRequestNative SpawnRequestNativeDelegate;
 
