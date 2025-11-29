@@ -313,7 +313,7 @@ const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientDataWeighted() con
         return SelectPatientData();
     }
 
-    // Build weighted array based on SpawnWeight and NightShift difficulty
+    // Build weighted array based on difficulty-based spawn weights and NightShift difficulty bonuses
     TArray<float> Weights;
     Weights.Reserve(CachedPatientData.Num());
 
@@ -327,11 +327,13 @@ const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientDataWeighted() con
             continue;
         }
 
-        float Weight = PatientData->GetSpawnWeight();
-
         // Apply difficulty tier matching bonus using DataTable lookup
         const FGameplayTag PatientDifficultyTag = PatientData->GetDifficultyTier();
         const EEMRNightShiftDifficultyTier NightShiftDifficulty = CurrentNightShiftDefinition->DifficultyTier;
+
+        float Weight = CachedDifficultyTuning
+            ? CachedDifficultyTuning->GetPatientSpawnWeight(NightShiftDifficulty, PatientDifficultyTag)
+            : 1.0f;
 
         const float WeightBonus = GetWeightBonusForDifficulty(NightShiftDifficulty, PatientDifficultyTag);
         Weight *= WeightBonus;
