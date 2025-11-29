@@ -77,7 +77,7 @@ private:
     void LoadDifficultyTuning();
     const UEMRPatientData* SelectPatientData() const;
     const UEMRPatientData* SelectPatientDataWeighted() const;
-    float GetWeightBonusForDifficulty(EEMRNightShiftDifficultyTier NightShiftDifficulty, const FGameplayTag& PatientDifficultyTag) const;
+    float GetWeightBonusForSeverity(EEMRNightShiftDifficultyTier NightShiftDifficulty, const FGameplayTag& PatientSeverityTag) const;
     AEMRPatient* SpawnPatient() const;
     void DeactivatePatient(AEMRPatient& Patient) const;
 

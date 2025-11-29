@@ -14,8 +14,8 @@ struct FEMRPatientSpawnPreferenceRow : public FTableRowBase
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Spawn")
     EEMRNightShiftDifficultyTier NightShiftDifficulty = EEMRNightShiftDifficultyTier::Standard;
 
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Spawn", meta = (Categories = "EMR.Patient.Difficulty"))
-    FGameplayTagContainer PreferredPatientDifficulties;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Spawn", meta = (Categories = "EMR.Patient.Severity"))
+    FGameplayTagContainer PreferredPatientSeverities;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Spawn", meta = (ClampMin = "1.0", ClampMax = "10.0"))
     float MatchingDifficultyWeightBonus = 2.0f;

@@ -327,15 +327,15 @@ const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientDataWeighted() con
             continue;
         }
 
-        // Apply difficulty tier matching bonus using DataTable lookup
-        const FGameplayTag PatientDifficultyTag = PatientData->GetDifficultyTier();
+        // Apply severity matching bonus using DataTable lookup
+        const FGameplayTag PatientSeverityTag = PatientData->GetSeverity();
         const EEMRNightShiftDifficultyTier NightShiftDifficulty = CurrentNightShiftDefinition->DifficultyTier;
 
         float Weight = CachedDifficultyTuning
-            ? CachedDifficultyTuning->GetPatientSpawnWeight(NightShiftDifficulty, PatientDifficultyTag)
+            ? CachedDifficultyTuning->GetPatientSpawnWeight(NightShiftDifficulty, PatientSeverityTag)
             : 1.0f;
 
-        const float WeightBonus = GetWeightBonusForDifficulty(NightShiftDifficulty, PatientDifficultyTag);
+        const float WeightBonus = GetWeightBonusForSeverity(NightShiftDifficulty, PatientSeverityTag);
         Weight *= WeightBonus;
 
         Weights.Add(Weight);
@@ -364,7 +364,7 @@ const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientDataWeighted() con
     return CachedPatientData.Last();
 }
 
-float UEMRPatientPoolSubsystem::GetWeightBonusForDifficulty(const EEMRNightShiftDifficultyTier NightShiftDifficulty, const FGameplayTag& PatientDifficultyTag) const
+float UEMRPatientPoolSubsystem::GetWeightBonusForSeverity(const EEMRNightShiftDifficultyTier NightShiftDifficulty, const FGameplayTag& PatientSeverityTag) const
 {
     if (!CachedSpawnPreferencesTable)
     {
@@ -373,14 +373,14 @@ float UEMRPatientPoolSubsystem::GetWeightBonusForDifficulty(const EEMRNightShift
 
     // Find the row matching the NightShift difficulty
     TArray<FEMRPatientSpawnPreferenceRow*> AllRows;
-    CachedSpawnPreferencesTable->GetAllRows<FEMRPatientSpawnPreferenceRow>(TEXT("GetWeightBonusForDifficulty"), AllRows);
+    CachedSpawnPreferencesTable->GetAllRows<FEMRPatientSpawnPreferenceRow>(TEXT("GetWeightBonusForSeverity"), AllRows);
 
     for (const FEMRPatientSpawnPreferenceRow* Row : AllRows)
     {
         if (Row && Row->NightShiftDifficulty == NightShiftDifficulty)
         {
-            // Check if patient difficulty tag matches any preferred tags
-            if (Row->PreferredPatientDifficulties.HasTag(PatientDifficultyTag))
+            // Check if patient severity tag matches any preferred tags
+            if (Row->PreferredPatientSeverities.HasTag(PatientSeverityTag))
             {
                 return Row->MatchingDifficultyWeightBonus;
             }

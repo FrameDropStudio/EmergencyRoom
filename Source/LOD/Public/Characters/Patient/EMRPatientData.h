@@ -69,7 +69,7 @@ public:
     FGameplayTag GetParticularity() const { return Type; }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-    FGameplayTag GetDifficultyTier() const { return DifficultyTier; }
+    FGameplayTag GetSeverity() const { return Severity; }
 
     // Medical Getters
     UFUNCTION(BlueprintPure, Category = "EMR|Patient")
@@ -120,8 +120,8 @@ private:
     UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Type"))
     FGameplayTag Type;
 
-    UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Difficulty"))
-    FGameplayTag DifficultyTier;
+    UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Severity"))
+    FGameplayTag Severity;
 
 
     // Medical

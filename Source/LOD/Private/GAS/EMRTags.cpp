@@ -366,14 +366,13 @@ namespace EMRTags
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(LabAnalyzer, "EMR.Patient.ExamCompleted.LabAnalyzer", "Patient has completed a laboratory analysis");
         }
 
-		namespace Difficulty
-		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Calm, "EMR.Patient.Difficulty.Calm", "Green - Minor severity");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Standard, "EMR.Patient.Difficulty.Standard", "Yellow - Moderate severity");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Intensifying, "EMR.Patient.Difficulty.Intensifying", "Orange - Urgent severity");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Critical, "EMR.Patient.Difficulty.Critical", "Red - Critical severity");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Catastrophic, "EMR.Patient.Difficulty.Catastrophic", "Red - Critical severity");
-		}
+                namespace Severity
+                {
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Green, "EMR.Patient.Severity.Green", "Minor severity - green");
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Yellow, "EMR.Patient.Severity.Yellow", "Moderate severity - yellow");
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Red, "EMR.Patient.Severity.Red", "Critical severity - red");
+                        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Black, "EMR.Patient.Severity.Black", "Unsavable severity - black");
+                }
 
 		namespace ExamQueue
 		{

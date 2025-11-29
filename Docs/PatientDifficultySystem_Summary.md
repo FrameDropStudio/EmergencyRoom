@@ -41,14 +41,14 @@ USTRUCT(BlueprintType)
 struct FEMRPatientSpawnPreferenceRow : public FTableRowBase
 {
     EEMRNightShiftDifficultyTier NightShiftDifficulty;
-    FGameplayTagContainer PreferredPatientDifficulties;
+    FGameplayTagContainer PreferredPatientSeverities;
     float MatchingDifficultyWeightBonus = 2.0f;
 };
 ```
 
 **Utilisation** :
 - Une row par difficulté de garde (Calm, Standard, Intensifying, Critical, Catastrophic)
-- Chaque row définit les tags de patients préférés + le bonus multiplicateur
+- Chaque row définit les tags de sévérité patient préférés + le bonus multiplicateur
 
 ---
 
@@ -111,13 +111,13 @@ FinalReward = BaseReward × PatientDifficultyMultiplier × GuardRewardScalar
 
 **Contenu suggéré** :
 
-| Row Name | NightShiftDifficulty | PreferredPatientDifficulties | MatchingDifficultyWeightBonus |
-|----------|---------------------|------------------------------|-------------------------------|
-| Calm | Calm | `EMR.Patient.Difficulty.Easy` | 2.0 |
-| Standard | Standard | `Easy`, `Medium` | 2.0 |
-| Intensifying | Intensifying | `Medium`, `Hard` | 2.0 |
-| Critical | Critical | `Hard`, `VeryHard` | 2.5 |
-| Catastrophic | Catastrophic | `VeryHard`, `Catastrophic` | 3.0 |
+| Row Name | NightShiftDifficulty | PreferredPatientSeverities | MatchingDifficultyWeightBonus |
+|----------|---------------------|----------------------------|-------------------------------|
+| Calm | Calm | `EMR.Patient.Severity.Green` | 2.0 |
+| Standard | Standard | `Green`, `Yellow` | 2.0 |
+| Intensifying | Intensifying | `Yellow`, `Red` | 2.5 |
+| Critical | Critical | `Red`, `Black` | 3.0 |
+| Catastrophic | Catastrophic | `Black` | 3.5 |
 
 ### 2. Assigner dans le SubsystemConfig
 
@@ -128,11 +128,10 @@ Ouvrir `DA_SubsystemConfig` → Propriété `PatientSpawnPreferencesTable` → S
 Dans `DefaultGameplayTags.ini` :
 
 ```ini
-+GameplayTagList=(Tag="EMR.Patient.Difficulty.Easy",DevComment="")
-+GameplayTagList=(Tag="EMR.Patient.Difficulty.Medium",DevComment="")
-+GameplayTagList=(Tag="EMR.Patient.Difficulty.Hard",DevComment="")
-+GameplayTagList=(Tag="EMR.Patient.Difficulty.VeryHard",DevComment="")
-+GameplayTagList=(Tag="EMR.Patient.Difficulty.Catastrophic",DevComment="")
++GameplayTagList=(Tag="EMR.Patient.Severity.Green",DevComment="")
++GameplayTagList=(Tag="EMR.Patient.Severity.Yellow",DevComment="")
++GameplayTagList=(Tag="EMR.Patient.Severity.Red",DevComment="")
++GameplayTagList=(Tag="EMR.Patient.Severity.Black",DevComment="")
 ```
 
 ---
@@ -156,7 +155,7 @@ Dans `DefaultGameplayTags.ini` :
 - [ ] Créer `DT_PatientSpawnPreferences` dans Unreal
 - [ ] Remplir la DataTable avec les 5 difficultés
 - [ ] Assigner la DataTable dans `DA_SubsystemConfig`
-- [ ] Créer des `UEMRPatientData` avec différents `DifficultyTier` et `SpawnWeight`
+- [ ] Créer des `UEMRPatientData` avec différentes `Severity` et `SpawnWeight`
 - [ ] Créer des `UEMRNightShiftDefinition` avec différents `DifficultyTier` et `GuardRewardScalar`
 - [ ] Lancer une garde et vérifier que les patients spawnent avec la pondération correcte
 - [ ] Vérifier que les récompenses sont calculées correctement (logs serveur)

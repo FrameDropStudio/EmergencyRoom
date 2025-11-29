@@ -53,18 +53,18 @@ struct FEMRPlayerCountScalarMap
     }
 };
 
-/** Map wrapper to expose spawn weights per patient difficulty tier. */
+/** Map wrapper to expose spawn weights per patient severity. */
 USTRUCT(BlueprintType)
-struct FEMRPatientDifficultyWeightMap
+struct FEMRPatientSeverityWeightMap
 {
     GENERATED_BODY();
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (Categories = "EMR.Patient.Difficulty"))
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (Categories = "EMR.Patient.Severity"))
     TMap<FGameplayTag, float> Values;
 
-    float GetValue(const FGameplayTag& PatientDifficulty, const float DefaultValue = 1.0f) const
+    float GetValue(const FGameplayTag& PatientSeverity, const float DefaultValue = 1.0f) const
     {
-        if (const float* FoundValue = Values.Find(PatientDifficulty))
+        if (const float* FoundValue = Values.Find(PatientSeverity))
         {
             return *FoundValue;
         }
@@ -73,18 +73,18 @@ struct FEMRPatientDifficultyWeightMap
     }
 };
 
-/** Map wrapper to expose per-patient-difficulty reward values. */
+/** Map wrapper to expose per-patient-severity reward values. */
 USTRUCT(BlueprintType)
-struct FEMRPatientDifficultyRewardMap
+struct FEMRPatientSeverityRewardMap
 {
     GENERATED_BODY();
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (Categories = "EMR.Patient.Difficulty"))
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (Categories = "EMR.Patient.Severity"))
     TMap<FGameplayTag, float> Values;
 
-    float GetValue(const FGameplayTag& PatientDifficulty, const float DefaultValue = 0.0f) const
+    float GetValue(const FGameplayTag& PatientSeverity, const float DefaultValue = 0.0f) const
     {
-        if (const float* FoundValue = Values.Find(PatientDifficulty))
+        if (const float* FoundValue = Values.Find(PatientSeverity))
         {
             return *FoundValue;
         }
@@ -93,20 +93,20 @@ struct FEMRPatientDifficultyRewardMap
     }
 };
 
-/** Map wrapper to expose spawn weights per NightShift difficulty and patient difficulty tier. */
+/** Map wrapper to expose spawn weights per NightShift difficulty and patient severity. */
 USTRUCT(BlueprintType)
 struct FEMRNightShiftPatientWeightMap
 {
     GENERATED_BODY();
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
-    TMap<EEMRNightShiftDifficultyTier, FEMRPatientDifficultyWeightMap> Values;
+    TMap<EEMRNightShiftDifficultyTier, FEMRPatientSeverityWeightMap> Values;
 
-    float GetValue(const EEMRNightShiftDifficultyTier NightShiftDifficulty, const FGameplayTag& PatientDifficulty, const float DefaultValue = 1.0f) const
+    float GetValue(const EEMRNightShiftDifficultyTier NightShiftDifficulty, const FGameplayTag& PatientSeverity, const float DefaultValue = 1.0f) const
     {
-        if (const FEMRPatientDifficultyWeightMap* DifficultyWeights = Values.Find(NightShiftDifficulty))
+        if (const FEMRPatientSeverityWeightMap* DifficultyWeights = Values.Find(NightShiftDifficulty))
         {
-            return DifficultyWeights->GetValue(PatientDifficulty, DefaultValue);
+            return DifficultyWeights->GetValue(PatientSeverity, DefaultValue);
         }
 
         return DefaultValue;
@@ -160,9 +160,9 @@ public:
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
-    float GetPatientSpawnWeight(const EEMRNightShiftDifficultyTier NightShiftDifficulty, const FGameplayTag& PatientDifficulty) const
+    float GetPatientSpawnWeight(const EEMRNightShiftDifficultyTier NightShiftDifficulty, const FGameplayTag& PatientSeverity) const
     {
-        return PatientSpawnWeights.GetValue(NightShiftDifficulty, PatientDifficulty, 1.0f);
+        return PatientSpawnWeights.GetValue(NightShiftDifficulty, PatientSeverity, 1.0f);
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
@@ -178,15 +178,15 @@ public:
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
-    float GetPatientMoneyReward(const FGameplayTag& PatientDifficulty) const
+    float GetPatientMoneyReward(const FGameplayTag& PatientSeverity) const
     {
-        return PatientMoneyRewards.GetValue(PatientDifficulty, 0.0f);
+        return PatientMoneyRewards.GetValue(PatientSeverity, 0.0f);
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
-    float GetPatientReputationReward(const FGameplayTag& PatientDifficulty) const
+    float GetPatientReputationReward(const FGameplayTag& PatientSeverity) const
     {
-        return PatientReputationRewards.GetValue(PatientDifficulty, 0.0f);
+        return PatientReputationRewards.GetValue(PatientSeverity, 0.0f);
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
@@ -220,7 +220,7 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRPlayerCountScalarMap PlayerCountMultipliers;
 
-    /** NightShift difficulty -> patient difficulty spawn weighting map. */
+    /** NightShift difficulty -> patient severity spawn weighting map. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRNightShiftPatientWeightMap PatientSpawnWeights;
 
@@ -232,13 +232,13 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap OvertimePatienceDrainScalars;
 
-    /** Patient difficulty -> full money reward. */
+    /** Patient severity -> full money reward. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
-    FEMRPatientDifficultyRewardMap PatientMoneyRewards;
+    FEMRPatientSeverityRewardMap PatientMoneyRewards;
 
-    /** Patient difficulty -> full reputation reward. */
+    /** Patient severity -> full reputation reward. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
-    FEMRPatientDifficultyRewardMap PatientReputationRewards;
+    FEMRPatientSeverityRewardMap PatientReputationRewards;
 
     /** Curve defining how overtime intensity scales over time. Value is multiplied by the per-feature scalars. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
