@@ -332,7 +332,7 @@ const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientDataWeighted() con
         const EEMRNightShiftDifficultyTier NightShiftDifficulty = CurrentNightShiftDefinition->DifficultyTier;
 
         float Weight = CachedDifficultyTuning
-            ? CachedDifficultyTuning->GetPatientSpawnWeight(PatientDifficultyTag)
+            ? CachedDifficultyTuning->GetPatientSpawnWeight(NightShiftDifficulty, PatientDifficultyTag)
             : 1.0f;
 
         const float WeightBonus = GetWeightBonusForDifficulty(NightShiftDifficulty, PatientDifficultyTag);

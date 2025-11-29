@@ -72,6 +72,26 @@ struct FEMRPatientDifficultyWeightMap
     }
 };
 
+/** Map wrapper to expose spawn weights per NightShift difficulty and patient difficulty tier. */
+USTRUCT(BlueprintType)
+struct FEMRNightShiftPatientWeightMap
+{
+    GENERATED_BODY();
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    TMap<EEMRNightShiftDifficultyTier, FEMRPatientDifficultyWeightMap> Values;
+
+    float GetValue(const EEMRNightShiftDifficultyTier NightShiftDifficulty, const FGameplayTag& PatientDifficulty, const float DefaultValue = 1.0f) const
+    {
+        if (const FEMRPatientDifficultyWeightMap* DifficultyWeights = Values.Find(NightShiftDifficulty))
+        {
+            return DifficultyWeights->GetValue(PatientDifficulty, DefaultValue);
+        }
+
+        return DefaultValue;
+    }
+};
+
 /**
  * Global tuning asset to centralize per-difficulty scalars.
  * Replaces integer-indexed curves for coarse tuning (spawn, patience drain, rewards...).
@@ -113,9 +133,9 @@ public:
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
-    float GetPatientSpawnWeight(const FGameplayTag& PatientDifficulty) const
+    float GetPatientSpawnWeight(const EEMRNightShiftDifficultyTier NightShiftDifficulty, const FGameplayTag& PatientDifficulty) const
     {
-        return PatientSpawnWeights.GetValue(PatientDifficulty, 1.0f);
+        return PatientSpawnWeights.GetValue(NightShiftDifficulty, PatientDifficulty, 1.0f);
     }
 
     /** Difficulty -> spawn rate multiplier (applied on top of curves). */
@@ -138,8 +158,8 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRPlayerCountScalarMap PlayerCountMultipliers;
 
-    /** Patient difficulty -> spawn weighting map. */
+    /** NightShift difficulty -> patient difficulty spawn weighting map. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
-    FEMRPatientDifficultyWeightMap PatientSpawnWeights;
+    FEMRNightShiftPatientWeightMap PatientSpawnWeights;
 };
 
