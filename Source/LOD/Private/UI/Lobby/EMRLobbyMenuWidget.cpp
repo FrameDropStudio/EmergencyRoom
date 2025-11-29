@@ -1,9 +1,6 @@
+
 #include "UI/Lobby/EMRLobbyMenuWidget.h"
 
-#include "EMRLobbyGameState.h"
-#include "EMRLobbyPlayerController.h"
-#include "EMRLobbyPlayerState.h"
-#include "EMRSessionSubsystem.h"
 #include "LOD/EMRLobbyGameState.h"
 #include "LOD/EMRLobbyPlayerController.h"
 #include "LOD/EMRLobbyPlayerState.h"
@@ -13,6 +10,8 @@
 #include "Components/EditableTextBox.h"
 #include "Components/SpinBox.h"
 #include "Components/TextBlock.h"
+#include "Interfaces/OnlineSessionInterface.h"
+
 
 UEMRLobbyMenuWidget::UEMRLobbyMenuWidget(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer)

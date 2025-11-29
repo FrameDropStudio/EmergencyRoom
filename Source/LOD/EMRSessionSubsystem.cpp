@@ -1,9 +1,9 @@
 #include "EMRSessionSubsystem.h"
 
 #include "GameFramework/PlayerController.h"
-#include "Kismet/GameplayStatics.h"
-#include "OnlineSubsystem.h"
 #include "Online/OnlineSessionNames.h"
+#include "OnlineSubsystem.h"
+#include "Interfaces/OnlineSessionInterface.h"
 #include "OnlineSubsystemUtils.h"
 
 namespace
