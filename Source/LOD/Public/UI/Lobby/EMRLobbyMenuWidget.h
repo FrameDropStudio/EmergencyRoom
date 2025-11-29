@@ -9,6 +9,11 @@ class UEMRSessionSubsystem;
 class AEMRLobbyPlayerController;
 class AEMRLobbyPlayerState;
 class AEMRLobbyGameState;
+class UButton;
+class UCheckBox;
+class UEditableTextBox;
+class USpinBox;
+class UTextBlock;
 
 USTRUCT(BlueprintType)
 struct LOD_API FEMRSessionSearchEntry
@@ -94,6 +99,9 @@ protected:
     void BindToLobbyState();
     void RegisterLocalPlayerStateCallbacks();
 
+    void BindWidgetCallbacks();
+    void UnbindWidgetCallbacks();
+
     UFUNCTION()
     void HandleSessionsFound(const TArray<FOnlineSessionSearchResult>& SearchResults);
 
@@ -108,6 +116,37 @@ protected:
 
     UFUNCTION()
     void HandleLocalReadyStateChanged(bool bIsReady);
+
+    UFUNCTION()
+    void HandleHostButtonClicked();
+
+    UFUNCTION()
+    void HandleRefreshButtonClicked();
+
+    UFUNCTION()
+    void HandleJoinByIndexButtonClicked();
+
+    UFUNCTION()
+    void HandleJoinByAddressButtonClicked();
+
+    UFUNCTION()
+    void HandleStartMatchButtonClicked();
+
+    UFUNCTION()
+    void HandleLANCheckChanged(bool bIsChecked);
+
+    UFUNCTION()
+    void HandleReadyCheckChanged(bool bIsChecked);
+
+    UFUNCTION()
+    void HandlePublicConnectionsChanged(float NewValue);
+
+    UFUNCTION()
+    void HandleMaxResultsChanged(float NewValue);
+
+    void UpdateLobbyCounts(int32 ReadyPlayers, int32 ConnectedPlayers);
+    void UpdateStatusMessage(const FString& Message);
+    void UpdateReadyToggle(bool bIsReady);
 
     FEMRSessionSearchEntry BuildBlueprintEntry(const FOnlineSessionSearchResult& Result, int32 Index) const;
 
@@ -129,7 +168,48 @@ protected:
     int32 MaxSearchResults;
 
 private:
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> Button_HostLobby;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> Button_RefreshSessions;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> Button_JoinByIndex;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> Button_JoinByAddress;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> Button_StartMatch;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UCheckBox> CheckBox_LANMatch;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UCheckBox> CheckBox_Ready;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<USpinBox> SpinBox_PublicConnections;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<USpinBox> SpinBox_MaxResults;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UEditableTextBox> TextBox_Address;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UEditableTextBox> TextBox_SearchIndex;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UTextBlock> Text_LobbyCounts;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UTextBlock> Text_StatusMessage;
+
     TArray<FOnlineSessionSearchResult> CachedResults;
 
     TWeakObjectPtr<AEMRLobbyPlayerState> CachedLobbyPlayerState;
+
+    bool bApplyingReadyFromState = false;
 };

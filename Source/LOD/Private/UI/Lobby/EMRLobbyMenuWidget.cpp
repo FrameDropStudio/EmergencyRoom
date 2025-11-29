@@ -8,6 +8,11 @@
 #include "LOD/EMRLobbyPlayerController.h"
 #include "LOD/EMRLobbyPlayerState.h"
 #include "LOD/EMRSessionSubsystem.h"
+#include "Components/Button.h"
+#include "Components/CheckBox.h"
+#include "Components/EditableTextBox.h"
+#include "Components/SpinBox.h"
+#include "Components/TextBlock.h"
 
 UEMRLobbyMenuWidget::UEMRLobbyMenuWidget(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer)
@@ -22,13 +27,15 @@ void UEMRLobbyMenuWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
 
-	
+    BindWidgetCallbacks();
     BindToSessionSubsystem();
     BindToLobbyState();
 }
 
 void UEMRLobbyMenuWidget::NativeDestruct()
 {
+    UnbindWidgetCallbacks();
+
     if (UEMRSessionSubsystem* SessionSubsystem = GetSessionSubsystem())
     {
         SessionSubsystem->OnSessionsFound.RemoveDynamic(this, &UEMRLobbyMenuWidget::HandleSessionsFound);
@@ -149,15 +156,18 @@ void UEMRLobbyMenuWidget::HandleSessionsFound(const TArray<FOnlineSessionSearchR
 
     OnSessionsUpdated.Broadcast(BlueprintResults);
 
-    if (BlueprintResults.Num() == 0)
-    {
-        OnStatusMessage.Broadcast(TEXT("Aucune session trouvée."));
-    }
+    const FString Status = BlueprintResults.Num() > 0
+                               ? FString::Printf(TEXT("%d session(s) trouvée(s)."), BlueprintResults.Num())
+                               : TEXT("Aucune session trouvée.");
+
+    UpdateStatusMessage(Status);
+    OnStatusMessage.Broadcast(Status);
 }
 
 void UEMRLobbyMenuWidget::HandleSessionCreated(bool bWasSuccessful)
 {
     const FString Status = bWasSuccessful ? TEXT("Session créée, voyage vers le lobby…") : TEXT("Échec de la création de la session.");
+    UpdateStatusMessage(Status);
     OnStatusMessage.Broadcast(Status);
 }
 
@@ -165,17 +175,124 @@ void UEMRLobbyMenuWidget::HandleSessionJoined(EOnJoinSessionCompleteResult::Type
 {
     const bool bSuccess = Result == EOnJoinSessionCompleteResult::Success;
     const FString Status = bSuccess ? FString::Printf(TEXT("Connexion à %s en cours…"), *ConnectionInfo) : TEXT("Échec de la connexion à la session." );
+    UpdateStatusMessage(Status);
     OnStatusMessage.Broadcast(Status);
 }
 
 void UEMRLobbyMenuWidget::HandleLobbyReadinessChanged(int32 ReadyPlayers, int32 ConnectedPlayers)
 {
     OnLobbyCountsChanged.Broadcast(ReadyPlayers, ConnectedPlayers);
+    UpdateLobbyCounts(ReadyPlayers, ConnectedPlayers);
 }
 
 void UEMRLobbyMenuWidget::HandleLocalReadyStateChanged(bool bIsReady)
 {
     OnLocalReadyStateChanged.Broadcast(bIsReady);
+    UpdateReadyToggle(bIsReady);
+}
+
+void UEMRLobbyMenuWidget::HandleHostButtonClicked()
+{
+    HostLobby();
+}
+
+void UEMRLobbyMenuWidget::HandleRefreshButtonClicked()
+{
+    RefreshSessions();
+}
+
+void UEMRLobbyMenuWidget::HandleJoinByIndexButtonClicked()
+{
+    int32 SearchIndex = 0;
+    if (TextBox_SearchIndex)
+    {
+        SearchIndex = FCString::Atoi(*TextBox_SearchIndex->GetText().ToString());
+    }
+
+    JoinSessionByIndex(SearchIndex);
+}
+
+void UEMRLobbyMenuWidget::HandleJoinByAddressButtonClicked()
+{
+    FString Address;
+    if (TextBox_Address)
+    {
+        Address = TextBox_Address->GetText().ToString().TrimStartAndEnd();
+    }
+
+    if (!Address.IsEmpty())
+    {
+        JoinByAddress(Address);
+    }
+    else
+    {
+        const FString Status = TEXT("Veuillez saisir une adresse de session valide.");
+        UpdateStatusMessage(Status);
+        OnStatusMessage.Broadcast(Status);
+    }
+}
+
+void UEMRLobbyMenuWidget::HandleStartMatchButtonClicked()
+{
+    RequestStartMatch();
+}
+
+void UEMRLobbyMenuWidget::HandleLANCheckChanged(bool bIsChecked)
+{
+    bIsLANMatch = bIsChecked;
+}
+
+void UEMRLobbyMenuWidget::HandleReadyCheckChanged(bool bIsChecked)
+{
+    if (bApplyingReadyFromState)
+    {
+        return;
+    }
+
+    SetReadyState(bIsChecked);
+}
+
+void UEMRLobbyMenuWidget::HandlePublicConnectionsChanged(float NewValue)
+{
+    DefaultPublicConnections = FMath::Max(1, FMath::RoundToInt(NewValue));
+}
+
+void UEMRLobbyMenuWidget::HandleMaxResultsChanged(float NewValue)
+{
+    MaxSearchResults = FMath::Max(1, FMath::RoundToInt(NewValue));
+}
+
+void UEMRLobbyMenuWidget::UpdateLobbyCounts(int32 ReadyPlayers, int32 ConnectedPlayers)
+{
+    if (Text_LobbyCounts)
+    {
+        const FString CountsText = FString::Printf(TEXT("Prêts : %d / Connectés : %d"), ReadyPlayers, ConnectedPlayers);
+        Text_LobbyCounts->SetText(FText::FromString(CountsText));
+    }
+}
+
+void UEMRLobbyMenuWidget::UpdateStatusMessage(const FString& Message)
+{
+    if (Text_StatusMessage)
+    {
+        Text_StatusMessage->SetText(FText::FromString(Message));
+    }
+}
+
+void UEMRLobbyMenuWidget::UpdateReadyToggle(bool bIsReady)
+{
+    if (!CheckBox_Ready)
+    {
+        return;
+    }
+
+    const bool bAlreadyChecked = CheckBox_Ready->IsChecked();
+    if (bAlreadyChecked != bIsReady)
+    {
+        bApplyingReadyFromState = true;
+        CheckBox_Ready->SetIsChecked(bIsReady);
+        bApplyingReadyFromState = false;
+    }
 }
 
 FEMRSessionSearchEntry UEMRLobbyMenuWidget::BuildBlueprintEntry(const FOnlineSessionSearchResult& Result, int32 Index) const
@@ -208,4 +325,113 @@ AEMRLobbyPlayerController* UEMRLobbyMenuWidget::GetLobbyPlayerController() const
 AEMRLobbyPlayerState* UEMRLobbyMenuWidget::GetLobbyPlayerState() const
 {
     return GetOwningPlayerState<AEMRLobbyPlayerState>();
+}
+
+void UEMRLobbyMenuWidget::BindWidgetCallbacks()
+{
+    if (Button_HostLobby)
+    {
+        Button_HostLobby->OnClicked.AddDynamic(this, &ThisClass::HandleHostButtonClicked);
+    }
+
+    if (Button_RefreshSessions)
+    {
+        Button_RefreshSessions->OnClicked.AddDynamic(this, &ThisClass::HandleRefreshButtonClicked);
+    }
+
+    if (Button_JoinByIndex)
+    {
+        Button_JoinByIndex->OnClicked.AddDynamic(this, &ThisClass::HandleJoinByIndexButtonClicked);
+    }
+
+    if (Button_JoinByAddress)
+    {
+        Button_JoinByAddress->OnClicked.AddDynamic(this, &ThisClass::HandleJoinByAddressButtonClicked);
+    }
+
+    if (Button_StartMatch)
+    {
+        Button_StartMatch->OnClicked.AddDynamic(this, &ThisClass::HandleStartMatchButtonClicked);
+    }
+
+    if (CheckBox_LANMatch)
+    {
+        CheckBox_LANMatch->OnCheckStateChanged.AddDynamic(this, &ThisClass::HandleLANCheckChanged);
+        CheckBox_LANMatch->SetIsChecked(bIsLANMatch);
+    }
+
+    if (CheckBox_Ready)
+    {
+        CheckBox_Ready->OnCheckStateChanged.AddDynamic(this, &ThisClass::HandleReadyCheckChanged);
+    }
+
+    if (SpinBox_PublicConnections)
+    {
+        SpinBox_PublicConnections->SetValue(DefaultPublicConnections);
+        SpinBox_PublicConnections->OnValueChanged.AddDynamic(this, &ThisClass::HandlePublicConnectionsChanged);
+    }
+
+    if (SpinBox_MaxResults)
+    {
+        SpinBox_MaxResults->SetValue(MaxSearchResults);
+        SpinBox_MaxResults->OnValueChanged.AddDynamic(this, &ThisClass::HandleMaxResultsChanged);
+    }
+
+    if (TextBox_Address && TextBox_Address->GetText().IsEmpty())
+    {
+        TextBox_Address->SetText(FText::FromString(TEXT("127.0.0.1")));
+    }
+
+    if (TextBox_SearchIndex && TextBox_SearchIndex->GetText().IsEmpty())
+    {
+        TextBox_SearchIndex->SetText(FText::AsNumber(0));
+    }
+}
+
+void UEMRLobbyMenuWidget::UnbindWidgetCallbacks()
+{
+    if (Button_HostLobby)
+    {
+        Button_HostLobby->OnClicked.RemoveDynamic(this, &ThisClass::HandleHostButtonClicked);
+    }
+
+    if (Button_RefreshSessions)
+    {
+        Button_RefreshSessions->OnClicked.RemoveDynamic(this, &ThisClass::HandleRefreshButtonClicked);
+    }
+
+    if (Button_JoinByIndex)
+    {
+        Button_JoinByIndex->OnClicked.RemoveDynamic(this, &ThisClass::HandleJoinByIndexButtonClicked);
+    }
+
+    if (Button_JoinByAddress)
+    {
+        Button_JoinByAddress->OnClicked.RemoveDynamic(this, &ThisClass::HandleJoinByAddressButtonClicked);
+    }
+
+    if (Button_StartMatch)
+    {
+        Button_StartMatch->OnClicked.RemoveDynamic(this, &ThisClass::HandleStartMatchButtonClicked);
+    }
+
+    if (CheckBox_LANMatch)
+    {
+        CheckBox_LANMatch->OnCheckStateChanged.RemoveDynamic(this, &ThisClass::HandleLANCheckChanged);
+    }
+
+    if (CheckBox_Ready)
+    {
+        CheckBox_Ready->OnCheckStateChanged.RemoveDynamic(this, &ThisClass::HandleReadyCheckChanged);
+    }
+
+    if (SpinBox_PublicConnections)
+    {
+        SpinBox_PublicConnections->OnValueChanged.RemoveDynamic(this, &ThisClass::HandlePublicConnectionsChanged);
+    }
+
+    if (SpinBox_MaxResults)
+    {
+        SpinBox_MaxResults->OnValueChanged.RemoveDynamic(this, &ThisClass::HandleMaxResultsChanged);
+    }
 }
