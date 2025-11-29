@@ -60,11 +60,9 @@ struct FEMRNightShiftSpawnProfile
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn", meta = (ClampMin = "1"))
     int32 MaxConcurrentPatients = 12;
+	
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn", meta = (AssetBundles = "SpawnCurves"))
-    TSoftObjectPtr<UCurveFloat> SpawnRateCurve;
-
-        /** Optional modifiers (events, contextual spawn boosts). */
+	/** Optional modifiers (events, contextual spawn boosts). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn")
     TArray<FEMRNightShiftSpawnModifier> SpawnModifiers;
 };
