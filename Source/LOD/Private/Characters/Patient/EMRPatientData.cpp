@@ -20,45 +20,36 @@ FPrimaryAssetType UEMRPatientData::GetPatientAssetType()
 
 TArray<FEMRAttributeValue> UEMRPatientData::GetDefaultVitalStats() const
 {
-        if (!PatientAttributesTable)
+    static const FString Context(TEXT("PatientAttributesTable"));
+    TArray<FEMRAttributeValue> Result;
+
+    TArray<FPatientAttributeRow*> Rows;
+    PatientAttributesTable->GetAllRows(Context, Rows);
+    Result.Reserve(Rows.Num());
+
+    for (const FPatientAttributeRow* Row : Rows)
+    {
+        if (!Row)
         {
-                return InitialVitalStats;
+            continue;
         }
 
-        static const FString Context(TEXT("PatientAttributesTable"));
-        TArray<FEMRAttributeValue> Result;
-
-        TArray<FPatientAttributeRow*> Rows;
-        PatientAttributesTable->GetAllRows(Context, Rows);
-        Result.Reserve(Rows.Num());
-
-        for (const FPatientAttributeRow* Row : Rows)
+        if (!Row->Attribute.IsValid())
         {
-                if (!Row)
-                {
-                        continue;
-                }
-
-                if (!Row->Attribute.IsValid())
-                {
-                        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientData] Invalid attribute on row Id '%s' in table '%s' for patient data asset '%s'"),
-                                *Row->Id.ToString(), *PatientAttributesTable->GetName(), *GetName());
-                        continue;
-                }
-
-                FEMRAttributeValue Value;
-                Value.Attribute = Row->Attribute;
-                Value.Value = Row->Value;
-
-                Result.Add(Value);
+            UE_LOG(LogTemp, Warning, TEXT("[EMRPatientData] Invalid attribute on row Id '%s' in table '%s' for patient data asset '%s'"),
+                    *Row->Id.ToString(), *PatientAttributesTable->GetName(), *GetName());
+            continue;
         }
 
-        if (Result.Num() == 0)
-        {
-                return InitialVitalStats;
-        }
+        FEMRAttributeValue Value;
+        Value.Attribute = Row->Attribute;
+        Value.Value = Row->Value;
 
-        return Result;
+        Result.Add(Value);
+    }
+	
+
+    return Result;
 }
 
 

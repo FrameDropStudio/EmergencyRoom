@@ -65,15 +65,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	FGameplayTag GetBloodType() const { return BloodType; }
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-        FGameplayTag GetParticularity() const { return Type; }
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+    FGameplayTag GetParticularity() const { return Type; }
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-        FGameplayTag GetDifficultyTier() const { return DifficultyTier; }
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+    FGameplayTag GetDifficultyTier() const { return DifficultyTier; }
 
-        // Medical Getters
-        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-        FGameplayTagContainer GetPathologies() const { return Pathologies; }
+    // Medical Getters
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+    FGameplayTagContainer GetPathologies() const { return Pathologies; }
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	FGameplayTagContainer GetSymptoms() const { return Symptoms; }
@@ -87,8 +87,8 @@ public:
 	TSoftObjectPtr<USkeletalMesh> GetCharacterMesh() const { return CharacterMesh; }
 
 	// GAS Getters
-        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-        TArray<FEMRAttributeValue> GetDefaultVitalStats() const;
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+    TArray<FEMRAttributeValue> GetDefaultVitalStats() const;
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	TArray<TSubclassOf<UGameplayAbility>> GetStartupAbilities() const { return StartupAbilities; }
@@ -117,16 +117,16 @@ private:
 	UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.BloodType"))
 	FGameplayTag BloodType;
 
-        UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Type"))
-        FGameplayTag Type;
+    UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Type"))
+    FGameplayTag Type;
 
-        UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Difficulty"))
-        FGameplayTag DifficultyTier;
+    UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Difficulty"))
+    FGameplayTag DifficultyTier;
 
 
     // Medical
     UPROPERTY(EditAnywhere, Category = "EMR|Medical", meta = (Categories = "EMR.Patient.Pathology"))
-        FGameplayTagContainer Pathologies;
+    FGameplayTagContainer Pathologies;
 
 	UPROPERTY(EditAnywhere, Category = "EMR|Medical", meta = (Categories = "EMR.Patient.Symptom"))
 	FGameplayTagContainer Symptoms;
@@ -143,10 +143,7 @@ private:
     // GAS
     UPROPERTY(EditAnywhere, Category = "EMR|GAS")
     TObjectPtr<UDataTable> PatientAttributesTable;
-
-    UPROPERTY(EditAnywhere, Category = "EMR|GAS")
-    TArray<FEMRAttributeValue> InitialVitalStats;
-
+	
 	UPROPERTY(EditAnywhere, Category = "EMR|GAS")
 	TArray<TSubclassOf<UGameplayAbility>> StartupAbilities;
 
