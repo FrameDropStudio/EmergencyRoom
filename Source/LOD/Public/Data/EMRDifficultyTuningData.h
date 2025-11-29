@@ -10,7 +10,7 @@ struct FEMRDifficultyScalarMap
 {
     GENERATED_BODY()
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (ClampMin = "1.0"))
     TMap<EEMRNightShiftDifficultyTier, float> Values;
 
     float GetValue(const EEMRNightShiftDifficultyTier Difficulty, const float DefaultValue = 1.0f) const
@@ -30,7 +30,7 @@ struct FEMRPlayerCountScalarMap
 {
     GENERATED_BODY()
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (ClampMin = "1.0"))
     TMap<int32, float> Values;
 
     /** Returns the value for the closest lower-or-equal player count, or DefaultValue if none is defined. */

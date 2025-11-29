@@ -8,13 +8,12 @@
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
-#include "Subsystems/EMRAssetManager.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "Net/UnrealNetwork.h"
-#include "EngineUtils.h"
 #include "Curves/CurveFloat.h"
 #include "Framework/EMRNightShiftGameMode.h"
 #include "Data/EMRDifficultyTuningData.h"
+#include "Framework/EMRAssetManager.h"
 
 
 AEMRNightShiftGameState::AEMRNightShiftGameState()
@@ -465,18 +464,18 @@ float AEMRNightShiftGameState::GetOvertimeDifficultyMultiplier() const
 
 float AEMRNightShiftGameState::GetOvertimeSpawnRateMultiplier() const
 {
-        if (!bIsInNightShiftOvertime)
+    if (!bIsInNightShiftOvertime)
+    {
+        return 1.f;
+    }
+
+    const float DifficultyScalar = GetDifficultySpecificOvertimeScalar(
+        [](const UEMRDifficultyTuningData& Tuning, const EEMRNightShiftDifficultyTier Difficulty)
         {
-                return 1.f;
-        }
+            return Tuning.GetOvertimeSpawnRateScalar(Difficulty);
+        });
 
-        const float DifficultyScalar = GetDifficultySpecificOvertimeScalar(
-            [](const UEMRDifficultyTuningData& Tuning, const EEMRNightShiftDifficultyTier Difficulty)
-            {
-                return Tuning.GetOvertimeSpawnRateScalar(Difficulty);
-            });
-
-        return GetOvertimeDifficultyMultiplier() * DifficultyScalar;
+    return GetOvertimeDifficultyMultiplier() * DifficultyScalar;
 }
 
 float AEMRNightShiftGameState::GetOvertimePatienceDrainMultiplier() const
