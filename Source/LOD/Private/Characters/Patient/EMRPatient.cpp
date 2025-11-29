@@ -7,6 +7,7 @@
 #include "Framework/EMRAssetManager.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "GAS/Attributes/EMRPatientAttributeSet.h"
+#include "Data/EMRDifficultyTuningData.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Framework/EMRNightShiftGameState.h"
@@ -238,14 +239,18 @@ void AEMRPatient::ApplyPatientAttributes()
 	FGameplayEffectContextHandle EffectContext = GetAbilitySystemComponent()->MakeEffectContext();
 	EffectContext.AddSourceObject(this);
 
-	FGameplayEffectSpecHandle SpecHandle = GetAbilitySystemComponent()->MakeOutgoingSpec(
-		InitEffect,
-		1.0f,
-		EffectContext
-	);
+        FGameplayEffectSpecHandle SpecHandle = GetAbilitySystemComponent()->MakeOutgoingSpec(
+                InitEffect,
+                1.0f,
+                EffectContext
+        );
 
-	if (SpecHandle.IsValid())
-	{
+        if (SpecHandle.IsValid())
+        {
+                const float InitialPatience = GetInitialPatienceForSeverity();
+                const FGameplayTag PatienceTag = GetAttributeTag(UEMRPatientAttributeSet::GetPatienceAttribute());
+                const FGameplayTag MaxPatienceTag = GetAttributeTag(UEMRPatientAttributeSet::GetMaxPatienceAttribute());
+
                 const TArray<FEMRAttributeValue> VitalStats = PatientData->GetDefaultVitalStats();
                 if (VitalStats.Num() == 0)
                 {
@@ -255,22 +260,49 @@ void AEMRPatient::ApplyPatientAttributes()
                 for (const FEMRAttributeValue& Stat : VitalStats)
                 {
                         if (Stat.Attribute.IsValid())
-			{
-				FGameplayTag AttributeTag = GetAttributeTag(Stat.Attribute);
-				if (AttributeTag.IsValid())
-				{
-					SpecHandle.Data->SetSetByCallerMagnitude(AttributeTag, Stat.Value);
-				}
-				else
-				{
-					UE_LOG(LogTemp, Error, TEXT("[Server] Missing tag mapping for attribute %s on patient %s"),
-							*Stat.Attribute.GetName(), *GetName());
-				}
-			}
-		}
+                        {
+                                if (Stat.Attribute == UEMRPatientAttributeSet::GetPatienceAttribute()
+                                        || Stat.Attribute == UEMRPatientAttributeSet::GetMaxPatienceAttribute())
+                                {
+                                        continue;
+                                }
 
-		GetAbilitySystemComponent()->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
-	}
+                                FGameplayTag AttributeTag = GetAttributeTag(Stat.Attribute);
+                                if (AttributeTag.IsValid())
+                                {
+                                        SpecHandle.Data->SetSetByCallerMagnitude(AttributeTag, Stat.Value);
+                                }
+                                else
+                                {
+                                        UE_LOG(LogTemp, Error, TEXT("[Server] Missing tag mapping for attribute %s on patient %s"),
+                                                        *Stat.Attribute.GetName(), *GetName());
+                                }
+                        }
+                }
+
+                if (InitialPatience > 0.0f)
+                {
+                        if (PatienceTag.IsValid())
+                        {
+                                SpecHandle.Data->SetSetByCallerMagnitude(PatienceTag, InitialPatience);
+                        }
+                        else
+                        {
+                                UE_LOG(LogTemp, Error, TEXT("[Server] Missing tag mapping for patience attribute on patient %s"), *GetName());
+                        }
+
+                        if (MaxPatienceTag.IsValid())
+                        {
+                                SpecHandle.Data->SetSetByCallerMagnitude(MaxPatienceTag, InitialPatience);
+                        }
+                        else
+                        {
+                                UE_LOG(LogTemp, Error, TEXT("[Server] Missing tag mapping for max patience attribute on patient %s"), *GetName());
+                        }
+                }
+
+                GetAbilitySystemComponent()->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+        }
 }
 
 
@@ -380,6 +412,7 @@ void AEMRPatient::ResetForPooling()
         PatientDataID = FPrimaryAssetId();
         bCanReceiveTreatment = false;
         ActivePatienceDrainEffectHandle.Invalidate();
+        CachedDifficultyTuning.Reset();
 }
 
 
@@ -469,7 +502,7 @@ void AEMRPatient::BuildAttributeToTagMap()
 
 FGameplayTag AEMRPatient::GetAttributeTag(const FGameplayAttribute& Attribute) const
 {
-	if (CachedAttributeToTagMap.Num() == 0)
+        if (CachedAttributeToTagMap.Num() == 0)
     {
         UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] CachedAttributeToTagMap is empty, call BuildAttributeToTagMap first"));
         return FGameplayTag::EmptyTag;
@@ -482,12 +515,63 @@ FGameplayTag AEMRPatient::GetAttributeTag(const FGameplayAttribute& Attribute) c
 
 void AEMRPatient::OnRep_PatientDataID()
 {
-	if (!PatientDataID.IsValid())
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[Client] Received invalid PatientDataID"));
-		return;
-	}
-	LoadPatientDataFromID();
-	
-	BuildAttributeToTagMap();
+        if (!PatientDataID.IsValid())
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[Client] Received invalid PatientDataID"));
+                return;
+        }
+        LoadPatientDataFromID();
+
+        BuildAttributeToTagMap();
+}
+
+
+const UEMRDifficultyTuningData* AEMRPatient::GetDifficultyTuning() const
+{
+        if (CachedDifficultyTuning.IsValid())
+        {
+                return CachedDifficultyTuning.Get();
+        }
+
+        TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
+        UEMRAssetManager::Get().CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
+
+        if (LoadedSubsystemConfig.Num() <= 0)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] SubsystemConfig not loaded, cannot fetch DifficultyTuning"));
+                return nullptr;
+        }
+
+        CachedDifficultyTuning = LoadedSubsystemConfig[0]->GetDifficultyTuning();
+        if (!CachedDifficultyTuning.IsValid())
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] DifficultyTuning not set in SubsystemConfig"));
+        }
+
+        return CachedDifficultyTuning.Get();
+}
+
+
+float AEMRPatient::GetInitialPatienceForSeverity() const
+{
+        if (!PatientData)
+        {
+                return 0.0f;
+        }
+
+        const UEMRDifficultyTuningData* DifficultyTuning = GetDifficultyTuning();
+        if (!DifficultyTuning)
+        {
+                return 0.0f;
+        }
+
+        const FGameplayTag Severity = PatientData->GetSeverity();
+        const float InitialPatience = DifficultyTuning->GetPatientInitialPatience(Severity);
+
+        if (InitialPatience <= 0.0f)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] Initial patience missing or zero for severity %s on patient %s"), *Severity.ToString(), *GetName());
+        }
+
+        return InitialPatience;
 }
