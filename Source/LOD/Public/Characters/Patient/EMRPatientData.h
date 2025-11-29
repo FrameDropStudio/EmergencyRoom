@@ -116,8 +116,8 @@ private:
 	float FullReputationReward = 0.f;
 
 
-        // Medical
-        UPROPERTY(EditAnywhere, Category = "EMR|Medical", meta = (Categories = "EMR.Patient.Pathology"))
+    // Medical
+    UPROPERTY(EditAnywhere, Category = "EMR|Medical", meta = (Categories = "EMR.Patient.Pathology"))
 	FGameplayTagContainer Pathologies;
 
 	UPROPERTY(EditAnywhere, Category = "EMR|Medical", meta = (Categories = "EMR.Patient.Symptom"))
