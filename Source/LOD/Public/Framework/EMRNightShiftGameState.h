@@ -17,6 +17,7 @@ class UEMRTeamAttributeSet;
 class UEMRNightShiftSpawnSubsystem;
 class UEMRPatientPoolSubsystem;
 class UCurveFloat;
+class UEMRDifficultyTuningData;
 
 DECLARE_MULTICAST_DELEGATE(FOnNextNightShiftsAvailableChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionLockedChanged);
@@ -249,14 +250,6 @@ private:
     UPROPERTY(EditDefaultsOnly, Category="EMR|NightShift|Overtime")
     TObjectPtr<UCurveFloat> OvertimeDifficultyCurve = nullptr;
 
-    /** Additional scalar applied to patient spawn rate while in overtime. */
-    UPROPERTY(EditDefaultsOnly, Category="EMR|NightShift|Overtime", meta=(ClampMin="0.0"))
-    float OvertimeSpawnRateScalar = 1.0f;
-
-    /** Additional scalar applied to patience drain while in overtime. */
-    UPROPERTY(EditDefaultsOnly, Category="EMR|NightShift|Overtime", meta=(ClampMin="0.0"))
-    float OvertimePatienceDrainScalar = 1.0f;
-
     UPROPERTY(ReplicatedUsing=OnRep_NextNightShiftsAvailable, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     TArray<TObjectPtr<UEMRNightShiftDefinition>> NextNightShiftsAvailable;
 
@@ -329,4 +322,12 @@ private:
     float DebugSnapshotInterval = 0.5f;
 
     float DebugSnapshotAccumulator = 0.f;
+
+    float GetDifficultySpecificOvertimeScalar(const TFunction<float(const UEMRDifficultyTuningData&, EEMRNightShiftDifficultyTier)>& Getter) const;
+    const UEMRDifficultyTuningData* GetDifficultyTuning() const;
+
+    void LoadDifficultyTuning() const;
+
+    UPROPERTY(Transient)
+    mutable TWeakObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuning;
 };

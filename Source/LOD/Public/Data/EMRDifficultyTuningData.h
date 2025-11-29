@@ -144,6 +144,18 @@ public:
         return PatientSpawnWeights.GetValue(NightShiftDifficulty, PatientDifficulty, 1.0f);
     }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetOvertimeSpawnRateScalar(const EEMRNightShiftDifficultyTier Difficulty) const
+    {
+        return OvertimeSpawnRateScalars.GetValue(Difficulty, 1.0f);
+    }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetOvertimePatienceDrainScalar(const EEMRNightShiftDifficultyTier Difficulty) const
+    {
+        return OvertimePatienceDrainScalars.GetValue(Difficulty, 1.0f);
+    }
+
     /** Difficulty -> spawn rate multiplier (applied on top of curves). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap SpawnRateMultipliers;
@@ -175,5 +187,13 @@ public:
     /** NightShift difficulty -> patient difficulty spawn weighting map. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRNightShiftPatientWeightMap PatientSpawnWeights;
+
+    /** NightShift difficulty -> overtime spawn rate penalty. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRDifficultyScalarMap OvertimeSpawnRateScalars;
+
+    /** NightShift difficulty -> overtime patience drain penalty. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRDifficultyScalarMap OvertimePatienceDrainScalars;
 };
 
