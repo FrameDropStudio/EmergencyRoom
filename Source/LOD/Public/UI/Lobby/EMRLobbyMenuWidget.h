@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "OnlineSessionSettings.h"
+#include "LOD/EMRSessionSubsystem.h"
 #include "EMRLobbyMenuWidget.generated.h"
 
 class UEMRSessionSubsystem;
@@ -14,30 +14,6 @@ class UCheckBox;
 class UEditableTextBox;
 class USpinBox;
 class UTextBlock;
-
-USTRUCT(BlueprintType)
-struct LOD_API FEMRSessionSearchEntry
-{
-    GENERATED_BODY()
-
-    UPROPERTY(BlueprintReadOnly, Category = "EMR|Sessions")
-    int32 ResultIndex = INDEX_NONE;
-
-    UPROPERTY(BlueprintReadOnly, Category = "EMR|Sessions")
-    FString SessionId;
-
-    UPROPERTY(BlueprintReadOnly, Category = "EMR|Sessions")
-    FString HostName;
-
-    UPROPERTY(BlueprintReadOnly, Category = "EMR|Sessions")
-    int32 ConnectedPlayers = 0;
-
-    UPROPERTY(BlueprintReadOnly, Category = "EMR|Sessions")
-    int32 MaxPlayers = 0;
-
-    UPROPERTY(BlueprintReadOnly, Category = "EMR|Sessions")
-    int32 PingInMs = 0;
-};
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLobbyWidgetSessionsUpdated, const TArray<FEMRSessionSearchEntry>&, Sessions);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnLobbyWidgetCountsChanged, int32, ReadyPlayers, int32, ConnectedPlayers);
@@ -103,13 +79,13 @@ protected:
     void UnbindWidgetCallbacks();
 
     UFUNCTION()
-    void HandleSessionsFound(const TArray<FOnlineSessionSearchResult>& SearchResults);
+    void HandleSessionsFound(const TArray<FEMRSessionSearchEntry>& SearchResults);
 
     UFUNCTION()
     void HandleSessionCreated(bool bWasSuccessful);
 
     UFUNCTION()
-    void HandleSessionJoined(EOnJoinSessionCompleteResult::Type Result, const FString& ConnectionInfo);
+    void HandleSessionJoined(EEMRJoinSessionResult Result, const FString& ConnectionInfo);
 
     UFUNCTION()
     void HandleLobbyReadinessChanged(int32 ReadyPlayers, int32 ConnectedPlayers);
@@ -147,8 +123,6 @@ protected:
     void UpdateLobbyCounts(int32 ReadyPlayers, int32 ConnectedPlayers);
     void UpdateStatusMessage(const FString& Message);
     void UpdateReadyToggle(bool bIsReady);
-
-    FEMRSessionSearchEntry BuildBlueprintEntry(const FOnlineSessionSearchResult& Result, int32 Index) const;
 
     UEMRSessionSubsystem* GetSessionSubsystem() const;
     AEMRLobbyPlayerController* GetLobbyPlayerController() const;
@@ -207,7 +181,7 @@ private:
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> Text_StatusMessage;
 
-    TArray<FOnlineSessionSearchResult> CachedResults;
+    TArray<FEMRSessionSearchEntry> CachedResults;
 
     TWeakObjectPtr<AEMRLobbyPlayerState> CachedLobbyPlayerState;
 

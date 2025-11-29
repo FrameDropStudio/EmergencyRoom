@@ -67,6 +67,16 @@ void UEMRSessionSubsystem::FindSessions(int32 MaxSearchResults, bool bIsLANQuery
     GetSessionInterface()->FindSessions(0, LastSessionSearch.ToSharedRef());
 }
 
+bool UEMRSessionSubsystem::JoinSessionBySearchIndex(int32 ResultIndex)
+{
+    if (!CachedSearchResults.IsValidIndex(ResultIndex))
+    {
+        return false;
+    }
+
+    return JoinSession(CachedSearchResults[ResultIndex]);
+}
+
 bool UEMRSessionSubsystem::JoinSession(const FOnlineSessionSearchResult& SessionResult)
 {
     if (!GetSessionInterface().IsValid())
@@ -197,7 +207,15 @@ void UEMRSessionSubsystem::HandleFindSessionsCompleted(bool bWasSuccessful)
         CachedSearchResults = LastSessionSearch->SearchResults;
     }
 
-    OnSessionsFound.Broadcast(CachedSearchResults);
+    TArray<FEMRSessionSearchEntry> BlueprintResults;
+    BlueprintResults.Reserve(CachedSearchResults.Num());
+
+    for (int32 Index = 0; Index < CachedSearchResults.Num(); ++Index)
+    {
+        BlueprintResults.Add(BuildBlueprintResult(CachedSearchResults[Index], Index));
+    }
+
+    OnSessionsFound.Broadcast(BlueprintResults);
 }
 
 void UEMRSessionSubsystem::HandleJoinSessionCompleted(FName SessionName, EOnJoinSessionCompleteResult::Type Result)
@@ -209,7 +227,7 @@ void UEMRSessionSubsystem::HandleJoinSessionCompleted(FName SessionName, EOnJoin
         TravelToAddress(ConnectionString);
     }
 
-    OnSessionJoined.Broadcast(Result, ConnectionString);
+    OnSessionJoined.Broadcast(ToEMRJoinResult(Result), ConnectionString);
 }
 
 IOnlineSessionPtr UEMRSessionSubsystem::GetSessionInterface() const
@@ -220,4 +238,40 @@ IOnlineSessionPtr UEMRSessionSubsystem::GetSessionInterface() const
     }
 
     return nullptr;
+}
+
+FEMRSessionSearchEntry UEMRSessionSubsystem::BuildBlueprintResult(const FOnlineSessionSearchResult& Result, int32 Index) const
+{
+    FEMRSessionSearchEntry Entry;
+    Entry.ResultIndex = Index;
+    Entry.SessionId = Result.GetSessionIdStr();
+    Entry.HostName = Result.Session.OwningUserName;
+    Entry.PingInMs = Result.PingInMs;
+
+    const int32 MaxPublicConnections = Result.Session.SessionSettings.NumPublicConnections;
+    const int32 OpenPublicConnections = Result.Session.NumOpenPublicConnections;
+
+    Entry.MaxPlayers = MaxPublicConnections;
+    Entry.ConnectedPlayers = FMath::Clamp(MaxPublicConnections - OpenPublicConnections, 0, MaxPublicConnections);
+
+    return Entry;
+}
+
+EEMRJoinSessionResult UEMRSessionSubsystem::ToEMRJoinResult(EOnJoinSessionCompleteResult::Type Result) const
+{
+    switch (Result)
+    {
+    case EOnJoinSessionCompleteResult::Success:
+        return EEMRJoinSessionResult::Success;
+    case EOnJoinSessionCompleteResult::SessionIsFull:
+        return EEMRJoinSessionResult::SessionIsFull;
+    case EOnJoinSessionCompleteResult::SessionDoesNotExist:
+        return EEMRJoinSessionResult::SessionDoesNotExist;
+    case EOnJoinSessionCompleteResult::CouldNotRetrieveAddress:
+        return EEMRJoinSessionResult::CouldNotRetrieveAddress;
+    case EOnJoinSessionCompleteResult::AlreadyInSession:
+        return EEMRJoinSessionResult::AlreadyInSession;
+    default:
+        return EEMRJoinSessionResult::UnknownError;
+    }
 }
