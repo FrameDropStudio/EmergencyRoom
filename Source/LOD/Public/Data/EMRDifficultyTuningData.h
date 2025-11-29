@@ -93,6 +93,26 @@ struct FEMRPatientSeverityRewardMap
     }
 };
 
+/** Map wrapper to expose per-patient-severity scalar values (e.g., patience). */
+USTRUCT(BlueprintType)
+struct FEMRPatientSeverityScalarMap
+{
+    GENERATED_BODY();
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (Categories = "EMR.Patient.Severity"))
+    TMap<FGameplayTag, float> Values;
+
+    float GetValue(const FGameplayTag& PatientSeverity, const float DefaultValue = 0.0f) const
+    {
+        if (const float* FoundValue = Values.Find(PatientSeverity))
+        {
+            return *FoundValue;
+        }
+
+        return DefaultValue;
+    }
+};
+
 /** Map wrapper to expose spawn weights per NightShift difficulty and patient severity. */
 USTRUCT(BlueprintType)
 struct FEMRNightShiftPatientWeightMap
@@ -190,6 +210,12 @@ public:
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetPatientInitialPatience(const FGameplayTag& PatientSeverity) const
+    {
+        return PatientInitialPatience.GetValue(PatientSeverity, DefaultPatientInitialPatience);
+    }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
     const UCurveFloat* GetOvertimeDifficultyCurve() const { return OvertimeDifficultyCurve; }
 
     /** Difficulty -> spawn rate multiplier (applied on top of curves). */
@@ -239,6 +265,14 @@ public:
     /** Patient severity -> full reputation reward. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRPatientSeverityRewardMap PatientReputationRewards;
+
+    /** Patient severity -> initial patience value. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRPatientSeverityScalarMap PatientInitialPatience;
+
+    /** Baseline patience used when no severity-specific value is provided. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (ClampMin = "0.0"))
+    float DefaultPatientInitialPatience = 0.0f;
 
     /** Curve defining how overtime intensity scales over time. Value is multiplied by the per-feature scalars. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")

@@ -13,6 +13,7 @@ class UEMRPatientAttributeSet;
 class UEMRAbilitySystemComponent;
 class UEMRInteractableComponent;
 class UEMRPatientData;
+class UEMRDifficultyTuningData;
 
 UCLASS()
 class AEMRPatient : public ACharacter, public IAbilitySystemInterface, public IEMRInteractableInterface
@@ -65,9 +66,11 @@ private:
 	void GrantStartupAbilities();
 	void GrantStartupEffects();
 	void ApplyPathologyTags();
-	void LoadPatientDataFromID();
+        void LoadPatientDataFromID();
 
         void BuildAttributeToTagMap();
+        const UEMRDifficultyTuningData* GetDifficultyTuning() const;
+        float GetInitialPatienceForSeverity() const;
         FGameplayTag GetAttributeTag(const FGameplayAttribute& Attribute) const;
 
         void RegisterPatienceChangeDelegate();
@@ -97,4 +100,6 @@ private:
         FActiveGameplayEffectHandle ActivePatienceDrainEffectHandle;
 
         FDelegateHandle PatienceChangeDelegateHandle;
+
+        mutable TWeakObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuning;
 };
