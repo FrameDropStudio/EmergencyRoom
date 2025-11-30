@@ -185,41 +185,55 @@ int32 UEMRExamQueueSubsystem::GetQueueSize(FGameplayTag ExamTag) const
 
 void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGameplayTag ExamType, bool bSuccess)
 {
-	if (!Patient || !ExamType.IsValid())
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] CompleteExamForPatient: Invalid patient or exam type"));
-		return;
-	}
+        if (!Patient || !ExamType.IsValid())
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] CompleteExamForPatient: Invalid patient or exam type"));
+                return;
+        }
 
-	ApplyCompletedExamTag(Patient, ExamType);
-	
-	FGameplayTag QueueTag = GetQueueTagForExam(ExamType);
-	if (!QueueTag.IsValid())
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] No queue tag found for exam: %s"), *ExamType.ToString());
-		return;
-	}
+        ApplyCompletedExamTag(Patient, ExamType);
 
-	TArray<AEMRPatient*>* Queue = ExamQueueMap.Find(ExamType);
-	if (!Queue)
-	{
-		UE_LOG(LogTemp, Error, TEXT("[ExamQueue] ❌ ExamQueue not found for exam type: %s"), *ExamType.ToString());
-		return;
-	}
-	
-	
+        FGameplayTag QueueTag = GetQueueTagForExam(ExamType);
+        if (!QueueTag.IsValid())
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] No queue tag found for exam: %s"), *ExamType.ToString());
+                return;
+        }
+
+        TArray<AEMRPatient*>* Queue = ExamQueueMap.Find(ExamType);
+        if (!Queue)
+        {
+                UE_LOG(LogTemp, Error, TEXT("[ExamQueue] ❌ ExamQueue not found for exam type: %s"), *ExamType.ToString());
+                return;
+        }
+
+    UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+    if (!ASC)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] CompleteExamForPatient: Patient ASC missing"));
+        return;
+    }
+
+    const bool bPatientIsLeaving = ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving);
+
     if (Queue->Contains(Patient))
     {
         Queue->Remove(Patient);
         RemoveQueueTagFromPatient(Patient, ExamType);
     }
-	
+
 
     if (!HasAnyQueueTags(Patient))
     {
+        if (bPatientIsLeaving)
+        {
+            OnExamCompleted.Broadcast(ExamType);
+            return;
+        }
+
         if (DoesPatientSatisfyRequiredExams(Patient))
         {
-        	RemoveExamCompletedTagsFromPatient(Patient);
+                RemoveExamCompletedTagsFromPatient(Patient);
             TransitionPatientToTreatment(Patient);
         }
         else
@@ -229,7 +243,10 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
     }
     else
     {
-        ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingExam);
+        if (!bPatientIsLeaving)
+        {
+            ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingExam);
+        }
     }
 
     OnExamCompleted.Broadcast(ExamType);
@@ -685,12 +702,21 @@ void UEMRExamQueueSubsystem::TransitionPatientToTreatment(AEMRPatient* Patient)
         return;
     }
 
-	
+    if (const UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent())
+    {
+        if (ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving))
+        {
+            UE_LOG(LogTemp, Verbose, TEXT("[ExamQueueSubsystem] Skipping treatment transition for leaving patient %s"), *GetNameSafe(Patient));
+            return;
+        }
+    }
+
+
     UEMRTreatmentSubsystem* TreatmentSubsystem = GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>();
     if (TreatmentSubsystem)
     {
-		TreatmentSubsystem->AddPatientToTreatmentQueue(Patient);
-    	Patient->SetCanReceiveTreatment(true);
+                TreatmentSubsystem->AddPatientToTreatmentQueue(Patient);
+        Patient->SetCanReceiveTreatment(true);
 	
     	
     	UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
