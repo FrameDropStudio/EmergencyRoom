@@ -100,9 +100,9 @@ FEMRPatientUIData UEMRPatientUIController::GetPatientUIData() const
     }
 
     // Static Data
-    UIData.FullName = PatientData->GetFullName();
-    UIData.Age = PatientData->GetAge();
-    UIData.BloodType = PatientData->GetBloodType();
+    UIData.FullName = Patient->GetFullName();
+    UIData.Age = Patient->GetAge();
+    UIData.BloodType = Patient->GetBloodType();
     UIData.PatientType = PatientData->GetParticularity();
     UIData.Pathologies = PatientData->GetPathologies();
     UIData.Symptoms = PatientData->GetSymptoms();

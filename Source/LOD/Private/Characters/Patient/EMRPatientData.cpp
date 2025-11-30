@@ -4,6 +4,7 @@
 #include "Characters/Patient/EMRPatientData.h"
 
 #include "Engine/DataTable.h"
+#include "GameplayTagContainer.h"
 
 FPrimaryAssetId UEMRPatientData::GetPrimaryAssetId() const
 {
@@ -14,6 +15,47 @@ FPrimaryAssetId UEMRPatientData::GetPrimaryAssetId() const
 FPrimaryAssetType UEMRPatientData::GetPatientAssetType()
 {
         return FPrimaryAssetType("Patient");
+}
+
+
+FText UEMRPatientData::GetRandomName() const
+{
+    if (AvailableNames.IsEmpty())
+    {
+        return FText();
+    }
+
+    const int32 RandomIndex = FMath::RandRange(0, AvailableNames.Num() - 1);
+    return AvailableNames[RandomIndex];
+}
+
+
+int32 UEMRPatientData::GetRandomAge() const
+{
+    const int32 AgeMin = FMath::Min(MinAge, MaxAge);
+    const int32 AgeMax = FMath::Max(MinAge, MaxAge);
+
+    if (AgeMax <= 0)
+    {
+        return 0;
+    }
+
+    return FMath::RandRange(AgeMin, AgeMax);
+}
+
+
+FGameplayTag UEMRPatientData::GetRandomBloodType() const
+{
+    TArray<FGameplayTag> BloodTypeArray;
+    AvailableBloodTypes.GetGameplayTagArray(BloodTypeArray);
+
+    if (BloodTypeArray.IsEmpty())
+    {
+        return FGameplayTag::EmptyTag;
+    }
+
+    const int32 RandomIndex = FMath::RandRange(0, BloodTypeArray.Num() - 1);
+    return BloodTypeArray[RandomIndex];
 }
 
 
