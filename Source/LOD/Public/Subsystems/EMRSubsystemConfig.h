@@ -49,9 +49,6 @@ public:
     UDataTable* GetNavigationIntentMappingTable() const { return NavigationIntentMappingTable; }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
-    UDataTable* GetPatientSpawnPreferencesTable() const { return PatientSpawnPreferencesTable; }
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
     const UEMRDifficultyTuningData* GetDifficultyTuning() const;
 
 private:
@@ -76,9 +73,6 @@ private:
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRNavigationTargetData"))
     TObjectPtr<UDataTable> NavigationIntentMappingTable = nullptr;
-
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRPatientSpawnPreferenceRow"))
-    TObjectPtr<UDataTable> PatientSpawnPreferencesTable = nullptr;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true"))
     TSoftObjectPtr<UEMRDifficultyTuningData> DifficultyTuning;

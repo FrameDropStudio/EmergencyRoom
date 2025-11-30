@@ -4,13 +4,11 @@
 #include "Characters/Patient/EMRAIController.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Patient/EMRPatientData.h"
-#include "Data/EMRPatientSpawnPreferences.h"
 #include "Data/EMRDifficultyTuningData.h"
 #include "Framework/EMRAssetManager.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "GameFramework/Actor.h"
-#include "Engine/DataTable.h"
 
 
 namespace
@@ -192,7 +190,6 @@ FEMRPatientPoolDebugInfo UEMRPatientPoolSubsystem::GetDebugInfo() const
     Info.CachedPatientData = CachedPatientData.Num();
     Info.PatientClassName = PatientClass ? PatientClass->GetName() : TEXT("None");
     Info.CurrentNightShiftName = CurrentNightShiftDefinition ? CurrentNightShiftDefinition->GetName() : TEXT("None");
-    Info.SpawnPreferencesTableName = CachedSpawnPreferencesTable ? CachedSpawnPreferencesTable->GetName() : TEXT("None");
     return Info;
 }
 
@@ -235,37 +232,15 @@ void UEMRPatientPoolSubsystem::ApplyPatienceDrainMultiplier(float Multiplier)
 void UEMRPatientPoolSubsystem::RefreshPatientDataCache()
 {
     TArray<const UEMRPatientData*> LoadedPatients;
-	UEMRAssetManager::Get().CollectLoadedPatients(LoadedPatients);
+    UEMRAssetManager::Get().CollectLoadedPatients(LoadedPatients);
 
     CachedPatientData.Reset();
     for (const UEMRPatientData* PatientData : LoadedPatients)
     {
         CachedPatientData.Add(PatientData);
     }
-
-    LoadSpawnPreferences();
 }
 
-
-void UEMRPatientPoolSubsystem::LoadSpawnPreferences()
-{
-    if (CachedSpawnPreferencesTable)
-    {
-        return; // Already loaded
-    }
-
-    TArray<const UEMRSubsystemConfig*> Configs;
-    if (!UEMRAssetManager::Get().CollectLoadedSubsystemConfig(Configs) || Configs.Num() == 0)
-    {
-        return;
-    }
-
-    const UEMRSubsystemConfig* Config = Configs[0];
-    if (Config)
-    {
-        CachedSpawnPreferencesTable = Config->GetPatientSpawnPreferencesTable();
-    }
-}
 
 void UEMRPatientPoolSubsystem::LoadDifficultyTuning()
 {
@@ -313,7 +288,7 @@ const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientDataWeighted() con
         return SelectPatientData();
     }
 
-    // Build weighted array based on difficulty-based spawn weights and NightShift difficulty bonuses
+    // Build weighted array based on difficulty-based spawn weights
     TArray<float> Weights;
     Weights.Reserve(CachedPatientData.Num());
 
@@ -327,16 +302,12 @@ const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientDataWeighted() con
             continue;
         }
 
-        // Apply severity matching bonus using DataTable lookup
         const FGameplayTag PatientSeverityTag = PatientData->GetSeverity();
         const EEMRNightShiftDifficultyTier NightShiftDifficulty = CurrentNightShiftDefinition->DifficultyTier;
 
         float Weight = CachedDifficultyTuning
             ? CachedDifficultyTuning->GetPatientSpawnWeight(NightShiftDifficulty, PatientSeverityTag)
             : 1.0f;
-
-        const float WeightBonus = GetWeightBonusForSeverity(NightShiftDifficulty, PatientSeverityTag);
-        Weight *= WeightBonus;
 
         Weights.Add(Weight);
         TotalWeight += Weight;
@@ -362,33 +333,6 @@ const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientDataWeighted() con
 
     // Fallback (should never happen)
     return CachedPatientData.Last();
-}
-
-float UEMRPatientPoolSubsystem::GetWeightBonusForSeverity(const EEMRNightShiftDifficultyTier NightShiftDifficulty, const FGameplayTag& PatientSeverityTag) const
-{
-    if (!CachedSpawnPreferencesTable)
-    {
-        return 1.0f; // No bonus if no table
-    }
-
-    // Find the row matching the NightShift difficulty
-    TArray<FEMRPatientSpawnPreferenceRow*> AllRows;
-    CachedSpawnPreferencesTable->GetAllRows<FEMRPatientSpawnPreferenceRow>(TEXT("GetWeightBonusForSeverity"), AllRows);
-
-    for (const FEMRPatientSpawnPreferenceRow* Row : AllRows)
-    {
-        if (Row && Row->NightShiftDifficulty == NightShiftDifficulty)
-        {
-            // Check if patient severity tag matches any preferred tags
-            if (Row->PreferredPatientSeverities.HasTag(PatientSeverityTag))
-            {
-                return Row->MatchingDifficultyWeightBonus;
-            }
-            break; // Found the right row, no match
-        }
-    }
-
-    return 1.0f; // Default: no bonus
 }
 
 AEMRPatient* UEMRPatientPoolSubsystem::SpawnPatient() const

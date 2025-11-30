@@ -33,34 +33,12 @@ float GuardRewardScalar = 1.0f;  // Multiplicateur global de la garde
 
 ---
 
-#### **EMRPatientSpawnPreferences.h** (NOUVEAU fichier)
-Structure de DataTable pour mapper les difficultés de garde aux préférences de spawn :
-
-```cpp
-USTRUCT(BlueprintType)
-struct FEMRPatientSpawnPreferenceRow : public FTableRowBase
-{
-    EEMRNightShiftDifficultyTier NightShiftDifficulty;
-    FGameplayTagContainer PreferredPatientSeverities;
-    float MatchingDifficultyWeightBonus = 2.0f;
-};
-```
-
-**Utilisation** :
-- Une row par difficulté de garde (Calm, Standard, Intensifying, Critical, Catastrophic)
-- Chaque row définit les tags de sévérité patient préférés + le bonus multiplicateur
-
----
-
 #### **EMRSubsystemConfig.h**
 Nouvelle propriété ajoutée :
 
 ```cpp
-UPROPERTY(EditDefaultsOnly, Category = "EMR|Subsystems", meta = (RowType = "FEMRPatientSpawnPreferenceRow"))
-TObjectPtr<UDataTable> PatientSpawnPreferencesTable = nullptr;
-
 UFUNCTION(BlueprintPure)
-UDataTable* GetPatientSpawnPreferencesTable() const;
+const UEMRDifficultyTuningData* GetDifficultyTuning() const;
 ```
 
 ---
@@ -71,21 +49,18 @@ Modifications majeures :
 **Nouvelles propriétés** :
 ```cpp
 TObjectPtr<const UEMRNightShiftDefinition> CurrentNightShiftDefinition;  // Garde actuelle
-TObjectPtr<UDataTable> CachedSpawnPreferencesTable;                       // DataTable de préférences
+TObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuning;       // DataAsset de tuning global
 ```
 
 **Nouvelles méthodes** :
 ```cpp
-void LoadSpawnPreferences();  // Charge la DataTable depuis SubsystemConfig
+void LoadDifficultyTuning();  // Charge le DataAsset depuis SubsystemConfig
 const UEMRPatientData* SelectPatientDataWeighted() const;  // Sélection pondérée
-float GetWeightBonusForDifficulty(EEMRNightShiftDifficultyTier, const FGameplayTag&) const;  // Lookup DataTable
 ```
 
 **Logique de sélection pondérée** :
-1. Récupère le `SpawnWeight` du patient
-2. Lookup dans la DataTable pour trouver le bonus de difficulté
-3. Multiplie `Weight *= Bonus`
-4. Sélection aléatoire pondérée basée sur les poids finaux
+1. Récupère le poids issu du DataAsset `DifficultyTuning` via `GetPatientSpawnWeight(difficulté, sévérité)`
+2. Sélection aléatoire pondérée basée sur les poids finaux
 
 ---
 
@@ -104,26 +79,7 @@ FinalReward = BaseReward × PatientDifficultyMultiplier × GuardRewardScalar
 
 ## 🔧 Configuration requise
 
-### 1. Créer la DataTable dans Unreal
-
-**Nom** : `DT_PatientSpawnPreferences`  
-**Structure** : `FEMRPatientSpawnPreferenceRow`
-
-**Contenu suggéré** :
-
-| Row Name | NightShiftDifficulty | PreferredPatientSeverities | MatchingDifficultyWeightBonus |
-|----------|---------------------|----------------------------|-------------------------------|
-| Calm | Calm | `EMR.Patient.Severity.Green` | 2.0 |
-| Standard | Standard | `Green`, `Yellow` | 2.0 |
-| Intensifying | Intensifying | `Yellow`, `Red` | 2.5 |
-| Critical | Critical | `Red`, `Black` | 3.0 |
-| Catastrophic | Catastrophic | `Black` | 3.5 |
-
-### 2. Assigner dans le SubsystemConfig
-
-Ouvrir `DA_SubsystemConfig` → Propriété `PatientSpawnPreferencesTable` → Sélectionner `DT_PatientSpawnPreferences`
-
-### 3. Créer les GameplayTags
+### 1. Créer les GameplayTags
 
 Dans `DefaultGameplayTags.ini` :
 
@@ -140,21 +96,17 @@ Dans `DefaultGameplayTags.ini` :
 
 | Critère | Avant | Après |
 |---------|-------|-------|
-| **Complexité** | DataAsset + Map<Tag, Reward> + Switch | DataTable simple |
+| **Complexité** | DataAsset + Map<Tag, Reward> + Switch | DataAsset centralisé |
 | **Maintenabilité** | Switch hardcodé dans le code | Configuration data-driven |
-| **Flexibilité** | Recompilation pour changer la logique | Édition de DataTable en runtime |
-| **Performance** | Lookup dans Map + chargement async | Lookup direct dans DataTable |
-| **Lisibilité** | 80+ lignes de switch | 10 lignes de lookup |
-| **Découplage** | Patient lié à NightShift via config | Indépendants, liés via DataTable |
+| **Flexibilité** | Recompilation pour changer la logique | Édition du DataAsset |
+| **Performance** | Lookup dans Map + chargement async | Lookup direct dans DataAsset |
+| **Lisibilité** | 80+ lignes de switch | Quelques accès data |
+| **Découplage** | Patient lié à NightShift via config | Indépendants, liés via DataAsset |
 
 ---
 
 ## 📋 Checklist de test
 
-- [ ] Compiler le projet (UHT doit générer les métadonnées de `FEMRPatientSpawnPreferenceRow`)
-- [ ] Créer `DT_PatientSpawnPreferences` dans Unreal
-- [ ] Remplir la DataTable avec les 5 difficultés
-- [ ] Assigner la DataTable dans `DA_SubsystemConfig`
 - [ ] Créer des `UEMRPatientData` avec différentes `Severity` et `SpawnWeight`
 - [ ] Créer des `UEMRNightShiftDefinition` avec différents `DifficultyTier` et `GuardRewardScalar`
 - [ ] Lancer une garde et vérifier que les patients spawnent avec la pondération correcte
@@ -164,10 +116,9 @@ Dans `DefaultGameplayTags.ini` :
 
 ## 📝 Notes importantes
 
-1. **La DataTable est chargée automatiquement** via `LoadSpawnPreferences()` appelé dans `RefreshPatientDataCache()`
-2. **Si la DataTable est absente**, le système fallback sur un bonus de 1.0 (pas de bonus)
-3. **Les multiplicateurs sont cumulatifs** : `SpawnWeight × DifficultyBonus`
-4. **Les gardes difficiles spawnent naturellement plus de patients difficiles** grâce au bonus de pondération
+1. **Le DataAsset `DifficultyTuning` est chargé automatiquement** via `LoadDifficultyTuning()`
+2. **Les pondérations de spawn** sont entièrement définies dans `DifficultyTuning` (clé = difficulté × sévérité)
+3. **Les gardes difficiles spawnent naturellement plus de patients difficiles** grâce à ces pondérations intégrées
 
 ---
 
