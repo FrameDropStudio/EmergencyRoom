@@ -7,6 +7,7 @@
 #include "GameplayTagContainer.h"
 #include "Engine/DataAsset.h"
 #include "Engine/DataTable.h"
+#include "Characters/Patient/EMRPatientIdentityPoolData.h"
 #include "EMRPatientData.generated.h"
 
 class UGameplayEffect;
@@ -55,15 +56,15 @@ public:
 	static FPrimaryAssetType GetPatientAssetType();
 	
 	
-	// Identity Getters
-	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	FText GetFullName() const { return FullName; }
+        // Identity Getters
+        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+        FText GetRandomName() const;
 
-	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	int32 GetAge() const { return Age; }
+        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+        int32 GetRandomAge() const;
 
-	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	FGameplayTag GetBloodType() const { return BloodType; }
+        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+        FGameplayTag GetRandomBloodType() const;
 
     UFUNCTION(BlueprintPure, Category = "EMR|Patient")
     FGameplayTag GetParticularity() const { return Type; }
@@ -107,15 +108,9 @@ public:
 
 	
 private:
-	// Identity
-	UPROPERTY(EditAnywhere, Category = "EMR|Identity")
-	FText FullName;
-
-	UPROPERTY(EditAnywhere, Category = "EMR|Identity")
-	int32 Age;
-
-	UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.BloodType"))
-	FGameplayTag BloodType;
+        // Identity
+        UPROPERTY(EditAnywhere, Category = "EMR|Identity")
+        TObjectPtr<const UEMRPatientIdentityPoolData> IdentityPool;
 
     UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Type"))
     FGameplayTag Type;

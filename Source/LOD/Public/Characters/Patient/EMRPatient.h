@@ -40,8 +40,17 @@ public:
         void RefreshPatienceDrainEffect(float OvertimeMultiplier);
 
 
-	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	const UEMRPatientData* GetPatientData() const { return PatientData; }
+        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+        const UEMRPatientData* GetPatientData() const { return PatientData; }
+
+        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+        FText GetFullName() const { return FullName; }
+
+        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+        int32 GetAge() const { return Age; }
+
+        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+        FGameplayTag GetBloodType() const { return BloodType; }
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
 	bool CanReceiveTreatment() const { return bCanReceiveTreatment; }
@@ -64,9 +73,10 @@ private:
 	void ApplyPatientVisuals();
 	void ApplyPatientAttributes();
 	void GrantStartupAbilities();
-	void GrantStartupEffects();
-	void ApplyPathologyTags();
+        void GrantStartupEffects();
+        void ApplyPathologyTags();
         void LoadPatientDataFromID();
+        void GenerateIdentityFromData();
 
         void BuildAttributeToTagMap();
         const UEMRDifficultyTuningData* GetDifficultyTuning() const;
@@ -82,8 +92,17 @@ private:
 	void OnRep_PatientDataID();
 
 
-	UPROPERTY(VisibleAnywhere, Category = "EMR|Patient")
-	TObjectPtr<const UEMRPatientData> PatientData;
+        UPROPERTY(VisibleAnywhere, Category = "EMR|Patient")
+        TObjectPtr<const UEMRPatientData> PatientData;
+
+        UPROPERTY(VisibleAnywhere, Replicated, Category = "EMR|Identity")
+        FText FullName;
+
+        UPROPERTY(VisibleAnywhere, Replicated, Category = "EMR|Identity")
+        int32 Age = 0;
+
+        UPROPERTY(VisibleAnywhere, Replicated, Category = "EMR|Identity")
+        FGameplayTag BloodType;
 
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
 	TObjectPtr<UEMRInteractableComponent> InteractableComponent;

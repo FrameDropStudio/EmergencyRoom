@@ -4,6 +4,7 @@
 #include "Characters/Patient/EMRPatientData.h"
 
 #include "Engine/DataTable.h"
+#include "GameplayTagContainer.h"
 
 FPrimaryAssetId UEMRPatientData::GetPrimaryAssetId() const
 {
@@ -14,6 +15,42 @@ FPrimaryAssetId UEMRPatientData::GetPrimaryAssetId() const
 FPrimaryAssetType UEMRPatientData::GetPatientAssetType()
 {
         return FPrimaryAssetType("Patient");
+}
+
+
+FText UEMRPatientData::GetRandomName() const
+{
+    if (!IdentityPool)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientData] IdentityPool not set for %s"), *GetName());
+        return FText();
+    }
+
+    return IdentityPool->GetRandomName();
+}
+
+
+int32 UEMRPatientData::GetRandomAge() const
+{
+    if (!IdentityPool)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientData] IdentityPool not set for %s"), *GetName());
+        return 0;
+    }
+
+    return IdentityPool->GetRandomAge();
+}
+
+
+FGameplayTag UEMRPatientData::GetRandomBloodType() const
+{
+    if (!IdentityPool)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientData] IdentityPool not set for %s"), *GetName());
+        return FGameplayTag::EmptyTag;
+    }
+
+    return IdentityPool->GetRandomBloodType();
 }
 
 
