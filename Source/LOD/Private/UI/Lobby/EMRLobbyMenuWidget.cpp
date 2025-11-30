@@ -18,7 +18,7 @@ UEMRLobbyMenuWidget::UEMRLobbyMenuWidget(const FObjectInitializer& ObjectInitial
     LobbyMapPath = TEXT("/Game/EmergencyRoom/Maps/Lobby/Lobby");
     DefaultPublicConnections = 4;
     bIsLANMatch = true;
-    MaxSearchResults = 50;
+    MaxSearchResults = 100;
 }
 
 void UEMRLobbyMenuWidget::NativeOnInitialized()
@@ -72,11 +72,11 @@ void UEMRLobbyMenuWidget::RefreshSessions()
     }
 }
 
-void UEMRLobbyMenuWidget::JoinSessionByIndex(int32 SearchResultIndex)
+void UEMRLobbyMenuWidget::JoinSessionFromEntry(const FEMRSessionSearchEntry& SessionEntry)
 {
     if (UEMRSessionSubsystem* SessionSubsystem = GetSessionSubsystem())
     {
-        SessionSubsystem->JoinSessionBySearchIndex(SearchResultIndex);
+        SessionSubsystem->JoinSessionBySearchIndex(SessionEntry.ResultIndex);
     }
 }
 
@@ -178,23 +178,16 @@ void UEMRLobbyMenuWidget::HandleLocalReadyStateChanged(bool bIsReady)
 
 void UEMRLobbyMenuWidget::HandleHostButtonClicked()
 {
+    const FString Status = TEXT("Création de la session en cours…");
+    UpdateStatusMessage(Status);
+    OnStatusMessage.Broadcast(Status);
+
     HostLobby();
 }
 
 void UEMRLobbyMenuWidget::HandleRefreshButtonClicked()
 {
     RefreshSessions();
-}
-
-void UEMRLobbyMenuWidget::HandleJoinByIndexButtonClicked()
-{
-    int32 SearchIndex = 0;
-    if (TextBox_SearchIndex)
-    {
-        SearchIndex = FCString::Atoi(*TextBox_SearchIndex->GetText().ToString());
-    }
-
-    JoinSessionByIndex(SearchIndex);
 }
 
 void UEMRLobbyMenuWidget::HandleJoinByAddressButtonClicked()
@@ -240,11 +233,6 @@ void UEMRLobbyMenuWidget::HandleReadyCheckChanged(bool bIsChecked)
 void UEMRLobbyMenuWidget::HandlePublicConnectionsChanged(float NewValue)
 {
     DefaultPublicConnections = FMath::Max(1, FMath::RoundToInt(NewValue));
-}
-
-void UEMRLobbyMenuWidget::HandleMaxResultsChanged(float NewValue)
-{
-    MaxSearchResults = FMath::Max(1, FMath::RoundToInt(NewValue));
 }
 
 void UEMRLobbyMenuWidget::UpdateLobbyCounts(int32 ReadyPlayers, int32 ConnectedPlayers)
@@ -307,11 +295,6 @@ void UEMRLobbyMenuWidget::BindWidgetCallbacks()
         Button_RefreshSessions->OnClicked.AddDynamic(this, &ThisClass::HandleRefreshButtonClicked);
     }
 
-    if (Button_JoinByIndex)
-    {
-        Button_JoinByIndex->OnClicked.AddDynamic(this, &ThisClass::HandleJoinByIndexButtonClicked);
-    }
-
     if (Button_JoinByAddress)
     {
         Button_JoinByAddress->OnClicked.AddDynamic(this, &ThisClass::HandleJoinByAddressButtonClicked);
@@ -339,20 +322,9 @@ void UEMRLobbyMenuWidget::BindWidgetCallbacks()
         SpinBox_PublicConnections->OnValueChanged.AddDynamic(this, &ThisClass::HandlePublicConnectionsChanged);
     }
 
-    if (SpinBox_MaxResults)
-    {
-        SpinBox_MaxResults->SetValue(MaxSearchResults);
-        SpinBox_MaxResults->OnValueChanged.AddDynamic(this, &ThisClass::HandleMaxResultsChanged);
-    }
-
     if (TextBox_Address && TextBox_Address->GetText().IsEmpty())
     {
         TextBox_Address->SetText(FText::FromString(TEXT("127.0.0.1")));
-    }
-
-    if (TextBox_SearchIndex && TextBox_SearchIndex->GetText().IsEmpty())
-    {
-        TextBox_SearchIndex->SetText(FText::AsNumber(0));
     }
 }
 
@@ -366,11 +338,6 @@ void UEMRLobbyMenuWidget::UnbindWidgetCallbacks()
     if (Button_RefreshSessions)
     {
         Button_RefreshSessions->OnClicked.RemoveDynamic(this, &ThisClass::HandleRefreshButtonClicked);
-    }
-
-    if (Button_JoinByIndex)
-    {
-        Button_JoinByIndex->OnClicked.RemoveDynamic(this, &ThisClass::HandleJoinByIndexButtonClicked);
     }
 
     if (Button_JoinByAddress)
@@ -396,10 +363,5 @@ void UEMRLobbyMenuWidget::UnbindWidgetCallbacks()
     if (SpinBox_PublicConnections)
     {
         SpinBox_PublicConnections->OnValueChanged.RemoveDynamic(this, &ThisClass::HandlePublicConnectionsChanged);
-    }
-
-    if (SpinBox_MaxResults)
-    {
-        SpinBox_MaxResults->OnValueChanged.RemoveDynamic(this, &ThisClass::HandleMaxResultsChanged);
     }
 }
