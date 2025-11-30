@@ -134,6 +134,8 @@ namespace EMRTags
 			namespace Treatment
 			{
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
+
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Observation);
 				
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Bandage);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Suture);
@@ -345,6 +347,8 @@ namespace EMRTags
 		namespace TreatmentQueue
 		{
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
+
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForObservationTreatment);
 			
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForBandageTreatment);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForSutureTreatment);
@@ -395,7 +399,9 @@ namespace EMRTags
 	namespace Treatment
 	{
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Any);
-		
+
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Observation);
+
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Bandage);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Suture);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Reduction);
