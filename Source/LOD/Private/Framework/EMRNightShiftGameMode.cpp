@@ -18,10 +18,14 @@
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "Subsystems/EMRTreatmentSubsystem.h"
 #include "Subsystems/EMRSubsystemConfig.h"
+#include "Environment/EMRWaitingRoomArea.h"
+#include "Environment/EMRWaitingRoomManagerComponent.h"
+#include "Environment/EMRWaitingSeatComponent.h"
 #include "GAS/EMRTags.h"
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 
 namespace
 {
@@ -513,6 +517,24 @@ void AEMRNightShiftGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
     }
 
     ApplyReputationPenaltyForPatientLeaving(Patient);
+
+    if (UWorld* World = GetWorld())
+    {
+        for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
+        {
+            if (AEMRWaitingRoomArea* WaitingArea = *It)
+            {
+                if (UEMRWaitingRoomManagerComponent* WaitingRoomManager = WaitingArea->GetManagerComponent())
+                {
+                    if (UEMRWaitingSeatComponent* Seat = WaitingRoomManager->GetSeatForPatient(Patient))
+                    {
+                        WaitingRoomManager->ReleaseSeat(Seat, Patient);
+                        break;
+                    }
+                }
+            }
+        }
+    }
 
     if (UEMRExamQueueSubsystem* ExamQueueSubsystem = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
     {
