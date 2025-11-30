@@ -30,10 +30,13 @@ AEMRPatient::AEMRPatient()
 
 void AEMRPatient::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
 {
-	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	
-	DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, PatientDataID, COND_None, REPNOTIFY_Always);
-	DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, bCanReceiveTreatment, COND_None, REPNOTIFY_Always);
+        Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+        DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, PatientDataID, COND_None, REPNOTIFY_Always);
+        DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, bCanReceiveTreatment, COND_None, REPNOTIFY_Always);
+        DOREPLIFETIME(ThisClass, FullName);
+        DOREPLIFETIME(ThisClass, Age);
+        DOREPLIFETIME(ThisClass, BloodType);
 }
 
 
@@ -101,11 +104,12 @@ void AEMRPatient::InitializeFromPatientData(const UEMRPatientData* InPatientData
 		return;
 	}
 
-	PatientData = InPatientData;
+        PatientData = InPatientData;
 
         if (HasAuthority())
         {
                 PatientDataID = InPatientData->GetPrimaryAssetId();
+                GenerateIdentityFromData();
 
                 ApplyPatientVisuals();
                 ApplyPatientAttributes();
@@ -411,6 +415,9 @@ void AEMRPatient::ResetForPooling()
         PatientData = nullptr;
         PatientDataID = FPrimaryAssetId();
         bCanReceiveTreatment = false;
+        FullName = FText();
+        Age = 0;
+        BloodType = FGameplayTag::EmptyTag;
         ActivePatienceDrainEffectHandle.Invalidate();
         CachedDifficultyTuning.Reset();
 }
@@ -523,6 +530,26 @@ void AEMRPatient::OnRep_PatientDataID()
         LoadPatientDataFromID();
 
         BuildAttributeToTagMap();
+}
+
+
+void AEMRPatient::GenerateIdentityFromData()
+{
+    if (!PatientData)
+    {
+        return;
+    }
+
+    const FText RandomName = PatientData->GetRandomName();
+    if (!RandomName.IsEmpty())
+    {
+        FullName = RandomName;
+    }
+
+    Age = PatientData->GetRandomAge();
+
+    const FGameplayTag RandomBloodType = PatientData->GetRandomBloodType();
+    BloodType = RandomBloodType.IsValid() ? RandomBloodType : FGameplayTag::EmptyTag;
 }
 
 

@@ -55,15 +55,15 @@ public:
 	static FPrimaryAssetType GetPatientAssetType();
 	
 	
-	// Identity Getters
-	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	FText GetFullName() const { return FullName; }
+        // Identity Getters
+        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+        FText GetRandomName() const;
 
-	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	int32 GetAge() const { return Age; }
+        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+        int32 GetRandomAge() const;
 
-	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	FGameplayTag GetBloodType() const { return BloodType; }
+        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+        FGameplayTag GetRandomBloodType() const;
 
     UFUNCTION(BlueprintPure, Category = "EMR|Patient")
     FGameplayTag GetParticularity() const { return Type; }
@@ -107,15 +107,18 @@ public:
 
 	
 private:
-	// Identity
-	UPROPERTY(EditAnywhere, Category = "EMR|Identity")
-	FText FullName;
+        // Identity
+        UPROPERTY(EditAnywhere, Category = "EMR|Identity")
+        TArray<FText> AvailableNames;
 
-	UPROPERTY(EditAnywhere, Category = "EMR|Identity")
-	int32 Age;
+        UPROPERTY(EditAnywhere, Category = "EMR|Identity")
+        int32 MinAge = 0;
 
-	UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.BloodType"))
-	FGameplayTag BloodType;
+        UPROPERTY(EditAnywhere, Category = "EMR|Identity")
+        int32 MaxAge = 0;
+
+        UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.BloodType"))
+        FGameplayTagContainer AvailableBloodTypes;
 
     UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Type"))
     FGameplayTag Type;
