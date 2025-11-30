@@ -68,7 +68,7 @@ private:
     FLinearColor SeverityBlackColor = FLinearColor(0.05f, 0.05f, 0.05f, 1.0f);
 
 
-    UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "EMR|UI|PatientCaller", AllowPrivateAccess = true)
+    UPROPERTY(BlueprintReadOnly, meta = (BindWidget), Category = "EMR|UI|PatientCaller", meta = (AllowPrivateAccess = true))
     TObjectPtr<UBorder> Border_SeverityOutline;
 
 

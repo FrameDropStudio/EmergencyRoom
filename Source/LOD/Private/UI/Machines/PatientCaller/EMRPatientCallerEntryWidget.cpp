@@ -82,19 +82,19 @@ void UEMRPatientCallerEntryWidget::UpdateSeverityBorder()
         {
             const FGameplayTag SeverityTag = PatientData->GetSeverity();
 
-            if (SeverityTag.MatchesTagExact(EMR::Patient::Severity::Red))
+            if (SeverityTag.MatchesTagExact(EMRTags::Patient::Severity::Red))
             {
                 BorderColor = SeverityRedColor;
             }
-            else if (SeverityTag.MatchesTagExact(EMR::Patient::Severity::Yellow))
+            else if (SeverityTag.MatchesTagExact(EMRTags::Patient::Severity::Yellow))
             {
                 BorderColor = SeverityYellowColor;
             }
-            else if (SeverityTag.MatchesTagExact(EMR::Patient::Severity::Green))
+            else if (SeverityTag.MatchesTagExact(EMRTags::Patient::Severity::Green))
             {
                 BorderColor = SeverityGreenColor;
             }
-            else if (SeverityTag.MatchesTagExact(EMR::Patient::Severity::Black))
+            else if (SeverityTag.MatchesTagExact(EMRTags::Patient::Severity::Black))
             {
                 BorderColor = SeverityBlackColor;
             }
