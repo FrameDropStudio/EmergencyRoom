@@ -1,10 +1,13 @@
 #include "UI/Machines/PatientCaller/EMRPatientCallerEntryWidget.h"
 
 #include "Components/Button.h"
+#include "Components/Border.h"
 #include "UI/Machines/PatientCaller/EMRPatientCallerEntryItem.h"
 #include "UI/Patient/EMRPatientFolderWidget.h"
 #include "UI/Patient/EMRPatientUIController.h"
 #include "Characters/Patient/EMRPatient.h"
+#include "Characters/Patient/EMRPatientData.h"
+#include "GAS/EMRTags.h"
 
 
 void UEMRPatientCallerEntryWidget::NativeConstruct()
@@ -38,13 +41,15 @@ void UEMRPatientCallerEntryWidget::InitializeEntry(AEMRPatient* InPatient, UEMRP
 
     Patient = InPatient;
     UIController = InUIController;
-	
 
-	if (Widget_PatientFolderWidget)
-	{
-		Widget_PatientFolderWidget->InitializePatientFolder(InUIController);
-	}
-	
+
+        if (Widget_PatientFolderWidget)
+        {
+                Widget_PatientFolderWidget->InitializePatientFolder(InUIController);
+        }
+
+    UpdateSeverityBorder();
+
     if (Button_Call)
     {
         Button_Call->OnClicked.AddDynamic(this, &UEMRPatientCallerEntryWidget::OnCallButtonClicked);
@@ -62,6 +67,43 @@ void UEMRPatientCallerEntryWidget::ResetEntry()
 }
 
 
+void UEMRPatientCallerEntryWidget::UpdateSeverityBorder()
+{
+    if (!Border_SeverityOutline)
+    {
+        return;
+    }
+
+    FLinearColor BorderColor = FLinearColor::Transparent;
+
+    if (const AEMRPatient* PatientPtr = Patient.Get())
+    {
+        if (const UEMRPatientData* PatientData = PatientPtr->GetPatientData())
+        {
+            const FGameplayTag SeverityTag = PatientData->GetSeverity();
+
+            if (SeverityTag.MatchesTagExact(EMR::Patient::Severity::Red))
+            {
+                BorderColor = SeverityRedColor;
+            }
+            else if (SeverityTag.MatchesTagExact(EMR::Patient::Severity::Yellow))
+            {
+                BorderColor = SeverityYellowColor;
+            }
+            else if (SeverityTag.MatchesTagExact(EMR::Patient::Severity::Green))
+            {
+                BorderColor = SeverityGreenColor;
+            }
+            else if (SeverityTag.MatchesTagExact(EMR::Patient::Severity::Black))
+            {
+                BorderColor = SeverityBlackColor;
+            }
+        }
+    }
+
+    Border_SeverityOutline->SetBrushColor(BorderColor);
+}
+
 void UEMRPatientCallerEntryWidget::ClearEntry()
 {
     if (Button_Call)
@@ -72,6 +114,11 @@ void UEMRPatientCallerEntryWidget::ClearEntry()
     if (Widget_PatientFolderWidget)
     {
         Widget_PatientFolderWidget->Cleanup();
+    }
+
+    if (Border_SeverityOutline)
+    {
+        Border_SeverityOutline->SetBrushColor(FLinearColor::Transparent);
     }
 
     if (UIController)

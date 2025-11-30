@@ -6,6 +6,7 @@
 #include "EMRPatientCallerEntryWidget.generated.h"
 
 class UButton;
+class UBorder;
 class UHorizontalBox;
 class USizeBox;
 class UTextBlock;
@@ -46,12 +47,31 @@ protected:
     TObjectPtr<UEMRPatientUIController> UIController;
 
 private:
+    void UpdateSeverityBorder();
+
     void ClearEntry();
 
     UFUNCTION()
     void OnCallButtonClicked();
 
-	
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI|PatientCaller", meta = (AllowPrivateAccess = true))
+    FLinearColor SeverityRedColor = FLinearColor(0.82f, 0.16f, 0.16f, 1.0f);
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI|PatientCaller", meta = (AllowPrivateAccess = true))
+    FLinearColor SeverityYellowColor = FLinearColor(0.93f, 0.83f, 0.12f, 1.0f);
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI|PatientCaller", meta = (AllowPrivateAccess = true))
+    FLinearColor SeverityGreenColor = FLinearColor(0.13f, 0.65f, 0.18f, 1.0f);
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI|PatientCaller", meta = (AllowPrivateAccess = true))
+    FLinearColor SeverityBlackColor = FLinearColor(0.05f, 0.05f, 0.05f, 1.0f);
+
+
+    UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "EMR|UI|PatientCaller", AllowPrivateAccess = true)
+    TObjectPtr<UBorder> Border_SeverityOutline;
+
+
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UButton> Button_Call;
 	
