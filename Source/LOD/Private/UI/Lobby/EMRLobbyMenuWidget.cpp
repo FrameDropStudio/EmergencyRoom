@@ -184,7 +184,7 @@ void UEMRLobbyMenuWidget::HandleLocalReadyStateChanged(bool bIsReady)
 void UEMRLobbyMenuWidget::HandleSessionEntryGenerated(UUserWidget& Widget)
 {
     UEMRLobbySessionEntryWidget* SessionEntryWidget = Cast<UEMRLobbySessionEntryWidget>(&Widget);
-    UEMRLobbySessionEntryObject* EntryObject = SessionEntryWidget ? Cast<UEMRLobbySessionEntryObject>(SessionEntryWidget->GetListItemObject()) : nullptr;
+    UEMRLobbySessionEntryObject* EntryObject = SessionEntryWidget->GetListItem<UEMRLobbySessionEntryObject>();
 
     if (!SessionEntryWidget || !EntryObject)
     {

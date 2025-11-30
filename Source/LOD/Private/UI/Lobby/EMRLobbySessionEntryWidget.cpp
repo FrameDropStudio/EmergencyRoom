@@ -5,8 +5,7 @@
 
 void UEMRLobbySessionEntryWidget::NativeOnListItemObjectSet(UObject* ListItemObject)
 {
-    Super::NativeOnListItemObjectSet(ListItemObject);
-
+	
     SessionEntryObject = Cast<UEMRLobbySessionEntryObject>(ListItemObject);
 
     if (Button_Join && !Button_Join->OnClicked.IsAlreadyBound(this, &ThisClass::HandleJoinClicked))

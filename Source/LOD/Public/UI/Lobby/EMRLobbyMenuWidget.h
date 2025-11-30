@@ -95,8 +95,7 @@ protected:
 
     UFUNCTION()
     void HandleLocalReadyStateChanged(bool bIsReady);
-
-    UFUNCTION()
+	
     void HandleSessionEntryGenerated(UUserWidget& Widget);
 
     UFUNCTION()
@@ -158,7 +157,7 @@ private:
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UButton> Button_StartMatch;
 
-    UPROPERTY(meta = (BindWidgetOptional))
+    UPROPERTY(meta = (BindWidget))
     TObjectPtr<UListView> ListView_Sessions;
 
     UPROPERTY(meta = (BindWidget))
