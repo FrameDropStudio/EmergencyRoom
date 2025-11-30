@@ -3,26 +3,40 @@
 
 #include "Components/CanvasPanel.h"
 #include "Components/WidgetSwitcher.h"
+#include "Framework/EMRNightShiftGameState.h"
+#include "UI/Hub/EMRHubNightShiftSelectionWidget.h"
+#include "UI/Hub/EMRNightShiftSummaryWidget.h"
 #include "UI/Shop/EMRShopWidget.h"
 
 
 
 void UEMRGameplayWidget::NativeConstruct()
 {
-	Super::NativeConstruct();
-	
-	GetOwningPlayer()->SetShowMouseCursor(false);
-	SetFocusToGameOnly();
-	
-	
-	if (Widget_Shop)
-	{
-		FWidgetTransform ShopTransform;
-		ShopTransform.Scale = FVector2D::ZeroVector;
-		Widget_Shop->SetRenderTransform(ShopTransform);
+        Super::NativeConstruct();
 
-		Widget_Shop->SetVisibility(ESlateVisibility::HitTestInvisible);
-	}
+        GetOwningPlayer()->SetShowMouseCursor(false);
+        SetFocusToGameOnly();
+	
+	
+        if (Widget_Shop)
+        {
+                FWidgetTransform ShopTransform;
+                ShopTransform.Scale = FVector2D::ZeroVector;
+                Widget_Shop->SetRenderTransform(ShopTransform);
+
+                Widget_Shop->SetVisibility(ESlateVisibility::HitTestInvisible);
+        }
+
+        BindToRunState();
+        UpdateNightShiftWidgetsVisibility();
+}
+
+
+void UEMRGameplayWidget::NativeDestruct()
+{
+        UnbindFromRunState();
+
+        Super::NativeDestruct();
 }
 
 
@@ -63,9 +77,9 @@ void UEMRGameplayWidget::CloseShop()
 
 void UEMRGameplayWidget::SetOwningPawnInputEnabled(bool bIsPawnInputEnabled)
 {
-	if (bIsPawnInputEnabled)
-	{
-		GetOwningPlayerPawn()->EnableInput(GetOwningPlayer());
+        if (bIsPawnInputEnabled)
+        {
+                GetOwningPlayerPawn()->EnableInput(GetOwningPlayer());
 	}
 	else
 	{
@@ -89,5 +103,65 @@ void UEMRGameplayWidget::SetFocusToGameOnly()
 {
 	FInputModeGameOnly GameOnlyInputMode;
 
-	GetOwningPlayer()->SetInputMode(GameOnlyInputMode);
+        GetOwningPlayer()->SetInputMode(GameOnlyInputMode);
+}
+
+
+void UEMRGameplayWidget::BindToRunState()
+{
+        if (UWorld* World = GetWorld())
+        {
+                CachedNightShiftGameState = World->GetGameState<AEMRNightShiftGameState>();
+        }
+
+        if (AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get())
+        {
+                if (!RunPhaseChangedHandle.IsValid())
+                {
+                        RunPhaseChangedHandle = RunGS->OnRunPhaseChanged().AddUObject(
+                                this,
+                                &ThisClass::HandleRunPhaseChanged);
+                }
+        }
+}
+
+
+void UEMRGameplayWidget::UnbindFromRunState()
+{
+        if (AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get())
+        {
+                if (RunPhaseChangedHandle.IsValid())
+                {
+                        RunGS->OnRunPhaseChanged().Remove(RunPhaseChangedHandle);
+                        RunPhaseChangedHandle.Reset();
+                }
+        }
+
+        CachedNightShiftGameState.Reset();
+}
+
+
+void UEMRGameplayWidget::HandleRunPhaseChanged(EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/)
+{
+        UpdateNightShiftWidgetsVisibility();
+}
+
+
+void UEMRGameplayWidget::UpdateNightShiftWidgetsVisibility()
+{
+        const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
+
+        const bool bIsInHub = RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub;
+        const bool bBetweenNightShiftsInCycle = bIsInHub && RunGS->GetNightShiftIndexInCycle() > 0;
+
+        if (Widget_NightShiftSelection)
+        {
+                Widget_NightShiftSelection->SetVisibility(bIsInHub ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+        }
+
+        if (Widget_NightShiftSummary)
+        {
+                Widget_NightShiftSummary->SetVisibility(
+                        bBetweenNightShiftsInCycle ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+        }
 }
