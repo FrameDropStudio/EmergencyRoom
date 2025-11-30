@@ -18,8 +18,8 @@ public:
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR", meta = (Categories = "EMR.Patient.Pathology"))
         FGameplayTag Pathology;
 
-        /** Exams (machine tags) that must be completed for the pathology. */
-        UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR", meta = (Categories = "EMR.Machine"))
+        /** Exams (gameplay ability exam tags) that must be completed for the pathology. */
+        UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR", meta = (Categories = "EMR.Abilities.Exam"))
         FGameplayTagContainer RequiredExams;
 
         /** Whether the pathology should match using the GameplayTag hierarchy. */

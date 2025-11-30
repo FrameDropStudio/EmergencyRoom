@@ -26,8 +26,8 @@ protected:
     virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
 
 private:
-    UPROPERTY(VisibleAnywhere, Category = "EMR|XRay", meta = (Categories = "EMR.Machine.XRay"))
-    FGameplayTag XRayMachineTag;
+    UPROPERTY(VisibleAnywhere, Category = "EMR|XRay", meta = (Categories = "EMR.Abilities.Exam"))
+    FGameplayTag XRayExamTag;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay")
     float CompletionAnimationDuration = 1.0f;

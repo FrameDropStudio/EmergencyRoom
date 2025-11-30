@@ -14,17 +14,17 @@ struct LOD_API FEMRExamMachineCompletionMapping : public FTableRowBase
         GENERATED_BODY()
 
 public:
-        /** The machine/exam gameplay tag (e.g. EMR.Machine.CTScan). */
-        UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR", meta = (Categories = "EMR.Machine"))
-        FGameplayTag ExamMachineTag;
+        /** The gameplay tag of the exam to complete (e.g. EMR.Abilities.Exam.CTScan). */
+        UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR", meta = (Categories = "EMR.Abilities.Exam"))
+        FGameplayTag ExamTag;
 
         /** The gameplay tag that should be granted when the exam has been successfully completed. */
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR", meta = (Categories = "EMR.Patient.Exam.Completed"))
         FGameplayTag CompletionTag;
 
-        /** Whether ExamMachineTag should be matched using GameplayTag hierarchy comparisons. */
+        /** Whether ExamTag should be matched using GameplayTag hierarchy comparisons. */
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR")
-        bool bMatchMachineByHierarchy = true;
+        bool bMatchExamByHierarchy = true;
 
         /** Whether CompletionTag should be matched using GameplayTag hierarchy comparisons. */
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR")
