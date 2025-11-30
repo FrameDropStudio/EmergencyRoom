@@ -325,12 +325,12 @@ namespace EMRTags
             UE_DECLARE_GAMEPLAY_TAG_EXTERN(LabAnalyzer);
         }
 
-		namespace Difficulty
+		namespace Severity
 		{
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Level1); 
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Level2);  
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Level3); 
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Level4);   
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Green); 
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Yellow);  
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Red); 
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Black);   
 		}
 
 		namespace ExamQueue
