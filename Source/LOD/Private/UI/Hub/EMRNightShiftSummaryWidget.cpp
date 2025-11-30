@@ -1,6 +1,7 @@
 #include "UI/Hub/EMRNightShiftSummaryWidget.h"
 
 #include "Components/TextBlock.h"
+#include "Engine/World.h"
 
 void UEMRNightShiftSummaryWidget::NativeConstruct()
 {
@@ -66,13 +67,27 @@ void UEMRNightShiftSummaryWidget::HandleSummaryChanged(const FEMRNightShiftSumma
 
 void UEMRNightShiftSummaryWidget::RefreshFromSummary(const FEMRNightShiftSummary& Summary, const AEMRNightShiftGameState* RunGS)
 {
-    if (!Summary.bIsValid)
+    const AEMRNightShiftGameState* EffectiveRunState = RunGS;
+    if (!EffectiveRunState)
     {
-        SetVisibility(ESlateVisibility::Collapsed);
-        return;
+        if (const UWorld* World = GetWorld())
+        {
+            EffectiveRunState = World->GetGameState<AEMRNightShiftGameState>();
+        }
     }
 
-    SetVisibility(ESlateVisibility::Visible);
+    const bool bShouldDisplay =
+        Summary.bIsValid &&
+        EffectiveRunState &&
+        EffectiveRunState->GetRunPhase() == EER_RunPhase::Hub &&
+        EffectiveRunState->GetNightShiftIndexInCycle() > 0;
+
+    SetVisibility(bShouldDisplay ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+
+    if (!bShouldDisplay)
+    {
+        return;
+    }
 
     if (Text_PatientsTreated)
     {
