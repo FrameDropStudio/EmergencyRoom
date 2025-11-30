@@ -20,42 +20,37 @@ FPrimaryAssetType UEMRPatientData::GetPatientAssetType()
 
 FText UEMRPatientData::GetRandomName() const
 {
-    if (AvailableNames.IsEmpty())
+    if (!IdentityPool)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientData] IdentityPool not set for %s"), *GetName());
         return FText();
     }
 
-    const int32 RandomIndex = FMath::RandRange(0, AvailableNames.Num() - 1);
-    return AvailableNames[RandomIndex];
+    return IdentityPool->GetRandomName();
 }
 
 
 int32 UEMRPatientData::GetRandomAge() const
 {
-    const int32 AgeMin = FMath::Min(MinAge, MaxAge);
-    const int32 AgeMax = FMath::Max(MinAge, MaxAge);
-
-    if (AgeMax <= 0)
+    if (!IdentityPool)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientData] IdentityPool not set for %s"), *GetName());
         return 0;
     }
 
-    return FMath::RandRange(AgeMin, AgeMax);
+    return IdentityPool->GetRandomAge();
 }
 
 
 FGameplayTag UEMRPatientData::GetRandomBloodType() const
 {
-    TArray<FGameplayTag> BloodTypeArray;
-    AvailableBloodTypes.GetGameplayTagArray(BloodTypeArray);
-
-    if (BloodTypeArray.IsEmpty())
+    if (!IdentityPool)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientData] IdentityPool not set for %s"), *GetName());
         return FGameplayTag::EmptyTag;
     }
 
-    const int32 RandomIndex = FMath::RandRange(0, BloodTypeArray.Num() - 1);
-    return BloodTypeArray[RandomIndex];
+    return IdentityPool->GetRandomBloodType();
 }
 
 

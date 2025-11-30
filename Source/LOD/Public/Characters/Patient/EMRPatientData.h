@@ -7,6 +7,7 @@
 #include "GameplayTagContainer.h"
 #include "Engine/DataAsset.h"
 #include "Engine/DataTable.h"
+#include "Characters/Patient/EMRPatientIdentityPoolData.h"
 #include "EMRPatientData.generated.h"
 
 class UGameplayEffect;
@@ -109,16 +110,7 @@ public:
 private:
         // Identity
         UPROPERTY(EditAnywhere, Category = "EMR|Identity")
-        TArray<FText> AvailableNames;
-
-        UPROPERTY(EditAnywhere, Category = "EMR|Identity")
-        int32 MinAge = 0;
-
-        UPROPERTY(EditAnywhere, Category = "EMR|Identity")
-        int32 MaxAge = 0;
-
-        UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.BloodType"))
-        FGameplayTagContainer AvailableBloodTypes;
+        TObjectPtr<const UEMRPatientIdentityPoolData> IdentityPool;
 
     UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Type"))
     FGameplayTag Type;
