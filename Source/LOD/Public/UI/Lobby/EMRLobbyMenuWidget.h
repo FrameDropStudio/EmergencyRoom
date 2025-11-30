@@ -42,9 +42,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Lobby")
     void RefreshSessions();
 
-    /** Join the cached session result at the provided index. */
+    /** Join the provided session search entry. */
     UFUNCTION(BlueprintCallable, Category = "EMR|Lobby")
-    void JoinSessionByIndex(int32 SearchResultIndex);
+    void JoinSessionFromEntry(const FEMRSessionSearchEntry& SessionEntry);
 
     /** Directly travel to an address (IP:Port or URL). */
     UFUNCTION(BlueprintCallable, Category = "EMR|Lobby")
@@ -100,9 +100,6 @@ protected:
     void HandleRefreshButtonClicked();
 
     UFUNCTION()
-    void HandleJoinByIndexButtonClicked();
-
-    UFUNCTION()
     void HandleJoinByAddressButtonClicked();
 
     UFUNCTION()
@@ -116,9 +113,6 @@ protected:
 
     UFUNCTION()
     void HandlePublicConnectionsChanged(float NewValue);
-
-    UFUNCTION()
-    void HandleMaxResultsChanged(float NewValue);
 
     void UpdateLobbyCounts(int32 ReadyPlayers, int32 ConnectedPlayers);
     void UpdateStatusMessage(const FString& Message);
@@ -149,9 +143,6 @@ private:
     TObjectPtr<UButton> Button_RefreshSessions;
 
     UPROPERTY(meta = (BindWidget))
-    TObjectPtr<UButton> Button_JoinByIndex;
-
-    UPROPERTY(meta = (BindWidget))
     TObjectPtr<UButton> Button_JoinByAddress;
 
     UPROPERTY(meta = (BindWidget))
@@ -167,13 +158,7 @@ private:
     TObjectPtr<USpinBox> SpinBox_PublicConnections;
 
     UPROPERTY(meta = (BindWidget))
-    TObjectPtr<USpinBox> SpinBox_MaxResults;
-
-    UPROPERTY(meta = (BindWidget))
     TObjectPtr<UEditableTextBox> TextBox_Address;
-
-    UPROPERTY(meta = (BindWidget))
-    TObjectPtr<UEditableTextBox> TextBox_SearchIndex;
 
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> Text_LobbyCounts;
