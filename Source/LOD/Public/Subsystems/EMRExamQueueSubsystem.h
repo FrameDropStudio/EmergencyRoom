@@ -41,7 +41,7 @@ struct FEMRExamRequirementCacheEntry
     FGameplayTag Pathology;
 
     UPROPERTY()
-    FGameplayTagContainer RequiredMachineTags;
+    FGameplayTagContainer RequiredExamTags;
 
     UPROPERTY()
     FGameplayTagContainer RequiredCompletionTags;
@@ -88,6 +88,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|ExamQueue")
     AEMRPatient* GetNextPatientFromExamQueue(FGameplayTag ExamTag);
 
+    UFUNCTION(BlueprintCallable, Category = "EMR|ExamQueue")
+    AEMRPatient* GetNextPatientForMachine(FGameplayTag MachineTag);
+
 
     UFUNCTION(BlueprintPure, Category = "EMR|ExamQueue")
     bool IsQueueEmpty(FGameplayTag ExamTag) const;
@@ -103,9 +106,12 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "EMR|ExamQueue")
     void RemovePatientFromAllQueues(AEMRPatient* Patient);
-	
+
     UFUNCTION(BlueprintPure, Category = "EMR|ExamQueue")
     TArray<AEMRPatient*> GetAllPatientsInExamQueue(FGameplayTag ExamTag) const;
+
+    UFUNCTION(BlueprintPure, Category = "EMR|ExamQueue")
+    FGameplayTag GetMachineTagForExam(FGameplayTag ExamTag) const;
 
 private:
     TMap<FGameplayTag, TArray<AEMRPatient*>> ExamQueueMap;
@@ -119,6 +125,8 @@ private:
     FGameplayTag GetQueueTagForExam(FGameplayTag ExamTag) const;
 
     void NotifyMachinesOfType(FGameplayTag ExamTag);
+
+    const FEMRExamQueueMapping* GetExamQueueMapping(const FGameplayTag& ExamTag) const;
 
     bool HasAnyQueueTags(AEMRPatient* Patient) const;
 
@@ -155,7 +163,7 @@ private:
 
     FGameplayTagContainer GetRequiredExamCompletionTagsForPatient(AEMRPatient* Patient) const;
 
-    FGameplayTagContainer GetRequiredExamMachineTagsForPatient(AEMRPatient* Patient) const;
+    FGameplayTagContainer GetRequiredExamTagsForPatient(AEMRPatient* Patient) const;
 
     FGameplayTagContainer GetCompletedExamTagsOnPatient(AEMRPatient* Patient) const;
 
@@ -163,9 +171,9 @@ private:
 
     void StoreCompletedExamEffectHandle(AEMRPatient* Patient, FGameplayTag CompletedTag, FActiveGameplayEffectHandle Handle);
 
-    FGameplayTag ConvertExamMachineTagToCompletionTag(const FGameplayTag& ExamTag) const;
+    FGameplayTag ConvertExamTagToCompletionTag(const FGameplayTag& ExamTag) const;
 
-    FGameplayTag ConvertCompletionTagToExamMachineTag(const FGameplayTag& CompletedTag) const;
+    FGameplayTag ConvertCompletionTagToExamTag(const FGameplayTag& CompletedTag) const;
 
     void LoadSubsystemConfig();
 
@@ -175,6 +183,6 @@ private:
 
     mutable TArray<FEMRExamMachineCompletionMapping> CachedExamCompletionMappings;
 
-	mutable TMap<FGameplayTag, FGameplayTagContainer> CachedRequiredMachinesByPathology;
-	mutable TMap<FGameplayTag, FGameplayTagContainer> CachedRequiredCompletionsByPathology;
+        mutable TMap<FGameplayTag, FGameplayTagContainer> CachedRequiredExamsByPathology;
+        mutable TMap<FGameplayTag, FGameplayTagContainer> CachedRequiredCompletionsByPathology;
 };

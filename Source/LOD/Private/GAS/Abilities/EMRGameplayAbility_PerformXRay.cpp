@@ -18,7 +18,7 @@ UEMRGameplayAbility_PerformXRay::UEMRGameplayAbility_PerformXRay()
 	TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
 	AbilityTriggers.Add(TriggerData);
     
-    XRayMachineTag = EMRTags::Machine::XRay;
+    XRayExamTag = EMRTags::Abilities::Exam::XRay;
 }
 
 
@@ -54,13 +54,13 @@ void UEMRGameplayAbility_PerformXRay::ActivateAbility(const FGameplayAbilitySpec
 		{
 			if (UGameInstance* GameInstance = World->GetGameInstance())
 			{
-				if (UEMRExamQueueSubsystem* ExamQueue = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
-				{
-					ExamQueue->CompleteExamForPatient(Patient, XRayMachineTag, true);
-				}
-			}
-		}
-    }
+                                if (UEMRExamQueueSubsystem* ExamQueue = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
+                                {
+                                        ExamQueue->CompleteExamForPatient(Patient, XRayExamTag, true);
+                                }
+                                }
+                        }
+                }
 
 
 	AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetAvatarActorFromActorInfo()->GetInstigatorController());

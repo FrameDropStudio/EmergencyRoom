@@ -90,30 +90,34 @@ FRotator AEMRBaseMachine::GetPatientWaitPointRotation() const
 
 void AEMRBaseMachine::OnPatientAddedToQueue(FGameplayTag ExamTag)
 {
-	if (!ExamTag.MatchesTag(MachineTypeTag))
-	{
-		UE_LOG(LogTemp, Log, TEXT("[Machine %s] Exam type mismatch (expected %s, got %s)"), 
-			*GetName(), *MachineTypeTag.ToString(), *ExamTag.ToString());
-		return;
-	}
-	
-	if (!bOccupied)
-	{
-		TryAssignNextPatient();
-	}
+        const UEMRExamQueueSubsystem* QueueSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
+        const FGameplayTag MachineTagForExam = QueueSubsystem ? QueueSubsystem->GetMachineTagForExam(ExamTag) : FGameplayTag::EmptyTag;
+        if (!MachineTagForExam.IsValid() || !MachineTagForExam.MatchesTag(MachineTypeTag))
+        {
+                UE_LOG(LogTemp, Log, TEXT("[Machine %s] Exam type mismatch (expected %s, got %s)"),
+                        *GetName(), *MachineTypeTag.ToString(), *ExamTag.ToString());
+                return;
+        }
+
+        if (!bOccupied)
+        {
+                TryAssignNextPatient();
+        }
 }
 
 
 void AEMRBaseMachine::OnExamCompleted(FGameplayTag ExamTag)
 {
-	if (!ExamTag.MatchesTag(MachineTypeTag))
-	{
-		UE_LOG(LogTemp, Log, TEXT("[Machine %s] Exam type mismatch (expected %s, got %s)"), 
-			*GetName(), *MachineTypeTag.ToString(), *ExamTag.ToString());
-		return;
-	}
-	
-	ReleasePatient();
+        const UEMRExamQueueSubsystem* QueueSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
+        const FGameplayTag MachineTagForExam = QueueSubsystem ? QueueSubsystem->GetMachineTagForExam(ExamTag) : FGameplayTag::EmptyTag;
+        if (!MachineTagForExam.IsValid() || !MachineTagForExam.MatchesTag(MachineTypeTag))
+        {
+                UE_LOG(LogTemp, Log, TEXT("[Machine %s] Exam type mismatch (expected %s, got %s)"),
+                        *GetName(), *MachineTypeTag.ToString(), *ExamTag.ToString());
+                return;
+        }
+
+        ReleasePatient();
 }
 
 
@@ -124,17 +128,17 @@ void AEMRBaseMachine::TryAssignNextPatient()
 		return;
 	}
 
-	UEMRExamQueueSubsystem* QueueSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
-	if (!QueueSubsystem)
-	{
-		return;
-	}
+        UEMRExamQueueSubsystem* QueueSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
+        if (!QueueSubsystem)
+        {
+                return;
+        }
 
-	AEMRPatient* NextPatientInQueue = QueueSubsystem->GetNextPatientFromExamQueue(MachineTypeTag);
-	if (NextPatientInQueue)
-	{
-		AssignPatient(NextPatientInQueue);
-	}
+        AEMRPatient* NextPatientInQueue = QueueSubsystem->GetNextPatientForMachine(MachineTypeTag);
+        if (NextPatientInQueue)
+        {
+                AssignPatient(NextPatientInQueue);
+        }
 }
 
 
