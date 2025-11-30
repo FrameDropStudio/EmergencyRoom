@@ -181,10 +181,10 @@ void UEMRLobbyMenuWidget::HandleLocalReadyStateChanged(bool bIsReady)
     UpdateReadyToggle(bIsReady);
 }
 
-void UEMRLobbyMenuWidget::HandleSessionEntryInitialized(UUserWidget& Widget, UObject* ListItem)
+void UEMRLobbyMenuWidget::HandleSessionEntryGenerated(UUserWidget& Widget)
 {
     UEMRLobbySessionEntryWidget* SessionEntryWidget = Cast<UEMRLobbySessionEntryWidget>(&Widget);
-    UEMRLobbySessionEntryObject* EntryObject = Cast<UEMRLobbySessionEntryObject>(ListItem);
+    UEMRLobbySessionEntryObject* EntryObject = SessionEntryWidget ? Cast<UEMRLobbySessionEntryObject>(SessionEntryWidget->GetListItemObject()) : nullptr;
 
     if (!SessionEntryWidget || !EntryObject)
     {
@@ -359,7 +359,7 @@ void UEMRLobbyMenuWidget::BindWidgetCallbacks()
 
     if (ListView_Sessions)
     {
-        ListView_Sessions->OnEntryInitialized().AddUObject(this, &ThisClass::HandleSessionEntryInitialized);
+        ListView_Sessions->OnEntryWidgetGenerated().AddUObject(this, &ThisClass::HandleSessionEntryGenerated);
     }
 
     if (CheckBox_LANMatch)
@@ -409,7 +409,7 @@ void UEMRLobbyMenuWidget::UnbindWidgetCallbacks()
 
     if (ListView_Sessions)
     {
-        ListView_Sessions->OnEntryInitialized().RemoveAll(this);
+        ListView_Sessions->OnEntryWidgetGenerated().RemoveAll(this);
     }
 
     if (CheckBox_LANMatch)

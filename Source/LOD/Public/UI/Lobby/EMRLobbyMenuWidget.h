@@ -97,7 +97,7 @@ protected:
     void HandleLocalReadyStateChanged(bool bIsReady);
 
     UFUNCTION()
-    void HandleSessionEntryInitialized(UUserWidget& Widget, UObject* ListItem);
+    void HandleSessionEntryGenerated(UUserWidget& Widget);
 
     UFUNCTION()
     void HandleSessionJoinRequested(const FEMRSessionSearchEntry& SessionEntry);
