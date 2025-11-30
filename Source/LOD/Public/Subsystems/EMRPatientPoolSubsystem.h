@@ -9,7 +9,6 @@
 class AEMRPatient;
 class UEMRNightShiftDefinition;
 class UEMRPatientData;
-class UDataTable;
 class UEMRDifficultyTuningData;
 
 USTRUCT(BlueprintType)
@@ -35,8 +34,6 @@ struct FEMRPatientPoolDebugInfo
     UPROPERTY(BlueprintReadOnly, Category = "EMR|Spawn")
     FString CurrentNightShiftName;
 
-    UPROPERTY(BlueprintReadOnly, Category = "EMR|Spawn")
-    FString SpawnPreferencesTableName;
 };
 
 /**
@@ -73,11 +70,9 @@ public:
 private:
     void DestroyPooledPatients();
     void RefreshPatientDataCache();
-    void LoadSpawnPreferences();
     void LoadDifficultyTuning();
     const UEMRPatientData* SelectPatientData() const;
     const UEMRPatientData* SelectPatientDataWeighted() const;
-    float GetWeightBonusForSeverity(EEMRNightShiftDifficultyTier NightShiftDifficulty, const FGameplayTag& PatientSeverityTag) const;
     AEMRPatient* SpawnPatient() const;
     void DeactivatePatient(AEMRPatient& Patient) const;
 
@@ -100,10 +95,6 @@ private:
     /** Current NightShift definition used for spawn weighting. */
     UPROPERTY()
     TObjectPtr<const UEMRNightShiftDefinition> CurrentNightShiftDefinition = nullptr;
-
-    /** Cached spawn preferences table loaded from SubsystemConfig. */
-    UPROPERTY()
-    TObjectPtr<UDataTable> CachedSpawnPreferencesTable = nullptr;
 
     UPROPERTY()
     TObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuning = nullptr;

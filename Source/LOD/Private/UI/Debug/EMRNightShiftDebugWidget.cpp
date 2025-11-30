@@ -210,5 +210,5 @@ void UEMRNightShiftDebugWidget::AppendPatientPoolSection(FStringBuilderBase& Bui
 
     Builder.Appendf(TEXT("TargetSize: %d | Inactive: %d | ActiveTracked: %d\n"), DebugInfo.TargetPoolSize, DebugInfo.InactivePatients, DebugInfo.ActiveTrackedPatients);
     Builder.Appendf(TEXT("CachedPatientData: %d | PatientClass: %s\n"), DebugInfo.CachedPatientData, *DebugInfo.PatientClassName);
-    Builder.Appendf(TEXT("NightShift: %s | SpawnPrefTable: %s\n"), *DebugInfo.CurrentNightShiftName, *DebugInfo.SpawnPreferencesTableName);
+    Builder.Appendf(TEXT("NightShift: %s\n"), *DebugInfo.CurrentNightShiftName);
 }
