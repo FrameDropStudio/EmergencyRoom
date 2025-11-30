@@ -107,10 +107,20 @@ namespace EMRTags
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ultrasound, "EMR.Abilities.Exam.Ultrasound", "Perform ultrasound");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrocardiogram, "EMR.Abilities.Exam.Electrocardiogram", "Perform electrocardiogram");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oximeter, "EMR.Abilities.Exam.Oximeter", "Use pulse oximeter");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(BloodTest, "EMR.Abilities.Exam.BloodTest", "Perform blood test");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(UrineDipstick, "EMR.Abilities.Exam.UrineDipstick", "Perform urine dipstick test");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Troponin, "EMR.Abilities.Exam.Troponin", "Test troponin levels");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Glucose, "EMR.Abilities.Exam.Glucose", "Test glucose levels");
+
+				namespace LabAnalyzer
+				{
+					UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Abilities.Exam.LabAnalyzer", "Perform blood and urine test");
+					UE_DEFINE_GAMEPLAY_TAG_COMMENT(CBC, "EMR.Abilities.Exam.LabAnalyzer.CBC", "Perform CBC test");
+					UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrolytes, "EMR.Abilities.Exam.LabAnalyzer.Electrolytes", "Perform Electrolytes test");
+					UE_DEFINE_GAMEPLAY_TAG_COMMENT(Lactate, "EMR.Abilities.Exam.LabAnalyzer.Lactate", "Perform Lactate test");
+					UE_DEFINE_GAMEPLAY_TAG_COMMENT(CRP, "EMR.Abilities.Exam.LabAnalyzer.CRP", "Perform CRP test");
+					UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ddimer, "EMR.Abilities.Exam.LabAnalyzer.Ddimer", "Perform Ddimer test");
+					UE_DEFINE_GAMEPLAY_TAG_COMMENT(Toxicology, "EMR.Abilities.Exam.LabAnalyzer.Toxicology", "Perform Toxicology test");
+					UE_DEFINE_GAMEPLAY_TAG_COMMENT(Troponin, "EMR.Abilities.Exam.LabAnalyzer.Troponin", "Test troponin levels");
+					UE_DEFINE_GAMEPLAY_TAG_COMMENT(Glucose, "EMR.Abilities.Exam.LabAnalyzer.Glucose", "Test glucose levels");
+					UE_DEFINE_GAMEPLAY_TAG_COMMENT(UrineDipstick, "EMR.Abilities.Exam.LabAnalyzer.UrineDipstick", "Perform urine dipstick test");
+				}
 			}
 
 			namespace Treatment
