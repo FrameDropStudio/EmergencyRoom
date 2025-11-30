@@ -283,8 +283,8 @@ void AEMRNightShiftGameState::SetRunPhase(EER_RunPhase NewPhase)
         }
     }
 
-    // Call on server if we need it to do someting on it
-    OnRep_RunPhase();
+    // Call on server so listeners react immediately, clients will get the replicated notification.
+    OnRep_RunPhase(PreviousPhase);
 }
 
 void AEMRNightShiftGameState::ResetNightShiftSummary()
@@ -560,9 +560,9 @@ void AEMRNightShiftGameState::ClearNightShiftSelectionLock()
 }
 
 
-void AEMRNightShiftGameState::OnRep_RunPhase()
+void AEMRNightShiftGameState::OnRep_RunPhase(EER_RunPhase PreviousPhase)
 {
-	
+    RunPhaseChangedDelegate.Broadcast(RunPhase, PreviousPhase);
 }
 
 

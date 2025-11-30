@@ -23,6 +23,7 @@ DECLARE_MULTICAST_DELEGATE(FOnNextNightShiftsAvailableChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionLockedChanged);
 DECLARE_MULTICAST_DELEGATE(FOnPendingTravelChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftOvertimeStarted);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnRunPhaseChanged, EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnNightShiftSummaryChanged, const struct FEMRNightShiftSummary&);
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnCycleInfoUpdated, int32 /*CycleIndex*/, float /*CycleQuota*/, float /*CycleStartRevenue*/);
 
@@ -144,6 +145,7 @@ public:
     FOnNightShiftSelectionLockedChanged& OnNightShiftSelectionLockedChanged() { return NightShiftSelectionLockedDelegate; }
     FOnPendingTravelChanged& OnPendingTravelChanged() { return PendingTravelChangedDelegate; }
     FOnNightShiftOvertimeStarted& OnNightShiftOvertimeStarted() { return NightShiftOvertimeStartedDelegate; }
+    FOnRunPhaseChanged& OnRunPhaseChanged() { return RunPhaseChangedDelegate; }
 
 	
 	// Functions call on GameMode
@@ -202,8 +204,8 @@ private:
 	 Phase & Run State
 	--------------------------*/
 	
-	UPROPERTY(ReplicatedUsing = OnRep_RunPhase, BlueprintReadOnly, Category="EMR|State", meta=(AllowPrivateAccess="true"))
-	EER_RunPhase RunPhase = EER_RunPhase::Hub;
+    UPROPERTY(ReplicatedUsing = OnRep_RunPhase, BlueprintReadOnly, Category="EMR|State", meta=(AllowPrivateAccess="true"))
+    EER_RunPhase RunPhase = EER_RunPhase::Hub;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|State", meta=(AllowPrivateAccess="true"))
 	bool bRunFailed = false;
@@ -250,7 +252,7 @@ private:
     TArray<TObjectPtr<UEMRNightShiftDefinition>> NextNightShiftsAvailable;
 
     FOnCycleInfoUpdated CycleInfoUpdatedDelegate;
-
+    FOnRunPhaseChanged RunPhaseChangedDelegate;
 
     FOnNextNightShiftsAvailableChanged NextNightShiftsChangedDelegate;
     FOnNightShiftSelectionLockedChanged NightShiftSelectionLockedDelegate;
@@ -263,7 +265,7 @@ private:
     --------------------------*/
 
 	UFUNCTION()
-	void OnRep_RunPhase();
+    void OnRep_RunPhase(EER_RunPhase PreviousPhase);
 
 	UFUNCTION()
 	void OnRep_CurrentCycleQuota();
