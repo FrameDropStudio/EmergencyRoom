@@ -8,8 +8,10 @@
 #include "Components/Button.h"
 #include "Components/CheckBox.h"
 #include "Components/EditableTextBox.h"
+#include "Components/ListView.h"
 #include "Components/SpinBox.h"
 #include "Components/TextBlock.h"
+#include "UI/Lobby/EMRLobbySessionEntryWidget.h"
 
 
 UEMRLobbyMenuWidget::UEMRLobbyMenuWidget(const FObjectInitializer& ObjectInitializer)
@@ -28,6 +30,8 @@ void UEMRLobbyMenuWidget::NativeOnInitialized()
     BindWidgetCallbacks();
     BindToSessionSubsystem();
     BindToLobbyState();
+
+    RefreshSessionList();
 }
 
 void UEMRLobbyMenuWidget::NativeDestruct()
@@ -139,6 +143,7 @@ void UEMRLobbyMenuWidget::HandleSessionsFound(const TArray<FEMRSessionSearchEntr
 {
     CachedResults = SearchResults;
 
+    RefreshSessionList();
     OnSessionsUpdated.Broadcast(CachedResults);
 
     const FString Status = CachedResults.Num() > 0
@@ -174,6 +179,34 @@ void UEMRLobbyMenuWidget::HandleLocalReadyStateChanged(bool bIsReady)
 {
     OnLocalReadyStateChanged.Broadcast(bIsReady);
     UpdateReadyToggle(bIsReady);
+}
+
+void UEMRLobbyMenuWidget::HandleSessionEntryInitialized(UUserWidget& Widget, UObject* ListItem)
+{
+    UEMRLobbySessionEntryWidget* SessionEntryWidget = Cast<UEMRLobbySessionEntryWidget>(&Widget);
+    UEMRLobbySessionEntryObject* EntryObject = Cast<UEMRLobbySessionEntryObject>(ListItem);
+
+    if (!SessionEntryWidget || !EntryObject)
+    {
+        return;
+    }
+
+    SessionEntryWidget->OnJoinClicked.RemoveDynamic(this, &ThisClass::HandleSessionJoinRequested);
+    SessionEntryWidget->OnJoinClicked.AddDynamic(this, &ThisClass::HandleSessionJoinRequested);
+}
+
+void UEMRLobbyMenuWidget::HandleSessionJoinRequested(const FEMRSessionSearchEntry& SessionEntry)
+{
+    const bool bIsFull = SessionEntry.MaxPlayers > 0 && SessionEntry.ConnectedPlayers >= SessionEntry.MaxPlayers;
+    if (bIsFull)
+    {
+        const FString Status = TEXT("Cette session est pleine.");
+        UpdateStatusMessage(Status);
+        OnStatusMessage.Broadcast(Status);
+        return;
+    }
+
+    JoinSessionFromEntry(SessionEntry);
 }
 
 void UEMRLobbyMenuWidget::HandleHostButtonClicked()
@@ -233,6 +266,25 @@ void UEMRLobbyMenuWidget::HandleReadyCheckChanged(bool bIsChecked)
 void UEMRLobbyMenuWidget::HandlePublicConnectionsChanged(float NewValue)
 {
     DefaultPublicConnections = FMath::Max(1, FMath::RoundToInt(NewValue));
+}
+
+void UEMRLobbyMenuWidget::RefreshSessionList()
+{
+    if (!ListView_Sessions)
+    {
+        return;
+    }
+
+    ListView_Sessions->ClearListItems();
+
+    for (const FEMRSessionSearchEntry& SessionEntry : CachedResults)
+    {
+        UEMRLobbySessionEntryObject* EntryObject = NewObject<UEMRLobbySessionEntryObject>(this);
+        EntryObject->Init(SessionEntry);
+        ListView_Sessions->AddItem(EntryObject);
+    }
+
+    ListView_Sessions->RequestRefresh();
 }
 
 void UEMRLobbyMenuWidget::UpdateLobbyCounts(int32 ReadyPlayers, int32 ConnectedPlayers)
@@ -305,6 +357,11 @@ void UEMRLobbyMenuWidget::BindWidgetCallbacks()
         Button_StartMatch->OnClicked.AddDynamic(this, &ThisClass::HandleStartMatchButtonClicked);
     }
 
+    if (ListView_Sessions)
+    {
+        ListView_Sessions->OnEntryInitialized().AddUObject(this, &ThisClass::HandleSessionEntryInitialized);
+    }
+
     if (CheckBox_LANMatch)
     {
         CheckBox_LANMatch->OnCheckStateChanged.AddDynamic(this, &ThisClass::HandleLANCheckChanged);
@@ -348,6 +405,11 @@ void UEMRLobbyMenuWidget::UnbindWidgetCallbacks()
     if (Button_StartMatch)
     {
         Button_StartMatch->OnClicked.RemoveDynamic(this, &ThisClass::HandleStartMatchButtonClicked);
+    }
+
+    if (ListView_Sessions)
+    {
+        ListView_Sessions->OnEntryInitialized().RemoveAll(this);
     }
 
     if (CheckBox_LANMatch)

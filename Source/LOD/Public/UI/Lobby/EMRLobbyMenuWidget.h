@@ -12,8 +12,11 @@ class AEMRLobbyGameState;
 class UButton;
 class UCheckBox;
 class UEditableTextBox;
+class UListView;
 class USpinBox;
 class UTextBlock;
+class UEMRLobbySessionEntryObject;
+class UEMRLobbySessionEntryWidget;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLobbyWidgetSessionsUpdated, const TArray<FEMRSessionSearchEntry>&, Sessions);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnLobbyWidgetCountsChanged, int32, ReadyPlayers, int32, ConnectedPlayers);
@@ -94,6 +97,12 @@ protected:
     void HandleLocalReadyStateChanged(bool bIsReady);
 
     UFUNCTION()
+    void HandleSessionEntryInitialized(UUserWidget& Widget, UObject* ListItem);
+
+    UFUNCTION()
+    void HandleSessionJoinRequested(const FEMRSessionSearchEntry& SessionEntry);
+
+    UFUNCTION()
     void HandleHostButtonClicked();
 
     UFUNCTION()
@@ -117,6 +126,7 @@ protected:
     void UpdateLobbyCounts(int32 ReadyPlayers, int32 ConnectedPlayers);
     void UpdateStatusMessage(const FString& Message);
     void UpdateReadyToggle(bool bIsReady);
+    void RefreshSessionList();
 
     UEMRSessionSubsystem* GetSessionSubsystem() const;
     AEMRLobbyPlayerController* GetLobbyPlayerController() const;
@@ -147,6 +157,9 @@ private:
 
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UButton> Button_StartMatch;
+
+    UPROPERTY(meta = (BindWidgetOptional))
+    TObjectPtr<UListView> ListView_Sessions;
 
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UCheckBox> CheckBox_LANMatch;
