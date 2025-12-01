@@ -398,8 +398,6 @@ namespace EMRTags
 			namespace TreatmentQueue
 		{
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Patient.TreatmentQueue", "Patient TreatmentQueue");
-
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForObservationTreatment, "EMR.Patient.TreatmentQueue.WaitForObservationTreatment", "Patient requires observation");
 			
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForBandageTreatment, "EMR.Patient.TreatmentQueue.WaitForBandageTreatment", "Patient requires a bandage treatment");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForSutureTreatment, "EMR.Patient.TreatmentQueue.WaitForSutureTreatment", "Patient requires a suture treatment");
@@ -451,8 +449,6 @@ namespace EMRTags
 	namespace Treatment
 	{
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Any, "EMR.Treatment", "Any Treatment event");
-
-		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Observation, "EMR.Treatment.Observation", "Any Treatment event");
 		
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Bandage, "EMR.Treatment.Bandage", "Any Treatment event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Suture, "EMR.Treatment.Suture", "Any Treatment event");
