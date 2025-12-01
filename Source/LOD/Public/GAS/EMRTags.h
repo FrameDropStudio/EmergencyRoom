@@ -412,20 +412,7 @@ namespace EMRTags
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(OralMedication);
 	}
 
-	// ------------------------------------------------------------------------
-	// Resources / Consumables
-	// ------------------------------------------------------------------------
-	namespace Resource
-	{
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(BandageKit);
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(SutureKit);
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(CastKit);
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oxygen);
-		
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(IntravenousMedication);
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(OralMedication);
-	}
-	
+
 	namespace UI
 	{
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Validate);

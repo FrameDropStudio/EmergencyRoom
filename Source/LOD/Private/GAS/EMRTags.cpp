@@ -460,20 +460,7 @@ namespace EMRTags
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(IntravenousMedication, "EMR.Treatment.IntravenousMedication", "Any Treatment event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(OralMedication, "EMR.Treatment.OralMedication", "Any Treatment event");
 	}
-
-	// ------------------------------------------------------------------------
-	// Resources / Consumables
-	// ------------------------------------------------------------------------
-	namespace Resource
-	{
-		UE_DEFINE_GAMEPLAY_TAG_COMMENT(BandageKit, "EMR.Resource.BandageKit", "Bandage kit");
-		UE_DEFINE_GAMEPLAY_TAG_COMMENT(SutureKit, "EMR.Resource.SutureKit", "Suture kit");
-		UE_DEFINE_GAMEPLAY_TAG_COMMENT(CastKit, "EMR.Resource.CastKit", "Cast kit");
-		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oxygen, "EMR.Resource.Oxygen", "Medical oxygen");
-		
-		UE_DEFINE_GAMEPLAY_TAG_COMMENT(IntravenousMedication, "EMR.Resource.IntravenousMedication", "IntravenousMedication");
-		UE_DEFINE_GAMEPLAY_TAG_COMMENT(OralMedication, "EMR.Resource.OralMedication", "OralMedication");
-	}
+	
 
 	namespace UI
 	{
