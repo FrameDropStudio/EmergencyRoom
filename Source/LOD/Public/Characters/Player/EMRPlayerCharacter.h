@@ -54,7 +54,9 @@ private:
 
 	UPROPERTY(VisibleDefaultsOnly, Category = "EMR|View")
 	TObjectPtr<UCameraComponent> Camera = nullptr;
-	
+
+	UPROPERTY(EditAnywhere, Category="Camera", meta=(ClampMin="0.1", ClampMax="5.0", UIMin="0.1", UIMax="5.0"))
+	float LookSensitivity = 1.0f;
 	
 	/**********************************************************************/
 	/*                             Inputs                                 */

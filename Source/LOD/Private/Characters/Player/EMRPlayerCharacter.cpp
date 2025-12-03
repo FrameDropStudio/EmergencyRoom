@@ -16,15 +16,6 @@
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
 {
-	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("Camera Boom"));
-	CameraBoom->SetupAttachment(GetRootComponent());
-	CameraBoom->TargetArmLength = 300.f;
-	CameraBoom->bUsePawnControlRotation = true;
-	
-	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
-	Camera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
-	Camera->bUsePawnControlRotation = false;
-	
 	// Character won't follow camera movement
 	bUseControllerRotationYaw = false;
 	bUseControllerRotationPitch = false;
@@ -127,7 +118,7 @@ void AEMRPlayerCharacter::AddGameplayMappingContext() const
 
 void AEMRPlayerCharacter::HandleLookInput(const FInputActionValue& InputActionValue) 
 {
-	const FVector2D InputValue = InputActionValue.Get<FVector2D>();
+	const FVector2D InputValue = InputActionValue.Get<FVector2D>() * LookSensitivity;
 	if (CachedPlayerController.IsValid() && !InputValue.IsNearlyZero())
 	{
 		AddControllerYawInput(InputValue.X);
