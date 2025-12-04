@@ -29,9 +29,41 @@ void UEMRCarryableComponent::GetLifetimeReplicatedProps(TArray<class FLifetimePr
 
 void UEMRCarryableComponent::SetSimulatedComponent(UPrimitiveComponent* InComponent)
 {
-	SimulatedComponent = InComponent;
+        SimulatedComponent = InComponent;
 
     ApplyCarryState();
+}
+
+
+USkeletalMeshComponent* UEMRCarryableComponent::FindCarrierMesh(const AActor& CarrierActor, const FName& SocketName)
+{
+    if (const ACharacter* CarrierCharacter = Cast<ACharacter>(&CarrierActor))
+    {
+        if (USkeletalMeshComponent* CharacterMesh = CarrierCharacter->GetMesh())
+        {
+            if (SocketName.IsNone() || CharacterMesh->DoesSocketExist(SocketName))
+            {
+                return CharacterMesh;
+            }
+        }
+    }
+
+    TArray<USkeletalMeshComponent*> SkeletalMeshes;
+    CarrierActor.GetComponents(SkeletalMeshes);
+    for (USkeletalMeshComponent* MeshComponent : SkeletalMeshes)
+    {
+        if (!MeshComponent)
+        {
+            continue;
+        }
+
+        if (SocketName.IsNone() || MeshComponent->DoesSocketExist(SocketName))
+        {
+            return MeshComponent;
+        }
+    }
+
+    return nullptr;
 }
 
 
@@ -192,15 +224,7 @@ void UEMRCarryableComponent::OnRep_Carried()
         return;
     }
 
-    USkeletalMeshComponent* CarrierMesh = nullptr;
-    if (const ACharacter* CarrierCharacter = Cast<ACharacter>(CurrentCarrierActor))
-    {
-        CarrierMesh = CarrierCharacter->GetMesh();
-    }
-    else
-    {
-        CarrierMesh = CurrentCarrierActor->FindComponentByClass<USkeletalMeshComponent>();
-    }
+    USkeletalMeshComponent* CarrierMesh = FindCarrierMesh(*CurrentCarrierActor, CurrentCarrierSocketName);
 
     if (!CarrierMesh)
     {

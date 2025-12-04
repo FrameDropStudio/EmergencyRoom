@@ -108,6 +108,8 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|ItemBox")
     TArray<FItemBoxVisual> ItemTypeVisuals;
 
+    FName GetHandSocketName() const { return HandSocketName; }
+
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|ItemBox")
     FName HandSocketName = TEXT("hand_rSocket");
 
