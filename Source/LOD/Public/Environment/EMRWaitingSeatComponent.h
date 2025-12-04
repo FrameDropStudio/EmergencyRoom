@@ -37,6 +37,13 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
     void ClearSeat();
 
+    /** Returns the preferred transform to approach this seat. */
+    UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
+    FTransform GetApproachTransform() const;
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
+    bool HasApproachPoint() const { return ApproachPoint != nullptr; }
+
 	
 	UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
 	EEMRWaitingSeatState GetSeatState() const { return SeatState; }
@@ -68,4 +75,12 @@ protected:
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|WaitingRoom")
     TWeakObjectPtr<AActor> CurrentOccupant;
+
+    /** Optional explicit approach point to ensure AI targets a navmesh-safe location. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|WaitingRoom")
+    TObjectPtr<USceneComponent> ApproachPoint = nullptr;
+
+    /** Offset (in local space) applied from the seat transform when no explicit approach point is provided. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|WaitingRoom")
+    FVector ApproachOffset = FVector(50.f, 0.f, 0.f);
 };

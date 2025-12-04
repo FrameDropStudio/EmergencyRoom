@@ -106,6 +106,7 @@ protected:
     void GatherSeatComponentsFromOwner(TArray<UEMRWaitingSeatComponent*>& OutSeats) const;
     void GatherSeatComponentsFromAttachedActors(TArray<UEMRWaitingSeatComponent*>& OutSeats) const;
     void GatherSeatComponentsFromAreaVolume(TArray<UEMRWaitingSeatComponent*>& OutSeats) const;
+    bool ValidateSeatApproach(UEMRWaitingSeatComponent* Seat) const;
 protected:
     UPROPERTY(VisibleAnywhere, Replicated, Category = "EMR|WaitingRoom")
     TArray<TObjectPtr<UEMRWaitingSeatComponent>> RegisteredSeats;
