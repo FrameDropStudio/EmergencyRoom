@@ -37,6 +37,10 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
     void ClearSeat();
 
+	
+	UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
+	EEMRWaitingSeatState GetSeatState() const { return SeatState; }
+	
     UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
     bool IsFree() const { return SeatState == EEMRWaitingSeatState::Free; }
 

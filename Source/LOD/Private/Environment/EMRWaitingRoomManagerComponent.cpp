@@ -122,7 +122,7 @@ bool UEMRWaitingRoomManagerComponent::AssignSpecificSeatToPatient(UEMRWaitingSea
         UE_LOG(LogWaitingRoomManager, Warning, TEXT("[Manager] AssignSpecificSeatToPatient failed: Seat=%s Patient=%s State=%s"),
             Seat ? *Seat->GetName() : TEXT("<null>"),
             Patient ? *Patient->GetName() : TEXT("<null>"),
-            Seat ? *UEnum::GetValueAsString(TEXT("EEMRWaitingSeatState"), static_cast<int64>(Seat->GetSeatState())) : TEXT("<n/a>"));
+            Seat ? *UEnum::GetValueAsString(TEXT("EEMRWaitingSeatState"), Seat->GetSeatState()) : TEXT("<n/a>"));
         return false;
     }
 

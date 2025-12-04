@@ -14,7 +14,7 @@ bool UEMRWaitingSeatComponent::ReserveSeat(AActor* InReservedFor)
 {
     if (!IsFree() || !InReservedFor)
     {
-        UE_LOG(LogWaitingSeat, Warning, TEXT("[Seat] Reservation failed. Seat=%s Occupant=%s State=%s"), *GetName(), InReservedFor ? *InReservedFor->GetName() : TEXT("<null>"), *UEnum::GetValueAsString(TEXT("EEMRWaitingSeatState"), static_cast<int64>(SeatState)));
+        UE_LOG(LogWaitingSeat, Warning, TEXT("[Seat] Reservation failed. Seat=%s Occupant=%s State=%s"), *GetName(), InReservedFor ? *InReservedFor->GetName() : TEXT("<null>"), *UEnum::GetValueAsString(TEXT("EEMRWaitingSeatState"), SeatState));
         return false;
     }
 

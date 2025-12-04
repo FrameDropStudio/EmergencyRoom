@@ -140,7 +140,7 @@ void UEMRGameplayAbility_MoveToWaitingSeat::SendNavigationIntent(AEMRPatient* Pa
         return;
     }
 
-        AActor* SeatActor = Seat->GetOwner();
+    AActor* SeatActor = Seat->GetOwner();
     if (UEMRNavigationIntentSubsystem* NavigationSubsystem = Patient->GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
         const FTransform SeatTransform = Seat->GetSeatTransform();
