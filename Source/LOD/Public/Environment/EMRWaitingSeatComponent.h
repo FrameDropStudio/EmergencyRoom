@@ -4,7 +4,6 @@
 #include "Components/SceneComponent.h"
 #include "EMRWaitingSeatComponent.generated.h"
 
-class UArrowComponent;
 class AActor;
 
 UENUM(BlueprintType)
@@ -43,11 +42,10 @@ public:
     FTransform GetApproachTransform() const;
 
     UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
-    bool HasApproachPoint() const { return ApproachPoint != nullptr; }
+    bool HasApproachPoint() const;
 
-	
-	UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
-	EEMRWaitingSeatState GetSeatState() const { return SeatState; }
+    UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
+    EEMRWaitingSeatState GetSeatState() const { return SeatState; }
 	
     UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
     bool IsFree() const { return SeatState == EEMRWaitingSeatState::Free; }
@@ -76,10 +74,6 @@ protected:
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|WaitingRoom")
     TWeakObjectPtr<AActor> CurrentOccupant;
-
-    /** Optional explicit approach point to ensure AI targets a navmesh-safe location. */
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|WaitingRoom")
-    TObjectPtr<UArrowComponent> ApproachPoint = nullptr;
 
     /** Offset (in local space) applied from the seat transform when no explicit approach point is provided. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|WaitingRoom")
