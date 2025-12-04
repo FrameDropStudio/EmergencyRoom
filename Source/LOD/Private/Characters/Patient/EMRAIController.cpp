@@ -7,10 +7,12 @@
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "GameFramework/GameplayMessageSubsystem.h"
 
-AEMRAIController::AEMRAIController()
-{
-}
 
+AEMRAIController::AEMRAIController(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UCrowdFollowingComponent>(TEXT("PathFollowingComponent")))
+{
+	
+}
 
 void AEMRAIController::OnPossess(APawn* InPawn)
 {
@@ -41,11 +43,6 @@ void AEMRAIController::OnUnPossess()
 void AEMRAIController::BeginPlay()
 {
     Super::BeginPlay();
-}
-
-UPathFollowingComponent* AEMRAIController::CreatePathFollowingComponent()
-{
-    return NewObject<UCrowdFollowingComponent>(this, TEXT("PathFollowingComponent"));
 }
 
 

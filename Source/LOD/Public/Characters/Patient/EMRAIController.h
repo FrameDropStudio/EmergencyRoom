@@ -19,7 +19,7 @@ class AEMRAIController : public AAIController
         GENERATED_BODY()
 
 public:
-    AEMRAIController();
+    AEMRAIController(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
     virtual void OnPossess(APawn* InPawn) override;
     virtual void OnUnPossess() override;
 
@@ -31,7 +31,6 @@ public:
 
 protected:
     virtual void BeginPlay() override;
-    virtual UPathFollowingComponent* CreatePathFollowingComponent() override;
 
 private:
     void InitBehaviorTreeAndBlackboard();
@@ -39,7 +38,6 @@ private:
 	void RegisterToGameplayMessageSubsystem();
     void HandleNavigationIntentMessage(FGameplayTag ChannelTag, const FEMRNavigationIntentMessage& Message);
 	
-
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Behavior")
 	TObjectPtr<UBehaviorTree> BehaviorTree = nullptr;
 

@@ -23,20 +23,20 @@
 
 AEMRPatient::AEMRPatient()
 {
-        AbilitySystemComponent = CreateDefaultSubobject<UEMRAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
-        AttributeSet = CreateDefaultSubobject<UEMRPatientAttributeSet>(TEXT("AttributeSet"));
+    AbilitySystemComponent = CreateDefaultSubobject<UEMRAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
+    AttributeSet = CreateDefaultSubobject<UEMRPatientAttributeSet>(TEXT("AttributeSet"));
 
-        InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
+    InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
 
-        if (UCharacterMovementComponent* CharacterMovement = GetCharacterMovement())
+    if (UCharacterMovementComponent* PatientMovement = GetCharacterMovement())
+    {
+        PatientMovement->bUseRVOAvoidance = false;
+
+        if (UCapsuleComponent* Capsule = GetCapsuleComponent())
         {
-                CharacterMovement->bUseRVOAvoidance = false;
-
-                if (UCapsuleComponent* Capsule = GetCapsuleComponent())
-                {
-                        CharacterMovement->AvoidanceConsiderationRadius = Capsule->GetScaledCapsuleRadius();
-                }
+            PatientMovement->AvoidanceConsiderationRadius = Capsule->GetScaledCapsuleRadius();
         }
+    }
 }
 
 
