@@ -1,6 +1,7 @@
 #include "Environment/EMRWaitingSeatComponent.h"
 
 #include "Components/ArrowComponent.h"
+#include "Environment/EMRWaitingSeatActor.h"
 #include "GameFramework/Actor.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWaitingSeat, Log, All);
@@ -53,11 +54,20 @@ void UEMRWaitingSeatComponent::OccupySeat(AActor* InOccupant)
 }
 
 
+bool UEMRWaitingSeatComponent::HasApproachPoint() const
+{
+    const AEMRWaitingSeatActor* WaitingSeatActor = Cast<AEMRWaitingSeatActor>(GetOwner());
+    return WaitingSeatActor && WaitingSeatActor->ApproachArrow;
+}
+
 FTransform UEMRWaitingSeatComponent::GetApproachTransform() const
 {
-    if (ApproachPoint)
+    if (const AEMRWaitingSeatActor* WaitingSeatActor = Cast<AEMRWaitingSeatActor>(GetOwner()))
     {
-        return ApproachPoint->GetComponentTransform();
+        if (const UArrowComponent* ApproachArrow = WaitingSeatActor->ApproachArrow)
+        {
+            return ApproachArrow->GetComponentTransform();
+        }
     }
 
     const FTransform SeatTransform = GetSeatTransform();
