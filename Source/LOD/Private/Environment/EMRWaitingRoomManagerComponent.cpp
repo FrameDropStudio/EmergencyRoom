@@ -11,6 +11,8 @@
 #include "Net/UnrealNetwork.h"
 #include "UObject/UObjectIterator.h"
 
+DEFINE_LOG_CATEGORY_STATIC(LogWaitingRoomManager, Log, All);
+
 
 UEMRWaitingRoomManagerComponent::UEMRWaitingRoomManagerComponent()
 {
@@ -32,7 +34,9 @@ void UEMRWaitingRoomManagerComponent::BeginPlay()
 
     if (bAutoRegisterSeats)
     {
+        UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Auto-register seats at BeginPlay on %s"), *GetOwner()->GetName());
         AutoRegisterSeats();
+        UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Registered seats after BeginPlay: %d"), RegisteredSeats.Num());
     }
 }
 
@@ -40,15 +44,18 @@ void UEMRWaitingRoomManagerComponent::RegisterSeat(UEMRWaitingSeatComponent* Sea
 {
     if (!Seat || RegisteredSeats.Contains(Seat))
     {
+        UE_LOG(LogWaitingRoomManager, VeryVerbose, TEXT("[Manager] Skip register seat (invalid or already registered)."));
         return;
     }
 
     RegisteredSeats.Add(Seat);
+    UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Registered seat %s | Total=%d"), *Seat->GetName(), RegisteredSeats.Num());
 
     if (Seat->IsFree())
     {
         if (FEMRWaitingPatientEntry* QueuedEntry = FindOldestQueuedEntry())
         {
+            UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Seat %s immediately assigned to queued patient %s"), *Seat->GetName(), *QueuedEntry->Patient->GetName());
             AssignSeatToQueuedEntry(*QueuedEntry, Seat);
         }
     }
@@ -58,9 +65,11 @@ void UEMRWaitingRoomManagerComponent::UnregisterSeat(UEMRWaitingSeatComponent* S
 {
     if (!Seat)
     {
+        UE_LOG(LogWaitingRoomManager, Warning, TEXT("[Manager] Attempted to unregister null seat."));
         return;
     }
 
+    UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Unregister seat %s"), *Seat->GetName());
     ReleaseSeat(Seat);
     RegisteredSeats.Remove(Seat);
 }
@@ -77,12 +86,14 @@ bool UEMRWaitingRoomManagerComponent::RequestSeatForPatient(AActor* Patient, UEM
 
     if (!Patient)
     {
+        UE_LOG(LogWaitingRoomManager, Warning, TEXT("[Manager] RequestSeatForPatient called with null patient."));
         return false;
     }
 
     if (FEMRWaitingPatientEntry* ExistingEntry = FindEntryByPatient(Patient))
     {
         OutSeat = ExistingEntry->Seat.Get();
+        UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Patient %s already queued%s"), *Patient->GetName(), OutSeat ? *FString::Printf(TEXT(" with seat %s"), *OutSeat->GetName()) : TEXT(" without seat"));
         return OutSeat != nullptr;
     }
 
@@ -91,6 +102,7 @@ bool UEMRWaitingRoomManagerComponent::RequestSeatForPatient(AActor* Patient, UEM
         if (Seat && Seat->IsFree())
         {
             OutSeat = Seat;
+            UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Assigning free seat %s to patient %s"), *Seat->GetName(), *Patient->GetName());
             return AssignSpecificSeatToPatient(Seat, Patient);
         }
     }
@@ -99,6 +111,7 @@ bool UEMRWaitingRoomManagerComponent::RequestSeatForPatient(AActor* Patient, UEM
     Entry.Patient = Patient;
     Entry.Seat = nullptr;
     Entry.ArrivalTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+    UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Queued patient %s (no seat available). Queue size=%d"), *Patient->GetName(), WaitingPatients.Num());
     return false;
 }
 
@@ -106,21 +119,28 @@ bool UEMRWaitingRoomManagerComponent::AssignSpecificSeatToPatient(UEMRWaitingSea
 {
     if (!Seat || !Patient || !Seat->IsFree())
     {
+        UE_LOG(LogWaitingRoomManager, Warning, TEXT("[Manager] AssignSpecificSeatToPatient failed: Seat=%s Patient=%s State=%s"),
+            Seat ? *Seat->GetName() : TEXT("<null>"),
+            Patient ? *Patient->GetName() : TEXT("<null>"),
+            Seat ? *UEnum::GetValueAsString(TEXT("EEMRWaitingSeatState"), static_cast<int64>(Seat->GetSeatState())) : TEXT("<n/a>"));
         return false;
     }
 
     if (RegisteredSeats.Contains(Seat) == false)
     {
+        UE_LOG(LogWaitingRoomManager, Verbose, TEXT("[Manager] Seat %s not registered; registering now."), *Seat->GetName());
         RegisterSeat(Seat);
     }
 
     if (FindEntryByPatient(Patient))
     {
+        UE_LOG(LogWaitingRoomManager, Warning, TEXT("[Manager] Patient %s already has a queue entry; cannot assign seat %s."), *Patient->GetName(), *Seat->GetName());
         return false;
     }
 
     if (!Seat->ReserveSeat(Patient))
     {
+        UE_LOG(LogWaitingRoomManager, Warning, TEXT("[Manager] Seat %s refused reservation for patient %s"), *Seat->GetName(), *Patient->GetName());
         return false;
     }
 
@@ -128,8 +148,9 @@ bool UEMRWaitingRoomManagerComponent::AssignSpecificSeatToPatient(UEMRWaitingSea
     Entry.Patient = Patient;
     Entry.Seat = Seat;
     Entry.ArrivalTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-	
+
     OnSeatAssigned.Broadcast(Seat, Patient);
+    UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Seat %s reserved for patient %s | Total waiting=%d"), *Seat->GetName(), *Patient->GetName(), WaitingPatients.Num());
     return true;
 }
 
@@ -138,11 +159,13 @@ void UEMRWaitingRoomManagerComponent::ReleaseSeat(UEMRWaitingSeatComponent* Seat
     FEMRWaitingPatientEntry* Entry = FindEntryBySeat(Seat);
     if (!Seat && !Entry)
     {
+        UE_LOG(LogWaitingRoomManager, Warning, TEXT("[Manager] ReleaseSeat called with no seat and no entry."));
         return;
     }
 
     if (Seat && (Seat->IsReserved() || Seat->IsOccupied()))
     {
+        UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Releasing seat %s for actor %s"), *Seat->GetName(), ReleasingActor ? *ReleasingActor->GetName() : TEXT("<none>"));
         Seat->ReleaseSeat(ReleasingActor);
     }
 
@@ -150,6 +173,7 @@ void UEMRWaitingRoomManagerComponent::ReleaseSeat(UEMRWaitingSeatComponent* Seat
     {
         const int32 EntryIndex = static_cast<int32>(Entry - WaitingPatients.GetData());
         WaitingPatients.RemoveAtSwap(EntryIndex);
+        UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Removed entry for seat %s | Remaining=%d"), Seat ? *Seat->GetName() : TEXT("<null>"), WaitingPatients.Num());
     }
 
     OnSeatReleased.Broadcast(Seat);
@@ -270,16 +294,19 @@ bool UEMRWaitingRoomManagerComponent::AssignSeatToQueuedEntry(FEMRWaitingPatient
 {
     if (!Seat || !Seat->IsFree() || !Entry.Patient.IsValid())
     {
+        UE_LOG(LogWaitingRoomManager, Warning, TEXT("[Manager] AssignSeatToQueuedEntry failed for seat %s"), Seat ? *Seat->GetName() : TEXT("<null>"));
         return false;
     }
 
     if (!Seat->ReserveSeat(Entry.Patient.Get()))
     {
+        UE_LOG(LogWaitingRoomManager, Warning, TEXT("[Manager] Seat %s refused reservation for queued patient %s"), *Seat->GetName(), *Entry.Patient->GetName());
         return false;
     }
 
     Entry.Seat = Seat;
     OnSeatAssigned.Broadcast(Seat, Entry.Patient.Get());
+    UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Queued patient %s assigned to seat %s"), *Entry.Patient->GetName(), *Seat->GetName());
     NotifyQueuedPatient(Entry.Patient.Get(), Seat);
     return true;
 }
@@ -288,12 +315,14 @@ void UEMRWaitingRoomManagerComponent::NotifyQueuedPatient(AActor* PatientActor, 
 {
     if (!PatientActor || !Seat)
     {
+        UE_LOG(LogWaitingRoomManager, Warning, TEXT("[Manager] NotifyQueuedPatient aborted: Patient or Seat missing."));
         return;
     }
 
     const IAbilitySystemInterface* AbilitySystemInterface = Cast<IAbilitySystemInterface>(PatientActor);
     if (!AbilitySystemInterface)
     {
+        UE_LOG(LogWaitingRoomManager, Warning, TEXT("[Manager] Patient %s has no AbilitySystemInterface."), *PatientActor->GetName());
         return;
     }
 
@@ -304,6 +333,7 @@ void UEMRWaitingRoomManagerComponent::NotifyQueuedPatient(AActor* PatientActor, 
         EventData.Target = PatientActor;
         EventData.OptionalObject = Seat;
         ASC->HandleGameplayEvent(EventData.EventTag, &EventData);
+        UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Notified patient %s to move to seat %s"), *PatientActor->GetName(), *Seat->GetName());
     }
 }
 

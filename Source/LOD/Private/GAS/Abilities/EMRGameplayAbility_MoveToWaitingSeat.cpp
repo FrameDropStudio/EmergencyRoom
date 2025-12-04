@@ -10,6 +10,8 @@
 #include "GameFramework/Actor.h"
 #include "EngineUtils.h"
 
+DEFINE_LOG_CATEGORY_STATIC(LogGA_MoveToWaitingSeat, Log, All);
+
 UEMRGameplayAbility_MoveToWaitingSeat::UEMRGameplayAbility_MoveToWaitingSeat()
 {
     InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
@@ -26,14 +28,18 @@ void UEMRGameplayAbility_MoveToWaitingSeat::ActivateAbility(const FGameplayAbili
 {
     Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
 
+    UE_LOG(LogGA_MoveToWaitingSeat, Verbose, TEXT("[GA] Activate MoveToWaitingSeat (Handle=%s)"), *Handle.ToString());
+
     if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
     {
+        UE_LOG(LogGA_MoveToWaitingSeat, Warning, TEXT("[GA] CommitAbility failed."));
         EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
         return;
     }
 
     if (!HasAuthority(&ActivationInfo))
     {
+        UE_LOG(LogGA_MoveToWaitingSeat, VeryVerbose, TEXT("[GA] Lacking authority, ending on client."));
         EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
         return;
     }
@@ -41,6 +47,7 @@ void UEMRGameplayAbility_MoveToWaitingSeat::ActivateAbility(const FGameplayAbili
     AEMRPatient* Patient = Cast<AEMRPatient>(GetAvatarActorFromActorInfo());
     if (!Patient)
     {
+        UE_LOG(LogGA_MoveToWaitingSeat, Warning, TEXT("[GA] Avatar is not a patient."));
         EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
         return;
     }
@@ -48,6 +55,7 @@ void UEMRGameplayAbility_MoveToWaitingSeat::ActivateAbility(const FGameplayAbili
     UWorld* World = Patient->GetWorld();
     if (!World)
     {
+        UE_LOG(LogGA_MoveToWaitingSeat, Warning, TEXT("[GA] World missing for patient %s"), *Patient->GetName());
         EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
         return;
     }
@@ -55,6 +63,7 @@ void UEMRGameplayAbility_MoveToWaitingSeat::ActivateAbility(const FGameplayAbili
     UEMRWaitingRoomManagerComponent* Manager = FindWaitingRoomManager(World);
     if (!Manager)
     {
+        UE_LOG(LogGA_MoveToWaitingSeat, Warning, TEXT("[GA] No waiting room manager found in world %s"), *World->GetName());
         EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
         return;
     }
@@ -62,10 +71,12 @@ void UEMRGameplayAbility_MoveToWaitingSeat::ActivateAbility(const FGameplayAbili
     UEMRWaitingSeatComponent* Seat = EnsureSeatReservation(Patient, Manager);
     if (!Seat)
     {
+        UE_LOG(LogGA_MoveToWaitingSeat, Warning, TEXT("[GA] Seat reservation failed for patient %s"), *Patient->GetName());
         EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
         return;
     }
 
+    UE_LOG(LogGA_MoveToWaitingSeat, Log, TEXT("[GA] Seat %s ready for patient %s"), *Seat->GetName(), *Patient->GetName());
     SendNavigationIntent(Patient, Seat);
     EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
@@ -83,6 +94,7 @@ UEMRWaitingRoomManagerComponent* UEMRGameplayAbility_MoveToWaitingSeat::FindWait
         {
             if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
             {
+                UE_LOG(LogGA_MoveToWaitingSeat, VeryVerbose, TEXT("[GA] Found waiting room manager on area %s"), *WaitingArea->GetName());
                 return Manager;
             }
         }
@@ -95,16 +107,28 @@ UEMRWaitingSeatComponent* UEMRGameplayAbility_MoveToWaitingSeat::EnsureSeatReser
 {
     if (!PatientActor || !Manager)
     {
+        UE_LOG(LogGA_MoveToWaitingSeat, Warning, TEXT("[GA] EnsureSeatReservation missing patient or manager."));
         return nullptr;
     }
 
     if (UEMRWaitingSeatComponent* ExistingSeat = Manager->GetSeatForPatient(PatientActor))
     {
+        UE_LOG(LogGA_MoveToWaitingSeat, Log, TEXT("[GA] Patient %s already has seat %s"), *PatientActor->GetName(), *ExistingSeat->GetName());
         return ExistingSeat;
     }
 
     UEMRWaitingSeatComponent* ReservedSeat = nullptr;
     Manager->RequestSeatForPatient(PatientActor, ReservedSeat);
+
+    if (ReservedSeat)
+    {
+        UE_LOG(LogGA_MoveToWaitingSeat, Log, TEXT("[GA] Reserved seat %s for patient %s"), *ReservedSeat->GetName(), *PatientActor->GetName());
+    }
+    else
+    {
+        UE_LOG(LogGA_MoveToWaitingSeat, Warning, TEXT("[GA] No seat available yet for patient %s (queued)."), *PatientActor->GetName());
+    }
+
     return ReservedSeat;
 }
 
@@ -112,13 +136,19 @@ void UEMRGameplayAbility_MoveToWaitingSeat::SendNavigationIntent(AEMRPatient* Pa
 {
     if (!Patient || !Seat)
     {
+        UE_LOG(LogGA_MoveToWaitingSeat, Warning, TEXT("[GA] Cannot send navigation intent: Patient or Seat missing."));
         return;
     }
 
-	AActor* SeatActor = Seat->GetOwner();
+        AActor* SeatActor = Seat->GetOwner();
     if (UEMRNavigationIntentSubsystem* NavigationSubsystem = Patient->GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
         const FTransform SeatTransform = Seat->GetSeatTransform();
+        UE_LOG(LogGA_MoveToWaitingSeat, Log, TEXT("[GA] Broadcasting MoveToWaitingSeat intent for %s to %s @ %s"), *Patient->GetName(), *SeatActor->GetName(), *SeatTransform.GetLocation().ToString());
         NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToWaitingSeat, SeatActor, SeatTransform.GetLocation(), SeatTransform.GetRotation().Rotator());
+    }
+    else
+    {
+        UE_LOG(LogGA_MoveToWaitingSeat, Warning, TEXT("[GA] Navigation subsystem unavailable for patient %s"), *Patient->GetName());
     }
 }
