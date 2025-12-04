@@ -406,6 +406,7 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
     FTransform SpawnTransform = BuildSpawnTransform();
     SpawnTransform.AddToTranslation(ComputeSpawnOffset());
     Patient->SetActorTransform(SpawnTransform, false, nullptr, ETeleportType::TeleportPhysics);
+    UE_LOG(LogNightShiftSpawn, Log, TEXT("[Spawn] Patient %s set at %s (Seq=%d)"), *Patient->GetName(), *SpawnTransform.GetLocation().ToString(), Request.SequenceId);
 
     UEMRWaitingRoomManagerComponent* WaitingRoomManager = nullptr;
     for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
@@ -415,6 +416,7 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
             WaitingRoomManager = WaitingArea->GetManagerComponent();
             if (WaitingRoomManager)
             {
+                UE_LOG(LogNightShiftSpawn, Log, TEXT("[Spawn] Found WaitingRoomManager on %s"), *WaitingArea->GetName());
                 break;
             }
         }
@@ -425,6 +427,15 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
         UEMRWaitingSeatComponent* AssignedSeat = nullptr;
         WaitingRoomManager->RequestSeatForPatient(Patient, AssignedSeat);
 
+        if (AssignedSeat)
+        {
+            UE_LOG(LogNightShiftSpawn, Log, TEXT("[Spawn] Manager returned seat %s for patient %s"), *AssignedSeat->GetName(), *Patient->GetName());
+        }
+        else
+        {
+            UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn] No seat immediately available for patient %s (Seq=%d)"), *Patient->GetName(), Request.SequenceId);
+        }
+
         if (UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent())
         {
             FGameplayEventData EventData;
@@ -432,7 +443,12 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
             EventData.Target = Patient;
             EventData.OptionalObject = AssignedSeat;
             ASC->HandleGameplayEvent(EventData.EventTag, &EventData);
+            UE_LOG(LogNightShiftSpawn, Log, TEXT("[Spawn] Sent MoveToSeat event to patient %s"), *Patient->GetName());
         }
+    }
+    else
+    {
+        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn] No WaitingRoomManager found; patient %s will remain unmanaged."), *Patient->GetName());
     }
 
     ++ActivePatientCount;
