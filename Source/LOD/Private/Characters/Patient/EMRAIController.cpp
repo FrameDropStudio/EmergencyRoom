@@ -100,8 +100,8 @@ void AEMRAIController::HandleNavigationIntentMessage(FGameplayTag ChannelTag, co
 	if (TargetActor)
 	{
 		BlackboardComponent->SetValueAsObject(PatientTargetKeyName, const_cast<AActor*>(TargetActor));
-		BlackboardComponent->SetValueAsVector(TEXT("PatientWaitPointLocation"), TargetActor->GetActorLocation());
-		BlackboardComponent->SetValueAsRotator(TEXT("PatientWaitPointRotation"), TargetActor->GetActorRotation());
+		BlackboardComponent->SetValueAsVector(TEXT("PatientWaitPointLocation"), Message.TargetLocation);
+		BlackboardComponent->SetValueAsRotator(TEXT("PatientWaitPointRotation"), Message.TargetRotation);
 	}
 }
 
