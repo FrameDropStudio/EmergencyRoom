@@ -85,6 +85,8 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|ItemBox")
     UEMRCarryableComponent* GetCarryableComponent() const { return CarryableComponent; }
 
+	FName GetHandSocketName() const { return HandSocketName; }
+
 protected:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Components")
     TObjectPtr<UStaticMeshComponent> BoxMesh = nullptr;
@@ -108,7 +110,7 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|ItemBox")
     TArray<FItemBoxVisual> ItemTypeVisuals;
 
-    FName GetHandSocketName() const { return HandSocketName; }
+
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|ItemBox")
     FName HandSocketName = TEXT("hand_rSocket");
