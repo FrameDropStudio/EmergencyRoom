@@ -182,11 +182,15 @@ bool UEMRGameplayAbility_PlaceItem::TryBuildPlacementTransform(ACharacter& Chara
         return false;
     }
 
-    const FVector HalfExtent     = GetClinicItemHalfExtent(Item);
-    const FVector VerticalOffset = HitResult.Normal * (HalfExtent.Z + PlacementClearancePadding);
-    CandidateTransform.AddToTranslation(VerticalOffset);
+    const FVector HalfExtent = GetClinicItemHalfExtent(Item);
 
-    if (!HasClearanceForPlacement(*World, CandidateTransform, Item, HalfExtent, &Character))
+    // Align the item so its base sits on the hit surface (without extra padding) while
+    // still testing placement clearance with a padded extent to avoid overlaps.
+    CandidateTransform.AddToTranslation(HitResult.Normal * HalfExtent.Z);
+
+    const FVector ClearanceHalfExtent = HalfExtent + FVector(PlacementClearancePadding);
+
+    if (!HasClearanceForPlacement(*World, CandidateTransform, Item, ClearanceHalfExtent, &Character))
     {
         UE_LOG(LogTemp, Warning, TEXT("TryBuildPlacementTransform: Clearance test failed at %s."), *CandidateTransform.GetLocation().ToCompactString());
         return false;
