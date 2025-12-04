@@ -64,8 +64,9 @@ public:
 
 protected:
     virtual void BeginPlay() override;
+    virtual void OnConstruction(const FTransform& Transform) override;
 
-    UPROPERTY(VisibleAnywhere, ReplicatedUsing = OnRep_ItemData, BlueprintReadOnly, Category = "EMR|Item")
+    UPROPERTY(EditAnywhere, ReplicatedUsing = OnRep_ItemData, BlueprintReadOnly, Category = "EMR|Item", meta = (AllowPrivateAccess = "true"))
     TObjectPtr<const UEMRShopItemData> ItemData = nullptr;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Carry")
@@ -90,8 +91,9 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
 	TObjectPtr<UEMRInteractableComponent> InteractableComponent;
 
-	UPROPERTY(VisibleAnywhere, Category = "EMR|Carry")
-	TObjectPtr<UEMRCarryableComponent> CarryableComponent;
-	
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Carry")
+    TObjectPtr<UEMRCarryableComponent> CarryableComponent;
+
     void ApplyItemDataToMesh();
+    void ApplyItemDataToActor();
 };

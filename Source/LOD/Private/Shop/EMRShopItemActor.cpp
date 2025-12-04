@@ -37,7 +37,15 @@ void AEMRShopItemActor::BeginPlay()
         CarryableComponent->SetSimulatedComponent(StaticMeshComponent);
     }
 
-    ApplyItemDataToMesh();
+    ApplyItemDataToActor();
+}
+
+
+void AEMRShopItemActor::OnConstruction(const FTransform& Transform)
+{
+    Super::OnConstruction(Transform);
+
+    ApplyItemDataToActor();
 }
 
 
@@ -76,12 +84,7 @@ void AEMRShopItemActor::SetItemData(const UEMRShopItemData* InItemData)
 {
     ItemData = InItemData;
 
-	if (CarryableComponent && ItemData)
-	{
-		CarryableComponent->SetUseObjectEventTag(ItemData->GetUseItemTag());
-	}
-	
-    ApplyItemDataToMesh();
+    ApplyItemDataToActor();
 }
 
 
@@ -106,12 +109,7 @@ void AEMRShopItemActor::SetItemOwner(AActor* NewOwner)
 
 void AEMRShopItemActor::OnRep_ItemData()
 {
-	if (CarryableComponent && ItemData)
-	{
-		CarryableComponent->SetUseObjectEventTag(ItemData->GetUseItemTag());
-	}
-	
-    ApplyItemDataToMesh();
+    ApplyItemDataToActor();
 }
 
 
@@ -164,4 +162,15 @@ void AEMRShopItemActor::ApplyItemDataToMesh()
             StaticMeshComponent->SetStaticMesh(NewMesh);
         }
     }
+}
+
+
+void AEMRShopItemActor::ApplyItemDataToActor()
+{
+    if (CarryableComponent && ItemData)
+    {
+        CarryableComponent->SetUseObjectEventTag(ItemData->GetUseItemTag());
+    }
+
+    ApplyItemDataToMesh();
 }
