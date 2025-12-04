@@ -11,6 +11,7 @@ class AEMRPatient;
 struct FAIStimulus;
 class UAISenseConfig_Sight;
 struct FEMRNavigationIntentMessage;
+class UPathFollowingComponent;
 
 UCLASS()
 class AEMRAIController : public AAIController
@@ -30,6 +31,7 @@ public:
 
 protected:
     virtual void BeginPlay() override;
+    virtual UPathFollowingComponent* CreatePathFollowingComponent() override;
 
 private:
     void InitBehaviorTreeAndBlackboard();

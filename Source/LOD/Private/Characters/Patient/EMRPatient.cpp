@@ -3,10 +3,12 @@
 #include "GAS/EMRAbilitySystemComponent.h"
 #include "Data/EMRAttributeToTagMapping.h"
 #include "Characters/Patient/EMRPatientData.h"
+#include "Components/CapsuleComponent.h"
 #include "Engine/StreamableManager.h"
 #include "Framework/EMRAssetManager.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "GAS/Attributes/EMRPatientAttributeSet.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Data/EMRDifficultyTuningData.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
@@ -21,10 +23,20 @@
 
 AEMRPatient::AEMRPatient()
 {
-	AbilitySystemComponent = CreateDefaultSubobject<UEMRAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
-	AttributeSet = CreateDefaultSubobject<UEMRPatientAttributeSet>(TEXT("AttributeSet"));
+        AbilitySystemComponent = CreateDefaultSubobject<UEMRAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
+        AttributeSet = CreateDefaultSubobject<UEMRPatientAttributeSet>(TEXT("AttributeSet"));
 
-	InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
+        InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
+
+        if (UCharacterMovementComponent* CharacterMovement = GetCharacterMovement())
+        {
+                CharacterMovement->bUseRVOAvoidance = false;
+
+                if (UCapsuleComponent* Capsule = GetCapsuleComponent())
+                {
+                        CharacterMovement->AvoidanceConsiderationRadius = Capsule->GetScaledCapsuleRadius();
+                }
+        }
 }
 
 

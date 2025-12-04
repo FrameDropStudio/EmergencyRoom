@@ -2,6 +2,7 @@
 
 #include "Characters/Patient/EMRPatient.h"
 #include "BehaviorTree/BlackboardComponent.h"
+#include "Navigation/CrowdFollowingComponent.h"
 #include "GAS/EMRTags.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "GameFramework/GameplayMessageSubsystem.h"
@@ -40,6 +41,11 @@ void AEMRAIController::OnUnPossess()
 void AEMRAIController::BeginPlay()
 {
     Super::BeginPlay();
+}
+
+UPathFollowingComponent* AEMRAIController::CreatePathFollowingComponent()
+{
+    return NewObject<UCrowdFollowingComponent>(this, TEXT("PathFollowingComponent"));
 }
 
 
