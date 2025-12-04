@@ -77,13 +77,13 @@ void UEMRGameplayAbility_PickItem::HandleClinicItem(AEMRShopItemActor& Item, ACh
 			Item.DropAtLocation(ComputeDropLocation(Character));
 		}
 	}
-	else
-	{
-		if (USkeletalMeshComponent* HandMesh = Character.GetMesh())
-		{
-			Item.Pickup(HandMesh);
-		}
-	}
+        else
+        {
+                if (USkeletalMeshComponent* HandMesh = UEMRCarryableComponent::FindCarrierMesh(Character, Item.GetHandSocketName()))
+                {
+                        Item.Pickup(HandMesh);
+                }
+        }
 }
 
 

@@ -47,6 +47,12 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
     bool IsCarried() const { return bIsCarried; }
 
+    /**
+     * Find a skeletal mesh component on the given carrier that supports the provided socket.
+     * This allows characters with nested skeletal meshes (e.g., MetaHumans) to be used as carriers.
+     */
+    static USkeletalMeshComponent* FindCarrierMesh(const AActor& CarrierActor, const FName& SocketName);
+
 protected:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Carry")
     TObjectPtr<UPrimitiveComponent> SimulatedComponent;

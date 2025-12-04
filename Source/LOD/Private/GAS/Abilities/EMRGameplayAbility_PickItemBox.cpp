@@ -80,10 +80,10 @@ void UEMRGameplayAbility_PickItemBox::HandleItemBox(AEMRItemBox& ItemBox, AChara
     }
     else
     {
-    	if (USkeletalMeshComponent* HandMesh = Character.GetMesh())
-    	{
-    		ItemBox.Pickup(HandMesh);
-    	}
+        if (USkeletalMeshComponent* HandMesh = UEMRCarryableComponent::FindCarrierMesh(Character, ItemBox.GetHandSocketName()))
+        {
+            ItemBox.Pickup(HandMesh);
+        }
     }
 }
 
