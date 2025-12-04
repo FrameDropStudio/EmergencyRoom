@@ -4,6 +4,7 @@
 #include "Components/SceneComponent.h"
 #include "EMRWaitingSeatComponent.generated.h"
 
+class UArrowComponent;
 class AActor;
 
 UENUM(BlueprintType)
@@ -78,7 +79,7 @@ protected:
 
     /** Optional explicit approach point to ensure AI targets a navmesh-safe location. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|WaitingRoom")
-    TObjectPtr<USceneComponent> ApproachPoint = nullptr;
+    TObjectPtr<UArrowComponent> ApproachPoint = nullptr;
 
     /** Offset (in local space) applied from the seat transform when no explicit approach point is provided. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|WaitingRoom")

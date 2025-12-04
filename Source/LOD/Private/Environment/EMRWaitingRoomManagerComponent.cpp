@@ -348,7 +348,7 @@ bool UEMRWaitingRoomManagerComponent::ValidateSeatApproach(UEMRWaitingSeatCompon
     }
 
     const UWorld* World = GetWorld();
-    UNavigationSystemV1* NavSystem = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+    const UNavigationSystemV1* NavSystem = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
     if (!NavSystem)
     {
         UE_LOG(LogWaitingRoomManager, Verbose, TEXT("[Manager] No navigation system to validate seat %s approach."), *Seat->GetName());

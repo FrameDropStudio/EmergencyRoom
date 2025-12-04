@@ -31,8 +31,8 @@ public class LOD : ModuleRules
                         "GameplayMessageRuntime",
                         "EngineSettings",
                         "Networking",
-                        "Sockets"
-                        
+                        "Sockets",
+                        "NavigationSystem"
                 });
 
 		// Uncomment if you are using Slate UI

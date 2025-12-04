@@ -1,5 +1,6 @@
 #include "Environment/EMRWaitingSeatComponent.h"
 
+#include "Components/ArrowComponent.h"
 #include "GameFramework/Actor.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWaitingSeat, Log, All);
