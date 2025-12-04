@@ -52,6 +52,22 @@ void UEMRWaitingSeatComponent::OccupySeat(AActor* InOccupant)
 }
 
 
+FTransform UEMRWaitingSeatComponent::GetApproachTransform() const
+{
+    if (ApproachPoint)
+    {
+        return ApproachPoint->GetComponentTransform();
+    }
+
+    const FTransform SeatTransform = GetSeatTransform();
+    FRotator ApproachRotation = SeatTransform.Rotator();
+    ApproachRotation.Roll = 0.f;
+    ApproachRotation.Pitch = 0.f;
+
+    const FVector ApproachLocation = SeatTransform.TransformPositionNoScale(ApproachOffset);
+    return FTransform(ApproachRotation, ApproachLocation, FVector::OneVector);
+}
+
 void UEMRWaitingSeatComponent::ClearSeat()
 {
     SeatState = EEMRWaitingSeatState::Free;

@@ -8,6 +8,7 @@
 #include "GAS/EMRTags.h"
 #include "Components/BoxComponent.h"
 #include "GameFramework/Actor.h"
+#include "NavigationSystem.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/UObjectIterator.h"
 
@@ -50,6 +51,8 @@ void UEMRWaitingRoomManagerComponent::RegisterSeat(UEMRWaitingSeatComponent* Sea
 
     RegisteredSeats.Add(Seat);
     UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Registered seat %s | Total=%d"), *Seat->GetName(), RegisteredSeats.Num());
+
+    ValidateSeatApproach(Seat);
 
     if (Seat->IsFree())
     {
@@ -335,6 +338,38 @@ void UEMRWaitingRoomManagerComponent::NotifyQueuedPatient(AActor* PatientActor, 
         ASC->HandleGameplayEvent(EventData.EventTag, &EventData);
         UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Notified patient %s to move to seat %s"), *PatientActor->GetName(), *Seat->GetName());
     }
+}
+
+bool UEMRWaitingRoomManagerComponent::ValidateSeatApproach(UEMRWaitingSeatComponent* Seat) const
+{
+    if (!Seat)
+    {
+        return false;
+    }
+
+    const UWorld* World = GetWorld();
+    UNavigationSystemV1* NavSystem = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+    if (!NavSystem)
+    {
+        UE_LOG(LogWaitingRoomManager, Verbose, TEXT("[Manager] No navigation system to validate seat %s approach."), *Seat->GetName());
+        return false;
+    }
+
+    const FTransform ApproachTransform = Seat->GetApproachTransform();
+    FNavLocation ProjectedLocation;
+    const bool bOnNavmesh = NavSystem->ProjectPointToNavigation(ApproachTransform.GetLocation(), ProjectedLocation);
+
+    if (!bOnNavmesh)
+    {
+        const FString TargetKind = Seat->HasApproachPoint() ? TEXT("explicit approach point") : TEXT("derived offset");
+        UE_LOG(LogWaitingRoomManager, Warning, TEXT("[Manager] Seat %s %s is not on the navmesh. Consider adjusting the approach point/offset."), *Seat->GetName(), *TargetKind);
+    }
+    else
+    {
+        UE_LOG(LogWaitingRoomManager, VeryVerbose, TEXT("[Manager] Seat %s approach validated on navmesh at %s"), *Seat->GetName(), *ProjectedLocation.Location.ToString());
+    }
+
+    return bOnNavmesh;
 }
 
 

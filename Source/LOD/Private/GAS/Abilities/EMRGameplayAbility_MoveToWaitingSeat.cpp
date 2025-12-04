@@ -143,9 +143,11 @@ void UEMRGameplayAbility_MoveToWaitingSeat::SendNavigationIntent(AEMRPatient* Pa
     AActor* SeatActor = Seat->GetOwner();
     if (UEMRNavigationIntentSubsystem* NavigationSubsystem = Patient->GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
-        const FTransform SeatTransform = Seat->GetSeatTransform();
-        UE_LOG(LogGA_MoveToWaitingSeat, Log, TEXT("[GA] Broadcasting MoveToWaitingSeat intent for %s to %s @ %s"), *Patient->GetName(), *SeatActor->GetName(), *SeatTransform.GetLocation().ToString());
-        NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToWaitingSeat, SeatActor, SeatTransform.GetLocation(), SeatTransform.GetRotation().Rotator());
+        const FTransform ApproachTransform = Seat->GetApproachTransform();
+        const FString TargetKind = Seat->HasApproachPoint() ? TEXT("explicit approach point") : TEXT("derived approach offset");
+
+        UE_LOG(LogGA_MoveToWaitingSeat, Log, TEXT("[GA] Broadcasting MoveToWaitingSeat intent for %s to %s (%s) @ %s"), *Patient->GetName(), *SeatActor->GetName(), *TargetKind, *ApproachTransform.GetLocation().ToString());
+        NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToWaitingSeat, SeatActor, ApproachTransform.GetLocation(), ApproachTransform.GetRotation().Rotator());
     }
     else
     {
