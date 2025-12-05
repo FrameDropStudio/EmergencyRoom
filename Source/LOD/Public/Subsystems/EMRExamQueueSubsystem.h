@@ -113,6 +113,12 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|ExamQueue")
     FGameplayTag GetMachineTagForExam(FGameplayTag ExamTag) const;
 
+    UFUNCTION(BlueprintCallable, Category = "EMR|ExamQueue")
+    void AssignExamWaitingSeat(AEMRPatient* Patient, const FGameplayTag& MachineTag);
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|ExamQueue")
+    void ReleaseExamWaitingSeat(AEMRPatient* Patient, const FGameplayTag& MachineTag);
+
 private:
     TMap<FGameplayTag, TArray<AEMRPatient*>> ExamQueueMap;
 
@@ -120,11 +126,13 @@ private:
 
     void RemoveQueueTagFromPatient(AEMRPatient* Patient, FGameplayTag ExamTag);
 
-	void RemoveExamCompletedTagsFromPatient(AEMRPatient* Patient);
+        void RemoveExamCompletedTagsFromPatient(AEMRPatient* Patient);
 
     FGameplayTag GetQueueTagForExam(FGameplayTag ExamTag) const;
 
     void NotifyMachinesOfType(FGameplayTag ExamTag);
+
+    class UEMRExamWaitingManagerComponent* FindExamWaitingManager(const FGameplayTag& MachineTag) const;
 
     const FEMRExamQueueMapping* GetExamQueueMapping(const FGameplayTag& ExamTag) const;
 

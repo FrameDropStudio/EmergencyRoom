@@ -68,12 +68,20 @@ void UEMRGameplayAbility_MoveToWaitingSeat::ActivateAbility(const FGameplayAbili
         return;
     }
 
-    UEMRWaitingSeatComponent* Seat = EnsureSeatReservation(Patient, Manager);
-    if (!Seat)
+    UEMRWaitingSeatComponent* Seat = TriggerEventData ? Cast<UEMRWaitingSeatComponent>(TriggerEventData->OptionalObject) : nullptr;
+    if (Seat)
     {
-        UE_LOG(LogGA_MoveToWaitingSeat, Warning, TEXT("[GA] Seat reservation failed for patient %s"), *Patient->GetName());
-        EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-        return;
+        UE_LOG(LogGA_MoveToWaitingSeat, Log, TEXT("[GA] Using provided seat %s for patient %s"), *Seat->GetName(), *Patient->GetName());
+    }
+    else
+    {
+        Seat = EnsureSeatReservation(Patient, Manager);
+        if (!Seat)
+        {
+            UE_LOG(LogGA_MoveToWaitingSeat, Warning, TEXT("[GA] Seat reservation failed for patient %s"), *Patient->GetName());
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+        }
     }
 
     UE_LOG(LogGA_MoveToWaitingSeat, Log, TEXT("[GA] Seat %s ready for patient %s"), *Seat->GetName(), *Patient->GetName());
