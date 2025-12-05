@@ -16,6 +16,8 @@ class AEMRTreatmentBed;
 class UAbilitySystemComponent;
 class AActor;
 class UEMRDifficultyTuningData;
+class UEMRTreatmentWaitingManagerComponent;
+class UEMRWaitingSeatComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientAddedToTreatmentQueue, FGameplayTag, PathologyTag);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientReadyToPay, AEMRPatient*, Patient);
@@ -162,6 +164,10 @@ private:
         void LoadSubsystemConfig();
 
         void OnLoadedSubsystemConfig();
+
+    void AssignTreatmentWaitingSeat(AEMRPatient* Patient);
+    void ReleaseTreatmentWaitingSeat(AEMRPatient* Patient);
+    UEMRTreatmentWaitingManagerComponent* FindTreatmentWaitingManager() const;
 
     void LoadDifficultyTuning() const;
     const UEMRDifficultyTuningData* GetDifficultyTuning() const;
