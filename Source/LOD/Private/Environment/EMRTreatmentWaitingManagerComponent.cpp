@@ -1,3 +1,6 @@
+
+#include "Environment/EMRTreatmentWaitingManagerComponent.h"
+
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemInterface.h"
 #include "Components/BoxComponent.h"
