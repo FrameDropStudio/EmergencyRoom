@@ -12,6 +12,7 @@
 class AEMRBaseMachine;
 class UGameplayEffect;
 class AEMRPatient;
+class UEMRExamWaitingSeatManagerComponent;
 
 
 USTRUCT()
@@ -113,6 +114,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|ExamQueue")
     FGameplayTag GetMachineTagForExam(FGameplayTag ExamTag) const;
 
+    void RegisterExamWaitingSeatManager(UEMRExamWaitingSeatManagerComponent* Manager);
+    void UnregisterExamWaitingSeatManager(UEMRExamWaitingSeatManagerComponent* Manager);
+
 private:
     TMap<FGameplayTag, TArray<AEMRPatient*>> ExamQueueMap;
 
@@ -185,4 +189,10 @@ private:
 
         mutable TMap<FGameplayTag, FGameplayTagContainer> CachedRequiredExamsByPathology;
         mutable TMap<FGameplayTag, FGameplayTagContainer> CachedRequiredCompletionsByPathology;
+
+    UPROPERTY()
+    TArray<TWeakObjectPtr<UEMRExamWaitingSeatManagerComponent>> ExamWaitingSeatManagers;
+
+    void NotifyWaitingSeatManagersPatientQueued(AEMRPatient* Patient, FGameplayTag ExamTag);
+    void NotifyWaitingSeatManagersPatientDequeued(AEMRPatient* Patient, FGameplayTag ExamTag);
 };

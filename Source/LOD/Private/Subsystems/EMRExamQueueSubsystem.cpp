@@ -13,6 +13,7 @@
 #include "Framework/EMRAssetManager.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "Subsystems/EMRSubsystemConfig.h"
+#include "Environment/EMRExamWaitingSeatManagerComponent.h"
 
 
 void UEMRExamQueueSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -53,24 +54,25 @@ void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const T
 	}
 	
 	
-	// Add Patient to Queues
-	for (const FGameplayTag& ExamTag : ExamTags)
-	{
-		TArray<AEMRPatient*>& Queue = ExamQueueMap.FindOrAdd(ExamTag);
-		Queue.Add(Patient);
-		
-		ApplyQueueTagToPatient(Patient, ExamTag);
-	}
+    // Add Patient to Queues
+    for (const FGameplayTag& ExamTag : ExamTags)
+    {
+        TArray<AEMRPatient*>& Queue = ExamQueueMap.FindOrAdd(ExamTag);
+        Queue.Add(Patient);
 
-	// Change Patient Phase
-	FGameplayTag PhaseTag = EMRTags::Patient::Phase::WaitingExam;
-	ApplyPhaseEffect(Patient, PhaseTag);
-	
-	
-	for (const FGameplayTag& ExamTag : ExamTags)
-	{
-		NotifyMachinesOfType(ExamTag);
-	}
+        ApplyQueueTagToPatient(Patient, ExamTag);
+        NotifyWaitingSeatManagersPatientQueued(Patient, ExamTag);
+    }
+
+    // Change Patient Phase
+    FGameplayTag PhaseTag = EMRTags::Patient::Phase::WaitingExam;
+    ApplyPhaseEffect(Patient, PhaseTag);
+
+
+    for (const FGameplayTag& ExamTag : ExamTags)
+    {
+        NotifyMachinesOfType(ExamTag);
+    }
 }
 
 
@@ -118,7 +120,8 @@ AEMRPatient* UEMRExamQueueSubsystem::GetNextPatientFromExamQueue(FGameplayTag Ex
     AEMRPatient* Patient = (*Queue)[0];
     if (Patient)
     {
-    	ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::UnderExam);
+        ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::UnderExam);
+        NotifyWaitingSeatManagersPatientDequeued(Patient, ExamTag);
     }
 
     return Patient;
@@ -158,6 +161,7 @@ AEMRPatient* UEMRExamQueueSubsystem::GetNextPatientForMachine(FGameplayTag Machi
                 if (Patient)
                 {
                     ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::UnderExam);
+                    NotifyWaitingSeatManagersPatientDequeued(Patient, Mapping.ExamTag);
                 }
 
                 return Patient;
@@ -216,11 +220,12 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
 
     const bool bPatientIsLeaving = ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving);
 
-    if (Queue->Contains(Patient))
-    {
-        Queue->Remove(Patient);
-        RemoveQueueTagFromPatient(Patient, ExamType);
-    }
+        if (Queue->Contains(Patient))
+        {
+            Queue->Remove(Patient);
+            RemoveQueueTagFromPatient(Patient, ExamType);
+            NotifyWaitingSeatManagersPatientDequeued(Patient, ExamType);
+        }
 
 
     if (!HasAnyQueueTags(Patient))
@@ -295,6 +300,7 @@ void UEMRExamQueueSubsystem::RemovePatientFromAllQueues(AEMRPatient* Patient)
         if (Queue.Remove(Patient) > 0)
         {
             RemoveQueueTagFromPatient(Patient, ExamTag);
+            NotifyWaitingSeatManagersPatientDequeued(Patient, ExamTag);
         }
     }
 }
@@ -547,18 +553,75 @@ void UEMRExamQueueSubsystem::StoreQueueEffectHandle(AEMRPatient* Patient, FGamep
 
 void UEMRExamQueueSubsystem::NotifyMachinesOfType(FGameplayTag ExamTag)
 {
-        if (!ExamTag.IsValid())
-        {
-                UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem::NotifyMachines] Invalid ExamTag"));
-                return;
-        }
+    if (!ExamTag.IsValid())
+    {
+        UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem::NotifyMachines] Invalid ExamTag"));
+        return;
+    }
 
-        if (!GetMachineTagForExam(ExamTag).IsValid())
-        {
-                UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem::NotifyMachines] No machine mapping found for exam tag %s"), *ExamTag.ToString());
-        }
+    if (!GetMachineTagForExam(ExamTag).IsValid())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem::NotifyMachines] No machine mapping found for exam tag %s"), *ExamTag.ToString());
+    }
 
-        OnPatientAddedToExamQueue.Broadcast(ExamTag);
+    OnPatientAddedToExamQueue.Broadcast(ExamTag);
+}
+
+void UEMRExamQueueSubsystem::RegisterExamWaitingSeatManager(UEMRExamWaitingSeatManagerComponent* Manager)
+{
+    if (!Manager)
+    {
+        return;
+    }
+
+    ExamWaitingSeatManagers.AddUnique(Manager);
+}
+
+void UEMRExamQueueSubsystem::UnregisterExamWaitingSeatManager(UEMRExamWaitingSeatManagerComponent* Manager)
+{
+    ExamWaitingSeatManagers.Remove(Manager);
+}
+
+void UEMRExamQueueSubsystem::NotifyWaitingSeatManagersPatientQueued(AEMRPatient* Patient, FGameplayTag ExamTag)
+{
+    if (!Patient || !ExamTag.IsValid())
+    {
+        return;
+    }
+
+    ExamWaitingSeatManagers.RemoveAll([](const TWeakObjectPtr<UEMRExamWaitingSeatManagerComponent>& WeakManager)
+    {
+        return !WeakManager.IsValid();
+    });
+
+    for (const TWeakObjectPtr<UEMRExamWaitingSeatManagerComponent>& WeakManager : ExamWaitingSeatManagers)
+    {
+        if (UEMRExamWaitingSeatManagerComponent* Manager = WeakManager.Get())
+        {
+            Manager->HandlePatientQueuedForExam(Patient, ExamTag);
+        }
+    }
+}
+
+void UEMRExamQueueSubsystem::NotifyWaitingSeatManagersPatientDequeued(AEMRPatient* Patient, FGameplayTag ExamTag)
+{
+    if (!Patient || !ExamTag.IsValid())
+    {
+        return;
+    }
+
+    ExamWaitingSeatManagers.RemoveAll([](const TWeakObjectPtr<UEMRExamWaitingSeatManagerComponent>& WeakManager)
+    {
+        return !WeakManager.IsValid();
+    });
+
+    for (const TWeakObjectPtr<UEMRExamWaitingSeatManagerComponent>& WeakManager : ExamWaitingSeatManagers)
+    {
+        if (UEMRExamWaitingSeatManagerComponent* Manager = WeakManager.Get())
+        {
+            Manager->HandlePatientDequeuedFromExam(Patient, ExamTag);
+        }
+    }
 }
 
 
