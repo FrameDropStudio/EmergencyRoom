@@ -182,11 +182,15 @@ bool UEMRGameplayAbility_PlaceItem::TryBuildPlacementTransform(ACharacter& Chara
         return false;
     }
 
-    const FVector HalfExtent     = GetClinicItemHalfExtent(Item);
-    const FVector VerticalOffset = HitResult.Normal * (HalfExtent.Z + PlacementClearancePadding);
-    CandidateTransform.AddToTranslation(VerticalOffset);
+    const FVector HalfExtent = GetClinicItemHalfExtent(Item);
 
-    if (!HasClearanceForPlacement(*World, CandidateTransform, Item, HalfExtent, &Character))
+    // Align the item so its base sits on the hit surface (without extra padding) while
+    // still testing placement clearance with a padded extent to avoid overlaps.
+    CandidateTransform.AddToTranslation(HitResult.Normal * HalfExtent.Z);
+
+    const FVector ClearanceHalfExtent = HalfExtent + FVector(PlacementClearancePadding);
+
+    if (!HasClearanceForPlacement(*World, CandidateTransform, Item, ClearanceHalfExtent, &Character))
     {
         UE_LOG(LogTemp, Warning, TEXT("TryBuildPlacementTransform: Clearance test failed at %s."), *CandidateTransform.GetLocation().ToCompactString());
         return false;
@@ -236,15 +240,50 @@ bool UEMRGameplayAbility_PlaceItem::HasClearanceForPlacement(const UWorld& World
     FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ClinicItemPlacementOverlap), false, ActorToIgnore);
     QueryParams.AddIgnoredActor(&ClinicItem);
 
-    const bool bBlocking = World.OverlapBlockingTestByChannel(
-            DesiredTransform.GetLocation(),
-            DesiredTransform.GetRotation(),
-            ECC_WorldDynamic,
-            CollisionShape,
-            QueryParams);
+    const FVector Location       = DesiredTransform.GetLocation();
+    const FQuat Rotation         = DesiredTransform.GetRotation();
+    const bool bBlocking         = World.OverlapBlockingTestByChannel(Location, Rotation, ECC_WorldDynamic, CollisionShape, QueryParams);
+    const FRotator EulerRotation = Rotation.Rotator();
 
-	
-    return !bBlocking;
+    if (bDrawDebug)
+    {
+            const FColor DebugColor = bBlocking ? FColor::Red : FColor::Green;
+            DrawDebugBox(&World, Location, HalfExtent, Rotation, DebugColor, false, DebugDrawDuration);
+            UE_LOG(
+                    LogTemp,
+                    Log,
+                    TEXT("HasClearanceForPlacement: blocking=%d Location=%s Extent=%s Rotation(P)=%.1f R=%.1f Y=%.1f"),
+                    bBlocking,
+                    *Location.ToCompactString(),
+                    *HalfExtent.ToCompactString(),
+                    EulerRotation.Pitch,
+                    EulerRotation.Roll,
+                    EulerRotation.Yaw);
+    }
+
+    if (!bBlocking)
+    {
+            return true;
+    }
+
+    TArray<FOverlapResult> Overlaps;
+    const bool bFoundOverlaps = World.OverlapMultiByChannel(Overlaps, Location, Rotation, ECC_WorldDynamic, CollisionShape, QueryParams);
+    if (bFoundOverlaps && Overlaps.Num() > 0)
+    {
+            for (const FOverlapResult& Result : Overlaps)
+            {
+                    if (const AActor* HitActor = Result.GetActor())
+                    {
+                            UE_LOG(LogTemp, Warning, TEXT("HasClearanceForPlacement: Blocking overlap with %s (component=%s)"), *GetNameSafe(HitActor), *GetNameSafe(Result.GetComponent()));
+                    }
+            }
+    }
+    else
+    {
+            UE_LOG(LogTemp, Warning, TEXT("HasClearanceForPlacement: Blocking test failed but no overlaps returned."));
+    }
+
+    return false;
 }
 
 
