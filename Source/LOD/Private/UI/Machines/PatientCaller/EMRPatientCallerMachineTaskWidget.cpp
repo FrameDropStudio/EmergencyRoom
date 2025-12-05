@@ -153,7 +153,7 @@ UEMRWaitingRoomManagerComponent* UEMRPatientCallerMachineTaskWidget::ResolveWait
     {
         if (AEMRWaitingRoomArea* WaitingArea = *It)
         {
-            if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
+            if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetWaitingRoomManager())
             {
                 WaitingRoomManager = Manager;
                 Manager->OnSeatAssigned.AddDynamic(this, &UEMRPatientCallerMachineTaskWidget::OnSeatAssigned);

@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "EMRWaitingRoomArea.generated.h"
 
+class UActorComponent;
 class UBoxComponent;
 class UEMRWaitingRoomManagerComponent;
 
@@ -16,18 +17,24 @@ class LOD_API AEMRWaitingRoomArea : public AActor
     GENERATED_BODY()
 
 public:
-    AEMRWaitingRoomArea();
+    AEMRWaitingRoomArea(const FObjectInitializer& ObjectInitializer);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
     UBoxComponent* GetAreaVolume() const { return AreaVolume; }
 
     UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
-    UEMRWaitingRoomManagerComponent* GetManagerComponent() const { return WaitingRoomManager; }
+    UActorComponent* GetManagerComponent() const { return ManagerComponent; }
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
+    UEMRWaitingRoomManagerComponent* GetWaitingRoomManager() const { return Cast<UEMRWaitingRoomManagerComponent>(ManagerComponent); }
 
 protected:
+    UPROPERTY(EditAnywhere, Category = "EMR|WaitingRoom")
+    TSubclassOf<UActorComponent> ManagerComponentClass;
+
     UPROPERTY(VisibleAnywhere, Category = "EMR|Components")
     TObjectPtr<UBoxComponent> AreaVolume;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|Components")
-    TObjectPtr<UEMRWaitingRoomManagerComponent> WaitingRoomManager;
+    TObjectPtr<UActorComponent> ManagerComponent;
 };

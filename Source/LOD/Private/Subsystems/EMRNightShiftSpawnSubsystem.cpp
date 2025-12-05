@@ -413,7 +413,7 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
     {
         if (AEMRWaitingRoomArea* WaitingArea = *It)
         {
-            WaitingRoomManager = WaitingArea->GetManagerComponent();
+            WaitingRoomManager = WaitingArea->GetWaitingRoomManager();
             if (WaitingRoomManager)
             {
                 UE_LOG(LogNightShiftSpawn, Log, TEXT("[Spawn] Found WaitingRoomManager on %s"), *WaitingArea->GetName());
