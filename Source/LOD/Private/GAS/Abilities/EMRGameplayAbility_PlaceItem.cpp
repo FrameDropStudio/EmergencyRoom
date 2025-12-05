@@ -4,6 +4,7 @@
 #include "AbilitySystemComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
+#include "Engine/OverlapResult.h"
 #include "GAS/EMRTags.h"
 #include "GameFramework/Character.h"
 #include "Shop/EMRShopItemActor.h"
