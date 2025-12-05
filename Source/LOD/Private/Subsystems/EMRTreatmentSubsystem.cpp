@@ -17,6 +17,8 @@
 #include "Engine/StreamableManager.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "Subsystems/EMRSubsystemConfig.h"
+#include "Environment/EMRTreatmentWaitingManagerComponent.h"
+#include "Environment/EMRTreatmentWaitingArea.h"
 #include "EngineUtils.h"
 #include "TimerManager.h"
 
@@ -70,8 +72,10 @@ void UEMRTreatmentSubsystem::AddPatientToTreatmentQueue(AEMRPatient* Patient)
     }
 
     WaitingQueue.Add(Patient);
-	
+
     ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingTreatment);
+
+    AssignTreatmentWaitingSeat(Patient);
 
     TryAssignPatientToBed();
 }
@@ -90,6 +94,8 @@ void UEMRTreatmentSubsystem::HandlePatientAbandonment(AEMRPatient* Patient)
     }
 
     WaitingQueue.Remove(Patient);
+
+    ReleaseTreatmentWaitingSeat(Patient);
 
     for (TPair<AEMRTreatmentBed*, AEMRPatient*>& Pair : BedAssignmentsMap)
     {
@@ -164,6 +170,7 @@ void UEMRTreatmentSubsystem::UnregisterTreatmentBed(AEMRTreatmentBed* Bed)
     {
         WaitingQueue.Add(AssignedPatient);
         ChangePatientPhaseTag(AssignedPatient, EMRTags::Patient::Phase::WaitingTreatment);
+        AssignTreatmentWaitingSeat(AssignedPatient);
     }
 
     RegisteredBeds.Remove(Bed);
@@ -342,6 +349,8 @@ void UEMRTreatmentSubsystem::AssignPatientToBed(AEMRPatient* Patient, AEMRTreatm
     {
         return;
     }
+
+    ReleaseTreatmentWaitingSeat(Patient);
 
 	FGameplayTagContainer TreatmentsTags = GetTreatmentsFromPatient(Patient);
 	for (const FGameplayTag& Tag : TreatmentsTags)
@@ -798,7 +807,7 @@ void UEMRTreatmentSubsystem::BuildTreatmentQueueMappingsCache() const
 
 void UEMRTreatmentSubsystem::BuildTreatmentsFromPathologyMappingsCache() const
 {
-	CachedTreatmentsByPathology.Reset();
+        CachedTreatmentsByPathology.Reset();
 
 	TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
 	UEMRAssetManager::Get().CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
@@ -827,15 +836,65 @@ void UEMRTreatmentSubsystem::BuildTreatmentsFromPathologyMappingsCache() const
 			continue;
 		}
 
-		FGameplayTagContainer& Treatments = CachedTreatmentsByPathology.FindOrAdd(Row->Pathology);
-		Treatments.AppendTags(Row->Treatments);
-	}
+                FGameplayTagContainer& Treatments = CachedTreatmentsByPathology.FindOrAdd(Row->Pathology);
+                Treatments.AppendTags(Row->Treatments);
+        }
+}
+
+
+void UEMRTreatmentSubsystem::AssignTreatmentWaitingSeat(AEMRPatient* Patient)
+{
+    if (!Patient)
+    {
+        return;
+    }
+
+    if (UEMRTreatmentWaitingManagerComponent* Manager = FindTreatmentWaitingManager())
+    {
+        UEMRWaitingSeatComponent* AssignedSeat = nullptr;
+        Manager->RequestSeatForPatient(Patient, AssignedSeat);
+    }
+}
+
+void UEMRTreatmentSubsystem::ReleaseTreatmentWaitingSeat(AEMRPatient* Patient)
+{
+    if (!Patient)
+    {
+        return;
+    }
+
+    if (UEMRTreatmentWaitingManagerComponent* Manager = FindTreatmentWaitingManager())
+    {
+        Manager->ReleaseSeatForPatient(Patient);
+    }
+}
+
+UEMRTreatmentWaitingManagerComponent* UEMRTreatmentSubsystem::FindTreatmentWaitingManager() const
+{
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return nullptr;
+    }
+
+    for (TActorIterator<AEMRTreatmentWaitingArea> It(World); It; ++It)
+    {
+        if (AEMRTreatmentWaitingArea* WaitingArea = *It)
+        {
+            if (UEMRTreatmentWaitingManagerComponent* Manager = WaitingArea->GetManagerComponent())
+            {
+                return Manager;
+            }
+        }
+    }
+
+    return nullptr;
 }
 
 
 void UEMRTreatmentSubsystem::LoadSubsystemConfig()
 {
-	UEMRAssetManager::Get().LoadSubsystemConfig(FStreamableDelegate::CreateUObject(this, &ThisClass::OnLoadedSubsystemConfig));
+        UEMRAssetManager::Get().LoadSubsystemConfig(FStreamableDelegate::CreateUObject(this, &ThisClass::OnLoadedSubsystemConfig));
 }
 
 
