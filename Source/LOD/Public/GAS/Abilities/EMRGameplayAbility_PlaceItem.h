@@ -6,6 +6,7 @@
 
 class AEMRItemBox;
 class AEMRShopItemActor;
+class UPrimitiveComponent;
 
 UCLASS()
 class UEMRGameplayAbility_PlaceItem : public UEMRGameplayAbility
@@ -24,7 +25,14 @@ private:
 	bool TryGetCarriedItemBox(const FGameplayAbilityActorInfo* ActorInfo, AEMRItemBox*& OutItemBox) const;
     bool TryBuildPlacementTransform(ACharacter& Character, const AEMRShopItemActor& Item, FTransform& OutTransform) const;
     bool ValidatePlacementHit(const ACharacter& Character, const FHitResult& HitResult, FTransform& OutTransform) const;
-    bool HasClearanceForPlacement(const UWorld& World, const FTransform& DesiredTransform, const AEMRShopItemActor& ClinicItem, const FVector& HalfExtent, const AActor* ActorToIgnore) const;
+    bool HasClearanceForPlacement(
+            const UWorld& World,
+            const FTransform& DesiredTransform,
+            const AEMRShopItemActor& ClinicItem,
+            const FVector& HalfExtent,
+            const AActor* ActorToIgnore,
+            const AActor* SurfaceActorToIgnore,
+            const UPrimitiveComponent* SurfaceComponentToIgnore) const;
     FVector GetClinicItemHalfExtent(const AEMRShopItemActor& ClinicItem) const;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")

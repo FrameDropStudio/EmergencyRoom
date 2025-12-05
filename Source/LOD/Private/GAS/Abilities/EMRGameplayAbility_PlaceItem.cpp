@@ -190,7 +190,14 @@ bool UEMRGameplayAbility_PlaceItem::TryBuildPlacementTransform(ACharacter& Chara
 
     const FVector ClearanceHalfExtent = HalfExtent + FVector(PlacementClearancePadding);
 
-    if (!HasClearanceForPlacement(*World, CandidateTransform, Item, ClearanceHalfExtent, &Character))
+    if (!HasClearanceForPlacement(
+                *World,
+                CandidateTransform,
+                Item,
+                ClearanceHalfExtent,
+                &Character,
+                HitResult.GetActor(),
+                HitResult.GetComponent()))
     {
         UE_LOG(LogTemp, Warning, TEXT("TryBuildPlacementTransform: Clearance test failed at %s."), *CandidateTransform.GetLocation().ToCompactString());
         return false;
@@ -234,11 +241,20 @@ bool UEMRGameplayAbility_PlaceItem::ValidatePlacementHit(const ACharacter& Chara
 }
 
 
-bool UEMRGameplayAbility_PlaceItem::HasClearanceForPlacement(const UWorld& World, const FTransform& DesiredTransform, const AEMRShopItemActor& ClinicItem, const FVector& HalfExtent, const AActor* ActorToIgnore) const
+bool UEMRGameplayAbility_PlaceItem::HasClearanceForPlacement(
+        const UWorld& World,
+        const FTransform& DesiredTransform,
+        const AEMRShopItemActor& ClinicItem,
+        const FVector& HalfExtent,
+        const AActor* ActorToIgnore,
+        const AActor* SurfaceActorToIgnore,
+        const UPrimitiveComponent* SurfaceComponentToIgnore) const
 {
     const FCollisionShape CollisionShape = FCollisionShape::MakeBox(HalfExtent);
     FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ClinicItemPlacementOverlap), false, ActorToIgnore);
     QueryParams.AddIgnoredActor(&ClinicItem);
+    QueryParams.AddIgnoredActor(SurfaceActorToIgnore);
+    QueryParams.AddIgnoredComponent(SurfaceComponentToIgnore);
 
     const FVector Location       = DesiredTransform.GetLocation();
     const FQuat Rotation         = DesiredTransform.GetRotation();
