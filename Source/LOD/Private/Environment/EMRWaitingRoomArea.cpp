@@ -3,10 +3,17 @@
 #include "Components/BoxComponent.h"
 #include "Environment/EMRWaitingRoomManagerComponent.h"
 
-AEMRWaitingRoomArea::AEMRWaitingRoomArea()
+AEMRWaitingRoomArea::AEMRWaitingRoomArea(const FObjectInitializer& ObjectInitializer)
+    : Super(ObjectInitializer)
+    , ManagerComponentClass(UEMRWaitingRoomManagerComponent::StaticClass())
 {
     AreaVolume = CreateDefaultSubobject<UBoxComponent>(TEXT("AreaVolume"));
-    WaitingRoomManager = CreateDefaultSubobject<UEMRWaitingRoomManagerComponent>(TEXT("WaitingRoomManager"));
+
+    if (ManagerComponentClass)
+    {
+        ManagerComponent = ObjectInitializer.CreateDefaultSubobject<UActorComponent>(this, TEXT("ManagerComponent"), ManagerComponentClass, ManagerComponentClass, true, false);
+    }
+
     SetRootComponent(AreaVolume);
 
     bReplicates = true;

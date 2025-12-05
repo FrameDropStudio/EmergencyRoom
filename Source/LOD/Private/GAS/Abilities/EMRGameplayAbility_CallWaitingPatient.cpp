@@ -83,7 +83,7 @@ UEMRWaitingRoomManagerComponent* UEMRGameplayAbility_CallWaitingPatient::FindWai
     {
         if (AEMRWaitingRoomArea* WaitingArea = *It)
         {
-            if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
+            if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetWaitingRoomManager())
             {
                 return Manager;
             }

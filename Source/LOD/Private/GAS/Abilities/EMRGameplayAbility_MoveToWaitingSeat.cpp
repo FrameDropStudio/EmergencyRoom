@@ -92,7 +92,7 @@ UEMRWaitingRoomManagerComponent* UEMRGameplayAbility_MoveToWaitingSeat::FindWait
     {
         if (AEMRWaitingRoomArea* WaitingArea = *It)
         {
-            if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
+            if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetWaitingRoomManager())
             {
                 UE_LOG(LogGA_MoveToWaitingSeat, VeryVerbose, TEXT("[GA] Found waiting room manager on area %s"), *WaitingArea->GetName());
                 return Manager;
