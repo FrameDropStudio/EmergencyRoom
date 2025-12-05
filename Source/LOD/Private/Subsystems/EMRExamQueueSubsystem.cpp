@@ -57,16 +57,16 @@ void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const T
 	
 	
 	// Add Patient to Queues
-        for (const FGameplayTag& ExamTag : ExamTags)
-        {
-                TArray<AEMRPatient*>& Queue = ExamQueueMap.FindOrAdd(ExamTag);
-                Queue.Add(Patient);
+    for (const FGameplayTag& ExamTag : ExamTags)
+    {
+        TArray<AEMRPatient*>& Queue = ExamQueueMap.FindOrAdd(ExamTag);
+        Queue.Add(Patient);
 
-                ApplyQueueTagToPatient(Patient, ExamTag);
+        ApplyQueueTagToPatient(Patient, ExamTag);
 
-                const FGameplayTag MachineTag = GetMachineTagForExam(ExamTag);
-                AssignExamWaitingSeat(Patient, MachineTag);
-        }
+        const FGameplayTag MachineTag = GetMachineTagForExam(ExamTag);
+        AssignExamWaitingSeat(Patient, MachineTag);
+    }
 
 	// Change Patient Phase
 	FGameplayTag PhaseTag = EMRTags::Patient::Phase::WaitingExam;

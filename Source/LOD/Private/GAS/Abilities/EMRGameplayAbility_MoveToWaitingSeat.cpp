@@ -24,6 +24,7 @@ UEMRGameplayAbility_MoveToWaitingSeat::UEMRGameplayAbility_MoveToWaitingSeat()
 	AbilityTriggers.Add(TriggerData);
 }
 
+
 void UEMRGameplayAbility_MoveToWaitingSeat::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
 {
     Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
@@ -68,7 +69,7 @@ void UEMRGameplayAbility_MoveToWaitingSeat::ActivateAbility(const FGameplayAbili
         return;
     }
 
-    UEMRWaitingSeatComponent* Seat = TriggerEventData ? Cast<UEMRWaitingSeatComponent>(TriggerEventData->OptionalObject) : nullptr;
+    UEMRWaitingSeatComponent* Seat = const_cast<UEMRWaitingSeatComponent*>(Cast<UEMRWaitingSeatComponent>(TriggerEventData->OptionalObject));
     if (Seat)
     {
         UE_LOG(LogGA_MoveToWaitingSeat, Log, TEXT("[GA] Using provided seat %s for patient %s"), *Seat->GetName(), *Patient->GetName());
