@@ -70,7 +70,7 @@ private:
 
     UPROPERTY(BlueprintReadOnly, meta = (BindWidget), Category = "EMR|UI|PatientCaller", meta = (AllowPrivateAccess = true))
     TObjectPtr<UBorder> Border_SeverityOutline;
-
+	
 
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UButton> Button_Call;

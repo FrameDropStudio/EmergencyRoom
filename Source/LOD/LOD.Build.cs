@@ -15,7 +15,7 @@ public class LOD : ModuleRules
                         "InputCore",
                         "EnhancedInput",
                         "OnlineSubsystem",
-                        "OnlineSubsystemUtils"
+                        "OnlineSubsystemUtils",
                 });
 
                 PrivateDependencyModuleNames.AddRange(new string[] { "EnhancedInput",
@@ -32,7 +32,8 @@ public class LOD : ModuleRules
                         "EngineSettings",
                         "Networking",
                         "Sockets",
-                        "NavigationSystem"
+                        "NavigationSystem",
+                        "CommonUI"
                 });
 
 		// Uncomment if you are using Slate UI
