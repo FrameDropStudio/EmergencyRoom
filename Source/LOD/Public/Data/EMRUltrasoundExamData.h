@@ -3,12 +3,14 @@
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
 #include "GameplayTagContainer.h"
-#include "MediaAssets/MediaSource.h"
 #include "EMRUltrasoundExamData.generated.h"
 
 /**
  * Row mapping a pathology to the ultrasound mini-game configuration.
  */
+
+class UMediaSource;
+
 USTRUCT(BlueprintType)
 struct FEMRUltrasoundExamData : public FTableRowBase
 {

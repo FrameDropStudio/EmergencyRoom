@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 #include "Engine/DataTable.h"
 #include "EMRNavigationTargetMapping.generated.h"
 
@@ -27,4 +28,3 @@ struct FEMRNavigationTargetData : public FTableRowBase
     UPROPERTY(EditAnywhere, BlueprintReadOnly)
     TSoftObjectPtr<AActor> TargetActor;
 };
-

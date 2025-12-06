@@ -92,6 +92,9 @@ private:
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UImage> Image_Preview;
 
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UMediaSource> Media_Ultrasound;
+
     /** Datatable mapping pathologies to ultrasound clips and target values. */
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Data", meta = (RowType = "/Script/LOD.EMRUltrasoundExamData"))
     TObjectPtr<UDataTable> PathologyToUltrasoundTable = nullptr;
