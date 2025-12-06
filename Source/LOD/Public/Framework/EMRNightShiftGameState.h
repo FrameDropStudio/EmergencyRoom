@@ -299,6 +299,8 @@ public:
     bool HasReplicatedPatientPoolDebugInfo() const { return bHasReplicatedPatientPoolDebugInfo; }
     const FEMRPatientPoolDebugInfo& GetReplicatedPatientPoolDebugInfo() const { return ReplicatedPatientPoolDebugInfo; }
 
+	const UEMRDifficultyTuningData* GetDifficultyTuning() const;
+
 private:
     void UpdateDebugSnapshots();
 
@@ -322,7 +324,7 @@ private:
     float DebugSnapshotAccumulator = 0.f;
 
     float GetDifficultySpecificOvertimeScalar(const TFunction<float(const UEMRDifficultyTuningData&, EEMRNightShiftDifficultyTier)>& Getter) const;
-    const UEMRDifficultyTuningData* GetDifficultyTuning() const;
+
 
     void LoadDifficultyTuning() const;
 

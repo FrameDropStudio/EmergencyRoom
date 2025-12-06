@@ -110,21 +110,10 @@ void UEMRCTScanMachineTaskWidget::LoadTargetPointsFromPatient()
     }
 
     const FGameplayTagContainer PatientPathologies = PatientData->GetPathologies();
-    const FGameplayTagContainer* PathologiesThatRequireCTScan = MachineToPathologyMap.Find(EMRTags::Machine::CTScan);
 
-    if (!PathologiesThatRequireCTScan)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[CTScanWidget] No CTScan mapping configured"));
-        return;
-    }
 
     for (const FGameplayTag& Pathology : PatientPathologies)
     {
-        if (!PathologiesThatRequireCTScan->HasTag(Pathology))
-        {
-            continue;
-        }
-
         static const FString ContextString(TEXT("CTScanPathologyLookup"));
         const FEMRCTScanTargetData* Row = PathologyToTargetsTable->FindRow<FEMRCTScanTargetData>(Pathology.GetTagName(), ContextString, true);
         if (Row && Row->TargetPoints.Num() > 0)

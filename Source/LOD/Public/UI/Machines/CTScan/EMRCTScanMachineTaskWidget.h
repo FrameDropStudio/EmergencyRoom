@@ -58,10 +58,10 @@ private:
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UButton> Button_Stop;
 
-    UPROPERTY(meta = (BindWidgetOptional))
+    UPROPERTY(meta = (BindWidget))
     TObjectPtr<USlider> Slider_ScanBar;
 
-    UPROPERTY(meta = (BindWidgetOptional))
+    UPROPERTY(meta = (BindWidget))
     TObjectPtr<UImage> Image_Body;
 
     /** Datatable mapping pathologies to CT scan target points. */
