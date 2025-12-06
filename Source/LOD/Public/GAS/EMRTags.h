@@ -131,9 +131,9 @@ namespace EMRTags
 				}
 			}
 
-			namespace Treatment
-			{
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
+                namespace Treatment
+                {
+                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
 
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Observation);
 				
@@ -148,8 +148,20 @@ namespace EMRTags
 
 	            UE_DECLARE_GAMEPLAY_TAG_EXTERN(IntravenousMedication);
 	            UE_DECLARE_GAMEPLAY_TAG_EXTERN(OralMedication);
-	        }
-	    }
+                }
+            }
+
+    // ------------------------------------------------------------------------
+    // GameplayCues
+    // ------------------------------------------------------------------------
+    namespace GameplayCue
+    {
+        namespace Exam
+        {
+            UE_DECLARE_GAMEPLAY_TAG_EXTERN(CTScanSuccess);
+            UE_DECLARE_GAMEPLAY_TAG_EXTERN(CTScanFailure);
+        }
+    }
 
     // ------------------------------------------------------------------------
     // GameMode
