@@ -12,6 +12,8 @@
 #include "Framework/EMRNightShiftGameState.h"
 #include "GAS/EMRTags.h"
 #include "Interfaces/EMRGameplayEventInterface.h"
+#include "Rendering/DrawElements.h"
+#include "Styling/CoreStyle.h"
 
 void UEMRCTScanMachineTaskWidget::NativeConstruct()
 {
@@ -111,15 +113,20 @@ void UEMRCTScanMachineTaskWidget::LoadTargetPointsFromPatient()
 
     const FGameplayTagContainer PatientPathologies = PatientData->GetPathologies();
 
+    static const FString ContextString(TEXT("CTScanPathologyLookup"));
+    TArray<FEMRCTScanTargetData*> AllRows;
+    PathologyToTargetsTable->GetAllRows(ContextString, AllRows);
 
-    for (const FGameplayTag& Pathology : PatientPathologies)
+    for (const FEMRCTScanTargetData* Row : AllRows)
     {
-        static const FString ContextString(TEXT("CTScanPathologyLookup"));
-        const FEMRCTScanTargetData* Row = PathologyToTargetsTable->FindRow<FEMRCTScanTargetData>(Pathology.GetTagName(), ContextString, true);
-        if (Row && Row->TargetPoints.Num() > 0)
+        if (!Row || !Row->PathologyTag.IsValid())
         {
-            ActiveTargetPoints = Row->TargetPoints;
-            break;
+            continue;
+        }
+
+        if (PatientPathologies.HasTagExact(Row->PathologyTag) && Row->TargetPoints.Num() > 0)
+        {
+            ActiveTargetPoints.Append(Row->TargetPoints);
         }
     }
 
@@ -127,6 +134,41 @@ void UEMRCTScanMachineTaskWidget::LoadTargetPointsFromPatient()
     {
         UE_LOG(LogTemp, Warning, TEXT("[CTScanWidget] No CTScan targets found for patient pathologies"));
     }
+}
+
+int32 UEMRCTScanMachineTaskWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+    const int32 BaseLayerId = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
+
+    if (!Image_Body || ActiveTargetPoints.Num() == 0)
+    {
+        return BaseLayerId;
+    }
+
+    const FGeometry BodyGeometry = Image_Body->GetCachedGeometry();
+    const FVector2D BodySize = BodyGeometry.GetLocalSize();
+    const FVector2D HalfMarkerSize = TargetMarkerSize * 0.5f;
+    const FSlateBrush* MarkerBrush = FCoreStyle::Get().GetBrush("WhiteBrush");
+    int32 CurrentLayer = BaseLayerId;
+
+    for (const FVector2D& Target : ActiveTargetPoints)
+    {
+        const FVector2D ClampedTarget(FMath::Clamp(Target.X, 0.0f, 1.0f), FMath::Clamp(Target.Y, 0.0f, 1.0f));
+        const FVector2D BodySpacePosition = FVector2D(ClampedTarget.X * BodySize.X, ClampedTarget.Y * BodySize.Y);
+        const FVector2D AbsolutePosition = BodyGeometry.LocalToAbsolute(BodySpacePosition);
+        const FVector2D LocalPosition = AllottedGeometry.AbsoluteToLocal(AbsolutePosition);
+
+        FSlateDrawElement::MakeBox(
+            OutDrawElements,
+            ++CurrentLayer,
+            AllottedGeometry.ToPaintGeometry(LocalPosition - HalfMarkerSize, TargetMarkerSize),
+            MarkerBrush,
+            ESlateDrawEffect::None,
+            TargetMarkerColor
+        );
+    }
+
+    return CurrentLayer;
 }
 
 void UEMRCTScanMachineTaskWidget::ResetBar()

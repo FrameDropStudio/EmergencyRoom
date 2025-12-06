@@ -28,6 +28,7 @@ protected:
     virtual void NativeConstruct() override;
     virtual void NativeDestruct() override;
     virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+    virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 
     UFUNCTION(BlueprintCallable, Category = "EMR|CTScan")
     void OnStopButtonClicked();
@@ -75,6 +76,14 @@ private:
     /** Baseline tolerance window around a target (0..1 normalized). */
     UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|Tuning", meta = (ClampMin = "0.0"))
     float BaseTolerance = 0.05f;
+
+    /** Visual size of the target markers drawn over the body image (in slate units). */
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|UI")
+    FVector2D TargetMarkerSize = FVector2D(10.0f, 10.0f);
+
+    /** Color used when drawing the target markers. */
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|UI")
+    FLinearColor TargetMarkerColor = FLinearColor::Red;
 
     /** Gameplay tag for CT scan exam event. */
     UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|Tags", meta = (Categories = "EMR.Abilities.Exam"))
