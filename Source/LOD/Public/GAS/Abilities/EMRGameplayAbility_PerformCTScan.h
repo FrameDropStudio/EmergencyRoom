@@ -5,6 +5,9 @@
 #include "GameplayTagContainer.h"
 #include "EMRGameplayAbility_PerformCTScan.generated.h"
 
+class UAbilitySystemComponent;
+class UGameplayEffect;
+
 class AEMRPatient;
 
 /**
@@ -26,4 +29,12 @@ protected:
 private:
     UPROPERTY(VisibleAnywhere, Category = "EMR|CTScan", meta = (Categories = "EMR.Abilities.Exam"))
     FGameplayTag CTScanExamTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan")
+    TSubclassOf<UGameplayEffect> ExamSuccessEffectClass;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan")
+    TSubclassOf<UGameplayEffect> ExamFailureEffectClass;
+
+    void ApplyEffectToPatient(UAbilitySystemComponent* SourceASC, UAbilitySystemComponent* PatientASC, const TSubclassOf<UGameplayEffect>& EffectClass) const;
 };

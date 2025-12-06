@@ -29,10 +29,20 @@ void UEMRGameplayAbility_PerformCTScan::ActivateAbility(const FGameplayAbilitySp
         return;
     }
 
-    const bool bWasSuccessful = TriggerEventData ? TriggerEventData->EventMagnitude > 0.0f : false;
-
+	AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetAvatarActorFromActorInfo()->GetInstigatorController());
+	if (!PlayerController)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[EMRGameplayAbility_PerformCTScan] No PlayerController (Owner=%s Avatar=%s)"),
+			ActorInfo ? *GetNameSafe(ActorInfo->OwnerActor.Get()) : TEXT("nullptr"),
+			ActorInfo ? *GetNameSafe(ActorInfo->AvatarActor.Get()) : TEXT("nullptr"));
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+	
     if (HasAuthority(&ActivationInfo))
     {
+    	const bool bWasSuccessful = TriggerEventData ? TriggerEventData->EventMagnitude > 0.0f : false;
+
         AEMRPatient* Patient = const_cast<AEMRPatient*>(Cast<AEMRPatient>(TriggerEventData ? TriggerEventData->Target : nullptr));
         if (!Patient)
         {
@@ -48,6 +58,22 @@ void UEMRGameplayAbility_PerformCTScan::ActivateAbility(const FGameplayAbilitySp
             EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
             return;
         }
+    	
+        UAbilitySystemComponent* SourceASC = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
+        if (!SourceASC)
+        {
+            UE_LOG(LogTemp, Error, TEXT("[EMRGameplayAbility_PerformCTScan] Source ASC missing"));
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+            return;
+        }
+
+        if (!bWasSuccessful)
+        {
+            ApplyEffectToPatient(SourceASC, PatientASC, ExamFailureEffectClass);
+            PlayerController->CloseMachineInteractionUI();
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+            return;
+        }
 
         if (UWorld* World = GetWorld())
         {
@@ -60,18 +86,10 @@ void UEMRGameplayAbility_PerformCTScan::ActivateAbility(const FGameplayAbilitySp
             }
         }
 
-        PatientASC->ExecuteGameplayCue(bWasSuccessful ? EMRTags::GameplayCue::Exam::CTScanSuccess : EMRTags::GameplayCue::Exam::CTScanFailure);
+        ApplyEffectToPatient(SourceASC, PatientASC, ExamSuccessEffectClass);
     }
 
-    AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetAvatarActorFromActorInfo()->GetInstigatorController());
-    if (!PlayerController)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[EMRGameplayAbility_PerformCTScan] No PlayerController (Owner=%s Avatar=%s)"),
-            ActorInfo ? *GetNameSafe(ActorInfo->OwnerActor.Get()) : TEXT("nullptr"),
-            ActorInfo ? *GetNameSafe(ActorInfo->AvatarActor.Get()) : TEXT("nullptr"));
-        EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-        return;
-    }
+
 
     PlayerController->CloseMachineInteractionUI();
 
@@ -86,4 +104,20 @@ void UEMRGameplayAbility_PerformCTScan::EndAbility(const FGameplayAbilitySpecHan
     }
 
     Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
+}
+
+void UEMRGameplayAbility_PerformCTScan::ApplyEffectToPatient(UAbilitySystemComponent* SourceASC, UAbilitySystemComponent* PatientASC, const TSubclassOf<UGameplayEffect>& EffectClass) const
+{
+    if (!SourceASC || !PatientASC || !EffectClass)
+    {
+        return;
+    }
+
+    FGameplayEffectSpecHandle SpecHandle = MakeOutgoingGameplayEffectSpec(EffectClass, GetAbilityLevel());
+    if (!SpecHandle.IsValid())
+    {
+        return;
+    }
+
+    SourceASC->ApplyGameplayEffectSpecToTarget(*SpecHandle.Data.Get(), PatientASC);
 }

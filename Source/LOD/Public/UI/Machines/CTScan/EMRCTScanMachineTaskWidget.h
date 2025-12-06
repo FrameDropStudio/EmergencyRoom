@@ -3,14 +3,28 @@
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
 #include "UI/Machines/EMRBaseMachineTaskWidget.h"
+#include "Styling/SlateBrush.h"
 #include "EMRCTScanMachineTaskWidget.generated.h"
 
 class UButton;
+class UCanvasPanel;
 class UDataTable;
 class UImage;
 class USlider;
+class UWidget;
 class AEMRPatient;
 class UEMRDifficultyTuningData;
+
+USTRUCT()
+struct FEMRCTScanTargetVisual
+{
+    GENERATED_BODY()
+
+    FVector2D NormalizedLocation = FVector2D::ZeroVector;
+
+    UPROPERTY()
+    TObjectPtr<UWidget> MarkerWidget = nullptr;
+};
 
 /**
  * Mini-game widget for the CT scan machine.
@@ -28,7 +42,6 @@ protected:
     virtual void NativeConstruct() override;
     virtual void NativeDestruct() override;
     virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
-    virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 
     UFUNCTION(BlueprintCallable, Category = "EMR|CTScan")
     void OnStopButtonClicked();
@@ -54,6 +67,10 @@ protected:
 private:
     void BindInput();
     void UnbindInput();
+    void RebuildTargetVisuals();
+    void ClearTargetVisuals();
+    void ProcessTargetVisualLayout();
+    void MarkTargetLayoutDirty();
 
     /** UI bindings */
     UPROPERTY(meta = (BindWidget))
@@ -64,6 +81,9 @@ private:
 
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UImage> Image_Body;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UCanvasPanel> Canvas_TargetLayer;
 
     /** Datatable mapping pathologies to CT scan target points. */
     UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|Data", meta = (RowType = "/Script/LOD.EMRCTScanTargetData"))
@@ -81,6 +101,9 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|UI")
     FVector2D TargetMarkerSize = FVector2D(10.0f, 10.0f);
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|UI")
+    FSlateBrush TargetMarkerBrush;
+
     /** Color used when drawing the target markers. */
     UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|UI")
     FLinearColor TargetMarkerColor = FLinearColor::Red;
@@ -93,6 +116,9 @@ private:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|CTScan", meta = (AllowPrivateAccess = "true"))
     TArray<FVector2D> ActiveTargetPoints;
 
+    UPROPERTY(Transient)
+    TArray<FEMRCTScanTargetVisual> TargetVisuals;
+
     /** Current direction of the moving bar (true = forward). */
     bool bMoveForward = true;
 
@@ -102,4 +128,7 @@ private:
     /** Cached per-difficulty scalars. */
     float CachedSpeedScalar = 1.0f;
     float CachedToleranceScalar = 1.0f;
+
+    FVector2D CachedTargetLayerSize = FVector2D::ZeroVector;
+    bool bTargetLayoutDirty = true;
 };

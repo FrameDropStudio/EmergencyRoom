@@ -1,9 +1,12 @@
 #include "UI/Machines/CTScan/EMRCTScanMachineTaskWidget.h"
 
+#include "Blueprint/WidgetTree.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Patient/EMRPatientData.h"
 #include "Characters/Player/EMRPlayerController.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/Image.h"
 #include "Components/Slider.h"
 #include "Data/EMRDifficultyTuningData.h"
@@ -21,17 +24,34 @@ void UEMRCTScanMachineTaskWidget::NativeConstruct()
     BindInput();
 
     CTScanExamTag = CTScanExamTag.IsValid() ? CTScanExamTag : EMRTags::Abilities::Exam::CTScan;
+    MarkTargetLayoutDirty();
 }
 
 void UEMRCTScanMachineTaskWidget::NativeDestruct()
 {
     UnbindInput();
+    ClearTargetVisuals();
     Super::NativeDestruct();
 }
 
 void UEMRCTScanMachineTaskWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
     Super::NativeTick(MyGeometry, InDeltaTime);
+
+    if (Canvas_TargetLayer)
+    {
+        const FVector2D CurrentSize = Canvas_TargetLayer->GetCachedGeometry().GetLocalSize();
+        if (!CurrentSize.Equals(CachedTargetLayerSize, KINDA_SMALL_NUMBER))
+        {
+            CachedTargetLayerSize = CurrentSize;
+            MarkTargetLayoutDirty();
+        }
+    }
+
+    if (bTargetLayoutDirty)
+    {
+        ProcessTargetVisualLayout();
+    }
 
     if (!Slider_ScanBar)
     {
@@ -134,43 +154,109 @@ void UEMRCTScanMachineTaskWidget::LoadTargetPointsFromPatient()
     {
         UE_LOG(LogTemp, Warning, TEXT("[CTScanWidget] No CTScan targets found for patient pathologies"));
     }
+
+    RebuildTargetVisuals();
 }
 
-int32 UEMRCTScanMachineTaskWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+void UEMRCTScanMachineTaskWidget::RebuildTargetVisuals()
 {
-    const int32 BaseLayerId = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
+    ClearTargetVisuals();
 
-    if (!Image_Body || ActiveTargetPoints.Num() == 0)
+    if (!Canvas_TargetLayer)
     {
-        return BaseLayerId;
+        return;
     }
-
-    const FGeometry BodyGeometry = Image_Body->GetCachedGeometry();
-    const FVector2D BodySize = BodyGeometry.GetLocalSize();
-    const FVector2D HalfMarkerSize = TargetMarkerSize * 0.5f;
-    const FSlateBrush* MarkerBrush = FCoreStyle::Get().GetBrush("WhiteBrush");
-    int32 CurrentLayer = BaseLayerId;
 
     for (const FVector2D& Target : ActiveTargetPoints)
     {
-        const FVector2D ClampedTarget(FMath::Clamp(Target.X, 0.0f, 1.0f), FMath::Clamp(Target.Y, 0.0f, 1.0f));
-        const FVector2D BodySpacePosition = FVector2D(ClampedTarget.X * BodySize.X, ClampedTarget.Y * BodySize.Y);
+        UWidget* MarkerWidget = WidgetTree ? WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("CTMarker")) : nullptr;
+        if (!MarkerWidget)
+        {
+            continue;
+        }
 
-        const FVector2D MarkerTopLeft = BodyGeometry.LocalToAbsolute(BodySpacePosition - HalfMarkerSize);
-        const FVector2D MarkerBottomRight = BodyGeometry.LocalToAbsolute(BodySpacePosition + HalfMarkerSize);
-        const FSlateRect PaintRect(MarkerTopLeft.X, MarkerTopLeft.Y, MarkerBottomRight.X, MarkerBottomRight.Y);
+        if (UImage* MarkerImage = Cast<UImage>(MarkerWidget))
+        {
+            MarkerImage->SetBrush(TargetMarkerBrush); // brush contains texture + tint
+            MarkerImage->SetColorAndOpacity(TargetMarkerColor);
+        }
 
-        FSlateDrawElement::MakeBox(
-            OutDrawElements,
-            ++CurrentLayer,
-            PaintRect,
-            MarkerBrush,
-            ESlateDrawEffect::None,
-            TargetMarkerColor
-        );
+        Canvas_TargetLayer->AddChild(MarkerWidget);
+
+        if (UCanvasPanelSlot* MarkerSlot = Cast<UCanvasPanelSlot>(MarkerWidget->Slot))
+        {
+            MarkerSlot->SetAutoSize(true);
+            MarkerSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+            MarkerSlot->SetZOrder(1);
+        }
+
+        FEMRCTScanTargetVisual Visual;
+        Visual.NormalizedLocation = Target;
+        Visual.MarkerWidget = MarkerWidget;
+        TargetVisuals.Add(Visual);
     }
 
-    return CurrentLayer;
+    MarkTargetLayoutDirty();
+}
+
+void UEMRCTScanMachineTaskWidget::ClearTargetVisuals()
+{
+    if (!Canvas_TargetLayer)
+    {
+        TargetVisuals.Reset();
+        return;
+    }
+
+    for (FEMRCTScanTargetVisual& Visual : TargetVisuals)
+    {
+        if (Visual.MarkerWidget)
+        {
+            Canvas_TargetLayer->RemoveChild(Visual.MarkerWidget);
+        }
+    }
+
+    TargetVisuals.Reset();
+}
+
+void UEMRCTScanMachineTaskWidget::ProcessTargetVisualLayout()
+{
+    if (!Canvas_TargetLayer)
+    {
+        bTargetLayoutDirty = false;
+        return;
+    }
+
+    const FVector2D LayerSize = Canvas_TargetLayer->GetCachedGeometry().GetLocalSize();
+    if (LayerSize.IsNearlyZero())
+    {
+        return;
+    }
+
+    for (FEMRCTScanTargetVisual& Visual : TargetVisuals)
+    {
+        if (!Visual.MarkerWidget)
+        {
+            continue;
+        }
+
+        const FVector2D ClampedLocation(
+            FMath::Clamp(Visual.NormalizedLocation.X, 0.0f, 1.0f),
+            FMath::Clamp(Visual.NormalizedLocation.Y, 0.0f, 1.0f));
+
+        const FVector2D PixelPosition = FVector2D(ClampedLocation.X * LayerSize.X, ClampedLocation.Y * LayerSize.Y);
+
+        if (UCanvasPanelSlot* MarkerSlot = Cast<UCanvasPanelSlot>(Visual.MarkerWidget->Slot))
+        {
+            MarkerSlot->SetPosition(PixelPosition);
+        }
+    }
+
+    bTargetLayoutDirty = false;
+}
+
+void UEMRCTScanMachineTaskWidget::MarkTargetLayoutDirty()
+{
+    bTargetLayoutDirty = true;
 }
 
 void UEMRCTScanMachineTaskWidget::ResetBar()
@@ -211,7 +297,7 @@ void UEMRCTScanMachineTaskWidget::SubmitCTScanResult(bool bSuccess)
     Payload.Instigator = GetOwningPlayer();
     Payload.EventMagnitude = bSuccess ? 1.0f : 0.0f;
     Payload.EventTag = CTScanExamTag;
-
+	
     if (IEMRGameplayEventInterface* PlayerControllerGEI = Cast<IEMRGameplayEventInterface>(GetOwningPlayer()))
     {
         PlayerControllerGEI->SendGameplayEvent(CTScanExamTag, Payload);

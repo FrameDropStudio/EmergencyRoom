@@ -192,27 +192,27 @@ int32 UEMRExamQueueSubsystem::GetQueueSize(FGameplayTag ExamTag) const
 
 void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGameplayTag ExamType, bool bSuccess)
 {
-        if (!Patient || !ExamType.IsValid())
-        {
-                UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] CompleteExamForPatient: Invalid patient or exam type"));
-                return;
-        }
+    if (!Patient || !ExamType.IsValid())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] CompleteExamForPatient: Invalid patient or exam type"));
+        return;
+    }
 
-        ApplyCompletedExamTag(Patient, ExamType);
+    ApplyCompletedExamTag(Patient, ExamType);
 
-        FGameplayTag QueueTag = GetQueueTagForExam(ExamType);
-        if (!QueueTag.IsValid())
-        {
-                UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] No queue tag found for exam: %s"), *ExamType.ToString());
-                return;
-        }
+    FGameplayTag QueueTag = GetQueueTagForExam(ExamType);
+    if (!QueueTag.IsValid())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] No queue tag found for exam: %s"), *ExamType.ToString());
+        return;
+    }
 
-        TArray<AEMRPatient*>* Queue = ExamQueueMap.Find(ExamType);
-        if (!Queue)
-        {
-                UE_LOG(LogTemp, Error, TEXT("[ExamQueue] ❌ ExamQueue not found for exam type: %s"), *ExamType.ToString());
-                return;
-        }
+    TArray<AEMRPatient*>* Queue = ExamQueueMap.Find(ExamType);
+    if (!Queue)
+    {
+        UE_LOG(LogTemp, Error, TEXT("[ExamQueue] ❌ ExamQueue not found for exam type: %s"), *ExamType.ToString());
+        return;
+    }
 
     UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
     if (!ASC)

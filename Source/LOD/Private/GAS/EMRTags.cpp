@@ -446,10 +446,10 @@ namespace EMRTags
 	// ------------------------------------------------------------------------
 	// Treatment Results
 	// ------------------------------------------------------------------------
-        namespace Treatment
-        {
-                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Any, "EMR.Treatment", "Any Treatment event");
-		
+    namespace Treatment
+    {
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Any, "EMR.Treatment", "Any Treatment event");
+	
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Bandage, "EMR.Treatment.Bandage", "Any Treatment event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Suture, "EMR.Treatment.Suture", "Any Treatment event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Reduction, "EMR.Treatment.Reduction", "Any Treatment event");
@@ -457,26 +457,26 @@ namespace EMRTags
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Sling, "EMR.Treatment.Sling", "Any Treatment event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Splint, "EMR.Treatment.Splint", "Any Treatment event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oxygen, "EMR.Treatment.Oxygen", "Any Treatment event");
-                UE_DEFINE_GAMEPLAY_TAG_COMMENT(IntravenousMedication, "EMR.Treatment.IntravenousMedication", "Any Treatment event");
-                UE_DEFINE_GAMEPLAY_TAG_COMMENT(OralMedication, "EMR.Treatment.OralMedication", "Any Treatment event");
-        }
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(IntravenousMedication, "EMR.Treatment.IntravenousMedication", "Any Treatment event");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(OralMedication, "EMR.Treatment.OralMedication", "Any Treatment event");
+    }
 
-        // ------------------------------------------------------------------------
-        // GameplayCues
-        // ------------------------------------------------------------------------
-        namespace GameplayCue
+    // ------------------------------------------------------------------------
+    // GameplayCues
+    // ------------------------------------------------------------------------
+    namespace GameplayCue
+    {
+        namespace Exam
         {
-            namespace Exam
-            {
-                UE_DEFINE_GAMEPLAY_TAG_COMMENT(CTScanSuccess, "GC.Exam.CTScan.Success", "Gameplay cue for a successful CT scan task");
-                UE_DEFINE_GAMEPLAY_TAG_COMMENT(CTScanFailure, "GC.Exam.CTScan.Failure", "Gameplay cue for a failed CT scan task");
-            }
+            UE_DEFINE_GAMEPLAY_TAG_COMMENT(CTScanSuccess, "GameplayCue.Exam.CTScan.Success", "Gameplay cue for a successful CT scan task");
+            UE_DEFINE_GAMEPLAY_TAG_COMMENT(CTScanFailure, "GameplayCue.Exam.CTScan.Failure", "Gameplay cue for a failed CT scan task");
         }
+    }
 
 
-        namespace UI
-        {
-                UE_DEFINE_GAMEPLAY_TAG_COMMENT(Validate, "EMR.UI.Validate", "Validate");
+    namespace UI
+    {
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Validate, "EMR.UI.Validate", "Validate");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Close, "EMR.UI.Close", "Close");
 	}
 }
