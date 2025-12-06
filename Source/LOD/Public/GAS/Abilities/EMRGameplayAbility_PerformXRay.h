@@ -31,4 +31,12 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay")
     float CompletionAnimationDuration = 1.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan")
+	TSubclassOf<UGameplayEffect> ExamSuccessEffectClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan")
+	TSubclassOf<UGameplayEffect> ExamFailureEffectClass;
+
+	void ApplyEffectToPatient(UAbilitySystemComponent* SourceASC, UAbilitySystemComponent* PatientASC, const TSubclassOf<UGameplayEffect>& EffectClass) const;
 };

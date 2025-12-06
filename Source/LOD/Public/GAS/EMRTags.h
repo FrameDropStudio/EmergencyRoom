@@ -150,18 +150,7 @@ namespace EMRTags
 	            UE_DECLARE_GAMEPLAY_TAG_EXTERN(OralMedication);
                 }
             }
-
-    // ------------------------------------------------------------------------
-    // GameplayCues
-    // ------------------------------------------------------------------------
-    namespace GameplayCue
-    {
-        namespace Exam
-        {
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(CTScanSuccess);
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(CTScanFailure);
-        }
-    }
+	
 
     // ------------------------------------------------------------------------
     // GameMode

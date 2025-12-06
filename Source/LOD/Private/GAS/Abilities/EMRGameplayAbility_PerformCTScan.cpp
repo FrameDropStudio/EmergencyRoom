@@ -82,11 +82,10 @@ void UEMRGameplayAbility_PerformCTScan::ActivateAbility(const FGameplayAbilitySp
                 if (UEMRExamQueueSubsystem* ExamQueue = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
                 {
                     ExamQueue->CompleteExamForPatient(Patient, CTScanExamTag, bWasSuccessful);
+                	ApplyEffectToPatient(SourceASC, PatientASC, ExamSuccessEffectClass);
                 }
             }
         }
-
-        ApplyEffectToPatient(SourceASC, PatientASC, ExamSuccessEffectClass);
     }
 
 

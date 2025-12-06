@@ -461,17 +461,6 @@ namespace EMRTags
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(OralMedication, "EMR.Treatment.OralMedication", "Any Treatment event");
     }
 
-    // ------------------------------------------------------------------------
-    // GameplayCues
-    // ------------------------------------------------------------------------
-    namespace GameplayCue
-    {
-        namespace Exam
-        {
-            UE_DEFINE_GAMEPLAY_TAG_COMMENT(CTScanSuccess, "GameplayCue.Exam.CTScan.Success", "Gameplay cue for a successful CT scan task");
-            UE_DEFINE_GAMEPLAY_TAG_COMMENT(CTScanFailure, "GameplayCue.Exam.CTScan.Failure", "Gameplay cue for a failed CT scan task");
-        }
-    }
 
 
     namespace UI

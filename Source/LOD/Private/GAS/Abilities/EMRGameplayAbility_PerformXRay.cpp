@@ -50,17 +50,26 @@ void UEMRGameplayAbility_PerformXRay::ActivateAbility(const FGameplayAbilitySpec
 	        return;
 	    }
 
+		UAbilitySystemComponent* SourceASC = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
+		if (!SourceASC)
+		{
+			UE_LOG(LogTemp, Error, TEXT("[EMRGameplayAbility_PerformCTScan] Source ASC missing"));
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+			return;
+		}
+		
 		if (UWorld* World = GetWorld())
 		{
 			if (UGameInstance* GameInstance = World->GetGameInstance())
 			{
-                                if (UEMRExamQueueSubsystem* ExamQueue = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
-                                {
-                                        ExamQueue->CompleteExamForPatient(Patient, XRayExamTag, true);
-                                }
-                                }
-                        }
+                if (UEMRExamQueueSubsystem* ExamQueue = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
+                {
+                    ExamQueue->CompleteExamForPatient(Patient, XRayExamTag, true);
+                	ApplyEffectToPatient(SourceASC, PatientASC, ExamSuccessEffectClass);
                 }
+            }
+        }
+    }
 
 
 	AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetAvatarActorFromActorInfo()->GetInstigatorController());
@@ -88,4 +97,21 @@ void UEMRGameplayAbility_PerformXRay::EndAbility(const FGameplayAbilitySpecHandl
     }
 
     Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
+}
+
+
+void UEMRGameplayAbility_PerformXRay::ApplyEffectToPatient(UAbilitySystemComponent* SourceASC, UAbilitySystemComponent* PatientASC, const TSubclassOf<UGameplayEffect>& EffectClass) const
+{
+	if (!SourceASC || !PatientASC || !EffectClass)
+	{
+		return;
+	}
+
+	FGameplayEffectSpecHandle SpecHandle = MakeOutgoingGameplayEffectSpec(EffectClass, GetAbilityLevel());
+	if (!SpecHandle.IsValid())
+	{
+		return;
+	}
+
+	SourceASC->ApplyGameplayEffectSpecToTarget(*SpecHandle.Data.Get(), PatientASC);
 }
