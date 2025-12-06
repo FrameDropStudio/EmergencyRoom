@@ -21,8 +21,8 @@ struct FEMRAttributeValue
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "EMR|Attribute")
 	FGameplayAttribute Attribute;
 
-        UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "EMR|Attribute")
-        float Value = 0.0f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "EMR|Attribute")
+    float Value = 0.0f;
 };
 
 
@@ -56,15 +56,15 @@ public:
 	static FPrimaryAssetType GetPatientAssetType();
 	
 	
-        // Identity Getters
-        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-        FText GetRandomName() const;
+    // Identity Getters
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+    FText GetRandomName() const;
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-        int32 GetRandomAge() const;
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+    int32 GetRandomAge() const;
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-        FGameplayTag GetRandomBloodType() const;
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+    FGameplayTag GetRandomBloodType() const;
 
     UFUNCTION(BlueprintPure, Category = "EMR|Patient")
     FGameplayTag GetParticularity() const { return Type; }

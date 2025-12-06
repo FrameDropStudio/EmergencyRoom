@@ -8,13 +8,13 @@
 
 FPrimaryAssetId UEMRPatientData::GetPrimaryAssetId() const
 {
-        return FPrimaryAssetId(GetPatientAssetType(), GetFName());
+    return FPrimaryAssetId(GetPatientAssetType(), GetFName());
 }
 
 
 FPrimaryAssetType UEMRPatientData::GetPatientAssetType()
 {
-        return FPrimaryAssetType("Patient");
+    return FPrimaryAssetType("Patient");
 }
 
 
