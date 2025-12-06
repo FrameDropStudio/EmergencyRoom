@@ -8,6 +8,8 @@
 class UButton;
 class UDataTable;
 class UMediaSource;
+class UMediaPlayer;
+class UMediaTexture;
 class USlider;
 class UImage;
 class AEMRPatient;
@@ -92,8 +94,12 @@ private:
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UImage> Image_Preview;
 
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UMediaSource> Media_Ultrasound;
+    /** Optional media assets wired in the widget blueprint. */
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|UI")
+    TObjectPtr<UMediaPlayer> PreviewMediaPlayer = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|UI")
+    TObjectPtr<UMediaTexture> PreviewMediaTexture = nullptr;
 
     /** Datatable mapping pathologies to ultrasound clips and target values. */
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Data", meta = (RowType = "/Script/LOD.EMRUltrasoundExamData"))
@@ -130,5 +136,16 @@ private:
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|Ultrasound|Tuning", meta = (AllowPrivateAccess = "true"))
     float CachedTolerance = 0.08f;
+
+    /** Runtime media objects to drive the preview. */
+    UPROPERTY(Transient)
+    TObjectPtr<UMediaPlayer> ActiveMediaPlayer = nullptr;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMediaTexture> ActiveMediaTexture = nullptr;
+
+    void InitializeMediaObjects();
+    void UpdatePreviewBrush();
+    void PlayActiveMedia();
 };
 

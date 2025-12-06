@@ -13,6 +13,9 @@
 #include "Framework/EMRNightShiftGameState.h"
 #include "GAS/EMRTags.h"
 #include "Interfaces/EMRGameplayEventInterface.h"
+#include "MediaAssets/MediaPlayer.h"
+#include "MediaAssets/MediaSource.h"
+#include "MediaAssets/MediaTexture.h"
 
 void UEMRUltrasoundMachineTaskWidget::NativeConstruct()
 {
@@ -20,6 +23,8 @@ void UEMRUltrasoundMachineTaskWidget::NativeConstruct()
     BindInput();
 
     UltrasoundExamTag = UltrasoundExamTag.IsValid() ? UltrasoundExamTag : EMRTags::Abilities::Exam::Ultrasound;
+
+    InitializeMediaObjects();
 }
 
 void UEMRUltrasoundMachineTaskWidget::NativeDestruct()
@@ -34,6 +39,8 @@ void UEMRUltrasoundMachineTaskWidget::InitializeMachineWidget(AEMRPatient* Patie
 
     LoadExamDataFromPatient();
     ApplyDifficultyScaling();
+
+    PlayActiveMedia();
 
     if (Slider_Gain)
     {
@@ -189,5 +196,58 @@ void UEMRUltrasoundMachineTaskWidget::ApplyDifficultyScaling()
         const float NoiseScalar = DifficultyTuning->GetUltrasoundNoiseScalar(NightShiftDef->DifficultyTier);
         ActiveNoiseIntensity *= NoiseScalar;
     }
+}
+
+void UEMRUltrasoundMachineTaskWidget::InitializeMediaObjects()
+{
+    ActiveMediaPlayer = PreviewMediaPlayer ? PreviewMediaPlayer : NewObject<UMediaPlayer>(this);
+    ActiveMediaTexture = PreviewMediaTexture ? PreviewMediaTexture : NewObject<UMediaTexture>(this);
+
+    if (ActiveMediaTexture)
+    {
+        ActiveMediaTexture->SetDefaultMediaPlayer(ActiveMediaPlayer);
+        ActiveMediaTexture->UpdateResource();
+    }
+
+    UpdatePreviewBrush();
+}
+
+void UEMRUltrasoundMachineTaskWidget::UpdatePreviewBrush()
+{
+    if (Image_Preview && ActiveMediaTexture)
+    {
+        Image_Preview->SetBrushFromTexture(ActiveMediaTexture, true);
+    }
+}
+
+void UEMRUltrasoundMachineTaskWidget::PlayActiveMedia()
+{
+    if (!ActiveMediaPlayer)
+    {
+        return;
+    }
+
+    ActiveMediaPlayer->Close();
+
+    UMediaSource* MediaSource = ActiveMedia.LoadSynchronous();
+    if (!MediaSource)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[UltrasoundWidget] No media source to play"));
+        return;
+    }
+
+    if (!ActiveMediaTexture)
+    {
+        ActiveMediaTexture = NewObject<UMediaTexture>(this);
+        if (ActiveMediaTexture)
+        {
+            ActiveMediaTexture->SetDefaultMediaPlayer(ActiveMediaPlayer);
+            ActiveMediaTexture->UpdateResource();
+            UpdatePreviewBrush();
+        }
+    }
+
+    ActiveMediaPlayer->OpenSource(MediaSource);
+    ActiveMediaPlayer->Play();
 }
 
