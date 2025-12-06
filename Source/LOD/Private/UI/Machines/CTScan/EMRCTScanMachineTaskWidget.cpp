@@ -155,13 +155,11 @@ int32 UEMRCTScanMachineTaskWidget::NativePaint(const FPaintArgs& Args, const FGe
     {
         const FVector2D ClampedTarget(FMath::Clamp(Target.X, 0.0f, 1.0f), FMath::Clamp(Target.Y, 0.0f, 1.0f));
         const FVector2D BodySpacePosition = FVector2D(ClampedTarget.X * BodySize.X, ClampedTarget.Y * BodySize.Y);
-        const FVector2D AbsolutePosition = BodyGeometry.LocalToAbsolute(BodySpacePosition);
-        const FVector2D LocalPosition = AllottedGeometry.AbsoluteToLocal(AbsolutePosition);
 
         FSlateDrawElement::MakeBox(
             OutDrawElements,
             ++CurrentLayer,
-            AllottedGeometry.ToPaintGeometry(LocalPosition - HalfMarkerSize, TargetMarkerSize),
+            BodyGeometry.ToPaintGeometry(BodySpacePosition - HalfMarkerSize, TargetMarkerSize),
             MarkerBrush,
             ESlateDrawEffect::None,
             TargetMarkerColor
