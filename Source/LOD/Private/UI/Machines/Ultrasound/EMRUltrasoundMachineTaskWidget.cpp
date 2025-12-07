@@ -276,20 +276,13 @@ void UEMRUltrasoundMachineTaskWidget::InitializeTargets()
     TargetDepth = GetSnappedValue(FMath::FRandRange(MinTarget, MaxTarget));
     TargetFocus = GetSnappedValue(FMath::FRandRange(MinTarget, MaxTarget));
 
-    const float MaxGainError = FMath::Max(TargetGain, 1.0f - TargetGain);
-    const float MaxDepthError = FMath::Max(TargetDepth, 1.0f - TargetDepth);
-    const float MaxFocusError = FMath::Max(TargetFocus, 1.0f - TargetFocus);
-    const float AverageMaxError = (MaxGainError + MaxDepthError + MaxFocusError) / 3.0f;
-    MaxAverageTargetError = FMath::Max(AverageMaxError, CurrentStepSize);
-    MaxAverageTargetError = FMath::Max(MaxAverageTargetError, KINDA_SMALL_NUMBER);
-
     bGainLocked = false;
     bDepthLocked = false;
     bFocusLocked = false;
 
-    const float InitialGain = TargetGain >= 0.5f ? 0.0f : 1.0f;
-    const float InitialDepth = TargetDepth >= 0.5f ? 0.0f : 1.0f;
-    const float InitialFocus = TargetFocus >= 0.5f ? 0.0f : 1.0f;
+    const float InitialGain = GenerateInitialSliderValue(TargetGain);
+    const float InitialDepth = GenerateInitialSliderValue(TargetDepth);
+    const float InitialFocus = GenerateInitialSliderValue(TargetFocus);
 
     if (Slider_Gain)
     {
@@ -311,6 +304,13 @@ void UEMRUltrasoundMachineTaskWidget::InitializeTargets()
         ResetSliderState(Slider_Focus);
         SyncSliderToStep(Slider_Focus, InitialFocus);
     }
+
+    const float BaselineAvgError = ComputeAverageError(InitialGain, InitialDepth, InitialFocus);
+    const float GraceBand = CurrentStepSize * NoiseGraceFractionOfStep;
+    const float BaselineErrorAfterGrace = FMath::Max(BaselineAvgError - GraceBand, 0.0f);
+
+    MaxAverageTargetError = FMath::Max(BaselineErrorAfterGrace, CurrentStepSize);
+    MaxAverageTargetError = FMath::Max(MaxAverageTargetError, KINDA_SMALL_NUMBER);
 
     UpdateNoiseFromSliders();
 }
@@ -472,6 +472,34 @@ float UEMRUltrasoundMachineTaskWidget::SyncSliderToStep(USlider* Slider, float R
     }
 
     return SnappedValue;
+}
+
+float UEMRUltrasoundMachineTaskWidget::GenerateInitialSliderValue(float TargetValue) const
+{
+    const float StartMin = FMath::Clamp(InitialSliderMinValue, 0.0f, 1.0f);
+    const float StartMax = FMath::Clamp(InitialSliderMaxValue, StartMin, 1.0f);
+
+    const float Range = FMath::Max(StartMax - StartMin, 0.0f);
+    if (Range <= KINDA_SMALL_NUMBER)
+    {
+        return GetSnappedValue(StartMin);
+    }
+
+    float InitialValue = FMath::FRandRange(StartMin, StartMax);
+    const float TargetOffset = FMath::Max(InitialOffsetFromTarget, 0.0f);
+    const float CurrentOffset = FMath::Abs(InitialValue - TargetValue);
+
+    if (CurrentOffset < TargetOffset)
+    {
+        const float DistanceToMin = TargetValue - StartMin;
+        const float DistanceToMax = StartMax - TargetValue;
+        const bool bPreferHigher = DistanceToMax >= DistanceToMin;
+        const float Direction = (bPreferHigher ? 1.0f : -1.0f);
+        const float DesiredValue = TargetValue + Direction * TargetOffset;
+        InitialValue = FMath::Clamp(DesiredValue, StartMin, StartMax);
+    }
+
+    return GetSnappedValue(InitialValue);
 }
 
 float UEMRUltrasoundMachineTaskWidget::ComputeAverageError(float GainValue, float DepthValue, float FocusValue) const
