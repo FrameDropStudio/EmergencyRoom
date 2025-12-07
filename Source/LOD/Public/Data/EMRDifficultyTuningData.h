@@ -228,6 +228,18 @@ public:
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetUltrasoundStepSizeScalar(const EEMRNightShiftDifficultyTier Difficulty) const
+    {
+        return UltrasoundStepSizeScalars.GetValue(Difficulty, 1.0f);
+    }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetUltrasoundToleranceScalar(const EEMRNightShiftDifficultyTier Difficulty) const
+    {
+        return UltrasoundToleranceScalars.GetValue(Difficulty, 1.0f);
+    }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
     const UCurveFloat* GetOvertimeDifficultyCurve() const { return OvertimeDifficultyCurve; }
 
     /** Difficulty -> spawn rate multiplier (applied on top of curves). */
@@ -293,6 +305,14 @@ public:
     /** NightShift difficulty -> CT scan hit tolerance scalar (1 = base tolerance). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|CTScan")
     FEMRDifficultyScalarMap CTScanToleranceScalars;
+
+    /** NightShift difficulty -> ultrasound slider step-size scalar (1 = base step). */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Ultrasound")
+    FEMRDifficultyScalarMap UltrasoundStepSizeScalars;
+
+    /** NightShift difficulty -> ultrasound tolerance scalar (1 = base tolerance). */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Ultrasound")
+    FEMRDifficultyScalarMap UltrasoundToleranceScalars;
 
     /** Curve defining how overtime intensity scales over time. Value is multiplied by the per-feature scalars. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
