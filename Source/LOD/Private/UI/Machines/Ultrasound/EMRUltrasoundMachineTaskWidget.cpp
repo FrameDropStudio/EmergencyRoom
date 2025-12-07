@@ -1,0 +1,365 @@
+#include "UI/Machines/Ultrasound/EMRUltrasoundMachineTaskWidget.h"
+
+#include "Characters/Patient/EMRPatient.h"
+#include "Characters/Patient/EMRPatientData.h"
+#include "Characters/Player/EMRPlayerController.h"
+#include "Abilities/GameplayAbilityTypes.h"
+#include "Data/EMRExamRequirementsForPathologyMapping.h"
+#include "Data/EMRDifficultyTuningData.h"
+#include "Components/Button.h"
+#include "Components/Image.h"
+#include "Components/Slider.h"
+#include "Engine/DataTable.h"
+#include "Framework/EMRAssetManager.h"
+#include "Framework/EMRNightShiftGameState.h"
+#include "GAS/EMRTags.h"
+#include "Interfaces/EMRGameplayEventInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Subsystems/EMRSubsystemConfig.h"
+
+void UEMRUltrasoundMachineTaskWidget::NativeConstruct()
+{
+    Super::NativeConstruct();
+    BindInput();
+
+    UltrasoundExamTag = UltrasoundExamTag.IsValid() ? UltrasoundExamTag : EMRTags::Abilities::Exam::Ultrasound;
+}
+
+void UEMRUltrasoundMachineTaskWidget::NativeDestruct()
+{
+    UnbindInput();
+    Super::NativeDestruct();
+}
+
+void UEMRUltrasoundMachineTaskWidget::InitializeMachineWidget(AEMRPatient* Patient)
+{
+    Super::InitializeMachineWidget(Patient);
+
+    if (!Patient)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[UltrasoundWidget] InitializeMachineWidget called with null patient"));
+        return;
+    }
+
+    UpdateDifficultyTunables();
+    ApplyMaterialForPatientPathology();
+    InitializeTargets();
+    UpdateNoiseFromSliders();
+}
+
+void UEMRUltrasoundMachineTaskWidget::BindInput()
+{
+    if (Button_Validate)
+    {
+        Button_Validate->OnClicked.AddDynamic(this, &UEMRUltrasoundMachineTaskWidget::OnValidateButtonClicked);
+    }
+
+    if (Button_Close)
+    {
+        Button_Close->OnClicked.AddDynamic(this, &UEMRUltrasoundMachineTaskWidget::OnCloseButtonClicked);
+    }
+
+    if (Slider_Gain)
+    {
+        Slider_Gain->OnValueChanged.AddDynamic(this, &UEMRUltrasoundMachineTaskWidget::OnGainValueChanged);
+    }
+
+    if (Slider_Depth)
+    {
+        Slider_Depth->OnValueChanged.AddDynamic(this, &UEMRUltrasoundMachineTaskWidget::OnDepthValueChanged);
+    }
+
+    if (Slider_Focus)
+    {
+        Slider_Focus->OnValueChanged.AddDynamic(this, &UEMRUltrasoundMachineTaskWidget::OnFocusValueChanged);
+    }
+}
+
+void UEMRUltrasoundMachineTaskWidget::UnbindInput()
+{
+    if (Button_Validate)
+    {
+        Button_Validate->OnClicked.RemoveDynamic(this, &UEMRUltrasoundMachineTaskWidget::OnValidateButtonClicked);
+    }
+
+    if (Button_Close)
+    {
+        Button_Close->OnClicked.RemoveDynamic(this, &UEMRUltrasoundMachineTaskWidget::OnCloseButtonClicked);
+    }
+
+    if (Slider_Gain)
+    {
+        Slider_Gain->OnValueChanged.RemoveDynamic(this, &UEMRUltrasoundMachineTaskWidget::OnGainValueChanged);
+    }
+
+    if (Slider_Depth)
+    {
+        Slider_Depth->OnValueChanged.RemoveDynamic(this, &UEMRUltrasoundMachineTaskWidget::OnDepthValueChanged);
+    }
+
+    if (Slider_Focus)
+    {
+        Slider_Focus->OnValueChanged.RemoveDynamic(this, &UEMRUltrasoundMachineTaskWidget::OnFocusValueChanged);
+    }
+}
+
+void UEMRUltrasoundMachineTaskWidget::OnValidateButtonClicked()
+{
+    if (!CurrentPatient)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[UltrasoundWidget] No patient assigned"));
+        return;
+    }
+
+    const bool bSuccess = IsWithinTolerance();
+
+    FGameplayEventData Payload;
+    Payload.Target = CurrentPatient;
+    Payload.Instigator = GetOwningPlayer();
+    Payload.EventMagnitude = bSuccess ? 1.0f : 0.0f;
+    Payload.EventTag = UltrasoundExamTag;
+
+    if (IEMRGameplayEventInterface* PlayerControllerGEI = Cast<IEMRGameplayEventInterface>(GetOwningPlayer()))
+    {
+        PlayerControllerGEI->SendGameplayEvent(UltrasoundExamTag, Payload);
+    }
+}
+
+void UEMRUltrasoundMachineTaskWidget::OnCloseButtonClicked()
+{
+    if (APlayerController* PC = GetOwningPlayer())
+    {
+        if (AEMRPlayerController* EMRPC = Cast<AEMRPlayerController>(PC))
+        {
+            EMRPC->CloseMachineInteractionUI();
+        }
+    }
+}
+
+void UEMRUltrasoundMachineTaskWidget::OnGainValueChanged(float NewValue)
+{
+    UpdateNoiseFromSliders();
+}
+
+void UEMRUltrasoundMachineTaskWidget::OnDepthValueChanged(float NewValue)
+{
+    UpdateNoiseFromSliders();
+}
+
+void UEMRUltrasoundMachineTaskWidget::OnFocusValueChanged(float NewValue)
+{
+    UpdateNoiseFromSliders();
+}
+
+void UEMRUltrasoundMachineTaskWidget::ApplyMaterialForPatientPathology()
+{
+    UMaterialInterface* TargetMaterial = nullptr;
+
+    const UEMRPatientData* PatientData = CurrentPatient ? CurrentPatient->GetPatientData() : nullptr;
+    UDataTable* ExamRequirementsTable = nullptr;
+
+    TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
+    if (UEMRAssetManager::Get().CollectLoadedSubsystemConfig(LoadedSubsystemConfig) && LoadedSubsystemConfig.Num() > 0)
+    {
+        ExamRequirementsTable = LoadedSubsystemConfig[0]->GetExamRequirementsFromPathologyTable();
+    }
+
+    if (ExamRequirementsTable && PatientData)
+    {
+        static const FString Context(TEXT("UltrasoundExamRequirements"));
+        TArray<FEMRExamRequirementsForPathologyMapping*> Rows;
+        ExamRequirementsTable->GetAllRows(Context, Rows);
+
+        for (const FGameplayTag& Pathology : PatientData->GetPathologies())
+        {
+            for (const FEMRExamRequirementsForPathologyMapping* Row : Rows)
+            {
+                if (!Row || !Row->Pathology.IsValid())
+                {
+                    continue;
+                }
+
+                const bool bPathologyMatches = Row->bMatchByHierarchy ? Pathology.MatchesTag(Row->Pathology) : Pathology == Row->Pathology;
+                if (!bPathologyMatches || !Row->RequiredExams.HasTag(UltrasoundExamTag))
+                {
+                    continue;
+                }
+
+                if (const TObjectPtr<UMaterialInterface>* FoundMaterial = PathologyToUltrasoundMaterialMap.Find(Pathology))
+                {
+                    TargetMaterial = FoundMaterial->Get();
+                    break;
+                }
+            }
+
+            if (TargetMaterial)
+            {
+                break;
+            }
+        }
+    }
+
+    if (!TargetMaterial && PatientData)
+    {
+        for (const FGameplayTag& Pathology : PatientData->GetPathologies())
+        {
+            if (const TObjectPtr<UMaterialInterface>* FoundMaterial = PathologyToUltrasoundMaterialMap.Find(Pathology))
+            {
+                TargetMaterial = FoundMaterial->Get();
+                break;
+            }
+        }
+    }
+
+    if (!TargetMaterial && PathologyToUltrasoundMaterialMap.Num() > 0)
+    {
+        TArray<UMaterialInterface*> Materials;
+        PathologyToUltrasoundMaterialMap.GenerateValueArray(Materials);
+        TargetMaterial = Materials.Num() > 0 ? Materials[0] : nullptr;
+    }
+
+    if (TargetMaterial)
+    {
+        UltrasoundMaterialInstance = UMaterialInstanceDynamic::Create(TargetMaterial, this);
+        if (Image_Ultrasound)
+        {
+            Image_Ultrasound->SetBrushFromMaterial(UltrasoundMaterialInstance);
+        }
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[UltrasoundWidget] No ultrasound material found for patient"));
+    }
+}
+
+void UEMRUltrasoundMachineTaskWidget::InitializeTargets()
+{
+    const float MinTarget = FMath::Clamp(TargetMinValue, 0.0f, 1.0f);
+    const float MaxTarget = FMath::Clamp(TargetMaxValue, MinTarget, 1.0f);
+
+    TargetGain = FMath::FRandRange(MinTarget, MaxTarget);
+    TargetDepth = FMath::FRandRange(MinTarget, MaxTarget);
+    TargetFocus = FMath::FRandRange(MinTarget, MaxTarget);
+
+    const float InitialGain = FMath::FRandRange(0.0f, 1.0f);
+    const float InitialDepth = FMath::FRandRange(0.0f, 1.0f);
+    const float InitialFocus = FMath::FRandRange(0.0f, 1.0f);
+
+    if (Slider_Gain)
+    {
+        Slider_Gain->SetStepSize(CurrentStepSize);
+        Slider_Gain->SetValue(InitialGain);
+    }
+
+    if (Slider_Depth)
+    {
+        Slider_Depth->SetStepSize(CurrentStepSize);
+        Slider_Depth->SetValue(InitialDepth);
+    }
+
+    if (Slider_Focus)
+    {
+        Slider_Focus->SetStepSize(CurrentStepSize);
+        Slider_Focus->SetValue(InitialFocus);
+    }
+}
+
+void UEMRUltrasoundMachineTaskWidget::UpdateDifficultyTunables()
+{
+    CurrentStepSize = FMath::Max(0.001f, BaseStepSize * GetCurrentDifficultyStepScalar());
+    CurrentTolerance = FMath::Max(0.0f, BaseTolerance * GetCurrentDifficultyToleranceScalar());
+}
+
+void UEMRUltrasoundMachineTaskWidget::UpdateNoiseFromSliders()
+{
+    if (!UltrasoundMaterialInstance)
+    {
+        return;
+    }
+
+    const float GainValue = Slider_Gain ? Slider_Gain->GetValue() : 0.0f;
+    const float DepthValue = Slider_Depth ? Slider_Depth->GetValue() : 0.0f;
+    const float FocusValue = Slider_Focus ? Slider_Focus->GetValue() : 0.0f;
+
+    const float AvgError = (FMath::Abs(GainValue - TargetGain) + FMath::Abs(DepthValue - TargetDepth) + FMath::Abs(FocusValue - TargetFocus)) / 3.0f;
+    const float NoiseAmount = FMath::Lerp(MinNoiseAmount, BaseNoiseAmount, FMath::Clamp(AvgError, 0.0f, 1.0f));
+
+    UltrasoundMaterialInstance->SetScalarParameterValue(TEXT("NoiseAmount"), NoiseAmount);
+}
+
+bool UEMRUltrasoundMachineTaskWidget::IsWithinTolerance() const
+{
+    const float GainValue = Slider_Gain ? Slider_Gain->GetValue() : 0.0f;
+    const float DepthValue = Slider_Depth ? Slider_Depth->GetValue() : 0.0f;
+    const float FocusValue = Slider_Focus ? Slider_Focus->GetValue() : 0.0f;
+
+    const float GainDiff = FMath::Abs(GainValue - TargetGain);
+    const float DepthDiff = FMath::Abs(DepthValue - TargetDepth);
+    const float FocusDiff = FMath::Abs(FocusValue - TargetFocus);
+
+    return GainDiff <= CurrentTolerance && DepthDiff <= CurrentTolerance && FocusDiff <= CurrentTolerance;
+}
+
+EEMRNightShiftDifficultyTier UEMRUltrasoundMachineTaskWidget::GetCurrentDifficultyTier() const
+{
+    const UWorld* World = GetWorld();
+    const AEMRNightShiftGameState* GameState = World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
+    if (!GameState)
+    {
+        return EEMRNightShiftDifficultyTier::Standard;
+    }
+
+    const UEMRNightShiftDefinition* NightShiftDef = GameState->GetCurrentNightShiftDefinition();
+    if (!NightShiftDef)
+    {
+        return EEMRNightShiftDifficultyTier::Standard;
+    }
+
+    return NightShiftDef->DifficultyTier;
+}
+
+float UEMRUltrasoundMachineTaskWidget::GetCurrentDifficultyStepScalar() const
+{
+    const UWorld* World = GetWorld();
+    const AEMRNightShiftGameState* GameState = World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
+    if (!GameState)
+    {
+        return 1.0f;
+    }
+
+    const UEMRNightShiftDefinition* NightShiftDef = GameState->GetCurrentNightShiftDefinition();
+    if (!NightShiftDef)
+    {
+        return 1.0f;
+    }
+
+    if (const UEMRDifficultyTuningData* DifficultyTuning = GameState->GetDifficultyTuning())
+    {
+        return DifficultyTuning->GetUltrasoundStepSizeScalar(NightShiftDef->DifficultyTier);
+    }
+
+    return 1.0f;
+}
+
+float UEMRUltrasoundMachineTaskWidget::GetCurrentDifficultyToleranceScalar() const
+{
+    const UWorld* World = GetWorld();
+    const AEMRNightShiftGameState* GameState = World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
+    if (!GameState)
+    {
+        return 1.0f;
+    }
+
+    const UEMRNightShiftDefinition* NightShiftDef = GameState->GetCurrentNightShiftDefinition();
+    if (!NightShiftDef)
+    {
+        return 1.0f;
+    }
+
+    if (const UEMRDifficultyTuningData* DifficultyTuning = GameState->GetDifficultyTuning())
+    {
+        return DifficultyTuning->GetUltrasoundToleranceScalar(NightShiftDef->DifficultyTier);
+    }
+
+    return 1.0f;
+}
