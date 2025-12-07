@@ -246,9 +246,12 @@ void UEMRUltrasoundMachineTaskWidget::InitializeTargets()
     TargetDepth = FMath::FRandRange(MinTarget, MaxTarget);
     TargetFocus = FMath::FRandRange(MinTarget, MaxTarget);
 
-    const float InitialGain = FMath::FRandRange(0.0f, 1.0f);
-    const float InitialDepth = FMath::FRandRange(0.0f, 1.0f);
-    const float InitialFocus = FMath::FRandRange(0.0f, 1.0f);
+    MaxAverageTargetError = (FMath::Max(TargetGain, 1.0f - TargetGain) + FMath::Max(TargetDepth, 1.0f - TargetDepth) + FMath::Max(TargetFocus, 1.0f - TargetFocus)) / 3.0f;
+    MaxAverageTargetError = FMath::Max(MaxAverageTargetError, KINDA_SMALL_NUMBER);
+
+    const float InitialGain = TargetGain >= 0.5f ? 0.0f : 1.0f;
+    const float InitialDepth = TargetDepth >= 0.5f ? 0.0f : 1.0f;
+    const float InitialFocus = TargetFocus >= 0.5f ? 0.0f : 1.0f;
 
     if (Slider_Gain)
     {
@@ -267,13 +270,18 @@ void UEMRUltrasoundMachineTaskWidget::InitializeTargets()
         Slider_Focus->SetStepSize(CurrentStepSize);
         Slider_Focus->SetValue(InitialFocus);
     }
+
+    UpdateNoiseFromSliders();
 }
 
 
 void UEMRUltrasoundMachineTaskWidget::UpdateDifficultyTunables()
 {
-    CurrentStepSize = FMath::Max(0.001f, BaseStepSize * GetCurrentDifficultyStepScalar());
-    CurrentTolerance = FMath::Max(0.0f, BaseTolerance * GetCurrentDifficultyToleranceScalar());
+    const float StepScalar = FMath::Max(KINDA_SMALL_NUMBER, GetCurrentDifficultyStepScalar());
+    const float ToleranceScalar = FMath::Max(KINDA_SMALL_NUMBER, GetCurrentDifficultyToleranceScalar());
+
+    CurrentStepSize = FMath::Max(0.001f, BaseStepSize / StepScalar);
+    CurrentTolerance = FMath::Max(0.0f, BaseTolerance / ToleranceScalar);
 }
 
 void UEMRUltrasoundMachineTaskWidget::UpdateNoiseFromSliders()
@@ -288,7 +296,8 @@ void UEMRUltrasoundMachineTaskWidget::UpdateNoiseFromSliders()
     const float FocusValue = Slider_Focus ? Slider_Focus->GetValue() : 0.0f;
 
     const float AvgError = (FMath::Abs(GainValue - TargetGain) + FMath::Abs(DepthValue - TargetDepth) + FMath::Abs(FocusValue - TargetFocus)) / 3.0f;
-    const float NoiseAmount = FMath::Lerp(MinNoiseAmount, BaseNoiseAmount, FMath::Clamp(AvgError, 0.0f, 1.0f));
+    const float NormalizedError = FMath::Clamp(AvgError / MaxAverageTargetError, 0.0f, 1.0f);
+    const float NoiseAmount = FMath::Lerp(MinNoiseAmount, BaseNoiseAmount, NormalizedError);
 
     UltrasoundMaterialInstance->SetScalarParameterValue(TEXT("NoiseAmount"), NoiseAmount);
 }

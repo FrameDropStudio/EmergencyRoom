@@ -118,6 +118,9 @@ protected:
     float CurrentTolerance = 0.05f;
     float CurrentStepSize = 0.05f;
 
+    /** Normalization factor for the current set of randomized targets. */
+    float MaxAverageTargetError = 1.0f;
+
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> UltrasoundMaterialInstance;
 };
