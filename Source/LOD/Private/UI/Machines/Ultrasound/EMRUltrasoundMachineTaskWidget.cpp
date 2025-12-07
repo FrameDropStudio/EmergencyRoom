@@ -115,7 +115,7 @@ void UEMRUltrasoundMachineTaskWidget::OnValidateButtonClicked()
         return;
     }
 
-    const bool bSuccess = IsWithinTolerance();
+    const bool bSuccess = bGainLocked && bDepthLocked && bFocusLocked;
 
     FGameplayEventData Payload;
     Payload.Target = CurrentPatient;
@@ -142,17 +142,47 @@ void UEMRUltrasoundMachineTaskWidget::OnCloseButtonClicked()
 
 void UEMRUltrasoundMachineTaskWidget::OnGainValueChanged(float NewValue)
 {
-    UpdateNoiseFromSliders();
+    if (bGainLocked)
+    {
+        return;
+    }
+
+    SyncSliderToStep(Slider_Gain, NewValue);
+    if (!bIsSynchronizingSliderValue)
+    {
+        TryLockSlider(Slider_Gain, TargetGain, bGainLocked);
+        UpdateNoiseFromSliders();
+    }
 }
 
 void UEMRUltrasoundMachineTaskWidget::OnDepthValueChanged(float NewValue)
 {
-    UpdateNoiseFromSliders();
+    if (bDepthLocked)
+    {
+        return;
+    }
+
+    SyncSliderToStep(Slider_Depth, NewValue);
+    if (!bIsSynchronizingSliderValue)
+    {
+        TryLockSlider(Slider_Depth, TargetDepth, bDepthLocked);
+        UpdateNoiseFromSliders();
+    }
 }
 
 void UEMRUltrasoundMachineTaskWidget::OnFocusValueChanged(float NewValue)
 {
-    UpdateNoiseFromSliders();
+    if (bFocusLocked)
+    {
+        return;
+    }
+
+    SyncSliderToStep(Slider_Focus, NewValue);
+    if (!bIsSynchronizingSliderValue)
+    {
+        TryLockSlider(Slider_Focus, TargetFocus, bFocusLocked);
+        UpdateNoiseFromSliders();
+    }
 }
 
 void UEMRUltrasoundMachineTaskWidget::ApplyMaterialForPatientPathology()
@@ -242,12 +272,20 @@ void UEMRUltrasoundMachineTaskWidget::InitializeTargets()
     const float MinTarget = FMath::Clamp(TargetMinValue, 0.0f, 1.0f);
     const float MaxTarget = FMath::Clamp(TargetMaxValue, MinTarget, 1.0f);
 
-    TargetGain = FMath::FRandRange(MinTarget, MaxTarget);
-    TargetDepth = FMath::FRandRange(MinTarget, MaxTarget);
-    TargetFocus = FMath::FRandRange(MinTarget, MaxTarget);
+    TargetGain = GetSnappedValue(FMath::FRandRange(MinTarget, MaxTarget));
+    TargetDepth = GetSnappedValue(FMath::FRandRange(MinTarget, MaxTarget));
+    TargetFocus = GetSnappedValue(FMath::FRandRange(MinTarget, MaxTarget));
 
-    MaxAverageTargetError = (FMath::Max(TargetGain, 1.0f - TargetGain) + FMath::Max(TargetDepth, 1.0f - TargetDepth) + FMath::Max(TargetFocus, 1.0f - TargetFocus)) / 3.0f;
+    const float MaxGainError = FMath::Max(TargetGain, 1.0f - TargetGain);
+    const float MaxDepthError = FMath::Max(TargetDepth, 1.0f - TargetDepth);
+    const float MaxFocusError = FMath::Max(TargetFocus, 1.0f - TargetFocus);
+    const float AverageMaxError = (MaxGainError + MaxDepthError + MaxFocusError) / 3.0f;
+    MaxAverageTargetError = FMath::Max(AverageMaxError, CurrentStepSize);
     MaxAverageTargetError = FMath::Max(MaxAverageTargetError, KINDA_SMALL_NUMBER);
+
+    bGainLocked = false;
+    bDepthLocked = false;
+    bFocusLocked = false;
 
     const float InitialGain = TargetGain >= 0.5f ? 0.0f : 1.0f;
     const float InitialDepth = TargetDepth >= 0.5f ? 0.0f : 1.0f;
@@ -256,19 +294,22 @@ void UEMRUltrasoundMachineTaskWidget::InitializeTargets()
     if (Slider_Gain)
     {
         Slider_Gain->SetStepSize(CurrentStepSize);
-        Slider_Gain->SetValue(InitialGain);
+        ResetSliderState(Slider_Gain);
+        SyncSliderToStep(Slider_Gain, InitialGain);
     }
 
     if (Slider_Depth)
     {
         Slider_Depth->SetStepSize(CurrentStepSize);
-        Slider_Depth->SetValue(InitialDepth);
+        ResetSliderState(Slider_Depth);
+        SyncSliderToStep(Slider_Depth, InitialDepth);
     }
 
     if (Slider_Focus)
     {
         Slider_Focus->SetStepSize(CurrentStepSize);
-        Slider_Focus->SetValue(InitialFocus);
+        ResetSliderState(Slider_Focus);
+        SyncSliderToStep(Slider_Focus, InitialFocus);
     }
 
     UpdateNoiseFromSliders();
@@ -281,7 +322,9 @@ void UEMRUltrasoundMachineTaskWidget::UpdateDifficultyTunables()
     const float ToleranceScalar = FMath::Max(KINDA_SMALL_NUMBER, GetCurrentDifficultyToleranceScalar());
 
     CurrentStepSize = FMath::Max(0.001f, BaseStepSize / StepScalar);
-    CurrentTolerance = FMath::Max(0.0f, BaseTolerance / ToleranceScalar);
+    const float ScaledTolerance = FMath::Max(0.0f, BaseTolerance / ToleranceScalar);
+    const float StepBoundTolerance = CurrentStepSize * ToleranceStepMultiplier;
+    CurrentTolerance = FMath::Max(ScaledTolerance, StepBoundTolerance);
 }
 
 void UEMRUltrasoundMachineTaskWidget::UpdateNoiseFromSliders()
@@ -291,28 +334,52 @@ void UEMRUltrasoundMachineTaskWidget::UpdateNoiseFromSliders()
         return;
     }
 
-    const float GainValue = Slider_Gain ? Slider_Gain->GetValue() : 0.0f;
-    const float DepthValue = Slider_Depth ? Slider_Depth->GetValue() : 0.0f;
-    const float FocusValue = Slider_Focus ? Slider_Focus->GetValue() : 0.0f;
+    const float GainValue = Slider_Gain ? GetSnappedValue(Slider_Gain->GetValue()) : 0.0f;
+    const float DepthValue = Slider_Depth ? GetSnappedValue(Slider_Depth->GetValue()) : 0.0f;
+    const float FocusValue = Slider_Focus ? GetSnappedValue(Slider_Focus->GetValue()) : 0.0f;
 
-    const float AvgError = (FMath::Abs(GainValue - TargetGain) + FMath::Abs(DepthValue - TargetDepth) + FMath::Abs(FocusValue - TargetFocus)) / 3.0f;
-    const float NormalizedError = FMath::Clamp(AvgError / MaxAverageTargetError, 0.0f, 1.0f);
+    const float AvgError = ComputeAverageError(GainValue, DepthValue, FocusValue);
+    const float GraceBand = CurrentStepSize * NoiseGraceFractionOfStep;
+    const float ErrorAfterGrace = FMath::Max(AvgError - GraceBand, 0.0f);
+    const float NormalizedError = FMath::Clamp(ErrorAfterGrace / MaxAverageTargetError, 0.0f, 1.0f);
     const float NoiseAmount = FMath::Lerp(MinNoiseAmount, BaseNoiseAmount, NormalizedError);
 
     UltrasoundMaterialInstance->SetScalarParameterValue(TEXT("NoiseAmount"), NoiseAmount);
 }
 
-bool UEMRUltrasoundMachineTaskWidget::IsWithinTolerance() const
+bool UEMRUltrasoundMachineTaskWidget::TryLockSlider(USlider* Slider, float TargetValue, bool& bLockFlag)
 {
-    const float GainValue = Slider_Gain ? Slider_Gain->GetValue() : 0.0f;
-    const float DepthValue = Slider_Depth ? Slider_Depth->GetValue() : 0.0f;
-    const float FocusValue = Slider_Focus ? Slider_Focus->GetValue() : 0.0f;
+    if (!Slider || bLockFlag)
+    {
+        return false;
+    }
 
-    const float GainDiff = FMath::Abs(GainValue - TargetGain);
-    const float DepthDiff = FMath::Abs(DepthValue - TargetDepth);
-    const float FocusDiff = FMath::Abs(FocusValue - TargetFocus);
+    const float CurrentValue = GetSnappedValue(Slider->GetValue());
+    const float Difference = FMath::Abs(CurrentValue - TargetValue);
 
-    return GainDiff <= CurrentTolerance && DepthDiff <= CurrentTolerance && FocusDiff <= CurrentTolerance;
+    if (Difference > CurrentTolerance)
+    {
+        return false;
+    }
+
+    bLockFlag = true;
+    Slider->SetLocked(true);
+    Slider->SetSliderBarColor(LockedSliderColor);
+    Slider->SetSliderHandleColor(LockedSliderColor);
+
+    return true;
+}
+
+void UEMRUltrasoundMachineTaskWidget::ResetSliderState(USlider* Slider)
+{
+    if (!Slider)
+    {
+        return;
+    }
+
+    Slider->SetLocked(false);
+    Slider->SetSliderBarColor(UnlockedSliderColor);
+    Slider->SetSliderHandleColor(UnlockedSliderColor);
 }
 
 EEMRNightShiftDifficultyTier UEMRUltrasoundMachineTaskWidget::GetCurrentDifficultyTier() const
@@ -377,4 +444,41 @@ float UEMRUltrasoundMachineTaskWidget::GetCurrentDifficultyToleranceScalar() con
     }
 
     return 1.0f;
+}
+
+float UEMRUltrasoundMachineTaskWidget::GetSnappedValue(float RawValue) const
+{
+    const float Step = FMath::Max(CurrentStepSize, KINDA_SMALL_NUMBER);
+    const float ClampedValue = FMath::Clamp(RawValue, 0.0f, 1.0f);
+    const float SnappedValue = FMath::GridSnap(ClampedValue, Step);
+    return FMath::Clamp(SnappedValue, 0.0f, 1.0f);
+}
+
+float UEMRUltrasoundMachineTaskWidget::SyncSliderToStep(USlider* Slider, float RawValue)
+{
+    if (!Slider)
+    {
+        return 0.0f;
+    }
+
+    const float SnappedValue = GetSnappedValue(RawValue);
+    const float CurrentValue = Slider->GetValue();
+
+    if (!FMath::IsNearlyEqual(CurrentValue, SnappedValue))
+    {
+        bIsSynchronizingSliderValue = true;
+        Slider->SetValue(SnappedValue);
+        bIsSynchronizingSliderValue = false;
+    }
+
+    return SnappedValue;
+}
+
+float UEMRUltrasoundMachineTaskWidget::ComputeAverageError(float GainValue, float DepthValue, float FocusValue) const
+{
+    const float GainDiff = FMath::Abs(GainValue - TargetGain);
+    const float DepthDiff = FMath::Abs(DepthValue - TargetDepth);
+    const float FocusDiff = FMath::Abs(FocusValue - TargetFocus);
+
+    return (GainDiff + DepthDiff + FocusDiff) / 3.0f;
 }

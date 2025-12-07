@@ -54,7 +54,8 @@ protected:
     void InitializeTargets();
     void UpdateDifficultyTunables();
     void UpdateNoiseFromSliders();
-    bool IsWithinTolerance() const;
+    bool TryLockSlider(USlider* Slider, float TargetValue, bool& bLockFlag);
+    void ResetSliderState(USlider* Slider);
 
     float GetCurrentDifficultyStepScalar() const;
     float GetCurrentDifficultyToleranceScalar() const;
@@ -102,12 +103,27 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Tuning", meta = (ClampMin = "0.001"))
     float BaseStepSize = 0.05f;
 
+    /** Minimum tolerance expressed in multiples of the step to avoid unreachable targets. */
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Tuning", meta = (ClampMin = "0.0"))
+    float ToleranceStepMultiplier = 1.0f;
+
+    /** Portion of a step considered "grace" where noise stays at its minimum. */
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Tuning", meta = (ClampMin = "0.0"))
+    float NoiseGraceFractionOfStep = 0.5f;
+
     /** Randomization range for slider targets. */
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Tuning", meta = (ClampMin = "0.0", ClampMax = "1.0"))
     float TargetMinValue = 0.1f;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Tuning", meta = (ClampMin = "0.0", ClampMax = "1.0"))
     float TargetMaxValue = 0.9f;
+
+    /** Visual feedback for locked/unlocked sliders. */
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Tuning")
+    FLinearColor LockedSliderColor = FLinearColor(0.1f, 0.9f, 0.1f);
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Tuning")
+    FLinearColor UnlockedSliderColor = FLinearColor::White;
 
     /** Target values */
     float TargetGain = 0.0f;
@@ -118,9 +134,22 @@ protected:
     float CurrentTolerance = 0.05f;
     float CurrentStepSize = 0.05f;
 
+    /** Per-slider lock state. */
+    bool bGainLocked = false;
+    bool bDepthLocked = false;
+    bool bFocusLocked = false;
+
     /** Normalization factor for the current set of randomized targets. */
     float MaxAverageTargetError = 1.0f;
 
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> UltrasoundMaterialInstance;
+
+    /** Prevents recursive slider updates when snapping values. */
+    bool bIsSynchronizingSliderValue = false;
+
+    /** Value helpers */
+    float GetSnappedValue(float RawValue) const;
+    float SyncSliderToStep(USlider* Slider, float RawValue);
+    float ComputeAverageError(float GainValue, float DepthValue, float FocusValue) const;
 };
