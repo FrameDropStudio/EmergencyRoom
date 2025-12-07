@@ -56,6 +56,7 @@ protected:
     void UpdateNoiseFromSliders();
     bool TryLockSlider(USlider* Slider, float TargetValue, bool& bLockFlag);
     void ResetSliderState(USlider* Slider);
+    float GenerateInitialSliderValue(float TargetValue) const;
 
     float GetCurrentDifficultyStepScalar() const;
     float GetCurrentDifficultyToleranceScalar() const;
@@ -129,6 +130,17 @@ protected:
     float TargetGain = 0.0f;
     float TargetDepth = 0.0f;
     float TargetFocus = 0.0f;
+
+    /** Initial placement tuning to vary slider start positions. */
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Tuning", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+    float InitialSliderMinValue = 0.15f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Tuning", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+    float InitialSliderMaxValue = 0.85f;
+
+    /** Minimum distance from target to keep initial noise high without touching extremes. */
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Tuning", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+    float InitialOffsetFromTarget = 0.2f;
 
     /** Cached difficulty-scaled tunables. */
     float CurrentTolerance = 0.05f;
