@@ -78,6 +78,7 @@ protected:
 
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UButton> Button_Close;
+	
 
     /** Mapping pathologies to ultrasound materials (flipbook + noise parameter). */
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Data", meta = (Categories = "EMR.Patient.Pathology"))
