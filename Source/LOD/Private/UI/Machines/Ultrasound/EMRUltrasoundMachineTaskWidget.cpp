@@ -44,7 +44,11 @@ void UEMRUltrasoundMachineTaskWidget::InitializeMachineWidget(AEMRPatient* Patie
     UpdateDifficultyTunables();
     ApplyMaterialForPatientPathology();
     InitializeTargets();
-    UpdateNoiseFromSliders();
+
+    if (UltrasoundMaterialInstance)
+    {
+        UltrasoundMaterialInstance->SetScalarParameterValue(TEXT("NoiseAmount"), BaseNoiseAmount);
+    }
 }
 
 void UEMRUltrasoundMachineTaskWidget::BindInput()
