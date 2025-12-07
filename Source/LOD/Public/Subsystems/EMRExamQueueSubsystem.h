@@ -1,12 +1,11 @@
-﻿
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "ActiveGameplayEffectHandle.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "GameplayTagContainer.h"
-#include "Subsystems/EMRSubsystemConfig.h"
 #include "Data/EMRExamMachineCompletionMapping.h"
+#include "Data/EMRExamQueueMapping.h"
 #include "EMRExamQueueSubsystem.generated.h"
 
 class AEMRBaseMachine;

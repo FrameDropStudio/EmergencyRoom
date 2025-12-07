@@ -81,7 +81,7 @@ protected:
 
     /** Mapping pathologies to ultrasound materials (flipbook + noise parameter). */
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Data", meta = (Categories = "EMR.Patient.Pathology"))
-    TMap<FGameplayTag, TObjectPtr<UMaterialInterface>> PathologyToUltrasoundMaterialMap;
+    TMap<FGameplayTag, UMaterialInterface*> PathologyToUltrasoundMaterialMap;
 
     /** Gameplay tag for the ultrasound exam event. */
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Tags", meta = (Categories = "EMR.Abilities.Exam"))

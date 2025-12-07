@@ -185,9 +185,9 @@ void UEMRUltrasoundMachineTaskWidget::ApplyMaterialForPatientPathology()
                     continue;
                 }
 
-                if (const TObjectPtr<UMaterialInterface>* FoundMaterial = PathologyToUltrasoundMaterialMap.Find(Pathology))
+                if (UMaterialInterface** FoundMaterial = PathologyToUltrasoundMaterialMap.Find(Pathology))
                 {
-                    TargetMaterial = FoundMaterial->Get();
+                    TargetMaterial = *FoundMaterial;
                     break;
                 }
             }
@@ -203,9 +203,9 @@ void UEMRUltrasoundMachineTaskWidget::ApplyMaterialForPatientPathology()
     {
         for (const FGameplayTag& Pathology : PatientData->GetPathologies())
         {
-            if (const TObjectPtr<UMaterialInterface>* FoundMaterial = PathologyToUltrasoundMaterialMap.Find(Pathology))
+            if (UMaterialInterface** FoundMaterial = PathologyToUltrasoundMaterialMap.Find(Pathology))
             {
-                TargetMaterial = FoundMaterial->Get();
+                TargetMaterial = *FoundMaterial;
                 break;
             }
         }
@@ -231,6 +231,7 @@ void UEMRUltrasoundMachineTaskWidget::ApplyMaterialForPatientPathology()
         UE_LOG(LogTemp, Warning, TEXT("[UltrasoundWidget] No ultrasound material found for patient"));
     }
 }
+
 
 void UEMRUltrasoundMachineTaskWidget::InitializeTargets()
 {
@@ -263,6 +264,7 @@ void UEMRUltrasoundMachineTaskWidget::InitializeTargets()
         Slider_Focus->SetValue(InitialFocus);
     }
 }
+
 
 void UEMRUltrasoundMachineTaskWidget::UpdateDifficultyTunables()
 {
