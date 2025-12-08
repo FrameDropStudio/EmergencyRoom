@@ -77,5 +77,5 @@ protected:
 
     /** Offset (in local space) applied from the seat transform when no explicit approach point is provided. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|WaitingRoom")
-    FVector ApproachOffset = FVector(50.f, 0.f, 0.f);
+    FVector ApproachOffset = FVector(0.f, 0.f, 0.f);
 };

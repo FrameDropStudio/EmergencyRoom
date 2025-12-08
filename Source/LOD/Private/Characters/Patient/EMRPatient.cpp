@@ -29,6 +29,8 @@ AEMRPatient::AEMRPatient()
 
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
 
+	GetCapsuleComponent()->InitCapsuleSize(25.f, 92.f);
+
     if (UCharacterMovementComponent* PatientMovement = GetCharacterMovement())
     {
 	    PatientMovement->bUseRVOAvoidance = false;
