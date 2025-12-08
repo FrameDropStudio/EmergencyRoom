@@ -13,24 +13,25 @@ UEMRInteractableComponent::UEMRInteractableComponent()
     InteractionEventTag = EMRTags::Abilities::Interact;
 }
 
+
 void UEMRInteractableComponent::BeginPlay()
 {
     Super::BeginPlay();
 
     if (DisplayName.IsEmpty() && GetOwner())
     {
-            DisplayName = FText::FromString(GetOwner()->GetName());
+        DisplayName = FText::FromString(GetOwner()->GetName());
     }
 }
 
 
 void UEMRInteractableComponent::SetInteractionEventTag(const FGameplayTag& InTag)
 {
-        InteractionEventTag = InTag;
+    InteractionEventTag = InTag;
 }
 
 
-void UEMRInteractableComponent::ApplyHighlight(int32 CustomDepthStencilValue)
+void UEMRInteractableComponent::ApplyHighlight()
 {
     if (AActor* Owner = GetOwner())
     {

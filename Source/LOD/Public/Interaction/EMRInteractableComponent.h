@@ -28,7 +28,7 @@ public:
 
     /** Toggle custom depth highlight on this actor's primitive components. */
     UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
-    void ApplyHighlight(int32 CustomDepthStencilValue = 252);
+    void ApplyHighlight();
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
     void ClearHighlight();
@@ -45,6 +45,9 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "EMR|Interaction")
     FLinearColor GetHighlightColor() const { return HighlightColor; }
+
+	UFUNCTION(BlueprintPure, Category = "EMR|Interaction")
+	int32 GetCustomDepthStencilValue() const { return CustomDepthStencilValue; }
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
     void SetHighlightColor(const FLinearColor& InHighlightColor) { HighlightColor = InHighlightColor; }
@@ -77,4 +80,6 @@ protected:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
     bool bIsEnabled = true;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
+	int32 CustomDepthStencilValue = 1;
 };

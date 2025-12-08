@@ -8,6 +8,7 @@
 #include "Interfaces/EMRInteractableInterface.h"
 #include "EMRBaseMachine.generated.h"
 
+class UEMRInteractableComponent;
 class UArrowComponent;
 class AEMRPatient;
 class USphereComponent;
@@ -71,6 +72,9 @@ protected:
 	
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USphereComponent> DetectionRadius;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UEMRInteractableComponent> InteractableComponent;
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Machine")
 	TObjectPtr<UArrowComponent> PatientWaitPoint;

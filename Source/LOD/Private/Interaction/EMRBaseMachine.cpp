@@ -7,6 +7,7 @@
 #include "Characters/Patient/EMRPatient.h"
 #include "Components/ArrowComponent.h"
 #include "Components/SphereComponent.h"
+#include "Interaction/EMRInteractableComponent.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "LOD/EMRCollisionChannels.h"
@@ -33,6 +34,8 @@ AEMRBaseMachine::AEMRBaseMachine()
 	PatientWaitPoint->SetupAttachment(GetRootComponent());
 	PatientWaitPoint->SetArrowColor(FLinearColor::Green);
 	PatientWaitPoint->bIsScreenSizeScaled = true;
+
+	InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
 }
 
 

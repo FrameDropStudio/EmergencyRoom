@@ -206,7 +206,7 @@ void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
 
     if (UEMRInteractableComponent* InteractableComponent = NewTarget->FindComponentByClass<UEMRInteractableComponent>())
     {
-        InteractableComponent->ApplyHighlight(InteractableHighlightStencil);
+        InteractableComponent->ApplyHighlight();
     }
 
     if (InteractableNameWidgetInstance)

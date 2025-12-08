@@ -41,25 +41,22 @@ public:
 
 
 private:
-        UPROPERTY(VisibleAnywhere, Category = "EMR|Essential Variables")
-        TWeakObjectPtr<APlayerController> CachedPlayerController;
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Essential Variables")
+    TWeakObjectPtr<APlayerController> CachedPlayerController;
 
-        UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
-        TObjectPtr<UEMRInteractableDetectionComponent> InteractableDetectionComponent = nullptr;
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
+    TObjectPtr<UEMRInteractableDetectionComponent> InteractableDetectionComponent = nullptr;
 
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction|UI")
-        TSubclassOf<UEMRInteractableNameWidget> InteractableNameWidgetClass = nullptr;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction|UI")
+    TSubclassOf<UEMRInteractableNameWidget> InteractableNameWidgetClass = nullptr;
 
-        UPROPERTY(Transient)
-        TObjectPtr<UEMRInteractableNameWidget> InteractableNameWidgetInstance = nullptr;
+    UPROPERTY(Transient)
+    TObjectPtr<UEMRInteractableNameWidget> InteractableNameWidgetInstance = nullptr;
 
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction")
-        int32 InteractableHighlightStencil = 252;
+    UFUNCTION()
+    void HandleInteractableTargetChanged(AActor* NewTarget);
 
-        UFUNCTION()
-        void HandleInteractableTargetChanged(AActor* NewTarget);
-
-        TWeakObjectPtr<AActor> PreviousInteractableTarget;
+    TWeakObjectPtr<AActor> PreviousInteractableTarget;
 	
 	
 	
