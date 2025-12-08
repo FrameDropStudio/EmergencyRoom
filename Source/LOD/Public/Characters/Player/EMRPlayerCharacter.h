@@ -24,6 +24,8 @@ class UInputAction;
 class AEMRItemBox;
 class UEMRInteractableDetectionComponent;
 class UEMRInteractableNameWidget;
+class UMaterialParameterCollection;
+class UMaterialParameterCollectionInstance;
 
 UCLASS()
 class AEMRPlayerCharacter : public ACharacter
@@ -50,11 +52,22 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction|UI")
     TSubclassOf<UEMRInteractableNameWidget> InteractableNameWidgetClass = nullptr;
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction|Highlight")
+    TObjectPtr<UMaterialParameterCollection> InteractableHighlightMPC = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction|Highlight")
+    FName InteractableHighlightColorParameterName = TEXT("OutlineColor");
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialParameterCollectionInstance> InteractableHighlightMPCInstance = nullptr;
+
     UPROPERTY(Transient)
     TObjectPtr<UEMRInteractableNameWidget> InteractableNameWidgetInstance = nullptr;
 
     UFUNCTION()
     void HandleInteractableTargetChanged(AActor* NewTarget);
+
+    void UpdateInteractableOutlineColor(const FLinearColor& HighlightColor);
 
     TWeakObjectPtr<AActor> PreviousInteractableTarget;
 	

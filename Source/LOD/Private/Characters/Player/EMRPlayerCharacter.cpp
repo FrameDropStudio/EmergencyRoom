@@ -16,6 +16,8 @@
 #include "Interaction/EMRInteractableComponent.h"
 #include "Interfaces/EMRInteractableInterface.h"
 #include "UI/Interaction/EMRInteractableNameWidget.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
@@ -39,6 +41,12 @@ void AEMRPlayerCharacter::BeginPlay()
         Super::BeginPlay();
 
         CachedPlayerController = GetController<APlayerController>();
+
+        if (InteractableHighlightMPC)
+        {
+                InteractableHighlightMPCInstance = GetWorld()->GetParameterCollectionInstance(InteractableHighlightMPC);
+                UpdateInteractableOutlineColor(FLinearColor::Transparent);
+        }
 
         if (InteractableDetectionComponent && IsLocallyControlled())
         {
@@ -192,6 +200,7 @@ void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
         {
             InteractableNameWidgetInstance->ClearInteractableInfo();
         }
+        UpdateInteractableOutlineColor(FLinearColor::Transparent);
         return;
     }
 
@@ -201,12 +210,19 @@ void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
         {
             InteractableNameWidgetInstance->ClearInteractableInfo();
         }
+        UpdateInteractableOutlineColor(FLinearColor::Transparent);
         return;
     }
 
     if (UEMRInteractableComponent* InteractableComponent = NewTarget->FindComponentByClass<UEMRInteractableComponent>())
     {
         InteractableComponent->ApplyHighlight();
+        UpdateInteractableOutlineColor(InteractableComponent->GetHighlightColor());
+    }
+    else
+    {
+        const FLinearColor HighlightColor = IEMRInteractableInterface::Execute_GetInteractableHighlightColor(NewTarget);
+        UpdateInteractableOutlineColor(HighlightColor);
     }
 
     if (InteractableNameWidgetInstance)
@@ -214,6 +230,15 @@ void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
         const FText DisplayName = IEMRInteractableInterface::Execute_GetInteractableDisplayName(NewTarget);
         InteractableNameWidgetInstance->UpdateInteractableInfo(DisplayName);
     }
+}
+
+
+void AEMRPlayerCharacter::UpdateInteractableOutlineColor(const FLinearColor& HighlightColor)
+{
+        if (InteractableHighlightMPCInstance && !InteractableHighlightColorParameterName.IsNone())
+        {
+                InteractableHighlightMPCInstance->SetVectorParameterValue(InteractableHighlightColorParameterName, HighlightColor);
+        }
 }
 
 
