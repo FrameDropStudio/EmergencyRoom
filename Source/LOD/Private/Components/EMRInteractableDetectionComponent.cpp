@@ -2,11 +2,11 @@
 
 #include "Camera/CameraComponent.h"
 #include "DrawDebugHelpers.h"
-#include "EMRCollisionChannels.h"
 #include "Interfaces/EMRInteractableInterface.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/Pawn.h"
 #include "Engine/World.h"
+#include "LOD/EMRCollisionChannels.h"
 
 UEMRInteractableDetectionComponent::UEMRInteractableDetectionComponent()
 {

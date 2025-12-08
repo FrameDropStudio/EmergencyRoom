@@ -5,39 +5,39 @@
 
 void UEMRInteractableHighlightLibrary::ApplyHighlight(AActor* ActorToHighlight, int32 CustomDepthStencilValue)
 {
-        if (!ActorToHighlight)
+    if (!ActorToHighlight)
+    {
+        return;
+    }
+
+    TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(ActorToHighlight);
+    for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
+    {
+        if (!PrimitiveComponent)
         {
-                return;
+            continue;
         }
 
-        TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(ActorToHighlight);
-        for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
-        {
-                if (!PrimitiveComponent)
-                {
-                        continue;
-                }
-
-                PrimitiveComponent->SetRenderCustomDepth(true);
-                PrimitiveComponent->SetCustomDepthStencilValue(CustomDepthStencilValue);
-        }
+        PrimitiveComponent->SetRenderCustomDepth(true);
+        PrimitiveComponent->SetCustomDepthStencilValue(CustomDepthStencilValue);
+    }
 }
 
 void UEMRInteractableHighlightLibrary::ClearHighlight(AActor* ActorToClear)
 {
-        if (!ActorToClear)
+    if (!ActorToClear)
+    {
+        return;
+    }
+
+    TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(ActorToClear);
+    for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
+    {
+        if (!PrimitiveComponent)
         {
-                return;
+            continue;
         }
 
-        TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(ActorToClear);
-        for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
-        {
-                if (!PrimitiveComponent)
-                {
-                        continue;
-                }
-
-                PrimitiveComponent->SetRenderCustomDepth(false);
-        }
+        PrimitiveComponent->SetRenderCustomDepth(false);
+    }
 }

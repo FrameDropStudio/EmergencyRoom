@@ -4,19 +4,19 @@
 
 void UEMRInteractableNameWidget::UpdateInteractableInfo(const FText& InteractableName, const FLinearColor& NameColor)
 {
-        if (InteractableNameText)
-        {
-                InteractableNameText->SetText(InteractableName);
-                InteractableNameText->SetColorAndOpacity(NameColor);
-                InteractableNameText->SetVisibility(ESlateVisibility::HitTestInvisible);
-        }
+    if (Text_InteractableName)
+    {
+        Text_InteractableName->SetText(InteractableName);
+        Text_InteractableName->SetColorAndOpacity(NameColor);
+        Text_InteractableName->SetVisibility(ESlateVisibility::HitTestInvisible);
+    }
 }
 
 void UEMRInteractableNameWidget::ClearInteractableInfo()
 {
-        if (InteractableNameText)
-        {
-                InteractableNameText->SetText(FText::GetEmpty());
-                InteractableNameText->SetVisibility(ESlateVisibility::Collapsed);
-        }
+    if (Text_InteractableName)
+    {
+        Text_InteractableName->SetText(FText::GetEmpty());
+        Text_InteractableName->SetVisibility(ESlateVisibility::Collapsed);
+    }
 }

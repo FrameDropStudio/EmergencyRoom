@@ -20,6 +20,6 @@ public:
         void ClearInteractableInfo();
 
 protected:
-        UPROPERTY(meta = (BindWidgetOptional))
-        TObjectPtr<UTextBlock> InteractableNameText;
+        UPROPERTY(meta = (BindWidget))
+        TObjectPtr<UTextBlock> Text_InteractableName;
 };

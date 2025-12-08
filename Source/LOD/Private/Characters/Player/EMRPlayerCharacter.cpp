@@ -47,13 +47,13 @@ void AEMRPlayerCharacter::BeginPlay()
 
         if (IsLocallyControlled() && CachedPlayerController.IsValid() && InteractableNameWidgetClass)
         {
-                InteractableNameWidgetInstance = CreateWidget<UEMRInteractableNameWidget>(CachedPlayerController.Get(), InteractableNameWidgetClass);
+            InteractableNameWidgetInstance = CreateWidget<UEMRInteractableNameWidget>(CachedPlayerController.Get(), InteractableNameWidgetClass);
 
-                if (InteractableNameWidgetInstance)
-                {
-                        InteractableNameWidgetInstance->AddToViewport();
-                        InteractableNameWidgetInstance->ClearInteractableInfo();
-                }
+            if (InteractableNameWidgetInstance)
+            {
+                InteractableNameWidgetInstance->AddToViewport();
+                InteractableNameWidgetInstance->ClearInteractableInfo();
+            }
         }
 }
 
@@ -176,39 +176,39 @@ void AEMRPlayerCharacter::HandleMoveInput(const FInputActionValue& InputActionVa
 
 void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
 {
-        if (PreviousInteractableTarget.IsValid())
-        {
-                UEMRInteractableHighlightLibrary::ClearHighlight(PreviousInteractableTarget.Get());
-        }
+    if (PreviousInteractableTarget.IsValid())
+    {
+        UEMRInteractableHighlightLibrary::ClearHighlight(PreviousInteractableTarget.Get());
+    }
 
-        PreviousInteractableTarget = NewTarget;
+    PreviousInteractableTarget = NewTarget;
 
-        if (!IsValid(NewTarget))
-        {
-                if (InteractableNameWidgetInstance)
-                {
-                        InteractableNameWidgetInstance->ClearInteractableInfo();
-                }
-                return;
-        }
-
-        if (!NewTarget->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
-        {
-                if (InteractableNameWidgetInstance)
-                {
-                        InteractableNameWidgetInstance->ClearInteractableInfo();
-                }
-                return;
-        }
-
-        const FLinearColor HighlightColor = IEMRInteractableInterface::Execute_GetInteractableHighlightColor(NewTarget);
-        UEMRInteractableHighlightLibrary::ApplyHighlight(NewTarget, InteractableHighlightStencil);
-
+    if (!IsValid(NewTarget))
+    {
         if (InteractableNameWidgetInstance)
         {
-                const FText DisplayName = IEMRInteractableInterface::Execute_GetInteractableDisplayName(NewTarget);
-                InteractableNameWidgetInstance->UpdateInteractableInfo(DisplayName, HighlightColor);
+            InteractableNameWidgetInstance->ClearInteractableInfo();
         }
+        return;
+    }
+
+    if (!NewTarget->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
+    {
+        if (InteractableNameWidgetInstance)
+        {
+            InteractableNameWidgetInstance->ClearInteractableInfo();
+        }
+        return;
+    }
+
+    const FLinearColor HighlightColor = IEMRInteractableInterface::Execute_GetInteractableHighlightColor(NewTarget);
+    UEMRInteractableHighlightLibrary::ApplyHighlight(NewTarget, InteractableHighlightStencil);
+
+    if (InteractableNameWidgetInstance)
+    {
+        const FText DisplayName = IEMRInteractableInterface::Execute_GetInteractableDisplayName(NewTarget);
+        InteractableNameWidgetInstance->UpdateInteractableInfo(DisplayName, HighlightColor);
+    }
 }
 
 
