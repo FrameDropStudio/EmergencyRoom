@@ -26,6 +26,13 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
     void SetInteractionEventTag(const FGameplayTag& InTag);
 
+    /** Toggle custom depth highlight on this actor's primitive components. */
+    UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
+    void ApplyHighlight(int32 CustomDepthStencilValue = 252);
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
+    void ClearHighlight();
+
     /** Build the event payload consumed by the interact ability. */
     UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
     FGameplayEventData BuildInteractionEventData(AActor* InteractingActor, const FGameplayTag& OverrideEventTag = FGameplayTag()) const;
@@ -47,6 +54,10 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
     void SetEnabled(bool bInEnabled) { bIsEnabled = bInEnabled; }
+
+    /** Fired when the hover state changes due to highlighting. */
+    UPROPERTY(BlueprintAssignable, Category = "EMR|Interaction")
+    FOnInteractableHoverChanged OnInteractableHoverChanged;
 
 
 protected:

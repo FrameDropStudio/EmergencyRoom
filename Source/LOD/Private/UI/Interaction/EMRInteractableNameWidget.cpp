@@ -2,12 +2,11 @@
 
 #include "Components/TextBlock.h"
 
-void UEMRInteractableNameWidget::UpdateInteractableInfo(const FText& InteractableName, const FLinearColor& NameColor)
+void UEMRInteractableNameWidget::UpdateInteractableInfo(const FText& InteractableName)
 {
     if (Text_InteractableName)
     {
         Text_InteractableName->SetText(InteractableName);
-        Text_InteractableName->SetColorAndOpacity(NameColor);
         Text_InteractableName->SetVisibility(ESlateVisibility::HitTestInvisible);
     }
 }
