@@ -60,15 +60,15 @@ UAbilitySystemComponent* AEMRPatient::GetAbilitySystemComponent() const
 
 FGameplayEventData AEMRPatient::GetInteractionEventData_Implementation(AActor* InterActor) const
 {
-        if (InteractableComponent)
-        {
-                FGameplayEventData EventData = InteractableComponent->BuildInteractionEventData(InterActor);
-                EventData.Instigator = InterActor;
-                EventData.Target = this;
-                return EventData;
-        }
+    if (InteractableComponent)
+    {
+        FGameplayEventData EventData = InteractableComponent->BuildInteractionEventData(InterActor);
+        EventData.Instigator = InterActor;
+        EventData.Target = this;
+        return EventData;
+    }
 
-        return FGameplayEventData();
+    return FGameplayEventData();
 }
 
 FText AEMRPatient::GetInteractableDisplayName_Implementation() const
