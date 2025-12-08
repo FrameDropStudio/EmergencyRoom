@@ -45,12 +45,35 @@ void AEMRPlayerCharacter::BeginPlay()
     {
         InteractableHighlightDynamicMaterial = UMaterialInstanceDynamic::Create(InteractableHighlightMaterialInstance, this);
         UpdateInteractableOutlineColor(FLinearColor::Transparent);
-    }
 
-    if (IsLocallyControlled() && Camera && InteractableHighlightDynamicMaterial)
-    {
-        // Attach the dynamic highlight material to the local camera so runtime color changes drive the post-process outline.
-        Camera->AddOrUpdateBlendable(InteractableHighlightDynamicMaterial, 1.0f);
+        if (Camera && InteractableHighlightDynamicMaterial)
+        {
+            // If the camera already has a blendable set up in the editor (e.g., a MI on a post process volume), swap it to the
+            // dynamic instance so runtime color updates are visible. Otherwise, add the dynamic material as a new blendable.
+            bool bUpdatedExistingBlendable = false;
+            float ExistingBlendWeight = 1.0f;
+            FPostProcessSettings& PostProcessSettings = Camera->PostProcessSettings;
+            for (FWeightedBlendable& Blendable : PostProcessSettings.WeightedBlendables.Array)
+            {
+                if (Blendable.Object == InteractableHighlightMaterialInstance || Blendable.Object == InteractableHighlightDynamicMaterial)
+                {
+                    Blendable.Object = InteractableHighlightDynamicMaterial;
+                    ExistingBlendWeight = Blendable.Weight;
+                    bUpdatedExistingBlendable = true;
+                }
+            }
+
+            if (IsLocallyControlled())
+            {
+                // Attach the dynamic highlight material to the local camera so runtime color changes drive the post-process outline.
+                Camera->AddOrUpdateBlendable(InteractableHighlightDynamicMaterial, ExistingBlendWeight);
+            }
+            else if (!bUpdatedExistingBlendable)
+            {
+                // Ensure non-local instances still reference the dynamic material if they were configured in the editor.
+                PostProcessSettings.WeightedBlendables.Array.Add(FWeightedBlendable(ExistingBlendWeight, InteractableHighlightDynamicMaterial));
+            }
+        }
     }
 
     if (InteractableDetectionComponent && IsLocallyControlled())
