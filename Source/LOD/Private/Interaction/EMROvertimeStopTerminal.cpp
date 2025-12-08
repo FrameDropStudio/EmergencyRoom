@@ -17,6 +17,7 @@ AEMROvertimeStopTerminal::AEMROvertimeStopTerminal()
     SetRootComponent(TerminalMesh);
 
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
+    InteractableComponent->SetDisplayName(FText::FromString(TEXT("Stop Overtime")));
 }
 
 
@@ -101,6 +102,21 @@ FGameplayEventData AEMROvertimeStopTerminal::GetInteractionEventData_Implementat
     }
 
     return FGameplayEventData();
+}
+
+FText AEMROvertimeStopTerminal::GetInteractableDisplayName_Implementation() const
+{
+        return InteractableComponent ? InteractableComponent->GetDisplayName() : FText::FromString(GetName());
+}
+
+bool AEMROvertimeStopTerminal::IsInteractableEnabled_Implementation() const
+{
+        return bInteractionEnabled && (InteractableComponent ? InteractableComponent->IsEnabled() : true);
+}
+
+FLinearColor AEMROvertimeStopTerminal::GetInteractableHighlightColor_Implementation() const
+{
+        return InteractableComponent ? InteractableComponent->GetHighlightColor() : FLinearColor::White;
 }
 
 

@@ -26,10 +26,13 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 
 	// IAbilitySystemInterface
-	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
+        virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 
-	// IEMRInteractableInterface
+        // IEMRInteractableInterface
         virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
+        virtual FText GetInteractableDisplayName_Implementation() const override;
+        virtual bool IsInteractableEnabled_Implementation() const override;
+        virtual FLinearColor GetInteractableHighlightColor_Implementation() const override;
 
         void InitializeFromPatientData(const UEMRPatientData* InPatientData);
 

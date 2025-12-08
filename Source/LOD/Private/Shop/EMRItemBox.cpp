@@ -24,6 +24,7 @@ AEMRItemBox::AEMRItemBox()
     BoxMesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
+    InteractableComponent->SetDisplayName(FText::FromString(TEXT("Item Box")));
     CarryableComponent    = CreateDefaultSubobject<UEMRCarryableComponent>(TEXT("CarryableComponent"));
 }
 
@@ -51,10 +52,30 @@ void AEMRItemBox::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& Ou
 FGameplayEventData AEMRItemBox::GetInteractionEventData_Implementation(AActor* InterActor) const
 {
     FGameplayEventData EventData = InteractableComponent->BuildInteractionEventData(InterActor);
-	EventData.EventTag        = EMRTags::Event::ItemBox::Pick;
+        EventData.EventTag        = EMRTags::Event::ItemBox::Pick;
     EventData.EventMagnitude    = ContainedCount;
     EventData.Target            = const_cast<AEMRItemBox*>(this);
     return EventData;
+}
+
+FText AEMRItemBox::GetInteractableDisplayName_Implementation() const
+{
+        if (InteractableComponent)
+        {
+                return InteractableComponent->GetDisplayName();
+        }
+
+        return FText::FromString(GetName());
+}
+
+bool AEMRItemBox::IsInteractableEnabled_Implementation() const
+{
+        return InteractableComponent ? InteractableComponent->IsEnabled() : true;
+}
+
+FLinearColor AEMRItemBox::GetInteractableHighlightColor_Implementation() const
+{
+        return InteractableComponent ? InteractableComponent->GetHighlightColor() : FLinearColor::White;
 }
 
 

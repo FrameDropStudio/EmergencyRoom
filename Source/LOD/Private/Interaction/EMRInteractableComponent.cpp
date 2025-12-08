@@ -16,7 +16,11 @@ UEMRInteractableComponent::UEMRInteractableComponent()
 void UEMRInteractableComponent::BeginPlay()
 {
     Super::BeginPlay();
-	
+
+    if (DisplayName.IsEmpty() && GetOwner())
+    {
+            DisplayName = FText::FromString(GetOwner()->GetName());
+    }
 }
 
 

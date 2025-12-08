@@ -22,6 +22,8 @@ class UCameraComponent;
 class USpringArmComponent;
 class UInputAction;
 class AEMRItemBox;
+class UEMRInteractableDetectionComponent;
+class UEMRInteractableNameWidget;
 
 UCLASS()
 class AEMRPlayerCharacter : public ACharacter
@@ -29,17 +31,35 @@ class AEMRPlayerCharacter : public ACharacter
         GENERATED_BODY()
 
 public:
-	AEMRPlayerCharacter();
-	virtual void PawnClientRestart() override;
-	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
-	virtual void OnRep_PlayerState() override;
+        AEMRPlayerCharacter();
+        virtual void PawnClientRestart() override;
+        virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+        virtual void OnRep_PlayerState() override;
+        virtual void BeginPlay() override;
 
 	UAbilitySystemComponent* GetAbilitySystemComponent() const;
 
 
 private:
-	UPROPERTY(VisibleAnywhere, Category = "EMR|Essential Variables")
-	TWeakObjectPtr<APlayerController> CachedPlayerController;
+        UPROPERTY(VisibleAnywhere, Category = "EMR|Essential Variables")
+        TWeakObjectPtr<APlayerController> CachedPlayerController;
+
+        UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
+        TObjectPtr<UEMRInteractableDetectionComponent> InteractableDetectionComponent = nullptr;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction|UI")
+        TSubclassOf<UEMRInteractableNameWidget> InteractableNameWidgetClass = nullptr;
+
+        UPROPERTY(Transient)
+        TObjectPtr<UEMRInteractableNameWidget> InteractableNameWidgetInstance = nullptr;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction")
+        int32 InteractableHighlightStencil = 252;
+
+        UFUNCTION()
+        void HandleInteractableTargetChanged(AActor* NewTarget);
+
+        TWeakObjectPtr<AActor> PreviousInteractableTarget;
 	
 	
 	
