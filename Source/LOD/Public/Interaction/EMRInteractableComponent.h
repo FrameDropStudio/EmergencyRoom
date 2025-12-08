@@ -7,6 +7,8 @@
 #include "EMRInteractableComponent.generated.h"
 
 class UPrimitiveComponent;
+class UWidgetComponent;
+class UEMRInteractableNameWidget;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnInteractableHoverChanged, bool, bNowHighlighted);
 
@@ -33,6 +35,14 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
     void ClearHighlight();
 
+    /** Show the interactable name widget (if present on the owning actor). */
+    UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
+    void ShowNameWidget();
+
+    /** Hide the interactable name widget (if present on the owning actor). */
+    UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
+    void HideNameWidget();
+
     /** Build the event payload consumed by the interact ability. */
     UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
     FGameplayEventData BuildInteractionEventData(AActor* InteractingActor, const FGameplayTag& OverrideEventTag = FGameplayTag()) const;
@@ -41,7 +51,7 @@ public:
     FText GetDisplayName() const { return DisplayName; }
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
-    void SetDisplayName(const FText& InDisplayName) { DisplayName = InDisplayName; }
+    void SetDisplayName(const FText& InDisplayName);
 
         UFUNCTION(BlueprintPure, Category = "EMR|Interaction")
         int32 GetCustomDepthStencilValue() const { return CustomDepthStencilValue; }
@@ -70,6 +80,18 @@ protected:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
     bool bIsEnabled = true;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
-	int32 CustomDepthStencilValue = 1;
+        UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
+        int32 CustomDepthStencilValue = 1;
+
+private:
+    void CacheNameWidget();
+    void RefreshNameWidgetText();
+
+    /** Widget component placed on the owning actor to show its display name. */
+    UPROPERTY(Transient)
+    TWeakObjectPtr<UWidgetComponent> CachedNameWidgetComponent;
+
+    /** Cached instance of the name widget. */
+    UPROPERTY(Transient)
+    TWeakObjectPtr<UEMRInteractableNameWidget> CachedNameWidgetInstance;
 };

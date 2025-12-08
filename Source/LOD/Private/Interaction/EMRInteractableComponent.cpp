@@ -5,6 +5,8 @@
 #include "GAS/EMRTags.h"
 #include "GameFramework/Actor.h"
 #include "Components/PrimitiveComponent.h"
+#include "Components/WidgetComponent.h"
+#include "UI/Interaction/EMRInteractableNameWidget.h"
 
 UEMRInteractableComponent::UEMRInteractableComponent()
 {
@@ -22,12 +24,23 @@ void UEMRInteractableComponent::BeginPlay()
     {
         DisplayName = FText::FromString(GetOwner()->GetName());
     }
+
+    CacheNameWidget();
+    RefreshNameWidgetText();
+    HideNameWidget();
 }
 
 
 void UEMRInteractableComponent::SetInteractionEventTag(const FGameplayTag& InTag)
 {
     InteractionEventTag = InTag;
+}
+
+
+void UEMRInteractableComponent::SetDisplayName(const FText& InDisplayName)
+{
+    DisplayName = InDisplayName;
+    RefreshNameWidgetText();
 }
 
 
@@ -72,6 +85,33 @@ void UEMRInteractableComponent::ClearHighlight()
 }
 
 
+void UEMRInteractableComponent::ShowNameWidget()
+{
+    CacheNameWidget();
+    RefreshNameWidgetText();
+
+    if (CachedNameWidgetComponent.IsValid())
+    {
+        CachedNameWidgetComponent->SetHiddenInGame(false);
+        CachedNameWidgetComponent->SetVisibility(true);
+    }
+}
+
+
+void UEMRInteractableComponent::HideNameWidget()
+{
+    if (CachedNameWidgetInstance.IsValid())
+    {
+        CachedNameWidgetInstance->ClearInteractableInfo();
+    }
+
+    if (CachedNameWidgetComponent.IsValid())
+    {
+        CachedNameWidgetComponent->SetHiddenInGame(true);
+    }
+}
+
+
 FGameplayEventData UEMRInteractableComponent::BuildInteractionEventData(AActor* InteractingActor, const FGameplayTag& OverrideEventTag) const
 {
     FGameplayEventData Data;
@@ -79,6 +119,50 @@ FGameplayEventData UEMRInteractableComponent::BuildInteractionEventData(AActor* 
     Data.Instigator = InteractingActor;
     Data.Target = GetOwner();
     return Data;
+}
+
+
+void UEMRInteractableComponent::CacheNameWidget()
+{
+    if (CachedNameWidgetComponent.IsValid())
+    {
+        if (!CachedNameWidgetInstance.IsValid())
+        {
+            CachedNameWidgetInstance = Cast<UEMRInteractableNameWidget>(CachedNameWidgetComponent->GetUserWidgetObject());
+        }
+        return;
+    }
+
+    if (AActor* Owner = GetOwner())
+    {
+        TInlineComponentArray<UWidgetComponent*> WidgetComponents(Owner);
+        for (UWidgetComponent* WidgetComponent : WidgetComponents)
+        {
+            if (!WidgetComponent)
+            {
+                continue;
+            }
+
+            if (WidgetComponent->GetWidgetClass() && WidgetComponent->GetWidgetClass()->IsChildOf(UEMRInteractableNameWidget::StaticClass()))
+            {
+                CachedNameWidgetComponent = WidgetComponent;
+                CachedNameWidgetInstance = Cast<UEMRInteractableNameWidget>(WidgetComponent->GetUserWidgetObject());
+                CachedNameWidgetComponent->SetDrawAtDesiredSize(true);
+                CachedNameWidgetComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                CachedNameWidgetComponent->SetVisibility(true);
+                break;
+            }
+        }
+    }
+}
+
+
+void UEMRInteractableComponent::RefreshNameWidgetText()
+{
+    if (CachedNameWidgetInstance.IsValid())
+    {
+        CachedNameWidgetInstance->UpdateInteractableInfo(DisplayName);
+    }
 }
 
 

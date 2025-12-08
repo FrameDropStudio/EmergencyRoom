@@ -20,11 +20,9 @@ class UEMRAbilitySystemComponent;
 class UInputMappingContext;
 class UCameraComponent;
 class USpringArmComponent;
-class UWidgetComponent;
 class UInputAction;
 class AEMRItemBox;
 class UEMRInteractableDetectionComponent;
-class UEMRInteractableNameWidget;
 
 UCLASS()
 class AEMRPlayerCharacter : public ACharacter
@@ -45,31 +43,13 @@ private:
     UPROPERTY(VisibleAnywhere, Category = "EMR|Essential Variables")
     TWeakObjectPtr<APlayerController> CachedPlayerController;
 
-    UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
-    TObjectPtr<UEMRInteractableDetectionComponent> InteractableDetectionComponent = nullptr;
+UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
+TObjectPtr<UEMRInteractableDetectionComponent> InteractableDetectionComponent = nullptr;
 
-    UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction|UI")
-    TObjectPtr<UWidgetComponent> InteractableNameWidgetComponent = nullptr;
+UFUNCTION()
+void HandleInteractableTargetChanged(AActor* NewTarget);
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction|UI")
-    TSubclassOf<UEMRInteractableNameWidget> InteractableNameWidgetClass = nullptr;
-
-    UPROPERTY(Transient)
-    TObjectPtr<UEMRInteractableNameWidget> InteractableNameWidgetInstance = nullptr;
-
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction|UI")
-    float InteractableWidgetHeightOffset = 40.f;
-
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction|UI")
-    float InteractableWidgetSideOffset = 30.f;
-
-    UFUNCTION()
-    void HandleInteractableTargetChanged(AActor* NewTarget);
-
-    void HideInteractableNameWidget();
-    void UpdateInteractableWidgetTransform(AActor* TargetActor);
-
-    TWeakObjectPtr<AActor> PreviousInteractableTarget;
+TWeakObjectPtr<AActor> PreviousInteractableTarget;
 	
 	
 	
