@@ -24,9 +24,9 @@ public:
     virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 
     virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
-    virtual FText GetInteractableDisplayName_Implementation() const override { return InteractableDisplayName; }
-    virtual bool IsInteractableEnabled_Implementation() const override { return true; }
-    virtual FLinearColor GetInteractableHighlightColor_Implementation() const override { return InteractableHighlightColor; }
+    virtual FText GetInteractableDisplayName_Implementation() const override;
+    virtual bool IsInteractableEnabled_Implementation() const override;
+    virtual FLinearColor GetInteractableHighlightColor_Implementation() const override;
 
 	UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
 	FVector GetPatientWaitPointLocation() const;
@@ -57,12 +57,6 @@ protected:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine", meta = (Categories = "EMR.Machine"))
     FGameplayTag MachineTypeTag; // EMR.Machine.Reception
-
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine")
-    FText InteractableDisplayName;
-
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine")
-    FLinearColor InteractableHighlightColor = FLinearColor::White;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine")
     TSubclassOf<UUserWidget> MachineWidgetClass;

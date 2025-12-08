@@ -58,9 +58,10 @@ void AEMRBaseMachine::BeginPlay()
                 return;
         }
 
-        if (InteractableDisplayName.IsEmpty())
+        if (InteractableComponent && InteractableComponent->GetDisplayName().IsEmpty())
         {
-                InteractableDisplayName = FText::FromString(MachineTypeTag.ToString());
+                const FText DefaultDisplayName = FText::FromString(MachineTypeTag.ToString());
+                InteractableComponent->SetDisplayName(DefaultDisplayName);
         }
 
         UEMRExamQueueSubsystem* QueueSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
@@ -74,13 +75,41 @@ void AEMRBaseMachine::BeginPlay()
 
 FGameplayEventData AEMRBaseMachine::GetInteractionEventData_Implementation(AActor* InterActor) const
 {
-	FGameplayEventData EventData;
-	EventData.EventTag = MachineTypeTag;
-	EventData.Instigator = InterActor;
+        FGameplayEventData EventData;
+        EventData.EventTag = MachineTypeTag;
+        EventData.Instigator = InterActor;
 	EventData.Target = Cast<AActor>(FindNearestPatient());
 	EventData.OptionalObject = this;
 	
-	return EventData;
+        return EventData;
+}
+
+
+FText AEMRBaseMachine::GetInteractableDisplayName_Implementation() const
+{
+        if (InteractableComponent)
+        {
+                return InteractableComponent->GetDisplayName();
+        }
+
+        if (MachineTypeTag.IsValid())
+        {
+                return FText::FromName(MachineTypeTag.GetTagName());
+        }
+
+        return FText::FromString(GetName());
+}
+
+
+bool AEMRBaseMachine::IsInteractableEnabled_Implementation() const
+{
+        return InteractableComponent ? InteractableComponent->IsEnabled() : true;
+}
+
+
+FLinearColor AEMRBaseMachine::GetInteractableHighlightColor_Implementation() const
+{
+        return InteractableComponent ? InteractableComponent->GetHighlightColor() : FLinearColor::White;
 }
 
 
