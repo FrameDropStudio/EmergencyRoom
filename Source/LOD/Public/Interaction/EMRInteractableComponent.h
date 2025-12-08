@@ -22,6 +22,7 @@ class LOD_API UEMRInteractableComponent : public UActorComponent
 
 public:
     UEMRInteractableComponent();
+	
 
     virtual void BeginPlay() override;
 
