@@ -257,8 +257,7 @@ void AEMRPlayerCharacter::UpdateInteractableWidgetTransform(AActor* TargetActor)
 
     const FVector UpOffset(0.f, 0.f, BoundsExtent.Z + InteractableWidgetHeightOffset);
 
-    const FVector CameraToActorDir = (BoundsOrigin - ViewLocation).GetSafeNormal();
-    FVector RightVector = FVector::CrossProduct(CameraToActorDir, FVector::UpVector);
+    FVector RightVector = TargetActor->GetActorRightVector();
     if (!RightVector.Normalize())
     {
         RightVector = FVector::RightVector;
@@ -268,7 +267,7 @@ void AEMRPlayerCharacter::UpdateInteractableWidgetTransform(AActor* TargetActor)
     const float SideDistance = FMath::Max(InteractableWidgetSideOffset, MinSide);
     const FVector SideOffset = RightVector * SideDistance;
 
-    const FVector WidgetLocation = BoundsOrigin + UpOffset + SideOffset;
+    const FVector WidgetLocation = TargetActor->GetActorLocation() + UpOffset + SideOffset;
     const FRotator WidgetRotation = (ViewLocation - WidgetLocation).Rotation();
 
     InteractableNameWidgetComponent->SetWorldLocation(WidgetLocation);
