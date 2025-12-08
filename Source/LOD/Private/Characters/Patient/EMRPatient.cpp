@@ -35,8 +35,8 @@ AEMRPatient::AEMRPatient()
 
     	FNavAgentProperties& NavProps = PatientMovement->NavAgentProps;
 
-    	NavProps.AgentRadius                   = 10.f;
-    	NavProps.AgentHeight                   = 110.f;
+    	NavProps.AgentRadius                   = 15.f;
+    	NavProps.AgentHeight                   = 95.f;
     	NavProps.AgentStepHeight               = -1.f;   // -1 = laisse le NavData décider
     	NavProps.NavWalkingSearchHeightScale   = 0.5f;
     	NavProps.PreferredNavData              = ARecastNavMesh::StaticClass();
