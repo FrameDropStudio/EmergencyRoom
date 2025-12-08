@@ -47,6 +47,12 @@ void AEMRPlayerCharacter::BeginPlay()
         UpdateInteractableOutlineColor(FLinearColor::Transparent);
     }
 
+    if (IsLocallyControlled() && Camera && InteractableHighlightDynamicMaterial)
+    {
+        // Attach the dynamic highlight material to the local camera so runtime color changes drive the post-process outline.
+        Camera->AddOrUpdateBlendable(InteractableHighlightDynamicMaterial, 1.0f);
+    }
+
     if (InteractableDetectionComponent && IsLocallyControlled())
     {
         InteractableDetectionComponent->OnTargetChanged.AddDynamic(this, &ThisClass::HandleInteractableTargetChanged);
