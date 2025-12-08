@@ -16,6 +16,7 @@
 #include "Interaction/EMRInteractableComponent.h"
 #include "Interfaces/EMRInteractableInterface.h"
 #include "UI/Interaction/EMRInteractableNameWidget.h"
+#include "Components/WidgetComponent.h"
 
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
@@ -31,6 +32,12 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
     GetCharacterMovement()->RotationRate = FRotator(0.f, -1.f, 0.f);
 
     InteractableDetectionComponent = CreateDefaultSubobject<UEMRInteractableDetectionComponent>(TEXT("InteractableDetectionComponent"));
+    InteractableNameWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("InteractableNameWidgetComponent"));
+    InteractableNameWidgetComponent->SetupAttachment(RootComponent);
+    InteractableNameWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
+    InteractableNameWidgetComponent->SetDrawAtDesiredSize(true);
+    InteractableNameWidgetComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    InteractableNameWidgetComponent->SetVisibility(false);
 }
 
 
@@ -47,11 +54,14 @@ void AEMRPlayerCharacter::BeginPlay()
 
     if (IsLocallyControlled() && CachedPlayerController.IsValid() && InteractableNameWidgetClass)
     {
-        InteractableNameWidgetInstance = CreateWidget<UEMRInteractableNameWidget>(CachedPlayerController.Get(), InteractableNameWidgetClass);
+        InteractableNameWidgetComponent->SetWidgetClass(InteractableNameWidgetClass);
+        InteractableNameWidgetComponent->InitWidget();
+        InteractableNameWidgetComponent->SetHiddenInGame(true);
+
+        InteractableNameWidgetInstance = Cast<UEMRInteractableNameWidget>(InteractableNameWidgetComponent->GetUserWidgetObject());
 
         if (InteractableNameWidgetInstance)
         {
-            InteractableNameWidgetInstance->AddToViewport();
             InteractableNameWidgetInstance->ClearInteractableInfo();
         }
     }
@@ -188,19 +198,13 @@ void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
 
     if (!IsValid(NewTarget))
     {
-        if (InteractableNameWidgetInstance)
-        {
-            InteractableNameWidgetInstance->ClearInteractableInfo();
-        }
+        HideInteractableNameWidget();
         return;
     }
 
     if (!NewTarget->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
     {
-        if (InteractableNameWidgetInstance)
-        {
-            InteractableNameWidgetInstance->ClearInteractableInfo();
-        }
+        HideInteractableNameWidget();
         return;
     }
 
@@ -213,7 +217,59 @@ void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
     {
         const FText DisplayName = IEMRInteractableInterface::Execute_GetInteractableDisplayName(NewTarget);
         InteractableNameWidgetInstance->UpdateInteractableInfo(DisplayName);
+        UpdateInteractableWidgetTransform(NewTarget);
+        InteractableNameWidgetComponent->SetHiddenInGame(false);
     }
+}
+
+
+void AEMRPlayerCharacter::HideInteractableNameWidget()
+{
+    if (InteractableNameWidgetInstance)
+    {
+        InteractableNameWidgetInstance->ClearInteractableInfo();
+    }
+
+    if (InteractableNameWidgetComponent)
+    {
+        InteractableNameWidgetComponent->SetHiddenInGame(true);
+    }
+}
+
+
+void AEMRPlayerCharacter::UpdateInteractableWidgetTransform(AActor* TargetActor)
+{
+    if (!TargetActor || !InteractableNameWidgetComponent)
+    {
+        return;
+    }
+
+    FVector BoundsOrigin;
+    FVector BoundsExtent;
+    TargetActor->GetActorBounds(true, BoundsOrigin, BoundsExtent);
+
+    FVector ViewLocation = FVector::ZeroVector;
+    FRotator ViewRotation = FRotator::ZeroRotator;
+    if (CachedPlayerController.IsValid())
+    {
+        CachedPlayerController->GetPlayerViewPoint(ViewLocation, ViewRotation);
+    }
+
+    const FVector UpOffset(0.f, 0.f, BoundsExtent.Z + InteractableWidgetHeightOffset);
+    FVector RightVector = FVector::CrossProduct(ViewRotation.Vector(), FVector::UpVector);
+    if (!RightVector.Normalize())
+    {
+        RightVector = FVector::RightVector;
+    }
+
+    const float SideDistance = FMath::Max(BoundsExtent.Size() * 0.25f, InteractableWidgetSideOffset);
+    const FVector SideOffset = RightVector * SideDistance;
+
+    const FVector WidgetLocation = BoundsOrigin + UpOffset + SideOffset;
+    const FRotator WidgetRotation = (ViewLocation - WidgetLocation).Rotation();
+
+    InteractableNameWidgetComponent->SetWorldLocation(WidgetLocation);
+    InteractableNameWidgetComponent->SetWorldRotation(WidgetRotation);
 }
 
 
