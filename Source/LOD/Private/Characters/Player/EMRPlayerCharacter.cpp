@@ -16,8 +16,7 @@
 #include "Interaction/EMRInteractableComponent.h"
 #include "Interfaces/EMRInteractableInterface.h"
 #include "UI/Interaction/EMRInteractableNameWidget.h"
-#include "Materials/MaterialParameterCollection.h"
-#include "Materials/MaterialParameterCollectionInstance.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
@@ -38,31 +37,31 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
 
 void AEMRPlayerCharacter::BeginPlay()
 {
-        Super::BeginPlay();
+    Super::BeginPlay();
 
-        CachedPlayerController = GetController<APlayerController>();
+    CachedPlayerController = GetController<APlayerController>();
 
-        if (InteractableHighlightMPC)
+    if (InteractableHighlightMaterialInstance)
+    {
+        InteractableHighlightDynamicMaterial = UMaterialInstanceDynamic::Create(InteractableHighlightMaterialInstance, this);
+        UpdateInteractableOutlineColor(FLinearColor::Transparent);
+    }
+
+    if (InteractableDetectionComponent && IsLocallyControlled())
+    {
+        InteractableDetectionComponent->OnTargetChanged.AddDynamic(this, &ThisClass::HandleInteractableTargetChanged);
+    }
+
+    if (IsLocallyControlled() && CachedPlayerController.IsValid() && InteractableNameWidgetClass)
+    {
+        InteractableNameWidgetInstance = CreateWidget<UEMRInteractableNameWidget>(CachedPlayerController.Get(), InteractableNameWidgetClass);
+
+        if (InteractableNameWidgetInstance)
         {
-                InteractableHighlightMPCInstance = GetWorld()->GetParameterCollectionInstance(InteractableHighlightMPC);
-                UpdateInteractableOutlineColor(FLinearColor::Transparent);
+            InteractableNameWidgetInstance->AddToViewport();
+            InteractableNameWidgetInstance->ClearInteractableInfo();
         }
-
-        if (InteractableDetectionComponent && IsLocallyControlled())
-        {
-                InteractableDetectionComponent->OnTargetChanged.AddDynamic(this, &ThisClass::HandleInteractableTargetChanged);
-        }
-
-        if (IsLocallyControlled() && CachedPlayerController.IsValid() && InteractableNameWidgetClass)
-        {
-            InteractableNameWidgetInstance = CreateWidget<UEMRInteractableNameWidget>(CachedPlayerController.Get(), InteractableNameWidgetClass);
-
-            if (InteractableNameWidgetInstance)
-            {
-                InteractableNameWidgetInstance->AddToViewport();
-                InteractableNameWidgetInstance->ClearInteractableInfo();
-            }
-        }
+    }
 }
 
 
@@ -235,10 +234,10 @@ void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
 
 void AEMRPlayerCharacter::UpdateInteractableOutlineColor(const FLinearColor& HighlightColor)
 {
-        if (InteractableHighlightMPCInstance && !InteractableHighlightColorParameterName.IsNone())
-        {
-                InteractableHighlightMPCInstance->SetVectorParameterValue(InteractableHighlightColorParameterName, HighlightColor);
-        }
+    if (InteractableHighlightDynamicMaterial && !InteractableHighlightColorParameterName.IsNone())
+    {
+        InteractableHighlightDynamicMaterial->SetVectorParameterValue(InteractableHighlightColorParameterName, HighlightColor);
+    }
 }
 
 
