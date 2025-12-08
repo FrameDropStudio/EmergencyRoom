@@ -60,15 +60,35 @@ UAbilitySystemComponent* AEMRPatient::GetAbilitySystemComponent() const
 
 FGameplayEventData AEMRPatient::GetInteractionEventData_Implementation(AActor* InterActor) const
 {
-	if (InteractableComponent)
-	{
-		FGameplayEventData EventData = InteractableComponent->BuildInteractionEventData(InterActor);
-		EventData.Instigator = InterActor;
-		EventData.Target = this;
-		return EventData;
-	}
-	
-	return FGameplayEventData();
+        if (InteractableComponent)
+        {
+                FGameplayEventData EventData = InteractableComponent->BuildInteractionEventData(InterActor);
+                EventData.Instigator = InterActor;
+                EventData.Target = this;
+                return EventData;
+        }
+
+        return FGameplayEventData();
+}
+
+FText AEMRPatient::GetInteractableDisplayName_Implementation() const
+{
+        if (!FullName.IsEmpty())
+        {
+                return FullName;
+        }
+
+        return InteractableComponent ? InteractableComponent->GetDisplayName() : FText::FromString(GetName());
+}
+
+bool AEMRPatient::IsInteractableEnabled_Implementation() const
+{
+        return bCanReceiveTreatment && (InteractableComponent ? InteractableComponent->IsEnabled() : true);
+}
+
+FLinearColor AEMRPatient::GetInteractableHighlightColor_Implementation() const
+{
+        return InteractableComponent ? InteractableComponent->GetHighlightColor() : FLinearColor::White;
 }
 
 

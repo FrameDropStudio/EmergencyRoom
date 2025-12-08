@@ -12,25 +12,55 @@
 #include "InputAction.h"
 #include "GAS/Abilities/EMRGameplayAbility_PickItemBox.h"
 #include "GAS/Abilities/EMRGameplayAbility_SelectNightShift.h"
+#include "Components/EMRInteractableDetectionComponent.h"
+#include "Interaction/EMRInteractableHighlightLibrary.h"
+#include "Interfaces/EMRInteractableInterface.h"
+#include "UI/Interaction/EMRInteractableNameWidget.h"
 
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
 {
-	// Character won't follow camera movement
-	bUseControllerRotationYaw = false;
-	bUseControllerRotationPitch = false;
+        // Character won't follow camera movement
+        bUseControllerRotationYaw = false;
+        bUseControllerRotationPitch = false;
 	bUseControllerRotationRoll = false;
 	
 	GetCharacterMovement()->bOrientRotationToMovement = false;
     GetCharacterMovement()->bUseControllerDesiredRotation = true;
     // -1 in yaw make the rotation instant
     GetCharacterMovement()->RotationRate = FRotator(0.f, -1.f, 0.f);
+
+    InteractableDetectionComponent = CreateDefaultSubobject<UEMRInteractableDetectionComponent>(TEXT("InteractableDetectionComponent"));
+}
+
+
+void AEMRPlayerCharacter::BeginPlay()
+{
+        Super::BeginPlay();
+
+        CachedPlayerController = GetController<APlayerController>();
+
+        if (InteractableDetectionComponent && IsLocallyControlled())
+        {
+                InteractableDetectionComponent->OnTargetChanged.AddDynamic(this, &ThisClass::HandleInteractableTargetChanged);
+        }
+
+        if (IsLocallyControlled() && CachedPlayerController.IsValid() && InteractableNameWidgetClass)
+        {
+                InteractableNameWidgetInstance = CreateWidget<UEMRInteractableNameWidget>(CachedPlayerController.Get(), InteractableNameWidgetClass);
+
+                if (InteractableNameWidgetInstance)
+                {
+                        InteractableNameWidgetInstance->AddToViewport();
+                        InteractableNameWidgetInstance->ClearInteractableInfo();
+                }
+        }
 }
 
 
 void AEMRPlayerCharacter::PawnClientRestart()
 {
-	Super::PawnClientRestart();
+        Super::PawnClientRestart();
 
 	CachedAbilitySystemComponent = nullptr;
 	CachedPlayerController = GetController<APlayerController>();
@@ -141,6 +171,44 @@ void AEMRPlayerCharacter::HandleMoveInput(const FInputActionValue& InputActionVa
         AddMovementInput(PlayerControllerRightDirection, InputValue.X);
         AddMovementInput(PlayerControllerForwardDirection, InputValue.Y);
     }
+}
+
+
+void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
+{
+        if (PreviousInteractableTarget.IsValid())
+        {
+                UEMRInteractableHighlightLibrary::ClearHighlight(PreviousInteractableTarget.Get());
+        }
+
+        PreviousInteractableTarget = NewTarget;
+
+        if (!IsValid(NewTarget))
+        {
+                if (InteractableNameWidgetInstance)
+                {
+                        InteractableNameWidgetInstance->ClearInteractableInfo();
+                }
+                return;
+        }
+
+        if (!NewTarget->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
+        {
+                if (InteractableNameWidgetInstance)
+                {
+                        InteractableNameWidgetInstance->ClearInteractableInfo();
+                }
+                return;
+        }
+
+        const FLinearColor HighlightColor = IEMRInteractableInterface::Execute_GetInteractableHighlightColor(NewTarget);
+        UEMRInteractableHighlightLibrary::ApplyHighlight(NewTarget, InteractableHighlightStencil);
+
+        if (InteractableNameWidgetInstance)
+        {
+                const FText DisplayName = IEMRInteractableInterface::Execute_GetInteractableDisplayName(NewTarget);
+                InteractableNameWidgetInstance->UpdateInteractableInfo(DisplayName, HighlightColor);
+        }
 }
 
 

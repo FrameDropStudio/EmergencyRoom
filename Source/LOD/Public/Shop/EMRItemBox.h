@@ -45,6 +45,9 @@ public:
     virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 
     virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
+    virtual FText GetInteractableDisplayName_Implementation() const override;
+    virtual bool IsInteractableEnabled_Implementation() const override;
+    virtual FLinearColor GetInteractableHighlightColor_Implementation() const override;
 
     /** Assign the gameplay tag describing the content type (e.g., oral meds, splints). */
     UFUNCTION(BlueprintCallable, Category = "EMR|ItemBox")

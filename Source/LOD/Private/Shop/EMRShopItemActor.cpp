@@ -22,8 +22,9 @@ AEMRShopItemActor::AEMRShopItemActor()
     StaticMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     StaticMeshComponent->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
     StaticMeshComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
-	
+
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
+    InteractableComponent->SetDisplayName(FText::FromString(TEXT("Item")));
     CarryableComponent = CreateDefaultSubobject<UEMRCarryableComponent>(TEXT("CarryableComponent"));
 }
 
@@ -79,10 +80,40 @@ FGameplayEventData AEMRShopItemActor::GetInteractionEventData_Implementation(AAc
     return EventData;
 }
 
+FText AEMRShopItemActor::GetInteractableDisplayName_Implementation() const
+{
+        if (ItemData)
+        {
+                return ItemData->GetItemName();
+        }
+
+        if (InteractableComponent)
+        {
+                return InteractableComponent->GetDisplayName();
+        }
+
+        return FText::FromString(GetName());
+}
+
+bool AEMRShopItemActor::IsInteractableEnabled_Implementation() const
+{
+        return InteractableComponent ? InteractableComponent->IsEnabled() : true;
+}
+
+FLinearColor AEMRShopItemActor::GetInteractableHighlightColor_Implementation() const
+{
+        return InteractableComponent ? InteractableComponent->GetHighlightColor() : FLinearColor::White;
+}
+
 
 void AEMRShopItemActor::SetItemData(const UEMRShopItemData* InItemData)
 {
     ItemData = InItemData;
+
+    if (InteractableComponent && ItemData)
+    {
+            InteractableComponent->SetDisplayName(ItemData->GetItemName());
+    }
 
     ApplyItemDataToActor();
 }

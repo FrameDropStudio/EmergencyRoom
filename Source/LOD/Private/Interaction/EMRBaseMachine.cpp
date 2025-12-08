@@ -47,18 +47,23 @@ void AEMRBaseMachine::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>
 
 void AEMRBaseMachine::BeginPlay()
 {
-	Super::BeginPlay();
+        Super::BeginPlay();
 
-	if (!MachineTypeTag.IsValid())
-	{
-		UE_LOG(LogTemp, Error, TEXT("[Machine] %s has no MachineTypeTag set!"), *GetName());
-		return;
-	}
+        if (!MachineTypeTag.IsValid())
+        {
+                UE_LOG(LogTemp, Error, TEXT("[Machine] %s has no MachineTypeTag set!"), *GetName());
+                return;
+        }
 
-	UEMRExamQueueSubsystem* QueueSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
-	if (QueueSubsystem)
-	{
-		QueueSubsystem->OnPatientAddedToExamQueue.AddDynamic(this, &AEMRBaseMachine::OnPatientAddedToQueue);
+        if (InteractableDisplayName.IsEmpty())
+        {
+                InteractableDisplayName = FText::FromString(MachineTypeTag.ToString());
+        }
+
+        UEMRExamQueueSubsystem* QueueSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
+        if (QueueSubsystem)
+        {
+                QueueSubsystem->OnPatientAddedToExamQueue.AddDynamic(this, &AEMRBaseMachine::OnPatientAddedToQueue);
 		QueueSubsystem->OnExamCompleted.AddDynamic(this, &AEMRBaseMachine::OnExamCompleted);
 	}
 }
