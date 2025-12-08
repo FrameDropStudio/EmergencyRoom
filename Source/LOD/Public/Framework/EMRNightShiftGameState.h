@@ -18,6 +18,7 @@ class UEMRNightShiftSpawnSubsystem;
 class UEMRPatientPoolSubsystem;
 class UCurveFloat;
 class UEMRDifficultyTuningData;
+class AEMRPatient;
 
 DECLARE_MULTICAST_DELEGATE(FOnNextNightShiftsAvailableChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionLockedChanged);
@@ -139,6 +140,8 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     bool IsNightShiftSelectionLocked() const { return bNightShiftSelectionLocked; }
 
+    const TArray<TSubclassOf<AEMRPatient>>& GetPatientBlueprintClasses() const { return PatientBlueprintClasses; }
+
     void SetNightShiftSelectionLocked(bool bLocked);
 
     FOnNextNightShiftsAvailableChanged& OnNextNightShiftsAvailableChanged() { return NextNightShiftsChangedDelegate; }
@@ -187,8 +190,8 @@ public:
     FEMRNightShiftSummary LastNightShiftSummary;
 
 protected:
-	virtual void BeginPlay() override;
-	
+    virtual void BeginPlay() override;
+
 private:
 	UPROPERTY(VisibleAnywhere, Category = "EMR|ASC")
 	TObjectPtr<UEMRAbilitySystemComponent> TeamASC;
@@ -317,6 +320,9 @@ private:
 
     UPROPERTY(Replicated)
     bool bHasReplicatedPatientPoolDebugInfo = false;
+
+    UPROPERTY(EditDefaultsOnly, Category="EMR|Patients")
+    TArray<TSubclassOf<AEMRPatient>> PatientBlueprintClasses;
 
     UPROPERTY(EditDefaultsOnly, Category="EMR|Debug")
     float DebugSnapshotInterval = 0.5f;

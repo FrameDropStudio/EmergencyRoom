@@ -62,7 +62,7 @@ public:
     /** (Server) Refresh patience drain effect on all active patients using the provided multiplier. */
     void ApplyPatienceDrainMultiplier(float Multiplier);
 
-    void SetPatientClass(TSubclassOf<AEMRPatient> InClass);
+    void SetPatientClasses(const TArray<TSubclassOf<AEMRPatient>>& InClasses);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
     FEMRPatientPoolDebugInfo GetDebugInfo() const;
@@ -73,6 +73,7 @@ private:
     void LoadDifficultyTuning();
     const UEMRPatientData* SelectPatientData() const;
     const UEMRPatientData* SelectPatientDataWeighted() const;
+    TSubclassOf<AEMRPatient> SelectPatientClass() const;
     AEMRPatient* SpawnPatient() const;
     void DeactivatePatient(AEMRPatient& Patient) const;
 
@@ -90,7 +91,7 @@ private:
     TArray<TObjectPtr<const UEMRPatientData>> CachedPatientData;
 
     UPROPERTY()
-    TSubclassOf<AEMRPatient> PatientClass = nullptr;
+    TArray<TSubclassOf<AEMRPatient>> PatientClasses;
 
     /** Current NightShift definition used for spawn weighting. */
     UPROPERTY()

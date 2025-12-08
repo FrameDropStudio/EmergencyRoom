@@ -138,7 +138,6 @@ void AEMRPatient::InitializeFromPatientData(const UEMRPatientData* InPatientData
                 PatientDataID = InPatientData->GetPrimaryAssetId();
                 GenerateIdentityFromData();
 
-                ApplyPatientVisuals();
                 ApplyPatientAttributes();
                 RegisterPatienceChangeDelegate();
                 GrantStartupAbilities();
@@ -219,45 +218,24 @@ void AEMRPatient::LoadPatientDataFromID()
 		UObject* LoadedAsset = UEMRAssetManager::Get().GetPrimaryAssetObject(PatientDataID);
 		PatientData = Cast<UEMRPatientData>(LoadedAsset);
 
-		if (PatientData)
-		{
-			BuildAttributeToTagMap();
-			ApplyPatientVisuals();
-		}
-		else
-		{
-			UE_LOG(LogTemp, Error, TEXT("[Client] Failed to load PatientData from ID: %s"), *PatientDataID.ToString());
-		}
-	});
+                if (PatientData)
+                {
+                        BuildAttributeToTagMap();
+                }
+                else
+                {
+                        UE_LOG(LogTemp, Error, TEXT("[Client] Failed to load PatientData from ID: %s"), *PatientDataID.ToString());
+                }
+        });
 
 	AssetManager.LoadPrimaryAsset(PatientDataID, TArray<FName>(), LoadDelegate);
 }
 
 
-void AEMRPatient::ApplyPatientVisuals()
-{
-	if (!PatientData) return;
-
-	TSoftObjectPtr<USkeletalMesh> MeshPtr = PatientData->GetCharacterMesh();
-	if (MeshPtr.IsNull()) return;
-
-	UEMRAssetManager::Get().GetStreamableManager().RequestAsyncLoad(
-		MeshPtr.ToSoftObjectPath(),
-		FStreamableDelegate::CreateLambda([this, MeshPtr]()
-		{
-			if (USkeletalMesh* LoadedMesh = MeshPtr.Get())
-			{
-				GetMesh()->SetSkeletalMesh(LoadedMesh);
-			}
-		})
-	);
-}
-
-
 void AEMRPatient::ApplyPatientAttributes()
 {
-	if (!PatientData || !GetAbilitySystemComponent() || !HasAuthority())
-	{
+        if (!PatientData || !GetAbilitySystemComponent() || !HasAuthority())
+        {
 		return;
 	}
 
