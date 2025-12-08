@@ -13,7 +13,7 @@
 #include "GAS/Abilities/EMRGameplayAbility_PickItemBox.h"
 #include "GAS/Abilities/EMRGameplayAbility_SelectNightShift.h"
 #include "Components/EMRInteractableDetectionComponent.h"
-#include "Interaction/EMRInteractableHighlightLibrary.h"
+#include "Interaction/EMRInteractableComponent.h"
 #include "Interfaces/EMRInteractableInterface.h"
 #include "UI/Interaction/EMRInteractableNameWidget.h"
 
@@ -178,7 +178,10 @@ void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
 {
     if (PreviousInteractableTarget.IsValid())
     {
-        UEMRInteractableHighlightLibrary::ClearHighlight(PreviousInteractableTarget.Get());
+        if (UEMRInteractableComponent* PreviousInteractableComponent = PreviousInteractableTarget->FindComponentByClass<UEMRInteractableComponent>())
+        {
+            PreviousInteractableComponent->ClearHighlight();
+        }
     }
 
     PreviousInteractableTarget = NewTarget;
@@ -201,13 +204,15 @@ void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
         return;
     }
 
-    const FLinearColor HighlightColor = IEMRInteractableInterface::Execute_GetInteractableHighlightColor(NewTarget);
-    UEMRInteractableHighlightLibrary::ApplyHighlight(NewTarget, InteractableHighlightStencil);
+    if (UEMRInteractableComponent* InteractableComponent = NewTarget->FindComponentByClass<UEMRInteractableComponent>())
+    {
+        InteractableComponent->ApplyHighlight(InteractableHighlightStencil);
+    }
 
     if (InteractableNameWidgetInstance)
     {
         const FText DisplayName = IEMRInteractableInterface::Execute_GetInteractableDisplayName(NewTarget);
-        InteractableNameWidgetInstance->UpdateInteractableInfo(DisplayName, HighlightColor);
+        InteractableNameWidgetInstance->UpdateInteractableInfo(DisplayName);
     }
 }
 

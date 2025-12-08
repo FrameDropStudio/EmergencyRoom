@@ -26,7 +26,48 @@ void UEMRInteractableComponent::BeginPlay()
 
 void UEMRInteractableComponent::SetInteractionEventTag(const FGameplayTag& InTag)
 {
-	InteractionEventTag = InTag;
+        InteractionEventTag = InTag;
+}
+
+
+void UEMRInteractableComponent::ApplyHighlight(int32 CustomDepthStencilValue)
+{
+    if (AActor* Owner = GetOwner())
+    {
+        TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(Owner);
+        for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
+        {
+            if (!PrimitiveComponent)
+            {
+                continue;
+            }
+
+            PrimitiveComponent->SetRenderCustomDepth(true);
+            PrimitiveComponent->SetCustomDepthStencilValue(CustomDepthStencilValue);
+        }
+    }
+
+    OnInteractableHoverChanged.Broadcast(true);
+}
+
+
+void UEMRInteractableComponent::ClearHighlight()
+{
+    if (AActor* Owner = GetOwner())
+    {
+        TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(Owner);
+        for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
+        {
+            if (!PrimitiveComponent)
+            {
+                continue;
+            }
+
+            PrimitiveComponent->SetRenderCustomDepth(false);
+        }
+    }
+
+    OnInteractableHoverChanged.Broadcast(false);
 }
 
 

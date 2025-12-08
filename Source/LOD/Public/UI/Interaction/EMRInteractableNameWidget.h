@@ -14,7 +14,7 @@ class LOD_API UEMRInteractableNameWidget : public UUserWidget
 
 public:
         UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
-        void UpdateInteractableInfo(const FText& InteractableName, const FLinearColor& NameColor);
+        void UpdateInteractableInfo(const FText& InteractableName);
 
         UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
         void ClearInteractableInfo();
