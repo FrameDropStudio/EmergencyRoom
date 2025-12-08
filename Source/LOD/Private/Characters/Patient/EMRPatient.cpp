@@ -86,11 +86,6 @@ bool AEMRPatient::IsInteractableEnabled_Implementation() const
         return bCanReceiveTreatment && (InteractableComponent ? InteractableComponent->IsEnabled() : true);
 }
 
-FLinearColor AEMRPatient::GetInteractableHighlightColor_Implementation() const
-{
-        return InteractableComponent ? InteractableComponent->GetHighlightColor() : FLinearColor::White;
-}
-
 
 void AEMRPatient::BeginPlay()
 {

@@ -100,11 +100,6 @@ bool AEMRShopItemActor::IsInteractableEnabled_Implementation() const
         return InteractableComponent ? InteractableComponent->IsEnabled() : true;
 }
 
-FLinearColor AEMRShopItemActor::GetInteractableHighlightColor_Implementation() const
-{
-        return InteractableComponent ? InteractableComponent->GetHighlightColor() : FLinearColor::White;
-}
-
 
 void AEMRShopItemActor::SetItemData(const UEMRShopItemData* InItemData)
 {

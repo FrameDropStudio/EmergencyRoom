@@ -43,14 +43,8 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
     void SetDisplayName(const FText& InDisplayName) { DisplayName = InDisplayName; }
 
-    UFUNCTION(BlueprintPure, Category = "EMR|Interaction")
-    FLinearColor GetHighlightColor() const { return HighlightColor; }
-
-	UFUNCTION(BlueprintPure, Category = "EMR|Interaction")
-	int32 GetCustomDepthStencilValue() const { return CustomDepthStencilValue; }
-
-    UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
-    void SetHighlightColor(const FLinearColor& InHighlightColor) { HighlightColor = InHighlightColor; }
+        UFUNCTION(BlueprintPure, Category = "EMR|Interaction")
+        int32 GetCustomDepthStencilValue() const { return CustomDepthStencilValue; }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Interaction")
     bool IsEnabled() const { return bIsEnabled; }
@@ -71,10 +65,6 @@ protected:
     /** Name shown to players when targeting this interactable. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
     FText DisplayName;
-
-    /** Outline color associated with this interactable. */
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
-    FLinearColor HighlightColor = FLinearColor::White;
 
     /** Whether this interactable should be selectable. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")

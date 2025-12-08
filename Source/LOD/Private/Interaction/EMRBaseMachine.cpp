@@ -107,12 +107,6 @@ bool AEMRBaseMachine::IsInteractableEnabled_Implementation() const
 }
 
 
-FLinearColor AEMRBaseMachine::GetInteractableHighlightColor_Implementation() const
-{
-        return InteractableComponent ? InteractableComponent->GetHighlightColor() : FLinearColor::White;
-}
-
-
 FVector AEMRBaseMachine::GetPatientWaitPointLocation() const
 {
 	return PatientWaitPoint->GetComponentLocation();

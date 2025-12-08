@@ -16,7 +16,6 @@
 #include "Interaction/EMRInteractableComponent.h"
 #include "Interfaces/EMRInteractableInterface.h"
 #include "UI/Interaction/EMRInteractableNameWidget.h"
-#include "Materials/MaterialInstanceDynamic.h"
 
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
@@ -40,41 +39,6 @@ void AEMRPlayerCharacter::BeginPlay()
     Super::BeginPlay();
 
     CachedPlayerController = GetController<APlayerController>();
-
-    if (InteractableHighlightMaterialInstance)
-    {
-        InteractableHighlightDynamicMaterial = UMaterialInstanceDynamic::Create(InteractableHighlightMaterialInstance, this);
-        UpdateInteractableOutlineColor(FLinearColor::Transparent);
-
-        if (Camera && InteractableHighlightDynamicMaterial)
-        {
-            // If the camera already has a blendable set up in the editor (e.g., a MI on a post process volume), swap it to the
-            // dynamic instance so runtime color updates are visible. Otherwise, add the dynamic material as a new blendable.
-            bool bUpdatedExistingBlendable = false;
-            float ExistingBlendWeight = 1.0f;
-            FPostProcessSettings& PostProcessSettings = Camera->PostProcessSettings;
-            for (FWeightedBlendable& Blendable : PostProcessSettings.WeightedBlendables.Array)
-            {
-                if (Blendable.Object == InteractableHighlightMaterialInstance || Blendable.Object == InteractableHighlightDynamicMaterial)
-                {
-                    Blendable.Object = InteractableHighlightDynamicMaterial;
-                    ExistingBlendWeight = Blendable.Weight;
-                    bUpdatedExistingBlendable = true;
-                }
-            }
-
-            if (IsLocallyControlled())
-            {
-                // Attach the dynamic highlight material to the local camera so runtime color changes drive the post-process outline.
-                Camera->AddOrUpdateBlendable(InteractableHighlightDynamicMaterial, ExistingBlendWeight);
-            }
-            else if (!bUpdatedExistingBlendable)
-            {
-                // Ensure non-local instances still reference the dynamic material if they were configured in the editor.
-                PostProcessSettings.WeightedBlendables.Array.Add(FWeightedBlendable(ExistingBlendWeight, InteractableHighlightDynamicMaterial));
-            }
-        }
-    }
 
     if (InteractableDetectionComponent && IsLocallyControlled())
     {
@@ -228,7 +192,6 @@ void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
         {
             InteractableNameWidgetInstance->ClearInteractableInfo();
         }
-        UpdateInteractableOutlineColor(FLinearColor::Transparent);
         return;
     }
 
@@ -238,34 +201,18 @@ void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
         {
             InteractableNameWidgetInstance->ClearInteractableInfo();
         }
-        UpdateInteractableOutlineColor(FLinearColor::Transparent);
         return;
     }
 
     if (UEMRInteractableComponent* InteractableComponent = NewTarget->FindComponentByClass<UEMRInteractableComponent>())
     {
         InteractableComponent->ApplyHighlight();
-        UpdateInteractableOutlineColor(InteractableComponent->GetHighlightColor());
-    }
-    else
-    {
-        const FLinearColor HighlightColor = IEMRInteractableInterface::Execute_GetInteractableHighlightColor(NewTarget);
-        UpdateInteractableOutlineColor(HighlightColor);
     }
 
     if (InteractableNameWidgetInstance)
     {
         const FText DisplayName = IEMRInteractableInterface::Execute_GetInteractableDisplayName(NewTarget);
         InteractableNameWidgetInstance->UpdateInteractableInfo(DisplayName);
-    }
-}
-
-
-void AEMRPlayerCharacter::UpdateInteractableOutlineColor(const FLinearColor& HighlightColor)
-{
-    if (InteractableHighlightDynamicMaterial && !InteractableHighlightColorParameterName.IsNone())
-    {
-        InteractableHighlightDynamicMaterial->SetVectorParameterValue(InteractableHighlightColorParameterName, HighlightColor);
     }
 }
 

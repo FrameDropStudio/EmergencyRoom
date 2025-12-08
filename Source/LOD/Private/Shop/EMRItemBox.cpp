@@ -73,11 +73,6 @@ bool AEMRItemBox::IsInteractableEnabled_Implementation() const
         return InteractableComponent ? InteractableComponent->IsEnabled() : true;
 }
 
-FLinearColor AEMRItemBox::GetInteractableHighlightColor_Implementation() const
-{
-        return InteractableComponent ? InteractableComponent->GetHighlightColor() : FLinearColor::White;
-}
-
 
 void AEMRItemBox::SetItemType(const FGameplayTag& InItemType)
 {
