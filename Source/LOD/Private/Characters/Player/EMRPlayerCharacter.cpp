@@ -21,9 +21,9 @@
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
 {
-        // Character won't follow camera movement
-        bUseControllerRotationYaw = false;
-        bUseControllerRotationPitch = false;
+    // Character won't follow camera movement
+    bUseControllerRotationYaw = false;
+    bUseControllerRotationPitch = false;
 	bUseControllerRotationRoll = false;
 	
 	GetCharacterMovement()->bOrientRotationToMovement = false;
