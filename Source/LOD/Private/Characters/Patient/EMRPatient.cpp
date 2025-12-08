@@ -16,6 +16,7 @@
 #include "GameplayTagContainer.h"
 #include "GameplayEffectTypes.h"
 #include "Framework/EMRNightShiftGameMode.h"
+#include "NavMesh/RecastNavMesh.h"
 #include "Net/UnrealNetwork.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 
@@ -30,12 +31,22 @@ AEMRPatient::AEMRPatient()
 
     if (UCharacterMovementComponent* PatientMovement = GetCharacterMovement())
     {
-        PatientMovement->bUseRVOAvoidance = false;
+	    PatientMovement->bUseRVOAvoidance = false;
 
-        if (UCapsuleComponent* Capsule = GetCapsuleComponent())
-        {
-            PatientMovement->AvoidanceConsiderationRadius = Capsule->GetScaledCapsuleRadius();
-        }
+    	FNavAgentProperties& NavProps = PatientMovement->NavAgentProps;
+
+    	NavProps.AgentRadius                   = 10.f;
+    	NavProps.AgentHeight                   = 110.f;
+    	NavProps.AgentStepHeight               = -1.f;   // -1 = laisse le NavData décider
+    	NavProps.NavWalkingSearchHeightScale   = 0.5f;
+    	NavProps.PreferredNavData              = ARecastNavMesh::StaticClass();
+
+    	// Capacités de l’agent
+    	NavProps.bCanCrouch = true;
+    	NavProps.bCanJump   = true;
+    	NavProps.bCanWalk   = true;
+    	NavProps.bCanSwim   = true;
+    	NavProps.bCanFly    = false;
     }
 }
 
