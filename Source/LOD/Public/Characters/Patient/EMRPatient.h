@@ -72,9 +72,8 @@ protected:
 	TObjectPtr<UEMRPatientAttributeSet> AttributeSet = nullptr ;
 
 private:
-	void ApplyPatientVisuals();
-	void ApplyPatientAttributes();
-	void GrantStartupAbilities();
+        void ApplyPatientAttributes();
+        void GrantStartupAbilities();
         void GrantStartupEffects();
         void ApplyPathologyTags();
         void LoadPatientDataFromID();

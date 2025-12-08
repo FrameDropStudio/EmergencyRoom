@@ -457,10 +457,19 @@ void AEMRNightShiftGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinit
     {
         if (UEMRPatientPoolSubsystem* PatientPoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
         {
-            if (DefaultPatientBlueprintClass)
+            TArray<TSubclassOf<AEMRPatient>> PatientClasses;
+
+            if (AEMRNightShiftGameState* RunGS = GetNightShiftGameState())
             {
-                PatientPoolSubsystem->SetPatientClass(DefaultPatientBlueprintClass);
+                PatientClasses = RunGS->GetPatientBlueprintClasses();
             }
+
+            if (PatientClasses.Num() == 0 && DefaultPatientBlueprintClass)
+            {
+                PatientClasses.Add(DefaultPatientBlueprintClass);
+            }
+
+            PatientPoolSubsystem->SetPatientClasses(PatientClasses);
 
             PatientPoolSubsystem->PrewarmForNightShift(NightShiftDefinition);
         }

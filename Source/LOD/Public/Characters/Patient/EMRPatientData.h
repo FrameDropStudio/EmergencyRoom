@@ -80,12 +80,9 @@ public:
 	FGameplayTagContainer GetSymptoms() const { return Symptoms; }
 
 	
-	// Visual Getters
-	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	TSoftObjectPtr<UTexture2D> GetPortrait() const { return Portrait; }
-
-	UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-	TSoftObjectPtr<USkeletalMesh> GetCharacterMesh() const { return CharacterMesh; }
+        // Visual Getters
+        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+        TSoftObjectPtr<UTexture2D> GetPortrait() const { return Portrait; }
 
 	// GAS Getters
     UFUNCTION(BlueprintPure, Category = "EMR|Patient")
@@ -127,12 +124,9 @@ private:
 	FGameplayTagContainer Symptoms;
 	
 
-	// Visual
-	UPROPERTY(EditAnywhere, Category = "EMR|Visual")
-	TSoftObjectPtr<UTexture2D> Portrait;
-
-	UPROPERTY(EditAnywhere, Category = "EMR|Visual")
-	TSoftObjectPtr<USkeletalMesh> CharacterMesh;
+        // Visual
+        UPROPERTY(EditAnywhere, Category = "EMR|Visual")
+        TSoftObjectPtr<UTexture2D> Portrait;
 
 
     // GAS

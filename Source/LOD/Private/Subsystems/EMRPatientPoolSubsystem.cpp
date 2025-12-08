@@ -46,9 +46,9 @@ void UEMRPatientPoolSubsystem::InitializePool(int32 Size)
         return;
     }
 
-    if (!PatientClass)
+    if (PatientClasses.Num() == 0)
     {
-        PatientClass = AEMRPatient::StaticClass();
+        PatientClasses.Add(AEMRPatient::StaticClass());
     }
 
     const int32 CurrentPooledCount = InactivePatients.Num();
@@ -188,7 +188,21 @@ FEMRPatientPoolDebugInfo UEMRPatientPoolSubsystem::GetDebugInfo() const
     Info.InactivePatients = InactivePatients.Num();
     Info.ActiveTrackedPatients = PatientDataByPatient.Num();
     Info.CachedPatientData = CachedPatientData.Num();
-    Info.PatientClassName = PatientClass ? PatientClass->GetName() : TEXT("None");
+    if (PatientClasses.Num() == 0)
+    {
+        Info.PatientClassName = TEXT("None");
+    }
+    else
+    {
+        TArray<FString> ClassNames;
+        ClassNames.Reserve(PatientClasses.Num());
+        for (const TSubclassOf<AEMRPatient>& Class : PatientClasses)
+        {
+            ClassNames.Add(Class ? Class->GetName() : TEXT("None"));
+        }
+
+        Info.PatientClassName = FString::Join(ClassNames, TEXT(", "));
+    }
     Info.CurrentNightShiftName = CurrentNightShiftDefinition ? CurrentNightShiftDefinition->GetName() : TEXT("None");
     return Info;
 }
@@ -337,14 +351,16 @@ const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientDataWeighted() con
 
 AEMRPatient* UEMRPatientPoolSubsystem::SpawnPatient() const
 {
-    if (!PatientClass || !GetWorld())
+    const TSubclassOf<AEMRPatient> PatientClassToSpawn = SelectPatientClass();
+
+    if (!PatientClassToSpawn || !GetWorld())
     {
         return nullptr;
     }
 
     FActorSpawnParameters SpawnParams;
     SpawnParams.SpawnCollisionHandlingOverride = SpawnCollisionHandling;
-    return GetWorld()->SpawnActor<AEMRPatient>(PatientClass, FTransform(StorageLocation), SpawnParams);
+    return GetWorld()->SpawnActor<AEMRPatient>(PatientClassToSpawn, FTransform(StorageLocation), SpawnParams);
 }
 
 void UEMRPatientPoolSubsystem::DeactivatePatient(AEMRPatient& Patient) const
@@ -357,7 +373,31 @@ void UEMRPatientPoolSubsystem::DeactivatePatient(AEMRPatient& Patient) const
 }
 
 
-void UEMRPatientPoolSubsystem::SetPatientClass(TSubclassOf<AEMRPatient> InClass)
+void UEMRPatientPoolSubsystem::SetPatientClasses(const TArray<TSubclassOf<AEMRPatient>>& InClasses)
 {
-	PatientClass = InClass;
+    PatientClasses.Reset();
+
+    for (const TSubclassOf<AEMRPatient>& Class : InClasses)
+    {
+        if (Class)
+        {
+            PatientClasses.Add(Class);
+        }
+    }
+
+    if (PatientClasses.Num() == 0)
+    {
+        PatientClasses.Add(AEMRPatient::StaticClass());
+    }
+}
+
+TSubclassOf<AEMRPatient> UEMRPatientPoolSubsystem::SelectPatientClass() const
+{
+    if (PatientClasses.Num() == 0)
+    {
+        return AEMRPatient::StaticClass();
+    }
+
+    const int32 Index = FMath::RandRange(0, PatientClasses.Num() - 1);
+    return PatientClasses[Index];
 }
