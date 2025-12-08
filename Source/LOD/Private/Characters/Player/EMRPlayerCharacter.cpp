@@ -1,15 +1,12 @@
+
 #include "Characters/Player/EMRPlayerCharacter.h"
 
-
 #include "Characters/Player/EMRPlayerState.h"
-#include "Camera/CameraComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "GameFramework/SpringArmComponent.h"
 #include "AbilitySystemComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
-#include "GAS/Abilities/EMRGameplayAbility_PickItemBox.h"
 #include "GAS/Abilities/EMRGameplayAbility_SelectNightShift.h"
 #include "Components/EMRInteractableDetectionComponent.h"
 #include "Interaction/EMRInteractableComponent.h"
