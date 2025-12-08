@@ -1,4 +1,3 @@
-
 #include "Characters/Player/EMRPlayerCharacter.h"
 
 
@@ -32,12 +31,13 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
     GetCharacterMovement()->RotationRate = FRotator(0.f, -1.f, 0.f);
 
     InteractableDetectionComponent = CreateDefaultSubobject<UEMRInteractableDetectionComponent>(TEXT("InteractableDetectionComponent"));
+	
     InteractableNameWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("InteractableNameWidgetComponent"));
-    InteractableNameWidgetComponent->SetupAttachment(RootComponent);
+    InteractableNameWidgetComponent->SetupAttachment(GetRootComponent());
     InteractableNameWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
     InteractableNameWidgetComponent->SetDrawAtDesiredSize(true);
     InteractableNameWidgetComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    InteractableNameWidgetComponent->SetVisibility(false);
+    InteractableNameWidgetComponent->SetVisibility(true);
 }
 
 
@@ -70,7 +70,7 @@ void AEMRPlayerCharacter::BeginPlay()
 
 void AEMRPlayerCharacter::PawnClientRestart()
 {
-        Super::PawnClientRestart();
+    Super::PawnClientRestart();
 
 	CachedAbilitySystemComponent = nullptr;
 	CachedPlayerController = GetController<APlayerController>();
@@ -256,13 +256,16 @@ void AEMRPlayerCharacter::UpdateInteractableWidgetTransform(AActor* TargetActor)
     }
 
     const FVector UpOffset(0.f, 0.f, BoundsExtent.Z + InteractableWidgetHeightOffset);
-    FVector RightVector = FVector::CrossProduct(ViewRotation.Vector(), FVector::UpVector);
+
+    const FVector CameraToActorDir = (BoundsOrigin - ViewLocation).GetSafeNormal();
+    FVector RightVector = FVector::CrossProduct(CameraToActorDir, FVector::UpVector);
     if (!RightVector.Normalize())
     {
         RightVector = FVector::RightVector;
     }
 
-    const float SideDistance = FMath::Max(BoundsExtent.Size() * 0.25f, InteractableWidgetSideOffset);
+    const float MinSide = BoundsExtent.Size() * 0.05f;
+    const float SideDistance = FMath::Max(InteractableWidgetSideOffset, MinSide);
     const FVector SideOffset = RightVector * SideDistance;
 
     const FVector WidgetLocation = BoundsOrigin + UpOffset + SideOffset;
@@ -342,19 +345,5 @@ void AEMRPlayerCharacter::GrantStartupAbilities()
         }
     }
 }
-
-
-/*void AEMRPlayerCharacter::LogGrantedAbilities() const
-{
-    if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
-    {
-        UE_LOG(LogTemp, Log, TEXT("[PlayerCharacter] --- Granted Abilities ---"));
-        for (const FGameplayAbilitySpec& Spec : ASC->GetActivatableAbilities())
-        {
-            const FString AbilityName = Spec.Ability ? Spec.Ability->GetName() : TEXT("None");
-            UE_LOG(LogTemp, Log, TEXT("  - %s | Level %d | InputID %d"), *AbilityName, Spec.Level, Spec.InputID);
-        }
-    }
-}*/
 
 
