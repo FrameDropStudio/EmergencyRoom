@@ -114,9 +114,4 @@ bool AEMROvertimeStopTerminal::IsInteractableEnabled_Implementation() const
         return bInteractionEnabled && (InteractableComponent ? InteractableComponent->IsEnabled() : true);
 }
 
-FLinearColor AEMROvertimeStopTerminal::GetInteractableHighlightColor_Implementation() const
-{
-        return InteractableComponent ? InteractableComponent->GetHighlightColor() : FLinearColor::White;
-}
-
 

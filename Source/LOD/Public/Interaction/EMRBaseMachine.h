@@ -26,7 +26,6 @@ public:
     virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
     virtual FText GetInteractableDisplayName_Implementation() const override;
     virtual bool IsInteractableEnabled_Implementation() const override;
-    virtual FLinearColor GetInteractableHighlightColor_Implementation() const override;
 
 	UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
 	FVector GetPatientWaitPointLocation() const;

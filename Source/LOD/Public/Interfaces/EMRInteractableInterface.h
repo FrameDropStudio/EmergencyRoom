@@ -38,10 +38,4 @@ public:
     UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "EMR|Interaction")
     bool IsInteractableEnabled() const;
 
-    /**
-     * Optional highlight color to use when focused.
-     */
-    UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "EMR|Interaction")
-    FLinearColor GetInteractableHighlightColor() const;
-
 };
