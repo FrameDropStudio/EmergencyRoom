@@ -9,6 +9,7 @@
 #include "Subsystems/EMRTreatmentSubsystem.h"
 #include "Interaction/EMRCarryableComponent.h"
 #include "Shop/EMRItemActor.h"
+#include "Components/SkeletalMeshComponent.h"
 
 
 UEMRGameplayAbility_UseCastTreatment::UEMRGameplayAbility_UseCastTreatment()
@@ -173,6 +174,31 @@ FHitResult UEMRGameplayAbility_UseCastTreatment::GetHitResultFromLineTrace(APlay
 }
 
 
+USkeletalMeshComponent* UEMRGameplayAbility_UseCastTreatment::FindPatientMeshForSocket(AEMRPatient& Patient) const
+{
+        if (USkeletalMeshComponent* PatientMesh = Patient.GetMesh())
+        {
+                if (CastSocketName.IsNone() || PatientMesh->DoesSocketExist(CastSocketName))
+                {
+                        return PatientMesh;
+                }
+        }
+
+        TArray<USkeletalMeshComponent*> SkeletalMeshes;
+        Patient.GetComponents(SkeletalMeshes);
+
+        for (USkeletalMeshComponent* MeshComponent : SkeletalMeshes)
+        {
+                if (MeshComponent && (CastSocketName.IsNone() || MeshComponent->DoesSocketExist(CastSocketName)))
+                {
+                        return MeshComponent;
+                }
+        }
+
+        return nullptr;
+}
+
+
 bool UEMRGameplayAbility_UseCastTreatment::AttachCastToPatient(AEMRItemActor& CastActor, AEMRPatient& Patient) const
 {
         if (CastSocketName.IsNone())
@@ -180,8 +206,8 @@ bool UEMRGameplayAbility_UseCastTreatment::AttachCastToPatient(AEMRItemActor& Ca
                 return false;
         }
 
-        USkeletalMeshComponent* PatientMesh = Patient.GetMesh();
-        if (!PatientMesh || !PatientMesh->DoesSocketExist(CastSocketName))
+        USkeletalMeshComponent* PatientMesh = FindPatientMeshForSocket(Patient);
+        if (!PatientMesh)
         {
                 return false;
         }

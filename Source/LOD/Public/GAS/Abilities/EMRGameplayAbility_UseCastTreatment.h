@@ -21,6 +21,7 @@ public:
 
 private:
         FHitResult GetHitResultFromLineTrace(APlayerController* InPlayerController) const;
+        USkeletalMeshComponent* FindPatientMeshForSocket(AEMRPatient& Patient) const;
         bool AttachCastToPatient(AEMRItemActor& CastActor, AEMRPatient& Patient) const;
 
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Treatment|Cast", meta = (AllowPrivateAccess = "true"))
