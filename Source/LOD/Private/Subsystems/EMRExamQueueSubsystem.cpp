@@ -79,6 +79,18 @@ void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const T
 	}
 }
 
+void UEMRExamQueueSubsystem::BypassExamQueueToTreatment(AEMRPatient* Patient)
+{
+    if (!Patient)
+    {
+        UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem] Cannot bypass exam queue for null patient"));
+        return;
+    }
+
+    RemoveReturnToReceptionTag(Patient);
+    TransitionPatientToTreatment(Patient);
+}
+
 
 void UEMRExamQueueSubsystem::ChangePatientPhaseTag(AEMRPatient* Patient, FGameplayTag NewPhaseTag)
 {

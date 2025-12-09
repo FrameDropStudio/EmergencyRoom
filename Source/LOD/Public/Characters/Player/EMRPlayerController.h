@@ -43,7 +43,7 @@ public:
         bool IsMachineUIOpen() const;
 
         UFUNCTION(Server, Reliable)
-        void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams);
+        void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded);
 
         UFUNCTION(Server, Reliable)
         void Server_RequestShopPurchase(const TArray<FShoppingCartEntry>& CartEntries, int32 ClientReportedCost);
