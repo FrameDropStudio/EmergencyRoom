@@ -1,10 +1,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "EMRShopItemData.h"
+#include "EMRItemData.h"
 #include "EMRShopTypes.generated.h"
 
-class UEMRShopItemData;
+class UEMRItemData;
 
 USTRUCT(BlueprintType)
 struct FShoppingCartEntry
@@ -12,7 +12,7 @@ struct FShoppingCartEntry
     GENERATED_BODY()
 
     UPROPERTY()
-    TObjectPtr<UEMRShopItemData> Item = nullptr;
+    TObjectPtr<UEMRItemData> Item = nullptr;
 
     UPROPERTY()
     int32 Quantity = 1;

@@ -6,7 +6,7 @@
 #include "EMRGameplayAbility.h"
 #include "EMRGameplayAbility_UseItemBox.generated.h"
 
-class AEMRShopItemActor;
+class AEMRItemActor;
 /**
  * 
  */
@@ -21,11 +21,11 @@ public:
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
 
 private:
-	bool TryGetCarriedItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRShopItemActor*& OutItem) const;
-	bool TryBuildPlacementTransform(ACharacter& Character, const AEMRShopItemActor& InItem, FTransform& OutTransform) const;
+	bool TryGetCarriedItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRItemActor*& OutItem) const;
+	bool TryBuildPlacementTransform(ACharacter& Character, const AEMRItemActor& InItem, FTransform& OutTransform) const;
 	bool ValidatePlacementHit(const ACharacter& Character, const FHitResult& HitResult, FTransform& OutTransform) const;
-	bool HasClearanceForPlacement(const UWorld& World, const FTransform& DesiredTransform, const AEMRShopItemActor& ClinicItem, const FVector& HalfExtent, const AActor* ActorToIgnore) const;
-	FVector GetItemHalfExtent(const AEMRShopItemActor& ClinicItem) const;
+	bool HasClearanceForPlacement(const UWorld& World, const FTransform& DesiredTransform, const AEMRItemActor& ClinicItem, const FVector& HalfExtent, const AActor* ActorToIgnore) const;
+	FVector GetItemHalfExtent(const AEMRItemActor& ClinicItem) const;
 
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")

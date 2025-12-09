@@ -3,12 +3,11 @@
 
 
 #include "CoreMinimal.h"
-#include "Engine/StaticMeshActor.h"
 #include "Interfaces/EMRInteractableInterface.h"
-#include "EMRShopItemActor.generated.h"
+#include "EMRItemActor.generated.h"
 
 class UCapsuleComponent;
-class UEMRShopItemData;
+class UEMRItemData;
 class UEMRInteractableComponent;
 class UEMRCarryableComponent;
 
@@ -16,12 +15,12 @@ class UEMRCarryableComponent;
  * World representation of a clinic item that can be picked up / dropped.
  */
 UCLASS()
-class LOD_API AEMRShopItemActor : public AActor, public IEMRInteractableInterface
+class LOD_API AEMRItemActor : public AActor, public IEMRInteractableInterface
 {
         GENERATED_BODY()
 
 public:
-    AEMRShopItemActor();
+    AEMRItemActor();
 
     virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
     virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
@@ -29,7 +28,7 @@ public:
     virtual bool IsInteractableEnabled_Implementation() const override;
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Item")
-    void SetItemData(const UEMRShopItemData* InItemData);
+    void SetItemData(const UEMRItemData* InItemData);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Item")
     void SetQuantity(const int32 NewQuantity);
@@ -50,7 +49,7 @@ public:
     void DropAtLocation(const FVector& TargetLocation);
 
     UFUNCTION(BlueprintPure, Category = "EMR|Item")
-    const UEMRShopItemData* GetItemData() const { return ItemData; }
+    const UEMRItemData* GetItemData() const { return ItemData; }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Item")
     int32 GetStackQuantity() const { return Quantity; }
@@ -69,7 +68,7 @@ protected:
     virtual void OnConstruction(const FTransform& Transform) override;
 
     UPROPERTY(EditAnywhere, ReplicatedUsing = OnRep_ItemData, BlueprintReadOnly, Category = "EMR|Item", meta = (AllowPrivateAccess = "true"))
-    TObjectPtr<const UEMRShopItemData> ItemData = nullptr;
+    TObjectPtr<const UEMRItemData> ItemData = nullptr;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Carry")
     FName HandSocketName = TEXT("hand_rSocket");

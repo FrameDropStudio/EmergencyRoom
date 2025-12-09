@@ -4,7 +4,7 @@
 #include "CoreMinimal.h"
 #include "EMRShopItemSlotWidget.h"
 #include "Blueprint/UserWidget.h"
-#include "Shop/EMRShopItemData.h"
+#include "Shop/EMRItemData.h"
 #include "Shop/EMRShopTypes.h"
 #include "EMRShopWidget.generated.h"
 
@@ -13,7 +13,7 @@ class UTextBlock;
 class UEMRTreeWidget;
 class UEMRInventoryComponent;
 class UEMRShopItemSlotWidget;
-class UEMRShopItemData;
+class UEMRItemData;
 class UTileView;
 
 
@@ -46,7 +46,7 @@ private:
 	void OnShopItemsLoadFinished();
 	void OnShopItemWidgetGenerated(UUserWidget& NewWidget);
 
-	void OnItemAddedToCart(const UEMRShopItemData* Item, const int32 Quantity);
+	void OnItemAddedToCart(const UEMRItemData* Item, const int32 Quantity);
 	void UpdateCartDisplay();
 	int32 GetTotalCartCost() const;
 
@@ -73,5 +73,5 @@ private:
 	TArray<FShoppingCartEntry> ShoppingCart;
 	
 	UPROPERTY()
-	TMap<TObjectPtr<UEMRShopItemData>, TObjectPtr<UEMRShopItemSlotWidget>> ShopItemsMap;
+	TMap<TObjectPtr<UEMRItemData>, TObjectPtr<UEMRShopItemSlotWidget>> ShopItemsMap;
 };

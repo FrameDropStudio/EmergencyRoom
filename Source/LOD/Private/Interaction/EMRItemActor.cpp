@@ -1,7 +1,7 @@
 
-#include "Shop/EMRShopItemActor.h"
+#include "Shop/EMRItemActor.h"
 
-#include "Shop/EMRShopItemData.h"
+#include "Shop/EMRItemData.h"
 #include "Interaction/EMRCarryableComponent.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Net/UnrealNetwork.h"
@@ -11,7 +11,7 @@
 #include "LOD/EMRCollisionChannels.h"
 
 
-AEMRShopItemActor::AEMRShopItemActor()
+AEMRItemActor::AEMRItemActor()
 {
     PrimaryActorTick.bCanEverTick = false;
     bReplicates = true;
@@ -29,7 +29,7 @@ AEMRShopItemActor::AEMRShopItemActor()
 }
 
 
-void AEMRShopItemActor::BeginPlay()
+void AEMRItemActor::BeginPlay()
 {
     Super::BeginPlay();
 
@@ -42,7 +42,7 @@ void AEMRShopItemActor::BeginPlay()
 }
 
 
-void AEMRShopItemActor::OnConstruction(const FTransform& Transform)
+void AEMRItemActor::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);
 
@@ -50,37 +50,37 @@ void AEMRShopItemActor::OnConstruction(const FTransform& Transform)
 }
 
 
-void AEMRShopItemActor::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
+void AEMRItemActor::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-    DOREPLIFETIME(AEMRShopItemActor, ItemOwner);
-    DOREPLIFETIME(AEMRShopItemActor, Quantity);
-    DOREPLIFETIME(AEMRShopItemActor, Durability);
-    DOREPLIFETIME(AEMRShopItemActor, ItemData);
+    DOREPLIFETIME(AEMRItemActor, ItemOwner);
+    DOREPLIFETIME(AEMRItemActor, Quantity);
+    DOREPLIFETIME(AEMRItemActor, Durability);
+    DOREPLIFETIME(AEMRItemActor, ItemData);
 }
 
 
-FGameplayEventData AEMRShopItemActor::GetInteractionEventData_Implementation(AActor* InterActor) const
+FGameplayEventData AEMRItemActor::GetInteractionEventData_Implementation(AActor* InterActor) const
 {
     FGameplayEventData EventData = InteractableComponent->BuildInteractionEventData(InterActor);
 
     if (ItemData)
     {
-        EventData.OptionalObject = const_cast<UEMRShopItemData*>(ItemData.Get());
+        EventData.OptionalObject = const_cast<UEMRItemData*>(ItemData.Get());
     }
     else
     {
-        EventData.OptionalObject = const_cast<AEMRShopItemActor*>(this);
+        EventData.OptionalObject = const_cast<AEMRItemActor*>(this);
     }
 	
     EventData.Instigator = InterActor;
-    EventData.Target = const_cast<AEMRShopItemActor*>(this);
+    EventData.Target = const_cast<AEMRItemActor*>(this);
     EventData.EventMagnitude = Quantity;
     return EventData;
 }
 
-FText AEMRShopItemActor::GetInteractableDisplayName_Implementation() const
+FText AEMRItemActor::GetInteractableDisplayName_Implementation() const
 {
         if (ItemData)
         {
@@ -95,13 +95,13 @@ FText AEMRShopItemActor::GetInteractableDisplayName_Implementation() const
         return FText::FromString(GetName());
 }
 
-bool AEMRShopItemActor::IsInteractableEnabled_Implementation() const
+bool AEMRItemActor::IsInteractableEnabled_Implementation() const
 {
         return InteractableComponent ? InteractableComponent->IsEnabled() : true;
 }
 
 
-void AEMRShopItemActor::SetItemData(const UEMRShopItemData* InItemData)
+void AEMRItemActor::SetItemData(const UEMRItemData* InItemData)
 {
     ItemData = InItemData;
 
@@ -114,32 +114,32 @@ void AEMRShopItemActor::SetItemData(const UEMRShopItemData* InItemData)
 }
 
 
-void AEMRShopItemActor::SetQuantity(const int32 NewQuantity)
+void AEMRItemActor::SetQuantity(const int32 NewQuantity)
 {
 	UE_LOG(LogTemp, Warning, TEXT("SetQuantity: %d"), NewQuantity)
     Quantity = NewQuantity;
 }
 
 
-void AEMRShopItemActor::SetDurability(const float NewDurability)
+void AEMRItemActor::SetDurability(const float NewDurability)
 {
     Durability = FMath::Clamp(NewDurability, 0.f, 1.f);
 }
 
 
-void AEMRShopItemActor::SetItemOwner(AActor* NewOwner)
+void AEMRItemActor::SetItemOwner(AActor* NewOwner)
 {
     ItemOwner = NewOwner;
 }
 
 
-void AEMRShopItemActor::OnRep_ItemData()
+void AEMRItemActor::OnRep_ItemData()
 {
     ApplyItemDataToActor();
 }
 
 
-bool AEMRShopItemActor::Pickup(USkeletalMeshComponent* HandMesh)
+bool AEMRItemActor::Pickup(USkeletalMeshComponent* HandMesh)
 {
 	if (!HasAuthority() || !CarryableComponent || !HandMesh)
 	{
@@ -162,7 +162,7 @@ bool AEMRShopItemActor::Pickup(USkeletalMeshComponent* HandMesh)
 }
 
 
-void AEMRShopItemActor::DropAtLocation(const FVector& TargetLocation)
+void AEMRItemActor::DropAtLocation(const FVector& TargetLocation)
 {
     if (!CarryableComponent)
     {
@@ -174,7 +174,7 @@ void AEMRShopItemActor::DropAtLocation(const FVector& TargetLocation)
 }
 
 
-void AEMRShopItemActor::ApplyItemDataToMesh()
+void AEMRItemActor::ApplyItemDataToMesh()
 {
     if (!ItemData)
     {
@@ -191,7 +191,7 @@ void AEMRShopItemActor::ApplyItemDataToMesh()
 }
 
 
-void AEMRShopItemActor::ApplyItemDataToActor()
+void AEMRItemActor::ApplyItemDataToActor()
 {
     if (CarryableComponent && ItemData)
     {

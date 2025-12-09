@@ -6,7 +6,7 @@
 #include "GAS/EMRTags.h"
 #include "GameFramework/Character.h"
 #include "Interaction/EMRCarryableComponent.h"
-#include "Shop/EMRShopItemActor.h"
+#include "Shop/EMRItemActor.h"
 
 
 UEMRGameplayAbility_PickItem::UEMRGameplayAbility_PickItem()
@@ -52,7 +52,7 @@ void UEMRGameplayAbility_PickItem::ActivateAbility(const FGameplayAbilitySpecHan
 	}
 
 	AActor* CurrentlyCarried = FindCarriedActor(*Character);
-	if (AEMRShopItemActor* Item = Cast<AEMRShopItemActor>(TargetActor))
+	if (AEMRItemActor* Item = Cast<AEMRItemActor>(TargetActor))
 	{
 		HandleClinicItem(*Item, *Character, CurrentlyCarried);
 	}
@@ -62,7 +62,7 @@ void UEMRGameplayAbility_PickItem::ActivateAbility(const FGameplayAbilitySpecHan
 }
 
 
-void UEMRGameplayAbility_PickItem::HandleClinicItem(AEMRShopItemActor& Item, ACharacter& Character, AActor* CurrentlyCarried) const
+void UEMRGameplayAbility_PickItem::HandleClinicItem(AEMRItemActor& Item, ACharacter& Character, AActor* CurrentlyCarried) const
 {
 	UEMRCarryableComponent* ItemCarryableComp = Item.GetCarryableComponent();
 	if (!ItemCarryableComp)

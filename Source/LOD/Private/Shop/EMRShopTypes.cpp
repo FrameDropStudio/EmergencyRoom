@@ -1,7 +1,7 @@
 
 #include "Shop/EMRShopTypes.h"
 
-#include "Shop/EMRShopItemData.h"
+#include "Shop/EMRItemData.h"
 
 int32 UEMRShoppingCartPayload::ComputeTotalCost() const
 {

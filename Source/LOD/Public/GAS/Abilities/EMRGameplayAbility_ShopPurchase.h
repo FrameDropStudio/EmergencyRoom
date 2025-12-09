@@ -7,14 +7,14 @@
 
 class UGameplayEffect;
 class UAbilitySystemComponent;
-class AEMRShopItemActor;
+class AEMRItemActor;
 class AEMRItemBox;
-class UEMRShopItemData;
+class UEMRItemData;
 struct FQueuedShopItemSpawn;
 struct FQueuedItemBoxSpawn;
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnClinicItemSpawned, AActor*, OwningActor, AEMRShopItemActor*, ItemActor);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnClinicItemDestroyed, AEMRShopItemActor*, ItemActor);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnClinicItemSpawned, AActor*, OwningActor, AEMRItemActor*, ItemActor);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnClinicItemDestroyed, AEMRItemActor*, ItemActor);
 
 
 USTRUCT()
@@ -23,7 +23,7 @@ struct FQueuedShopItemSpawn
     GENERATED_BODY()
 
     UPROPERTY()
-    TWeakObjectPtr<const UEMRShopItemData> ItemData;
+    TWeakObjectPtr<const UEMRItemData> ItemData;
 
     UPROPERTY()
     TSubclassOf<AActor> SpawnClass;
@@ -51,7 +51,7 @@ struct FQueuedItemBoxSpawn
     int32 Capacity = 0;
 
     UPROPERTY()
-    TArray<TWeakObjectPtr<const UEMRShopItemData>> Items;
+    TArray<TWeakObjectPtr<const UEMRItemData>> Items;
 };
 
 /**
@@ -128,7 +128,7 @@ private:
     void ActivateSpawnRequests(const FGameplayAbilityActorInfo* ActorInfo, int32 MaxToActivate);
     void ActivateItemBoxSpawns(const FGameplayAbilityActorInfo* ActorInfo, int32 MaxToActivate);
 
-    FGameplayTag ResolveItemTypeForEntry(const UEMRShopItemData& ItemData) const;
+    FGameplayTag ResolveItemTypeForEntry(const UEMRItemData& ItemData) const;
 
     UFUNCTION()
     void HandleSpawnedItemDestroyed(AActor* DestroyedActor);

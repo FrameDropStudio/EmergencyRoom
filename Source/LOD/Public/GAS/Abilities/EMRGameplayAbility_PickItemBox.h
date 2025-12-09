@@ -4,7 +4,7 @@
 #include "EMRGameplayAbility_PickItemBox.generated.h"
 
 class AEMRItemBox;
-class AEMRShopItemActor;
+class AEMRItemActor;
 class ACharacter;
 
 /**

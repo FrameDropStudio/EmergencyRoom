@@ -2,7 +2,7 @@
 #include "Shop/EMRItemBox.h"
 
 #include "Components/StaticMeshComponent.h"
-#include "Shop/EMRShopItemActor.h"
+#include "Shop/EMRItemActor.h"
 #include "Interaction/EMRCarryableComponent.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "LOD/EMRCollisionChannels.h"
@@ -98,7 +98,7 @@ void AEMRItemBox::SetMaxCapacity(int32 InMaxCapacity)
 }
 
 
-bool AEMRItemBox::AddItem(AEMRShopItemActor* ItemActor)
+bool AEMRItemBox::AddItem(AEMRItemActor* ItemActor)
 {
     if (!HasAuthority())
     {
@@ -124,7 +124,7 @@ bool AEMRItemBox::AddItem(AEMRShopItemActor* ItemActor)
 }
 
 
-void AEMRItemBox::ExtractItem(AActor* RequestingActor, AEMRShopItemActor* RequestingItem)
+void AEMRItemBox::ExtractItem(AActor* RequestingActor, AEMRItemActor* RequestingItem)
 {
     if (!HasAuthority() || ContainedItems.IsEmpty())
     {
@@ -190,7 +190,7 @@ void AEMRItemBox::DropAtLocation(const FVector& TargetLocation)
 }
 
 
-AEMRShopItemActor* AEMRItemBox::GetFirstItemInBox()
+AEMRItemActor* AEMRItemBox::GetFirstItemInBox()
 {
 	if (ContainedItems.Num() > 0)
 	{

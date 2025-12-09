@@ -8,7 +8,7 @@
 
 class UEMRCarryableComponent;
 class UEMRInteractableComponent;
-class AEMRShopItemActor;
+class AEMRItemActor;
 class ACharacter;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
@@ -58,11 +58,11 @@ public:
 
     /** Add an item to the box; returns false if at capacity or on non-authority. */
     UFUNCTION(BlueprintCallable, Category = "EMR|ItemBox")
-    bool AddItem(AEMRShopItemActor* ItemActor);
+    bool AddItem(AEMRItemActor* ItemActor);
 
     /** Extract the most recently inserted item and drop it near the box. */
     UFUNCTION(BlueprintCallable, Category = "EMR|ItemBox")
-    void ExtractItem(AActor* RequestingActor, AEMRShopItemActor* RequestingItem);
+    void ExtractItem(AActor* RequestingActor, AEMRItemActor* RequestingItem);
 
     /** Attach the box to the carrier's hand via the carryable component. */
     UFUNCTION(BlueprintCallable, Category = "EMR|ItemBox")
@@ -79,7 +79,7 @@ public:
     int32 GetMaxCapacity() const { return MaxCapacity; }
 
 	UFUNCTION(BlueprintPure, Category = "EMR|ItemBox")
-	AEMRShopItemActor* GetFirstItemInBox();
+	AEMRItemActor* GetFirstItemInBox();
 
     UFUNCTION(BlueprintPure, Category = "EMR|ItemBox")
     const FGameplayTag& GetItemType() const { return ItemType; }
@@ -120,7 +120,7 @@ protected:
 
 private:
     UPROPERTY(Transient)
-    TArray<TObjectPtr<AEMRShopItemActor>> ContainedItems;
+    TArray<TObjectPtr<AEMRItemActor>> ContainedItems;
 
     UFUNCTION()
     void OnRep_ItemType();

@@ -5,18 +5,18 @@
 #include "Components/Button.h"
 #include "Components/ListView.h"
 #include "Components/SpinBox.h"
-#include "Shop/EMRShopItemData.h"
+#include "Shop/EMRItemData.h"
 
 
 void UEMRShopItemSlotWidget::NativeOnListItemObjectSet(UObject* ListItemObject)
 {
 	IUserObjectListEntry::NativeOnListItemObjectSet(ListItemObject);
 
-	InitWithShopItem(Cast<UEMRShopItemData>(ListItemObject));
+	InitWithShopItem(Cast<UEMRItemData>(ListItemObject));
 }
 
 
-TObjectPtr<UEMRShopItemData> UEMRShopItemSlotWidget::GetShopItem() const
+TObjectPtr<UEMRItemData> UEMRShopItemSlotWidget::GetShopItem() const
 {
 	if (!ShopItem) return nullptr;
 	
@@ -44,7 +44,7 @@ int32 UEMRShopItemSlotWidget::GetQuantity() const
 }
 
 
-void UEMRShopItemSlotWidget::InitWithShopItem(UEMRShopItemData* InShopItem)
+void UEMRShopItemSlotWidget::InitWithShopItem(UEMRItemData* InShopItem)
 {
 	ShopItem = InShopItem;
 	if (!ShopItem) { return; }

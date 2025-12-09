@@ -6,7 +6,7 @@
 #include "EMRItemWidget.generated.h"
 
 
-class UEMRShopItemData;
+class UEMRItemData;
 class UImage;
 
 

@@ -11,10 +11,10 @@ class UButton;
 class USpinBox;
 class UListView;
 class UEMRShopItemSlotWidget;
-class UEMRShopItemData;
+class UEMRItemData;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnItemSelected, const UEMRShopItemSlotWidget*)
-DECLARE_MULTICAST_DELEGATE_TwoParams(FOnItemAddedToCart, const UEMRShopItemData*, int32)
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnItemAddedToCart, const UEMRItemData*, int32)
 
 
 UCLASS()
@@ -25,7 +25,7 @@ class LOD_API UEMRShopItemSlotWidget : public UEMRItemWidget, public IUserObject
 public:
 	virtual void NativeOnListItemObjectSet(UObject* ListItemObject) override;
 	
-	TObjectPtr<UEMRShopItemData> GetShopItem() const;
+	TObjectPtr<UEMRItemData> GetShopItem() const;
 	
 	FOnItemSelected OnItemSelected;
 	FOnItemAddedToCart OnItemAddedToCart;
@@ -36,13 +36,13 @@ private:
 
 	int32 GetQuantity() const;
 	
-	void InitWithShopItem(UEMRShopItemData* InShopItem);
+	void InitWithShopItem(UEMRItemData* InShopItem);
 
 	virtual void LeftButtonClicked() override;
 	virtual void RightButtonClicked() override;
 	
 	UPROPERTY()
-	TObjectPtr<UEMRShopItemData> ShopItem;
+	TObjectPtr<UEMRItemData> ShopItem;
 
 	UPROPERTY(meta = (BindWidget))
 	USpinBox* SpinBox_Quantity;

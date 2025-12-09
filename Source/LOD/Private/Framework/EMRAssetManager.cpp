@@ -3,7 +3,7 @@
 
 #include "Data/EMREconomySystemGenerics.h"
 #include "Data/EMRRunRulesData.h"
-#include "Shop/EMRShopItemData.h"
+#include "Shop/EMRItemData.h"
 #include "Characters/Patient/EMRPatientData.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 
@@ -112,7 +112,7 @@ const UEMRPatientData* UEMRAssetManager::GetRandomPatientWithPathology(const FGa
 
 void UEMRAssetManager::LoadShopItems(const FStreamableDelegate& LoadFinishedCallback)
 {
-	LoadPrimaryAssetsWithType(UEMRShopItemData::GetShopItemAssetType(), TArray<FName>(), FStreamableDelegate::CreateUObject(this, &UEMRAssetManager::OnShopItemsLoadFinished, LoadFinishedCallback));
+	LoadPrimaryAssetsWithType(UEMRItemData::GetShopItemAssetType(), TArray<FName>(), FStreamableDelegate::CreateUObject(this, &UEMRAssetManager::OnShopItemsLoadFinished, LoadFinishedCallback));
 }
 
 
@@ -123,16 +123,16 @@ void UEMRAssetManager::OnShopItemsLoadFinished(FStreamableDelegate Callback)
 }
 
 
-bool UEMRAssetManager::CollectLoadedShopItems(TArray<const UEMRShopItemData*>& OutLoadedShopItems)
+bool UEMRAssetManager::CollectLoadedShopItems(TArray<const UEMRItemData*>& OutLoadedShopItems)
 {
 	TArray<UObject*> LoadedObjects;
-	const bool bIsLoaded = GetPrimaryAssetObjectList(UEMRShopItemData::GetShopItemAssetType(), LoadedObjects);
+	const bool bIsLoaded = GetPrimaryAssetObjectList(UEMRItemData::GetShopItemAssetType(), LoadedObjects);
 
 	if (bIsLoaded)
 	{
 		for (UObject* ObjectLoaded : LoadedObjects)
 		{
-			OutLoadedShopItems.Add(Cast<UEMRShopItemData>(ObjectLoaded));
+			OutLoadedShopItems.Add(Cast<UEMRItemData>(ObjectLoaded));
 		}
 	}
 

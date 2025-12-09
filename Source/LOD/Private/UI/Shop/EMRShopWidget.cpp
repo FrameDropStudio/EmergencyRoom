@@ -7,7 +7,7 @@
 #include "Components/TextBlock.h"
 #include "Components/TileView.h"
 #include "Framework/EMRAssetManager.h"
-#include "Shop/EMRShopItemData.h"
+#include "Shop/EMRItemData.h"
 #include "Shop/EMRShopTypes.h"
 
 
@@ -42,15 +42,15 @@ void UEMRShopWidget::LoadShopItems()
 
 void UEMRShopWidget::OnShopItemsLoadFinished()
 {
-	TArray<const UEMRShopItemData*> LoadedShopItems;
+	TArray<const UEMRItemData*> LoadedShopItems;
 	UEMRAssetManager::Get().CollectLoadedShopItems(LoadedShopItems);
 
 	if (!TileView_ShopItemList) { return; }
 	
-	for (const UEMRShopItemData* ShopItem : LoadedShopItems)
+	for (const UEMRItemData* ShopItem : LoadedShopItems)
 	{
 		// Populate the TileView with the loaded items.
-		TileView_ShopItemList->AddItem(const_cast<UEMRShopItemData*>(ShopItem));	
+		TileView_ShopItemList->AddItem(const_cast<UEMRItemData*>(ShopItem));	
 	}
 }
 
@@ -67,7 +67,7 @@ void UEMRShopWidget::OnShopItemWidgetGenerated(UUserWidget& NewWidget)
 }
 
 
-void UEMRShopWidget::OnItemAddedToCart(const UEMRShopItemData* Item, const int32 Quantity)
+void UEMRShopWidget::OnItemAddedToCart(const UEMRItemData* Item, const int32 Quantity)
 {
 	if (!Item || Quantity <= 0) { return; }
 
@@ -86,7 +86,7 @@ void UEMRShopWidget::OnItemAddedToCart(const UEMRShopItemData* Item, const int32
 	else
 	{
 		FShoppingCartEntry NewEntry;
-		NewEntry.Item = const_cast<UEMRShopItemData*>(Item);
+		NewEntry.Item = const_cast<UEMRItemData*>(Item);
 		NewEntry.Quantity = Quantity;
 		ShoppingCart.Add(NewEntry);
 	}

@@ -1,7 +1,7 @@
 
 #include "Subsystems/EMRShopItemPoolSubsystem.h"
 
-#include "Shop/EMRShopItemActor.h"
+#include "Shop/EMRItemActor.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 
@@ -12,7 +12,7 @@ bool UEMRShopItemPoolSubsystem::DoesSupportWorldType(const EWorldType::Type Worl
 }
 
 
-AEMRShopItemActor* UEMRShopItemPoolSubsystem::Acquire(const TSubclassOf<AEMRShopItemActor> ActorClass,
+AEMRItemActor* UEMRShopItemPoolSubsystem::Acquire(const TSubclassOf<AEMRItemActor> ActorClass,
                                                          const FTransform& SpawnTransform, AActor* NewOwner)
 {
     if (!GetWorld() || !ActorClass)
@@ -24,7 +24,7 @@ AEMRShopItemActor* UEMRShopItemPoolSubsystem::Acquire(const TSubclassOf<AEMRShop
 
     while (Pool.InactiveItems.Num() > 0)
     {
-    	TWeakObjectPtr<AEMRShopItemActor> CachedActor = Pool.InactiveItems.Pop();
+    	TWeakObjectPtr<AEMRItemActor> CachedActor = Pool.InactiveItems.Pop();
         if (CachedActor.IsValid())
         {
             if (CachedActor.IsValid())
@@ -39,14 +39,14 @@ AEMRShopItemActor* UEMRShopItemPoolSubsystem::Acquire(const TSubclassOf<AEMRShop
 }
 
 
-void UEMRShopItemPoolSubsystem::Release(AEMRShopItemActor* ItemActor)
+void UEMRShopItemPoolSubsystem::Release(AEMRItemActor* ItemActor)
 {
     if (!ItemActor)
     {
         return;
     }
 
-    const TSubclassOf<AEMRShopItemActor> ActorClass = ItemActor->GetClass();
+    const TSubclassOf<AEMRItemActor> ActorClass = ItemActor->GetClass();
     FClinicItemPool& Pool = Pools.FindOrAdd(ActorClass);
 
     DeactivateActor(*ItemActor);
@@ -54,7 +54,7 @@ void UEMRShopItemPoolSubsystem::Release(AEMRShopItemActor* ItemActor)
 }
 
 
-AEMRShopItemActor* UEMRShopItemPoolSubsystem::SpawnNew(const TSubclassOf<AEMRShopItemActor> ActorClass,
+AEMRItemActor* UEMRShopItemPoolSubsystem::SpawnNew(const TSubclassOf<AEMRItemActor> ActorClass,
                                                           const FTransform& SpawnTransform, AActor* NewOwner) const
 {
     FActorSpawnParameters SpawnParams;
@@ -62,7 +62,7 @@ AEMRShopItemActor* UEMRShopItemPoolSubsystem::SpawnNew(const TSubclassOf<AEMRSho
     SpawnParams.Instigator = NewOwner ? NewOwner->GetInstigator() : nullptr;
     SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 
-    AEMRShopItemActor* NewActor = GetWorld()->SpawnActor<AEMRShopItemActor>(ActorClass, SpawnTransform, SpawnParams);
+    AEMRItemActor* NewActor = GetWorld()->SpawnActor<AEMRItemActor>(ActorClass, SpawnTransform, SpawnParams);
     if (NewActor)
     {
         ReactivatePooledActor(*NewActor, SpawnTransform, NewOwner);
@@ -72,7 +72,7 @@ AEMRShopItemActor* UEMRShopItemPoolSubsystem::SpawnNew(const TSubclassOf<AEMRSho
 }
 
 
-void UEMRShopItemPoolSubsystem::ReactivatePooledActor(AEMRShopItemActor& ItemActor, const FTransform& SpawnTransform,
+void UEMRShopItemPoolSubsystem::ReactivatePooledActor(AEMRItemActor& ItemActor, const FTransform& SpawnTransform,
                                                        AActor* NewOwner) const
 {
     ItemActor.DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
@@ -85,7 +85,7 @@ void UEMRShopItemPoolSubsystem::ReactivatePooledActor(AEMRShopItemActor& ItemAct
 }
 
 
-void UEMRShopItemPoolSubsystem::DeactivateActor(AEMRShopItemActor& ItemActor) const
+void UEMRShopItemPoolSubsystem::DeactivateActor(AEMRItemActor& ItemActor) const
 {
     ItemActor.SetActorHiddenInGame(true);
     ItemActor.SetActorEnableCollision(false);

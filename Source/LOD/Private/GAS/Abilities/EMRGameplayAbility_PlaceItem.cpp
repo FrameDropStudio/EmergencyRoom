@@ -7,7 +7,7 @@
 #include "Engine/OverlapResult.h"
 #include "GAS/EMRTags.h"
 #include "GameFramework/Character.h"
-#include "Shop/EMRShopItemActor.h"
+#include "Shop/EMRItemActor.h"
 #include "Interaction/EMRCarryableComponent.h"
 #include "Shop/EMRItemBox.h"
 
@@ -29,7 +29,7 @@ bool UEMRGameplayAbility_PlaceItem::CanActivateAbility(const FGameplayAbilitySpe
    
 	Super::CanActivateAbility(Handle, ActorInfo, SourceTags, TargetTags, OptionalRelevantTags);
 
-	AEMRShopItemActor* CarriedItem = nullptr;
+	AEMRItemActor* CarriedItem = nullptr;
 	const bool bHasItem = TryGetCarriedItem(ActorInfo, CarriedItem);
 
 	if (bHasItem)
@@ -67,10 +67,10 @@ void UEMRGameplayAbility_PlaceItem::ActivateAbility(const FGameplayAbilitySpecHa
 			return;
 		}
 
-		AEMRShopItemActor* CarriedItem = nullptr;
+		AEMRItemActor* CarriedItem = nullptr;
 		if (TriggerEventData)
 		{
-			CarriedItem = const_cast<AEMRShopItemActor*>(Cast<AEMRShopItemActor>(TriggerEventData->Target));
+			CarriedItem = const_cast<AEMRItemActor*>(Cast<AEMRItemActor>(TriggerEventData->Target));
 		}
 
 		if (!CarriedItem)
@@ -105,7 +105,7 @@ void UEMRGameplayAbility_PlaceItem::ActivateAbility(const FGameplayAbilitySpecHa
 }
 
 
-bool UEMRGameplayAbility_PlaceItem::TryGetCarriedItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRShopItemActor*& OutItem) const
+bool UEMRGameplayAbility_PlaceItem::TryGetCarriedItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRItemActor*& OutItem) const
 {
     OutItem = nullptr;
 	ACharacter* Character = Cast<ACharacter>(GetAvatarActorFromActorInfo());
@@ -120,7 +120,7 @@ bool UEMRGameplayAbility_PlaceItem::TryGetCarriedItem(const FGameplayAbilityActo
 
     for (AActor* AttachedActor : AttachedActors)
     {
-        AEMRShopItemActor* Item = Cast<AEMRShopItemActor>(AttachedActor);
+        AEMRItemActor* Item = Cast<AEMRItemActor>(AttachedActor);
         if (!Item)
         {
             continue;
@@ -141,7 +141,7 @@ bool UEMRGameplayAbility_PlaceItem::TryGetCarriedItem(const FGameplayAbilityActo
 }
 
 
-bool UEMRGameplayAbility_PlaceItem::TryBuildPlacementTransform(ACharacter& Character, const AEMRShopItemActor& Item, FTransform& OutTransform) const
+bool UEMRGameplayAbility_PlaceItem::TryBuildPlacementTransform(ACharacter& Character, const AEMRItemActor& Item, FTransform& OutTransform) const
 {
     UWorld* World = GetWorld();
     if (!World)
@@ -245,7 +245,7 @@ bool UEMRGameplayAbility_PlaceItem::ValidatePlacementHit(const ACharacter& Chara
 bool UEMRGameplayAbility_PlaceItem::HasClearanceForPlacement(
         const UWorld& World,
         const FTransform& DesiredTransform,
-        const AEMRShopItemActor& ClinicItem,
+        const AEMRItemActor& ClinicItem,
         const FVector& HalfExtent,
         const AActor* ActorToIgnore,
         const AActor* SurfaceActorToIgnore,
@@ -304,7 +304,7 @@ bool UEMRGameplayAbility_PlaceItem::HasClearanceForPlacement(
 }
 
 
-FVector UEMRGameplayAbility_PlaceItem::GetClinicItemHalfExtent(const AEMRShopItemActor& ClinicItem) const
+FVector UEMRGameplayAbility_PlaceItem::GetClinicItemHalfExtent(const AEMRItemActor& ClinicItem) const
 {
     if (const UStaticMeshComponent* Mesh = ClinicItem.FindComponentByClass<UStaticMeshComponent>())
     {

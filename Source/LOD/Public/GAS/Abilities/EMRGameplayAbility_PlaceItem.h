@@ -5,7 +5,7 @@
 #include "EMRGameplayAbility_PlaceItem.generated.h"
 
 class AEMRItemBox;
-class AEMRShopItemActor;
+class AEMRItemActor;
 class UPrimitiveComponent;
 
 UCLASS()
@@ -21,19 +21,19 @@ public:
 
 
 private:
-    bool TryGetCarriedItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRShopItemActor*& OutItem) const;
+    bool TryGetCarriedItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRItemActor*& OutItem) const;
 	bool TryGetCarriedItemBox(const FGameplayAbilityActorInfo* ActorInfo, AEMRItemBox*& OutItemBox) const;
-    bool TryBuildPlacementTransform(ACharacter& Character, const AEMRShopItemActor& Item, FTransform& OutTransform) const;
+    bool TryBuildPlacementTransform(ACharacter& Character, const AEMRItemActor& Item, FTransform& OutTransform) const;
     bool ValidatePlacementHit(const ACharacter& Character, const FHitResult& HitResult, FTransform& OutTransform) const;
     bool HasClearanceForPlacement(
             const UWorld& World,
             const FTransform& DesiredTransform,
-            const AEMRShopItemActor& ClinicItem,
+            const AEMRItemActor& ClinicItem,
             const FVector& HalfExtent,
             const AActor* ActorToIgnore,
             const AActor* SurfaceActorToIgnore,
             const UPrimitiveComponent* SurfaceComponentToIgnore) const;
-    FVector GetClinicItemHalfExtent(const AEMRShopItemActor& ClinicItem) const;
+    FVector GetClinicItemHalfExtent(const AEMRItemActor& ClinicItem) const;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")
     float MaxPlacementDistance = 5000.f;

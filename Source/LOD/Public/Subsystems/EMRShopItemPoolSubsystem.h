@@ -4,7 +4,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "EMRShopItemPoolSubsystem.generated.h"
 
-class AEMRShopItemActor;
+class AEMRItemActor;
 
 USTRUCT()
 struct FClinicItemPool
@@ -13,7 +13,7 @@ struct FClinicItemPool
 
     /** Actors currently available for reuse (hidden / collision disabled). */
     UPROPERTY()
-    TArray<TWeakObjectPtr<AEMRShopItemActor>> InactiveItems;
+    TArray<TWeakObjectPtr<AEMRItemActor>> InactiveItems;
 };
 
 /**
@@ -28,19 +28,19 @@ public:
     virtual bool DoesSupportWorldType(EWorldType::Type WorldType) const override;
 
     /** Acquire (or spawn) an item actor, configured and ready at the given transform. */
-    AEMRShopItemActor* Acquire(const TSubclassOf<AEMRShopItemActor> ActorClass, const FTransform& SpawnTransform,
+    AEMRItemActor* Acquire(const TSubclassOf<AEMRItemActor> ActorClass, const FTransform& SpawnTransform,
                                 AActor* NewOwner);
 
     /** Return an actor to the pool for future reuse. */
-    void Release(AEMRShopItemActor* ItemActor);
+    void Release(AEMRItemActor* ItemActor);
 
 private:
-    AEMRShopItemActor* SpawnNew(const TSubclassOf<AEMRShopItemActor> ActorClass, const FTransform& SpawnTransform,
+    AEMRItemActor* SpawnNew(const TSubclassOf<AEMRItemActor> ActorClass, const FTransform& SpawnTransform,
                                  AActor* NewOwner) const;
-    void ReactivatePooledActor(AEMRShopItemActor& ItemActor, const FTransform& SpawnTransform, AActor* NewOwner) const;
-    void DeactivateActor(AEMRShopItemActor& ItemActor) const;
+    void ReactivatePooledActor(AEMRItemActor& ItemActor, const FTransform& SpawnTransform, AActor* NewOwner) const;
+    void DeactivateActor(AEMRItemActor& ItemActor) const;
 
     /** Pools keyed per actor class to avoid mixing meshes/behaviour. */
     UPROPERTY()
-    TMap<TSubclassOf<AEMRShopItemActor>, FClinicItemPool> Pools;
+    TMap<TSubclassOf<AEMRItemActor>, FClinicItemPool> Pools;
 };

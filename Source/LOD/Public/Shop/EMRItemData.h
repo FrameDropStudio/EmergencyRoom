@@ -3,9 +3,9 @@
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
-#include "EMRShopItemData.generated.h"
+#include "EMRItemData.generated.h"
 
-class UEMRShopItemData;
+class UEMRItemData;
 class UStaticMesh;
 class UGameplayEffect;
 class AActor;
@@ -16,14 +16,14 @@ struct FItemCollection
 	GENERATED_BODY()
 public:
 	FItemCollection();
-	FItemCollection(const TArray<const UEMRShopItemData*>& InItem);
-	void AddItem(const UEMRShopItemData* NewItem, const bool bAddUnique = false);
-	bool Contains(const UEMRShopItemData* Item) const;
-	const TArray<const UEMRShopItemData*>& GetItems() const;
+	FItemCollection(const TArray<const UEMRItemData*>& InItem);
+	void AddItem(const UEMRItemData* NewItem, const bool bAddUnique = false);
+	bool Contains(const UEMRItemData* Item) const;
+	const TArray<const UEMRItemData*>& GetItems() const;
 	
 private:
 	UPROPERTY()
-	TArray<const UEMRShopItemData*> Items;
+	TArray<const UEMRItemData*> Items;
 };
 
 
@@ -38,7 +38,7 @@ enum class EShopItemCategory : uint8
 
 
 UCLASS()
-class LOD_API UEMRShopItemData : public UPrimaryDataAsset
+class LOD_API UEMRItemData : public UPrimaryDataAsset
 {
 	GENERATED_BODY()
 

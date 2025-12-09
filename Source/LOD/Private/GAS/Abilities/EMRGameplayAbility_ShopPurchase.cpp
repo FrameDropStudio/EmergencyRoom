@@ -6,12 +6,12 @@
 #include "GameplayEffect.h"
 #include "GameplayTagContainer.h"
 #include "GameFramework/GameStateBase.h"
-#include "Shop/EMRShopItemData.h"
+#include "Shop/EMRItemData.h"
 #include "Shop/EMRShopTypes.h"
 #include "Engine/World.h"
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
 #include "Framework/EMRNightShiftGameState.h"
-#include "Shop/EMRShopItemActor.h"
+#include "Shop/EMRItemActor.h"
 #include "Subsystems/EMRShopItemPoolSubsystem.h"
 #include "Shop/EMRItemBox.h"
 #include "GAS/EMRTags.h"
@@ -237,7 +237,7 @@ void UEMRGameplayAbility_ShopPurchase::HandleSpawnedItemDestroyed(AActor* Destro
 {
     SpawnedItems.Remove(DestroyedActor);
 
-    if (AEMRShopItemActor* ClinicItem = Cast<AEMRShopItemActor>(DestroyedActor))
+    if (AEMRItemActor* ClinicItem = Cast<AEMRItemActor>(DestroyedActor))
     {
         OnItemDestroyed.Broadcast(ClinicItem);
     }
@@ -298,7 +298,7 @@ void UEMRGameplayAbility_ShopPurchase::EnqueueItemBoxRequests(const AActor& Avat
         return;
     }
 
-    TMap<FGameplayTag, TArray<const UEMRShopItemData*>> ItemsByType;
+    TMap<FGameplayTag, TArray<const UEMRItemData*>> ItemsByType;
 
     for (const FShoppingCartEntry& Entry : PendingCartEntries)
     {
@@ -314,16 +314,16 @@ void UEMRGameplayAbility_ShopPurchase::EnqueueItemBoxRequests(const AActor& Avat
                    *Entry.Item->GetName());
         }
 
-        TArray<const UEMRShopItemData*>& Bucket = ItemsByType.FindOrAdd(ItemType);
+        TArray<const UEMRItemData*>& Bucket = ItemsByType.FindOrAdd(ItemType);
         for (int32 Count = 0; Count < Entry.Quantity; ++Count)
         {
             Bucket.Add(Entry.Item);
         }
     }
 
-    for (const TPair<FGameplayTag, TArray<const UEMRShopItemData*>>& Bucket : ItemsByType)
+    for (const TPair<FGameplayTag, TArray<const UEMRItemData*>>& Bucket : ItemsByType)
     {
-        const TArray<const UEMRShopItemData*>& Items = Bucket.Value;
+        const TArray<const UEMRItemData*>& Items = Bucket.Value;
         int32 Processed = 0;
 
         while (Processed < Items.Num())
@@ -386,7 +386,7 @@ void UEMRGameplayAbility_ShopPurchase::ActivateSpawnRequests(const FGameplayAbil
 
         AActor* SpawnedActor = nullptr;
 
-        if (Request.SpawnClass->IsChildOf(AEMRShopItemActor::StaticClass()))
+        if (Request.SpawnClass->IsChildOf(AEMRItemActor::StaticClass()))
         {
             UEMRShopItemPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRShopItemPoolSubsystem>();
             if (PoolSubsystem)
@@ -430,7 +430,7 @@ void UEMRGameplayAbility_ShopPurchase::ActivateSpawnRequests(const FGameplayAbil
             SpawnedActor->OnDestroyed.AddDynamic(this, &UEMRGameplayAbility_ShopPurchase::HandleSpawnedItemDestroyed);
         }
 
-        if (AEMRShopItemActor* ClinicItem = Cast<AEMRShopItemActor>(SpawnedActor))
+        if (AEMRItemActor* ClinicItem = Cast<AEMRItemActor>(SpawnedActor))
         {
             ClinicItem->SetItemData(Request.ItemData.Get());
             ClinicItem->SetQuantity(Request.StackQuantity);
@@ -492,7 +492,7 @@ void UEMRGameplayAbility_ShopPurchase::ActivateItemBoxSpawns(const FGameplayAbil
 
         ItemBox->SetItemType(Request.ItemType);
 
-        for (const TWeakObjectPtr<const UEMRShopItemData>& ItemData : Request.Items)
+        for (const TWeakObjectPtr<const UEMRItemData>& ItemData : Request.Items)
         {
             if (!ItemData.IsValid())
             {
@@ -509,7 +509,7 @@ void UEMRGameplayAbility_ShopPurchase::ActivateItemBoxSpawns(const FGameplayAbil
             FTransform ItemTransform = Request.SpawnTransform;
             AActor* SpawnedActor     = nullptr;
 
-            if (SpawnClass->IsChildOf(AEMRShopItemActor::StaticClass()))
+            if (SpawnClass->IsChildOf(AEMRItemActor::StaticClass()))
             {
                 if (UEMRShopItemPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRShopItemPoolSubsystem>())
                 {
@@ -539,7 +539,7 @@ void UEMRGameplayAbility_ShopPurchase::ActivateItemBoxSpawns(const FGameplayAbil
                 SpawnedActor->OnDestroyed.AddDynamic(this, &UEMRGameplayAbility_ShopPurchase::HandleSpawnedItemDestroyed);
             }
 
-            if (AEMRShopItemActor* ClinicItem = Cast<AEMRShopItemActor>(SpawnedActor))
+            if (AEMRItemActor* ClinicItem = Cast<AEMRItemActor>(SpawnedActor))
             {
                 ClinicItem->SetItemData(ItemData.Get());
                 ClinicItem->SetQuantity(1);
@@ -554,7 +554,7 @@ void UEMRGameplayAbility_ShopPurchase::ActivateItemBoxSpawns(const FGameplayAbil
 }
 
 
-FGameplayTag UEMRGameplayAbility_ShopPurchase::ResolveItemTypeForEntry(const UEMRShopItemData& ItemData) const
+FGameplayTag UEMRGameplayAbility_ShopPurchase::ResolveItemTypeForEntry(const UEMRItemData& ItemData) const
 {
     const FGameplayTag ExplicitType = ItemData.GetItemType();
     if (ExplicitType.IsValid())
