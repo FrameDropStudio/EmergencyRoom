@@ -10,6 +10,8 @@
 #include "Interaction/EMRCarryableComponent.h"
 #include "Shop/EMRItemActor.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Shop/EMRItemData.h"
 
 
 UEMRGameplayAbility_UseCastTreatment::UEMRGameplayAbility_UseCastTreatment()
@@ -201,26 +203,41 @@ USkeletalMeshComponent* UEMRGameplayAbility_UseCastTreatment::FindPatientMeshFor
 
 bool UEMRGameplayAbility_UseCastTreatment::AttachCastToPatient(AEMRItemActor& CastActor, AEMRPatient& Patient) const
 {
-        if (CastSocketName.IsNone())
-        {
-                return false;
-        }
+	if (CastSocketName.IsNone())
+	{
+		return false;
+	}
 
-        USkeletalMeshComponent* PatientMesh = FindPatientMeshForSocket(Patient);
-        if (!PatientMesh)
-        {
-                return false;
-        }
+	USkeletalMeshComponent* PatientMesh = FindPatientMeshForSocket(Patient);
+	if (!PatientMesh)
+	{
+		return false;
+	}
 
-        if (UEMRCarryableComponent* Carryable = CastActor.FindComponentByClass<UEMRCarryableComponent>())
-        {
-                Carryable->AttachToMesh(PatientMesh, CastSocketName);
-        }
-        else
-        {
-                CastActor.AttachToComponent(PatientMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, CastSocketName);
-                CastActor.SetReplicateMovement(false);
-        }
+	const UEMRItemData* CastItemData = CastActor.GetItemData();
+	if (!CastItemData)
+	{
+		return false;
+	}
 
-        return true;
+	UStaticMesh* CastMesh = CastItemData->GetWorldItemMesh();
+	if (!CastMesh)
+	{
+		return false;
+	}
+
+	UStaticMeshComponent* CastMeshComponent = NewObject<UStaticMeshComponent>(&Patient);
+	if (!CastMeshComponent)
+	{
+		return false;
+	}
+
+	CastMeshComponent->SetStaticMesh(CastMesh);
+	CastMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CastMeshComponent->SetGenerateOverlapEvents(false);
+	CastMeshComponent->SetIsReplicated(true);
+	CastMeshComponent->AttachToComponent(PatientMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, CastSocketName);
+	CastMeshComponent->RegisterComponent();
+
+	return true;
 }
