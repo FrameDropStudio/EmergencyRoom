@@ -75,9 +75,7 @@ private:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> Button_Electrocardiogram;
 
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UButton> Button_Oximeter;
-	
+
 	// LabAnalyzer
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> Button_BloodTest;
@@ -103,9 +101,6 @@ private:
 	UFUNCTION()
 	void OnElectrocardiogramButtonClicked();
 
-	UFUNCTION()
-	void OnOximeterButtonClicked();
-	
 	UFUNCTION()
 	void OnBloodTestButtonClicked();
 	

@@ -17,7 +17,6 @@ void UEMRReceptionMachineTaskWidget::NativeConstruct()
         ExamButtonMap.Add(EMRTags::Abilities::Exam::CTScan, Button_CTScan);
         ExamButtonMap.Add(EMRTags::Abilities::Exam::Ultrasound, Button_Ultrasound);
         ExamButtonMap.Add(EMRTags::Abilities::Exam::Electrocardiogram, Button_Electrocardiogram);
-        ExamButtonMap.Add(EMRTags::Abilities::Exam::Oximeter, Button_Oximeter);
         ExamButtonMap.Add(EMRTags::Abilities::Exam::LabAnalyzer::Root, Button_BloodTest);
 
 	
@@ -41,13 +40,8 @@ void UEMRReceptionMachineTaskWidget::NativeConstruct()
 	{
 		Button_Electrocardiogram->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnElectrocardiogramButtonClicked);
 	}
-
-	if (Button_Oximeter)
-	{
-		Button_Oximeter->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnOximeterButtonClicked);
-	}
-
-
+	
+	
 	if (Button_BloodTest)
 	{
 		Button_BloodTest->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnBloodTestButtonClicked);
@@ -86,11 +80,6 @@ void UEMRReceptionMachineTaskWidget::NativeDestruct()
 	if (Button_Electrocardiogram)
 	{
 		Button_Electrocardiogram->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnElectrocardiogramButtonClicked);
-	}
-
-	if (Button_Oximeter)
-	{
-		Button_Oximeter->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnOximeterButtonClicked);
 	}
 
 
@@ -177,13 +166,7 @@ void UEMRReceptionMachineTaskWidget::UpdateButtonVisuals(UButton* Button, FGamep
 void UEMRReceptionMachineTaskWidget::OnValidateButtonClicked()
 {
 	TArray<FGameplayTag> Results = SelectedExams.Array();
-    
-	if (!CanSubmitResults(Results))
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[ReceptionWidget] Cannot submit results (validation failed)"));
-		return;
-	}
-
+	
 	if (!CurrentPatient)
 	{
 		UE_LOG(LogTemp, Error, TEXT("[ReceptionWidget] CurrentPatient is NULL"));
@@ -259,17 +242,11 @@ void UEMRReceptionMachineTaskWidget::OnElectrocardiogramButtonClicked()
         ToggleExamSelection(EMRTags::Abilities::Exam::Electrocardiogram);
 }
 
-void UEMRReceptionMachineTaskWidget::OnOximeterButtonClicked()
-{
-        ToggleExamSelection(EMRTags::Abilities::Exam::Oximeter);
-}
-
 
 void UEMRReceptionMachineTaskWidget::OnBloodTestButtonClicked()
 {
         ToggleExamSelection(EMRTags::Abilities::Exam::LabAnalyzer::Root);
 }
-
 
 
 void UEMRReceptionMachineTaskWidget::OnCloseButtonClicked()
