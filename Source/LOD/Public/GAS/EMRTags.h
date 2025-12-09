@@ -133,21 +133,21 @@ namespace EMRTags
 
                 namespace Treatment
                 {
-                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
+                    UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
 
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Observation);
-				
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Bandage);
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Suture);
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Reduction);
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cast);
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Sling);
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Splint);
-				
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oxygen);
+					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Observation);
+					
+					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Bandage);
+					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Suture);
+					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Reduction);
+					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cast);
+					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Sling);
+					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Splint);
+					
+					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oxygen);
 
-	            UE_DECLARE_GAMEPLAY_TAG_EXTERN(IntravenousMedication);
-	            UE_DECLARE_GAMEPLAY_TAG_EXTERN(OralMedication);
+		            UE_DECLARE_GAMEPLAY_TAG_EXTERN(IntravenousMedication);
+		            UE_DECLARE_GAMEPLAY_TAG_EXTERN(OralMedication);
                 }
             }
 	
