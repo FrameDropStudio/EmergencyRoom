@@ -14,135 +14,135 @@
 
 UEMRGameplayAbility_UseCastTreatment::UEMRGameplayAbility_UseCastTreatment()
 {
-        InstancingPolicy   = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-        NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
+    InstancingPolicy   = EGameplayAbilityInstancingPolicy::InstancedPerActor;
+    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
 
-        FAbilityTriggerData TriggerData;
-        TriggerData.TriggerTag    = EMRTags::Abilities::Treatment::Cast;
-        TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
-        AbilityTriggers.Add(TriggerData);
+    FAbilityTriggerData TriggerData;
+    TriggerData.TriggerTag    = EMRTags::Abilities::Treatment::Cast;
+    TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
+    AbilityTriggers.Add(TriggerData);
 }
 
 
 void UEMRGameplayAbility_UseCastTreatment::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
 {
-        Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
+    Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
 
-        if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
-        {
-                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                return;
-        }
+    if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
+    {
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+    }
 
-        if (!HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
-        {
-                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                return;
-        }
+    if (!HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
+    {
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+    }
 
-        if (!TriggerEventData)
-        {
-                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                return;
-        }
+    if (!TriggerEventData)
+    {
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+    }
 
-        AEMRItemActor* CastItem = const_cast<AEMRItemActor*>(Cast<AEMRItemActor>(TriggerEventData->OptionalObject));
-        if (!CastItem)
-        {
-                CastItem = const_cast<AEMRItemActor*>(Cast<AEMRItemActor>(TriggerEventData->Target));
-        }
+    AEMRItemActor* CastItem = const_cast<AEMRItemActor*>(Cast<AEMRItemActor>(TriggerEventData->OptionalObject));
+    if (!CastItem)
+    {
+            CastItem = const_cast<AEMRItemActor*>(Cast<AEMRItemActor>(TriggerEventData->Target));
+    }
 
-        if (!CastItem)
-        {
-                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                return;
-        }
+    if (!CastItem)
+    {
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+    }
 
-        AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetAvatarActorFromActorInfo()->GetInstigatorController());
-        if (!PlayerController)
-        {
-                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                return;
-        }
+    AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetAvatarActorFromActorInfo()->GetInstigatorController());
+    if (!PlayerController)
+    {
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+    }
 
-        FHitResult HitResult = GetHitResultFromLineTrace(PlayerController);
-        if (HitResult.bBlockingHit == false)
-        {
-                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                return;
-        }
+    FHitResult HitResult = GetHitResultFromLineTrace(PlayerController);
+    if (HitResult.bBlockingHit == false)
+    {
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+    }
 
-        AActor* InteractableActor = HitResult.GetActor();
-        if (!InteractableActor)
-        {
-                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                return;
-        }
+    AActor* InteractableActor = HitResult.GetActor();
+    if (!InteractableActor)
+    {
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+    }
 
-        IEMRInteractableInterface* Interactable = Cast<IEMRInteractableInterface>(InteractableActor);
-        if (!Interactable)
-        {
-                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                return;
-        }
+    IEMRInteractableInterface* Interactable = Cast<IEMRInteractableInterface>(InteractableActor);
+    if (!Interactable)
+    {
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+    }
 
-        FGameplayEventData InteractionData = Interactable->Execute_GetInteractionEventData(InteractableActor, GetAvatarActorFromActorInfo());
+    FGameplayEventData InteractionData = Interactable->Execute_GetInteractionEventData(InteractableActor, GetAvatarActorFromActorInfo());
 
-        AEMRPatient* Patient = const_cast<AEMRPatient*>(Cast<AEMRPatient>(InteractionData.Target));
-        if (!Patient)
-        {
-                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                return;
-        }
+    AEMRPatient* Patient = const_cast<AEMRPatient*>(Cast<AEMRPatient>(InteractionData.Target));
+    if (!Patient)
+    {
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+    }
 
-        if (!Patient->CanReceiveTreatment())
-        {
-                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                return;
-        }
+    if (!Patient->CanReceiveTreatment())
+    {
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+    }
 
-        const UEMRPatientData* PatientData = Patient->GetPatientData();
-        if (!PatientData)
-        {
-                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                return;
-        }
+    const UEMRPatientData* PatientData = Patient->GetPatientData();
+    if (!PatientData)
+    {
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+    }
 
-        if (!GetWorld() || !GetWorld()->GetGameInstance())
-        {
-                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                return;
-        }
+    if (!GetWorld() || !GetWorld()->GetGameInstance())
+    {
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+    }
 
-        UEMRTreatmentSubsystem* TreatmentSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>();
-        if (!TreatmentSubsystem)
-        {
-                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                return;
-        }
+    UEMRTreatmentSubsystem* TreatmentSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>();
+    if (!TreatmentSubsystem)
+    {
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+    }
 
-        FGameplayTagContainer PatientTreatmentsNeeded = TreatmentSubsystem->GetTreatmentsFromPatient(Patient);
-        if (!PatientTreatmentsNeeded.IsValid())
-        {
-                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                return;
-        }
+    FGameplayTagContainer PatientTreatmentsNeeded = TreatmentSubsystem->GetTreatmentsFromPatient(Patient);
+    if (!PatientTreatmentsNeeded.IsValid())
+    {
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+    }
 
-        if (HasAuthority(&ActivationInfo))
-        {
-                if (!AttachCastToPatient(*CastItem, *Patient))
-                {
-                        EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                        return;
-                }
+    if (HasAuthority(&ActivationInfo))
+    {
+            if (!AttachCastToPatient(*CastItem, *Patient))
+            {
+                    EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+                    return;
+            }
 
-                if (PatientTreatmentsNeeded.HasTagExact(TriggerEventData->EventTag))
-                {
-                        TreatmentSubsystem->CompleteTreatmentForPatient(Patient, TriggerEventData->EventTag, true);
-                }
-        }
+            if (PatientTreatmentsNeeded.HasTagExact(TriggerEventData->EventTag))
+            {
+                    TreatmentSubsystem->CompleteTreatmentForPatient(Patient, TriggerEventData->EventTag, true);
+            }
+    }
 
-        EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+    EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
 
 
