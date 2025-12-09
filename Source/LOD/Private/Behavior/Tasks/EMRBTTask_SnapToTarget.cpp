@@ -61,7 +61,7 @@ EBTNodeResult::Type UEMRBTTask_SnapToTarget::ExecuteTask(UBehaviorTreeComponent&
     // Only apply the target's X/Y so the patient keeps their current height (Z).
     TargetLocation.Z = ControlledPawn->GetActorLocation().Z;
 
-    FSnapToTargetMemory* Memory = static_cast<FSnapToTargetMemory*>(NodeMemory);
+    FSnapToTargetMemory* Memory = reinterpret_cast<FSnapToTargetMemory*>(NodeMemory);
 
     if (SnapLerpDuration <= KINDA_SMALL_NUMBER)
     {
@@ -116,7 +116,7 @@ void UEMRBTTask_SnapToTarget::TickTask(UBehaviorTreeComponent& OwnerComp, uint8*
     APawn* ControlledPawn = AIController->GetPawn();
     UWorld* World = ControlledPawn ? ControlledPawn->GetWorld() : nullptr;
 
-    FSnapToTargetMemory* Memory = static_cast<FSnapToTargetMemory*>(NodeMemory);
+    FSnapToTargetMemory* Memory = reinterpret_cast<FSnapToTargetMemory*>(NodeMemory);
 
     if (!ControlledPawn || !World || !Memory->bInitialized)
     {
