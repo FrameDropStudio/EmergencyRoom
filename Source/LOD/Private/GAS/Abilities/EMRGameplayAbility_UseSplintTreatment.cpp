@@ -176,51 +176,66 @@ FHitResult UEMRGameplayAbility_UseSplintTreatment::GetHitResultFromLineTrace(APl
 
 USkeletalMeshComponent* UEMRGameplayAbility_UseSplintTreatment::FindPatientMeshForSocket(AEMRPatient& Patient) const
 {
-        if (USkeletalMeshComponent* PatientMesh = Patient.GetMesh())
+    if (USkeletalMeshComponent* PatientMesh = Patient.GetMesh())
+    {
+        if (SplintSocketName.IsNone() || PatientMesh->DoesSocketExist(SplintSocketName))
         {
-                if (SplintSocketName.IsNone() || PatientMesh->DoesSocketExist(SplintSocketName))
-                {
-                        return PatientMesh;
-                }
+            return PatientMesh;
         }
+    }
 
-        TArray<USkeletalMeshComponent*> SkeletalMeshes;
-        Patient.GetComponents(SkeletalMeshes);
+    TArray<USkeletalMeshComponent*> SkeletalMeshes;
+    Patient.GetComponents(SkeletalMeshes);
 
-        for (USkeletalMeshComponent* MeshComponent : SkeletalMeshes)
+    for (USkeletalMeshComponent* MeshComponent : SkeletalMeshes)
+    {
+        if (MeshComponent && (SplintSocketName.IsNone() || MeshComponent->DoesSocketExist(SplintSocketName)))
         {
-                if (MeshComponent && (SplintSocketName.IsNone() || MeshComponent->DoesSocketExist(SplintSocketName)))
-                {
-                        return MeshComponent;
-                }
+            return MeshComponent;
         }
+    }
 
-        return nullptr;
+    return nullptr;
 }
 
 
 bool UEMRGameplayAbility_UseSplintTreatment::AttachSplintToPatient(AEMRItemActor& SplintActor, AEMRPatient& Patient) const
 {
-        if (SplintSocketName.IsNone())
-        {
-                return false;
-        }
+    if (SplintSocketName.IsNone())
+    {
+        return false;
+    }
+	
+	USkeletalMeshComponent* PatientMesh = FindPatientMeshForSocket(Patient);
+	if (!PatientMesh)
+	{
+		return false;
+	}
+	
+	const UEMRItemData* SplintItemData = SplintActor.GetItemData();
+	if (!SplintItemData)
+	{
+		return false;
+	}
 
-        USkeletalMeshComponent* PatientMesh = FindPatientMeshForSocket(Patient);
-        if (!PatientMesh)
-        {
-                return false;
-        }
+	UStaticMesh* SplintMesh = SplintItemData->GetWorldItemMesh();
+	if (!SplintMesh)
+	{
+		return false;
+	}
 
-        if (UEMRCarryableComponent* Carryable = SplintActor.FindComponentByClass<UEMRCarryableComponent>())
-        {
-                Carryable->AttachToMesh(PatientMesh, SplintSocketName);
-        }
-        else
-        {
-                SplintActor.AttachToComponent(PatientMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, SplintSocketName);
-                SplintActor.SetReplicateMovement(false);
-        }
+	UStaticMeshComponent* SplintMeshComponent = NewObject<UStaticMeshComponent>(&Patient);
+	if (!SplintMeshComponent)
+	{
+		return false;
+	}
 
-        return true;
+	SplintMeshComponent->SetStaticMesh(SplintMesh);
+	SplintMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SplintMeshComponent->SetGenerateOverlapEvents(false);
+	SplintMeshComponent->SetIsReplicated(true);
+	SplintMeshComponent->AttachToComponent(PatientMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, SplintSocketName);
+	SplintMeshComponent->RegisterComponent();
+
+	return true;
 }
