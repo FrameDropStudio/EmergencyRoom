@@ -8,6 +8,7 @@
 #include "LOD/EMRCollisionChannels.h"
 #include "Characters/Player/EMRPlayerController.h"
 #include "Interaction/EMRCarryableComponent.h"
+#include "DrawDebugHelpers.h"
 #include "GameFramework/Character.h"
 
 
@@ -48,7 +49,7 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
             return;
         }
 
-        const FHitResult HitResult = GetHitResultFromLineTrace(PlayerController);
+        const FHitResult HitResult = GetHitResultFromSphereTrace(PlayerController);
         AActor* InteractableActor = HitResult.GetActor();
         IEMRInteractableInterface* Interactable = InteractableActor ? Cast<IEMRInteractableInterface>(InteractableActor) : nullptr;
 
@@ -93,34 +94,83 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
 }
 
 
-FHitResult UEMRGameplayAbility_Interact::GetHitResultFromLineTrace(APlayerController* InPlayerController) const
+FHitResult UEMRGameplayAbility_Interact::GetHitResultFromSphereTrace(APlayerController* InPlayerController) const
 {
-	if (!InPlayerController)
-	{
-		return FHitResult();
-	}
+        if (!InPlayerController)
+        {
+                return FHitResult();
+        }
 
 	FVector PlayerViewLocation;
 	FRotator PlayerViewRotation;
 	InPlayerController->GetPlayerViewPoint(PlayerViewLocation, PlayerViewRotation);
 
-	const float TraceDistance = 10000.f;
-	const FVector TraceStart  = PlayerViewLocation;
-	const FVector TraceEnd    = TraceStart + (PlayerViewRotation.Vector() * TraceDistance);
+        const FVector TraceStart  = PlayerViewLocation;
+        const FVector TraceEnd    = TraceStart + (PlayerViewRotation.Vector() * TraceDistance);
 
-	
-	FCollisionQueryParams QueryParams;
-	QueryParams.AddIgnoredActor(GetAvatarActorFromActorInfo());
-	
-	FHitResult HitResult;
-	GetWorld()->LineTraceSingleByChannel(HitResult,TraceStart,TraceEnd, ECC_Interactable, QueryParams);
+        FCollisionShape SphereShape = FCollisionShape::MakeSphere(TraceRadius);
+        FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(GAInteractTrace), false, GetAvatarActorFromActorInfo());
+        QueryParams.AddIgnoredActor(GetAvatarActorFromActorInfo());
 
-	if (bDrawDebug)
-	{
-		DrawDebugLine(GetWorld(), TraceStart, TraceEnd, FColor::Red, false, 2.f, 0, 2.f);
-	}
+        TArray<FHitResult> HitResults;
+        const bool bHit = GetWorld()->SweepMultiByChannel(HitResults, TraceStart, TraceEnd, FQuat::Identity, ECC_Interactable, SphereShape, QueryParams);
 
-	return HitResult;
+        if (bDrawDebug)
+        {
+                const FColor DebugColor = bHit ? FColor::Green : FColor::Red;
+                DrawDebugLine(GetWorld(), TraceStart, TraceEnd, DebugColor, false, 2.f, 0, 2.f);
+                DrawDebugSphere(GetWorld(), TraceEnd, TraceRadius, 12, DebugColor, false, 2.f, 0, 1.f);
+        }
+
+        if (!bHit)
+        {
+                return FHitResult();
+        }
+
+        FHitResult BestHit;
+        float BestScore = -1.f;
+
+        const FVector ViewDirection = PlayerViewRotation.Vector();
+
+        for (const FHitResult& Hit : HitResults)
+        {
+                AActor* HitActor = Hit.GetActor();
+                if (!HitActor)
+                {
+                        continue;
+                }
+
+                if (!HitActor->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
+                {
+                        continue;
+                }
+
+                if (!IEMRInteractableInterface::Execute_IsInteractableEnabled(HitActor))
+                {
+                        continue;
+                }
+
+                const FVector DirectionToHit = (Hit.ImpactPoint - TraceStart).GetSafeNormal();
+                const float Dot = FVector::DotProduct(DirectionToHit, ViewDirection);
+                const float ClampedDot = FMath::Clamp(Dot, -1.f, 1.f);
+                const float AngleDegrees = FMath::RadiansToDegrees(FMath::Acos(ClampedDot));
+
+                if (AngleDegrees > MaxInteractAngle)
+                {
+                        continue;
+                }
+
+                const float Distance = Hit.Distance;
+                const float Score = (1.f - (AngleDegrees / MaxInteractAngle)) + (TraceDistance - Distance);
+
+                if (Score > BestScore)
+                {
+                        BestScore = Score;
+                        BestHit = Hit;
+                }
+        }
+
+        return BestHit;
 }
 
 
