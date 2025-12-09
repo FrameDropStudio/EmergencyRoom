@@ -8,98 +8,98 @@
 
 UEMRGameplayAbility_UseIntravenousMedication::UEMRGameplayAbility_UseIntravenousMedication()
 {
-        InstancingPolicy   = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-        NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
+    InstancingPolicy   = EGameplayAbilityInstancingPolicy::InstancedPerActor;
+    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
 
-        FAbilityTriggerData TriggerData;
-        TriggerData.TriggerTag    = EMRTags::Abilities::Treatment::IntravenousMedication;
-        TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
-        AbilityTriggers.Add(TriggerData);
+    FAbilityTriggerData TriggerData;
+    TriggerData.TriggerTag    = EMRTags::Abilities::Treatment::IntravenousMedication;
+    TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
+    AbilityTriggers.Add(TriggerData);
 }
 
 
 void UEMRGameplayAbility_UseIntravenousMedication::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
 {
-        Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
+    Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
 
-        if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
-        {
-                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                return;
-        }
+    if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
+    {
+        EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+        return;
+    }
 
-        InteractionTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, EMRTags::Abilities::Interact, nullptr, /*OnlyTriggerOnce=*/false, /*OnlyMatchExact=*/true);
+    InteractionTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, EMRTags::Abilities::Interact, nullptr, /*OnlyTriggerOnce=*/false, /*OnlyMatchExact=*/true);
 
-        if (!InteractionTask)
-        {
-                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-                return;
-        }
-
-        InteractionTask->EventReceived.AddDynamic(this, &UEMRGameplayAbility_UseIntravenousMedication::OnPatientInteractionReceived);
-        InteractionTask->ReadyForActivation();
+    if (!InteractionTask)
+    {
+        EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+        return;
+    }
+	
+    InteractionTask->EventReceived.AddDynamic(this, &UEMRGameplayAbility_UseIntravenousMedication::OnPatientInteractionReceived);
+    InteractionTask->ReadyForActivation();
 }
 
 
 void UEMRGameplayAbility_UseIntravenousMedication::OnPatientInteractionReceived(FGameplayEventData Payload)
 {
-        if (!IsActive())
+    if (!IsActive())
+    {
+        return;
+    }
+
+    if (const FGameplayAbilityActorInfo* ActorInfo = GetCurrentActorInfo())
+    {
+        if (!HasAuthorityOrPredictionKey(ActorInfo, &CurrentActivationInfo))
         {
-                return;
+            EndAbility(CurrentSpecHandle, ActorInfo, CurrentActivationInfo, true, false);
+            return;
         }
 
-        if (const FGameplayAbilityActorInfo* ActorInfo = GetCurrentActorInfo())
+        AEMRPatient* Patient = const_cast<AEMRPatient*>(Cast<AEMRPatient>(Payload.Target));
+        if (!Patient)
         {
-                if (!HasAuthorityOrPredictionKey(ActorInfo, &CurrentActivationInfo))
-                {
-                        EndAbility(CurrentSpecHandle, ActorInfo, CurrentActivationInfo, true, false);
-                        return;
-                }
-
-                AEMRPatient* Patient = const_cast<AEMRPatient*>(Cast<AEMRPatient>(Payload.Target));
-                if (!Patient)
-                {
-                        return;
-                }
-
-                if (TryCompleteTreatment(*Patient))
-                {
-                        EndAbility(CurrentSpecHandle, ActorInfo, CurrentActivationInfo, true, false);
-                }
+            return;
         }
+
+        if (TryCompleteTreatment(*Patient))
+        {
+            EndAbility(CurrentSpecHandle, ActorInfo, CurrentActivationInfo, true, false);
+        }
+    }
 }
 
 
 bool UEMRGameplayAbility_UseIntravenousMedication::TryCompleteTreatment(AEMRPatient& Patient) const
 {
-        if (!Patient.CanReceiveTreatment())
-        {
-                return false;
-        }
+    if (!Patient.CanReceiveTreatment())
+    {
+        return false;
+    }
 
-        if (!GetWorld() || !GetWorld()->GetGameInstance())
-        {
-                return false;
-        }
+    if (!GetWorld() || !GetWorld()->GetGameInstance())
+    {
+        return false;
+    }
 
-        UEMRTreatmentSubsystem* TreatmentSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>();
-        if (!TreatmentSubsystem)
-        {
-                return false;
-        }
+    UEMRTreatmentSubsystem* TreatmentSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>();
+    if (!TreatmentSubsystem)
+    {
+        return false;
+    }
 
-        const FGameplayTag TreatmentTag = EMRTags::Abilities::Treatment::IntravenousMedication;
-        const FGameplayTagContainer PatientTreatmentsNeeded = TreatmentSubsystem->GetTreatmentsFromPatient(&Patient);
+    const FGameplayTag TreatmentTag = EMRTags::Abilities::Treatment::IntravenousMedication;
+    const FGameplayTagContainer PatientTreatmentsNeeded = TreatmentSubsystem->GetTreatmentsFromPatient(&Patient);
 
-        if (!PatientTreatmentsNeeded.HasTagExact(TreatmentTag))
-        {
-                return false;
-        }
+    if (!PatientTreatmentsNeeded.HasTagExact(TreatmentTag))
+    {
+        return false;
+    }
 
-        if (HasAuthority(&CurrentActivationInfo))
-        {
-                TreatmentSubsystem->CompleteTreatmentForPatient(&Patient, TreatmentTag, true);
-        }
+    if (HasAuthority(&CurrentActivationInfo))
+    {
+        TreatmentSubsystem->CompleteTreatmentForPatient(&Patient, TreatmentTag, true);
+    }
 
-        return true;
+    return true;
 }
