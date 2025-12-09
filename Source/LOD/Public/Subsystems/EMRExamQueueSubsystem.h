@@ -82,6 +82,8 @@ public:
 	
     UFUNCTION(BlueprintCallable, Category = "EMR|ExamQueue")
     void AddPatientToExamQueue(AEMRPatient* Patient, const TArray<FGameplayTag>& ExamTags);
+    UFUNCTION(BlueprintCallable, Category = "EMR|ExamQueue")
+    void BypassExamQueueToTreatment(AEMRPatient* Patient);
     void ChangePatientPhaseTag(AEMRPatient* Patient, FGameplayTag NewPhaseTag);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|ExamQueue")

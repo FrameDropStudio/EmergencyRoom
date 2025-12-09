@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
@@ -25,33 +25,32 @@ protected:
     virtual void NativeConstruct() override;
     virtual void NativeDestruct() override;
 
-	/** Validate selected exams before submission */
-	virtual bool CanSubmitResults_Implementation(const TArray<FGameplayTag>& Results) const override;
+    /** Validate selected exams before submission */
+    virtual bool CanSubmitResults_Implementation(const TArray<FGameplayTag>& Results) const override;
 
-	/** Toggle exam selection state */
-	UFUNCTION(BlueprintCallable, Category = "EMR|Reception")
-	void ToggleExamSelection(FGameplayTag ExamTag);
+    /** Toggle exam selection state */
+    UFUNCTION(BlueprintCallable, Category = "EMR|Reception")
+    void ToggleExamSelection(FGameplayTag ExamTag);
 
-	/** Called when validate button is clicked */
-	UFUNCTION(BlueprintCallable, Category = "EMR|Reception")
-	void OnValidateButtonClicked();
+    /** Called when validate button is clicked */
+    UFUNCTION(BlueprintCallable, Category = "EMR|Reception")
+    void OnValidateButtonClicked();
 
-	/** Check if an exam is currently selected */
-	UFUNCTION(BlueprintPure, Category = "EMR|Reception")
-	bool IsExamSelected(FGameplayTag ExamTag) const;
+    /** Check if an exam is currently selected */
+    UFUNCTION(BlueprintPure, Category = "EMR|Reception")
+    bool IsExamSelected(FGameplayTag ExamTag) const;
 
-	/** Get currently selected exams */
-	UFUNCTION(BlueprintPure, Category = "EMR|Reception")
-	TArray<FGameplayTag> GetSelectedExams() const;
+    /** Get currently selected exams */
+    UFUNCTION(BlueprintPure, Category = "EMR|Reception")
+    TArray<FGameplayTag> GetSelectedExams() const;
 
-	/** Get patient pathologies for chart display */
-	UFUNCTION(BlueprintPure, Category = "EMR|Reception")
-	FGameplayTagContainer GetPatientPathologies() const;
-	
-	/** Update button visual state based on selection */
+    /** Get patient pathologies for chart display */
+    UFUNCTION(BlueprintPure, Category = "EMR|Reception")
+    FGameplayTagContainer GetPatientPathologies() const;
+
+    /** Update button visual state based on selection */
     UFUNCTION(BlueprintCallable, Category = "EMR|Reception")
     void UpdateButtonVisuals(UButton* Button, FGameplayTag ExamTag);
-
 
 private:
     /** Map exam tags to buttons for visual updates */
@@ -61,55 +60,53 @@ private:
     /** Currently selected exams */
     UPROPERTY()
     TSet<FGameplayTag> SelectedExams;
-	
 
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UButton> Button_XRay;
+    UPROPERTY()
+    bool bNoExamNeeded = false;
 
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UButton> Button_CTScan;
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> Button_None;
 
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UButton> Button_Ultrasound;
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> Button_XRay;
 
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UButton> Button_Electrocardiogram;
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> Button_CTScan;
 
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> Button_Ultrasound;
 
-	// LabAnalyzer
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UButton> Button_BloodTest;
-	
- 
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UButton> Button_Validate;
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> Button_Electrocardiogram;
 
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UButton> Button_Close;
+    // LabAnalyzer
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> Button_BloodTest;
 
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> Button_Validate;
 
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> Button_Close;
 
-	UFUNCTION()
-	void OnXRayButtonClicked();
+    UFUNCTION()
+    void OnNoneButtonClicked();
 
-	UFUNCTION()
-	void OnCTScanButtonClicked();
+    UFUNCTION()
+    void OnXRayButtonClicked();
 
-	UFUNCTION()
-	void OnUltrasoundButtonClicked();
+    UFUNCTION()
+    void OnCTScanButtonClicked();
 
-	UFUNCTION()
-	void OnElectrocardiogramButtonClicked();
+    UFUNCTION()
+    void OnUltrasoundButtonClicked();
 
-	UFUNCTION()
-	void OnBloodTestButtonClicked();
-	
+    UFUNCTION()
+    void OnElectrocardiogramButtonClicked();
 
-	UFUNCTION()
-	void OnCloseButtonClicked();
+    UFUNCTION()
+    void OnBloodTestButtonClicked();
 
-	
-    /** Map of exam tags to expected count (for validation)
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Reception", meta = (Categories = "EMR.Patient.Pathology"))
-    TMap<FGameplayTag, int32> PathologyToExamCount; */
+    UFUNCTION()
+    void OnCloseButtonClicked();
 };

@@ -204,19 +204,19 @@ return ActiveMachineWidget != nullptr && ActiveMachineWidget->IsInViewport();
 }
 
 
-void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams)
+void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded)
 {
         if (!Patient)
         {
                 UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] Patient is NULL"));
-		return;
-	}
-    
-	if (Exams.Num() == 0)
-	{
-		UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] No exams provided"));
-		return;
-	}
+                return;
+        }
+
+        if (!bNoExamNeeded && Exams.Num() == 0)
+        {
+                UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] No exams provided"));
+                return;
+        }
 
         UEMRExamQueueSubsystem* ExamQueue = GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
         if (!ExamQueue)
@@ -225,8 +225,14 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
                 return;
         }
 
-
-        ExamQueue->AddPatientToExamQueue(Patient, Exams);
+        if (bNoExamNeeded)
+        {
+                ExamQueue->BypassExamQueueToTreatment(Patient);
+        }
+        else
+        {
+                ExamQueue->AddPatientToExamQueue(Patient, Exams);
+        }
 
     if (const UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
@@ -242,7 +248,6 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
         }
     }
 }
-
 
 void AEMRPlayerController::Server_CallWaitingPatient_Implementation(AEMRPatient* Patient)
 {
@@ -310,25 +315,25 @@ void AEMRPlayerController::Server_SelectNightShiftByIndex_Implementation(int32 O
 
 void AEMRPlayerController::SpawnGameplayWidget()
 {
-	if (!GameplayWidgetClass || !IsLocalPlayerController())
-	{
-		return;
-	}
-	
-	GameplayWidget = CreateWidget<UEMRGameplayWidget>(this, GameplayWidgetClass);
-	if (GameplayWidget)
-	{
-		GameplayWidget->AddToViewport();	
-	}
+        if (!GameplayWidgetClass || !IsLocalPlayerController())
+        {
+                return;
+        }
+
+        GameplayWidget = CreateWidget<UEMRGameplayWidget>(this, GameplayWidgetClass);
+        if (GameplayWidget)
+        {
+                GameplayWidget->AddToViewport();
+        }
 }
 
 
 void AEMRPlayerController::ToggleShopVisibility()
 {
-	if (GameplayWidget)
-	{
-		GameplayWidget->ToggleShopVisibility();
-	}
+        if (GameplayWidget)
+        {
+                GameplayWidget->ToggleShopVisibility();
+        }
 }
 
 
@@ -340,14 +345,14 @@ void AEMRPlayerController::OpenMachineInteractionUI(AEMRPatient* Patient, FGamep
         return;
     }
 
-	// Prevent multiple opens
-	if (ActiveMachineWidget && ActiveMachineWidget->IsInViewport())
-	{
-		CloseMachineInteractionUI();
-		return;
-	}
+        // Prevent multiple opens
+        if (ActiveMachineWidget && ActiveMachineWidget->IsInViewport())
+        {
+                CloseMachineInteractionUI();
+                return;
+        }
 
-	TSubclassOf<UEMRBaseMachineTaskWidget> MachineWidgetClass = nullptr;
+        TSubclassOf<UEMRBaseMachineTaskWidget> MachineWidgetClass = nullptr;
 
     if (MachineWidgetClassMap.Num() > 0)
     {
@@ -363,25 +368,25 @@ void AEMRPlayerController::OpenMachineInteractionUI(AEMRPatient* Patient, FGamep
         MachineWidgetClass = MachineCDO ? MachineCDO->GetMachineWidgetClass(MachineType) : nullptr;
     }
 
-	if (!MachineWidgetClass)
-	{
-		UE_LOG(LogTemp, Error, TEXT("[PlayerController] No machine widget class set for %s"), *MachineType.ToString());
-		return;
-	}
+        if (!MachineWidgetClass)
+        {
+                UE_LOG(LogTemp, Error, TEXT("[PlayerController] No machine widget class set for %s"), *MachineType.ToString());
+                return;
+        }
 
-	ActiveMachineWidget = CreateWidget<UEMRBaseMachineTaskWidget>(this, MachineWidgetClass);
+        ActiveMachineWidget = CreateWidget<UEMRBaseMachineTaskWidget>(this, MachineWidgetClass);
     if (ActiveMachineWidget)
     {
         ActiveMachineWidget->AddToViewport();
         ActiveMachineWidget->InitializeMachineWidget(Patient);
 
-		SetShowMouseCursor(true);
+                SetShowMouseCursor(true);
 
-		FInputModeGameAndUI InputMode;
-		InputMode.SetWidgetToFocus(ActiveMachineWidget->TakeWidget());
-		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-		InputMode.SetHideCursorDuringCapture(false);
-		SetInputMode(InputMode);
+                FInputModeGameAndUI InputMode;
+                InputMode.SetWidgetToFocus(ActiveMachineWidget->TakeWidget());
+                InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+                InputMode.SetHideCursorDuringCapture(false);
+                SetInputMode(InputMode);
 
         if (PlayerCharacter)
         {
@@ -394,18 +399,18 @@ void AEMRPlayerController::OpenMachineInteractionUI(AEMRPatient* Patient, FGamep
 void AEMRPlayerController::CloseMachineInteractionUI()
 {
     if (ActiveMachineWidget)
-	{
-		ActiveMachineWidget->RemoveFromParent();
-		ActiveMachineWidget = nullptr;
-	}
+        {
+                ActiveMachineWidget->RemoveFromParent();
+                ActiveMachineWidget = nullptr;
+        }
 
-	if (PlayerCharacter)
-	{
-		PlayerCharacter->EnableInput(this);
-	}
+        if (PlayerCharacter)
+        {
+                PlayerCharacter->EnableInput(this);
+        }
 
-	SetShowMouseCursor(false);
-	SetInputMode(FInputModeGameOnly());
+        SetShowMouseCursor(false);
+        SetInputMode(FInputModeGameOnly());
 }
 
 
@@ -434,6 +439,7 @@ void AEMRPlayerController::BeginPlay()
         }
     }
 }
+
 
 void AEMRPlayerController::OnRep_PlayerState()
 {
