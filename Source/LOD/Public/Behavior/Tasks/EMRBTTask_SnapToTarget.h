@@ -16,8 +16,24 @@ public:
     UEMRBTTask_SnapToTarget();
 
     virtual EBTNodeResult::Type ExecuteTask(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory) override;
+    virtual void TickTask(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory, float DeltaSeconds) override;
+    virtual uint16 GetInstanceMemorySize() const override;
 
 protected:
+    /** Duration used to interpolate the snap for a smoother arrival. Zero keeps the previous instant teleport. */
+    UPROPERTY(EditAnywhere, Category = "Snap", meta = (ClampMin = "0.0"))
+    float SnapLerpDuration = 0.25f;
+
+    struct FSnapToTargetMemory
+    {
+        FVector StartLocation = FVector::ZeroVector;
+        FRotator StartRotation = FRotator::ZeroRotator;
+        FVector TargetLocation = FVector::ZeroVector;
+        FRotator TargetRotation = FRotator::ZeroRotator;
+        float StartTime = 0.f;
+        bool bInitialized = false;
+    };
+
     /** Blackboard entry holding the navigation target actor (e.g., waiting seat or machine). */
     UPROPERTY(EditAnywhere, Category = "Blackboard")
     FBlackboardKeySelector TargetActorKey;

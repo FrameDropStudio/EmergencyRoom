@@ -8,6 +8,7 @@
 UEMRBTTask_SnapToTarget::UEMRBTTask_SnapToTarget()
 {
     NodeName = TEXT("Snap To Target");
+    bNotifyTick = true;
 
     TargetActorKey.AddObjectFilter(this, GET_MEMBER_NAME_CHECKED(UEMRBTTask_SnapToTarget, TargetActorKey), AActor::StaticClass());
     TargetLocationKey.AddVectorFilter(this, GET_MEMBER_NAME_CHECKED(UEMRBTTask_SnapToTarget, TargetLocationKey));
@@ -36,6 +37,11 @@ EBTNodeResult::Type UEMRBTTask_SnapToTarget::ExecuteTask(UBehaviorTreeComponent&
         return EBTNodeResult::Failed;
     }
 
+    if (!NodeMemory)
+    {
+        return EBTNodeResult::Failed;
+    }
+
     const AActor* TargetActor = Cast<AActor>(BlackboardComponent->GetValueAsObject(TargetActorKey.SelectedKeyName));
     FVector TargetLocation = BlackboardComponent->GetValueAsVector(TargetLocationKey.SelectedKeyName);
     FRotator TargetRotation = BlackboardComponent->GetValueAsRotator(TargetRotationKey.SelectedKeyName);
@@ -52,10 +58,26 @@ EBTNodeResult::Type UEMRBTTask_SnapToTarget::ExecuteTask(UBehaviorTreeComponent&
 
     AIController->StopMovement();
 
-    const bool bTeleported = ControlledPawn->TeleportTo(TargetLocation, TargetRotation, false, true);
-    if (!bTeleported)
+    FSnapToTargetMemory* Memory = static_cast<FSnapToTargetMemory*>(NodeMemory);
+
+    if (SnapLerpDuration <= KINDA_SMALL_NUMBER)
     {
-        return EBTNodeResult::Failed;
+        const bool bTeleported = ControlledPawn->TeleportTo(TargetLocation, TargetRotation, false, true);
+        if (!bTeleported)
+        {
+            return EBTNodeResult::Failed;
+        }
+    }
+    else
+    {
+        Memory->StartLocation = ControlledPawn->GetActorLocation();
+        Memory->StartRotation = ControlledPawn->GetActorRotation();
+        Memory->TargetLocation = TargetLocation;
+        Memory->TargetRotation = TargetRotation;
+        Memory->StartTime = OwnerComp.GetWorld()->GetTimeSeconds();
+        Memory->bInitialized = true;
+
+        return EBTNodeResult::InProgress;
     }
 
     if (AEMRAIController* EMRAI = Cast<AEMRAIController>(AIController))
@@ -70,4 +92,63 @@ EBTNodeResult::Type UEMRBTTask_SnapToTarget::ExecuteTask(UBehaviorTreeComponent&
     }
 
     return EBTNodeResult::Succeeded;
+}
+
+uint16 UEMRBTTask_SnapToTarget::GetInstanceMemorySize() const
+{
+    return sizeof(FSnapToTargetMemory);
+}
+
+void UEMRBTTask_SnapToTarget::TickTask(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory, float DeltaSeconds)
+{
+    UBlackboardComponent* BlackboardComponent = OwnerComp.GetBlackboardComponent();
+    AAIController* AIController = OwnerComp.GetAIOwner();
+
+    if (!BlackboardComponent || !AIController || !NodeMemory)
+    {
+        FinishLatentTask(OwnerComp, EBTNodeResult::Failed);
+        return;
+    }
+
+    APawn* ControlledPawn = AIController->GetPawn();
+    UWorld* World = ControlledPawn ? ControlledPawn->GetWorld() : nullptr;
+
+    FSnapToTargetMemory* Memory = static_cast<FSnapToTargetMemory*>(NodeMemory);
+
+    if (!ControlledPawn || !World || !Memory->bInitialized)
+    {
+        FinishLatentTask(OwnerComp, EBTNodeResult::Failed);
+        return;
+    }
+
+    const float ElapsedTime = World->GetTimeSeconds() - Memory->StartTime;
+    const float Alpha = FMath::Clamp(ElapsedTime / FMath::Max(SnapLerpDuration, KINDA_SMALL_NUMBER), 0.f, 1.f);
+
+    const FVector NewLocation = FMath::Lerp(Memory->StartLocation, Memory->TargetLocation, Alpha);
+    const FQuat NewRotation = FQuat::Slerp(Memory->StartRotation.Quaternion(), Memory->TargetRotation.Quaternion(), Alpha);
+
+    ControlledPawn->SetActorLocationAndRotation(NewLocation, NewRotation, false, nullptr, ETeleportType::TeleportPhysics);
+
+    if (Alpha >= 1.f - KINDA_SMALL_NUMBER)
+    {
+        const bool bTeleported = ControlledPawn->TeleportTo(Memory->TargetLocation, Memory->TargetRotation, false, true);
+        if (!bTeleported)
+        {
+            FinishLatentTask(OwnerComp, EBTNodeResult::Failed);
+            return;
+        }
+
+        if (AEMRAIController* EMRAI = Cast<AEMRAIController>(AIController))
+        {
+            EMRAI->ResetBlackboardState();
+        }
+        else
+        {
+            BlackboardComponent->ClearValue(TargetActorKey.SelectedKeyName);
+            BlackboardComponent->ClearValue(TargetLocationKey.SelectedKeyName);
+            BlackboardComponent->ClearValue(TargetRotationKey.SelectedKeyName);
+        }
+
+        FinishLatentTask(OwnerComp, EBTNodeResult::Succeeded);
+    }
 }
