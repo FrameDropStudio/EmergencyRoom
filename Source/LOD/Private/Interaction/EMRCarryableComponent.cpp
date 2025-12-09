@@ -179,8 +179,8 @@ void UEMRCarryableComponent::ApplyCarryState()
 {
     if (SimulatedComponent)
     {
-     SimulatedComponent->SetSimulatePhysics(!bIsCarried);
-     SimulatedComponent->SetEnableGravity(!bIsCarried);
+	     SimulatedComponent->SetSimulatePhysics(!bIsCarried);
+	     SimulatedComponent->SetEnableGravity(!bIsCarried);
     }
 }
 
