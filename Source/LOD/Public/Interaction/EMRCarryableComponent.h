@@ -29,6 +29,10 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
     void AttachToHand(USkeletalMeshComponent* HandMesh, const FName& SocketName);
 
+    /** Attach the carryable to any provided skeletal mesh socket (not limited to a hand). */
+    UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
+    void AttachToMesh(USkeletalMeshComponent* TargetMesh, const FName& SocketName);
+
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
     void DropAtLocation(const FVector& TargetLocation);
 

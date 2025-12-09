@@ -69,18 +69,23 @@ USkeletalMeshComponent* UEMRCarryableComponent::FindCarrierMesh(const AActor& Ca
 
 void UEMRCarryableComponent::AttachToHand(USkeletalMeshComponent* HandMesh, const FName& SocketName)
 {
-    if (!GetOwner() || !HandMesh)
+    AttachToMesh(HandMesh, SocketName);
+}
+
+
+void UEMRCarryableComponent::AttachToMesh(USkeletalMeshComponent* TargetMesh, const FName& SocketName)
+{
+    if (!GetOwner() || !TargetMesh)
     {
         return;
     }
 
-    if (!HandMesh->DoesSocketExist(SocketName))
+    if (!TargetMesh->DoesSocketExist(SocketName))
     {
         return;
     }
 
-	
-    CurrentCarrierActor = HandMesh->GetOwner();
+    CurrentCarrierActor = TargetMesh->GetOwner();
     CurrentCarrierSocketName = SocketName;
 
     bIsCarried = true;
@@ -91,17 +96,17 @@ void UEMRCarryableComponent::AttachToHand(USkeletalMeshComponent* HandMesh, cons
         SimulatedComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
     }
 
-	AActor* OwnerActor = GetOwner();
-	if (!OwnerActor)
-	{
-		return;
-	}
+    AActor* OwnerActor = GetOwner();
+    if (!OwnerActor)
+    {
+        return;
+    }
 
-    bool bAttached = OwnerActor->AttachToComponent(HandMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, SocketName);
-	
+    const bool bAttached = OwnerActor->AttachToComponent(TargetMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, SocketName);
+
     OwnerActor->SetReplicateMovement(false);
 
-    UE_LOG(LogTemp, Verbose, TEXT("[Carryable] AttachToHand result: %s"), bAttached ? TEXT("Success") : TEXT("Fail"));
+    UE_LOG(LogTemp, Verbose, TEXT("[Carryable] AttachToMesh result: %s"), bAttached ? TEXT("Success") : TEXT("Fail"));
 }
 
 

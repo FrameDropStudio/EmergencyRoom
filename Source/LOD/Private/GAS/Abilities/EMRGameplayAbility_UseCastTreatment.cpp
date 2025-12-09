@@ -212,15 +212,15 @@ bool UEMRGameplayAbility_UseCastTreatment::AttachCastToPatient(AEMRItemActor& Ca
                 return false;
         }
 
-        const FVector SocketLocation = PatientMesh->GetSocketLocation(CastSocketName);
-
         if (UEMRCarryableComponent* Carryable = CastActor.FindComponentByClass<UEMRCarryableComponent>())
         {
-                Carryable->DropAtLocation(SocketLocation);
+                Carryable->AttachToMesh(PatientMesh, CastSocketName);
         }
-
-        CastActor.AttachToComponent(PatientMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, CastSocketName);
-        CastActor.SetReplicateMovement(false);
+        else
+        {
+                CastActor.AttachToComponent(PatientMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, CastSocketName);
+                CastActor.SetReplicateMovement(false);
+        }
 
         return true;
 }
