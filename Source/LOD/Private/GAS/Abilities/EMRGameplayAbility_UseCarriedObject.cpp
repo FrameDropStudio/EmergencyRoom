@@ -45,10 +45,10 @@ void UEMRGameplayAbility_UseCarriedObject::ActivateAbility(const FGameplayAbilit
 	}
 	
 	FGameplayEventData UseObjectEvent;
-	if (Carryable->BuildUseObjectEventData(Character, UseObjectEvent))
-	{
-		SendGameplayEvent(UseObjectEvent.EventTag, UseObjectEvent);
-	}
+        if (Carryable->BuildUseObjectEventData(Character, UseObjectEvent))
+        {
+                SendGameplayEvent(UseObjectEvent.EventTag, UseObjectEvent);
+        }
 
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }

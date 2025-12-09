@@ -39,8 +39,8 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
     bool BuildPlaceObjectEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData) const;
 
-	UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
-	bool BuildUseObjectEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData) const;
+    UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
+    bool BuildUseObjectEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData, const AActor* TargetActor = nullptr) const;
 	
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
     void SetPlaceObjectEventTag(const FGameplayTag& InPlacementEventTag) { PlaceObjectEventTag = InPlacementEventTag; }

@@ -32,64 +32,61 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
     if (HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
     {
         ACharacter* Character = Cast<ACharacter>(GetAvatarActorFromActorInfo());
-	    if (!Character)
-	    {
-		    EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-	    	return;
-	    }
+        if (!Character)
+        {
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+        }
 
-    	// If avatar is carrying an object, send event to start the place object ability
+        AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetAvatarActorFromActorInfo()->GetInstigatorController());
+        if (!PlayerController)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[GA_Interact] No PlayerController (Owner=%s Avatar=%s)"),
+                ActorInfo ? *GetNameSafe(ActorInfo->OwnerActor.Get()) : TEXT("nullptr"),
+                ActorInfo ? *GetNameSafe(ActorInfo->AvatarActor.Get()) : TEXT("nullptr"));
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+        }
+
+        const FHitResult HitResult = GetHitResultFromLineTrace(PlayerController);
+        AActor* InteractableActor = HitResult.GetActor();
+        IEMRInteractableInterface* Interactable = InteractableActor ? Cast<IEMRInteractableInterface>(InteractableActor) : nullptr;
+
         if (UEMRCarryableComponent* Carryable = GetCarriedComponent(*Character))
         {
-            FGameplayEventData PlacementEvent;
-            if (Carryable->BuildPlaceObjectEventData(Character, PlacementEvent))
+            // Use carried object if we have a valid interactable in focus, otherwise try to place it.
+            if (Interactable)
             {
-                SendGameplayEvent(PlacementEvent.EventTag, PlacementEvent);
+                FGameplayEventData UseEvent;
+                if (Carryable->BuildUseObjectEventData(Character, UseEvent, InteractableActor))
+                {
+                    SendGameplayEvent(UseEvent.EventTag, UseEvent);
+                }
+            }
+            else
+            {
+                FGameplayEventData PlacementEvent;
+                if (Carryable->BuildPlaceObjectEventData(Character, PlacementEvent))
+                {
+                    SendGameplayEvent(PlacementEvent.EventTag, PlacementEvent);
+                }
             }
 
             EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
             return;
         }
-	    
 
-	    AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetAvatarActorFromActorInfo()->GetInstigatorController());
-		if (!PlayerController)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[GA_Interact] No PlayerController (Owner=%s Avatar=%s)"),
-				ActorInfo ? *GetNameSafe(ActorInfo->OwnerActor.Get()) : TEXT("nullptr"),
-				ActorInfo ? *GetNameSafe(ActorInfo->AvatarActor.Get()) : TEXT("nullptr"));
-			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-			return;
-		}
+        if (!Interactable)
+        {
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+        }
 
-    	
-		FHitResult HitResult = GetHitResultFromLineTrace(PlayerController);
-		if (HitResult.bBlockingHit == false)
-		{
-			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-			return;	
-		}
-		
-		AActor* InteractableActor = HitResult.GetActor();
-		if (!InteractableActor)
-		{
-			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-			return;
-		}
-		
-		IEMRInteractableInterface* Interactable = Cast<IEMRInteractableInterface>(InteractableActor);
-		if (!Interactable)
-		{
-			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-			return;
-		}
+        FGameplayEventData InteractionData = Interactable->Execute_GetInteractionEventData(InteractableActor, GetAvatarActorFromActorInfo());
+        SendGameplayEvent(InteractionData.EventTag, InteractionData);
 
-		FGameplayEventData InteractionData = Interactable->Execute_GetInteractionEventData(InteractableActor, GetAvatarActorFromActorInfo());
-
-		SendGameplayEvent(InteractionData.EventTag, InteractionData);
-
-		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-		return;
+        EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+        return;
     }
 
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);

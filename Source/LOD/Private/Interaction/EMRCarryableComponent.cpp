@@ -158,20 +158,20 @@ bool UEMRCarryableComponent::BuildPlaceObjectEventData(const AActor* InstigatorA
 }
 
 
-bool UEMRCarryableComponent::BuildUseObjectEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData) const
+bool UEMRCarryableComponent::BuildUseObjectEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData, const AActor* TargetActor) const
 {
-	if (!InstigatorActor || UseObjectEventTag.IsValid() == false)
-	{
-		return false;
-	}
+        if (!InstigatorActor || UseObjectEventTag.IsValid() == false)
+        {
+                return false;
+        }
 
 	OutEventData = FGameplayEventData();
-	OutEventData.EventTag = UseObjectEventTag;
-	OutEventData.Instigator = InstigatorActor;
-	OutEventData.Target = GetOwner();
-	OutEventData.OptionalObject = GetOwner();
+        OutEventData.EventTag = UseObjectEventTag;
+        OutEventData.Instigator = InstigatorActor;
+        OutEventData.Target = TargetActor ? TargetActor : GetOwner();
+        OutEventData.OptionalObject = GetOwner();
 
-	return true;
+        return true;
 }
 
 
