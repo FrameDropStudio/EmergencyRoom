@@ -92,64 +92,59 @@ namespace EMRTags
 	// ------------------------------------------------------------------------
         // Abilities
         // ------------------------------------------------------------------------
-        namespace Abilities
-        {
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(ActivateOnGiven)
+    namespace Abilities
+    {
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(ActivateOnGiven)
 
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interact);
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(CallWaitingPatient);
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(ShopPurchase);
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(SelectNightShift);
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(StopNightShift);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interact);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(CallWaitingPatient);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(ShopPurchase);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(SelectNightShift);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(StopNightShift);
 
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToSeat);
-		
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToSeat);
+	
 
-			namespace Exam
+		namespace Exam
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Triage);
+			
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(CTScan);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(XRay);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ultrasound);
+			
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrocardiogram);
+
+			namespace LabAnalyzer
 			{
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Triage);
-				
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(CTScan);
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(XRay);
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ultrasound);
-				
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrocardiogram);
-				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oximeter);
-
-				namespace LabAnalyzer
-				{
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(CBC);
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Glucose);
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrolytes);
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Lactate);
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(CRP);
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ddimer);
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Troponin);
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(UrineDipstick);
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Toxicology);
-				}
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(CBC);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Glucose);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrolytes);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Lactate);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(CRP);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ddimer);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Troponin);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(UrineDipstick);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Toxicology);
 			}
+		}
 
-                namespace Treatment
-                {
-                    UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
+        namespace Treatment
+        {
+            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
+		
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Bandage);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Suture);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cast);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Splint);
+		
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oxygen);
 
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Observation);
-					
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Bandage);
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Suture);
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Reduction);
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cast);
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Sling);
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Splint);
-					
-					UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oxygen);
-
-		            UE_DECLARE_GAMEPLAY_TAG_EXTERN(IntravenousMedication);
-		            UE_DECLARE_GAMEPLAY_TAG_EXTERN(OralMedication);
-                }
-            }
+            UE_DECLARE_GAMEPLAY_TAG_EXTERN(IntravenousMedication);
+            UE_DECLARE_GAMEPLAY_TAG_EXTERN(OralMedication);
+        }
+    }
 	
 
     // ------------------------------------------------------------------------
@@ -322,7 +317,6 @@ namespace EMRTags
             UE_DECLARE_GAMEPLAY_TAG_EXTERN(XRay);
             UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ultrasound);
             UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrocardiogram);
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oximeter);
             UE_DECLARE_GAMEPLAY_TAG_EXTERN(LabAnalyzer);
         }
 
@@ -341,21 +335,16 @@ namespace EMRTags
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForXRay);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForUltrasound);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForElectrocardiogram);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForOximeter);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitingForLabAnalyzer);
 		}
 
 		namespace TreatmentQueue
 		{
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
-
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForObservationTreatment);
 			
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForBandageTreatment);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForSutureTreatment);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForReductionTreatment);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForCastTreatment);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForSlingTreatment);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForSplintTreatment);
 			
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(WaitForOxygenTreatment);
@@ -390,7 +379,6 @@ namespace EMRTags
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(XRay);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ultrasound);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrocardiogram);
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oximeter);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(LabAnalyzer);
 	}
 	
@@ -403,9 +391,7 @@ namespace EMRTags
 		
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Bandage);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Suture);
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Reduction);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cast);
-		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Sling);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Splint);
 		
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oxygen);

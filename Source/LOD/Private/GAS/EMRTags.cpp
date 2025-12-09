@@ -20,7 +20,6 @@ namespace EMRTags
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToElectrocardiogram, "EMR.GMS.AI.Navigation.MoveToElectrocardiogram", "GMS tag to inform AI to move to Electrocardiogram");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToCTScan, "EMR.GMS.AI.Navigation.MoveToCTScan", "GMS tag to inform AI to move to CTScan");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToUltrasound, "EMR.GMS.AI.Navigation.MoveToUltrasound", "GMS tag to inform AI to move to Ultrasound");
-                UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToOximeter, "EMR.GMS.AI.Navigation.MoveToOximeter", "GMS tag to inform AI to move to Oximeter");
                 UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToLabAnalyzer, "EMR.GMS.AI.Navigation.MoveToLabAnalyzer", "GMS tag to inform AI to move to LabAnalyzer");
                 UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToBed, "EMR.GMS.AI.Navigation.MoveToBed", "GMS tag to inform AI to move to Bed");
                 UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToWaitingSeat, "EMR.GMS.AI.Navigation.MoveToWaitingSeat", "GMS tag to inform AI to move to a waiting seat");
@@ -106,7 +105,6 @@ namespace EMRTags
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(XRay, "EMR.Abilities.Exam.XRay", "Perform X-ray");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ultrasound, "EMR.Abilities.Exam.Ultrasound", "Perform ultrasound");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrocardiogram, "EMR.Abilities.Exam.Electrocardiogram", "Perform electrocardiogram");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oximeter, "EMR.Abilities.Exam.Oximeter", "Use pulse oximeter");
 
 				namespace LabAnalyzer
 				{
@@ -131,9 +129,7 @@ namespace EMRTags
 
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Bandage, "EMR.Abilities.Treatment.Bandage", "Apply bandage");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Suture, "EMR.Abilities.Treatment.Suture", "Perform suture");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Reduction, "EMR.Abilities.Treatment.Reduction", "Perform fracture reduction");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cast, "EMR.Abilities.Treatment.Cast", "Apply cast");
-				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Sling, "EMR.Abilities.Treatment.Sling", "Apply sling");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Splint, "EMR.Abilities.Treatment.Splint", "Apply splint");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Hydration, "EMR.Abilities.Treatment.Hydration", "Administer hydration");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oxygen, "EMR.Abilities.Treatment.Oxygen", "Administer oxygen");
@@ -372,7 +368,6 @@ namespace EMRTags
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(XRay, "EMR.Patient.ExamCompleted.XRay", "Patient has completed an X-ray");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ultrasound, "EMR.Patient.ExamCompleted.Ultrasound", "Patient has completed an ultrasound");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrocardiogram, "EMR.Patient.ExamCompleted.Electrocardiogram", "Patient has completed an ECG");
-            UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oximeter, "EMR.Patient.ExamCompleted.Oximeter", "Patient has completed an oximeter measurement");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(LabAnalyzer, "EMR.Patient.ExamCompleted.LabAnalyzer", "Patient has completed a laboratory analysis");
         }
 
@@ -391,7 +386,6 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForXRay , "EMR.Patient.ExamQueue.WaitingForXRay", "Wait in queue for XRay");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForUltrasound , "EMR.Patient.ExamQueue.WaitingForUltrasound", "Wait in queue for Ultrasound");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForElectrocardiogram , "EMR.Patient.ExamQueue.WaitingForElectrocardiogram", "Wait in queue for Electrocardiogram");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForOximeter , "EMR.Patient.ExamQueue.WaitingForOximeter", "Wait in queue for Oximeter");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitingForLabAnalyzer , "EMR.Patient.ExamQueue.WaitingForLabAnalyzer", "Wait in queue for LabAnalyzer");
 		}
 
@@ -401,9 +395,7 @@ namespace EMRTags
 			
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForBandageTreatment, "EMR.Patient.TreatmentQueue.WaitForBandageTreatment", "Patient requires a bandage treatment");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForSutureTreatment, "EMR.Patient.TreatmentQueue.WaitForSutureTreatment", "Patient requires a suture treatment");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForReductionTreatment, "EMR.Patient.TreatmentQueue.WaitForReductionTreatment", "Patient requires a reduction treatment");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForCastTreatment, "EMR.Patient.TreatmentQueue.WaitForCastTreatment", "Patient requires a cast treatment");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForSlingTreatment, "EMR.Patient.TreatmentQueue.WaitForSlingTreatment", "Patient requires a sling treatment");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForSplintTreatment, "EMR.Patient.TreatmentQueue.WaitForSplintTreatment", "Patient requires a splint treatment");
 			
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(WaitForOxygenTreatment, "EMR.Patient.TreatmentQueue.WaitForOxygenTreatment", "Patient requires oxygen therapy");
@@ -439,7 +431,6 @@ namespace EMRTags
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(XRay, "EMR.Machine.XRay", "Any machine event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ultrasound, "EMR.Machine.Ultrasound", "Any machine event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrocardiogram, "EMR.Machine.Electrocardiogram", "Any machine event");
-		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oximeter, "EMR.Machine.Oximeter", "Any machine event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(LabAnalyzer, "EMR.Machine.LabAnalyzer", "Any machine event");
 	}
 	
@@ -452,9 +443,7 @@ namespace EMRTags
 	
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Bandage, "EMR.Treatment.Bandage", "Any Treatment event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Suture, "EMR.Treatment.Suture", "Any Treatment event");
-		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Reduction, "EMR.Treatment.Reduction", "Any Treatment event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cast, "EMR.Treatment.Cast", "Any Treatment event");
-		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Sling, "EMR.Treatment.Sling", "Any Treatment event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Splint, "EMR.Treatment.Splint", "Any Treatment event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oxygen, "EMR.Treatment.Oxygen", "Any Treatment event");
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(IntravenousMedication, "EMR.Treatment.IntravenousMedication", "Any Treatment event");
