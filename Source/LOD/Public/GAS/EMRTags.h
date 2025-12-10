@@ -109,6 +109,7 @@ namespace EMRTags
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(ShopPurchase);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(SelectNightShift);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(StopNightShift);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(ToggleEmergencyBook);
 
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToSeat);
 	
