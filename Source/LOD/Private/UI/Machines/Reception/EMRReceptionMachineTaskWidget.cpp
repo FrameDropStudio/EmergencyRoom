@@ -9,6 +9,8 @@
 #include "Data/EMRExamRequirementsForPathologyMapping.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "TimerManager.h"
+#include "UI/Patient/EMRPatientFolderWidget.h"
+#include "UI/Patient/EMRPatientUIController.h"
 
 void UEMRReceptionMachineTaskWidget::NativeConstruct()
 {
@@ -112,6 +114,8 @@ void UEMRReceptionMachineTaskWidget::NativeDestruct()
         Button_Close->OnClicked.RemoveDynamic(this, &UEMRReceptionMachineTaskWidget::OnCloseButtonClicked);
     }
 
+    CleanupPatientFolder();
+
     bNoExamNeeded = false;
     SelectedExams.Empty();
     ExamButtonMap.Empty();
@@ -134,6 +138,51 @@ void UEMRReceptionMachineTaskWidget::InitializeMachineWidget(AEMRPatient* Patien
     for (const TPair<FGameplayTag, UButton*>& Pair : ExamButtonMap)
     {
         UpdateButtonVisuals(Pair.Value, Pair.Key);
+    }
+
+    InitializePatientFolder(Patient);
+}
+
+void UEMRReceptionMachineTaskWidget::InitializePatientFolder(AEMRPatient* Patient)
+{
+    CleanupPatientFolder();
+
+    if (!Widget_PatientFolder)
+    {
+        UE_LOG(LogTemp, Error, TEXT("[ReceptionWidget] Widget_PatientFolder is NULL (not bound)"));
+        return;
+    }
+
+    if (!Patient)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ReceptionWidget] Cannot initialize patient folder with null patient"));
+        return;
+    }
+
+    PatientUIController = NewObject<UEMRPatientUIController>(this);
+    if (!PatientUIController)
+    {
+        UE_LOG(LogTemp, Error, TEXT("[ReceptionWidget] Failed to create PatientUIController"));
+        return;
+    }
+
+    PatientUIController->BindToPatient(Patient);
+    PatientUIController->StartMonitoring();
+
+    Widget_PatientFolder->InitializePatientFolder(PatientUIController);
+}
+
+void UEMRReceptionMachineTaskWidget::CleanupPatientFolder()
+{
+    if (Widget_PatientFolder)
+    {
+        Widget_PatientFolder->Cleanup();
+    }
+
+    if (PatientUIController)
+    {
+        PatientUIController->StopMonitoring();
+        PatientUIController = nullptr;
     }
 }
 

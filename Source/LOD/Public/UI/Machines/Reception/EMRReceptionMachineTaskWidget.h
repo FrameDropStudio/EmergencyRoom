@@ -10,6 +10,8 @@
 class UEMRExamQueueSubsystem;
 class UButton;
 class UImage;
+class UEMRPatientFolderWidget;
+class UEMRPatientUIController;
 
 /**
  * Widget for Reception machine minigame
@@ -89,6 +91,9 @@ private:
     float ValidateErrorFlashDuration = 0.35f;
 
     UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UEMRPatientFolderWidget> Widget_PatientFolder;
+
+    UPROPERTY(meta = (BindWidget))
     TObjectPtr<UButton> Button_None;
 
     UPROPERTY(meta = (BindWidget))
@@ -133,4 +138,11 @@ private:
 
     UFUNCTION()
     void OnCloseButtonClicked();
+
+    void InitializePatientFolder(AEMRPatient* Patient);
+
+    void CleanupPatientFolder();
+
+    UPROPERTY()
+    TObjectPtr<UEMRPatientUIController> PatientUIController;
 };
