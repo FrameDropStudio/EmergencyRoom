@@ -15,6 +15,7 @@ void UEMREmergencyBookWidget::NativeConstruct()
 
     BindToggleButtons();
     RefreshBookEntries();
+	Button_ShowExams->SetBackgroundColor(FLinearColor::Green);
 }
 
 
@@ -48,6 +49,8 @@ void UEMREmergencyBookWidget::RefreshBookEntries()
 
 void UEMREmergencyBookWidget::ShowExamRequirements()
 {
+	Button_ShowTreatments->SetBackgroundColor(FLinearColor::Gray);
+	Button_ShowExams->SetBackgroundColor(FLinearColor::Green);
     CurrentDisplayMode = EEmergencyBookDisplayMode::Exams;
     RebuildListView();
 }
@@ -55,7 +58,9 @@ void UEMREmergencyBookWidget::ShowExamRequirements()
 
 void UEMREmergencyBookWidget::ShowTreatmentRequirements()
 {
-    CurrentDisplayMode = EEmergencyBookDisplayMode::Treatments;
+	Button_ShowExams->SetBackgroundColor(FLinearColor::Gray);
+	Button_ShowTreatments->SetBackgroundColor(FLinearColor::Green);
+	CurrentDisplayMode = EEmergencyBookDisplayMode::Treatments;
     RebuildListView();
 }
 

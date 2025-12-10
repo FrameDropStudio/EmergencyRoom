@@ -102,10 +102,10 @@ private:
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UListView> ListView_BookEntries;
 
-    UPROPERTY(meta = (BindWidgetOptional))
+    UPROPERTY(meta = (BindWidget))
     TObjectPtr<UButton> Button_ShowExams;
 
-    UPROPERTY(meta = (BindWidgetOptional))
+    UPROPERTY(meta = (BindWidget))
     TObjectPtr<UButton> Button_ShowTreatments;
 
     UPROPERTY()
