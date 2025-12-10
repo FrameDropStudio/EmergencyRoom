@@ -1,10 +1,14 @@
 #include "UI/Machines/Reception/EMRReceptionMachineTaskWidget.h"
 
 #include "GAS/EMRTags.h"
+#include "Framework/EMRAssetManager.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Patient/EMRPatientData.h"
 #include "Characters/Player/EMRPlayerController.h"
 #include "Components/Button.h"
+#include "Data/EMRExamRequirementsForPathologyMapping.h"
+#include "Subsystems/EMRSubsystemConfig.h"
+#include "TimerManager.h"
 
 void UEMRReceptionMachineTaskWidget::NativeConstruct()
 {
@@ -52,6 +56,7 @@ void UEMRReceptionMachineTaskWidget::NativeConstruct()
     if (Button_Validate)
     {
         Button_Validate->OnClicked.AddDynamic(this, &UEMRReceptionMachineTaskWidget::OnValidateButtonClicked);
+        DefaultValidateButtonStyle = Button_Validate->GetStyle();
     }
 
     if (Button_Close)
@@ -110,6 +115,11 @@ void UEMRReceptionMachineTaskWidget::NativeDestruct()
     bNoExamNeeded = false;
     SelectedExams.Empty();
     ExamButtonMap.Empty();
+
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(ValidateErrorTimerHandle);
+    }
 
     Super::NativeDestruct();
 }
@@ -188,9 +198,16 @@ void UEMRReceptionMachineTaskWidget::OnValidateButtonClicked()
 {
     const TArray<FGameplayTag> Results = GetSelectedExams();
 
+    if (!CanSubmitResults(Results))
+    {
+        PlayValidateErrorFeedback();
+        return;
+    }
+
     if (!CurrentPatient)
     {
         UE_LOG(LogTemp, Error, TEXT("[ReceptionWidget] CurrentPatient is NULL"));
+        PlayValidateErrorFeedback();
         return;
     }
 
@@ -202,6 +219,7 @@ void UEMRReceptionMachineTaskWidget::OnValidateButtonClicked()
     else
     {
         UE_LOG(LogTemp, Error, TEXT("[ReceptionWidget] PlayerController cast failed"));
+        PlayValidateErrorFeedback();
     }
 }
 
@@ -243,6 +261,14 @@ FGameplayTagContainer UEMRReceptionMachineTaskWidget::GetPatientPathologies() co
 
 bool UEMRReceptionMachineTaskWidget::CanSubmitResults_Implementation(const TArray<FGameplayTag>& Results) const
 {
+    bool bHasRequirements = false;
+    const FGameplayTagContainer RequiredExams = GetRequiredExamsForPatient(bHasRequirements);
+
+    if (bHasRequirements && !DoesSelectionMatchRequirements(RequiredExams, Results, bNoExamNeeded))
+    {
+        return false;
+    }
+
     return bNoExamNeeded || Results.Num() > 0;
 }
 
@@ -294,5 +320,120 @@ void UEMRReceptionMachineTaskWidget::OnCloseButtonClicked()
         {
             EMRPC->CloseMachineInteractionUI();
         }
+    }
+}
+
+FGameplayTagContainer UEMRReceptionMachineTaskWidget::GetRequiredExamsForPatient(bool& bOutHasRequirementData) const
+{
+    bOutHasRequirementData = false;
+    FGameplayTagContainer RequiredExams;
+
+    const UEMRPatientData* PatientData = CurrentPatient ? CurrentPatient->GetPatientData() : nullptr;
+    if (!PatientData)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ReceptionWidget] Missing patient data while checking exam requirements"));
+        return RequiredExams;
+    }
+
+    TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
+    if (!UEMRAssetManager::Get().CollectLoadedSubsystemConfig(LoadedSubsystemConfig) || LoadedSubsystemConfig.Num() == 0)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ReceptionWidget] SubsystemConfig not loaded - cannot validate exam requirements"));
+        return RequiredExams;
+    }
+
+    UDataTable* MappingTable = LoadedSubsystemConfig[0]->GetExamRequirementsFromPathologyTable();
+    if (!MappingTable)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ReceptionWidget] Exam requirements table is not set"));
+        return RequiredExams;
+    }
+
+    static const FString Context(TEXT("ReceptionExamRequirements"));
+    TArray<FEMRExamRequirementsForPathologyMapping*> Rows;
+    MappingTable->GetAllRows(Context, Rows);
+
+    for (const FGameplayTag& Pathology : PatientData->GetPathologies())
+    {
+        for (const FEMRExamRequirementsForPathologyMapping* Row : Rows)
+        {
+            if (!Row || !Row->Pathology.IsValid())
+            {
+                continue;
+            }
+
+            const bool bPathologyMatches = Row->bMatchByHierarchy ? Pathology.MatchesTag(Row->Pathology) : Pathology == Row->Pathology;
+            if (!bPathologyMatches)
+            {
+                continue;
+            }
+
+            bOutHasRequirementData = true;
+            RequiredExams.AppendTags(Row->RequiredExams);
+        }
+    }
+
+    return RequiredExams;
+}
+
+bool UEMRReceptionMachineTaskWidget::DoesSelectionMatchRequirements(const FGameplayTagContainer& RequiredExams, const TArray<FGameplayTag>& SelectedResults, bool bSelectedNone) const
+{
+    if (RequiredExams.IsEmpty())
+    {
+        return bSelectedNone;
+    }
+
+    if (bSelectedNone || SelectedResults.Num() != RequiredExams.Num())
+    {
+        return false;
+    }
+
+    FGameplayTagContainer SelectedTags;
+    for (const FGameplayTag& ResultTag : SelectedResults)
+    {
+        SelectedTags.AddTag(ResultTag);
+    }
+
+    for (const FGameplayTag& RequiredTag : RequiredExams)
+    {
+        if (!SelectedTags.HasTagExact(RequiredTag))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+void UEMRReceptionMachineTaskWidget::PlayValidateErrorFeedback()
+{
+    if (!Button_Validate)
+    {
+        return;
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(ValidateErrorTimerHandle);
+    }
+
+    FButtonStyle ErrorStyle = Button_Validate->GetStyle();
+    ErrorStyle.Normal.TintColor = FSlateColor(FLinearColor::Red);
+    ErrorStyle.Pressed.TintColor = FSlateColor(FLinearColor::Red);
+    ErrorStyle.Hovered.TintColor = FSlateColor(FLinearColor::Red);
+
+    Button_Validate->SetStyle(ErrorStyle);
+
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().SetTimer(ValidateErrorTimerHandle, this, &UEMRReceptionMachineTaskWidget::ResetValidateButtonVisuals, ValidateErrorFlashDuration, false);
+    }
+}
+
+void UEMRReceptionMachineTaskWidget::ResetValidateButtonVisuals()
+{
+    if (Button_Validate)
+    {
+        Button_Validate->SetStyle(DefaultValidateButtonStyle);
     }
 }
