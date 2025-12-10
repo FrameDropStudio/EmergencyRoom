@@ -11,7 +11,7 @@ namespace EMRTags
         // ------------------------------------------------------------------------
         namespace Component
         {
-                UE_DECLARE_GAMEPLAY_TAG_EXTERN(TreatmentAttachment);
+            UE_DECLARE_GAMEPLAY_TAG_EXTERN(TreatmentAttachment);
         }
 
         // ------------------------------------------------------------------------

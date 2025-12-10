@@ -236,7 +236,7 @@ bool UEMRGameplayAbility_UseCastTreatment::AttachCastToPatient(AEMRItemActor& Ca
         CastMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         CastMeshComponent->SetGenerateOverlapEvents(false);
         CastMeshComponent->SetIsReplicated(true);
-        CastMeshComponent->ComponentTags.Add(EMRTags::Component::TreatmentAttachment.GetTagName());
+        CastMeshComponent->ComponentTags.Add(EMRTags::Component::TreatmentAttachment.GetModuleName());
         CastMeshComponent->AttachToComponent(PatientMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, CastSocketName);
         CastMeshComponent->RegisterComponent();
 

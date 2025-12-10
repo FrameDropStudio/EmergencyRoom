@@ -234,7 +234,7 @@ bool UEMRGameplayAbility_UseSplintTreatment::AttachSplintToPatient(AEMRItemActor
         SplintMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         SplintMeshComponent->SetGenerateOverlapEvents(false);
         SplintMeshComponent->SetIsReplicated(true);
-        SplintMeshComponent->ComponentTags.Add(EMRTags::Component::TreatmentAttachment.GetTagName());
+        SplintMeshComponent->ComponentTags.Add(EMRTags::Component::TreatmentAttachment.GetModuleName());
         SplintMeshComponent->AttachToComponent(PatientMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, SplintSocketName);
         SplintMeshComponent->RegisterComponent();
 

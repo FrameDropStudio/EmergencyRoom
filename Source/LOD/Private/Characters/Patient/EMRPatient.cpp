@@ -432,7 +432,7 @@ void AEMRPatient::ResetForPooling()
     GetComponents(Components);
     for (UActorComponent* Component : Components)
     {
-        if (Component && Component->ComponentHasTag(EMRTags::Component::TreatmentAttachment.GetTagName()))
+        if (Component && Component->ComponentHasTag(EMRTags::Component::TreatmentAttachment.GetModuleName()))
         {
             Component->DestroyComponent();
         }
