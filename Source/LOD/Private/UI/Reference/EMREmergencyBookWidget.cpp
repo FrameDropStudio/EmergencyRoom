@@ -44,6 +44,20 @@ void UEMREmergencyBookWidget::RefreshBookEntries()
 }
 
 
+void UEMREmergencyBookWidget::ShowExamRequirements()
+{
+    CurrentDisplayMode = EEmergencyBookDisplayMode::Exams;
+    RebuildListView();
+}
+
+
+void UEMREmergencyBookWidget::ShowTreatmentRequirements()
+{
+    CurrentDisplayMode = EEmergencyBookDisplayMode::Treatments;
+    RebuildListView();
+}
+
+
 void UEMREmergencyBookWidget::BuildEntriesFromSubsystemConfig(const UEMRSubsystemConfig* SubsystemConfig, UEMRLocalizationSubsystem* LocalizationSubsystem)
 {
     if (!SubsystemConfig)
@@ -146,7 +160,7 @@ void UEMREmergencyBookWidget::RebuildListView()
     for (const FEmergencyBookEntry& Entry : BookEntries)
     {
         UEMREmergencyBookEntryObject* EntryObject = NewObject<UEMREmergencyBookEntryObject>(this);
-        EntryObject->Init(Entry);
+        EntryObject->Init(Entry, CurrentDisplayMode);
         ListView_BookEntries->AddItem(EntryObject);
     }
 
