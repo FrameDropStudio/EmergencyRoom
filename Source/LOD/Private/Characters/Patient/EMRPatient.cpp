@@ -1,6 +1,7 @@
 #include "Characters/Patient/EMRPatient.h"
 
 #include "GAS/EMRAbilitySystemComponent.h"
+#include "GAS/EMRTags.h"
 #include "Data/EMRAttributeToTagMapping.h"
 #include "Characters/Patient/EMRPatientData.h"
 #include "Components/CapsuleComponent.h"
@@ -19,7 +20,6 @@
 #include "NavMesh/RecastNavMesh.h"
 #include "Net/UnrealNetwork.h"
 #include "Subsystems/EMRSubsystemConfig.h"
-
 
 
 AEMRPatient::AEMRPatient()
@@ -417,18 +417,28 @@ void AEMRPatient::RefreshPatienceDrainEffect(float OvertimeMultiplier)
 
 void AEMRPatient::ResetForPooling()
 {
-        if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
-        {
-                ASC->CancelAllAbilities();
-                ASC->ClearAllAbilities();
-                ASC->RemoveAllGameplayCues();
+    if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+    {
+            ASC->CancelAllAbilities();
+            ASC->ClearAllAbilities();
+            ASC->RemoveAllGameplayCues();
 
                 const FGameplayEffectQuery RemoveAllEffects = FGameplayEffectQuery::MakeQuery_MatchAllEffectTags(FGameplayTagContainer());
-                ASC->RemoveActiveEffects(RemoveAllEffects);
-                ASC->ForceReplication();
-        }
+            ASC->RemoveActiveEffects(RemoveAllEffects);
+            ASC->ForceReplication();
+    }
 
-        UnregisterPatienceChangeDelegate();
+    TArray<UActorComponent*> Components;
+    GetComponents(Components);
+    for (UActorComponent* Component : Components)
+    {
+        if (Component && Component->ComponentHasTag(EMRTags::Component::TreatmentAttachment.GetTagName()))
+        {
+            Component->DestroyComponent();
+        }
+    }
+
+    UnregisterPatienceChangeDelegate();
 
         PatientData = nullptr;
         PatientDataID = FPrimaryAssetId();
