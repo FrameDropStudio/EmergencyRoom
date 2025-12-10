@@ -16,6 +16,7 @@
 #include "UI/Machines/EMRMachineInteractionWidget.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "UI/EMRGameplayWidget.h"
+#include "UI/Reference/EMREmergencyBookWidget.h"
 #include "Environment/EMRWaitingRoomArea.h"
 #include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "Interaction/EMRBaseMachine.h"
@@ -334,6 +335,70 @@ void AEMRPlayerController::ToggleShopVisibility()
         {
                 GameplayWidget->ToggleShopVisibility();
         }
+}
+
+
+void AEMRPlayerController::ToggleEmergencyBook()
+{
+    if (EmergencyBookWidget && EmergencyBookWidget->IsInViewport())
+    {
+        CloseEmergencyBook();
+    }
+    else
+    {
+        OpenEmergencyBook();
+    }
+}
+
+
+void AEMRPlayerController::OpenEmergencyBook()
+{
+    if (!EmergencyBookWidget && EmergencyBookWidgetClass)
+    {
+        EmergencyBookWidget = CreateWidget<UEMREmergencyBookWidget>(this, EmergencyBookWidgetClass);
+    }
+
+    if (!EmergencyBookWidget)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] EmergencyBookWidgetClass not set"));
+        return;
+    }
+
+    bEmergencyBookCursorVisibleBeforeOpen = bShowMouseCursor;
+
+    EmergencyBookWidget->AddToViewport();
+    EmergencyBookWidget->RefreshBookEntries();
+
+    SetShowMouseCursor(true);
+
+    FInputModeGameAndUI InputMode;
+    InputMode.SetWidgetToFocus(EmergencyBookWidget->TakeWidget());
+    InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    InputMode.SetHideCursorDuringCapture(false);
+    SetInputMode(InputMode);
+}
+
+
+void AEMRPlayerController::CloseEmergencyBook()
+{
+    if (EmergencyBookWidget)
+    {
+        EmergencyBookWidget->RemoveFromParent();
+    }
+
+    const bool bShouldShowCursor = bEmergencyBookCursorVisibleBeforeOpen || IsMachineUIOpen();
+    SetShowMouseCursor(bShouldShowCursor);
+
+    if (bShouldShowCursor)
+    {
+        FInputModeGameAndUI InputMode;
+        InputMode.SetHideCursorDuringCapture(false);
+        SetInputMode(InputMode);
+    }
+    else
+    {
+        SetInputMode(FInputModeGameOnly());
+    }
 }
 
 

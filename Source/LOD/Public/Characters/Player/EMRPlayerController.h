@@ -16,6 +16,7 @@ struct FShoppingCartEntry;
 class UInputAction;
 class UInputMappingContext;
 class UEMRGameplayWidget;
+class UEMREmergencyBookWidget;
 class AEMRPlayerCharacter;
 class UEMRNightShiftDefinition;
 
@@ -42,6 +43,9 @@ public:
         UFUNCTION(BlueprintPure, Category = "EMR|UI")
         bool IsMachineUIOpen() const;
 
+        UFUNCTION(BlueprintCallable, Category = "EMR|UI")
+        void ToggleEmergencyBook();
+
         UFUNCTION(Server, Reliable)
         void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded);
 
@@ -56,6 +60,9 @@ private:
 
         UFUNCTION()
         void ToggleShopVisibility();
+
+        void OpenEmergencyBook();
+        void CloseEmergencyBook();
 
         UFUNCTION()
         virtual bool SendGameplayEvent(FGameplayTag EventTag, const FGameplayEventData& Payload) override;
@@ -72,6 +79,14 @@ private:
 
         UPROPERTY(VisibleDefaultsOnly)
         TObjectPtr<UEMRGameplayWidget> GameplayWidget = nullptr;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+        TSubclassOf<UEMREmergencyBookWidget> EmergencyBookWidgetClass;
+
+        UPROPERTY()
+        TObjectPtr<UEMREmergencyBookWidget> EmergencyBookWidget = nullptr;
+
+        bool bEmergencyBookCursorVisibleBeforeOpen = false;
 
 
         UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")

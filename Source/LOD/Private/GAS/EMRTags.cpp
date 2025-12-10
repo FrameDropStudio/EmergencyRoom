@@ -104,6 +104,7 @@ namespace EMRTags
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(ShopPurchase, "EMR.Abilities.ShopPurchase", "Try to purchase in shop");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(SelectNightShift, "EMR.Abilities.SelectNightShift", "Client gameplay event to pick a night shift from the hub");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(StopNightShift, "EMR.Abilities.StopNightShift", "Request to end the current NightShift once overtime is active");
+            UE_DEFINE_GAMEPLAY_TAG_COMMENT(ToggleEmergencyBook, "EMR.Abilities.ToggleEmergencyBook", "Open or close the emergency reference book");
 
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToSeat, "EMR.Abilities.MoveToSeat", "Trigger to move a patient toward an assigned waiting seat");
 
