@@ -2,12 +2,47 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "Scalability.h"
 #include "Types/SlateEnums.h"
 #include "EMRQualitySettingsWidget.generated.h"
 
 class UButton;
 class UComboBoxString;
+
+USTRUCT(BlueprintType)
+struct FEMRQualityLevelsData
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Quality")
+    int32 ViewDistanceQuality = 3;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Quality")
+    int32 AntiAliasingQuality = 3;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Quality")
+    int32 ShadowQuality = 3;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Quality")
+    int32 GlobalIlluminationQuality = 3;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Quality")
+    int32 ReflectionQuality = 3;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Quality")
+    int32 PostProcessQuality = 3;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Quality")
+    int32 TextureQuality = 3;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Quality")
+    int32 EffectsQuality = 3;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Quality")
+    int32 FoliageQuality = 3;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Quality")
+    int32 ShadingQuality = 3;
+};
 
 USTRUCT(BlueprintType)
 struct FEMRQualityPreset
@@ -18,7 +53,7 @@ struct FEMRQualityPreset
     FText DisplayName = FText::GetEmpty();
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Quality")
-    FQualityLevels QualityLevels;
+    FEMRQualityLevelsData QualityLevels;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Quality", meta = (ClampMin = "0.1", ClampMax = "1.0"))
     float ResolutionScaleNormalized = 1.0f;

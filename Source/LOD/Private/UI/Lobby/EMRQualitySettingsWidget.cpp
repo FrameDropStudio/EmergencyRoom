@@ -3,11 +3,28 @@
 #include "Components/Button.h"
 #include "Components/ComboBoxString.h"
 #include "Engine/Engine.h"
+#include "Engine/EngineTypes.h"
 #include "GameFramework/GameUserSettings.h"
 
 namespace
 {
-    FEMRQualityPreset MakePreset(const FString& DisplayName, const FQualityLevels& Levels, float ResolutionScale, bool bUseVSync, bool bUseDynamicResolution)
+    FQualityLevels ToEngineLevels(const FEMRQualityLevelsData& Data)
+    {
+        FQualityLevels Levels;
+        Levels.ViewDistanceQuality = Data.ViewDistanceQuality;
+        Levels.AntiAliasingQuality = Data.AntiAliasingQuality;
+        Levels.ShadowQuality = Data.ShadowQuality;
+        Levels.GlobalIlluminationQuality = Data.GlobalIlluminationQuality;
+        Levels.ReflectionQuality = Data.ReflectionQuality;
+        Levels.PostProcessQuality = Data.PostProcessQuality;
+        Levels.TextureQuality = Data.TextureQuality;
+        Levels.EffectsQuality = Data.EffectsQuality;
+        Levels.FoliageQuality = Data.FoliageQuality;
+        Levels.ShadingQuality = Data.ShadingQuality;
+        return Levels;
+    }
+
+    FEMRQualityPreset MakePreset(const FString& DisplayName, const FEMRQualityLevelsData& Levels, float ResolutionScale, bool bUseVSync, bool bUseDynamicResolution)
     {
         FEMRQualityPreset Preset;
         Preset.DisplayName = FText::FromString(DisplayName);
@@ -18,16 +35,25 @@ namespace
         return Preset;
     }
 
-    FQualityLevels MakeUniformLevels(int32 QualityLevel)
+    FEMRQualityLevelsData MakeUniformLevels(int32 QualityLevel)
     {
-        FQualityLevels Levels;
-        Levels.SetFromSingleQualityLevel(QualityLevel);
+        FEMRQualityLevelsData Levels;
+        Levels.ViewDistanceQuality = QualityLevel;
+        Levels.AntiAliasingQuality = QualityLevel;
+        Levels.ShadowQuality = QualityLevel;
+        Levels.GlobalIlluminationQuality = QualityLevel;
+        Levels.ReflectionQuality = QualityLevel;
+        Levels.PostProcessQuality = QualityLevel;
+        Levels.TextureQuality = QualityLevel;
+        Levels.EffectsQuality = QualityLevel;
+        Levels.FoliageQuality = QualityLevel;
+        Levels.ShadingQuality = QualityLevel;
         return Levels;
     }
 
-    FQualityLevels MakeMinimumLevels()
+    FEMRQualityLevelsData MakeMinimumLevels()
     {
-        FQualityLevels Levels;
+        FEMRQualityLevelsData Levels;
         Levels.ViewDistanceQuality = 0;
         Levels.AntiAliasingQuality = 0;
         Levels.ShadowQuality = 0;
@@ -176,16 +202,18 @@ void UEMRQualitySettingsWidget::ApplyPresetInternal(const FEMRQualityPreset& Pre
 
     if (UGameUserSettings* UserSettings = GEngine->GetGameUserSettings())
     {
-        UserSettings->SetViewDistanceQuality(Preset.QualityLevels.ViewDistanceQuality);
-        UserSettings->SetAntiAliasingQuality(Preset.QualityLevels.AntiAliasingQuality);
-        UserSettings->SetShadowQuality(Preset.QualityLevels.ShadowQuality);
-        UserSettings->SetGlobalIlluminationQuality(Preset.QualityLevels.GlobalIlluminationQuality);
-        UserSettings->SetReflectionQuality(Preset.QualityLevels.ReflectionQuality);
-        UserSettings->SetPostProcessingQuality(Preset.QualityLevels.PostProcessQuality);
-        UserSettings->SetTextureQuality(Preset.QualityLevels.TextureQuality);
-        UserSettings->SetEffectsQuality(Preset.QualityLevels.EffectsQuality);
-        UserSettings->SetFoliageQuality(Preset.QualityLevels.FoliageQuality);
-        UserSettings->SetShadingQuality(Preset.QualityLevels.ShadingQuality);
+        const FQualityLevels EngineLevels = ToEngineLevels(Preset.QualityLevels);
+
+        UserSettings->SetViewDistanceQuality(EngineLevels.ViewDistanceQuality);
+        UserSettings->SetAntiAliasingQuality(EngineLevels.AntiAliasingQuality);
+        UserSettings->SetShadowQuality(EngineLevels.ShadowQuality);
+        UserSettings->SetGlobalIlluminationQuality(EngineLevels.GlobalIlluminationQuality);
+        UserSettings->SetReflectionQuality(EngineLevels.ReflectionQuality);
+        UserSettings->SetPostProcessingQuality(EngineLevels.PostProcessQuality);
+        UserSettings->SetTextureQuality(EngineLevels.TextureQuality);
+        UserSettings->SetEffectsQuality(EngineLevels.EffectsQuality);
+        UserSettings->SetFoliageQuality(EngineLevels.FoliageQuality);
+        UserSettings->SetShadingQuality(EngineLevels.ShadingQuality);
 
         UserSettings->SetResolutionScaleNormalized(Preset.ResolutionScaleNormalized);
         UserSettings->SetVSyncEnabled(Preset.bUseVSync);
