@@ -445,6 +445,12 @@ void AEMRPlayerController::OpenMachineInteractionUI(AEMRPatient* Patient, FGamep
         ActiveMachineWidget->AddToViewport();
         ActiveMachineWidget->InitializeMachineWidget(Patient);
 
+                bWasIgnoringMoveInputBeforeMachineUI = IsMoveInputIgnored();
+                bWasIgnoringLookInputBeforeMachineUI = IsLookInputIgnored();
+
+                SetIgnoreMoveInput(true);
+                SetIgnoreLookInput(true);
+
                 SetShowMouseCursor(true);
 
                 FInputModeGameAndUI InputMode;
@@ -452,11 +458,6 @@ void AEMRPlayerController::OpenMachineInteractionUI(AEMRPatient* Patient, FGamep
                 InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
                 InputMode.SetHideCursorDuringCapture(false);
                 SetInputMode(InputMode);
-
-        if (PlayerCharacter)
-        {
-            PlayerCharacter->DisableInput(this);
-        }
     }
 }
 
@@ -471,7 +472,15 @@ void AEMRPlayerController::CloseMachineInteractionUI()
 
         if (PlayerCharacter)
         {
-                PlayerCharacter->EnableInput(this);
+                if (!bWasIgnoringMoveInputBeforeMachineUI)
+                {
+                        SetIgnoreMoveInput(false);
+                }
+
+                if (!bWasIgnoringLookInputBeforeMachineUI)
+                {
+                        SetIgnoreLookInput(false);
+                }
         }
 
         SetShowMouseCursor(false);

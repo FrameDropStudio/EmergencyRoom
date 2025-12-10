@@ -87,6 +87,8 @@ private:
         TObjectPtr<UEMREmergencyBookWidget> EmergencyBookWidget = nullptr;
 
         bool bEmergencyBookCursorVisibleBeforeOpen = false;
+        bool bWasIgnoringMoveInputBeforeMachineUI = false;
+        bool bWasIgnoringLookInputBeforeMachineUI = false;
 
 
         UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
