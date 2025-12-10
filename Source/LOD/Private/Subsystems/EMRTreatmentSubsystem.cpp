@@ -350,17 +350,51 @@ void UEMRTreatmentSubsystem::AssignPatientToBed(AEMRPatient* Patient, AEMRTreatm
         return;
     }
 
-    ReleaseTreatmentWaitingSeat(Patient);
+    // Prevent double-assignment of the same patient
+    if (AEMRTreatmentBed* ExistingBed = FindBedAssignedToPatient(Patient))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Patient %s is already assigned to bed %s"), *GetNameSafe(Patient), *GetNameSafe(ExistingBed));
+        return;
+    }
 
-	FGameplayTagContainer TreatmentsTags = GetTreatmentsFromPatient(Patient);
-	for (const FGameplayTag& Tag : TreatmentsTags)
-	{
-		ApplyQueueTagToPatient(Patient, Tag);
-	}
-	
-    BedAssignmentsMap.Add(Bed, Patient);
+    // Ensure the bed is effectively free both in the map and on the actor
+    const AEMRPatient* ExistingPatient = BedAssignmentsMap.FindRef(Bed);
+    if (ExistingPatient || Bed->IsOccupied())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Bed %s is already occupied when assigning %s"), *GetNameSafe(Bed), *GetNameSafe(Patient));
+
+        // Requeue the patient so they are not lost
+        if (!WaitingQueue.Contains(Patient))
+        {
+            WaitingQueue.Insert(Patient, 0);
+            AssignTreatmentWaitingSeat(Patient);
+        }
+        return;
+    }
 
     Bed->AssignPatient(Patient);
+
+    // If the bed rejected the patient (e.g., already had one), requeue and abort
+    if (Bed->GetCurrentPatient() != Patient)
+    {
+        UE_LOG(LogTemp, Error, TEXT("[TreatmentSubsystem] Bed %s rejected patient %s during assignment"), *GetNameSafe(Bed), *GetNameSafe(Patient));
+        if (!WaitingQueue.Contains(Patient))
+        {
+            WaitingQueue.Insert(Patient, 0);
+            AssignTreatmentWaitingSeat(Patient);
+        }
+        return;
+    }
+
+    ReleaseTreatmentWaitingSeat(Patient);
+
+        FGameplayTagContainer TreatmentsTags = GetTreatmentsFromPatient(Patient);
+        for (const FGameplayTag& Tag : TreatmentsTags)
+        {
+                ApplyQueueTagToPatient(Patient, Tag);
+        }
+
+    BedAssignmentsMap.Add(Bed, Patient);
 
     if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
