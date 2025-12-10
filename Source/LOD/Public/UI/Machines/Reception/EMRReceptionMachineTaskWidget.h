@@ -2,7 +2,9 @@
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
+#include "Styling/SlateTypes.h"
 #include "UI/Machines/EMRBaseMachineTaskWidget.h"
+#include "TimerManager.h"
 #include "EMRReceptionMachineTaskWidget.generated.h"
 
 class UEMRExamQueueSubsystem;
@@ -52,6 +54,18 @@ protected:
     UFUNCTION(BlueprintCallable, Category = "EMR|Reception")
     void UpdateButtonVisuals(UButton* Button, FGameplayTag ExamTag);
 
+    /** Get required exams for the patient's pathologies */
+    FGameplayTagContainer GetRequiredExamsForPatient(bool& bOutHasRequirementData) const;
+
+    /** Verify the selected exams satisfy the patient requirements */
+    bool DoesSelectionMatchRequirements(const FGameplayTagContainer& RequiredExams, const TArray<FGameplayTag>& SelectedResults, bool bSelectedNone) const;
+
+    /** Play feedback when the validation fails */
+    void PlayValidateErrorFeedback();
+
+    /** Restore validate button visuals after feedback */
+    void ResetValidateButtonVisuals();
+
 private:
     /** Map exam tags to buttons for visual updates */
     UPROPERTY()
@@ -63,6 +77,16 @@ private:
 
     UPROPERTY()
     bool bNoExamNeeded = false;
+
+    /** Cached validate button style for reset after error feedback */
+    FButtonStyle DefaultValidateButtonStyle;
+
+    /** Timer handle for resetting the validate button visuals */
+    FTimerHandle ValidateErrorTimerHandle;
+
+    /** Duration of the error flash on the validate button */
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Reception")
+    float ValidateErrorFlashDuration = 0.35f;
 
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UButton> Button_None;
