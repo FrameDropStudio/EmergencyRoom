@@ -7,6 +7,7 @@
 
 class UEMRLocalizationSubsystem;
 class UEMRSubsystemConfig;
+class UButton;
 class UListView;
 
 USTRUCT(BlueprintType)
@@ -34,6 +35,13 @@ public:
     FText TreatmentsText;
 };
 
+UENUM(BlueprintType)
+enum class EEmergencyBookDisplayMode : uint8
+{
+    Exams,
+    Treatments
+};
+
 UCLASS()
 class UEMREmergencyBookEntryObject : public UObject
 {
@@ -43,9 +51,13 @@ public:
     UPROPERTY()
     FEmergencyBookEntry Entry;
 
-    void Init(const FEmergencyBookEntry& InEntry)
+    UPROPERTY()
+    EEmergencyBookDisplayMode DisplayMode = EEmergencyBookDisplayMode::Exams;
+
+    void Init(const FEmergencyBookEntry& InEntry, EEmergencyBookDisplayMode InDisplayMode)
     {
         Entry = InEntry;
+        DisplayMode = InDisplayMode;
     }
 };
 
@@ -63,8 +75,17 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Book")
     void RefreshBookEntries();
 
+    UFUNCTION(BlueprintCallable, Category = "EMR|Book")
+    void ShowExamRequirements();
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Book")
+    void ShowTreatmentRequirements();
+
     UFUNCTION(BlueprintPure, Category = "EMR|Book")
     const TArray<FEmergencyBookEntry>& GetBookEntries() const { return BookEntries; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Book")
+    EEmergencyBookDisplayMode GetCurrentDisplayMode() const { return CurrentDisplayMode; }
 
 protected:
     UFUNCTION(BlueprintImplementableEvent, Category = "EMR|Book")
@@ -76,9 +97,20 @@ private:
 
     void RebuildListView();
 
+    void BindToggleButtons();
+
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UListView> ListView_BookEntries;
 
+    UPROPERTY(meta = (BindWidgetOptional))
+    TObjectPtr<UButton> Button_ShowExams;
+
+    UPROPERTY(meta = (BindWidgetOptional))
+    TObjectPtr<UButton> Button_ShowTreatments;
+
     UPROPERTY()
     TArray<FEmergencyBookEntry> BookEntries;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Book", meta = (AllowPrivateAccess = "true"))
+    EEmergencyBookDisplayMode CurrentDisplayMode = EEmergencyBookDisplayMode::Exams;
 };

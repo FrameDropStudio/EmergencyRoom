@@ -7,6 +7,7 @@
 
 class UTextBlock;
 class UEMREmergencyBookEntryObject;
+enum class EEmergencyBookDisplayMode : uint8;
 
 UCLASS()
 class LOD_API UEMREmergencyBookEntryWidget : public UUserWidget, public IUserObjectListEntry
