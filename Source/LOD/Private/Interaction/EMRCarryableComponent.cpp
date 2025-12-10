@@ -200,7 +200,7 @@ void UEMRCarryableComponent::UpdateCollisionResponses() const
     {
         SimulatedComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
         SimulatedComponent->SetCollisionResponseToAllChannels(ECR_Block);
-        SimulatedComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+        SimulatedComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
         SimulatedComponent->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
     }
 }

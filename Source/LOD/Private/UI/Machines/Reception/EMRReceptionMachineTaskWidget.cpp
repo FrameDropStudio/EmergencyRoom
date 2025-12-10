@@ -169,7 +169,7 @@ void UEMRReceptionMachineTaskWidget::UpdateButtonVisuals(UButton* Button, FGamep
 
     const bool bIsNoneTag = ExamTag.MatchesTagExact(EMRTags::Abilities::Exam::None);
     const bool bIsSelected = bIsNoneTag ? bNoExamNeeded : SelectedExams.Contains(ExamTag);
-    const bool bIsEnabled = !bNoExamNeeded || bIsNoneTag;
+    const bool bIsButtonEnabled = !bNoExamNeeded || bIsNoneTag;
 
     FButtonStyle ButtonStyle = Button->GetStyle();
 
@@ -181,7 +181,7 @@ void UEMRReceptionMachineTaskWidget::UpdateButtonVisuals(UButton* Button, FGamep
     ButtonStyle.Disabled.TintColor = FSlateColor(DisabledTint);
 
     Button->SetStyle(ButtonStyle);
-    Button->SetIsEnabled(bIsEnabled);
+    Button->SetIsEnabled(bIsButtonEnabled);
 }
 
 void UEMRReceptionMachineTaskWidget::OnValidateButtonClicked()
