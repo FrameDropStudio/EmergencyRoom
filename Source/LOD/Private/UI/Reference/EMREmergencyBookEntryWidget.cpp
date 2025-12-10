@@ -5,7 +5,6 @@
 
 void UEMREmergencyBookEntryWidget::NativeOnListItemObjectSet(UObject* ListItemObject)
 {
-    Super::NativeOnListItemObjectSet(ListItemObject);
 
     const UEMREmergencyBookEntryObject* EntryObject = Cast<UEMREmergencyBookEntryObject>(ListItemObject);
     if (!EntryObject)

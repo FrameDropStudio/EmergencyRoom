@@ -76,7 +76,7 @@ private:
 
     void RebuildListView();
 
-    UPROPERTY(meta = (BindWidgetOptional))
+    UPROPERTY(meta = (BindWidget))
     TObjectPtr<UListView> ListView_BookEntries;
 
     UPROPERTY()

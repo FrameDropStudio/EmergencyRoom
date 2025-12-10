@@ -7,9 +7,7 @@
 UEMRGameplayAbility_ToggleEmergencyBook::UEMRGameplayAbility_ToggleEmergencyBook()
 {
     InstancingPolicy   = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
-
-    AbilityTags.AddTag(EMRTags::Abilities::ToggleEmergencyBook);
+    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalOnly;
 }
 
 
