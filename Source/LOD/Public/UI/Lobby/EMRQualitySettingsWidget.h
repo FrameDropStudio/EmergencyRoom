@@ -3,10 +3,12 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Types/SlateEnums.h"
+#include "Engine/EngineTypes.h"
 #include "EMRQualitySettingsWidget.generated.h"
 
 class UButton;
 class UComboBoxString;
+
 
 USTRUCT(BlueprintType)
 struct FEMRQualityLevelsData
@@ -113,7 +115,7 @@ private:
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UComboBoxString> ComboBox_QualityPreset;
 
-    UPROPERTY(meta = (BindWidgetOptional))
+    UPROPERTY(meta = (BindWidget))
     TObjectPtr<UButton> Button_ApplyPreset;
 
     TMap<FString, FName> OptionLabelToPresetName;
