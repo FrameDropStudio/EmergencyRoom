@@ -226,18 +226,19 @@ bool UEMRGameplayAbility_UseCastTreatment::AttachCastToPatient(AEMRItemActor& Ca
 		return false;
 	}
 
-	UStaticMeshComponent* CastMeshComponent = NewObject<UStaticMeshComponent>(&Patient);
-	if (!CastMeshComponent)
-	{
-		return false;
-	}
+        UStaticMeshComponent* CastMeshComponent = NewObject<UStaticMeshComponent>(&Patient);
+        if (!CastMeshComponent)
+        {
+                return false;
+        }
 
-	CastMeshComponent->SetStaticMesh(CastMesh);
-	CastMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	CastMeshComponent->SetGenerateOverlapEvents(false);
-	CastMeshComponent->SetIsReplicated(true);
-	CastMeshComponent->AttachToComponent(PatientMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, CastSocketName);
-	CastMeshComponent->RegisterComponent();
+        CastMeshComponent->SetStaticMesh(CastMesh);
+        CastMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        CastMeshComponent->SetGenerateOverlapEvents(false);
+        CastMeshComponent->SetIsReplicated(true);
+        CastMeshComponent->ComponentTags.Add(EMRTags::Component::TreatmentAttachment.GetTagName());
+        CastMeshComponent->AttachToComponent(PatientMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, CastSocketName);
+        CastMeshComponent->RegisterComponent();
 
-	return true;
+        return true;
 }

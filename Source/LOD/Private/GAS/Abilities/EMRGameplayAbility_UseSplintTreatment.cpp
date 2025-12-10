@@ -224,18 +224,19 @@ bool UEMRGameplayAbility_UseSplintTreatment::AttachSplintToPatient(AEMRItemActor
 		return false;
 	}
 
-	UStaticMeshComponent* SplintMeshComponent = NewObject<UStaticMeshComponent>(&Patient);
-	if (!SplintMeshComponent)
-	{
-		return false;
-	}
+        UStaticMeshComponent* SplintMeshComponent = NewObject<UStaticMeshComponent>(&Patient);
+        if (!SplintMeshComponent)
+        {
+                return false;
+        }
 
-	SplintMeshComponent->SetStaticMesh(SplintMesh);
-	SplintMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	SplintMeshComponent->SetGenerateOverlapEvents(false);
-	SplintMeshComponent->SetIsReplicated(true);
-	SplintMeshComponent->AttachToComponent(PatientMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, SplintSocketName);
-	SplintMeshComponent->RegisterComponent();
+        SplintMeshComponent->SetStaticMesh(SplintMesh);
+        SplintMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        SplintMeshComponent->SetGenerateOverlapEvents(false);
+        SplintMeshComponent->SetIsReplicated(true);
+        SplintMeshComponent->ComponentTags.Add(EMRTags::Component::TreatmentAttachment.GetTagName());
+        SplintMeshComponent->AttachToComponent(PatientMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, SplintSocketName);
+        SplintMeshComponent->RegisterComponent();
 
-	return true;
+        return true;
 }

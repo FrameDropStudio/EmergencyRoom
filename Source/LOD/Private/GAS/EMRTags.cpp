@@ -3,11 +3,20 @@
 
 namespace EMRTags
 {
-	
-	// ------------------------------------------------------------------------
-	// GameplayMessageSubsystem
-	// ------------------------------------------------------------------------
-	namespace GMS
+
+        // ------------------------------------------------------------------------
+        // Components
+        // ------------------------------------------------------------------------
+        namespace Component
+        {
+                UE_DEFINE_GAMEPLAY_TAG_COMMENT(TreatmentAttachment, "EMR.Component.TreatmentAttachment", "Tag added to dynamic components attached to patients so they can be cleaned up when pooled");
+        }
+
+
+        // ------------------------------------------------------------------------
+        // GameplayMessageSubsystem
+        // ------------------------------------------------------------------------
+        namespace GMS
 	{
 		namespace AI
 		{

@@ -21,7 +21,7 @@ class AEMRPatient : public ACharacter, public IAbilitySystemInterface, public IE
 	GENERATED_BODY()
 
 public:
-	AEMRPatient();
+    AEMRPatient();
 
 	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 
