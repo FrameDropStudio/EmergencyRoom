@@ -198,7 +198,7 @@ void UEMRReceptionMachineTaskWidget::OnValidateButtonClicked()
 {
     const TArray<FGameplayTag> Results = GetSelectedExams();
 
-    if (!CanSubmitResults(Results))
+    if (!CanSubmitResults_Implementation(Results))
     {
         PlayValidateErrorFeedback();
         return;
@@ -258,6 +258,7 @@ FGameplayTagContainer UEMRReceptionMachineTaskWidget::GetPatientPathologies() co
 
     return PatientData->GetPathologies();
 }
+
 
 bool UEMRReceptionMachineTaskWidget::CanSubmitResults_Implementation(const TArray<FGameplayTag>& Results) const
 {
@@ -376,6 +377,7 @@ FGameplayTagContainer UEMRReceptionMachineTaskWidget::GetRequiredExamsForPatient
     return RequiredExams;
 }
 
+
 bool UEMRReceptionMachineTaskWidget::DoesSelectionMatchRequirements(const FGameplayTagContainer& RequiredExams, const TArray<FGameplayTag>& SelectedResults, bool bSelectedNone) const
 {
     if (RequiredExams.IsEmpty())
@@ -383,7 +385,7 @@ bool UEMRReceptionMachineTaskWidget::DoesSelectionMatchRequirements(const FGamep
         return bSelectedNone;
     }
 
-    if (bSelectedNone || SelectedResults.Num() != RequiredExams.Num())
+    if (SelectedResults.Num() != RequiredExams.Num())
     {
         return false;
     }
