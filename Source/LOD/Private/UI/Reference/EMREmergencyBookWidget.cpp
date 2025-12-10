@@ -5,6 +5,7 @@
 #include "Framework/EMRAssetManager.h"
 #include "Subsystems/EMRLocalizationSubsystem.h"
 #include "Subsystems/EMRSubsystemConfig.h"
+#include "Components/Button.h"
 #include "Components/ListView.h"
 
 
@@ -12,6 +13,7 @@ void UEMREmergencyBookWidget::NativeConstruct()
 {
     Super::NativeConstruct();
 
+    BindToggleButtons();
     RefreshBookEntries();
 }
 
@@ -165,4 +167,20 @@ void UEMREmergencyBookWidget::RebuildListView()
     }
 
     ListView_BookEntries->RegenerateAllEntries();
+}
+
+
+void UEMREmergencyBookWidget::BindToggleButtons()
+{
+    if (Button_ShowExams)
+    {
+        Button_ShowExams->OnClicked.Clear();
+        Button_ShowExams->OnClicked.AddDynamic(this, &UEMREmergencyBookWidget::ShowExamRequirements);
+    }
+
+    if (Button_ShowTreatments)
+    {
+        Button_ShowTreatments->OnClicked.Clear();
+        Button_ShowTreatments->OnClicked.AddDynamic(this, &UEMREmergencyBookWidget::ShowTreatmentRequirements);
+    }
 }

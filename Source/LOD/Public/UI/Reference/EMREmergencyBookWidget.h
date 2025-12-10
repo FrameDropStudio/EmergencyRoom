@@ -7,6 +7,7 @@
 
 class UEMRLocalizationSubsystem;
 class UEMRSubsystemConfig;
+class UButton;
 class UListView;
 
 USTRUCT(BlueprintType)
@@ -96,8 +97,16 @@ private:
 
     void RebuildListView();
 
+    void BindToggleButtons();
+
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UListView> ListView_BookEntries;
+
+    UPROPERTY(meta = (BindWidgetOptional))
+    TObjectPtr<UButton> Button_ShowExams;
+
+    UPROPERTY(meta = (BindWidgetOptional))
+    TObjectPtr<UButton> Button_ShowTreatments;
 
     UPROPERTY()
     TArray<FEmergencyBookEntry> BookEntries;
