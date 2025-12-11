@@ -56,6 +56,9 @@ public:
 	FGameplayTag GetUseItemTag() const { return UseItemTag; }
     TSubclassOf<AActor> GetWorldItemClass() const { return WorldItemClass; }
     UStaticMesh* GetWorldItemMesh() const;
+    FVector GetFirstPersonMeshRelativeLocation() const { return FirstPersonMeshRelativeLocation; }
+    FRotator GetFirstPersonMeshRelativeRotation() const { return FirstPersonMeshRelativeRotation; }
+    FVector GetFirstPersonMeshRelativeScale() const { return FirstPersonMeshRelativeScale; }
 	
 private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
@@ -87,4 +90,13 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
     TSoftObjectPtr<UStaticMesh> WorldItemMesh = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
+    FVector FirstPersonMeshRelativeLocation = FVector::ZeroVector;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
+    FRotator FirstPersonMeshRelativeRotation = FRotator::ZeroRotator;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
+    FVector FirstPersonMeshRelativeScale = FVector::OneVector;
 };
