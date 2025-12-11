@@ -45,9 +45,6 @@ protected:
     UPROPERTY(meta = (BindWidget))
     UTextBlock* Text_NightShiftName = nullptr;
 
-    UPROPERTY(meta = (BindWidget))
-    UTextBlock* Text_Status = nullptr;
-
 private:
     UPROPERTY()
     TObjectPtr<UEMRNightShiftDefinition> BoundDefinition = nullptr;

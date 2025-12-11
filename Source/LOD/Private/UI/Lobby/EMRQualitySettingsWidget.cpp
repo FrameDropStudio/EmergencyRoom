@@ -8,9 +8,9 @@
 
 namespace
 {
-    FQualityLevels ToEngineLevels(const FEMRQualityLevelsData& Data)
+	Scalability::FQualityLevels ToEngineLevels(const FEMRQualityLevelsData& Data)
     {
-        FQualityLevels Levels;
+	    Scalability::FQualityLevels Levels;
         Levels.ViewDistanceQuality = Data.ViewDistanceQuality;
         Levels.AntiAliasingQuality = Data.AntiAliasingQuality;
         Levels.ShadowQuality = Data.ShadowQuality;
@@ -202,7 +202,7 @@ void UEMRQualitySettingsWidget::ApplyPresetInternal(const FEMRQualityPreset& Pre
 
     if (UGameUserSettings* UserSettings = GEngine->GetGameUserSettings())
     {
-        const FQualityLevels EngineLevels = ToEngineLevels(Preset.QualityLevels);
+        const Scalability::FQualityLevels EngineLevels = ToEngineLevels(Preset.QualityLevels);
 
         UserSettings->SetViewDistanceQuality(EngineLevels.ViewDistanceQuality);
         UserSettings->SetAntiAliasingQuality(EngineLevels.AntiAliasingQuality);
@@ -211,7 +211,7 @@ void UEMRQualitySettingsWidget::ApplyPresetInternal(const FEMRQualityPreset& Pre
         UserSettings->SetReflectionQuality(EngineLevels.ReflectionQuality);
         UserSettings->SetPostProcessingQuality(EngineLevels.PostProcessQuality);
         UserSettings->SetTextureQuality(EngineLevels.TextureQuality);
-        UserSettings->SetEffectsQuality(EngineLevels.EffectsQuality);
+    	UserSettings->SetVisualEffectQuality(EngineLevels.EffectsQuality);
         UserSettings->SetFoliageQuality(EngineLevels.FoliageQuality);
         UserSettings->SetShadingQuality(EngineLevels.ShadingQuality);
 

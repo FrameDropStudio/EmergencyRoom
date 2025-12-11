@@ -43,17 +43,11 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "EMR|UI|Patient", meta = (DisplayName = "On Post Vital Stats Updated"))
 	void BP_OnPostVitalStatsUpdated(const FEMRPatientUIData& UIData);
 
-	/** Optional Blueprint hook called after phase changes */
-	UFUNCTION(BlueprintImplementableEvent, Category = "EMR|UI|Patient", meta = (DisplayName = "On Post Phase Changed"))
-	void BP_OnPostPhaseChanged(FGameplayTag NewPhase);
 
 
 private:
 	UFUNCTION()
 	void OnVitalStatsUpdated(const FEMRPatientUIData& UIData);
-	
-	UFUNCTION()
-	void OnPhaseChanged(FGameplayTag NewPhase);
 	
 
 	/** Builds the cache from the Data Table */
@@ -73,16 +67,10 @@ private:
 	TObjectPtr<UTextBlock> Text_PatientType;
 
 	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UImage> Image_Portrait;
-
-	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> Text_Pathologies;
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> Text_Symptoms; 
-	
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UTextBlock> Text_CurrentPhase;
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> Text_HeartRate;

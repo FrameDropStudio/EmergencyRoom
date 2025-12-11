@@ -24,9 +24,4 @@ void UEMRHubNightShiftEntryWidget::NativeOnListItemObjectSet(UObject* ListItemOb
 
         Text_NightShiftName->SetText(NameToShow);
     }
-
-    if (Text_Status)
-    {
-        Text_Status->SetText(bIsUnlocked ? FText::FromString(TEXT("Déverrouillé")) : FText::FromString(TEXT("Verrouillé")));
-    }
 }

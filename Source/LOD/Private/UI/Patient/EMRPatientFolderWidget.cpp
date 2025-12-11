@@ -3,7 +3,6 @@
 
 #include "Components/TextBlock.h"
 #include "Components/ProgressBar.h"
-#include "Components/Image.h"
 #include "Subsystems/EMRLocalizationSubsystem.h"
 #include "UI/Patient/EMRPatientUIController.h"
 
@@ -36,7 +35,6 @@ void UEMRPatientFolderWidget::InitializePatientFolder(UEMRPatientUIController* I
 
     // Bind to UIController events
     UIController->OnVitalStatsUpdated.AddDynamic(this, &UEMRPatientFolderWidget::OnVitalStatsUpdated);
-    UIController->OnPhaseChanged.AddDynamic(this, &UEMRPatientFolderWidget::OnPhaseChanged);
 
     // Initial update
     FEMRPatientUIData InitialData = UIController->GetPatientUIData();
@@ -49,7 +47,6 @@ void UEMRPatientFolderWidget::Cleanup()
     if (UIController)
     {
         UIController->OnVitalStatsUpdated.RemoveDynamic(this, &UEMRPatientFolderWidget::OnVitalStatsUpdated);
-        UIController->OnPhaseChanged.RemoveDynamic(this, &UEMRPatientFolderWidget::OnPhaseChanged);
         UIController = nullptr;
     }
 }
@@ -92,18 +89,7 @@ void UEMRPatientFolderWidget::OnVitalStatsUpdated(const FEMRPatientUIData& UIDat
         Text_PatientType->SetText(LocalizationSubsystem->GetLocalizedTag(UIData.PatientType));
     }
 
-    if (Image_Portrait)
-    {
-        // Load portrait texture asynchronously
-        if (UIData.Portrait.IsValid())
-        {
-            UTexture2D* Portrait = UIData.Portrait.Get();
-            if (Portrait)
-            {
-                Image_Portrait->SetBrushFromTexture(Portrait);
-            }
-        }
-    }
+ 
 
     // Medical
     if (Text_Pathologies)
@@ -119,13 +105,7 @@ void UEMRPatientFolderWidget::OnVitalStatsUpdated(const FEMRPatientUIData& UIDat
     	UIData.Symptoms.GetGameplayTagArray(SymptomsArray);
     	Text_Symptoms->SetText(LocalizationSubsystem->GetLocalizedList(SymptomsArray));
     }
-
-    // Phase
-    if (Text_CurrentPhase)
-    {
-        Text_CurrentPhase->SetText(LocalizationSubsystem->GetLocalizedTag(UIData.CurrentPhase));
-    }
-
+	
 	
     // Vital Stats
     if (Text_HeartRate)
@@ -168,18 +148,4 @@ void UEMRPatientFolderWidget::OnVitalStatsUpdated(const FEMRPatientUIData& UIDat
 
     // Call optional Blueprint hook
     BP_OnPostVitalStatsUpdated(UIData);
-}
-
-
-void UEMRPatientFolderWidget::OnPhaseChanged(FGameplayTag NewPhase)
-{
-    UEMRLocalizationSubsystem* LocalizationSubsystem = GetGameInstance()->GetSubsystem<UEMRLocalizationSubsystem>();
-    
-    if (Text_CurrentPhase && LocalizationSubsystem)
-    {
-        Text_CurrentPhase->SetText(LocalizationSubsystem->GetLocalizedTag(NewPhase));
-    }
-
-    // Call optional Blueprint hook
-    BP_OnPostPhaseChanged(NewPhase);
 }

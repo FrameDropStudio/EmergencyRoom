@@ -17,10 +17,8 @@
 #include "Framework/EMRNightShiftGameState.h"
 #include "UI/EMRGameplayWidget.h"
 #include "UI/Reference/EMREmergencyBookWidget.h"
-#include "Environment/EMRWaitingRoomArea.h"
-#include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "Interaction/EMRBaseMachine.h"
-#include "EngineUtils.h"
+
 
 
 void AEMRPlayerController::OnPossess(APawn* InPawn)
