@@ -35,9 +35,11 @@ private:
     void HandleRunPhaseChanged(EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/);
     void UpdateNightShiftWidgetsVisibility();
 	
-	void SetOwningPawnInputEnabled(bool bIsPawnInputEnabled);
-	void SetFocusToGameAndUI();
-	void SetFocusToGameOnly();
+        void SetOwningPawnInputEnabled(bool bIsPawnInputEnabled);
+        void SetFocusToGameAndUI();
+        void SetFocusToGameOnly();
+        void UpdateInputStateForHub(bool bIsInHub);
+        UWidget* GetHubWidgetToFocus() const;
 	
 
     UPROPERTY(meta = (BindWidget))

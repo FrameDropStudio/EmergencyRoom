@@ -68,9 +68,9 @@ void UEMRGameplayWidget::OpenShop()
 void UEMRGameplayWidget::CloseShop()
 {
 	PlayAnimationReverse(ShopPopupAnimation);
-	Widget_Shop->SetVisibility(ESlateVisibility::HitTestInvisible);
-	GetOwningPlayer()->SetShowMouseCursor(false);
-	SetFocusToGameOnly();
+        Widget_Shop->SetVisibility(ESlateVisibility::HitTestInvisible);
+        GetOwningPlayer()->SetShowMouseCursor(false);
+        SetFocusToGameOnly();
 }
 
 
@@ -164,4 +164,53 @@ void UEMRGameplayWidget::UpdateNightShiftWidgetsVisibility()
                 Widget_NightShiftSummary->SetVisibility(
                         bBetweenNightShiftsInCycle ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
         }
+
+        UpdateInputStateForHub(bIsInHub);
+}
+
+
+void UEMRGameplayWidget::UpdateInputStateForHub(bool bIsInHub)
+{
+        if (APlayerController* PlayerController = GetOwningPlayer())
+        {
+                if (bIsInHub)
+                {
+                        if (UWidget* FocusWidget = GetHubWidgetToFocus())
+                        {
+                                FInputModeGameAndUI GameAndUIInputMode;
+                                GameAndUIInputMode.SetHideCursorDuringCapture(false);
+                                GameAndUIInputMode.SetWidgetToFocus(FocusWidget->TakeWidget());
+                                PlayerController->SetInputMode(GameAndUIInputMode);
+
+                                FocusWidget->SetFocus();
+                        }
+                        else
+                        {
+                                SetFocusToGameAndUI();
+                        }
+
+                        PlayerController->SetShowMouseCursor(true);
+                }
+                else
+                {
+                        PlayerController->SetShowMouseCursor(false);
+                        SetFocusToGameOnly();
+                }
+        }
+}
+
+
+UWidget* UEMRGameplayWidget::GetHubWidgetToFocus() const
+{
+        if (Widget_NightShiftSelection && Widget_NightShiftSelection->GetVisibility() == ESlateVisibility::Visible)
+        {
+                return Widget_NightShiftSelection;
+        }
+
+        if (Widget_NightShiftSummary && Widget_NightShiftSummary->GetVisibility() == ESlateVisibility::Visible)
+        {
+                return Widget_NightShiftSummary;
+        }
+
+        return nullptr;
 }
