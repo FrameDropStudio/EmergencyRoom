@@ -23,6 +23,9 @@ class USpringArmComponent;
 class UInputAction;
 class AEMRItemBox;
 class UEMRInteractableDetectionComponent;
+class UStaticMeshComponent;
+struct FTimerHandle;
+class AActor;
 
 UCLASS()
 class AEMRPlayerCharacter : public ACharacter
@@ -59,14 +62,29 @@ TWeakObjectPtr<AActor> PreviousInteractableTarget;
 	
 private:
 	
-	UPROPERTY(VisibleDefaultsOnly, Category = "EMR|View")
-	TObjectPtr<USpringArmComponent> CameraBoom = nullptr;
+        UPROPERTY(VisibleDefaultsOnly, Category = "EMR|View")
+        TObjectPtr<USpringArmComponent> CameraBoom = nullptr;
 
-	UPROPERTY(VisibleDefaultsOnly, Category = "EMR|View")
-	TObjectPtr<UCameraComponent> Camera = nullptr;
+        UPROPERTY(VisibleDefaultsOnly, Category = "EMR|View")
+        TObjectPtr<UCameraComponent> Camera = nullptr;
 
-	UPROPERTY(EditAnywhere, Category="Camera", meta=(ClampMin="0.1", ClampMax="5.0", UIMin="0.1", UIMax="5.0"))
-	float LookSensitivity = 1.0f;
+        UPROPERTY(VisibleDefaultsOnly, Category = "EMR|Carry|FirstPerson")
+        TObjectPtr<UStaticMeshComponent> FirstPersonCarriedItemMesh = nullptr;
+
+        UPROPERTY(EditAnywhere, Category="Camera", meta=(ClampMin="0.1", ClampMax="5.0", UIMin="0.1", UIMax="5.0"))
+        float LookSensitivity = 1.0f;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson", meta = (ClampMin = "0.05"))
+        float FirstPersonCarriedItemRefreshInterval = 0.15f;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
+        FVector FirstPersonCarriedItemOffset = FVector(30.f, 12.f, -12.f);
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
+        FRotator FirstPersonCarriedItemRotation = FRotator(0.f, 90.f, 0.f);
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
+        FVector FirstPersonCarriedItemScale = FVector(0.45f);
 	
 	/**********************************************************************/
 	/*                             Inputs                                 */
@@ -80,6 +98,13 @@ private:
     void HandleAbilityInput(EAbilityInputID AbilityInputID);
    //void LogGrantedAbilities() const;
     void SetInputEnabled(const bool bIsEnabled);
+
+        void InitializeFirstPersonCarriedItemMesh();
+        void StartCarriedItemRefreshTimer();
+        void StopCarriedItemRefreshTimer();
+        void RefreshFirstPersonCarriedItem();
+        void AttachFirstPersonMeshToCamera();
+        class AActor* FindCarriedActor() const;
 
 	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
@@ -96,6 +121,12 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
     TMap<EAbilityInputID, TObjectPtr<const UInputAction>> GameplayAbilityInputActions;
+
+        UPROPERTY()
+        FTimerHandle CarriedItemRefreshHandle;
+
+        UPROPERTY()
+        TWeakObjectPtr<AActor> CachedCarriedActor;
 
 	
 
