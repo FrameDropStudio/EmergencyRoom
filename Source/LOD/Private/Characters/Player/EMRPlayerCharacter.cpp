@@ -244,9 +244,6 @@ void AEMRPlayerCharacter::InitializeFirstPersonCarriedItemMesh()
 {
     if (FirstPersonCarriedItemMesh)
     {
-        FirstPersonCarriedItemMesh->SetRelativeLocation(FirstPersonCarriedItemOffset);
-        FirstPersonCarriedItemMesh->SetRelativeRotation(FirstPersonCarriedItemRotation);
-        FirstPersonCarriedItemMesh->SetRelativeScale3D(FirstPersonCarriedItemScale);
         FirstPersonCarriedItemMesh->SetHiddenInGame(true);
 
         AttachFirstPersonMeshToCamera();

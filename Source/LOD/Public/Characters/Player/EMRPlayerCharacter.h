@@ -76,15 +76,6 @@ private:
 
         UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson", meta = (ClampMin = "0.05"))
         float FirstPersonCarriedItemRefreshInterval = 0.15f;
-
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
-        FVector FirstPersonCarriedItemOffset = FVector(30.f, 12.f, -12.f);
-
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
-        FRotator FirstPersonCarriedItemRotation = FRotator(0.f, 90.f, 0.f);
-
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
-        FVector FirstPersonCarriedItemScale = FVector(0.45f);
 	
 	/**********************************************************************/
 	/*                             Inputs                                 */
