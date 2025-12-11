@@ -320,11 +320,17 @@ void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
     CachedCarriedActor = CarriedActor;
 
     UStaticMesh* CarriedMesh = nullptr;
+    FVector RelativeLocation = FVector::ZeroVector;
+    FRotator RelativeRotation = FRotator::ZeroRotator;
+    FVector RelativeScale = FVector::OneVector;
     if (const AEMRItemActor* ItemActor = Cast<AEMRItemActor>(CarriedActor))
     {
         if (const UEMRItemData* ItemData = ItemActor->GetItemData())
         {
             CarriedMesh = ItemData->GetWorldItemMesh();
+            RelativeLocation = ItemData->GetFirstPersonMeshRelativeLocation();
+            RelativeRotation = ItemData->GetFirstPersonMeshRelativeRotation();
+            RelativeScale = ItemData->GetFirstPersonMeshRelativeScale();
         }
 
         if (!CarriedMesh)
@@ -341,6 +347,9 @@ void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
     }
 
     FirstPersonCarriedItemMesh->SetStaticMesh(CarriedMesh);
+    FirstPersonCarriedItemMesh->SetRelativeLocation(RelativeLocation);
+    FirstPersonCarriedItemMesh->SetRelativeRotation(RelativeRotation);
+    FirstPersonCarriedItemMesh->SetRelativeScale3D(RelativeScale);
     const bool bShouldShowMesh = CarriedMesh != nullptr && CarriedActor != nullptr;
     FirstPersonCarriedItemMesh->SetHiddenInGame(!bShouldShowMesh);
 }
