@@ -59,12 +59,16 @@ TWeakObjectPtr<AActor> PreviousInteractableTarget;
 	/**********************************************************************/
 	/*                             Camera                                 */
 	/**********************************************************************/
+
+
+
+
 	
 private:
 	
-        UPROPERTY(VisibleDefaultsOnly, Category = "EMR|View")
-        TObjectPtr<USpringArmComponent> CameraBoom = nullptr;
-
+		UPROPERTY(VisibleDefaultsOnly, Category = "EMR|View")
+		TObjectPtr<USpringArmComponent> CameraBoom = nullptr;
+	
         UPROPERTY(VisibleDefaultsOnly, Category = "EMR|View")
         TObjectPtr<UCameraComponent> Camera = nullptr;
 

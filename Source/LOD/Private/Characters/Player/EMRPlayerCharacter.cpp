@@ -17,6 +17,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Camera/CameraComponent.h"
 #include "TimerManager.h"
+#include "GameFramework/SpringArmComponent.h"
 
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
@@ -24,19 +25,27 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
     // Character won't follow camera movement
     bUseControllerRotationYaw = false;
     bUseControllerRotationPitch = false;
-        bUseControllerRotationRoll = false;
+	bUseControllerRotationRoll = false;
 
-        GetCharacterMovement()->bOrientRotationToMovement = false;
+	GetCharacterMovement()->bOrientRotationToMovement = false;
     GetCharacterMovement()->bUseControllerDesiredRotation = true;
     // -1 in yaw make the rotation instant
     GetCharacterMovement()->RotationRate = FRotator(0.f, -1.f, 0.f);
 
     InteractableDetectionComponent = CreateDefaultSubobject<UEMRInteractableDetectionComponent>(TEXT("InteractableDetectionComponent"));
 
+	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("SprinArm"));
+	CameraBoom->SetupAttachment(GetRootComponent());
+	CameraBoom->bUsePawnControlRotation = true;
+	CameraBoom->TargetArmLength = 0.f;
+
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(CameraBoom);
+	
     FirstPersonCarriedItemMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FirstPersonCarriedItemMesh"));
     if (FirstPersonCarriedItemMesh)
     {
-        FirstPersonCarriedItemMesh->SetupAttachment(GetRootComponent());
+    	FirstPersonCarriedItemMesh->SetupAttachment(Camera);
         FirstPersonCarriedItemMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         FirstPersonCarriedItemMesh->SetGenerateOverlapEvents(false);
         FirstPersonCarriedItemMesh->SetHiddenInGame(true);
@@ -245,8 +254,6 @@ void AEMRPlayerCharacter::InitializeFirstPersonCarriedItemMesh()
     if (FirstPersonCarriedItemMesh)
     {
         FirstPersonCarriedItemMesh->SetHiddenInGame(true);
-
-        AttachFirstPersonMeshToCamera();
     }
 
     if (IsLocallyControlled())
@@ -281,23 +288,6 @@ void AEMRPlayerCharacter::StopCarriedItemRefreshTimer()
 }
 
 
-void AEMRPlayerCharacter::AttachFirstPersonMeshToCamera()
-{
-    if (!FirstPersonCarriedItemMesh)
-    {
-        return;
-    }
-
-    UCameraComponent* TargetCamera = Camera ? Camera.Get() : FindComponentByClass<UCameraComponent>();
-    USceneComponent* AttachTarget = TargetCamera ? static_cast<USceneComponent*>(TargetCamera) : GetRootComponent();
-
-    if (AttachTarget && FirstPersonCarriedItemMesh->GetAttachParent() != AttachTarget)
-    {
-        FirstPersonCarriedItemMesh->SetupAttachment(AttachTarget);
-    }
-}
-
-
 void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
 {
     if (!FirstPersonCarriedItemMesh)
@@ -313,8 +303,7 @@ void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
         StopCarriedItemRefreshTimer();
         return;
     }
-
-    AttachFirstPersonMeshToCamera();
+	
 
     AActor* CarriedActor = FindCarriedActor();
     CachedCarriedActor = CarriedActor;
