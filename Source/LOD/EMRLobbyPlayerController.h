@@ -6,6 +6,7 @@
 
 class AEMRLobbyGameMode;
 class AEMRLobbyPlayerState;
+class UEMRLobbyMenuWidget;
 
 UCLASS()
 class LOD_API AEMRLobbyPlayerController : public APlayerController
@@ -21,4 +22,18 @@ public:
 
 protected:
     virtual void BeginPlayingState() override;
+
+    /** Spawn and display the lobby UI for the local player. */
+    void ShowLobbyWidget();
+
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+protected:
+    /** Widget class to instantiate when entering the lobby. */
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+    TSubclassOf<UEMRLobbyMenuWidget> LobbyMenuWidgetClass;
+
+    /** Instance of the lobby UI for this player. */
+    UPROPERTY()
+    TObjectPtr<UEMRLobbyMenuWidget> LobbyMenuWidget;
 };
