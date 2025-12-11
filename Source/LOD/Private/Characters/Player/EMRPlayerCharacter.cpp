@@ -11,6 +11,12 @@
 #include "Components/EMRInteractableDetectionComponent.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Interfaces/EMRInteractableInterface.h"
+#include "Interaction/EMRCarryableComponent.h"
+#include "Shop/EMRItemActor.h"
+#include "Shop/EMRItemData.h"
+#include "Components/StaticMeshComponent.h"
+#include "Camera/CameraComponent.h"
+#include "TimerManager.h"
 
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
@@ -18,14 +24,26 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
     // Character won't follow camera movement
     bUseControllerRotationYaw = false;
     bUseControllerRotationPitch = false;
-	bUseControllerRotationRoll = false;
-	
-	GetCharacterMovement()->bOrientRotationToMovement = false;
+        bUseControllerRotationRoll = false;
+
+        GetCharacterMovement()->bOrientRotationToMovement = false;
     GetCharacterMovement()->bUseControllerDesiredRotation = true;
     // -1 in yaw make the rotation instant
     GetCharacterMovement()->RotationRate = FRotator(0.f, -1.f, 0.f);
 
     InteractableDetectionComponent = CreateDefaultSubobject<UEMRInteractableDetectionComponent>(TEXT("InteractableDetectionComponent"));
+
+    FirstPersonCarriedItemMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FirstPersonCarriedItemMesh"));
+    if (FirstPersonCarriedItemMesh)
+    {
+        FirstPersonCarriedItemMesh->SetupAttachment(GetRootComponent());
+        FirstPersonCarriedItemMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        FirstPersonCarriedItemMesh->SetGenerateOverlapEvents(false);
+        FirstPersonCarriedItemMesh->SetHiddenInGame(true);
+        FirstPersonCarriedItemMesh->SetOnlyOwnerSee(true);
+        FirstPersonCarriedItemMesh->SetCastShadow(false);
+        FirstPersonCarriedItemMesh->bCastDynamicShadow = false;
+    }
 }
 
 
@@ -39,6 +57,8 @@ void AEMRPlayerCharacter::BeginPlay()
     {
         InteractableDetectionComponent->OnTargetChanged.AddDynamic(this, &ThisClass::HandleInteractableTargetChanged);
     }
+
+    InitializeFirstPersonCarriedItemMesh();
 }
 
 
@@ -46,10 +66,12 @@ void AEMRPlayerCharacter::PawnClientRestart()
 {
     Super::PawnClientRestart();
 
-	CachedAbilitySystemComponent = nullptr;
-	CachedPlayerController = GetController<APlayerController>();
-	
-	AddGameplayMappingContext();
+        CachedAbilitySystemComponent = nullptr;
+        CachedPlayerController = GetController<APlayerController>();
+
+        AddGameplayMappingContext();
+
+        InitializeFirstPersonCarriedItemMesh();
 }
 
 
@@ -204,8 +226,8 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
 
 void AEMRPlayerCharacter::SetInputEnabled(const bool bIsEnabled)
 {
-	APlayerController* PlayerController = CachedPlayerController.Get();
-	if (!PlayerController) { return; }
+        APlayerController* PlayerController = CachedPlayerController.Get();
+        if (!PlayerController) { return; }
 	
 	if (bIsEnabled)
 	{
@@ -213,16 +235,147 @@ void AEMRPlayerCharacter::SetInputEnabled(const bool bIsEnabled)
 	}
 	else
 	{
-		DisableInput(PlayerController);	
-	}
+                DisableInput(PlayerController);
+        }
+}
+
+
+void AEMRPlayerCharacter::InitializeFirstPersonCarriedItemMesh()
+{
+    if (FirstPersonCarriedItemMesh)
+    {
+        FirstPersonCarriedItemMesh->SetHiddenInGame(true);
+
+        AttachFirstPersonMeshToCamera();
+    }
+
+    if (IsLocallyControlled())
+    {
+        StartCarriedItemRefreshTimer();
+        RefreshFirstPersonCarriedItem();
+    }
+}
+
+
+void AEMRPlayerCharacter::StartCarriedItemRefreshTimer()
+{
+    if (!IsLocallyControlled() || !GetWorld())
+    {
+        return;
+    }
+
+    if (!GetWorldTimerManager().IsTimerActive(CarriedItemRefreshHandle))
+    {
+        const float Interval = FMath::Max(FirstPersonCarriedItemRefreshInterval, 0.05f);
+        GetWorldTimerManager().SetTimer(CarriedItemRefreshHandle, this, &ThisClass::RefreshFirstPersonCarriedItem, Interval, true);
+    }
+}
+
+
+void AEMRPlayerCharacter::StopCarriedItemRefreshTimer()
+{
+    if (GetWorld())
+    {
+        GetWorldTimerManager().ClearTimer(CarriedItemRefreshHandle);
+    }
+}
+
+
+void AEMRPlayerCharacter::AttachFirstPersonMeshToCamera()
+{
+    if (!FirstPersonCarriedItemMesh)
+    {
+        return;
+    }
+
+    UCameraComponent* TargetCamera = Camera ? Camera.Get() : FindComponentByClass<UCameraComponent>();
+    USceneComponent* AttachTarget = TargetCamera ? static_cast<USceneComponent*>(TargetCamera) : GetRootComponent();
+
+    if (AttachTarget && FirstPersonCarriedItemMesh->GetAttachParent() != AttachTarget)
+    {
+        FirstPersonCarriedItemMesh->SetupAttachment(AttachTarget);
+    }
+}
+
+
+void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
+{
+    if (!FirstPersonCarriedItemMesh)
+    {
+        return;
+    }
+
+    if (!IsLocallyControlled())
+    {
+        FirstPersonCarriedItemMesh->SetStaticMesh(nullptr);
+        FirstPersonCarriedItemMesh->SetHiddenInGame(true);
+        CachedCarriedActor = nullptr;
+        StopCarriedItemRefreshTimer();
+        return;
+    }
+
+    AttachFirstPersonMeshToCamera();
+
+    AActor* CarriedActor = FindCarriedActor();
+    CachedCarriedActor = CarriedActor;
+
+    UStaticMesh* CarriedMesh = nullptr;
+    if (const AEMRItemActor* ItemActor = Cast<AEMRItemActor>(CarriedActor))
+    {
+        if (const UEMRItemData* ItemData = ItemActor->GetItemData())
+        {
+            CarriedMesh = ItemData->GetWorldItemMesh();
+        }
+
+        if (!CarriedMesh)
+        {
+            if (const UStaticMeshComponent* StaticMeshComponent = ItemActor->FindComponentByClass<UStaticMeshComponent>())
+            {
+                CarriedMesh = StaticMeshComponent->GetStaticMesh();
+            }
+        }
+    }
+    else if (const UStaticMeshComponent* StaticMeshComponent = CarriedActor ? CarriedActor->FindComponentByClass<UStaticMeshComponent>() : nullptr)
+    {
+        CarriedMesh = StaticMeshComponent->GetStaticMesh();
+    }
+
+    FirstPersonCarriedItemMesh->SetStaticMesh(CarriedMesh);
+    const bool bShouldShowMesh = CarriedMesh != nullptr && CarriedActor != nullptr;
+    FirstPersonCarriedItemMesh->SetHiddenInGame(!bShouldShowMesh);
+}
+
+
+AActor* AEMRPlayerCharacter::FindCarriedActor() const
+{
+    TArray<AActor*> AttachedActors;
+    GetAttachedActors(AttachedActors);
+
+    for (AActor* Attached : AttachedActors)
+    {
+        if (!Attached)
+        {
+            continue;
+        }
+
+        if (UEMRCarryableComponent* Carryable = Attached->FindComponentByClass<UEMRCarryableComponent>())
+        {
+            if (Carryable->IsCarried() && Attached->GetAttachParentActor() == this)
+            {
+                return Attached;
+            }
+        }
+    }
+
+    return nullptr;
 }
 
 
 void AEMRPlayerCharacter::GrantStartupAbilities()
 {
-	UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
-	if (StartupAbilities.IsEmpty() || !ASC || !HasAuthority()) 
-	{
+        UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+        if (StartupAbilities.IsEmpty() || !ASC || !HasAuthority())
+        {
 		return;
 	}
 	
