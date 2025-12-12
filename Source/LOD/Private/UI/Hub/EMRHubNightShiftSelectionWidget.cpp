@@ -17,11 +17,13 @@ void UEMRHubNightShiftSelectionWidget::NativeConstruct()
 
     if (ListView_NightShifts)
     {
+        ListView_NightShifts->OnItemSelectionChanged().RemoveAll(this);
         ListView_NightShifts->OnItemSelectionChanged().AddUObject(this, &ThisClass::HandleSelectionChanged);
     }
 
     if (Button_Confirm)
     {
+        Button_Confirm->OnClicked.RemoveAll(this);
         Button_Confirm->OnClicked.AddDynamic(this, &ThisClass::OnConfirmClicked);
     }
 	
@@ -32,6 +34,16 @@ void UEMRHubNightShiftSelectionWidget::NativeConstruct()
 
 void UEMRHubNightShiftSelectionWidget::NativeDestruct()
 {
+    if (ListView_NightShifts)
+    {
+        ListView_NightShifts->OnItemSelectionChanged().RemoveAll(this);
+    }
+
+    if (Button_Confirm)
+    {
+        Button_Confirm->OnClicked.RemoveAll(this);
+    }
+
     UnbindFromGameStateUpdates();
 
     Super::NativeDestruct();
