@@ -47,10 +47,7 @@ private:
 
     UPROPERTY(meta = (BindWidget))
     UButton* Button_Confirm = nullptr;
-
-    UPROPERTY(meta = (BindWidget))
-    UButton* Button_Cancel = nullptr;
-
+	
     UPROPERTY(meta = (BindWidget))
     UTextBlock* Text_Difficulty = nullptr;
 

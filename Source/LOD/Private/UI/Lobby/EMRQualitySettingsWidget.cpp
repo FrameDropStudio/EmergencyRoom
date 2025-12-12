@@ -79,11 +79,7 @@ void UEMRQualitySettingsWidget::NativeOnInitialized()
     {
         ComboBox_QualityPreset->OnSelectionChanged.AddDynamic(this, &ThisClass::HandleSelectionChanged);
     }
-
-    if (Button_ApplyPreset)
-    {
-        Button_ApplyPreset->OnClicked.AddDynamic(this, &ThisClass::HandleApplyButtonClicked);
-    }
+	
 }
 
 void UEMRQualitySettingsWidget::NativeDestruct()
@@ -92,11 +88,7 @@ void UEMRQualitySettingsWidget::NativeDestruct()
     {
         ComboBox_QualityPreset->OnSelectionChanged.RemoveDynamic(this, &ThisClass::HandleSelectionChanged);
     }
-
-    if (Button_ApplyPreset)
-    {
-        Button_ApplyPreset->OnClicked.RemoveDynamic(this, &ThisClass::HandleApplyButtonClicked);
-    }
+	
 
     Super::NativeDestruct();
 }

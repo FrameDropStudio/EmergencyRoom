@@ -24,11 +24,7 @@ void UEMRHubNightShiftSelectionWidget::NativeConstruct()
     {
         Button_Confirm->OnClicked.AddDynamic(this, &ThisClass::OnConfirmClicked);
     }
-
-    if (Button_Cancel)
-    {
-        Button_Cancel->OnClicked.AddDynamic(this, &ThisClass::OnCancelClicked);
-    }
+	
 
     RefreshNightShifts();
     BindToGameStateUpdates();

@@ -114,10 +114,7 @@ protected:
 private:
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UComboBoxString> ComboBox_QualityPreset;
-
-    UPROPERTY(meta = (BindWidget))
-    TObjectPtr<UButton> Button_ApplyPreset;
-
+	
     TMap<FString, FName> OptionLabelToPresetName;
     FName ActivePresetName = NAME_None;
 };
