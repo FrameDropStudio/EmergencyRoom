@@ -1,0 +1,48 @@
+﻿// Fill out your copyright notice in the Description page of Project Settings.
+
+
+#include "EMRPlayerAnimInstance.h"
+
+#include "Characters/Player/EMRPlayerCharacter.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/KismetMathLibrary.h"
+
+
+
+UEMRPlayerAnimInstance::UEMRPlayerAnimInstance()
+{
+	IsMoving = false;
+	GroundSpeed = 0.f;
+}
+
+
+void UEMRPlayerAnimInstance::NativeInitializeAnimation()
+{
+	Super::NativeInitializeAnimation();
+	PlayerCharacter = Cast<AEMRPlayerCharacter>(TryGetPawnOwner());
+	if (PlayerCharacter)
+	{
+		CharacterMovementComponent = PlayerCharacter->GetCharacterMovement();
+	}
+}
+
+void UEMRPlayerAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
+{
+	Super::NativeUpdateAnimation(DeltaSeconds);
+	if (CharacterMovementComponent)
+	{
+		FVector Velocity = CharacterMovementComponent->Velocity;
+		GroundSpeed = UKismetMathLibrary::VSizeXY(Velocity);
+		if (GroundSpeed > 0)
+		{
+			IsMoving = true;
+		}
+		else
+		{
+			IsMoving = false;
+		}
+		
+		IsFalling = CharacterMovementComponent->IsFalling();
+	}
+}
+
