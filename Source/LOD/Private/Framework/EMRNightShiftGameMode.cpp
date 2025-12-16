@@ -18,6 +18,7 @@
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "Subsystems/EMRTreatmentSubsystem.h"
 #include "Subsystems/EMRSubsystemConfig.h"
+#include "Interaction/EMRBaseMachine.h"
 #include "Environment/EMRWaitingRoomArea.h"
 #include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "Environment/EMRWaitingSeatComponent.h"
@@ -552,6 +553,20 @@ void AEMRNightShiftGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
     if (UEMRTreatmentSubsystem* TreatmentSubsystem = GameInstance->GetSubsystem<UEMRTreatmentSubsystem>())
     {
         TreatmentSubsystem->HandlePatientAbandonment(Patient);
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        for (TActorIterator<AEMRBaseMachine> It(World); It; ++It)
+        {
+            if (AEMRBaseMachine* Machine = *It)
+            {
+                if (Machine->GetAssignedPatient() == Patient)
+                {
+                    Machine->ClearOccupiedPatient(Patient);
+                }
+            }
+        }
     }
 }
 
