@@ -467,5 +467,13 @@ namespace EMRTags
     {
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(Validate, "EMR.UI.Validate", "Validate");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Close, "EMR.UI.Close", "Close");
+
+		namespace WidgetStack
+		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Modal, "EMR.UI.WidgetStack.Modal", "To switch to Modal widget stack");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(GameMenu, "EMR.UI.WidgetStack.GameMenu", "To switch to GameMenu widget stack");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(GameHud, "EMR.UI.WidgetStack.GameHud", "To switch to GameHud widget stack");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Frontend, "EMR.UI.WidgetStack.Frontend", "To switch to Frontend widget stack");
+		}
 	}
 }
