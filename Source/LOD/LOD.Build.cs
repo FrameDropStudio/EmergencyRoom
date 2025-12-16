@@ -36,6 +36,16 @@ public class LOD : ModuleRules
                         "CommonUI"
                 });
 
+                if (Target.bBuildDeveloperTools || Target.Configuration != UnrealTargetConfiguration.Shipping)
+                {
+                        PrivateDependencyModuleNames.AddRange(new string[]
+                        {
+                                "Gauntlet",
+                                "AutomationController",
+                                "FunctionalTesting"
+                        });
+                }
+
 		// Uncomment if you are using Slate UI
 		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
 		

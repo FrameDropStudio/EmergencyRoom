@@ -18,6 +18,8 @@
 #include "UI/EMRGameplayWidget.h"
 #include "UI/Reference/EMREmergencyBookWidget.h"
 #include "Interaction/EMRBaseMachine.h"
+#include "Automation/EMRTestBotComponent.h"
+#include "Misc/CommandLine.h"
 
 
 
@@ -501,6 +503,15 @@ void AEMRPlayerController::BeginPlay()
     Super::BeginPlay();
 
     SpawnGameplayWidget();
+
+    if (IsLocalController() && FParse::Param(FCommandLine::Get(), TEXT("TestBots")))
+    {
+        UEMRTestBotComponent* TestBot = NewObject<UEMRTestBotComponent>(this, UEMRTestBotComponent::StaticClass());
+        if (TestBot)
+        {
+            TestBot->RegisterComponent();
+        }
+    }
 
     if (IsLocalController())
     {
