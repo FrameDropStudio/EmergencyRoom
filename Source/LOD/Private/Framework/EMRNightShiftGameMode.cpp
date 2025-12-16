@@ -535,9 +535,8 @@ void AEMRNightShiftGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
             {
                 if (UEMRWaitingRoomManagerComponent* WaitingRoomManager = WaitingArea->GetManagerComponent())
                 {
-                    if (UEMRWaitingSeatComponent* Seat = WaitingRoomManager->GetSeatForPatient(Patient))
+                    if (WaitingRoomManager->RemovePatientFromQueue(Patient))
                     {
-                        WaitingRoomManager->ReleaseSeat(Seat, Patient);
                         break;
                     }
                 }

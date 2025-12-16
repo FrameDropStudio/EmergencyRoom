@@ -87,6 +87,8 @@ bool UEMRWaitingRoomManagerComponent::RequestSeatForPatient(AActor* Patient, UEM
 {
     OutSeat = nullptr;
 
+    RemoveInvalidEntries();
+
     if (!Patient)
     {
         UE_LOG(LogWaitingRoomManager, Warning, TEXT("[Manager] RequestSeatForPatient called with null patient."));
@@ -166,6 +168,10 @@ void UEMRWaitingRoomManagerComponent::ReleaseSeat(UEMRWaitingSeatComponent* Seat
         return;
     }
 
+    RemoveInvalidEntries();
+
+    Entry = FindEntryBySeat(Seat);
+
     if (Seat && (Seat->IsReserved() || Seat->IsOccupied()))
     {
         UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Releasing seat %s for actor %s"), *Seat->GetName(), ReleasingActor ? *ReleasingActor->GetName() : TEXT("<none>"));
@@ -198,6 +204,14 @@ void UEMRWaitingRoomManagerComponent::CallPatient(AActor* Patient)
         return;
     }
 
+    RemoveInvalidEntries();
+
+    Entry = FindEntryByPatient(Patient);
+    if (!Entry)
+    {
+        return;
+    }
+
     const int32 EntryIndex = static_cast<int32>(Entry - WaitingPatients.GetData());
 
     if (UEMRWaitingSeatComponent* Seat = Entry->Seat.Get())
@@ -209,6 +223,30 @@ void UEMRWaitingRoomManagerComponent::CallPatient(AActor* Patient)
         WaitingPatients.RemoveAtSwap(EntryIndex);
     }
     OnPatientCalled.Broadcast(Patient);
+}
+
+bool UEMRWaitingRoomManagerComponent::RemovePatientFromQueue(AActor* Patient)
+{
+    RemoveInvalidEntries();
+
+    FEMRWaitingPatientEntry* Entry = FindEntryByPatient(Patient);
+    if (!Entry)
+    {
+        return false;
+    }
+
+    if (UEMRWaitingSeatComponent* Seat = Entry->Seat.Get())
+    {
+        ReleaseSeat(Seat, Patient);
+    }
+    else
+    {
+        const int32 EntryIndex = static_cast<int32>(Entry - WaitingPatients.GetData());
+        WaitingPatients.RemoveAtSwap(EntryIndex);
+        OnPatientCalled.Broadcast(Patient);
+    }
+
+    return true;
 }
 
 UEMRWaitingSeatComponent* UEMRWaitingRoomManagerComponent::GetSeatForPatient(const AActor* Patient) const
@@ -225,6 +263,12 @@ UEMRWaitingSeatComponent* UEMRWaitingRoomManagerComponent::GetSeatForPatient(con
 TArray<FEMRWaitingPatientEntry> UEMRWaitingRoomManagerComponent::GetNextCallablePatients() const
 {
     TArray<FEMRWaitingPatientEntry> SortedEntries = WaitingPatients;
+
+    SortedEntries.RemoveAllSwap([](const FEMRWaitingPatientEntry& Entry)
+    {
+        return !Entry.Patient.IsValid() || !Entry.Seat.IsValid();
+    });
+
     SortedEntries.Sort([](const FEMRWaitingPatientEntry& Lhs, const FEMRWaitingPatientEntry& Rhs)
     {
         return Lhs.ArrivalTime < Rhs.ArrivalTime;
@@ -307,6 +351,24 @@ bool UEMRWaitingRoomManagerComponent::AssignSeatToQueuedEntry(FEMRWaitingPatient
     UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Queued patient %s assigned to seat %s"), *Entry.Patient->GetName(), *Seat->GetName());
     NotifyQueuedPatient(Entry.Patient.Get(), Seat);
     return true;
+}
+
+void UEMRWaitingRoomManagerComponent::RemoveInvalidEntries()
+{
+    for (int32 Index = WaitingPatients.Num() - 1; Index >= 0; --Index)
+    {
+        FEMRWaitingPatientEntry& Entry = WaitingPatients[Index];
+        if (!Entry.Patient.IsValid())
+        {
+            if (UEMRWaitingSeatComponent* Seat = Entry.Seat.Get())
+            {
+                Seat->ReleaseSeat(Entry.Patient.Get());
+                OnSeatReleased.Broadcast(Seat);
+            }
+
+            WaitingPatients.RemoveAtSwap(Index);
+        }
+    }
 }
 
 void UEMRWaitingRoomManagerComponent::NotifyQueuedPatient(AActor* PatientActor, UEMRWaitingSeatComponent* Seat) const

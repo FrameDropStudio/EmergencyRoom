@@ -68,6 +68,10 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
     void CallPatient(AActor* Patient);
 
+    /** Removes a patient from the queue, releasing any reserved seat and notifying listeners. */
+    UFUNCTION(BlueprintCallable, Category = "EMR|WaitingRoom")
+    bool RemovePatientFromQueue(AActor* Patient);
+
     UFUNCTION(BlueprintPure, Category = "EMR|WaitingRoom")
     TArray<FEMRWaitingPatientEntry> GetWaitingPatients() const { return WaitingPatients; }
 
@@ -101,6 +105,7 @@ protected:
     FEMRWaitingPatientEntry* FindOldestQueuedEntry();
     bool AssignSeatToQueuedEntry(FEMRWaitingPatientEntry& Entry, UEMRWaitingSeatComponent* Seat);
     void NotifyQueuedPatient(AActor* PatientActor, UEMRWaitingSeatComponent* Seat) const;
+    void RemoveInvalidEntries();
 
 	
     void GatherSeatComponentsFromOwner(TArray<UEMRWaitingSeatComponent*>& OutSeats) const;
