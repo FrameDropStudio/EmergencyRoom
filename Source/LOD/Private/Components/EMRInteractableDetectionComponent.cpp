@@ -12,6 +12,7 @@ UEMRInteractableDetectionComponent::UEMRInteractableDetectionComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
     PrimaryComponentTick.TickGroup = TG_PostUpdateWork;
+    PrimaryComponentTick.TickInterval = 0.05f;
 }
 
 
@@ -97,7 +98,7 @@ AActor* UEMRInteractableDetectionComponent::FindBestInteractable(const FVector& 
     FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(InteractableDetection), false, GetOwner());
 
     TArray<FHitResult> HitResults;
-    const bool bHit = GetWorld()->SweepMultiByChannel(HitResults, ViewLocation, TraceEnd, FQuat::Identity, ECC_Interactable, SphereShape, QueryParams);
+    const bool bHit = GetWorld()->SweepMultiByChannel(HitResults, ViewLocation, TraceEnd, FQuat::Identity, ECC_Visibility, SphereShape, QueryParams);
 
     if (bDebugDraw)
     {

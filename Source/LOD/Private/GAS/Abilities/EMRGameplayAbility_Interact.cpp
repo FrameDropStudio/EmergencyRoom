@@ -113,7 +113,7 @@ FHitResult UEMRGameplayAbility_Interact::GetHitResultFromSphereTrace(APlayerCont
         QueryParams.AddIgnoredActor(GetAvatarActorFromActorInfo());
 
         TArray<FHitResult> HitResults;
-        const bool bHit = GetWorld()->SweepMultiByChannel(HitResults, TraceStart, TraceEnd, FQuat::Identity, ECC_Interactable, SphereShape, QueryParams);
+        const bool bHit = GetWorld()->SweepMultiByChannel(HitResults, TraceStart, TraceEnd, FQuat::Identity, ECC_Visibility, SphereShape, QueryParams);
 
         if (bDrawDebug)
         {

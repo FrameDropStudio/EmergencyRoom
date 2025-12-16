@@ -20,7 +20,7 @@ AEMRItemBox::AEMRItemBox()
     SetRootComponent(BoxMesh);
 	BoxMesh->SetMobility(EComponentMobility::Movable);
     BoxMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-    BoxMesh->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
+    BoxMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
     BoxMesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));

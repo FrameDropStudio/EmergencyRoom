@@ -20,7 +20,7 @@ AEMRItemActor::AEMRItemActor()
     StaticMeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StaticMeshComponent"));
     SetRootComponent(StaticMeshComponent);
     StaticMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-    StaticMeshComponent->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
+    StaticMeshComponent->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
     StaticMeshComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
