@@ -34,7 +34,7 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
 
     InteractableDetectionComponent = CreateDefaultSubobject<UEMRInteractableDetectionComponent>(TEXT("InteractableDetectionComponent"));
 
-	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("SprinArm"));
+	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
 	CameraBoom->SetupAttachment(GetRootComponent());
 	CameraBoom->bUsePawnControlRotation = true;
 	CameraBoom->TargetArmLength = 0.f;
