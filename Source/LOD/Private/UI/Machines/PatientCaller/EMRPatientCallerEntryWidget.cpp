@@ -27,7 +27,25 @@ void UEMRPatientCallerEntryWidget::NativeOnListItemObjectSet(UObject* ListItemOb
 {
     if (UEMRPatientCallerEntryItem* Item = Cast<UEMRPatientCallerEntryItem>(ListItemObject))
     {
-        InitializeEntry(Item->GetPatient(), Item->GetUIController());
+        AEMRPatient* PatientToInitialize = Item->GetPatient();
+        UEMRPatientUIController* ControllerToInitialize = Item->GetUIController();
+
+        if (!PatientToInitialize || !ControllerToInitialize)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[PatientCallerEntry] Invalid list item data, clearing entry"));
+            ClearEntry();
+            SetIsEnabled(false);
+            return;
+        }
+
+        SetIsEnabled(true);
+        InitializeEntry(PatientToInitialize, ControllerToInitialize);
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[PatientCallerEntry] Received unexpected list item type, clearing entry"));
+        ClearEntry();
+        SetIsEnabled(false);
     }
 }
 
@@ -42,16 +60,16 @@ void UEMRPatientCallerEntryWidget::InitializeEntry(AEMRPatient* InPatient, UEMRP
     Patient = InPatient;
     UIController = InUIController;
 
-
-        if (Widget_PatientFolderWidget)
-        {
-                Widget_PatientFolderWidget->InitializePatientFolder(InUIController);
-        }
+    if (Widget_PatientFolderWidget)
+    {
+        Widget_PatientFolderWidget->InitializePatientFolder(InUIController);
+    }
 
     UpdateSeverityBorder();
 
     if (Button_Call)
     {
+        Button_Call->OnClicked.RemoveDynamic(this, &UEMRPatientCallerEntryWidget::OnCallButtonClicked);
         Button_Call->OnClicked.AddDynamic(this, &UEMRPatientCallerEntryWidget::OnCallButtonClicked);
     }
 

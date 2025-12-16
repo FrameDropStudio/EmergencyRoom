@@ -222,18 +222,13 @@ UEMRWaitingSeatComponent* UEMRWaitingRoomManagerComponent::GetSeatForPatient(con
     return nullptr;
 }
 
-TArray<FEMRWaitingPatientEntry> UEMRWaitingRoomManagerComponent::GetNextCallablePatients(int32 MaxResults) const
+TArray<FEMRWaitingPatientEntry> UEMRWaitingRoomManagerComponent::GetNextCallablePatients() const
 {
     TArray<FEMRWaitingPatientEntry> SortedEntries = WaitingPatients;
     SortedEntries.Sort([](const FEMRWaitingPatientEntry& Lhs, const FEMRWaitingPatientEntry& Rhs)
     {
         return Lhs.ArrivalTime < Rhs.ArrivalTime;
     });
-
-    if (MaxResults > 0 && SortedEntries.Num() > MaxResults)
-    {
-        SortedEntries.SetNum(MaxResults);
-    }
 
     return SortedEntries;
 }

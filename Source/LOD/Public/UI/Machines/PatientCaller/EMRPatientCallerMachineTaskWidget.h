@@ -30,9 +30,6 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|UI|PatientCaller")
     TSubclassOf<UEMRPatientCallerEntryWidget> PatientEntryWidgetClass;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|UI|PatientCaller")
-    int32 MaxDisplayedPatients = 0;
-
     /** Tile view that displays waiting patient folders. */
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTileView> TileView_PatientList;

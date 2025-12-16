@@ -92,7 +92,7 @@ void UEMRPatientCallerMachineTaskWidget::RefreshPatientEntries()
         return;
     }
 
-    const TArray<FEMRWaitingPatientEntry> WaitingPatients = Manager->GetNextCallablePatients(MaxDisplayedPatients);
+    const TArray<FEMRWaitingPatientEntry> WaitingPatients = Manager->GetNextCallablePatients();
     for (const FEMRWaitingPatientEntry& Entry : WaitingPatients)
     {
         AEMRPatient* Patient = Cast<AEMRPatient>(Entry.Patient.Get());
@@ -173,19 +173,22 @@ bool UEMRPatientCallerMachineTaskWidget::IsReceptionOccupied() const
     const UWorld* World = GetWorld();
     if (!World)
     {
-        return false;
+        UE_LOG(LogTemp, Warning, TEXT("[PatientCaller] Cannot check reception occupancy: missing world context"));
+        return true;
     }
 
     const UGameInstance* GameInstance = World->GetGameInstance();
     if (!GameInstance)
     {
-        return false;
+        UE_LOG(LogTemp, Warning, TEXT("[PatientCaller] Cannot check reception occupancy: missing game instance"));
+        return true;
     }
 
     const UEMRNavigationIntentSubsystem* NavigationSubsystem = GameInstance->GetSubsystem<UEMRNavigationIntentSubsystem>();
     if (!NavigationSubsystem)
     {
-        return false;
+        UE_LOG(LogTemp, Warning, TEXT("[PatientCaller] Cannot check reception occupancy: navigation subsystem unavailable"));
+        return true;
     }
 
     AActor* ReferenceActor = nullptr;
@@ -204,7 +207,8 @@ bool UEMRPatientCallerMachineTaskWidget::IsReceptionOccupied() const
         return ReceptionMachine->IsOccupied();
     }
 
-    return false;
+    UE_LOG(LogTemp, Warning, TEXT("[PatientCaller] Cannot check reception occupancy: no reception machine found"));
+    return true;
 }
 
 
@@ -257,11 +261,14 @@ void UEMRPatientCallerMachineTaskWidget::OnCloseButtonClicked()
 
 void UEMRPatientCallerMachineTaskWidget::CloseWidget()
 {
-    AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetOwningPlayer());
-	if (PlayerController)
-	{
-		PlayerController->CloseMachineInteractionUI();
-	}
+    AEMRPlayerController* PlayerController = GetOwningPlayer<AEMRPlayerController>();
+    if (!PlayerController)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[PatientCaller] Unable to close widget: missing owning player controller"));
+        return;
+    }
+
+    PlayerController->CloseMachineInteractionUI();
 }
 
 
