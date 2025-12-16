@@ -21,7 +21,7 @@ AEMRBaseMachine::AEMRBaseMachine()
 	SetRootComponent(MachineMesh);
 	MachineMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	MachineMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
-	MachineMesh->SetCollisionResponseToChannel(ECC_Interactable, ECR_Block);
+     MachineMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 	
 	DetectionRadius = CreateDefaultSubobject<USphereComponent>(TEXT("DetectionRadius"));
 	DetectionRadius->SetupAttachment(GetRootComponent());
