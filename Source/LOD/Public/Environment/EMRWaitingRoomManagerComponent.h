@@ -75,7 +75,7 @@ public:
     UEMRWaitingSeatComponent* GetSeatForPatient(const AActor* Patient) const;
 
     UFUNCTION(BlueprintPure, Category = "EMR|WaitingRoom")
-    TArray<FEMRWaitingPatientEntry> GetNextCallablePatients(int32 MaxResults = 0) const;
+    TArray<FEMRWaitingPatientEntry> GetNextCallablePatients() const;
 
 public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|WaitingRoom")
