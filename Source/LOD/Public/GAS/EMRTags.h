@@ -422,5 +422,11 @@ namespace EMRTags
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(GameHud);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Frontend);
 		}
+
+		namespace Widgets
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(PressAnyKeyScreen);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(MainMenu);
+		}
 	}
 }

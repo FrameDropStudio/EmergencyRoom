@@ -1,0 +1,23 @@
+﻿// 
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
+#include "Kismet/BlueprintFunctionLibrary.h"
+#include "EMRFrontendFunctionLibrary.generated.h"
+
+class UEMRActivatableWidgetBase;
+/**
+ * 
+ */
+UCLASS()
+class LOD_API UEMRFrontendFunctionLibrary : public UBlueprintFunctionLibrary
+{
+	GENERATED_BODY()
+
+public:
+	UFUNCTION(BlueprintPure, Category = "Frontend Function Library")
+	static TSoftClassPtr<UEMRActivatableWidgetBase> GetFrontendSoftWidgetClassByTag(UPARAM(meta = (Categories = "EMR.UI.Widgets")) FGameplayTag InWidgetTag);
+	
+};

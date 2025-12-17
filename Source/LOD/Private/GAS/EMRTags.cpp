@@ -475,5 +475,11 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(GameHud, "EMR.UI.WidgetStack.GameHud", "To switch to GameHud widget stack");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Frontend, "EMR.UI.WidgetStack.Frontend", "To switch to Frontend widget stack");
 		}
+
+		namespace Widgets
+		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(PressAnyKeyScreen, "EMR.UI.Widgets.PressAnyKeyScreen", "PressAnyKeyScreen widget");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(MainMenu, "EMR.UI.Widgets.MainMenu", "MainMenu widget");
+		}
 	}
 }

@@ -33,7 +33,8 @@ public class LOD : ModuleRules
                         "Networking",
                         "Sockets",
                         "NavigationSystem",
-                        "CommonUI"
+                        "CommonUI",
+                        "DeveloperSettings"
                 });
 
 		// Uncomment if you are using Slate UI
