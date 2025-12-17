@@ -47,8 +47,6 @@ void UEMRUISubsystem::RegisterCreatedPrimaryLayoutWidget(UEMRPrimaryLayoutWidget
 	check(InCreatedWidget);
 	
 	CreatedPrimaryLayout = InCreatedWidget;
-
-	Debug::Print(TEXT("Primary Layout Widget registered"));
 }
 
 
