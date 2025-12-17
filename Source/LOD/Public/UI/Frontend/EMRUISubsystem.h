@@ -7,6 +7,7 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "EMRUISubsystem.generated.h"
 
+class UEMRCommonButtonBase;
 class UEMRActivatableWidgetBase;
 class UEMRPrimaryLayoutWidget;
 struct FGameplayTag;
@@ -17,6 +18,7 @@ enum class EAsyncPushWidgetState : uint8
 	AfterPush
 };
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnButtonDescriptionTextUpdatedDelegate, UEMRCommonButtonBase*, BroadcastingButton, FText, DescriptionText);
 /**
  * 
  */
@@ -35,6 +37,8 @@ public:
 
 	void PushSoftWidgetToStackAsync(const FGameplayTag& InWidgetStackTag, TSoftClassPtr<UEMRActivatableWidgetBase> InSoftWidgetClass, TFunction<void(EAsyncPushWidgetState, UEMRActivatableWidgetBase*)> AsyncPushStateCallback);
 
+	UPROPERTY(BlueprintAssignable)
+	FOnButtonDescriptionTextUpdatedDelegate OnButtonDescriptionTextUpdated;
 	
 private:
 	UPROPERTY(Transient)

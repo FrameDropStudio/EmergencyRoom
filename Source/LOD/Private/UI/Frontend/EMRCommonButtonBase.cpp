@@ -3,6 +3,7 @@
 
 #include "UI/Frontend/EMRCommonButtonBase.h"
 #include "CommonTextBlock.h"
+#include "UI/Frontend/EMRUISubsystem.h"
 
 
 void UEMRCommonButtonBase::SetButtonText(FText InText)
@@ -26,8 +27,30 @@ void UEMRCommonButtonBase::NativeOnCurrentTextStyleChanged()
 {
 	Super::NativeOnCurrentTextStyleChanged();
 
-	if (CommonTextBlock_ButtonText)
+	if (CommonTextBlock_ButtonText && GetCurrentTextStyleClass())
 	{
 		CommonTextBlock_ButtonText->SetStyle(GetCurrentTextStyleClass());
+	}
+}
+
+
+void UEMRCommonButtonBase::NativeOnHovered()
+{
+	Super::NativeOnHovered();
+
+	if (!ButtonDescriptionText.IsEmpty())
+	{
+		UEMRUISubsystem::Get(this)->OnButtonDescriptionTextUpdated.Broadcast(this, ButtonDescriptionText);
+	}
+}
+
+
+void UEMRCommonButtonBase::NativeOnUnhovered()
+{
+	Super::NativeOnUnhovered();
+
+	if (!ButtonDescriptionText.IsEmpty())
+	{
+		UEMRUISubsystem::Get(this)->OnButtonDescriptionTextUpdated.Broadcast(this, FText::GetEmpty());
 	}
 }
