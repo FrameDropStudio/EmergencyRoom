@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "CommonUserWidget.h"
 #include "GameplayTagContainer.h"
+#include "UI/Frontend/DebugHelper.h"
 #include "EMRPrimaryLayoutWidget.generated.h"
 
 class UCommonActivatableWidgetContainerBase;
