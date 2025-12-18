@@ -427,6 +427,7 @@ namespace EMRTags
 		{
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(PressAnyKeyScreen);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(ConfirmScreen);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(PlayScreen);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(MainMenu);
 		}
 	}

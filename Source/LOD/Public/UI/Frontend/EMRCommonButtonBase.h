@@ -29,7 +29,7 @@ private:
 	
 	//*** Bound Widgets ***//
 	UPROPERTY(meta = (BindWidgetOptional))
-	UCommonTextBlock* CommonTextBlock_ButtonText;
+	TObjectPtr<UCommonTextBlock> CommonTextBlock_ButtonText;
 	//*** Bound Widgets ***//
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Button", meta = (AllowPrivateAccess = true))

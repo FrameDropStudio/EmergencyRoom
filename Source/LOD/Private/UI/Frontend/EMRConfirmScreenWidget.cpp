@@ -19,7 +19,7 @@ UConfirmScreenInfoObject* UConfirmScreenInfoObject::CreateOkScreen(const FText& 
 	// When we click on Ok button, we close the confirm screen.
 	FConfirmScreenButtonInfo OkButtonInfo;
 	OkButtonInfo.ConfirmScreenButtonType = EConfirmScreenButtonType::Closed;
-	OkButtonInfo.ButtonTextToDisplay = GetLocalizedText(UIStringTableId, "Ok");
+	OkButtonInfo.ButtonTextToDisplay = GetLocalizedText(UIStringTableId, "UI.Confirm.Button.Ok");
 
 	InfoObject->AvailableScreenButtons.Add(OkButtonInfo);
 
@@ -35,11 +35,11 @@ UConfirmScreenInfoObject* UConfirmScreenInfoObject::CreateYesNoScreen(const FTex
 	
 	FConfirmScreenButtonInfo YesButtonInfo;
 	YesButtonInfo.ConfirmScreenButtonType = EConfirmScreenButtonType::Confirmed;
-	YesButtonInfo.ButtonTextToDisplay = GetLocalizedText(UIStringTableId, "Yes");
+	YesButtonInfo.ButtonTextToDisplay = GetLocalizedText(UIStringTableId, "UI.Confirm.Button.Yes");
 
 	FConfirmScreenButtonInfo NoButtonInfo;
 	NoButtonInfo.ConfirmScreenButtonType = EConfirmScreenButtonType::Canceled;
-	NoButtonInfo.ButtonTextToDisplay = GetLocalizedText(UIStringTableId, "No");
+	NoButtonInfo.ButtonTextToDisplay = GetLocalizedText(UIStringTableId, "UI.Confirm.Button.No");
 
 	InfoObject->AvailableScreenButtons.Add(YesButtonInfo);
 	InfoObject->AvailableScreenButtons.Add(NoButtonInfo);
@@ -56,11 +56,11 @@ UConfirmScreenInfoObject* UConfirmScreenInfoObject::CreateOkCancelScreen(const F
 	
 	FConfirmScreenButtonInfo OkButtonInfo;
 	OkButtonInfo.ConfirmScreenButtonType = EConfirmScreenButtonType::Confirmed;
-	OkButtonInfo.ButtonTextToDisplay = GetLocalizedText(UIStringTableId, "Ok");
+	OkButtonInfo.ButtonTextToDisplay = GetLocalizedText(UIStringTableId, "UI.Confirm.Button.Ok");
 
 	FConfirmScreenButtonInfo CancelButtonInfo;
 	CancelButtonInfo.ConfirmScreenButtonType = EConfirmScreenButtonType::Canceled;
-	CancelButtonInfo.ButtonTextToDisplay = GetLocalizedText(UIStringTableId, "Cancel");
+	CancelButtonInfo.ButtonTextToDisplay = GetLocalizedText(UIStringTableId, "UI.Confirm.Button.Cancel");
 
 	InfoObject->AvailableScreenButtons.Add(OkButtonInfo);
 	InfoObject->AvailableScreenButtons.Add(CancelButtonInfo);
@@ -95,10 +95,6 @@ void UEMRConfirmScreenWidget::InitConfirmScreen(UConfirmScreenInfoObject* InScre
 		
 		switch (AvailableButtonInfo.ConfirmScreenButtonType)
 		{
-			case EConfirmScreenButtonType::Confirmed:
-				InputActionRowHandle = ICommonInputModule::GetSettings().GetDefaultClickAction();
-				break;
-				
 			case EConfirmScreenButtonType::Canceled:
 				InputActionRowHandle = ICommonInputModule::GetSettings().GetDefaultBackAction();
 				break;
@@ -115,7 +111,7 @@ void UEMRConfirmScreenWidget::InitConfirmScreen(UConfirmScreenInfoObject* InScre
 		if (!AddedButton) continue;
 
 		AddedButton->SetButtonText(AvailableButtonInfo.ButtonTextToDisplay);
-		AddedButton->SetTriggeredInputAction(InputActionRowHandle);
+		AddedButton->SetTriggeringInputAction(InputActionRowHandle);
 		AddedButton->OnClicked().AddLambda(
 			[ClickedButtonCallback, AvailableButtonInfo, this]()
 			{

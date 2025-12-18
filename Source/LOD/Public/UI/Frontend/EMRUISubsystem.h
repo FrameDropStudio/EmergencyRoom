@@ -45,5 +45,5 @@ public:
 	
 private:
 	UPROPERTY(Transient)
-	UEMRPrimaryLayoutWidget* CreatedPrimaryLayout;
+	TObjectPtr<UEMRPrimaryLayoutWidget> CreatedPrimaryLayout;
 };
