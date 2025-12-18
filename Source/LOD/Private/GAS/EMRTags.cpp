@@ -479,6 +479,7 @@ namespace EMRTags
 		namespace Widgets
 		{
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(PressAnyKeyScreen, "EMR.UI.Widgets.PressAnyKeyScreen", "PressAnyKeyScreen widget");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(ConfirmScreen, "EMR.UI.Widgets.ConfirmScreen", "ConfirmScreen widget");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(MainMenu, "EMR.UI.Widgets.MainMenu", "MainMenu widget");
 		}
 	}

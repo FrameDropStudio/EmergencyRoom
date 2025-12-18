@@ -4,9 +4,12 @@
 #include "UI/Frontend/EMRUISubsystem.h"
 
 #include "Engine/AssetManager.h"
+#include "GAS/EMRTags.h"
 #include "UI/Frontend/DebugHelper.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
 #include "UI/Frontend/EMRActivatableWidgetBase.h"
+#include "UI/Frontend/EMRConfirmScreenWidget.h"
+#include "UI/Frontend/EMRFrontendFunctionLibrary.h"
 #include "UI/Frontend/EMRPrimaryLayoutWidget.h"
 
 
@@ -76,4 +79,45 @@ void UEMRUISubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWidgetSta
 				AsyncPushStateCallback(EAsyncPushWidgetState::AfterPush, CreatedWidget);
 			}
 			));
+}
+
+
+void UEMRUISubsystem::PushConfirmScreenToModalStackAsync(EConfirmScreenType InScreenType, const FText& InScreenTitle, const FText& InScreenMessage, TFunction<void(EConfirmScreenButtonType)> ButtonClickedCallback)
+{
+	UConfirmScreenInfoObject* CreatedScreenInfoObject = nullptr;
+	
+	switch (InScreenType)
+	{
+		case EConfirmScreenType::Ok:
+		CreatedScreenInfoObject = UConfirmScreenInfoObject::CreateOkScreen(InScreenTitle, InScreenMessage);
+			break;
+
+		case EConfirmScreenType::YesNo:
+		CreatedScreenInfoObject = UConfirmScreenInfoObject::CreateYesNoScreen(InScreenTitle, InScreenMessage);
+			break;
+		
+		case EConfirmScreenType::OkCancel:
+		CreatedScreenInfoObject = UConfirmScreenInfoObject::CreateOkCancelScreen(InScreenTitle, InScreenMessage);
+			break;
+
+		case EConfirmScreenType::Unknown:
+			break;
+			
+		default:
+			break;
+	}
+
+	check(CreatedScreenInfoObject);
+
+	PushSoftWidgetToStackAsync(
+		EMRTags::UI::WidgetStack::Modal,
+		UEMRFrontendFunctionLibrary::GetFrontendSoftWidgetClassByTag(EMRTags::UI::Widgets::ConfirmScreen),
+		[CreatedScreenInfoObject, ButtonClickedCallback](EAsyncPushWidgetState InPushState, UEMRActivatableWidgetBase* PushedWidget)
+		{
+			if (InPushState == EAsyncPushWidgetState::OnCreatedBeforePush)
+			{
+				UEMRConfirmScreenWidget* CreatedConfirmScreen = CastChecked<UEMRConfirmScreenWidget>(PushedWidget);
+				CreatedConfirmScreen->InitConfirmScreen(CreatedScreenInfoObject, ButtonClickedCallback);
+			}
+		});
 }

@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "EMRActivatableWidgetBase.h"
+#include "FrontendEnumTypes.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "EMRUISubsystem.generated.h"
 
@@ -36,6 +37,8 @@ public:
 	void RegisterCreatedPrimaryLayoutWidget(UEMRPrimaryLayoutWidget* InCreatedWidget);
 
 	void PushSoftWidgetToStackAsync(const FGameplayTag& InWidgetStackTag, TSoftClassPtr<UEMRActivatableWidgetBase> InSoftWidgetClass, TFunction<void(EAsyncPushWidgetState, UEMRActivatableWidgetBase*)> AsyncPushStateCallback);
+
+	void PushConfirmScreenToModalStackAsync(EConfirmScreenType InScreenType, const FText& InScreenTitle, const FText& InScreenMessage, TFunction<void(EConfirmScreenButtonType)> ButtonClickedCallback);
 
 	UPROPERTY(BlueprintAssignable)
 	FOnButtonDescriptionTextUpdatedDelegate OnButtonDescriptionTextUpdated;
