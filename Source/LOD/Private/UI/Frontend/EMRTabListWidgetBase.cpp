@@ -6,6 +6,14 @@
 #include "Editor/WidgetCompilerLog.h"
 #include "UI/Frontend/EMRCommonButtonBase.h"
 
+
+
+void UEMRTabListWidgetBase::RequestRegisterTab(const FName& InTabID, const FText& InTabDisplayName)
+{
+	
+}
+
+
 #if WITH_EDITOR
 void UEMRTabListWidgetBase::ValidateCompiledDefaults(class IWidgetCompilerLog& CompileLog) const
 {

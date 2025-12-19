@@ -16,12 +16,14 @@ class LOD_API UEMRTabListWidgetBase : public UCommonTabListWidgetBase
 	GENERATED_BODY()
 
 public:
+	void RequestRegisterTab(const FName& InTabID, const FText& InTabDisplayName);
+
+private:
 	
 #if WITH_EDITOR
 	virtual void ValidateCompiledDefaults(class IWidgetCompilerLog& CompileLog) const override;
 #endif
 	
-private:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|TabList Settings", meta = (AllowPrivateAccess = true, ClampMin = 1, ClampMax = 10))
 	int32 DebugEditorPreviewTabCount = 3;
 

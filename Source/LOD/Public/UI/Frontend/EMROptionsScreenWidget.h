@@ -6,6 +6,8 @@
 #include "UI/Frontend/EMRActivatableWidgetBase.h"
 #include "EMROptionsScreenWidget.generated.h"
 
+class UEMRTabListWidgetBase;
+class UEMROptionsDataRegistry;
 /**
  * 
  */
@@ -16,10 +18,23 @@ class LOD_API UEMROptionsScreenWidget : public UEMRActivatableWidgetBase
 
 protected:
 	virtual void NativeOnInitialized() override;
+	virtual void NativeOnActivated() override;
 	
 private:
+	UEMROptionsDataRegistry* GetOrCreateDataRegistry();
+	
 	void OnResetBoundActionTriggered();
 	void OnBackBoundActionTriggered();
+
+	//***** Bound Widgets *****//
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UEMRTabListWidgetBase> TabListWidget_OptionsTabs;
+	//***** Bound Widgets *****//
+	
+
+	// Handle the creation of data in the Options screen. Direct access to this variable is forbidden.
+	UPROPERTY(Transient)
+	TObjectPtr<UEMROptionsDataRegistry> CreatedOwningDataRegistry;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Options Screen", meta = (RowType = "/Script/CommonUI.CommonInputActionDataBase"))
 	FDataTableRowHandle ResetAction;
