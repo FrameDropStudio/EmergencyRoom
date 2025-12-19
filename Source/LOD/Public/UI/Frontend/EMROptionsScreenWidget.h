@@ -26,6 +26,9 @@ private:
 	void OnResetBoundActionTriggered();
 	void OnBackBoundActionTriggered();
 
+	UFUNCTION()
+	void OnOptionsTabSelected(FName TabID);
+
 	//***** Bound Widgets *****//
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRTabListWidgetBase> TabListWidget_OptionsTabs;

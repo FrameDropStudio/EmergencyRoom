@@ -25,6 +25,8 @@ void UEMROptionsScreenWidget::NativeOnInitialized()
 	BackActionHandle = RegisterUIActionBinding(FBindUIActionArgs(ICommonInputModule::GetSettings().GetDefaultBackAction(),
 		true,
 		FSimpleDelegate::CreateUObject(this, &ThisClass::OnBackBoundActionTriggered)));
+
+	TabListWidget_OptionsTabs->OnTabSelected.AddUniqueDynamic(this, &ThisClass::OnOptionsTabSelected);
 }
 
 
@@ -72,4 +74,10 @@ void UEMROptionsScreenWidget::OnResetBoundActionTriggered()
 void UEMROptionsScreenWidget::OnBackBoundActionTriggered()
 {
 	DeactivateWidget();
+}
+
+
+void UEMROptionsScreenWidget::OnOptionsTabSelected(FName TabID)
+{
+	Debug::Print(TEXT("New tab selected, Tab ID: ") + TabID.ToString());
 }

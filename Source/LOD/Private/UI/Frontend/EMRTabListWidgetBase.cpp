@@ -10,7 +10,12 @@
 
 void UEMRTabListWidgetBase::RequestRegisterTab(const FName& InTabID, const FText& InTabDisplayName)
 {
-	
+	RegisterTab(InTabID, TabButtonEntryWidgetClass, nullptr, -1);
+
+	if (UEMRCommonButtonBase* FoundTabButton = Cast<UEMRCommonButtonBase>(GetTabButtonBaseByID(InTabID)))
+	{
+		FoundTabButton->SetButtonText(InTabDisplayName);
+	}
 }
 
 
