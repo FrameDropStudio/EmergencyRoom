@@ -4,6 +4,7 @@
 #include "UI/Frontend/Data/EMROptionsDataRegistry.h"
 
 #include "LocalizationLibrary.h"
+#include "UI/Frontend/Data/EMRListDataObjectString.h"
 #include "UI/Frontend/Data/EMRListDataObjectCollection.h"
 
 
@@ -16,13 +17,37 @@ void UEMROptionsDataRegistry::InitOptionsDataRegistry(ULocalPlayer* InOwningLoca
 }
 
 
+TArray<UEMRListDataObjectBase*> UEMROptionsDataRegistry::GetListSourceItemsBySelectedTabID(const FName& InSelectedTabID) const
+{
+	UEMRListDataObjectCollection* const* FoundTabCollectionPointer = RegisteredOptionsTabCollections.FindByPredicate([InSelectedTabID](UEMRListDataObjectCollection* AvailableTabCollection)->bool
+	{
+		return AvailableTabCollection->GetDataID() == InSelectedTabID;
+	});
+	
+	checkf(FoundTabCollectionPointer, TEXT("No valid tab found under the ID %s"), *InSelectedTabID.ToString());
+	
+	UEMRListDataObjectCollection* FoundTabCollection = *FoundTabCollectionPointer;
+	
+	return FoundTabCollection->GetAllChildListData();
+}
+
+
 void UEMROptionsDataRegistry::InitGameplayCollectionTab()
 {
 	UEMRListDataObjectCollection* GameplayTabCollection = NewObject<UEMRListDataObjectCollection>();
 	if (!GameplayTabCollection) return;
-
+	
 	GameplayTabCollection->SetDataID(FName("GameplayTabCollection"));
-	GameplayTabCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.MainMenu.Tab.Gameplay"));
+	GameplayTabCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay"));
+	
+	// Game Difficulty
+	UEMRListDataObjectString* GameDifficulty = NewObject<UEMRListDataObjectString>();
+	GameDifficulty->SetDataID(FName("GameDifficulty"));
+	GameDifficulty->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.GameDifficulty"));
+	
+	GameplayTabCollection->AddChildListData(GameDifficulty);
+	
+	
 	RegisteredOptionsTabCollections.Add(GameplayTabCollection);
 }
 
@@ -33,7 +58,7 @@ void UEMROptionsDataRegistry::InitAudioCollectionTab()
 	if (!AudioTabCollection) return;
 
 	AudioTabCollection->SetDataID(FName("AudioTabCollection"));
-	AudioTabCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.MainMenu.Tab.Audio"));
+	AudioTabCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio"));
 	RegisteredOptionsTabCollections.Add(AudioTabCollection);
 }
 
@@ -44,7 +69,7 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 	if (!VideoTabCollection) return;
 
 	VideoTabCollection->SetDataID(FName("VideoTabCollection"));
-	VideoTabCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.MainMenu.Tab.Video"));
+	VideoTabCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video"));
 	RegisteredOptionsTabCollections.Add(VideoTabCollection);
 }
 
@@ -55,6 +80,6 @@ void UEMROptionsDataRegistry::InitControlCollectionTab()
 	if (!ControlTabCollection) return;
 
 	ControlTabCollection->SetDataID(FName("ControlTabCollection"));
-	ControlTabCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.MainMenu.Tab.Control"));
+	ControlTabCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Control"));
 	RegisteredOptionsTabCollections.Add(ControlTabCollection);
 }

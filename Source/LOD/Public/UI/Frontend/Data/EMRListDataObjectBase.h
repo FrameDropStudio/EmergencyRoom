@@ -13,7 +13,7 @@
 /**
  * 
  */
-UCLASS()
+UCLASS(Abstract)
 class LOD_API UEMRListDataObjectBase : public UObject
 {
 	GENERATED_BODY()

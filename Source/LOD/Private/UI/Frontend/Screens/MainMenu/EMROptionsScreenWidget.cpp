@@ -5,6 +5,7 @@
 
 #include "ICommonInputModule.h"
 #include "Input/CommonUIInputTypes.h"
+#include "UI/Frontend/Core/EMRCommonListView.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
 #include "UI/Frontend/Data/EMRListDataObjectCollection.h"
 #include "UI/Frontend/Data/EMROptionsDataRegistry.h"
@@ -78,5 +79,14 @@ void UEMROptionsScreenWidget::OnBackBoundActionTriggered()
 
 void UEMROptionsScreenWidget::OnOptionsTabSelected(FName TabID)
 {
-	Debug::Print(TEXT("New tab selected, Tab ID: ") + TabID.ToString());
+	TArray<UEMRListDataObjectBase*> FoundListSourceItems = GetOrCreateDataRegistry()->GetListSourceItemsBySelectedTabID(TabID);
+	
+	CommonListView_OptionsList->SetListItems(FoundListSourceItems);
+	CommonListView_OptionsList->RequestRefresh();
+	
+	if (CommonListView_OptionsList->GetNumItems() != 0)
+	{
+		CommonListView_OptionsList->NavigateToIndex(0);
+		CommonListView_OptionsList->SetSelectedIndex(0);
+	}
 }

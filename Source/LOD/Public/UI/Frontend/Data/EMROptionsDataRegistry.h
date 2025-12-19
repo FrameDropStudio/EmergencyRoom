@@ -6,6 +6,7 @@
 #include "UObject/Object.h"
 #include "EMROptionsDataRegistry.generated.h"
 
+class UEMRListDataObjectBase;
 class UEMRListDataObjectCollection;
 /**
  * 
@@ -20,6 +21,8 @@ public:
 	void InitOptionsDataRegistry(ULocalPlayer* InOwningLocalPlayer);
 
 	const TArray<UEMRListDataObjectCollection*>& GetRegisteredOptionsTabCollections() const { return RegisteredOptionsTabCollections; }
+	
+	TArray<UEMRListDataObjectBase*> GetListSourceItemsBySelectedTabID(const FName& InSelectedTabID) const;
 
 private:
 	void InitGameplayCollectionTab();
