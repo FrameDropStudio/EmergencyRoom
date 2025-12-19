@@ -5,7 +5,7 @@
 #include "Engine/DeveloperSettings.h"
 #include "EMRFrontendDeveloperSettings.generated.h"
 
-class UEMRActivatableWidgetBase;
+class UEMRCommonActivatableWidgetBase;
 /**
  * 
  */
@@ -16,5 +16,5 @@ class LOD_API UEMRFrontendDeveloperSettings : public UDeveloperSettings
 
 public:
 	UPROPERTY(Config, EditAnywhere, Category = "EMR|Widget Reference", meta = (ForceInlineRow, Categories = "EMR.UI.Widgets"))
-	TMap<FGameplayTag, TSoftClassPtr<UEMRActivatableWidgetBase>> FrontendWidgetMap;
+	TMap<FGameplayTag, TSoftClassPtr<UEMRCommonActivatableWidgetBase>> FrontendWidgetMap;
 };

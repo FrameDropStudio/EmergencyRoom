@@ -1,0 +1,57 @@
+
+
+
+#include "UI/Frontend/Core/EMRCommonButtonBase.h"
+
+#include "CommonTextBlock.h"
+#include "UI/Frontend/Subsystems/EMRUISubsystem.h"
+
+
+void UEMRCommonButtonBase::SetButtonText(FText InText)
+{
+	if (CommonTextBlock_ButtonText && !InText.IsEmpty())
+	{
+		CommonTextBlock_ButtonText->SetText(bUseUpperCaseForButtonText ? InText.ToUpper() : InText);
+	}
+}
+
+
+void UEMRCommonButtonBase::NativePreConstruct()
+{
+	Super::NativePreConstruct();
+
+	SetButtonText(ButtonDisplayText);
+}
+
+
+void UEMRCommonButtonBase::NativeOnCurrentTextStyleChanged()
+{
+	Super::NativeOnCurrentTextStyleChanged();
+
+	if (CommonTextBlock_ButtonText && GetCurrentTextStyleClass())
+	{
+		CommonTextBlock_ButtonText->SetStyle(GetCurrentTextStyleClass());
+	}
+}
+
+
+void UEMRCommonButtonBase::NativeOnHovered()
+{
+	Super::NativeOnHovered();
+
+	if (!ButtonDescriptionText.IsEmpty())
+	{
+		UEMRUISubsystem::Get(this)->OnButtonDescriptionTextUpdated.Broadcast(this, ButtonDescriptionText);
+	}
+}
+
+
+void UEMRCommonButtonBase::NativeOnUnhovered()
+{
+	Super::NativeOnUnhovered();
+
+	if (!ButtonDescriptionText.IsEmpty())
+	{
+		UEMRUISubsystem::Get(this)->OnButtonDescriptionTextUpdated.Broadcast(this, FText::GetEmpty());
+	}
+}

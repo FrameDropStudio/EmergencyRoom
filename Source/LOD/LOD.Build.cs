@@ -24,8 +24,6 @@ public class LOD : ModuleRules
                         "GameplayTasks",
                         "GameplayTags",
                         "UMG",
-                        "Slate",
-                        "SlateCore",
                         "AIModule",
                         "Niagara",
                         "GameplayMessageRuntime",
@@ -39,7 +37,7 @@ public class LOD : ModuleRules
                 });
 
 		// Uncomment if you are using Slate UI
-		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
 		
 		// Uncomment if you are using online features
 		// PrivateDependencyModuleNames.Add("OnlineSubsystem");
