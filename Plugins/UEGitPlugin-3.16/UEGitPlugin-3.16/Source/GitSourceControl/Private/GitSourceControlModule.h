@@ -103,7 +103,7 @@ public:
 		return GitSourceControlProvider;
 	}
 
-	GITSOURCECONTROL_API static const TArray< FString > & GetEmptyStringArray()
+	static const TArray<FString>& GetEmptyStringArray()
 	{
 		return EmptyStringArray;
 	}
@@ -140,6 +140,7 @@ private:
 	void DiffAssetAgainstGitOriginBranch(const TArray<FAssetData> SelectedAssets, FString BranchName) const;
 	void DiffAgainstOriginBranch(UObject* InObject, const FString& InPackagePath, const FString& InPackageName, const FString& BranchName) const;
 
+	
 	/** The one and only Git revision control provider */
 	FGitSourceControlProvider GitSourceControlProvider;
 

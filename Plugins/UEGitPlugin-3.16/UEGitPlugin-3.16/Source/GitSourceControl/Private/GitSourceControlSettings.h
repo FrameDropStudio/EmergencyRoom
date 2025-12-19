@@ -8,11 +8,11 @@
 #include "Containers/UnrealString.h"
 #include "HAL/CriticalSection.h"
 
-class GITSOURCECONTROL_API FGitSourceControlSettings
+class FGitSourceControlSettings
 {
 public:
 	/** Get the Git Binary Path */
-	const FString & GetBinaryPath() const;
+	const FString GetBinaryPath() const;
 
 	/** Set the Git Binary Path */
 	bool SetBinaryPath(const FString& InString);

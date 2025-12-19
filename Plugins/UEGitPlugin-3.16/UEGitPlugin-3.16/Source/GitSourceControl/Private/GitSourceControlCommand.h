@@ -8,7 +8,6 @@
 #include "GitSourceControlChangelist.h"
 #include "ISourceControlProvider.h"
 #include "Misc/IQueuedWork.h"
-#include "Runtime/Launch/Resources/Version.h"
 
 /** Accumulated error and info messages for a revision control operation.  */
 struct FGitSourceControlResultInfo
@@ -41,7 +40,7 @@ public:
 	 *  Modify the repo root if all selected files are in a plugin subfolder, and the plugin subfolder is a git repo
 	 *  This supports the case where each plugin is a sub module
 	 */
-	void UpdateRepositoryRootIfSubmodule(TArray<FString>& AbsoluteFilePaths);
+	void UpdateRepositoryRootIfSubmodule(const TArray<FString>& AbsoluteFilePaths);
 
 	/**
 	 * This is where the real thread work is done. All work that is done for
@@ -118,10 +117,8 @@ public:
 	/** Files to perform this operation on */
 	TArray<FString> Files;
 
-#if ENGINE_MAJOR_VERSION == 5
-    /** Changelist to perform this operation on */
-    FGitSourceControlChangelist Changelist;
-#endif
+	/** Changelist to perform this operation on */
+	FGitSourceControlChangelist Changelist;
 
 	/** Potential error, warning and info message storage */
 	FGitSourceControlResultInfo ResultInfo;
