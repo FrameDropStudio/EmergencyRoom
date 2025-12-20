@@ -6,6 +6,7 @@
 #include "UI/Frontend/Core/EMRCommonListEntryWidgetBase.h"
 #include "EMRCommonListEntryWidgetString.generated.h"
 
+class UEMRListDataObjectString;
 class UEMRCommonRotator;
 class UEMRCommonButtonBase;
 /**
@@ -16,7 +17,16 @@ class LOD_API UEMRCommonListEntryWidgetString : public UEMRCommonListEntryWidget
 {
 	GENERATED_BODY()
 	
+protected:
+	virtual void OnOwningListDataObjectSet(UEMRListDataObjectBase* InOwningListDataObject) override;
+	virtual void NativeOnInitialized() override;
+	
+	virtual void OnOwningListDataObjectModified(UEMRListDataObjectBase* OwningModifiedListData, EOptionsListDataModifyReason ModifyReason) override;
+	
 private:
+	void OnPreviousOptionButtonClicked();
+	void OnNextOptionButtonClicked();
+	
 	//***** Bound Widgets *****//
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidget, AllowPrivateAccess = true))
 	TObjectPtr<UEMRCommonButtonBase> CommonButton_PreviousOption;
@@ -27,4 +37,7 @@ private:
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidget, AllowPrivateAccess = true))
 	TObjectPtr<UEMRCommonRotator> CommonRotator_AvailableOptions;
 	//***** Bound Widgets *****//
+	
+	UPROPERTY(Transient)
+	TObjectPtr<UEMRListDataObjectString> CachedOwningStringDataObject;
 };

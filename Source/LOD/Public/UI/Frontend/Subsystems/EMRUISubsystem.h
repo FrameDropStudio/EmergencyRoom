@@ -3,8 +3,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "FrontendEnumTypes.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
 #include "EMRUISubsystem.generated.h"
 
 class UEMRCommonButtonBase;

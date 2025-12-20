@@ -2,8 +2,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "FrontendEnumTypes.h"
 #include "Kismet/BlueprintAsyncActionBase.h"
+#include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
 #include "EMRAsyncAction_PushConfirmScreen.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnConfirmScreenButtonClickedDelegate, EConfirmScreenButtonType, ClickedButtonType);

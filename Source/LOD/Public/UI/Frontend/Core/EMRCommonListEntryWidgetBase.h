@@ -5,8 +5,10 @@
 #include "CoreMinimal.h"
 #include "CommonUserWidget.h"
 #include "Blueprint/IUserObjectListEntry.h"
+#include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
 #include "EMRCommonListEntryWidgetBase.generated.h"
 
+class UEMRListDataObjectBase;
 class UCommonTextBlock;
 /**
  * 
@@ -19,6 +21,11 @@ class LOD_API UEMRCommonListEntryWidgetBase : public UCommonUserWidget, public I
 protected:
 	virtual void NativeOnListItemObjectSet(UObject* ListItemObject) override;
 
+	// The child class should override this function to handle the initialization needed. Super call is expected.
+	virtual void OnOwningListDataObjectSet(UEMRListDataObjectBase* InOwningListDataObject);
+	
+	// The child class should override this function to update the UI Values after the list data object has been modified. Super call is not needed.
+	virtual void OnOwningListDataObjectModified(UEMRListDataObjectBase* OwningModifiedListData, EOptionsListDataModifyReason ModifyReason);
 private:
 	//***** Bound Widgets *****//
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional, AllowPrivateAccess = true))

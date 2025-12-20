@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
 #include "UObject/Object.h"
 #include "EMRListDataObjectBase.generated.h"
 
@@ -19,6 +20,9 @@ class LOD_API UEMRListDataObjectBase : public UObject
 	GENERATED_BODY()
 
 public:
+	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnListDataModifiedDelegate, UEMRListDataObjectBase*, EOptionsListDataModifyReason);
+	FOnListDataModifiedDelegate OnListDataModified;
+	
 	LIST_DATA_ACCESSOR(FName, DataID)
 	LIST_DATA_ACCESSOR(FText, DataDisplayName)
 	LIST_DATA_ACCESSOR(FText, DescriptionRichText)
@@ -35,6 +39,8 @@ public:
 protected:
 	// The child classes should override it to handle the initialization needed accordingly.
 	virtual void OnDataObjectInitialized();
+	
+	virtual void NotifyListDataModified(UEMRListDataObjectBase* ModifiedListData, EOptionsListDataModifyReason ModifiedReason = EOptionsListDataModifyReason::DirectlyModified);
 	
 private:
 	FName DataID;

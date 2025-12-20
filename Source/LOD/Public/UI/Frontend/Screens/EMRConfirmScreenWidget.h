@@ -3,8 +3,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "FrontendEnumTypes.h"
 #include "UI/Frontend/Core/EMRCommonActivatableWidgetBase.h"
+#include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
 #include "EMRConfirmScreenWidget.generated.h"
 
 class UDynamicEntryBox;

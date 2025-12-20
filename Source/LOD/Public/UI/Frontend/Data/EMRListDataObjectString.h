@@ -1,4 +1,4 @@
-﻿// 
+﻿
 
 #pragma once
 
@@ -14,5 +14,22 @@ class LOD_API UEMRListDataObjectString : public UEMRListDataObjectValue
 {
 	GENERATED_BODY()
 	
+public:
+	void AddDynamicOption(const FString& InStringValue, const FText& InDisplayText);
 	
+	void AdvanceToNextOption();
+	void BackToPreviousOption();
+	
+	const TArray<FText>& GetAvailableOptionsTextArray() const { return AvailableOptionsTextArray; }
+	const FText& GetCurrentDisplayText() const { return CurrentDisplayText; }
+	
+protected:
+	virtual void OnDataObjectInitialized() override;
+	
+	bool TrySetDisplayTextFromStringValue(const FString& InStringValue);
+	
+	FString CurrentStringValue;
+	FText CurrentDisplayText;
+	TArray<FString> AvailableOptionsStringArray;
+	TArray<FText> AvailableOptionsTextArray;
 };

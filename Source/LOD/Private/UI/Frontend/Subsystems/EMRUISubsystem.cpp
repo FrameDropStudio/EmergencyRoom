@@ -9,6 +9,7 @@
 #include "UI/Frontend/Core/EMRCommonActivatableWidgetBase.h"
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
 #include "UI/Frontend/Screens/EMRConfirmScreenWidget.h"
+#include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
 #include "UI/Frontend/Utils/EMRFrontendFunctionLibrary.h"
 
 

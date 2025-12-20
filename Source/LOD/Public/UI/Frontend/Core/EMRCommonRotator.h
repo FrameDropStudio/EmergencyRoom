@@ -14,4 +14,6 @@ class LOD_API UEMRCommonRotator : public UCommonRotator
 {
 	GENERATED_BODY()
 	
+public:
+	void SetSelectedOptionByText(const FText& InTextOption);
 };
