@@ -3,6 +3,8 @@
 
 #include "UI/Frontend/Data/EMRListDataObjectString.h"
 
+#include "UI/Frontend/Utils/DebugHelper.h"
+
 
 void UEMRListDataObjectString::AddDynamicOption(const FString& InStringValue, const FText& InDisplayText)
 {
@@ -30,7 +32,14 @@ void UEMRListDataObjectString::AdvanceToNextOption()
 	
 	TrySetDisplayTextFromStringValue(CurrentStringValue);
 	
-	NotifyListDataModified(this);
+	// Notify EMRGameUserSettings of the settings value change 
+	if (DataDynamicSetter.IsValid())
+	{
+		DataDynamicSetter->SetValueFromString(CurrentStringValue);
+		Debug::Print(TEXT("DataDynamicSetter is used. The latest value from getter: ") + DataDynamicGetter->GetValueAsString());
+		
+		NotifyListDataModified(this);
+	}
 }
 
 
@@ -53,7 +62,15 @@ void UEMRListDataObjectString::BackToPreviousOption()
 	
 	TrySetDisplayTextFromStringValue(CurrentStringValue);
 	
-	NotifyListDataModified(this);
+	// Notify EMRGameUserSettings of the settings value change 
+	if (DataDynamicSetter.IsValid())
+	{
+		DataDynamicSetter->SetValueFromString(CurrentStringValue);
+		
+		Debug::Print(TEXT("DataDynamicSetter is used. The latest value from getter: ") + DataDynamicGetter->GetValueAsString());
+		
+		NotifyListDataModified(this);
+	}
 }
 
 
@@ -62,6 +79,14 @@ void UEMRListDataObjectString::OnDataObjectInitialized()
 	if (!AvailableOptionsStringArray.IsEmpty())
 	{
 		CurrentStringValue = AvailableOptionsStringArray[0];
+	}
+	
+	if (DataDynamicGetter.IsValid())
+	{
+		if (!DataDynamicGetter->GetValueAsString().IsEmpty())
+		{
+			CurrentStringValue = DataDynamicGetter->GetValueAsString();
+		}
 	}
 	
 	if (!TrySetDisplayTextFromStringValue(CurrentStringValue))

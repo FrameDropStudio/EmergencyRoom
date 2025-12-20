@@ -35,6 +35,8 @@ public:
 	virtual bool HasAnyChildListData() const { return false; }
 
 	void InitDataObject();
+	
+	void SetShouldApplySettingsImmediately(bool bShouldApplySettingsRightAway) { bShouldApplySettingsImmediately = bShouldApplySettingsRightAway; };
 
 protected:
 	// The child classes should override it to handle the initialization needed accordingly.
@@ -51,4 +53,6 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UEMRListDataObjectBase> ParentData;
+	
+	bool bShouldApplySettingsImmediately = false;
 };

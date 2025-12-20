@@ -5,6 +5,7 @@
 
 #include "ICommonInputModule.h"
 #include "Input/CommonUIInputTypes.h"
+#include "UI/Frontend/EMRGameUserSettings.h"
 #include "UI/Frontend/Core/EMRCommonListView.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
 #include "UI/Frontend/Data/EMRListDataObjectCollection.h"
@@ -48,6 +49,14 @@ void UEMROptionsScreenWidget::NativeOnActivated()
 
 		TabListWidget_OptionsTabs->RequestRegisterTab(TabID, TabCollection->GetDataDisplayName());
 	}
+}
+
+
+void UEMROptionsScreenWidget::NativeOnDeactivated()
+{
+	Super::NativeOnDeactivated();
+	
+	UEMRGameUserSettings::Get()->ApplySettings(true);
 }
 
 

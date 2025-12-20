@@ -33,7 +33,8 @@ public class LOD : ModuleRules
                         "NavigationSystem",
                         "CommonUI",
                         "DeveloperSettings",
-                        "CommonInput"
+                        "CommonInput",
+                        "PropertyPath"
                 });
 
 		// Uncomment if you are using Slate UI

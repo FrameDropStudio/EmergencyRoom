@@ -20,6 +20,7 @@ class LOD_API UEMROptionsScreenWidget : public UEMRCommonActivatableWidgetBase
 protected:
 	virtual void NativeOnInitialized() override;
 	virtual void NativeOnActivated() override;
+	virtual void NativeOnDeactivated() override;
 	
 private:
 	UEMROptionsDataRegistry* GetOrCreateDataRegistry();
