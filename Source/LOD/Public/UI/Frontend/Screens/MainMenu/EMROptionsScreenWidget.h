@@ -6,6 +6,7 @@
 #include "UI/Frontend/Core/EMRCommonActivatableWidgetBase.h"
 #include "EMROptionsScreenWidget.generated.h"
 
+class UEMROptionsDetailsViewWidget;
 class UEMRCommonListView;
 class UEMRCommonTabListWidgetBase;
 class UEMROptionsDataRegistry;
@@ -33,6 +34,8 @@ private:
 	
 	void OnListViewItemHoveredChanged(UObject* InHoveredItem, bool bWasHovered);
 	void OnListViewItemSelectionChanged(UObject* InSelectedItem);
+	
+	FString TryGetEntryWidgetClassName(UObject* InOwningListItem) const;
 
 	//***** Bound Widgets *****//
 	UPROPERTY(meta = (BindWidget))
@@ -40,6 +43,9 @@ private:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRCommonListView> CommonListView_OptionsList;
+	
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UEMROptionsDetailsViewWidget> DetailsView_ListEntryInfo;
 	//***** Bound Widgets *****//
 	
 

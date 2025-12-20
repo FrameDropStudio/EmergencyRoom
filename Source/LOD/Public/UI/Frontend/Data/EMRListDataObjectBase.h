@@ -36,7 +36,12 @@ public:
 
 	void InitDataObject();
 	
-	void SetShouldApplySettingsImmediately(bool bShouldApplySettingsRightAway) { bShouldApplySettingsImmediately = bShouldApplySettingsRightAway; };
+	void SetShouldApplySettingsImmediately(bool bShouldApplySettingsRightAway) { bShouldApplySettingsImmediately = bShouldApplySettingsRightAway; }
+	
+	// The child class should override them to provide implementation for resetting the data
+	virtual bool HasDefaultValue() const { return false; }
+	virtual bool CanResetBackToDefaultValue() const { return false; }
+	virtual bool TryResetBackToDefaultValue() { return false; }
 
 protected:
 	// The child classes should override it to handle the initialization needed accordingly.

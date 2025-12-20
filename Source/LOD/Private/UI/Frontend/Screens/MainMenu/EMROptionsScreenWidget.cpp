@@ -12,6 +12,7 @@
 #include "UI/Frontend/Data/EMRListDataObjectCollection.h"
 #include "UI/Frontend/Data/EMROptionsDataRegistry.h"
 #include "UI/Frontend/Core/EMRCommonTabListWidgetBase.h"
+#include "UI/Frontend/Core/EMROptionsDetailsViewWidget.h"
 
 
 void UEMROptionsScreenWidget::NativeOnInitialized()
@@ -92,6 +93,8 @@ void UEMROptionsScreenWidget::OnBackBoundActionTriggered()
 
 void UEMROptionsScreenWidget::OnOptionsTabSelected(FName TabID)
 {
+	DetailsView_ListEntryInfo->ClearDetailsViewInfo();
+	
 	TArray<UEMRListDataObjectBase*> FoundListSourceItems = GetOrCreateDataRegistry()->GetListSourceItemsBySelectedTabID(TabID);
 	
 	CommonListView_OptionsList->SetListItems(FoundListSourceItems);
@@ -113,6 +116,18 @@ void UEMROptionsScreenWidget::OnListViewItemHoveredChanged(UObject* InHoveredIte
 	check(HoveredEntryWidget);
 	
 	HoveredEntryWidget->NativeOnListEntryWidgetHovered(bWasHovered);
+	
+	if (bWasHovered)
+	{
+		DetailsView_ListEntryInfo->UpdateDetailsViewInfo(CastChecked<UEMRListDataObjectBase>(InHoveredItem), TryGetEntryWidgetClassName(InHoveredItem));
+	}
+	else
+	{
+		if (UEMRListDataObjectBase* SelectedItem = CommonListView_OptionsList->GetSelectedItem<UEMRListDataObjectBase>())
+		{
+			DetailsView_ListEntryInfo->UpdateDetailsViewInfo(SelectedItem, TryGetEntryWidgetClassName(SelectedItem));
+		}
+	}
 }
 
 
@@ -120,5 +135,19 @@ void UEMROptionsScreenWidget::OnListViewItemSelectionChanged(UObject* InSelected
 {
 	if (!InSelectedItem) return;
 	
-	
+	DetailsView_ListEntryInfo->UpdateDetailsViewInfo(CastChecked<UEMRListDataObjectBase>(InSelectedItem), TryGetEntryWidgetClassName(InSelectedItem));
+}
+
+
+FString UEMROptionsScreenWidget::TryGetEntryWidgetClassName(UObject* InOwningListItem) const
+{
+	UUserWidget* FoundEntryWidget = CommonListView_OptionsList->GetEntryWidgetFromItem(InOwningListItem);
+	if (FoundEntryWidget)
+	{
+		return FoundEntryWidget->GetClass()->GetName();
+	}
+	else
+	{
+		return FString(TEXT("Entry widget not valid"));
+	}
 }
