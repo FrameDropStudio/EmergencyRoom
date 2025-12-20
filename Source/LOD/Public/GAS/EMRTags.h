@@ -431,5 +431,10 @@ namespace EMRTags
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(OptionsScreen);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(ConfirmScreen);
 		}
+
+		namespace OptionsImages
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(TestImage);
+		}
 	}
 }

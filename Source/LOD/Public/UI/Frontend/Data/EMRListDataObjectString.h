@@ -20,11 +20,15 @@ public:
 	void AdvanceToNextOption();
 	void BackToPreviousOption();
 	
+	void OnRotatorInitiatedValueChanged(const FText& InNewSelectedText);
+	
 	const TArray<FText>& GetAvailableOptionsTextArray() const { return AvailableOptionsTextArray; }
 	const FText& GetCurrentDisplayText() const { return CurrentDisplayText; }
 	
 protected:
 	virtual void OnDataObjectInitialized() override;
+	virtual bool CanResetBackToDefaultValue() const override;
+	virtual bool TryResetBackToDefaultValue() override;
 	
 	bool TrySetDisplayTextFromStringValue(const FString& InStringValue);
 	

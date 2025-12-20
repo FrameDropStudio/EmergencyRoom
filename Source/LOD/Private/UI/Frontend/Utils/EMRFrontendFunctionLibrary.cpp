@@ -15,3 +15,14 @@ TSoftClassPtr<UEMRCommonActivatableWidgetBase> UEMRFrontendFunctionLibrary::GetF
 
 	return FrontendDeveloperSettings->FrontendWidgetMap.FindRef(InWidgetTag);
 }
+
+
+TSoftObjectPtr<UTexture2D> UEMRFrontendFunctionLibrary::GetOptionsSoftImageByTag(FGameplayTag InImageTag)
+{
+	const UEMRFrontendDeveloperSettings* FrontendDeveloperSettings = GetDefault<UEMRFrontendDeveloperSettings>();
+	if (!FrontendDeveloperSettings) return nullptr;
+	
+	checkf(FrontendDeveloperSettings->OptionsScreenSoftImageMap.Contains(InImageTag), TEXT("Could not find the corresponding image under the tag %s"), *InImageTag.ToString());
+
+	return FrontendDeveloperSettings->OptionsScreenSoftImageMap.FindRef(InImageTag);
+}

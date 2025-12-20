@@ -6,6 +6,34 @@
 #include "UI/Frontend/Utils/DebugHelper.h"
 
 
+
+void UEMRListDataObjectString::OnDataObjectInitialized()
+{
+	if (!AvailableOptionsStringArray.IsEmpty())
+	{
+		CurrentStringValue = AvailableOptionsStringArray[0];
+	}
+	
+	if (HasDefaultValue())
+	{
+		CurrentStringValue = GetDefaultValueAsString();
+	}
+	
+	if (DataDynamicGetter.IsValid())
+	{
+		if (!DataDynamicGetter->GetValueAsString().IsEmpty())
+		{
+			CurrentStringValue = DataDynamicGetter->GetValueAsString();
+		}
+	}
+	
+	if (!TrySetDisplayTextFromStringValue(CurrentStringValue))
+	{
+		CurrentDisplayText = FText::FromString(TEXT("Invalid option"));
+	}
+}
+
+
 void UEMRListDataObjectString::AddDynamicOption(const FString& InStringValue, const FText& InDisplayText)
 {
 	AvailableOptionsStringArray.Add(InStringValue);
@@ -74,24 +102,24 @@ void UEMRListDataObjectString::BackToPreviousOption()
 }
 
 
-void UEMRListDataObjectString::OnDataObjectInitialized()
+void UEMRListDataObjectString::OnRotatorInitiatedValueChanged(const FText& InNewSelectedText)
 {
-	if (!AvailableOptionsStringArray.IsEmpty())
+	const int32 FoundIndex = AvailableOptionsTextArray.IndexOfByPredicate([InNewSelectedText](const FText& AvailableText)->bool
 	{
-		CurrentStringValue = AvailableOptionsStringArray[0];
-	}
+		return AvailableText.EqualTo(InNewSelectedText);
+	});
 	
-	if (DataDynamicGetter.IsValid())
+	if (FoundIndex != INDEX_NONE && AvailableOptionsStringArray.IsValidIndex(FoundIndex))
 	{
-		if (!DataDynamicGetter->GetValueAsString().IsEmpty())
+		CurrentDisplayText = InNewSelectedText;
+		CurrentStringValue = AvailableOptionsStringArray[FoundIndex];
+		
+		if (DataDynamicSetter.IsValid())
 		{
-			CurrentStringValue = DataDynamicGetter->GetValueAsString();
+			DataDynamicSetter->SetValueFromString(CurrentStringValue);
+			
+			NotifyListDataModified(this);
 		}
-	}
-	
-	if (!TrySetDisplayTextFromStringValue(CurrentStringValue))
-	{
-		CurrentDisplayText = FText::FromString(TEXT("Invalid option"));
 	}
 }
 
@@ -108,3 +136,34 @@ bool UEMRListDataObjectString::TrySetDisplayTextFromStringValue(const FString& I
 	
 	return false;
 }
+
+
+bool UEMRListDataObjectString::CanResetBackToDefaultValue() const
+{
+	return HasDefaultValue() && CurrentStringValue != GetDefaultValueAsString();
+}
+
+
+bool UEMRListDataObjectString::TryResetBackToDefaultValue()
+{
+	if (CanResetBackToDefaultValue())
+	{
+		CurrentStringValue = GetDefaultValueAsString();
+		
+		TrySetDisplayTextFromStringValue(CurrentStringValue);
+		
+		if (DataDynamicSetter.IsValid())
+		{
+			DataDynamicSetter->SetValueFromString(CurrentStringValue);
+			
+			NotifyListDataModified(this, EOptionsListDataModifyReason::ResetToDefault);
+			
+			return true;
+		}
+		
+		return false;
+	}
+	
+	return false;
+}
+

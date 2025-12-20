@@ -4,9 +4,11 @@
 #include "UI/Frontend/Data/EMROptionsDataRegistry.h"
 
 #include "LocalizationLibrary.h"
+#include "GAS/EMRTags.h"
 #include "UI/Frontend/EMRGameUserSettings.h"
 #include "UI/Frontend/Data/EMRListDataObjectString.h"
 #include "UI/Frontend/Data/EMRListDataObjectCollection.h"
+#include "UI/Frontend/Utils/EMRFrontendFunctionLibrary.h"
 
 #define MAKE_OPTIONS_DATA_CONTROL(SetterOrGetterFuncName) \
 	MakeShared<FEMROptionsDataInteractionHelper>(GET_FUNCTION_NAME_STRING_CHECKED(UEMRGameUserSettings, SetterOrGetterFuncName))
@@ -58,6 +60,8 @@ void UEMROptionsDataRegistry::InitGameplayCollectionTab()
 	GameDifficulty->AddDynamicOption(TEXT("UI.Options.Tab.Gameplay.GameDifficulty.Medium"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.GameDifficulty.Medium"));
 	GameDifficulty->AddDynamicOption(TEXT("UI.Options.Tab.Gameplay.GameDifficulty.Hard"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.GameDifficulty.Hard"));
 	
+	GameDifficulty->SetDefaultValueFromString(TEXT("UI.Options.Tab.Gameplay.GameDifficulty.Medium"));
+	
 	GameDifficulty->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetCurrentGameDifficulty));
 	GameDifficulty->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetCurrentGameDifficulty));
 	
@@ -65,7 +69,9 @@ void UEMROptionsDataRegistry::InitGameplayCollectionTab()
 	
 	UEMRListDataObjectString* TestSetting = NewObject<UEMRListDataObjectString>();
 	TestSetting->SetDataID(FName("TestSetting"));
-	TestSetting->SetDataDisplayName(FText::FromString(TEXT("TestSetting")));
+	TestSetting->SetDataDisplayName(FText::FromString(TEXT("Test Image Item")));
+	TestSetting->SetSoftDescriptionImage(UEMRFrontendFunctionLibrary::GetOptionsSoftImageByTag(EMRTags::UI::OptionsImages::TestImage));
+	TestSetting->SetDescriptionRichText(FText::FromString(TEXT("Description for testing")));
 	TestSetting->AddDynamicOption(TEXT("Invalid Option"), FText::FromString(TEXT("Invalid Option")));
 	
 	GameplayTabCollection->AddChildListData(GameDifficulty);

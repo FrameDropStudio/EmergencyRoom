@@ -4,6 +4,7 @@
 #include "UI/Frontend/Screens/MainMenu/EMROptionsScreenWidget.h"
 
 #include "ICommonInputModule.h"
+#include "LocalizationLibrary.h"
 #include "Input/CommonUIInputTypes.h"
 #include "UI/Frontend/EMRGameUserSettings.h"
 #include "UI/Frontend/Core/EMRCommonListEntryWidgetBase.h"
@@ -13,6 +14,7 @@
 #include "UI/Frontend/Data/EMROptionsDataRegistry.h"
 #include "UI/Frontend/Core/EMRCommonTabListWidgetBase.h"
 #include "UI/Frontend/Core/EMROptionsDetailsViewWidget.h"
+#include "UI/Frontend/Subsystems/EMRUISubsystem.h"
 
 
 void UEMROptionsScreenWidget::NativeOnInitialized()
@@ -65,6 +67,22 @@ void UEMROptionsScreenWidget::NativeOnDeactivated()
 }
 
 
+UWidget* UEMROptionsScreenWidget::NativeGetDesiredFocusTarget() const
+{
+	if (UObject* SelectedObject = CommonListView_OptionsList->GetSelectedItem())
+	{
+		if (UUserWidget* SelectedEntryWidget = CommonListView_OptionsList->GetEntryWidgetFromItem(SelectedObject))
+		{
+			return SelectedEntryWidget;
+		}
+		
+		return Super::NativeGetDesiredFocusTarget();
+	}
+	
+	return Super::NativeGetDesiredFocusTarget();
+}
+
+
 UEMROptionsDataRegistry* UEMROptionsScreenWidget::GetOrCreateDataRegistry()
 {
 	if (!CreatedOwningDataRegistry)
@@ -81,7 +99,46 @@ UEMROptionsDataRegistry* UEMROptionsScreenWidget::GetOrCreateDataRegistry()
 
 void UEMROptionsScreenWidget::OnResetBoundActionTriggered()
 {
-	Debug::Print(TEXT("Reset bound action triggered"));
+	if (ResettableDataArray.IsEmpty()) return;
+	
+	UEMRUISubsystem::Get(this)->PushConfirmScreenToModalStackAsync(
+		EConfirmScreenType::YesNo,
+		GetLocalizedText(UIStringTableId, "UI.Confirm.Title.ResetSettings"), 
+		GetLocalizedText(UIStringTableId, "UI.Confirm.Message.ResetSettings"),
+		[this](EConfirmScreenButtonType ClickedButtonType)
+		{
+			if (ClickedButtonType != EConfirmScreenButtonType::Confirmed)
+			{
+				return;
+			}
+			
+			bIsResettingData = true;
+			
+			bool bHasDataFailedToReset = false;
+			
+			for (UEMRListDataObjectBase* DataToReset : ResettableDataArray)
+			{
+				if (!DataToReset) continue;
+				
+				if (DataToReset->TryResetBackToDefaultValue())
+				{
+					Debug::Print(DataToReset->GetDataDisplayName().ToString() + TEXT(" was reset"));
+				}
+				else
+				{
+					Debug::Print(DataToReset->GetDataDisplayName().ToString() + TEXT(" failed to reset"));
+					bHasDataFailedToReset = true;
+				}
+			}
+			
+			if (!bHasDataFailedToReset)
+			{
+				ResettableDataArray.Empty();
+				RemoveActionBinding(ResetActionHandle);	
+			}
+			
+			bIsResettingData = false;
+		});
 }
 
 
@@ -104,6 +161,37 @@ void UEMROptionsScreenWidget::OnOptionsTabSelected(FName TabID)
 	{
 		CommonListView_OptionsList->NavigateToIndex(0);
 		CommonListView_OptionsList->SetSelectedIndex(0);
+	}
+	
+	ResettableDataArray.Empty();
+	
+	for (UEMRListDataObjectBase* FoundListSourceItem : FoundListSourceItems)
+	{
+		if (!FoundListSourceItem) continue;
+		
+		
+		if (!FoundListSourceItem->OnListDataModified.IsBoundToObject(this))
+		{
+			FoundListSourceItem->OnListDataModified.AddUObject(this, &ThisClass::OnListViewListDataModified);	
+		}
+		
+		
+		if (FoundListSourceItem->CanResetBackToDefaultValue())
+		{
+			ResettableDataArray.AddUnique(FoundListSourceItem);
+		}
+	}
+	
+	if (ResettableDataArray.IsEmpty())
+	{
+		RemoveActionBinding(ResetActionHandle);
+	}
+	else
+	{
+		if (!GetActionBindings().Contains(ResetActionHandle))
+		{
+			AddActionBinding(ResetActionHandle);
+		}
 	}
 }
 
@@ -149,5 +237,33 @@ FString UEMROptionsScreenWidget::TryGetEntryWidgetClassName(UObject* InOwningLis
 	else
 	{
 		return FString(TEXT("Entry widget not valid"));
+	}
+}
+
+
+void UEMROptionsScreenWidget::OnListViewListDataModified(UEMRListDataObjectBase* ModifiedData, EOptionsListDataModifyReason ModifyReason)
+{
+	if (!ModifiedData || bIsResettingData ) return;
+	
+	if (ModifiedData->CanResetBackToDefaultValue())
+	{
+		ResettableDataArray.AddUnique(ModifiedData);
+		
+		if (!GetActionBindings().Contains(ResetActionHandle))
+		{
+			AddActionBinding(ResetActionHandle);
+		}
+	}
+	else
+	{
+		if (ResettableDataArray.Contains(ModifiedData))
+		{
+			ResettableDataArray.Remove(ModifiedData);
+		}
+	}
+	
+	if (ResettableDataArray.IsEmpty())
+	{
+		RemoveActionBinding(ResetActionHandle);
 	}
 }

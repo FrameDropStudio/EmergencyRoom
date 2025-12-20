@@ -21,11 +21,19 @@ class LOD_API UEMRCommonListEntryWidgetBase : public UCommonUserWidget, public I
 public:
 	UFUNCTION(BlueprintImplementableEvent, meta = (DisplayName = "On List Entry Widget Hovered"))
 	void BP_OnListEntryWidgetHovered(bool bWasHovered, bool bIsEntryWidgetStillSelected);
-	
 	void NativeOnListEntryWidgetHovered(bool bWasHovered);
+
 	
 protected:
+	// The child widget blueprint should override this function for the gamepad interaction to function properly
+	UFUNCTION(BlueprintImplementableEvent, meta = (DisplayName="Get Widget To Focus For Gamepad"))
+	UWidget* BP_GetWidgetToFocusForGamepad() const;
+	
+	virtual void NativeOnEntryReleased() override;
+	
 	virtual void NativeOnListItemObjectSet(UObject* ListItemObject) override;
+	
+	virtual FReply NativeOnFocusReceived(const FGeometry& InGeometry, const FFocusEvent& InFocusEvent) override;
 
 	// The child class should override this function to handle the initialization needed. Super call is expected.
 	virtual void OnOwningListDataObjectSet(UEMRListDataObjectBase* InOwningListDataObject);

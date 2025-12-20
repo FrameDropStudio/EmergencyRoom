@@ -20,4 +20,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Frontend Function Library")
 	static TSoftClassPtr<UEMRCommonActivatableWidgetBase> GetFrontendSoftWidgetClassByTag(UPARAM(meta = (Categories = "EMR.UI.Widgets")) FGameplayTag InWidgetTag);
 	
+	
+	UFUNCTION(BlueprintPure, Category = "Frontend Function Library")
+	static TSoftObjectPtr<UTexture2D> GetOptionsSoftImageByTag(UPARAM(meta = (Categories = "EMR.UI.OptionsImages")) FGameplayTag InImageTag);	
 };

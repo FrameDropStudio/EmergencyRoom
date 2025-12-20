@@ -19,6 +19,10 @@ void UEMROptionsDetailsViewWidget::UpdateDetailsViewInfo(UEMRListDataObjectBase*
 		CommonLazyImage_DescriptionImage->SetBrushFromLazyTexture(InDataObject->GetSoftDescriptionImage());
 		CommonLazyImage_DescriptionImage->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	}
+	else
+	{
+		CommonLazyImage_DescriptionImage->SetVisibility(ESlateVisibility::Collapsed);
+	}
 	
 	CommonRichTextBlock_Description->SetText(InDataObject->GetDescriptionRichText());
 	

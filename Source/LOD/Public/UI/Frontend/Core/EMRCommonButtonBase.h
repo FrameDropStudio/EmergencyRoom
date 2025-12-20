@@ -19,6 +19,8 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void SetButtonText(FText InText);
 	
+	UFUNCTION(BlueprintCallable)
+	FText GetButtonDisplayText() const;
 private:
 	virtual void NativePreConstruct() override;
 

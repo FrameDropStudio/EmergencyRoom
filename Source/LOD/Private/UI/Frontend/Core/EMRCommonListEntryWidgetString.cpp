@@ -3,9 +3,21 @@
 
 #include "UI/Frontend/Core/EMRCommonListEntryWidgetString.h"
 
+#include "CommonInputSubsystem.h"
 #include "UI/Frontend/Core/EMRCommonRotator.h"
 #include "UI/Frontend/Core/EMRCommonButtonBase.h"
 #include "UI/Frontend/Data/EMRListDataObjectString.h"
+
+void UEMRCommonListEntryWidgetString::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	
+	CommonButton_PreviousOption->OnClicked().AddUObject(this, &ThisClass::OnPreviousOptionButtonClicked);
+	CommonButton_NextOption->OnClicked().AddUObject(this, &ThisClass::OnNextOptionButtonClicked);
+	
+	CommonRotator_AvailableOptions->OnClicked().AddLambda([this](){ SelectThisEntryWidget(); });
+	CommonRotator_AvailableOptions->OnRotatedEvent.AddUObject(this, &ThisClass::OnRotatorValueChanged);
+}
 
 
 void UEMRCommonListEntryWidgetString::OnOwningListDataObjectSet(UEMRListDataObjectBase* InOwningListDataObject)
@@ -16,17 +28,6 @@ void UEMRCommonListEntryWidgetString::OnOwningListDataObjectSet(UEMRListDataObje
 	
 	CommonRotator_AvailableOptions->PopulateTextLabels(CachedOwningStringDataObject->GetAvailableOptionsTextArray());
 	CommonRotator_AvailableOptions->SetSelectedOptionByText(CachedOwningStringDataObject->GetCurrentDisplayText());
-}
-
-
-void UEMRCommonListEntryWidgetString::NativeOnInitialized()
-{
-	Super::NativeOnInitialized();
-	
-	CommonButton_PreviousOption->OnClicked().AddUObject(this, &ThisClass::OnPreviousOptionButtonClicked);
-	CommonButton_NextOption->OnClicked().AddUObject(this, &ThisClass::OnNextOptionButtonClicked);
-	
-	CommonRotator_AvailableOptions->OnClicked().AddLambda([this](){ SelectThisEntryWidget(); });
 }
 
 
@@ -58,4 +59,18 @@ void UEMRCommonListEntryWidgetString::OnNextOptionButtonClicked()
 	}	
 	
 	SelectThisEntryWidget();
+}
+
+
+void UEMRCommonListEntryWidgetString::OnRotatorValueChanged(int32 Value, bool bUserInitiated)
+{
+	if (!CachedOwningStringDataObject) return;
+	
+	UCommonInputSubsystem* CommonInputSubsystem = GetInputSubsystem();
+	if (!CommonInputSubsystem || !bUserInitiated) return;
+	
+	if (CommonInputSubsystem->GetCurrentInputType() == ECommonInputType::Gamepad)
+	{
+		CachedOwningStringDataObject->OnRotatorInitiatedValueChanged(CommonRotator_AvailableOptions->GetSelectedText());
+	}
 }

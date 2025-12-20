@@ -484,5 +484,10 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(OptionsScreen, "EMR.UI.Widgets.OptionsScreen", "OptionsScreen widget");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(ConfirmScreen, "EMR.UI.Widgets.ConfirmScreen", "ConfirmScreen widget");
 		}
+
+		namespace OptionsImages
+		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(TestImage, "EMR.UI.OptionsImages.TestImage", "TestImage");
+		}
 	}
 }

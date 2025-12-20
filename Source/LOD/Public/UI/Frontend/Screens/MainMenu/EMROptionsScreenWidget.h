@@ -4,8 +4,10 @@
 
 #include "CoreMinimal.h"
 #include "UI/Frontend/Core/EMRCommonActivatableWidgetBase.h"
+#include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
 #include "EMROptionsScreenWidget.generated.h"
 
+class UEMRListDataObjectBase;
 class UEMROptionsDetailsViewWidget;
 class UEMRCommonListView;
 class UEMRCommonTabListWidgetBase;
@@ -20,8 +22,10 @@ class LOD_API UEMROptionsScreenWidget : public UEMRCommonActivatableWidgetBase
 
 protected:
 	virtual void NativeOnInitialized() override;
+	
 	virtual void NativeOnActivated() override;
 	virtual void NativeOnDeactivated() override;
+	virtual UWidget* NativeGetDesiredFocusTarget() const override;
 	
 private:
 	UEMROptionsDataRegistry* GetOrCreateDataRegistry();
@@ -36,6 +40,8 @@ private:
 	void OnListViewItemSelectionChanged(UObject* InSelectedItem);
 	
 	FString TryGetEntryWidgetClassName(UObject* InOwningListItem) const;
+	
+	void OnListViewListDataModified(UEMRListDataObjectBase* ModifiedData, EOptionsListDataModifyReason ModifyReason);
 
 	//***** Bound Widgets *****//
 	UPROPERTY(meta = (BindWidget))
@@ -58,4 +64,9 @@ private:
 
 	FUIActionBindingHandle ResetActionHandle;
 	FUIActionBindingHandle BackActionHandle;
+	
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UEMRListDataObjectBase>> ResettableDataArray;
+	
+	bool bIsResettingData = false;
 };
