@@ -30,6 +30,9 @@ private:
 
 	UFUNCTION()
 	void OnOptionsTabSelected(FName TabID);
+	
+	void OnListViewItemHoveredChanged(UObject* InHoveredItem, bool bWasHovered);
+	void OnListViewItemSelectionChanged(UObject* InSelectedItem);
 
 	//***** Bound Widgets *****//
 	UPROPERTY(meta = (BindWidget))

@@ -18,6 +18,12 @@ class LOD_API UEMRCommonListEntryWidgetBase : public UCommonUserWidget, public I
 {
 	GENERATED_BODY()
 
+public:
+	UFUNCTION(BlueprintImplementableEvent, meta = (DisplayName = "On List Entry Widget Hovered"))
+	void BP_OnListEntryWidgetHovered(bool bWasHovered, bool bIsEntryWidgetStillSelected);
+	
+	void NativeOnListEntryWidgetHovered(bool bWasHovered);
+	
 protected:
 	virtual void NativeOnListItemObjectSet(UObject* ListItemObject) override;
 
@@ -26,6 +32,8 @@ protected:
 	
 	// The child class should override this function to update the UI Values after the list data object has been modified. Super call is not needed.
 	virtual void OnOwningListDataObjectModified(UEMRListDataObjectBase* OwningModifiedListData, EOptionsListDataModifyReason ModifyReason);
+	
+	void SelectThisEntryWidget();
 private:
 	//***** Bound Widgets *****//
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional, AllowPrivateAccess = true))

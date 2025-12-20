@@ -61,7 +61,13 @@ void UEMROptionsDataRegistry::InitGameplayCollectionTab()
 	
 	GameDifficulty->SetShouldApplySettingsImmediately(true);
 	
+	UEMRListDataObjectString* TestSetting = NewObject<UEMRListDataObjectString>();
+	TestSetting->SetDataID(FName("TestSetting"));
+	TestSetting->SetDataDisplayName(FText::FromString(TEXT("TestSetting")));
+	TestSetting->AddDynamicOption(TEXT("Invalid Option"), FText::FromString(TEXT("Invalid Option")));
+	
 	GameplayTabCollection->AddChildListData(GameDifficulty);
+	GameplayTabCollection->AddChildListData(TestSetting);
 	
 	
 	RegisteredOptionsTabCollections.Add(GameplayTabCollection);

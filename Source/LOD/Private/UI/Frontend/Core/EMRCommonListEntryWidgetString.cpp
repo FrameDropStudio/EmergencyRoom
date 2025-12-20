@@ -25,6 +25,8 @@ void UEMRCommonListEntryWidgetString::NativeOnInitialized()
 	
 	CommonButton_PreviousOption->OnClicked().AddUObject(this, &ThisClass::OnPreviousOptionButtonClicked);
 	CommonButton_NextOption->OnClicked().AddUObject(this, &ThisClass::OnNextOptionButtonClicked);
+	
+	CommonRotator_AvailableOptions->OnClicked().AddLambda([this](){ SelectThisEntryWidget(); });
 }
 
 
@@ -43,6 +45,8 @@ void UEMRCommonListEntryWidgetString::OnPreviousOptionButtonClicked()
 	{
 		CachedOwningStringDataObject->BackToPreviousOption();
 	}	
+	
+	SelectThisEntryWidget();
 }
 
 
@@ -52,4 +56,6 @@ void UEMRCommonListEntryWidgetString::OnNextOptionButtonClicked()
 	{
 		CachedOwningStringDataObject->AdvanceToNextOption();
 	}	
+	
+	SelectThisEntryWidget();
 }

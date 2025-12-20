@@ -6,6 +6,7 @@
 #include "ICommonInputModule.h"
 #include "Input/CommonUIInputTypes.h"
 #include "UI/Frontend/EMRGameUserSettings.h"
+#include "UI/Frontend/Core/EMRCommonListEntryWidgetBase.h"
 #include "UI/Frontend/Core/EMRCommonListView.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
 #include "UI/Frontend/Data/EMRListDataObjectCollection.h"
@@ -28,6 +29,9 @@ void UEMROptionsScreenWidget::NativeOnInitialized()
 		FSimpleDelegate::CreateUObject(this, &ThisClass::OnBackBoundActionTriggered)));
 
 	TabListWidget_OptionsTabs->OnTabSelected.AddUniqueDynamic(this, &ThisClass::OnOptionsTabSelected);
+	
+	CommonListView_OptionsList->OnItemIsHoveredChanged().AddUObject(this, &ThisClass::OnListViewItemHoveredChanged);
+	CommonListView_OptionsList->OnItemSelectionChanged().AddUObject(this, &ThisClass::OnListViewItemSelectionChanged);
 }
 
 
@@ -98,4 +102,23 @@ void UEMROptionsScreenWidget::OnOptionsTabSelected(FName TabID)
 		CommonListView_OptionsList->NavigateToIndex(0);
 		CommonListView_OptionsList->SetSelectedIndex(0);
 	}
+}
+
+
+void UEMROptionsScreenWidget::OnListViewItemHoveredChanged(UObject* InHoveredItem, bool bWasHovered)
+{
+	if (!InHoveredItem) return;
+	
+	UEMRCommonListEntryWidgetBase* HoveredEntryWidget = CommonListView_OptionsList->GetEntryWidgetFromItem<UEMRCommonListEntryWidgetBase>(InHoveredItem);
+	check(HoveredEntryWidget);
+	
+	HoveredEntryWidget->NativeOnListEntryWidgetHovered(bWasHovered);
+}
+
+
+void UEMROptionsScreenWidget::OnListViewItemSelectionChanged(UObject* InSelectedItem)
+{
+	if (!InSelectedItem) return;
+	
+	
 }
