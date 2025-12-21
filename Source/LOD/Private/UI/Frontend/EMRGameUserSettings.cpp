@@ -9,6 +9,7 @@ UEMRGameUserSettings::UEMRGameUserSettings()
 	,MusicVolume(1.f)
 	,SFXVolume(1.f)
 	,bAllowBackgroundAudio(false)
+	,bUseHDRAudio(false)
 {
 	
 }
@@ -48,4 +49,10 @@ void UEMRGameUserSettings::SetSFXVolume(float InVolume)
 void UEMRGameUserSettings::SetAllowBackgroundAudio(bool ShouldAllowBackgroundAudio)
 {
 	bAllowBackgroundAudio = ShouldAllowBackgroundAudio;
+}
+
+
+void UEMRGameUserSettings::SetUseHDRAudio(bool ShouldUseHDRAudio)
+{
+	bUseHDRAudio = ShouldUseHDRAudio;
 }

@@ -192,6 +192,24 @@ void UEMROptionsDataRegistry::InitAudioCollectionTab()
 			
 			SoundCategoryCollection->AddChildListData(AllowBackgroundAudio);
 		}
+		
+		// Use HDR Audio
+		{
+			UEMRListDataObjectStringBool* UseHDRAudio = NewObject<UEMRListDataObjectStringBool>();
+			if (!UseHDRAudio) return;
+			
+			UseHDRAudio->SetDataID(FName("UseHDRAudio"));
+			UseHDRAudio->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound.UseHDRAudio.Name"));
+			UseHDRAudio->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound.UseHDRAudio.Description"));
+			
+			UseHDRAudio->SetFalseAsDefaultValue();
+			UseHDRAudio->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetUseHDRAudio));
+			UseHDRAudio->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetUseHDRAudio));
+			
+			UseHDRAudio->SetShouldApplySettingsImmediately(true);
+			
+			SoundCategoryCollection->AddChildListData(UseHDRAudio);
+		}
 	}
 	
 	RegisteredOptionsTabCollections.Add(AudioTabCollection);

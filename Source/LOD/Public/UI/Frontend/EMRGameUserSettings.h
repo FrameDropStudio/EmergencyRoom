@@ -49,10 +49,16 @@ public:
 	void SetSFXVolume(float InVolume);
 	
 	UFUNCTION()
-	float GetAllowBackgroundAudio() const { return bAllowBackgroundAudio; }
+	bool GetAllowBackgroundAudio() const { return bAllowBackgroundAudio; }
 	
 	UFUNCTION()
 	void SetAllowBackgroundAudio(bool ShouldAllowBackgroundAudio);
+	
+	UFUNCTION()
+	bool GetUseHDRAudio() const { return bUseHDRAudio; }
+	
+	UFUNCTION()
+	void SetUseHDRAudio(bool ShouldUseHDRAudio);
 	//***** Audio Collection Tab *****//
 	
 	
@@ -74,6 +80,9 @@ private:
 	
 	UPROPERTY(Config)
 	bool bAllowBackgroundAudio;
+	
+	UPROPERTY(Config)
+	bool bUseHDRAudio;
 	//***** Audio Collection Tab *****//
 	
 };
