@@ -7,6 +7,7 @@
 #include "UI/Frontend/Data/EMRDataListEntryMapping.h"
 #include "UI/Frontend/Core/EMRCommonListEntryWidgetBase.h"
 #include "UI/Frontend/Data/EMRListDataObjectBase.h"
+#include "UI/Frontend/Data/EMRListDataObjectCollection.h"
 
 
 UUserWidget& UEMRCommonListView::OnGenerateEntryWidgetInternal(UObject* Item, TSubclassOf<UUserWidget> DesiredEntryClass, const TSharedRef<STableViewBase>& OwnerTable)
@@ -22,6 +23,12 @@ UUserWidget& UEMRCommonListView::OnGenerateEntryWidgetInternal(UObject* Item, TS
 	}
 	
 	return Super::OnGenerateEntryWidgetInternal(Item, DesiredEntryClass, OwnerTable);
+}
+
+
+bool UEMRCommonListView::OnIsSelectableOrNavigableInternal(UObject* FirstSelectedItem)
+{
+	return !FirstSelectedItem->IsA<UEMRListDataObjectCollection>();
 }
 
 

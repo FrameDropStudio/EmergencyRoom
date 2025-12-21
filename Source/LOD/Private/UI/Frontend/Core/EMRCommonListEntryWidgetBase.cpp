@@ -27,8 +27,6 @@ void UEMRCommonListEntryWidgetBase::NativeOnEntryReleased()
 void UEMRCommonListEntryWidgetBase::NativeOnListItemObjectSet(UObject* ListItemObject)
 {
 	IUserObjectListEntry::NativeOnListItemObjectSet(ListItemObject);
-	
-	SetVisibility(ESlateVisibility::Visible);
 
 	OnOwningListDataObjectSet(CastChecked<UEMRListDataObjectBase>(ListItemObject));
 }

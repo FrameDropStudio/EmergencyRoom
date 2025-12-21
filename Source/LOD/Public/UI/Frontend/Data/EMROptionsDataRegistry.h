@@ -29,6 +29,8 @@ private:
 	void InitAudioCollectionTab();
 	void InitVideoCollectionTab();
 	void InitControlCollectionTab();
+	
+	void FindChildListDataRecursively(UEMRListDataObjectBase* InParentData, TArray<UEMRListDataObjectBase*>& OutFoundChildListData) const;
 
 	UPROPERTY(Transient)
 	TArray<UEMRListDataObjectCollection*> RegisteredOptionsTabCollections;

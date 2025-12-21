@@ -18,9 +18,9 @@ class LOD_API UEMRCommonListEntryWidgetString : public UEMRCommonListEntryWidget
 	GENERATED_BODY()
 	
 protected:
-	virtual void OnOwningListDataObjectSet(UEMRListDataObjectBase* InOwningListDataObject) override;
 	virtual void NativeOnInitialized() override;
 	
+	virtual void OnOwningListDataObjectSet(UEMRListDataObjectBase* InOwningListDataObject) override;
 	virtual void OnOwningListDataObjectModified(UEMRListDataObjectBase* OwningModifiedListData, EOptionsListDataModifyReason ModifyReason) override;
 	
 private:

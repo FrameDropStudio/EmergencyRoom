@@ -33,7 +33,21 @@ TArray<UEMRListDataObjectBase*> UEMROptionsDataRegistry::GetListSourceItemsBySel
 	
 	UEMRListDataObjectCollection* FoundTabCollection = *FoundTabCollectionPointer;
 	
-	return FoundTabCollection->GetAllChildListData();
+	TArray<UEMRListDataObjectBase*> AllChildListItems;
+	
+	for (UEMRListDataObjectBase* ChildListData : FoundTabCollection->GetAllChildListData())
+	{
+		if (!ChildListData) continue;
+		
+		AllChildListItems.Add(ChildListData);
+		
+		if (ChildListData->HasAnyChildListData())
+		{
+			FindChildListDataRecursively(ChildListData, AllChildListItems);
+		}
+	}
+	
+	return AllChildListItems;
 }
 
 
@@ -89,6 +103,25 @@ void UEMROptionsDataRegistry::InitAudioCollectionTab()
 
 	AudioTabCollection->SetDataID(FName("AudioTabCollection"));
 	AudioTabCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio"));
+	
+	//Volume Category
+	UEMRListDataObjectCollection* VolumeCategoryCollection = NewObject<UEMRListDataObjectCollection>();
+	VolumeCategoryCollection->SetDataID(FName("VolumeCategoryCollection"));
+	VolumeCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume"));
+	
+	AudioTabCollection->AddChildListData(VolumeCategoryCollection);
+	
+	//Test setting
+	UEMRListDataObjectString* TestSetting = NewObject<UEMRListDataObjectString>();
+	TestSetting->SetDataID(FName("TestSetting"));
+	TestSetting->SetDataDisplayName(FText::FromString(TEXT("Test Image Item")));
+	TestSetting->SetSoftDescriptionImage(UEMRFrontendFunctionLibrary::GetOptionsSoftImageByTag(EMRTags::UI::OptionsImages::TestImage));
+	TestSetting->SetDescriptionRichText(FText::FromString(TEXT("Description for testing")));
+	TestSetting->AddDynamicOption(TEXT("Invalid Option"), FText::FromString(TEXT("Invalid Option")));
+	
+	VolumeCategoryCollection->AddChildListData(TestSetting);
+
+	
 	RegisteredOptionsTabCollections.Add(AudioTabCollection);
 }
 
@@ -112,4 +145,22 @@ void UEMROptionsDataRegistry::InitControlCollectionTab()
 	ControlTabCollection->SetDataID(FName("ControlTabCollection"));
 	ControlTabCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Control"));
 	RegisteredOptionsTabCollections.Add(ControlTabCollection);
+}
+
+
+void UEMROptionsDataRegistry::FindChildListDataRecursively(UEMRListDataObjectBase* InParentData, TArray<UEMRListDataObjectBase*>& OutFoundChildListData) const
+{
+	if (!InParentData || !InParentData->HasAnyChildListData()) return;
+	
+	for (UEMRListDataObjectBase* SubChildListData : InParentData->GetAllChildListData())
+	{
+		if (!SubChildListData) continue;
+		
+		OutFoundChildListData.Add(SubChildListData);
+		
+		if (SubChildListData->HasAnyChildListData())
+		{
+			FindChildListDataRecursively(SubChildListData, OutFoundChildListData);
+		}
+	}
 }
