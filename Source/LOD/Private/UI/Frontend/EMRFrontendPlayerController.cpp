@@ -4,6 +4,7 @@
 
 #include "Camera/CameraActor.h"
 #include "Kismet/GameplayStatics.h"
+#include "UI/Frontend/EMRGameUserSettings.h"
 
 
 void AEMRFrontendPlayerController::OnPossess(APawn* InPawn)
@@ -16,5 +17,14 @@ void AEMRFrontendPlayerController::OnPossess(APawn* InPawn)
 	if (!FoundCameras.IsEmpty())
 	{
 		SetViewTarget(FoundCameras[0]);
+	}
+	
+	UEMRGameUserSettings* GameUserSettings = UEMRGameUserSettings::Get();
+	if (!GameUserSettings) return;
+	
+	if (GameUserSettings->GetLastCPUBenchmarkResult() == -1.f || GameUserSettings->GetLastGPUBenchmarkResult() == -1.f) // -1.f means no hardwarebenchmark has been run before
+	{
+		GameUserSettings->RunHardwareBenchmark();
+		GameUserSettings->ApplyHardwareBenchmarkResults();
 	}
 }

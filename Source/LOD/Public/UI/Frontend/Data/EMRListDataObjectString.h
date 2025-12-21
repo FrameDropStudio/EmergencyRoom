@@ -60,3 +60,42 @@ private:
 	const FString TrueString = TEXT("True");
 	const FString FalseString = TEXT("False");
 };
+
+
+
+UCLASS()
+class LOD_API UEMRListDataObjectStringEnum : public UEMRListDataObjectString
+{
+	GENERATED_BODY()
+	
+public:
+	template <typename EnumType>
+	void AddEnumOption(EnumType InEnumOption, const FText& InDisplayText)
+	{
+		const UEnum* StaticEnumOption =  StaticEnum<EnumType>();
+		const FString ConvertedEnumString = StaticEnumOption->GetNameStringByValue(InEnumOption);
+		
+		AddDynamicOption(ConvertedEnumString, InDisplayText);
+	}
+	
+	template <typename EnumType>
+	EnumType GetCurrentValueAsEnum() const
+	{
+		const UEnum* StaticEnumOption =  StaticEnum<EnumType>();
+		return Cast<EnumType>(StaticEnumOption->GetValueByNameString(CurrentStringValue));
+	}
+	
+	template <typename EnumType>
+	void SetDefaultValueFromEnumOption(EnumType InEnumOption)
+	{
+		const UEnum* StaticEnumOption =  StaticEnum<EnumType>();
+		const FString ConvertedEnumString = StaticEnumOption->GetNameStringByValue(InEnumOption);
+		
+		SetDefaultValueFromString(ConvertedEnumString);
+	}
+
+protected:
+	
+private:
+
+};

@@ -223,3 +223,14 @@ void UEMRListDataObjectStringBool::TryInitBoolValues()
 
 //************** UEMRListDataObjectStringBool *****************//
 
+
+
+
+//************** UEMRListDataObjectStringEnum *****************//
+
+
+
+
+
+//************** UEMRListDataObjectStringEnum *****************//
+

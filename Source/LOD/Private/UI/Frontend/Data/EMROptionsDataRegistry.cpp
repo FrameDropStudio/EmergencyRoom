@@ -4,12 +4,10 @@
 #include "UI/Frontend/Data/EMROptionsDataRegistry.h"
 
 #include "LocalizationLibrary.h"
-#include "GAS/EMRTags.h"
 #include "UI/Frontend/EMRGameUserSettings.h"
 #include "UI/Frontend/Data/EMRListDataObjectString.h"
 #include "UI/Frontend/Data/EMRListDataObjectCollection.h"
 #include "UI/Frontend/Data/EMRListDataObjectScalar.h"
-#include "UI/Frontend/Utils/EMRFrontendFunctionLibrary.h"
 
 #define MAKE_OPTIONS_DATA_CONTROL(SetterOrGetterFuncName) \
 	MakeShared<FEMROptionsDataInteractionHelper>(GET_FUNCTION_NAME_STRING_CHECKED(UEMRGameUserSettings, SetterOrGetterFuncName))
@@ -223,6 +221,40 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 
 	VideoTabCollection->SetDataID(FName("VideoTabCollection"));
 	VideoTabCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video"));
+	
+	
+	// Display Category 
+	{
+		UEMRListDataObjectCollection* DisplayCategoryCollection = NewObject<UEMRListDataObjectCollection>();
+		if (!DisplayCategoryCollection) return;
+		
+		DisplayCategoryCollection->SetDataID(FName("DisplayCategoryCollection"));
+		DisplayCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display"));
+		
+		VideoTabCollection->AddChildListData(DisplayCategoryCollection);
+		
+		// Window Mode
+		{
+			UEMRListDataObjectStringEnum* WindowMode = NewObject<UEMRListDataObjectStringEnum>();
+			if (!WindowMode) return;
+			
+			WindowMode->SetDataID(FName("WindowModeCollection"));
+			WindowMode->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowsMode.Name"));
+			WindowMode->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowsMode.Description"));
+			WindowMode->AddEnumOption(EWindowMode::Fullscreen, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowsMode.Fullscreen"));
+			WindowMode->AddEnumOption(EWindowMode::Windowed, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowsMode.Windowed"));
+			WindowMode->AddEnumOption(EWindowMode::WindowedFullscreen, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowsMode.WindowedFullscreen"));
+			WindowMode->SetDefaultValueFromEnumOption(EWindowMode::WindowedFullscreen);
+			
+			WindowMode->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetFullscreenMode));
+			WindowMode->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetFullscreenMode));
+			WindowMode->SetShouldApplySettingsImmediately(true);
+			
+			DisplayCategoryCollection->AddChildListData(WindowMode);
+		}
+	}
+	
+	
 	RegisteredOptionsTabCollections.Add(VideoTabCollection);
 }
 
