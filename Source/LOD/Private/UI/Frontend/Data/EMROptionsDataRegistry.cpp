@@ -8,6 +8,7 @@
 #include "UI/Frontend/EMRGameUserSettings.h"
 #include "UI/Frontend/Data/EMRListDataObjectString.h"
 #include "UI/Frontend/Data/EMRListDataObjectCollection.h"
+#include "UI/Frontend/Data/EMRListDataObjectScalar.h"
 #include "UI/Frontend/Utils/EMRFrontendFunctionLibrary.h"
 
 #define MAKE_OPTIONS_DATA_CONTROL(SetterOrGetterFuncName) \
@@ -105,22 +106,45 @@ void UEMROptionsDataRegistry::InitAudioCollectionTab()
 	AudioTabCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio"));
 	
 	//Volume Category
-	UEMRListDataObjectCollection* VolumeCategoryCollection = NewObject<UEMRListDataObjectCollection>();
-	VolumeCategoryCollection->SetDataID(FName("VolumeCategoryCollection"));
-	VolumeCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume"));
+	{
+		UEMRListDataObjectCollection* VolumeCategoryCollection = NewObject<UEMRListDataObjectCollection>();
+		VolumeCategoryCollection->SetDataID(FName("VolumeCategoryCollection"));
+		VolumeCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume"));
 	
-	AudioTabCollection->AddChildListData(VolumeCategoryCollection);
+		AudioTabCollection->AddChildListData(VolumeCategoryCollection);
+		
+		// Overall Volume
+		{
+			UEMRListDataObjectScalar* OverallVolume = NewObject<UEMRListDataObjectScalar>();
+			OverallVolume->SetDataID(FName("OverallVolume"));
+			OverallVolume->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.OverallVolume.Name"));
+			OverallVolume->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.OverallVolume.Description"));
+			OverallVolume->SetDisplayValueRange(TRange<float>(0.f, 1.f));
+			OverallVolume->SetOutputValueRange(TRange<float>(0.f, 2.f));
+			OverallVolume->SetSliderStepSize(0.01f);
+			OverallVolume->SetDefaultValueFromString(LexToString(1.f));
+			OverallVolume->SetDisplayNumericType(ECommonNumericType::Percentage);
+			OverallVolume->SetNumberFormattingOptions(UEMRListDataObjectScalar::NoDecimal());
+			
+			OverallVolume->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetOverallVolume));
+			OverallVolume->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetOverallVolume));
+			OverallVolume->SetShouldApplySettingsImmediately(true);
+			
+			VolumeCategoryCollection->AddChildListData(OverallVolume);
+		}
+		
+		// TestSetting
+		{
+			UEMRListDataObjectString* TestSetting = NewObject<UEMRListDataObjectString>();
+			TestSetting->SetDataID(FName("TestSetting"));
+			TestSetting->SetDataDisplayName(FText::FromString(TEXT("Test Image Item")));
+			TestSetting->SetSoftDescriptionImage(UEMRFrontendFunctionLibrary::GetOptionsSoftImageByTag(EMRTags::UI::OptionsImages::TestImage));
+			TestSetting->SetDescriptionRichText(FText::FromString(TEXT("Description for testing")));
+			TestSetting->AddDynamicOption(TEXT("Invalid Option"), FText::FromString(TEXT("Invalid Option")));
 	
-	//Test setting
-	UEMRListDataObjectString* TestSetting = NewObject<UEMRListDataObjectString>();
-	TestSetting->SetDataID(FName("TestSetting"));
-	TestSetting->SetDataDisplayName(FText::FromString(TEXT("Test Image Item")));
-	TestSetting->SetSoftDescriptionImage(UEMRFrontendFunctionLibrary::GetOptionsSoftImageByTag(EMRTags::UI::OptionsImages::TestImage));
-	TestSetting->SetDescriptionRichText(FText::FromString(TEXT("Description for testing")));
-	TestSetting->AddDynamicOption(TEXT("Invalid Option"), FText::FromString(TEXT("Invalid Option")));
-	
-	VolumeCategoryCollection->AddChildListData(TestSetting);
-
+			VolumeCategoryCollection->AddChildListData(TestSetting);
+		}
+	}
 	
 	RegisteredOptionsTabCollections.Add(AudioTabCollection);
 }

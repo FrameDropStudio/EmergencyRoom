@@ -6,6 +6,7 @@
 #include "EMRCommonListEntryWidgetBase.h"
 #include "EMRCommonListEntryWidgetScalar.generated.h"
 
+class UEMRListDataObjectScalar;
 class UCommonNumericTextBlock;
 class UAnalogSlider;
 /**
@@ -24,6 +25,12 @@ protected:
 
 	
 private:
+	UFUNCTION()
+	void OnSliderValueChanged(float Value);
+	
+	UFUNCTION()
+	void OnSliderMouseCapturedBegin();
+	
 	//***** Bound Widgets *****//
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidget, AllowPrivateAccess = true))
 	TObjectPtr<UCommonNumericTextBlock> CommonNumericTextBlock_SettingValue;
@@ -31,4 +38,7 @@ private:
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
 	TObjectPtr<UAnalogSlider> AnalogSlider_SettingSlider;
 	//***** Bound Widgets *****//
+	
+	UPROPERTY(Transient)
+	TObjectPtr<UEMRListDataObjectScalar> CachedOwningScalarDataObject;
 };
