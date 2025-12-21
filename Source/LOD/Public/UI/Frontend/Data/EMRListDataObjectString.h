@@ -37,3 +37,26 @@ protected:
 	TArray<FString> AvailableOptionsStringArray;
 	TArray<FText> AvailableOptionsTextArray;
 };
+
+
+UCLASS()
+class LOD_API UEMRListDataObjectStringBool : public UEMRListDataObjectString
+{
+	GENERATED_BODY()
+	
+public:
+	void OverrideTrueDisplayText(const FText& InNewTrueDisplayText);
+	void OverrideFalseDisplayText(const FText& InNewFalseDisplayText);
+	
+	void SetTrueAsDefaultValue();
+	void SetFalseAsDefaultValue();
+	
+protected:
+	virtual void OnDataObjectInitialized() override;
+	
+private:
+	void TryInitBoolValues();
+
+	const FString TrueString = TEXT("True");
+	const FString FalseString = TEXT("False");
+};

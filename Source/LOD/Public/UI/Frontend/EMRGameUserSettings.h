@@ -34,6 +34,25 @@ public:
 	
 	UFUNCTION()
 	void SetOverallVolume(float InVolume);
+	
+	UFUNCTION()
+	float GetMusicVolume() const { return MusicVolume; }
+	
+	UFUNCTION()
+	void SetMusicVolume(float InVolume);
+	
+		
+	UFUNCTION()
+	float GetSFXVolume() const { return SFXVolume; }
+	
+	UFUNCTION()
+	void SetSFXVolume(float InVolume);
+	
+	UFUNCTION()
+	float GetAllowBackgroundAudio() const { return bAllowBackgroundAudio; }
+	
+	UFUNCTION()
+	void SetAllowBackgroundAudio(bool ShouldAllowBackgroundAudio);
 	//***** Audio Collection Tab *****//
 	
 	
@@ -46,6 +65,15 @@ private:
 	//***** Audio Collection Tab *****//
 	UPROPERTY(Config)
 	float OverallVolume;
+	
+	UPROPERTY(Config)
+	float MusicVolume;
+	
+	UPROPERTY(Config)
+	float SFXVolume;
+	
+	UPROPERTY(Config)
+	bool bAllowBackgroundAudio;
 	//***** Audio Collection Tab *****//
 	
 };

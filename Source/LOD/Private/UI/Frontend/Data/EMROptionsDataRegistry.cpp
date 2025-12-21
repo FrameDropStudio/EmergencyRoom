@@ -82,16 +82,7 @@ void UEMROptionsDataRegistry::InitGameplayCollectionTab()
 	
 	GameDifficulty->SetShouldApplySettingsImmediately(true);
 	
-	UEMRListDataObjectString* TestSetting = NewObject<UEMRListDataObjectString>();
-	TestSetting->SetDataID(FName("TestSetting"));
-	TestSetting->SetDataDisplayName(FText::FromString(TEXT("Test Image Item")));
-	TestSetting->SetSoftDescriptionImage(UEMRFrontendFunctionLibrary::GetOptionsSoftImageByTag(EMRTags::UI::OptionsImages::TestImage));
-	TestSetting->SetDescriptionRichText(FText::FromString(TEXT("Description for testing")));
-	TestSetting->AddDynamicOption(TEXT("Invalid Option"), FText::FromString(TEXT("Invalid Option")));
-	
 	GameplayTabCollection->AddChildListData(GameDifficulty);
-	GameplayTabCollection->AddChildListData(TestSetting);
-	
 	
 	RegisteredOptionsTabCollections.Add(GameplayTabCollection);
 }
@@ -105,7 +96,7 @@ void UEMROptionsDataRegistry::InitAudioCollectionTab()
 	AudioTabCollection->SetDataID(FName("AudioTabCollection"));
 	AudioTabCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio"));
 	
-	//Volume Category
+	// Volume Category
 	{
 		UEMRListDataObjectCollection* VolumeCategoryCollection = NewObject<UEMRListDataObjectCollection>();
 		VolumeCategoryCollection->SetDataID(FName("VolumeCategoryCollection"));
@@ -133,16 +124,73 @@ void UEMROptionsDataRegistry::InitAudioCollectionTab()
 			VolumeCategoryCollection->AddChildListData(OverallVolume);
 		}
 		
-		// TestSetting
+		// Music Volume
 		{
-			UEMRListDataObjectString* TestSetting = NewObject<UEMRListDataObjectString>();
-			TestSetting->SetDataID(FName("TestSetting"));
-			TestSetting->SetDataDisplayName(FText::FromString(TEXT("Test Image Item")));
-			TestSetting->SetSoftDescriptionImage(UEMRFrontendFunctionLibrary::GetOptionsSoftImageByTag(EMRTags::UI::OptionsImages::TestImage));
-			TestSetting->SetDescriptionRichText(FText::FromString(TEXT("Description for testing")));
-			TestSetting->AddDynamicOption(TEXT("Invalid Option"), FText::FromString(TEXT("Invalid Option")));
+			UEMRListDataObjectScalar* MusicVolume = NewObject<UEMRListDataObjectScalar>();
+			MusicVolume->SetDataID(FName("MusicVolume"));
+			MusicVolume->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.MusicVolume.Name"));
+			MusicVolume->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.MusicVolume.Description"));
+			MusicVolume->SetDisplayValueRange(TRange<float>(0.f, 1.f));
+			MusicVolume->SetOutputValueRange(TRange<float>(0.f, 2.f));
+			MusicVolume->SetSliderStepSize(0.01f);
+			MusicVolume->SetDefaultValueFromString(LexToString(1.f));
+			MusicVolume->SetDisplayNumericType(ECommonNumericType::Percentage);
+			MusicVolume->SetNumberFormattingOptions(UEMRListDataObjectScalar::NoDecimal());
+			
+			MusicVolume->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetMusicVolume));
+			MusicVolume->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetMusicVolume));
+			MusicVolume->SetShouldApplySettingsImmediately(true);
+			
+			VolumeCategoryCollection->AddChildListData(MusicVolume);
+		}
+		
+		// SFX Volume
+		{
+			UEMRListDataObjectScalar* SFXVolume = NewObject<UEMRListDataObjectScalar>();
+			SFXVolume->SetDataID(FName("SFXVolume"));
+			SFXVolume->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.SFXVolume.Name"));
+			SFXVolume->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.SFXVolume.Description"));
+			SFXVolume->SetDisplayValueRange(TRange<float>(0.f, 1.f));
+			SFXVolume->SetOutputValueRange(TRange<float>(0.f, 2.f));
+			SFXVolume->SetSliderStepSize(0.01f);
+			SFXVolume->SetDefaultValueFromString(LexToString(1.f));
+			SFXVolume->SetDisplayNumericType(ECommonNumericType::Percentage);
+			SFXVolume->SetNumberFormattingOptions(UEMRListDataObjectScalar::NoDecimal());
+			
+			SFXVolume->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetSFXVolume));
+			SFXVolume->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetSFXVolume));
+			SFXVolume->SetShouldApplySettingsImmediately(true);
+			
+			VolumeCategoryCollection->AddChildListData(SFXVolume);
+		}
+	}
 	
-			VolumeCategoryCollection->AddChildListData(TestSetting);
+	// Sound Category
+	{
+		UEMRListDataObjectCollection* SoundCategoryCollection = NewObject<UEMRListDataObjectCollection>();
+		if (!SoundCategoryCollection) return;
+		
+		SoundCategoryCollection->SetDataID(FName("SoundCategoryCollection"));
+		SoundCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound"));
+		
+		AudioTabCollection->AddChildListData(SoundCategoryCollection);
+		
+		// Allow Background Audio
+		{
+			UEMRListDataObjectStringBool* AllowBackgroundAudio = NewObject<UEMRListDataObjectStringBool>();
+			if (!AllowBackgroundAudio) return;
+			
+			AllowBackgroundAudio->SetDataID(FName("AllowBackgroundAudio"));
+			AllowBackgroundAudio->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound.AllowBackgroundAudio.Name"));
+			AllowBackgroundAudio->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound.AllowBackgroundAudio.Description"));
+			
+			AllowBackgroundAudio->SetFalseAsDefaultValue();
+			AllowBackgroundAudio->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetAllowBackgroundAudio));
+			AllowBackgroundAudio->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetAllowBackgroundAudio));
+			
+			AllowBackgroundAudio->SetShouldApplySettingsImmediately(true);
+			
+			SoundCategoryCollection->AddChildListData(AllowBackgroundAudio);
 		}
 	}
 	

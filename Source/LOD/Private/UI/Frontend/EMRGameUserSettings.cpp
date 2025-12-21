@@ -6,6 +6,9 @@
 
 UEMRGameUserSettings::UEMRGameUserSettings()
 	: OverallVolume(1.f)
+	,MusicVolume(1.f)
+	,SFXVolume(1.f)
+	,bAllowBackgroundAudio(false)
 {
 	
 }
@@ -27,4 +30,22 @@ void UEMRGameUserSettings::SetOverallVolume(float InVolume)
 	OverallVolume = InVolume;
 	
 	// The actual logic for controlling the volume goes here
+}
+
+
+void UEMRGameUserSettings::SetMusicVolume(float InVolume)
+{
+	MusicVolume = InVolume;
+}
+
+
+void UEMRGameUserSettings::SetSFXVolume(float InVolume)
+{
+	SFXVolume = InVolume;
+}
+
+
+void UEMRGameUserSettings::SetAllowBackgroundAudio(bool ShouldAllowBackgroundAudio)
+{
+	bAllowBackgroundAudio = ShouldAllowBackgroundAudio;
 }

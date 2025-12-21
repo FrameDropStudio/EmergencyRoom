@@ -3,6 +3,7 @@
 
 #include "UI/Frontend/Data/EMRListDataObjectString.h"
 
+#include "LocalizationLibrary.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
 
 
@@ -13,12 +14,12 @@ void UEMRListDataObjectString::OnDataObjectInitialized()
 	{
 		CurrentStringValue = AvailableOptionsStringArray[0];
 	}
-	
+
 	if (HasDefaultValue())
 	{
 		CurrentStringValue = GetDefaultValueAsString();
 	}
-	
+
 	if (DataDynamicGetter.IsValid())
 	{
 		if (!DataDynamicGetter->GetValueAsString().IsEmpty())
@@ -26,7 +27,7 @@ void UEMRListDataObjectString::OnDataObjectInitialized()
 			CurrentStringValue = DataDynamicGetter->GetValueAsString();
 		}
 	}
-	
+
 	if (!TrySetDisplayTextFromStringValue(CurrentStringValue))
 	{
 		CurrentDisplayText = FText::FromString(TEXT("Invalid option"));
@@ -166,4 +167,59 @@ bool UEMRListDataObjectString::TryResetBackToDefaultValue()
 	
 	return false;
 }
+
+//************** UEMRListDataObjectStringBool *****************//
+
+
+void UEMRListDataObjectStringBool::OverrideTrueDisplayText(const FText& InNewTrueDisplayText)
+{
+	if (!AvailableOptionsStringArray.Contains(TrueString))
+	{
+		AddDynamicOption(TrueString, InNewTrueDisplayText);
+	}
+}
+
+
+void UEMRListDataObjectStringBool::OverrideFalseDisplayText(const FText& InNewFalseDisplayText)
+{
+	if (!AvailableOptionsStringArray.Contains(FalseString))
+	{
+		AddDynamicOption(FalseString, InNewFalseDisplayText);
+	}
+}
+
+
+void UEMRListDataObjectStringBool::SetTrueAsDefaultValue()
+{
+	SetDefaultValueFromString(TrueString);
+}
+
+
+void UEMRListDataObjectStringBool::SetFalseAsDefaultValue()
+{
+	SetDefaultValueFromString(FalseString);
+}
+
+
+void UEMRListDataObjectStringBool::OnDataObjectInitialized()
+{
+	TryInitBoolValues();
+	
+	Super::OnDataObjectInitialized();
+}
+
+void UEMRListDataObjectStringBool::TryInitBoolValues()
+{
+	if (!AvailableOptionsStringArray.Contains(TrueString))
+	{
+		AddDynamicOption(TrueString, FText::FromString(TEXT("ON")));
+	}
+
+	if (!AvailableOptionsStringArray.Contains(FalseString))
+	{
+		AddDynamicOption(FalseString, FText::FromString(TEXT("OFF")));
+	}
+}
+
+//************** UEMRListDataObjectStringBool *****************//
 
