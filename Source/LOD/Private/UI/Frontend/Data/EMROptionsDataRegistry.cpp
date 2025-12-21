@@ -8,6 +8,7 @@
 #include "UI/Frontend/Data/EMRListDataObjectString.h"
 #include "UI/Frontend/Data/EMRListDataObjectCollection.h"
 #include "UI/Frontend/Data/EMRListDataObjectScalar.h"
+#include "UI/Frontend/Data/EMRListDataObjectStringResolution.h"
 
 #define MAKE_OPTIONS_DATA_CONTROL(SetterOrGetterFuncName) \
 	MakeShared<FEMROptionsDataInteractionHelper>(GET_FUNCTION_NAME_STRING_CHECKED(UEMRGameUserSettings, SetterOrGetterFuncName))
@@ -239,11 +240,11 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 			if (!WindowMode) return;
 			
 			WindowMode->SetDataID(FName("WindowModeCollection"));
-			WindowMode->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowsMode.Name"));
-			WindowMode->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowsMode.Description"));
-			WindowMode->AddEnumOption(EWindowMode::Fullscreen, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowsMode.Fullscreen"));
-			WindowMode->AddEnumOption(EWindowMode::Windowed, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowsMode.Windowed"));
-			WindowMode->AddEnumOption(EWindowMode::WindowedFullscreen, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowsMode.WindowedFullscreen"));
+			WindowMode->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowMode.Name"));
+			WindowMode->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowMode.Description"));
+			WindowMode->AddEnumOption(EWindowMode::Fullscreen, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowMode.Fullscreen"));
+			WindowMode->AddEnumOption(EWindowMode::Windowed, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowMode.Windowed"));
+			WindowMode->AddEnumOption(EWindowMode::WindowedFullscreen, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowMode.BorderlessFullscreen"));
 			WindowMode->SetDefaultValueFromEnumOption(EWindowMode::WindowedFullscreen);
 			
 			WindowMode->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetFullscreenMode));
@@ -251,6 +252,23 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 			WindowMode->SetShouldApplySettingsImmediately(true);
 			
 			DisplayCategoryCollection->AddChildListData(WindowMode);
+		}
+		
+		// Screen Resolution
+		{
+			UEMRListDataObjectStringResolution* ScreenResolution = NewObject<UEMRListDataObjectStringResolution>();
+			if (!ScreenResolution) return;
+			
+			ScreenResolution->SetDataID(FName("ScreenResolutionCollection"));
+			ScreenResolution->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.ScreenResolution.Name"));
+			ScreenResolution->SetDisabledRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.ScreenResolution.Description"));
+			ScreenResolution->InitResolutionValues();
+			
+			ScreenResolution->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetScreenResolution));
+			ScreenResolution->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetScreenResolution));
+			ScreenResolution->SetShouldApplySettingsImmediately(true);
+			
+			DisplayCategoryCollection->AddChildListData(ScreenResolution);
 		}
 	}
 	

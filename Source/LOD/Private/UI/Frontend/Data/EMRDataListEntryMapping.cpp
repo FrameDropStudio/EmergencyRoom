@@ -17,8 +17,6 @@ TSubclassOf<UEMRCommonListEntryWidgetBase> UEMRDataListEntryMapping::FindEntryWi
 		{
 			return DataObjectListEntryMap.FindRef(ConvertedDataObjectClass);
 		}
-		
-		return nullptr;
 	}
 	
 	return nullptr;
