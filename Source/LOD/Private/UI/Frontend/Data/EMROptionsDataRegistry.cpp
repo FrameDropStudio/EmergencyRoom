@@ -3,12 +3,15 @@
 
 #include "UI/Frontend/Data/EMROptionsDataRegistry.h"
 
+#include "EnhancedInputSubsystems.h"
+#include "UserSettings/EnhancedInputUserSettings.h"
 #include "LocalizationLibrary.h"
 #include "UI/Frontend/EMRGameUserSettings.h"
 #include "UI/Frontend/Data/EMRListDataObjectString.h"
 #include "UI/Frontend/Data/EMRListDataObjectCollection.h"
 #include "UI/Frontend/Data/EMRListDataObjectScalar.h"
 #include "UI/Frontend/Data/EMRListDataObjectStringResolution.h"
+#include "UI/Frontend/Utils/DebugHelper.h"
 
 #define MAKE_OPTIONS_DATA_CONTROL(SetterOrGetterFuncName) \
 	MakeShared<FEMROptionsDataInteractionHelper>(GET_FUNCTION_NAME_STRING_CHECKED(UEMRGameUserSettings, SetterOrGetterFuncName))
@@ -18,7 +21,7 @@ void UEMROptionsDataRegistry::InitOptionsDataRegistry(ULocalPlayer* InOwningLoca
 	InitGameplayCollectionTab();
 	InitAudioCollectionTab();
 	InitVideoCollectionTab();
-	InitControlCollectionTab();
+	InitControlCollectionTab(InOwningLocalPlayer);
 }
 
 
@@ -674,14 +677,61 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 }
 
 
-void UEMROptionsDataRegistry::InitControlCollectionTab()
+void UEMROptionsDataRegistry::InitControlCollectionTab(ULocalPlayer* InOwningLocalPlayer)
 {
-	UEMRListDataObjectCollection* ControlTabCollection = NewObject<UEMRListDataObjectCollection>();
-	if (!ControlTabCollection) return;
+	UEMRListDataObjectCollection* ControlsTabCollection = NewObject<UEMRListDataObjectCollection>();
+	if (!ControlsTabCollection) return;
 
-	ControlTabCollection->SetDataID(FName("ControlTabCollection"));
-	ControlTabCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Control"));
-	RegisteredOptionsTabCollections.Add(ControlTabCollection);
+	ControlsTabCollection->SetDataID(FName("ControlTabCollection"));
+	ControlsTabCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Controls"));
+	
+	UEnhancedInputLocalPlayerSubsystem* EISubsystem = InOwningLocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>();
+	check(EISubsystem);
+	
+	UEnhancedInputUserSettings* EIUserSettings = EISubsystem->GetUserSettings();
+	check(EIUserSettings);
+	
+	// Mouse and Keyboard Category
+	{
+		UEMRListDataObjectCollection* MouseKeyboardCategoryCollection = NewObject<UEMRListDataObjectCollection>();
+		if (!MouseKeyboardCategoryCollection) return;
+
+		MouseKeyboardCategoryCollection->SetDataID(FName("MouseKeyboardCategoryCollection"));
+		MouseKeyboardCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Category.MouseAndKeyboard"));
+		
+		ControlsTabCollection->AddChildListData(MouseKeyboardCategoryCollection);
+		
+
+		UEnhancedPlayerMappableKeyProfile* MappableKeyProfile = EIUserSettings->GetActiveKeyProfile();
+		
+		check(MappableKeyProfile);
+		
+		FPlayerMappableKeyQueryOptions MouseKeyboardOnly;
+		MouseKeyboardOnly.KeyToMatch = EKeys::S;
+		MouseKeyboardOnly.bMatchBasicKeyTypes = true;
+		
+		/*FPlayerMappableKeyQueryOptions GamepadOnly;
+		GamepadOnly.KeyToMatch = EKeys::Gamepad_DPad_Up;
+		GamepadOnly.bMatchBasicKeyTypes = true;
+		*/
+		
+		for (const TPair<FName, FKeyMappingRow>& MappingRowPair : MappableKeyProfile->GetPlayerMappingRows())
+		{
+			for (const FPlayerKeyMapping& KeyMapping :MappingRowPair.Value.Mappings)
+			{
+				if (MappableKeyProfile->DoesMappingPassQueryOptions(KeyMapping, MouseKeyboardOnly))
+				{
+					Debug::Print(
+						TEXT(" Mapping ID ") + KeyMapping.GetMappingName().ToString() +
+						TEXT(" Display Name: ") + KeyMapping.GetDisplayName().ToString() +
+						TEXT(" Bound Key: ") + KeyMapping.GetCurrentKey().ToString()
+						);	
+				}
+			}
+		}
+	}
+	
+	RegisteredOptionsTabCollections.Add(ControlsTabCollection);
 }
 
 
