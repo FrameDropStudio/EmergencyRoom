@@ -190,8 +190,6 @@ void UEMRListDataObjectString::OnSetToForcedStringValue(const FString& InForcedV
 
 
 //************** UEMRListDataObjectStringBool *****************//
-
-
 void UEMRListDataObjectStringBool::OverrideTrueDisplayText(const FText& InNewTrueDisplayText)
 {
 	if (!AvailableOptionsStringArray.Contains(TrueString))
@@ -241,17 +239,53 @@ void UEMRListDataObjectStringBool::TryInitBoolValues()
 		AddDynamicOption(FalseString, FText::FromString(TEXT("OFF")));
 	}
 }
-
 //************** UEMRListDataObjectStringBool *****************//
 
 
 
 
-//************** UEMRListDataObjectStringEnum *****************//
+
+//************** UEMRListDataObjectStringInteger *****************//
+void UEMRListDataObjectStringInteger::AddIntegerOption(int32 InIntegerValue, const FText& InDisplayText)
+{
+	AddDynamicOption(LexToString(InIntegerValue), InDisplayText);
+}
+
+
+void UEMRListDataObjectStringInteger::OnDataObjectInitialized()
+{
+	Super::OnDataObjectInitialized();
+
+	if (!TrySetDisplayTextFromStringValue(CurrentStringValue))
+	{
+		// Reach here when the string value is -1, means that the quality setting is "Custom"
+		CurrentDisplayText = GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Custom");
+	}
+}
+
+
+void UEMRListDataObjectStringInteger::OnEditDependencyDataModified(UEMRListDataObjectBase* ModifiedDependencyData, EOptionsListDataModifyReason ModifiedReason)
+{
+	if (DataDynamicGetter)
+	{
+		if (CurrentStringValue == DataDynamicGetter->GetValueAsString()) return;
+		
+		CurrentStringValue = DataDynamicGetter->GetValueAsString();
+		
+		if (!TrySetDisplayTextFromStringValue(CurrentStringValue))
+		{
+			// Reach here when the string value is -1, means that the quality setting is "Custom"
+			CurrentDisplayText = GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Custom");
+		}
+		
+		NotifyListDataModified(this, EOptionsListDataModifyReason::DependencyModified);
+	}
+	
+	Super::OnEditDependencyDataModified(ModifiedDependencyData, ModifiedReason);
+}
+//************** UEMRListDataObjectStringInteger *****************//
 
 
 
 
-
-//************** UEMRListDataObjectStringEnum *****************//
 

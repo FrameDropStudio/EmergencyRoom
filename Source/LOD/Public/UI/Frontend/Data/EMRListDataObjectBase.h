@@ -67,6 +67,7 @@ protected:
 	// The child classes should override it to specify how to set the current string value to the force value
 	virtual void OnSetToForcedStringValue(const FString& InForcedValue) {}
 	
+	// Called when the value of the dependency data has changed. The child class can override the function to handle the custom logic needed. Super call is expected.
 	virtual void OnEditDependencyDataModified(UEMRListDataObjectBase* ModifiedDependencyData, EOptionsListDataModifyReason ModifiedReason = EOptionsListDataModifyReason::DirectlyModified);
 	
 private:

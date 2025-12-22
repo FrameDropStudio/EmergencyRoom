@@ -62,6 +62,15 @@ public:
 	//***** Audio Collection Tab *****//
 	
 	
+	//***** Video Collection Tab *****//
+	UFUNCTION()
+	float GetCurrentDisplayGamma();
+	
+	UFUNCTION()
+	void SetCurrentDisplayGamma(float InNewDisplayGamma);
+	//***** Video Collection Tab *****//
+	
+	
 private:
 	//***** Gameplay Collection Tab *****//
 	UPROPERTY(Config)

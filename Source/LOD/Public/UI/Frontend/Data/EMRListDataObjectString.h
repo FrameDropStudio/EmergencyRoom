@@ -101,3 +101,20 @@ protected:
 private:
 
 };
+
+
+
+UCLASS()
+class LOD_API UEMRListDataObjectStringInteger : public UEMRListDataObjectString
+{
+	GENERATED_BODY()
+	
+public:
+	void AddIntegerOption(int32 InIntegerValue, const FText& InDisplayText);
+	
+protected:
+	virtual void OnDataObjectInitialized() override;
+	virtual void OnEditDependencyDataModified(UEMRListDataObjectBase* ModifiedDependencyData, EOptionsListDataModifyReason ModifiedReason = EOptionsListDataModifyReason::DirectlyModified) override;
+	
+};
+

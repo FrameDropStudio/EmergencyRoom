@@ -253,7 +253,7 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 			UEMRListDataObjectStringEnum* WindowMode = NewObject<UEMRListDataObjectStringEnum>();
 			if (!WindowMode) return;
 			
-			WindowMode->SetDataID(FName("WindowModeCollection"));
+			WindowMode->SetDataID(FName("WindowMode"));
 			WindowMode->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowMode.Name"));
 			WindowMode->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowMode.Description"));
 			WindowMode->AddEnumOption(EWindowMode::Fullscreen, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.WindowMode.Fullscreen"));
@@ -277,7 +277,7 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 			UEMRListDataObjectStringResolution* ScreenResolution = NewObject<UEMRListDataObjectStringResolution>();
 			if (!ScreenResolution) return;
 			
-			ScreenResolution->SetDataID(FName("ScreenResolutionCollection"));
+			ScreenResolution->SetDataID(FName("ScreenResolution"));
 			ScreenResolution->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.ScreenResolution.Name"));
 			ScreenResolution->SetDisabledRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.ScreenResolution.Description"));
 			ScreenResolution->InitResolutionValues();
@@ -306,6 +306,364 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 			ScreenResolution->AddEditDependencyData(CachedWindowMode);
 			
 			DisplayCategoryCollection->AddChildListData(ScreenResolution);
+		}
+		
+		
+		// Vertical Sync
+		{
+			UEMRListDataObjectStringBool* VerticalSync = NewObject<UEMRListDataObjectStringBool>();
+			if (!VerticalSync) return;
+			
+			VerticalSync->SetDataID(FName("VerticalSync"));
+			VerticalSync->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.VerticalSync.Name"));
+			VerticalSync->SetDisabledRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.VerticalSync.Description"));
+			
+			VerticalSync->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(IsVSyncEnabled));
+			VerticalSync->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetVSyncEnabled));
+			VerticalSync->SetFalseAsDefaultValue();
+			
+			VerticalSync->SetShouldApplySettingsImmediately(true);
+			
+			FOptionsDataEditConditionDescriptor VerticalSyncEditCondition;
+			VerticalSyncEditCondition.SetEditConditionFunction(
+				[CachedWindowMode]()->bool
+				{
+					return CachedWindowMode->GetCurrentValueAsEnum<EWindowMode::Type>() == EWindowMode::Fullscreen;
+				});
+			
+			VerticalSyncEditCondition.SetDisabledRichReason(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.VerticalSync.DisabledReason"));
+			VerticalSyncEditCondition.SetDisabledForcedStringValue(TEXT("False"));
+			
+			VerticalSync->AddEditCondition(VerticalSyncEditCondition);
+			
+			DisplayCategoryCollection->AddChildListData(VerticalSync);
+		}
+		
+		
+		// Frame Rate Limit
+		{
+			UEMRListDataObjectString* FrameRateLimit = NewObject<UEMRListDataObjectString>();
+			if (!FrameRateLimit) return;
+			
+			FrameRateLimit->SetDataID(FName("FrameRateLimit"));
+			FrameRateLimit->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.FrameRateLimit.Name"));
+			FrameRateLimit->SetDisabledRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.FrameRateLimit.Description"));
+			
+			FrameRateLimit->AddDynamicOption(LexToString(30.f), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.FrameRateLimit.30"));
+			FrameRateLimit->AddDynamicOption(LexToString(60.f), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.FrameRateLimit.60"));
+			FrameRateLimit->AddDynamicOption(LexToString(90.f), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.FrameRateLimit.90"));
+			FrameRateLimit->AddDynamicOption(LexToString(120.f), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.FrameRateLimit.120"));
+			FrameRateLimit->AddDynamicOption(LexToString(144.f), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.FrameRateLimit.144"));
+			FrameRateLimit->AddDynamicOption(LexToString(165.f), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.FrameRateLimit.165"));
+			FrameRateLimit->AddDynamicOption(LexToString(240.f), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.FrameRateLimit.240"));
+			FrameRateLimit->AddDynamicOption(LexToString(360.f), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.FrameRateLimit.360"));
+			FrameRateLimit->AddDynamicOption(LexToString(0.f), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.FrameRateLimit.NoLimit"));
+			
+			FrameRateLimit->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetFrameRateLimit));
+			FrameRateLimit->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetFrameRateLimit));
+			FrameRateLimit->SetDefaultValueFromString(LexToString(0.f));
+			
+			FrameRateLimit->SetShouldApplySettingsImmediately(true);
+			
+			DisplayCategoryCollection->AddChildListData(FrameRateLimit);
+		}
+	}
+	
+	// Graphics Category
+	{
+		UEMRListDataObjectCollection* GraphicsCategoryCollection = NewObject<UEMRListDataObjectCollection>();
+		if (!GraphicsCategoryCollection) return;
+		
+		GraphicsCategoryCollection->SetDataID(FName("GraphicsCategoryCollection"));
+		GraphicsCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics"));
+		
+		VideoTabCollection->AddChildListData(GraphicsCategoryCollection);
+	
+		// Display Gamma
+		{
+			UEMRListDataObjectScalar* DisplayGamma = NewObject<UEMRListDataObjectScalar>();
+			if (!DisplayGamma) return;
+			
+			DisplayGamma->SetDataID(FName("DisplayGamma"));
+			DisplayGamma->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.DisplayGamma.Name"));
+			DisplayGamma->SetDisabledRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.DisplayGamma.Description"));
+			DisplayGamma->SetDisplayValueRange(TRange<float>(0.f, 1.f));
+			DisplayGamma->SetOutputValueRange(TRange<float>(1.7f, 2.7f)); // The default value Unreal has is 2.2f
+			DisplayGamma->SetDisplayNumericType(ECommonNumericType::Percentage);
+			DisplayGamma->SetNumberFormattingOptions(UEMRListDataObjectScalar::NoDecimal());
+			DisplayGamma->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetCurrentDisplayGamma));
+			DisplayGamma->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetCurrentDisplayGamma));
+			DisplayGamma->SetDefaultValueFromString(LexToString(2.2f));
+		
+			DisplayGamma->SetShouldApplySettingsImmediately(true);
+		
+			GraphicsCategoryCollection->AddChildListData(DisplayGamma);
+		}
+		
+		
+		UEMRListDataObjectStringInteger* CachedOverallQuality = nullptr;
+		// Overall Quality
+		{
+			UEMRListDataObjectStringInteger* OverallQuality = NewObject<UEMRListDataObjectStringInteger>();
+			if (!OverallQuality) return;
+			
+			OverallQuality->SetDataID(FName("OverallQuality"));
+			OverallQuality->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Name"));
+			OverallQuality->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Description"));
+			
+			OverallQuality->AddIntegerOption(0, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Low"));
+			OverallQuality->AddIntegerOption(1, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Medium"));
+			OverallQuality->AddIntegerOption(2, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.High"));
+			OverallQuality->AddIntegerOption(3, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Epic"));
+			OverallQuality->AddIntegerOption(4, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Cinematic"));
+			
+			OverallQuality->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetOverallScalabilityLevel));
+			OverallQuality->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetOverallScalabilityLevel));
+			
+			OverallQuality->SetShouldApplySettingsImmediately(true);
+			
+			CachedOverallQuality = OverallQuality;
+			
+			GraphicsCategoryCollection->AddChildListData(OverallQuality);
+		}
+		
+		// Resolution Scale
+		{
+			UEMRListDataObjectScalar* ResolutionScale = NewObject<UEMRListDataObjectScalar>();
+			if (!ResolutionScale) return;
+			
+			ResolutionScale->SetDataID(FName("ResolutionScale"));
+			ResolutionScale->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.ResolutionScale.Name"));
+			ResolutionScale->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.ResolutionScale.Description"));
+			
+			ResolutionScale->SetDisplayValueRange(TRange<float>(0.f, 1.f));
+			ResolutionScale->SetOutputValueRange(TRange<float>(0.f, 1.f));
+			ResolutionScale->SetDisplayNumericType(ECommonNumericType::Percentage);
+			ResolutionScale->SetNumberFormattingOptions(UEMRListDataObjectScalar::NoDecimal());
+			
+			ResolutionScale->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetResolutionScaleNormalized));
+			ResolutionScale->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetResolutionScaleNormalized));
+			
+			ResolutionScale->SetShouldApplySettingsImmediately(true);
+			ResolutionScale->AddEditDependencyData(CachedOverallQuality);
+			
+			GraphicsCategoryCollection->AddChildListData(ResolutionScale);
+		}
+		
+		
+		// Global Illumination Quality
+		{
+			UEMRListDataObjectStringInteger* GlobalIlluminationQuality = NewObject<UEMRListDataObjectStringInteger>();
+			if (!GlobalIlluminationQuality) return;
+			
+			GlobalIlluminationQuality->SetDataID(FName("GlobalIlluminationQuality"));
+			GlobalIlluminationQuality->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.GlobalIlluminationQuality.Name"));
+			GlobalIlluminationQuality->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.GlobalIlluminationQuality.Description"));
+			
+			GlobalIlluminationQuality->AddIntegerOption(0, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Low"));
+			GlobalIlluminationQuality->AddIntegerOption(1, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Medium"));
+			GlobalIlluminationQuality->AddIntegerOption(2, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.High"));
+			GlobalIlluminationQuality->AddIntegerOption(3, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Epic"));
+			GlobalIlluminationQuality->AddIntegerOption(4, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Cinematic"));
+			
+			GlobalIlluminationQuality->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetGlobalIlluminationQuality));
+			GlobalIlluminationQuality->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetGlobalIlluminationQuality));
+			
+			GlobalIlluminationQuality->SetShouldApplySettingsImmediately(true);
+			
+			GlobalIlluminationQuality->AddEditDependencyData(CachedOverallQuality);
+			CachedOverallQuality->AddEditDependencyData(GlobalIlluminationQuality);
+			
+			GraphicsCategoryCollection->AddChildListData(GlobalIlluminationQuality);
+		}
+		
+		
+		// Shadow Quality
+		{
+			UEMRListDataObjectStringInteger* ShadowQuality = NewObject<UEMRListDataObjectStringInteger>();
+			if (!ShadowQuality) return;
+			
+			ShadowQuality->SetDataID(FName("ShadowQuality"));
+			ShadowQuality->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.ShadowQuality.Name"));
+			ShadowQuality->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.ShadowQuality.Description"));
+			
+			ShadowQuality->AddIntegerOption(0, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Low"));
+			ShadowQuality->AddIntegerOption(1, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Medium"));
+			ShadowQuality->AddIntegerOption(2, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.High"));
+			ShadowQuality->AddIntegerOption(3, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Epic"));
+			ShadowQuality->AddIntegerOption(4, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Cinematic"));
+			
+			ShadowQuality->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetShadowQuality));
+			ShadowQuality->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetShadowQuality));
+			
+			ShadowQuality->SetShouldApplySettingsImmediately(true);
+			
+			ShadowQuality->AddEditDependencyData(CachedOverallQuality);
+			CachedOverallQuality->AddEditDependencyData(ShadowQuality);
+			
+			GraphicsCategoryCollection->AddChildListData(ShadowQuality);
+		}
+		
+		
+		// AntiAliasing Quality
+		{
+			UEMRListDataObjectStringInteger* AntiAliasingQuality = NewObject<UEMRListDataObjectStringInteger>();
+			if (!AntiAliasingQuality) return;
+			
+			AntiAliasingQuality->SetDataID(FName("AntiAliasingQuality"));
+			AntiAliasingQuality->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.AntiAliasingQuality.Name"));
+			AntiAliasingQuality->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.AntiAliasingQuality.Description"));
+			
+			AntiAliasingQuality->AddIntegerOption(0, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Low"));
+			AntiAliasingQuality->AddIntegerOption(1, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Medium"));
+			AntiAliasingQuality->AddIntegerOption(2, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.High"));
+			AntiAliasingQuality->AddIntegerOption(3, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Epic"));
+			AntiAliasingQuality->AddIntegerOption(4, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Cinematic"));
+			
+			AntiAliasingQuality->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetAntiAliasingQuality));
+			AntiAliasingQuality->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetAntiAliasingQuality));
+			
+			AntiAliasingQuality->SetShouldApplySettingsImmediately(true);
+			
+			AntiAliasingQuality->AddEditDependencyData(CachedOverallQuality);
+			CachedOverallQuality->AddEditDependencyData(AntiAliasingQuality);
+			
+			GraphicsCategoryCollection->AddChildListData(AntiAliasingQuality);
+		}
+		
+		
+		// View Distance
+		{
+			UEMRListDataObjectStringInteger* ViewDistanceQuality = NewObject<UEMRListDataObjectStringInteger>();
+			if (!ViewDistanceQuality) return;
+			
+			ViewDistanceQuality->SetDataID(FName("ViewDistanceQuality"));
+			ViewDistanceQuality->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.ViewDistanceQuality.Name"));
+			ViewDistanceQuality->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.ViewDistanceQuality.Description"));
+			
+			ViewDistanceQuality->AddIntegerOption(0, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.ViewDistanceQuality.Near"));
+			ViewDistanceQuality->AddIntegerOption(1, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.ViewDistanceQuality.Medium"));
+			ViewDistanceQuality->AddIntegerOption(2, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.ViewDistanceQuality.Far"));
+			ViewDistanceQuality->AddIntegerOption(3, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.ViewDistanceQuality.VeryFar"));
+			ViewDistanceQuality->AddIntegerOption(4, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.ViewDistanceQuality.VeryVeryFar"));
+			
+			ViewDistanceQuality->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetViewDistanceQuality));
+			ViewDistanceQuality->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetViewDistanceQuality));
+			
+			ViewDistanceQuality->SetShouldApplySettingsImmediately(true);
+			
+			ViewDistanceQuality->AddEditDependencyData(CachedOverallQuality);
+			CachedOverallQuality->AddEditDependencyData(ViewDistanceQuality);
+			
+			GraphicsCategoryCollection->AddChildListData(ViewDistanceQuality);
+		}
+		
+		
+		// Texture Quality
+		{
+			UEMRListDataObjectStringInteger* TextureQuality = NewObject<UEMRListDataObjectStringInteger>();
+			if (!TextureQuality) return;
+			
+			TextureQuality->SetDataID(FName("TextureQuality"));
+			TextureQuality->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.TextureQuality.Name"));
+			TextureQuality->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.TextureQuality.Description"));
+			
+			TextureQuality->AddIntegerOption(0, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Low"));
+			TextureQuality->AddIntegerOption(1, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Medium"));
+			TextureQuality->AddIntegerOption(2, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.High"));
+			TextureQuality->AddIntegerOption(3, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Epic"));
+			TextureQuality->AddIntegerOption(4, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Cinematic"));
+			
+			TextureQuality->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetTextureQuality));
+			TextureQuality->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetTextureQuality));
+			
+			TextureQuality->SetShouldApplySettingsImmediately(true);
+			
+			TextureQuality->AddEditDependencyData(CachedOverallQuality);
+			CachedOverallQuality->AddEditDependencyData(TextureQuality);
+			
+			GraphicsCategoryCollection->AddChildListData(TextureQuality);
+		}
+		
+		
+		// Visual Effect Quality
+		{
+			UEMRListDataObjectStringInteger* VisualEffectQuality = NewObject<UEMRListDataObjectStringInteger>();
+			if (!VisualEffectQuality) return;
+			
+			VisualEffectQuality->SetDataID(FName("VisualEffectQuality"));
+			VisualEffectQuality->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.VisualEffectQuality.Name"));
+			VisualEffectQuality->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.VisualEffectQuality.Description"));
+			
+			VisualEffectQuality->AddIntegerOption(0, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Low"));
+			VisualEffectQuality->AddIntegerOption(1, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Medium"));
+			VisualEffectQuality->AddIntegerOption(2, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.High"));
+			VisualEffectQuality->AddIntegerOption(3, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Epic"));
+			VisualEffectQuality->AddIntegerOption(4, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Cinematic"));
+			
+			VisualEffectQuality->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetVisualEffectQuality));
+			VisualEffectQuality->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetVisualEffectQuality));
+			
+			VisualEffectQuality->SetShouldApplySettingsImmediately(true);
+			
+			VisualEffectQuality->AddEditDependencyData(CachedOverallQuality);
+			CachedOverallQuality->AddEditDependencyData(VisualEffectQuality);
+			
+			GraphicsCategoryCollection->AddChildListData(VisualEffectQuality);
+		}
+		
+		
+		// Reflection Quality
+		{
+			UEMRListDataObjectStringInteger* ReflectionQuality = NewObject<UEMRListDataObjectStringInteger>();
+			if (!ReflectionQuality) return;
+			
+			ReflectionQuality->SetDataID(FName("ReflectionQuality"));
+			ReflectionQuality->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.ReflectionQuality.Name"));
+			ReflectionQuality->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.ReflectionQuality.Description"));
+			
+			ReflectionQuality->AddIntegerOption(0, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Low"));
+			ReflectionQuality->AddIntegerOption(1, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Medium"));
+			ReflectionQuality->AddIntegerOption(2, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.High"));
+			ReflectionQuality->AddIntegerOption(3, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Epic"));
+			ReflectionQuality->AddIntegerOption(4, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Cinematic"));
+			
+			ReflectionQuality->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetReflectionQuality));
+			ReflectionQuality->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetReflectionQuality));
+			
+			ReflectionQuality->SetShouldApplySettingsImmediately(true);
+			
+			ReflectionQuality->AddEditDependencyData(CachedOverallQuality);
+			CachedOverallQuality->AddEditDependencyData(ReflectionQuality);
+			
+			GraphicsCategoryCollection->AddChildListData(ReflectionQuality);
+		}
+		
+		
+		// Post Processing Quality
+		{
+			UEMRListDataObjectStringInteger* PostProcessingQuality = NewObject<UEMRListDataObjectStringInteger>();
+			if (!PostProcessingQuality) return;
+			
+			PostProcessingQuality->SetDataID(FName("PostProcessingQuality"));
+			PostProcessingQuality->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.PostProcessingQuality.Name"));
+			PostProcessingQuality->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.PostProcessingQuality.Description"));
+			
+			PostProcessingQuality->AddIntegerOption(0, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Low"));
+			PostProcessingQuality->AddIntegerOption(1, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Medium"));
+			PostProcessingQuality->AddIntegerOption(2, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.High"));
+			PostProcessingQuality->AddIntegerOption(3, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Epic"));
+			PostProcessingQuality->AddIntegerOption(4, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.OverallQuality.Cinematic"));
+			
+			PostProcessingQuality->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetPostProcessingQuality));
+			PostProcessingQuality->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetPostProcessingQuality));
+			
+			PostProcessingQuality->SetShouldApplySettingsImmediately(true);
+			
+			PostProcessingQuality->AddEditDependencyData(CachedOverallQuality);
+			CachedOverallQuality->AddEditDependencyData(PostProcessingQuality);
+			
+			GraphicsCategoryCollection->AddChildListData(PostProcessingQuality);
 		}
 	}
 	

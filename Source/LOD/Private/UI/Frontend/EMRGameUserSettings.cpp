@@ -56,3 +56,23 @@ void UEMRGameUserSettings::SetUseHDRAudio(bool ShouldUseHDRAudio)
 {
 	bUseHDRAudio = ShouldUseHDRAudio;
 }
+
+
+float UEMRGameUserSettings::GetCurrentDisplayGamma()
+{
+	if (GEngine)
+	{
+		return GEngine->GetDisplayGamma();
+	}
+	
+	return 0.5f;
+}
+
+
+void UEMRGameUserSettings::SetCurrentDisplayGamma(float InNewDisplayGamma)
+{
+	if (GEngine)
+	{
+		GEngine->DisplayGamma = InNewDisplayGamma;
+	}
+}

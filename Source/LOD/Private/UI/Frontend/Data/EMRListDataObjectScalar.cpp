@@ -79,6 +79,14 @@ bool UEMRListDataObjectScalar::TryResetBackToDefaultValue()
 }
 
 
+void UEMRListDataObjectScalar::OnEditDependencyDataModified(UEMRListDataObjectBase* ModifiedDependencyData, EOptionsListDataModifyReason ModifiedReason)
+{
+	NotifyListDataModified(this, EOptionsListDataModifyReason::DependencyModified);
+	
+	Super::OnEditDependencyDataModified(ModifiedDependencyData, ModifiedReason);
+}
+
+
 float UEMRListDataObjectScalar::StringToFloat(const FString& String) const
 {
 	float OutConvertedValue = 0.f;
