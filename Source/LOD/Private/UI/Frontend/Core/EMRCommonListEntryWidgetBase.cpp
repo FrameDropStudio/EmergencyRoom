@@ -62,12 +62,28 @@ void UEMRCommonListEntryWidgetBase::OnOwningListDataObjectSet(UEMRListDataObject
 		InOwningListDataObject->OnListDataModified.AddUObject(this, &ThisClass::OnOwningListDataObjectModified);
 	}
 	
+	if (!InOwningListDataObject->OnDependencyDataModified.IsBoundToObject(this))
+	{
+		InOwningListDataObject->OnDependencyDataModified.AddUObject(this, &ThisClass::OnOwningDependencyDataObjectModified);
+	}
+	
 	OnToggleEditableState(InOwningListDataObject->IsDataCurrentlyEditable());
+	
+	CachedOwningDataObject = InOwningListDataObject;
 }
 
 
 void UEMRCommonListEntryWidgetBase::OnOwningListDataObjectModified(UEMRListDataObjectBase* OwningModifiedListData, EOptionsListDataModifyReason ModifyReason)
 {
+}
+
+
+void UEMRCommonListEntryWidgetBase::OnOwningDependencyDataObjectModified(UEMRListDataObjectBase* OwningModifiedDependencyData, EOptionsListDataModifyReason ModifyReason)
+{
+	if (CachedOwningDataObject)
+	{
+		OnToggleEditableState(CachedOwningDataObject->IsDataCurrentlyEditable());	
+	}
 }
 
 

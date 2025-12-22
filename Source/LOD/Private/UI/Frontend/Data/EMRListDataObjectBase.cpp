@@ -18,6 +18,15 @@ void UEMRListDataObjectBase::AddEditCondition(const FOptionsDataEditConditionDes
 }
 
 
+void UEMRListDataObjectBase::AddEditDependencyData(UEMRListDataObjectBase* InDependencyData)
+{
+	if (!InDependencyData) return;
+	if (InDependencyData->OnListDataModified.IsBoundToObject(this)) return;
+	
+	InDependencyData->OnListDataModified.AddUObject(this, &ThisClass::OnEditDependencyDataModified);
+}
+
+
 bool UEMRListDataObjectBase::IsDataCurrentlyEditable()
 {
 	bool bIsEditable = true;
@@ -75,5 +84,11 @@ void UEMRListDataObjectBase::NotifyListDataModified(UEMRListDataObjectBase* Modi
 	{
 		UEMRGameUserSettings::Get()->ApplySettings(true);
 	}
+}
+
+
+void UEMRListDataObjectBase::OnEditDependencyDataModified(UEMRListDataObjectBase* ModifiedDependencyData, EOptionsListDataModifyReason ModifiedReason)
+{
+	OnDependencyDataModified.Broadcast(ModifiedDependencyData, ModifiedReason);	
 }
 

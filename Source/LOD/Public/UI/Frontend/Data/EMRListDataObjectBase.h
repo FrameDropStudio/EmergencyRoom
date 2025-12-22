@@ -23,6 +23,7 @@ class LOD_API UEMRListDataObjectBase : public UObject
 public:
 	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnListDataModifiedDelegate, UEMRListDataObjectBase*, EOptionsListDataModifyReason);
 	FOnListDataModifiedDelegate OnListDataModified;
+	FOnListDataModifiedDelegate OnDependencyDataModified;
 	
 	LIST_DATA_ACCESSOR(FName, DataID)
 	LIST_DATA_ACCESSOR(FText, DataDisplayName)
@@ -46,7 +47,13 @@ public:
 	
 	// Gets called from OptionsDataRegistry for adding edit condition for the constructed list data object
 	void AddEditCondition(const FOptionsDataEditConditionDescriptor& InEditCondition);
+	
+	// Get called from OptionsDataRegistry to add in DependencyData
+	void AddEditDependencyData(UEMRListDataObjectBase* InDependencyData);
+	
 	bool IsDataCurrentlyEditable();
+	
+	
 
 protected:
 	// The child classes should override it to handle the initialization needed accordingly.
@@ -59,6 +66,8 @@ protected:
 	
 	// The child classes should override it to specify how to set the current string value to the force value
 	virtual void OnSetToForcedStringValue(const FString& InForcedValue) {}
+	
+	virtual void OnEditDependencyDataModified(UEMRListDataObjectBase* ModifiedDependencyData, EOptionsListDataModifyReason ModifiedReason = EOptionsListDataModifyReason::DirectlyModified);
 	
 private:
 	FName DataID;

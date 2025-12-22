@@ -303,6 +303,8 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 			
 			ScreenResolution->AddEditCondition(ScreenResolutionEditCondition);
 			
+			ScreenResolution->AddEditDependencyData(CachedWindowMode);
+			
 			DisplayCategoryCollection->AddChildListData(ScreenResolution);
 		}
 	}
