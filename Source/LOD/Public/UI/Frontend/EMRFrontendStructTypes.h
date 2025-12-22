@@ -29,12 +29,12 @@ public:
 		return true;
 	}
 	
-	FString GetDisabledRichReason() const
+	FText GetDisabledRichReason() const
 	{
 		return DisabledRichReason;
 	}
 	
-	void SetDisabledRichReason(const FString& InDisabledRichReason)
+	void SetDisabledRichReason(const FText& InDisabledRichReason)
 	{
 		DisabledRichReason = InDisabledRichReason;
 	}
@@ -56,6 +56,6 @@ public:
 	
 private:
 	TFunction<bool()> EditConditionFunction;
-	FString DisabledRichReason;
+	FText DisabledRichReason;
 	TOptional<FString> DisabledForcedStringValue;
 };

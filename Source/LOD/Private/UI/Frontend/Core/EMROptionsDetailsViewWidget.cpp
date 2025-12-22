@@ -32,7 +32,7 @@ void UEMROptionsDetailsViewWidget::UpdateDetailsViewInfo(UEMRListDataObjectBase*
 		*InEntryWidgetClassName);
 	
 	CommonRichTextBlock_DynamicDetails->SetText(FText::FromString(DynamicDetails));
-	CommonRichTextBlock_DisabledReason->SetText(InDataObject->GetDisabledRichText());
+	CommonRichTextBlock_DisabledReason->SetText(InDataObject->IsDataCurrentlyEditable()? FText::GetEmpty() : InDataObject->GetDisabledRichText());
 }
 
 

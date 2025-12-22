@@ -29,6 +29,8 @@ protected:
 	virtual void OnDataObjectInitialized() override;
 	virtual bool CanResetBackToDefaultValue() const override;
 	virtual bool TryResetBackToDefaultValue() override;
+	virtual bool CanSetToForcedStringValue(const FString& InForcedValue) const override;
+	virtual void OnSetToForcedStringValue(const FString& InForcedValue) override;
 	
 	bool TrySetDisplayTextFromStringValue(const FString& InStringValue);
 	
@@ -82,7 +84,7 @@ public:
 	EnumType GetCurrentValueAsEnum() const
 	{
 		const UEnum* StaticEnumOption =  StaticEnum<EnumType>();
-		return Cast<EnumType>(StaticEnumOption->GetValueByNameString(CurrentStringValue));
+		return static_cast<EnumType>(StaticEnumOption->GetValueByNameString(CurrentStringValue));
 	}
 	
 	template <typename EnumType>

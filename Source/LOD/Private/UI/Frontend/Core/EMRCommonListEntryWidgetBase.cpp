@@ -61,11 +61,22 @@ void UEMRCommonListEntryWidgetBase::OnOwningListDataObjectSet(UEMRListDataObject
 	{
 		InOwningListDataObject->OnListDataModified.AddUObject(this, &ThisClass::OnOwningListDataObjectModified);
 	}
+	
+	OnToggleEditableState(InOwningListDataObject->IsDataCurrentlyEditable());
 }
 
 
 void UEMRCommonListEntryWidgetBase::OnOwningListDataObjectModified(UEMRListDataObjectBase* OwningModifiedListData, EOptionsListDataModifyReason ModifyReason)
 {
+}
+
+
+void UEMRCommonListEntryWidgetBase::OnToggleEditableState(bool bIsEditable)
+{
+	if (CommonTextBlock_SettingDisplayName)
+	{
+		CommonTextBlock_SettingDisplayName->SetIsEnabled(bIsEditable);
+	}
 }
 
 

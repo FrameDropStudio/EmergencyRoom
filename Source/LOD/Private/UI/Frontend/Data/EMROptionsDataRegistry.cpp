@@ -234,6 +234,20 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 		
 		VideoTabCollection->AddChildListData(DisplayCategoryCollection);
 		
+		FOptionsDataEditConditionDescriptor PackagedBuildOnlyCondition;
+		PackagedBuildOnlyCondition.SetEditConditionFunction(
+			[]()->bool
+			{
+				const bool bIsInEditor = GIsEditor || GIsPlayInEditorWorld;
+				
+				return !bIsInEditor;
+			});
+		
+		
+		PackagedBuildOnlyCondition.SetDisabledRichReason(FText::FromString(TEXT("<Disabled>This settings can only be adjusted in a packaged build</>")));
+		
+		
+		UEMRListDataObjectStringEnum* CachedWindowMode = nullptr;
 		// Window Mode
 		{
 			UEMRListDataObjectStringEnum* WindowMode = NewObject<UEMRListDataObjectStringEnum>();
@@ -250,6 +264,10 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 			WindowMode->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetFullscreenMode));
 			WindowMode->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetFullscreenMode));
 			WindowMode->SetShouldApplySettingsImmediately(true);
+
+			WindowMode->AddEditCondition(PackagedBuildOnlyCondition);
+			
+			CachedWindowMode = WindowMode;
 			
 			DisplayCategoryCollection->AddChildListData(WindowMode);
 		}
@@ -267,6 +285,23 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 			ScreenResolution->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetScreenResolution));
 			ScreenResolution->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetScreenResolution));
 			ScreenResolution->SetShouldApplySettingsImmediately(true);
+			
+			ScreenResolution->AddEditCondition(PackagedBuildOnlyCondition);
+			
+			// Screen resolution is editable only when not in BorderlessFullScreen
+			FOptionsDataEditConditionDescriptor ScreenResolutionEditCondition;
+			ScreenResolutionEditCondition.SetEditConditionFunction(
+				[CachedWindowMode]()->bool
+				{
+					const bool bIsBorderlessWindow = CachedWindowMode->GetCurrentValueAsEnum<EWindowMode::Type>() == EWindowMode::WindowedFullscreen;
+					
+					return !bIsBorderlessWindow;
+				});
+			
+			ScreenResolutionEditCondition.SetDisabledRichReason(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.ScreenResolution.DisabledReason"));
+			ScreenResolutionEditCondition.SetDisabledForcedStringValue(ScreenResolution->GetMaximumAllowedResolution());
+			
+			ScreenResolution->AddEditCondition(ScreenResolutionEditCondition);
 			
 			DisplayCategoryCollection->AddChildListData(ScreenResolution);
 		}

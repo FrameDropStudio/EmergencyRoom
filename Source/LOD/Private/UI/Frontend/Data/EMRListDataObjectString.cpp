@@ -168,6 +168,27 @@ bool UEMRListDataObjectString::TryResetBackToDefaultValue()
 	return false;
 }
 
+
+bool UEMRListDataObjectString::CanSetToForcedStringValue(const FString& InForcedValue) const
+{
+	return CurrentStringValue != InForcedValue;
+}
+
+
+void UEMRListDataObjectString::OnSetToForcedStringValue(const FString& InForcedValue)
+{
+	CurrentStringValue = InForcedValue;
+	TrySetDisplayTextFromStringValue(CurrentStringValue);
+	
+	if (DataDynamicSetter)
+	{
+		DataDynamicSetter->SetValueFromString(CurrentStringValue);
+		
+		NotifyListDataModified(this, EOptionsListDataModifyReason::DependencyModified);
+	}
+}
+
+
 //************** UEMRListDataObjectStringBool *****************//
 
 

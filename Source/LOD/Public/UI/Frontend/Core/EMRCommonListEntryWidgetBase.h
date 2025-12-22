@@ -41,6 +41,9 @@ protected:
 	// The child class should override this function to update the UI Values after the list data object has been modified. Super call is not needed.
 	virtual void OnOwningListDataObjectModified(UEMRListDataObjectBase* OwningModifiedListData, EOptionsListDataModifyReason ModifyReason);
 	
+	// The child class should override this to change the editable state of the widget it owns. The super call is expected.
+	virtual void OnToggleEditableState(bool bIsEditable);
+	
 	void SelectThisEntryWidget();
 private:
 	//***** Bound Widgets *****//

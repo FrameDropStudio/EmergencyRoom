@@ -17,6 +17,8 @@ class LOD_API UEMRListDataObjectStringResolution : public UEMRListDataObjectStri
 public:
 	void InitResolutionValues();
 	
+	FString GetMaximumAllowedResolution() const { return MaximumAllowedResolution; }
+	
 protected:
 	virtual void OnDataObjectInitialized() override;
 	

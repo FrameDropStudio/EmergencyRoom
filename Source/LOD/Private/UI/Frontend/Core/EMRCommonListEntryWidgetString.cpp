@@ -40,6 +40,16 @@ void UEMRCommonListEntryWidgetString::OnOwningListDataObjectModified(UEMRListDat
 }
 
 
+void UEMRCommonListEntryWidgetString::OnToggleEditableState(bool bIsEditable)
+{
+	Super::OnToggleEditableState(bIsEditable);
+	
+	CommonButton_PreviousOption->SetIsEnabled(bIsEditable);
+	CommonButton_NextOption->SetIsEnabled(bIsEditable);
+	CommonRotator_AvailableOptions->SetIsEnabled(bIsEditable);
+}
+
+
 void UEMRCommonListEntryWidgetString::OnPreviousOptionButtonClicked()
 {
 	if (CachedOwningStringDataObject)

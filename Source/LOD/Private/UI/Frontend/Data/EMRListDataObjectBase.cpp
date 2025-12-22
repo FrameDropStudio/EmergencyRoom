@@ -12,6 +12,55 @@ void UEMRListDataObjectBase::InitDataObject()
 }
 
 
+void UEMRListDataObjectBase::AddEditCondition(const FOptionsDataEditConditionDescriptor& InEditCondition)
+{
+	EditConditionDescriptors.Add(InEditCondition);
+}
+
+
+bool UEMRListDataObjectBase::IsDataCurrentlyEditable()
+{
+	bool bIsEditable = true;
+	
+	if (EditConditionDescriptors.IsEmpty())
+	{
+		return bIsEditable;
+	}
+	
+	TArray<FText> DisabledReasons;
+	FText CachedDisabledRichReason;
+	
+	for (const FOptionsDataEditConditionDescriptor& EditCondition : EditConditionDescriptors)
+	{
+		if (!EditCondition.IsValid() || EditCondition.IsEditConditionMet()) continue;
+		
+		bIsEditable = false;
+
+		const FText DisabledReason = EditCondition.GetDisabledRichReason();
+		if (!DisabledReason.IsEmpty())
+		{
+			DisabledReasons.Add(DisabledReason);
+		}
+		
+		const FText JoinedDisabledReasons = FText::Join(FText::FromString(TEXT("\n\n")), DisabledReasons);
+		SetDisabledRichText(JoinedDisabledReasons);
+
+		if (EditCondition.HasForcedStringValue())
+		{
+			const FString ForcedStringValue = EditCondition.GetDisabledForcedStringValue();
+			
+			// If the current value this data object has can be set to the forced value
+			if (CanSetToForcedStringValue(ForcedStringValue))
+			{
+				OnSetToForcedStringValue(ForcedStringValue);
+			}
+		}
+	}
+	
+	return bIsEditable;
+}
+
+
 void UEMRListDataObjectBase::OnDataObjectInitialized()
 {
 	
@@ -27,3 +76,4 @@ void UEMRListDataObjectBase::NotifyListDataModified(UEMRListDataObjectBase* Modi
 		UEMRGameUserSettings::Get()->ApplySettings(true);
 	}
 }
+

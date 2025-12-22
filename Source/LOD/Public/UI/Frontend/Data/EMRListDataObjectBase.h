@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UI/Frontend/EMRFrontendStructTypes.h"
 #include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
 #include "UObject/Object.h"
 #include "EMRListDataObjectBase.generated.h"
@@ -42,12 +43,22 @@ public:
 	virtual bool HasDefaultValue() const { return false; }
 	virtual bool CanResetBackToDefaultValue() const { return false; }
 	virtual bool TryResetBackToDefaultValue() { return false; }
+	
+	// Gets called from OptionsDataRegistry for adding edit condition for the constructed list data object
+	void AddEditCondition(const FOptionsDataEditConditionDescriptor& InEditCondition);
+	bool IsDataCurrentlyEditable();
 
 protected:
 	// The child classes should override it to handle the initialization needed accordingly.
 	virtual void OnDataObjectInitialized();
 	
 	virtual void NotifyListDataModified(UEMRListDataObjectBase* ModifiedListData, EOptionsListDataModifyReason ModifiedReason = EOptionsListDataModifyReason::DirectlyModified);
+	
+	// The child classes should override it to allow the value to be set to the forced string value
+	virtual bool CanSetToForcedStringValue(const FString& InForcedValue) const { return false; }
+	
+	// The child classes should override it to specify how to set the current string value to the force value
+	virtual void OnSetToForcedStringValue(const FString& InForcedValue) {}
 	
 private:
 	FName DataID;
@@ -60,4 +71,7 @@ private:
 	TObjectPtr<UEMRListDataObjectBase> ParentData;
 	
 	bool bShouldApplySettingsImmediately = false;
+	
+	UPROPERTY(Transient)
+	TArray<FOptionsDataEditConditionDescriptor> EditConditionDescriptors;
 };
