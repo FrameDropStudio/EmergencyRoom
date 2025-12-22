@@ -12,7 +12,17 @@
 
 void UEMRCommonListEntryWidgetBase::NativeOnListEntryWidgetHovered(bool bWasHovered)
 {
-	BP_OnListEntryWidgetHovered(bWasHovered, IsListItemSelected());
+	bool bIsSelected = false;
+	UObject* ListItem = GetListItem();
+	if (UListView* OwningListView = Cast<UListView>(GetOwningListView()))
+	{
+		if (ListItem && OwningListView->GetListItems().Contains(ListItem))
+		{
+			bIsSelected = OwningListView->IsItemSelected(ListItem);
+		}
+	}
+
+	BP_OnListEntryWidgetHovered(bWasHovered, bIsSelected);
 }
 
 
