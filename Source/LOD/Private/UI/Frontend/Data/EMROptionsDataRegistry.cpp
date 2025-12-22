@@ -389,6 +389,7 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 			DisplayGamma->SetDisabledRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.DisplayGamma.Description"));
 			DisplayGamma->SetDisplayValueRange(TRange<float>(0.f, 1.f));
 			DisplayGamma->SetOutputValueRange(TRange<float>(1.7f, 2.7f)); // The default value Unreal has is 2.2f
+			DisplayGamma->SetSliderStepSize(0.01f);
 			DisplayGamma->SetDisplayNumericType(ECommonNumericType::Percentage);
 			DisplayGamma->SetNumberFormattingOptions(UEMRListDataObjectScalar::NoDecimal());
 			DisplayGamma->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetCurrentDisplayGamma));
@@ -438,6 +439,7 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 			
 			ResolutionScale->SetDisplayValueRange(TRange<float>(0.f, 1.f));
 			ResolutionScale->SetOutputValueRange(TRange<float>(0.f, 1.f));
+			ResolutionScale->SetSliderStepSize(0.01f);
 			ResolutionScale->SetDisplayNumericType(ECommonNumericType::Percentage);
 			ResolutionScale->SetNumberFormattingOptions(UEMRListDataObjectScalar::NoDecimal());
 			
