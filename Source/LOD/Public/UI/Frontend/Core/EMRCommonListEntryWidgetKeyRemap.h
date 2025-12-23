@@ -17,11 +17,16 @@ class LOD_API UEMRCommonListEntryWidgetKeyRemap : public UEMRCommonListEntryWidg
 	GENERATED_BODY()
 	
 protected:
+	virtual void NativeOnInitialized() override;
+	
 	virtual void OnOwningListDataObjectSet(UEMRListDataObjectBase* InOwningListDataObject) override;
 	virtual void OnOwningListDataObjectModified(UEMRListDataObjectBase* OwningModifiedListData, EOptionsListDataModifyReason ModifyReason) override;
 	
 	
 private:
+	void OnRemapKeyButtonClicked();
+	void OnResetKeyBindingButtonClicked();
+	
 	//*****  Bound Widgets *****//
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidget, AllowPrivateAccess = true))
 	TObjectPtr<UEMRCommonButtonBase> CommonButton_RemapKey;

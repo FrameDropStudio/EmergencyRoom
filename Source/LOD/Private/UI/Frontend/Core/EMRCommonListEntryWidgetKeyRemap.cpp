@@ -5,6 +5,16 @@
 
 #include "UI/Frontend/Core/EMRCommonButtonBase.h"
 #include "UI/Frontend/Data/EMRListDataObjectKeyRemap.h"
+#include "UI/Frontend/Utils/DebugHelper.h"
+
+
+void UEMRCommonListEntryWidgetKeyRemap::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	
+	CommonButton_RemapKey->OnClicked().AddUObject(this, &ThisClass::OnRemapKeyButtonClicked);
+	CommonButton_ResetKeyBinding->OnClicked().AddUObject(this, &ThisClass::OnResetKeyBindingButtonClicked);
+}
 
 
 void UEMRCommonListEntryWidgetKeyRemap::OnOwningListDataObjectSet(UEMRListDataObjectBase* InOwningListDataObject)
@@ -26,4 +36,16 @@ void UEMRCommonListEntryWidgetKeyRemap::OnOwningListDataObjectModified(UEMRListD
 	{
 		CommonButton_RemapKey->SetButtonDisplayImage(CachedOwningKeyRemapDataObject->GetIconFromCurrentKey());	
 	}
+}
+
+
+void UEMRCommonListEntryWidgetKeyRemap::OnRemapKeyButtonClicked()
+{
+	Debug::Print(TEXT("RemapKeyButtonClicked"));	
+}
+
+
+void UEMRCommonListEntryWidgetKeyRemap::OnResetKeyBindingButtonClicked()
+{
+	Debug::Print(TEXT("ResetKeyBindingButtonClicked"));
 }

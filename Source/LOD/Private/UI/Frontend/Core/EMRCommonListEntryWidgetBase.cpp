@@ -23,6 +23,15 @@ void UEMRCommonListEntryWidgetBase::NativeOnListEntryWidgetHovered(bool bWasHove
 	}
 
 	BP_OnListEntryWidgetHovered(bWasHovered, bIsSelected);
+	
+	if (bWasHovered)
+	{
+		BP_OnToggleEntryWidgetHighlightState(true);
+	}
+	else
+	{
+		BP_OnToggleEntryWidgetHighlightState((GetListItem() && IsListItemSelected())? true : false);
+	}
 }
 
 
@@ -57,6 +66,14 @@ FReply UEMRCommonListEntryWidgetBase::NativeOnFocusReceived(const FGeometry& InG
 	}
 	
 	return Super::NativeOnFocusReceived(InGeometry,InFocusEvent);
+}
+
+
+void UEMRCommonListEntryWidgetBase::NativeOnItemSelectionChanged(bool bIsSelected)
+{
+	IUserObjectListEntry::NativeOnItemSelectionChanged(bIsSelected);
+	
+	BP_OnToggleEntryWidgetHighlightState(bIsSelected);
 }
 
 
