@@ -35,6 +35,7 @@ public:
 	// Empty in base class. Child class ListDataObjectCollection should override it.
 	virtual TArray<UEMRListDataObjectBase*> GetAllChildListData() const { return TArray<UEMRListDataObjectBase*>(); }
 	virtual bool HasAnyChildListData() const { return false; }
+	virtual FString GetCurrentValueAsString() const { return FString(); }
 
 	void InitDataObject();
 	

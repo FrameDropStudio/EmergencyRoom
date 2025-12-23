@@ -6,6 +6,7 @@
 #include "EMRFrontendDeveloperSettings.generated.h"
 
 class UEMRCommonActivatableWidgetBase;
+class UEMROptionsMenuDefinition;
 /**
  * 
  */
@@ -20,4 +21,7 @@ public:
 	
 	UPROPERTY(Config, EditAnywhere, Category = "EMR|Options Image Reference", meta = (ForceInlineRow, Categories = "EMR.UI.OptionsImages"))
 	TMap<FGameplayTag, TSoftObjectPtr<UTexture2D>> OptionsScreenSoftImageMap;
+
+	UPROPERTY(Config, EditAnywhere, Category = "EMR|Options Menu")
+	TSoftObjectPtr<UEMROptionsMenuDefinition> OptionsMenuDefinition;
 };

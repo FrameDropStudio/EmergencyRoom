@@ -21,6 +21,7 @@ public:
 	
 	virtual bool HasDefaultValue() const override { return DefaultStringValue.IsSet(); }
 	void SetDefaultValueFromString(const FString& InDefaultValue) { DefaultStringValue = InDefaultValue; }
+	virtual FString GetCurrentValueAsString() const override;
 	
 protected:
 	FString GetDefaultValueAsString() const { return DefaultStringValue.GetValue(); }
