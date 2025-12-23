@@ -103,10 +103,16 @@ void UEMRConfirmScreenWidget::InitConfirmScreen(UConfirmScreenInfoObject* InScre
 				DeactivateWidget();
 			});
 	}
+}
 
+
+UWidget* UEMRConfirmScreenWidget::NativeGetDesiredFocusTarget() const
+{
 	if (DynamicEntryBox_Buttons->GetNumEntries() != 0)
 	{
 		// Set focus on the last button. So if there are two buttons (Yes/No), the gamepad will focus on the No button.
 		DynamicEntryBox_Buttons->GetAllEntries().Last()->SetFocus();
 	}
+	
+	return Super::NativeGetDesiredFocusTarget();
 }

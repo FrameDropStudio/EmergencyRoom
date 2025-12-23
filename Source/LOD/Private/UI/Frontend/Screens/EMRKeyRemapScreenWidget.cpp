@@ -3,18 +3,22 @@
 
 #include "UI/Frontend/Screens/EMRKeyRemapScreenWidget.h"
 
+#include "CommonInputSubsystem.h"
 #include "CommonInputTypeEnum.h"
 #include "CommonRichTextBlock.h"
+#include "ICommonInputModule.h"
 #include "LocalizationLibrary.h"
+#include "CommonUITypes.h"
 #include "Framework/Application/IInputProcessor.h"
-#include "UI/Frontend/Utils/DebugHelper.h"
+
 
 class FKeyRemapScreenInputPreProcessor : public IInputProcessor
 {
 
 public:
-	FKeyRemapScreenInputPreProcessor(ECommonInputType InInputTypeToListenTo)
-		: CachedInputTypeToListenTo(InInputTypeToListenTo)
+	FKeyRemapScreenInputPreProcessor(ECommonInputType InInputTypeToListenTo, ULocalPlayer* InOwningLocalPlayer)
+		: CachedInputTypeToListenTo(InInputTypeToListenTo),
+		CachedWeakOwningLocalPlayer(InOwningLocalPlayer) 
 	{
 	}
 	
@@ -53,11 +57,16 @@ protected:
 			return;
 		}
 
+		UCommonInputSubsystem* CommonInputSubsystem = UCommonInputSubsystem::Get(CachedWeakOwningLocalPlayer.Get());
+		check(CommonInputSubsystem)
+		
+		ECommonInputType CurrentInputType = CommonInputSubsystem->GetCurrentInputType();
+		
 		switch (CachedInputTypeToListenTo)
 		{
 		case ECommonInputType::MouseAndKeyboard:
 			
-			if (InPressedKey.IsGamepadKey())
+			if (InPressedKey.IsGamepadKey() || CurrentInputType == ECommonInputType::Gamepad)
 			{
 				OnInputPreProcessorKeySelectCanceled.ExecuteIfBound(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Controls.RemapMessage.WrongDevice"));
 				return;
@@ -65,6 +74,16 @@ protected:
 			
 			break;
 		case ECommonInputType::Gamepad:
+			
+			if (CurrentInputType == ECommonInputType::Gamepad && InPressedKey == EKeys::LeftMouseButton)
+			{
+				FCommonInputActionDataBase* InputActionData = ICommonInputModule::GetSettings().GetDefaultClickAction().GetRow<FCommonInputActionDataBase>(TEXT("Crash"));
+				check(InputActionData)
+				
+				OnInputPreProcessorKeyPressed.ExecuteIfBound(InputActionData->GetDefaultGamepadInputTypeInfo().GetKey());
+				
+				return;
+			}
 			
 			if (!InPressedKey.IsGamepadKey())
 			{
@@ -82,6 +101,8 @@ protected:
 	
 private:
 	ECommonInputType CachedInputTypeToListenTo;
+	
+	TWeakObjectPtr<ULocalPlayer> CachedWeakOwningLocalPlayer;
 };
 
 
@@ -90,7 +111,7 @@ void UEMRKeyRemapScreenWidget::NativeOnActivated()
 {
 	Super::NativeOnActivated();
 	
-	CachedInputPreProcessor = MakeShared<FKeyRemapScreenInputPreProcessor>(CachedDesiredInputType);
+	CachedInputPreProcessor = MakeShared<FKeyRemapScreenInputPreProcessor>(CachedDesiredInputType, GetOwningLocalPlayer());
 	if (CachedInputPreProcessor)
 	{
 		CachedInputPreProcessor->OnInputPreProcessorKeyPressed.BindUObject(this, &ThisClass::OnValidKeyPressedDetected);

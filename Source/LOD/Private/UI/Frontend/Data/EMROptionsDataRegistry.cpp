@@ -735,6 +735,43 @@ void UEMROptionsDataRegistry::InitControlCollectionTab(ULocalPlayer* InOwningLoc
 		}
 	}
 	
+	// Gamepad Category
+	{
+		UEMRListDataObjectCollection* GamepadCategoryCollection = NewObject<UEMRListDataObjectCollection>();
+		if (!GamepadCategoryCollection) return;
+
+		GamepadCategoryCollection->SetDataID(FName("GamepadCategoryCollection"));
+		GamepadCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Controls.Category.Gamepad"));
+		
+		ControlsTabCollection->AddChildListData(GamepadCategoryCollection);
+		
+		UEnhancedPlayerMappableKeyProfile* MappableKeyProfile = EIUserSettings->GetActiveKeyProfile();
+		
+		check(MappableKeyProfile);
+		
+		FPlayerMappableKeyQueryOptions GamepadOnly;
+		GamepadOnly.KeyToMatch = EKeys::Gamepad_DPad_Up;
+		GamepadOnly.bMatchBasicKeyTypes = true;
+		
+		for (const TPair<FName, FKeyMappingRow>& MappingRowPair : MappableKeyProfile->GetPlayerMappingRows())
+		{
+			for (const FPlayerKeyMapping& KeyMapping :MappingRowPair.Value.Mappings)
+			{
+				if (MappableKeyProfile->DoesMappingPassQueryOptions(KeyMapping, GamepadOnly))
+				{
+					UEMRListDataObjectKeyRemap* KeyRemapDataObject = NewObject<UEMRListDataObjectKeyRemap>();
+					if (!KeyRemapDataObject) continue;
+					
+					KeyRemapDataObject->SetDataID(KeyMapping.GetMappingName());
+					KeyRemapDataObject->SetDataDisplayName(KeyMapping.GetDisplayName());
+					KeyRemapDataObject->InitKeyRemapData(EIUserSettings, MappableKeyProfile, ECommonInputType::Gamepad, KeyMapping);
+					
+					GamepadCategoryCollection->AddChildListData(KeyRemapDataObject);
+				}
+			}
+		}
+	}
+	
 	RegisteredOptionsTabCollections.Add(ControlsTabCollection);
 }
 
