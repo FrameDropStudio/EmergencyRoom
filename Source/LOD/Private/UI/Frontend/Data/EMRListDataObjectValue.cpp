@@ -13,3 +13,19 @@ void UEMRListDataObjectValue::SetDataDynamicSetter(const TSharedPtr<FEMROptionsD
 {
 	DataDynamicSetter = InDynamicSetter;
 }
+
+
+FString UEMRListDataObjectValue::GetCurrentValueAsString() const
+{
+	if (DataDynamicGetter)
+	{
+		return DataDynamicGetter->GetValueAsString();
+	}
+
+	if (HasDefaultValue())
+	{
+		return GetDefaultValueAsString();
+	}
+
+	return FString();
+}

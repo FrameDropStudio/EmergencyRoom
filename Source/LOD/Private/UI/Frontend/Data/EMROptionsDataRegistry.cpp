@@ -6,12 +6,15 @@
 #include "EnhancedInputSubsystems.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
 #include "LocalizationLibrary.h"
+#include "UI/Frontend/EMRFrontendDeveloperSettings.h"
 #include "UI/Frontend/EMRGameUserSettings.h"
 #include "UI/Frontend/Data/EMRListDataObjectString.h"
 #include "UI/Frontend/Data/EMRListDataObjectCollection.h"
 #include "UI/Frontend/Data/EMRListDataObjectKeyRemap.h"
+#include "UI/Frontend/Data/EMRListDataObjectValue.h"
 #include "UI/Frontend/Data/EMRListDataObjectScalar.h"
 #include "UI/Frontend/Data/EMRListDataObjectStringResolution.h"
+#include "UI/Frontend/Data/EMROptionsMenuDefinition.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
 
 #define MAKE_OPTIONS_DATA_CONTROL(SetterOrGetterFuncName) \
@@ -19,6 +22,13 @@
 
 void UEMROptionsDataRegistry::InitOptionsDataRegistry(ULocalPlayer* InOwningLocalPlayer)
 {
+	RegisteredOptionsTabCollections.Reset();
+
+	if (BuildFromDefinition(InOwningLocalPlayer))
+	{
+		return;
+	}
+
 	InitGameplayCollectionTab();
 	InitAudioCollectionTab();
 	InitVideoCollectionTab();
@@ -52,6 +62,380 @@ TArray<UEMRListDataObjectBase*> UEMROptionsDataRegistry::GetListSourceItemsBySel
 	}
 	
 	return AllChildListItems;
+}
+
+namespace
+{
+	struct FEMRListDataObjectBuildContext
+	{
+		ULocalPlayer* OwningLocalPlayer = nullptr;
+		TMap<FName, UEMRListDataObjectBase*> DataByID;
+		TMap<UEMRListDataObjectBase*, const UEMROptionEntryDefinition*> DefinitionByDataObject;
+	};
+
+	void ApplyCommonDefinition(UEMRListDataObjectBase* DataObject, const UEMROptionEntryDefinition* Definition)
+	{
+		if (!DataObject || !Definition) return;
+
+		if (!Definition->DataID.IsNone())
+		{
+			DataObject->SetDataID(Definition->DataID);
+		}
+
+		if (!Definition->DisplayName.IsEmpty())
+		{
+			DataObject->SetDataDisplayName(Definition->DisplayName);
+		}
+
+		if (!Definition->DescriptionRichText.IsEmpty())
+		{
+			DataObject->SetDescriptionRichText(Definition->DescriptionRichText);
+		}
+
+		if (!Definition->DisabledRichText.IsEmpty())
+		{
+			DataObject->SetDisabledRichText(Definition->DisabledRichText);
+		}
+
+		if (!Definition->SoftDescriptionImage.IsNull())
+		{
+			DataObject->SetSoftDescriptionImage(Definition->SoftDescriptionImage);
+		}
+
+		DataObject->SetShouldApplySettingsImmediately(Definition->bApplySettingsImmediately);
+	}
+
+	void ApplyValueDefinition(UEMRListDataObjectValue* DataObject, const UEMROptionEntryDefinition* Definition)
+	{
+		if (!DataObject || !Definition) return;
+
+		if (!Definition->GetterFunctionName.IsEmpty())
+		{
+			DataObject->SetDataDynamicGetter(MakeShared<FEMROptionsDataInteractionHelper>(Definition->GetterFunctionName));
+		}
+
+		if (!Definition->SetterFunctionName.IsEmpty())
+		{
+			DataObject->SetDataDynamicSetter(MakeShared<FEMROptionsDataInteractionHelper>(Definition->SetterFunctionName));
+		}
+
+		if (Definition->bHasDefaultValue)
+		{
+			DataObject->SetDefaultValueFromString(Definition->DefaultValue);
+		}
+	}
+}
+
+bool UEMROptionsDataRegistry::BuildFromDefinition(ULocalPlayer* InOwningLocalPlayer)
+{
+	const UEMRFrontendDeveloperSettings* FrontendSettings = GetDefault<UEMRFrontendDeveloperSettings>();
+	if (!FrontendSettings)
+	{
+		return false;
+	}
+
+	if (FrontendSettings->OptionsMenuDefinition.IsNull())
+	{
+		return false;
+	}
+
+	UEMROptionsMenuDefinition* OptionsDefinition = FrontendSettings->OptionsMenuDefinition.LoadSynchronous();
+	if (!OptionsDefinition)
+	{
+		return false;
+	}
+
+	FEMRListDataObjectBuildContext Context;
+	Context.OwningLocalPlayer = InOwningLocalPlayer;
+
+	const auto RegisterDataObject = [&Context](UEMRListDataObjectBase* DataObject, const UEMROptionEntryDefinition* Definition)
+	{
+		if (!DataObject || !Definition) return;
+
+		Context.DefinitionByDataObject.Add(DataObject, Definition);
+
+		if (!DataObject->GetDataID().IsNone())
+		{
+			Context.DataByID.Add(DataObject->GetDataID(), DataObject);
+		}
+	};
+
+	const TFunction<UEMRListDataObjectBase*(const UEMROptionEntryDefinition*, UEMRListDataObjectCollection*)> BuildLeafDataObject =
+		[&](const UEMROptionEntryDefinition* EntryDefinition, UEMRListDataObjectCollection* ParentCollection)->UEMRListDataObjectBase*
+	{
+		if (!EntryDefinition) return nullptr;
+
+		if (const UEMROptionStringEnumDefinition* EnumDefinition = Cast<UEMROptionStringEnumDefinition>(EntryDefinition))
+		{
+			UEMRListDataObjectStringEnum* EnumData = NewObject<UEMRListDataObjectStringEnum>();
+			ApplyCommonDefinition(EnumData, EnumDefinition);
+			ApplyValueDefinition(EnumData, EnumDefinition);
+
+			for (const FEMROptionStringOptionDefinition& Option : EnumDefinition->Options)
+			{
+				EnumData->AddDynamicOption(Option.Value, Option.DisplayText);
+			}
+
+			RegisterDataObject(EnumData, EnumDefinition);
+			ParentCollection->AddChildListData(EnumData);
+			return EnumData;
+		}
+
+		if (const UEMROptionStringDefinition* StringDefinition = Cast<UEMROptionStringDefinition>(EntryDefinition))
+		{
+			UEMRListDataObjectString* StringData = NewObject<UEMRListDataObjectString>();
+			ApplyCommonDefinition(StringData, StringDefinition);
+			ApplyValueDefinition(StringData, StringDefinition);
+
+			for (const FEMROptionStringOptionDefinition& Option : StringDefinition->Options)
+			{
+				StringData->AddDynamicOption(Option.Value, Option.DisplayText);
+			}
+
+			RegisterDataObject(StringData, StringDefinition);
+			ParentCollection->AddChildListData(StringData);
+			return StringData;
+		}
+
+		if (const UEMROptionStringBoolDefinition* BoolDefinition = Cast<UEMROptionStringBoolDefinition>(EntryDefinition))
+		{
+			UEMRListDataObjectStringBool* BoolData = NewObject<UEMRListDataObjectStringBool>();
+			ApplyCommonDefinition(BoolData, BoolDefinition);
+			ApplyValueDefinition(BoolData, BoolDefinition);
+
+			if (BoolDefinition->bOverrideTrueDisplayText)
+			{
+				BoolData->OverrideTrueDisplayText(BoolDefinition->TrueDisplayText);
+			}
+
+			if (BoolDefinition->bOverrideFalseDisplayText)
+			{
+				BoolData->OverrideFalseDisplayText(BoolDefinition->FalseDisplayText);
+			}
+
+			RegisterDataObject(BoolData, BoolDefinition);
+			ParentCollection->AddChildListData(BoolData);
+			return BoolData;
+		}
+
+		if (const UEMROptionStringIntegerDefinition* IntegerDefinition = Cast<UEMROptionStringIntegerDefinition>(EntryDefinition))
+		{
+			UEMRListDataObjectStringInteger* IntegerData = NewObject<UEMRListDataObjectStringInteger>();
+			ApplyCommonDefinition(IntegerData, IntegerDefinition);
+			ApplyValueDefinition(IntegerData, IntegerDefinition);
+
+			for (const FEMROptionIntegerOptionDefinition& Option : IntegerDefinition->Options)
+			{
+				IntegerData->AddIntegerOption(Option.Value, Option.DisplayText);
+			}
+
+			RegisterDataObject(IntegerData, IntegerDefinition);
+			ParentCollection->AddChildListData(IntegerData);
+			return IntegerData;
+		}
+
+		if (const UEMROptionScalarDefinition* ScalarDefinition = Cast<UEMROptionScalarDefinition>(EntryDefinition))
+		{
+			UEMRListDataObjectScalar* ScalarData = NewObject<UEMRListDataObjectScalar>();
+			ApplyCommonDefinition(ScalarData, ScalarDefinition);
+			ApplyValueDefinition(ScalarData, ScalarDefinition);
+
+			ScalarData->SetDisplayValueRange(ScalarDefinition->DisplayValueRange);
+			ScalarData->SetOutputValueRange(ScalarDefinition->OutputValueRange);
+			ScalarData->SetSliderStepSize(ScalarDefinition->SliderStepSize);
+			ScalarData->SetDisplayNumericType(ScalarDefinition->DisplayNumericType);
+			ScalarData->SetNumberFormattingOptions(ScalarDefinition->NumberFormattingOptions);
+
+			RegisterDataObject(ScalarData, ScalarDefinition);
+			ParentCollection->AddChildListData(ScalarData);
+			return ScalarData;
+		}
+
+		if (const UEMROptionResolutionDefinition* ResolutionDefinition = Cast<UEMROptionResolutionDefinition>(EntryDefinition))
+		{
+			UEMRListDataObjectStringResolution* ResolutionData = NewObject<UEMRListDataObjectStringResolution>();
+			ApplyCommonDefinition(ResolutionData, ResolutionDefinition);
+
+			if (ResolutionDefinition->bInitResolutionValues)
+			{
+				ResolutionData->InitResolutionValues();
+			}
+
+			ApplyValueDefinition(ResolutionData, ResolutionDefinition);
+
+			RegisterDataObject(ResolutionData, ResolutionDefinition);
+			ParentCollection->AddChildListData(ResolutionData);
+			return ResolutionData;
+		}
+
+		return nullptr;
+	};
+
+	const TFunction<UEMRListDataObjectCollection*(const UEMROptionCollectionDefinition*)> BuildCollectionFromDefinition =
+		[&](const UEMROptionCollectionDefinition* CollectionDefinition)->UEMRListDataObjectCollection*
+	{
+		if (!CollectionDefinition) return nullptr;
+
+		UEMRListDataObjectCollection* CollectionData = NewObject<UEMRListDataObjectCollection>();
+		ApplyCommonDefinition(CollectionData, CollectionDefinition);
+		RegisterDataObject(CollectionData, CollectionDefinition);
+
+		for (const UEMROptionEntryDefinition* ChildDefinition : CollectionDefinition->Children)
+		{
+			if (!ChildDefinition) continue;
+
+			if (const UEMROptionCollectionDefinition* ChildCollectionDefinition = Cast<UEMROptionCollectionDefinition>(ChildDefinition))
+			{
+				if (UEMRListDataObjectCollection* ChildCollection = BuildCollectionFromDefinition(ChildCollectionDefinition))
+				{
+					CollectionData->AddChildListData(ChildCollection);
+				}
+				continue;
+			}
+
+			if (const UEMROptionKeyRemapDefinition* KeyRemapDefinition = Cast<UEMROptionKeyRemapDefinition>(ChildDefinition))
+			{
+				if (!Context.OwningLocalPlayer) continue;
+
+				UEnhancedInputLocalPlayerSubsystem* EISubsystem = Context.OwningLocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>();
+				if (!EISubsystem) continue;
+
+				UEnhancedInputUserSettings* EIUserSettings = EISubsystem->GetUserSettings();
+				if (!EIUserSettings) continue;
+
+				UEnhancedPlayerMappableKeyProfile* MappableKeyProfile = EIUserSettings->GetActiveKeyProfile();
+				if (!MappableKeyProfile) continue;
+
+				FPlayerMappableKeyQueryOptions QueryOptions;
+				QueryOptions.KeyToMatch = KeyRemapDefinition->Query.KeyToMatch;
+				QueryOptions.bMatchBasicKeyTypes = KeyRemapDefinition->Query.bMatchBasicKeyTypes;
+
+				for (const TPair<FName, FKeyMappingRow>& MappingRowPair : MappableKeyProfile->GetPlayerMappingRows())
+				{
+					for (const FPlayerKeyMapping& KeyMapping : MappingRowPair.Value.Mappings)
+					{
+						if (!MappableKeyProfile->DoesMappingPassQueryOptions(KeyMapping, QueryOptions))
+						{
+							continue;
+						}
+
+						UEMRListDataObjectKeyRemap* KeyRemapDataObject = NewObject<UEMRListDataObjectKeyRemap>();
+						if (!KeyRemapDataObject) continue;
+
+						KeyRemapDataObject->SetDataID(KeyMapping.GetMappingName());
+						KeyRemapDataObject->SetDataDisplayName(KeyMapping.GetDisplayName());
+						ApplyCommonDefinition(KeyRemapDataObject, KeyRemapDefinition);
+						KeyRemapDataObject->InitKeyRemapData(EIUserSettings, MappableKeyProfile, KeyRemapDefinition->DesiredInputType, KeyMapping);
+
+						RegisterDataObject(KeyRemapDataObject, KeyRemapDefinition);
+						CollectionData->AddChildListData(KeyRemapDataObject);
+					}
+				}
+
+				continue;
+			}
+
+			BuildLeafDataObject(ChildDefinition, CollectionData);
+		}
+
+		return CollectionData;
+	};
+
+	for (const UEMROptionCollectionDefinition* TabDefinition : OptionsDefinition->Tabs)
+	{
+		if (UEMRListDataObjectCollection* TabCollection = BuildCollectionFromDefinition(TabDefinition))
+		{
+			RegisteredOptionsTabCollections.Add(TabCollection);
+		}
+	}
+
+	for (const TPair<UEMRListDataObjectBase*, const UEMROptionEntryDefinition*>& Pair : Context.DefinitionByDataObject)
+	{
+		UEMRListDataObjectBase* DataObject = Pair.Key;
+		const UEMROptionEntryDefinition* Definition = Pair.Value;
+		if (!DataObject || !Definition) continue;
+
+		for (const FName& DependencyID : Definition->DependencyDataIDs)
+		{
+			if (UEMRListDataObjectBase* DependencyData = Context.DataByID.FindRef(DependencyID))
+			{
+				DataObject->AddEditDependencyData(DependencyData);
+			}
+		}
+
+		for (const FEMROptionEditConditionDefinition& Condition : Definition->EditConditions)
+		{
+			FOptionsDataEditConditionDescriptor EditConditionDescriptor;
+			UEMRListDataObjectBase* DependentData = nullptr;
+
+			switch (Condition.ConditionType)
+			{
+			case EEMROptionEditConditionType::NotInEditor:
+				EditConditionDescriptor.SetEditConditionFunction(
+					[]()->bool
+					{
+						const bool bIsInEditor = GIsEditor || GIsPlayInEditorWorld;
+						return !bIsInEditor;
+					});
+				break;
+			case EEMROptionEditConditionType::DataValueEquals:
+			case EEMROptionEditConditionType::DataValueNotEquals:
+				DependentData = Context.DataByID.FindRef(Condition.DependentDataID);
+				if (DependentData)
+				{
+					const bool bShouldEqual = Condition.ConditionType == EEMROptionEditConditionType::DataValueEquals;
+					const FString ComparisonValue = Condition.ComparisonValue;
+					TWeakObjectPtr<UEMRListDataObjectBase> WeakDependency = DependentData;
+					EditConditionDescriptor.SetEditConditionFunction(
+						[WeakDependency, ComparisonValue, bShouldEqual]()->bool
+						{
+							if (!WeakDependency.IsValid())
+							{
+								return true;
+							}
+
+							const FString CurrentValue = WeakDependency->GetCurrentValueAsString();
+							const bool bIsEqual = CurrentValue == ComparisonValue;
+							return bShouldEqual ? bIsEqual : !bIsEqual;
+						});
+				}
+				break;
+			case EEMROptionEditConditionType::Always:
+			default:
+				break;
+			}
+
+			if (!Condition.DisabledReason.IsEmpty())
+			{
+				EditConditionDescriptor.SetDisabledRichReason(Condition.DisabledReason);
+			}
+
+			if (Condition.ForcedValueSource == EEMROptionEditConditionForcedValueSource::CustomString
+				&& !Condition.ForcedValue.IsEmpty())
+			{
+				EditConditionDescriptor.SetDisabledForcedStringValue(Condition.ForcedValue);
+			}
+			else if (Condition.ForcedValueSource == EEMROptionEditConditionForcedValueSource::MaxResolution)
+			{
+				if (UEMRListDataObjectStringResolution* ResolutionData = Cast<UEMRListDataObjectStringResolution>(DataObject))
+				{
+					EditConditionDescriptor.SetDisabledForcedStringValue(ResolutionData->GetMaximumAllowedResolution());
+				}
+			}
+
+			if (EditConditionDescriptor.IsValid())
+			{
+				DataObject->AddEditCondition(EditConditionDescriptor);
+
+				if (DependentData)
+				{
+					DataObject->AddEditDependencyData(DependentData);
+				}
+			}
+		}
+	}
+
+	return !RegisteredOptionsTabCollections.IsEmpty();
 }
 
 

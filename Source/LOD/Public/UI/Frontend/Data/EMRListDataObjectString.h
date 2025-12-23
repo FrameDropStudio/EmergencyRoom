@@ -24,6 +24,7 @@ public:
 	
 	const TArray<FText>& GetAvailableOptionsTextArray() const { return AvailableOptionsTextArray; }
 	const FText& GetCurrentDisplayText() const { return CurrentDisplayText; }
+	virtual FString GetCurrentValueAsString() const override { return CurrentStringValue; }
 	
 protected:
 	virtual void OnDataObjectInitialized() override;
@@ -117,4 +118,3 @@ protected:
 	virtual void OnEditDependencyDataModified(UEMRListDataObjectBase* ModifiedDependencyData, EOptionsListDataModifyReason ModifiedReason = EOptionsListDataModifyReason::DirectlyModified) override;
 	
 };
-
