@@ -13,8 +13,8 @@ class UListView;
 class UEMRShopItemSlotWidget;
 class UEMRItemData;
 
-DECLARE_MULTICAST_DELEGATE_OneParam(FOnItemSelected, const UEMRShopItemSlotWidget*)
-DECLARE_MULTICAST_DELEGATE_TwoParams(FOnItemAddedToCart, const UEMRItemData*, int32)
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnShopItemSelected, const UEMRShopItemSlotWidget*);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnItemAddedToCart, const UEMRItemData*, int32);
 
 
 UCLASS()
@@ -27,7 +27,7 @@ public:
 	
 	TObjectPtr<UEMRItemData> GetShopItem() const;
 	
-	FOnItemSelected OnItemSelected;
+	FOnShopItemSelected OnItemSelected;
 	FOnItemAddedToCart OnItemAddedToCart;
 	
 private:
