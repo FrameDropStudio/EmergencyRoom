@@ -27,6 +27,18 @@ public:
 	
 	FSlateBrush GetIconFromCurrentKey() const;
 	
+	ECommonInputType GetDesiredInputTypeFromCurrentKey() const { return CachedDesiredInputKeyType; };
+	
+	void BindNewInputKey(const FKey& InNewKey);
+
+	virtual bool HasDefaultValue() const override;
+	virtual bool CanResetBackToDefaultValue() const override;
+	virtual bool TryResetBackToDefaultValue() override;
+	
+protected:
+
+	
+	
 private:
 	FPlayerKeyMapping* GetOwningKeyMapping() const;
 	

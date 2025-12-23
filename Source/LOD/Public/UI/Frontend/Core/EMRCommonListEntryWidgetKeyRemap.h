@@ -27,6 +27,9 @@ private:
 	void OnRemapKeyButtonClicked();
 	void OnResetKeyBindingButtonClicked();
 	
+	void OnKeyToRemapPressed(const FKey& PressedKey);
+	void OnKeyRemapCanceled(const FText& CanceledReason);
+	
 	//*****  Bound Widgets *****//
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidget, AllowPrivateAccess = true))
 	TObjectPtr<UEMRCommonButtonBase> CommonButton_RemapKey;

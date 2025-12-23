@@ -3,9 +3,14 @@
 
 #include "UI/Frontend/Core/EMRCommonListEntryWidgetKeyRemap.h"
 
+#include "LocalizationLibrary.h"
+#include "GAS/EMRTags.h"
 #include "UI/Frontend/Core/EMRCommonButtonBase.h"
 #include "UI/Frontend/Data/EMRListDataObjectKeyRemap.h"
+#include "UI/Frontend/Screens/EMRKeyRemapScreenWidget.h"
+#include "UI/Frontend/Subsystems/EMRUISubsystem.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
+#include "UI/Frontend/Utils/EMRFrontendFunctionLibrary.h"
 
 
 void UEMRCommonListEntryWidgetKeyRemap::NativeOnInitialized()
@@ -41,11 +46,74 @@ void UEMRCommonListEntryWidgetKeyRemap::OnOwningListDataObjectModified(UEMRListD
 
 void UEMRCommonListEntryWidgetKeyRemap::OnRemapKeyButtonClicked()
 {
-	Debug::Print(TEXT("RemapKeyButtonClicked"));	
+	SelectThisEntryWidget();
+	
+	UEMRUISubsystem::Get(this)->PushSoftWidgetToStackAsync(
+		EMRTags::UI::WidgetStack::Modal,
+		UEMRFrontendFunctionLibrary::GetFrontendSoftWidgetClassByTag(EMRTags::UI::Widgets::KeyRemapScreen),
+		[this](EAsyncPushWidgetState PushState, UEMRCommonActivatableWidgetBase* PushedWidget)
+		{
+			if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
+			{
+				UEMRKeyRemapScreenWidget* CreatedKeyRemapScreen = CastChecked<UEMRKeyRemapScreenWidget>(PushedWidget);
+				CreatedKeyRemapScreen->OnKeyRemapScreenKeyPressed.BindUObject(this, &ThisClass::OnKeyToRemapPressed);
+				CreatedKeyRemapScreen->OnKeyRemapScreenKeySelectCanceled.BindUObject(this, &ThisClass::OnKeyRemapCanceled);
+				if (CachedOwningKeyRemapDataObject)
+				{
+					CreatedKeyRemapScreen->SetDesiredInputTypeToFilter(CachedOwningKeyRemapDataObject->GetDesiredInputTypeFromCurrentKey());	
+				}
+			}
+		});
 }
 
 
 void UEMRCommonListEntryWidgetKeyRemap::OnResetKeyBindingButtonClicked()
 {
-	Debug::Print(TEXT("ResetKeyBindingButtonClicked"));
+	SelectThisEntryWidget();
+	
+	if (!CachedOwningKeyRemapDataObject) return;
+	
+	// Check if current key is already the default key.
+	if (!CachedOwningKeyRemapDataObject->CanResetBackToDefaultValue())
+	{
+		UEMRUISubsystem::Get(this)->PushConfirmScreenToModalStackAsync(
+			EConfirmScreenType::Ok,
+			GetLocalizedText(UIStringTableId, "UI.Confirm.Title.ResetKeyMapping"),
+			GetLocalizedText(UIStringTableId, "UI.Confirm.Message.ResetKeyMapping.Error"),
+[](EConfirmScreenButtonType ClickedButton){});
+		
+		return;
+	}
+	
+	// Reset the key binding back to default
+	UEMRUISubsystem::Get(this)->PushConfirmScreenToModalStackAsync(
+		EConfirmScreenType::YesNo,
+				GetLocalizedText(UIStringTableId, "UI.Confirm.Title.ResetKeyMapping"),
+				GetLocalizedText(UIStringTableId, "UI.Confirm.Message.ResetKeyMapping"),
+				[this](EConfirmScreenButtonType ClickedButton)
+				{
+					if (ClickedButton == EConfirmScreenButtonType::Confirmed)
+					{
+						CachedOwningKeyRemapDataObject->TryResetBackToDefaultValue();
+					}
+				});
+}
+
+
+void UEMRCommonListEntryWidgetKeyRemap::OnKeyToRemapPressed(const FKey& PressedKey)
+{
+	if (CachedOwningKeyRemapDataObject)
+	{
+		CachedOwningKeyRemapDataObject->BindNewInputKey(PressedKey);
+	}
+}
+
+
+void UEMRCommonListEntryWidgetKeyRemap::OnKeyRemapCanceled(const FText& CanceledReason)
+{
+	UEMRUISubsystem::Get(this)->PushConfirmScreenToModalStackAsync(
+		EConfirmScreenType::Ok,
+		GetLocalizedText(UIStringTableId, "UI.Confirm.Title.Remap"),
+		CanceledReason,
+		[](EConfirmScreenButtonType ClickedButton){});
 }

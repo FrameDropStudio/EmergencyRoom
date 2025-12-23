@@ -91,27 +91,10 @@ void UEMRConfirmScreenWidget::InitConfirmScreen(UConfirmScreenInfoObject* InScre
 
 	for (const FConfirmScreenButtonInfo& AvailableButtonInfo : InScreenInfoObject->AvailableScreenButtons)
 	{
-		FDataTableRowHandle InputActionRowHandle;
-		
-		switch (AvailableButtonInfo.ConfirmScreenButtonType)
-		{
-			case EConfirmScreenButtonType::Canceled:
-				InputActionRowHandle = ICommonInputModule::GetSettings().GetDefaultBackAction();
-				break;
-				
-			case EConfirmScreenButtonType::Closed:
-				InputActionRowHandle = ICommonInputModule::GetSettings().GetDefaultBackAction();
-				break;
-				
-			default:
-				break;
-		}
-		
 		UEMRCommonButtonBase* AddedButton = DynamicEntryBox_Buttons->CreateEntry<UEMRCommonButtonBase>();
 		if (!AddedButton) continue;
 
 		AddedButton->SetButtonText(AvailableButtonInfo.ButtonTextToDisplay);
-		AddedButton->SetTriggeringInputAction(InputActionRowHandle);
 		AddedButton->OnClicked().AddLambda(
 			[ClickedButtonCallback, AvailableButtonInfo, this]()
 			{
