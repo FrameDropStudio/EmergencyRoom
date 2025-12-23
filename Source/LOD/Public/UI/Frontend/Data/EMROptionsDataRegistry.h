@@ -8,6 +8,7 @@
 
 class UEMRListDataObjectBase;
 class UEMRListDataObjectCollection;
+class UEMROptionsMenuDefinition;
 /**
  * 
  */
@@ -29,6 +30,7 @@ private:
 	void InitAudioCollectionTab();
 	void InitVideoCollectionTab();
 	void InitControlCollectionTab(ULocalPlayer* InOwningLocalPlayer);
+	bool BuildFromDefinition(ULocalPlayer* InOwningLocalPlayer);
 	
 	void FindChildListDataRecursively(UEMRListDataObjectBase* InParentData, TArray<UEMRListDataObjectBase*>& OutFoundChildListData) const;
 
