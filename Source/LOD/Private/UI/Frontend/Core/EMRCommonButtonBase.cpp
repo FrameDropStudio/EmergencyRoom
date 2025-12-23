@@ -17,17 +17,6 @@ void UEMRCommonButtonBase::SetButtonText(FText InText)
 }
 
 
-FText UEMRCommonButtonBase::GetButtonDisplayText() const
-{
-	if (CommonTextBlock_ButtonText)
-	{
-		return CommonTextBlock_ButtonText->GetText();
-	}
-	
-	return FText::GetEmpty();
-}
-
-
 void UEMRCommonButtonBase::SetButtonDisplayImage(const FSlateBrush& InBrush)
 {
 	if (CommonLazyImage_ButtonImage)

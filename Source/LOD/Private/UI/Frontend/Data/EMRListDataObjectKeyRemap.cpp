@@ -3,6 +3,8 @@
 
 #include "UI/Frontend/Data/EMRListDataObjectKeyRemap.h"
 
+#include "CommonInputSubsystem.h"
+
 void UEMRListDataObjectKeyRemap::InitKeyRemapData(UEnhancedInputUserSettings* InOwningInputUserSettings, UEnhancedPlayerMappableKeyProfile* InKeyProfile, ECommonInputType InDesiredInputKeyType, const FPlayerKeyMapping& InOwningPlayerKeyMapping)
 {
 	CachedOwningEIUserSettings = InOwningInputUserSettings;
@@ -10,6 +12,26 @@ void UEMRListDataObjectKeyRemap::InitKeyRemapData(UEnhancedInputUserSettings* In
 	CachedDesiredInputKeyType = InDesiredInputKeyType;
 	CachedOwningMappingName = InOwningPlayerKeyMapping.GetMappingName();
 	CachedOwningMappableKeySlot = InOwningPlayerKeyMapping.GetSlot();
+}
+
+
+FSlateBrush UEMRListDataObjectKeyRemap::GetIconFromCurrentKey() const
+{
+	check(CachedOwningEIUserSettings);
+	
+	UCommonInputSubsystem* CommonInputSubsystem = UCommonInputSubsystem::Get(CachedOwningEIUserSettings->GetLocalPlayer());
+	check(CommonInputSubsystem)
+	
+	FSlateBrush OutBrush;
+	
+	UCommonInputPlatformSettings::Get()->TryGetInputBrush(
+		OutBrush,
+		GetOwningKeyMapping()->GetCurrentKey(),
+		CachedDesiredInputKeyType,
+		CommonInputSubsystem->GetCurrentGamepadName()
+		);
+	
+	return OutBrush;
 }
 
 

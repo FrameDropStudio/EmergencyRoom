@@ -21,10 +21,12 @@ public:
 	void SetButtonText(FText InText);
 	
 	UFUNCTION(BlueprintCallable)
-	FText GetButtonDisplayText() const;
+	UCommonTextBlock* GetButtonDisplayText() const { return CommonTextBlock_ButtonText; };
 	
 	UFUNCTION(BlueprintCallable)
 	void SetButtonDisplayImage(const FSlateBrush& InBrush);
+	
+	UCommonLazyImage* GetButtonDisplayImage() const { return CommonLazyImage_ButtonImage; } 
 
 	
 private:

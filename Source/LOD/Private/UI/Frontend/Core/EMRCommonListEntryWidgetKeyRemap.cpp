@@ -3,6 +3,8 @@
 
 #include "UI/Frontend/Core/EMRCommonListEntryWidgetKeyRemap.h"
 
+#include "CommonLazyImage.h"
+#include "CommonTextBlock.h"
 #include "LocalizationLibrary.h"
 #include "GAS/EMRTags.h"
 #include "Styling/SlateBrush.h"
@@ -30,8 +32,16 @@ void UEMRCommonListEntryWidgetKeyRemap::OnOwningListDataObjectSet(UEMRListDataOb
 	CachedOwningKeyRemapDataObject = CastChecked<UEMRListDataObjectKeyRemap>(InOwningListDataObject);
 	if (!CachedOwningKeyRemapDataObject) return;
 	
-	CommonButton_RemapKey->SetButtonDisplayImage(FSlateBrush());
-	CommonButton_RemapKey->SetButtonText(CachedOwningKeyRemapDataObject->GetDisplayNameFromCurrentKey());
+	if (CachedOwningKeyRemapDataObject->GetDesiredInputTypeFromCurrentKey() == ECommonInputType::Gamepad)
+	{
+		CommonButton_RemapKey->GetButtonDisplayText()->SetVisibility(ESlateVisibility::Hidden);
+		CommonButton_RemapKey->SetButtonDisplayImage(CachedOwningKeyRemapDataObject->GetIconFromCurrentKey());
+	}
+	else
+	{
+		CommonButton_RemapKey->GetButtonDisplayImage()->SetVisibility(ESlateVisibility::Hidden);
+		CommonButton_RemapKey->SetButtonText(CachedOwningKeyRemapDataObject->GetDisplayNameFromCurrentKey());
+	}
 }
 
 
@@ -41,8 +51,15 @@ void UEMRCommonListEntryWidgetKeyRemap::OnOwningListDataObjectModified(UEMRListD
 	
 	if (CachedOwningKeyRemapDataObject)
 	{
-		CommonButton_RemapKey->SetButtonDisplayImage(FSlateBrush());
-		CommonButton_RemapKey->SetButtonText(CachedOwningKeyRemapDataObject->GetDisplayNameFromCurrentKey());	
+		CommonButton_RemapKey->SetButtonDisplayImage(CachedOwningKeyRemapDataObject->GetIconFromCurrentKey());	
+		if (CachedOwningKeyRemapDataObject->GetDesiredInputTypeFromCurrentKey() == ECommonInputType::Gamepad)
+		{
+			CommonButton_RemapKey->SetButtonDisplayImage(CachedOwningKeyRemapDataObject->GetIconFromCurrentKey());
+		}
+		else
+		{
+			CommonButton_RemapKey->SetButtonText(CachedOwningKeyRemapDataObject->GetDisplayNameFromCurrentKey());	
+		}
 	}
 }
 
