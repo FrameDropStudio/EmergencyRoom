@@ -3,6 +3,7 @@
 
 #include "UI/Frontend/Core/EMRCommonButtonBase.h"
 
+#include "CommonLazyImage.h"
 #include "CommonTextBlock.h"
 #include "UI/Frontend/Subsystems/EMRUISubsystem.h"
 
@@ -24,6 +25,15 @@ FText UEMRCommonButtonBase::GetButtonDisplayText() const
 	}
 	
 	return FText::GetEmpty();
+}
+
+
+void UEMRCommonButtonBase::SetButtonDisplayImage(const FSlateBrush& InBrush)
+{
+	if (CommonLazyImage_ButtonImage)
+	{
+		CommonLazyImage_ButtonImage->SetBrush(InBrush);
+	}
 }
 
 

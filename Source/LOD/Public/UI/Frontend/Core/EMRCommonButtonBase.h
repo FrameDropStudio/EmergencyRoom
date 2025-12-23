@@ -6,6 +6,7 @@
 #include "CommonButtonBase.h"
 #include "EMRCommonButtonBase.generated.h"
 
+class UCommonLazyImage;
 class UCommonTextBlock;
 /**
  * 
@@ -21,6 +22,11 @@ public:
 	
 	UFUNCTION(BlueprintCallable)
 	FText GetButtonDisplayText() const;
+	
+	UFUNCTION(BlueprintCallable)
+	void SetButtonDisplayImage(const FSlateBrush& InBrush);
+
+	
 private:
 	virtual void NativePreConstruct() override;
 
@@ -32,6 +38,9 @@ private:
 	//*** Bound Widgets ***//
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UCommonTextBlock> CommonTextBlock_ButtonText;
+	
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional, AllowPrivateAccess = true))
+	TObjectPtr<UCommonLazyImage> CommonLazyImage_ButtonImage;
 	//*** Bound Widgets ***//
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Button", meta = (AllowPrivateAccess = true))

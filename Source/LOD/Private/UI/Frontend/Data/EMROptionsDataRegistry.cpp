@@ -9,6 +9,7 @@
 #include "UI/Frontend/EMRGameUserSettings.h"
 #include "UI/Frontend/Data/EMRListDataObjectString.h"
 #include "UI/Frontend/Data/EMRListDataObjectCollection.h"
+#include "UI/Frontend/Data/EMRListDataObjectKeyRemap.h"
 #include "UI/Frontend/Data/EMRListDataObjectScalar.h"
 #include "UI/Frontend/Data/EMRListDataObjectStringResolution.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
@@ -697,7 +698,7 @@ void UEMROptionsDataRegistry::InitControlCollectionTab(ULocalPlayer* InOwningLoc
 		if (!MouseKeyboardCategoryCollection) return;
 
 		MouseKeyboardCategoryCollection->SetDataID(FName("MouseKeyboardCategoryCollection"));
-		MouseKeyboardCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Category.MouseAndKeyboard"));
+		MouseKeyboardCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Controls.Category.MouseAndKeyboard"));
 		
 		ControlsTabCollection->AddChildListData(MouseKeyboardCategoryCollection);
 		
@@ -721,11 +722,14 @@ void UEMROptionsDataRegistry::InitControlCollectionTab(ULocalPlayer* InOwningLoc
 			{
 				if (MappableKeyProfile->DoesMappingPassQueryOptions(KeyMapping, MouseKeyboardOnly))
 				{
-					Debug::Print(
-						TEXT(" Mapping ID ") + KeyMapping.GetMappingName().ToString() +
-						TEXT(" Display Name: ") + KeyMapping.GetDisplayName().ToString() +
-						TEXT(" Bound Key: ") + KeyMapping.GetCurrentKey().ToString()
-						);	
+					UEMRListDataObjectKeyRemap* KeyRemapDataObject = NewObject<UEMRListDataObjectKeyRemap>();
+					if (!KeyRemapDataObject) continue;
+					
+					KeyRemapDataObject->SetDataID(KeyMapping.GetMappingName());
+					KeyRemapDataObject->SetDataDisplayName(KeyMapping.GetDisplayName());
+					KeyRemapDataObject->InitKeyRemapData(EIUserSettings, MappableKeyProfile, ECommonInputType::MouseAndKeyboard, KeyMapping);
+					
+					MouseKeyboardCategoryCollection->AddChildListData(KeyRemapDataObject);
 				}
 			}
 		}

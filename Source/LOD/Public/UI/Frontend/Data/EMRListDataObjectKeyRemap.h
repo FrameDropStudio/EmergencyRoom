@@ -25,7 +25,11 @@ public:
 		ECommonInputType InDesiredInputKeyType,
 		const FPlayerKeyMapping& InOwningPlayerKeyMapping);
 	
+	FSlateBrush GetIconFromCurrentKey() const;
+	
 private:
+	FPlayerKeyMapping* GetOwningKeyMapping() const;
+	
 	UPROPERTY(Transient)
 	TObjectPtr<UEnhancedInputUserSettings> CachedOwningEIUserSettings;
 	
