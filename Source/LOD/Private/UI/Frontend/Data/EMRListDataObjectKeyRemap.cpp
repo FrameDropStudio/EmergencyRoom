@@ -3,11 +3,6 @@
 
 #include "UI/Frontend/Data/EMRListDataObjectKeyRemap.h"
 
-#include "CommonInputBaseTypes.h"
-#include "CommonInputSubsystem.h"
-#include "UI/Frontend/Utils/DebugHelper.h"
-
-
 void UEMRListDataObjectKeyRemap::InitKeyRemapData(UEnhancedInputUserSettings* InOwningInputUserSettings, UEnhancedPlayerMappableKeyProfile* InKeyProfile, ECommonInputType InDesiredInputKeyType, const FPlayerKeyMapping& InOwningPlayerKeyMapping)
 {
 	CachedOwningEIUserSettings = InOwningInputUserSettings;
@@ -18,30 +13,15 @@ void UEMRListDataObjectKeyRemap::InitKeyRemapData(UEnhancedInputUserSettings* In
 }
 
 
-FSlateBrush UEMRListDataObjectKeyRemap::GetIconFromCurrentKey() const
+FText UEMRListDataObjectKeyRemap::GetDisplayNameFromCurrentKey() const
 {
-	check(CachedOwningEIUserSettings);
-	
-	UCommonInputSubsystem* CommonInputSubsystem = UCommonInputSubsystem::Get(CachedOwningEIUserSettings->GetLocalPlayer());
-	check(CommonInputSubsystem)
-	
-	FSlateBrush OutBrush;
-	const bool bHasFoundBrush = UCommonInputPlatformSettings::Get()->TryGetInputBrush(
-		OutBrush,
-		GetOwningKeyMapping()->GetCurrentKey(),
-		CachedDesiredInputKeyType,
-		CommonInputSubsystem->GetCurrentGamepadName()
-		);
-	
-	if (!bHasFoundBrush)
+	const FKey CurrentKey = GetOwningKeyMapping()->GetCurrentKey();
+	if (!CurrentKey.IsValid())
 	{
-		Debug::Print(TEXT("Unable to find an icon for the key ") +
-			GetOwningKeyMapping()->GetCurrentKey().ToString() + 
-			TEXT(" Empty brush was applied.")
-			);
+		return FText::GetEmpty();
 	}
-	
-	return OutBrush;
+
+	return CurrentKey.GetDisplayName();
 }
 
 

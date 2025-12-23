@@ -25,7 +25,7 @@ public:
 		ECommonInputType InDesiredInputKeyType,
 		const FPlayerKeyMapping& InOwningPlayerKeyMapping);
 	
-	FSlateBrush GetIconFromCurrentKey() const;
+	FText GetDisplayNameFromCurrentKey() const;
 	
 	ECommonInputType GetDesiredInputTypeFromCurrentKey() const { return CachedDesiredInputKeyType; };
 	
