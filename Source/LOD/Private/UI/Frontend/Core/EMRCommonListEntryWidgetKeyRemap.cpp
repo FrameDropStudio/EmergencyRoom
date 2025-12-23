@@ -5,6 +5,7 @@
 
 #include "LocalizationLibrary.h"
 #include "GAS/EMRTags.h"
+#include "Styling/SlateBrush.h"
 #include "UI/Frontend/Core/EMRCommonButtonBase.h"
 #include "UI/Frontend/Data/EMRListDataObjectKeyRemap.h"
 #include "UI/Frontend/Screens/EMRKeyRemapScreenWidget.h"
@@ -29,7 +30,8 @@ void UEMRCommonListEntryWidgetKeyRemap::OnOwningListDataObjectSet(UEMRListDataOb
 	CachedOwningKeyRemapDataObject = CastChecked<UEMRListDataObjectKeyRemap>(InOwningListDataObject);
 	if (!CachedOwningKeyRemapDataObject) return;
 	
-	CommonButton_RemapKey->SetButtonDisplayImage(CachedOwningKeyRemapDataObject->GetIconFromCurrentKey());
+	CommonButton_RemapKey->SetButtonDisplayImage(FSlateBrush());
+	CommonButton_RemapKey->SetButtonText(CachedOwningKeyRemapDataObject->GetDisplayNameFromCurrentKey());
 }
 
 
@@ -39,7 +41,8 @@ void UEMRCommonListEntryWidgetKeyRemap::OnOwningListDataObjectModified(UEMRListD
 	
 	if (CachedOwningKeyRemapDataObject)
 	{
-		CommonButton_RemapKey->SetButtonDisplayImage(CachedOwningKeyRemapDataObject->GetIconFromCurrentKey());	
+		CommonButton_RemapKey->SetButtonDisplayImage(FSlateBrush());
+		CommonButton_RemapKey->SetButtonText(CachedOwningKeyRemapDataObject->GetDisplayNameFromCurrentKey());	
 	}
 }
 
