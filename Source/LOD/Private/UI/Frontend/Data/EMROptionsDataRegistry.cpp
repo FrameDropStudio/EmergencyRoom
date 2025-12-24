@@ -7,6 +7,7 @@
 #include "Internationalization/Internationalization.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
 #include "LocalizationLibrary.h"
+#include "Internationalization/Culture.h"
 #include "UI/Frontend/EMRGameUserSettings.h"
 #include "UI/Frontend/Data/EMRListDataObjectString.h"
 #include "UI/Frontend/Data/EMRListDataObjectCollection.h"
@@ -85,21 +86,22 @@ void UEMROptionsDataRegistry::InitGameplayCollectionTab()
 			if (!Language) return;
 			
 			Language->SetDataID(FName("Language"));
-			Language->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.Language.Name"));
-			Language->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.Language.Description"));
+			Language->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.Category.General.Language.Name"));
+			Language->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.Category.General.Language.Description"));
 
-			TArray<FCultureRef> AvailableCultures;
+			TArray<FString> AvailableCultures;
 			FInternationalization::Get().GetAvailableCultures(AvailableCultures, true);
 
-			for (const FCultureRef& Culture : AvailableCultures)
+			for (const FString& CultureName : AvailableCultures)
 			{
-				const FString CultureName = Culture->GetName();
 				if (CultureName.IsEmpty())
 				{
 					continue;
 				}
 
-				Language->AddDynamicOption(CultureName, FText::FromString(Culture->GetDisplayName()));
+				FCulturePtr Culture = FInternationalization::Get().GetCulture(CultureName);
+				FText DisplayName = Culture.IsValid() ? FText::FromString(Culture->GetDisplayName()) : FText::FromString(CultureName);
+				Language->AddDynamicOption(CultureName, DisplayName);
 			}
 			
 			Language->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetCurrentLanguage));
@@ -116,8 +118,8 @@ void UEMROptionsDataRegistry::InitGameplayCollectionTab()
 			if (!ShowFPSCounter) return;
 			
 			ShowFPSCounter->SetDataID(FName("ShowFPSCounter"));
-			ShowFPSCounter->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.ShowFPSCounter.Name"));
-			ShowFPSCounter->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.ShowFPSCounter.Description"));
+			ShowFPSCounter->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.Category.General.ShowFPSCounter.Name"));
+			ShowFPSCounter->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.Category.General.ShowFPSCounter.Description"));
 			
 			ShowFPSCounter->SetFalseAsDefaultValue();
 			ShowFPSCounter->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetShowFPSCounter));
@@ -133,13 +135,13 @@ void UEMROptionsDataRegistry::InitGameplayCollectionTab()
 			if (!ColorBlindMode) return;
 			
 			ColorBlindMode->SetDataID(FName("ColorBlindMode"));
-			ColorBlindMode->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.ColorBlindMode.Name"));
-			ColorBlindMode->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.ColorBlindMode.Description"));
+			ColorBlindMode->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.Category.General.ColorBlindMode.Name"));
+			ColorBlindMode->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.Category.General.ColorBlindMode.Description"));
 			
-			ColorBlindMode->AddDynamicOption(TEXT("Off"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.ColorBlindMode.Off"));
-			ColorBlindMode->AddDynamicOption(TEXT("Deuteranopia"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.ColorBlindMode.Deuteranopia"));
-			ColorBlindMode->AddDynamicOption(TEXT("Protanopia"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.ColorBlindMode.Protanopia"));
-			ColorBlindMode->AddDynamicOption(TEXT("Tritanopia"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.ColorBlindMode.Tritanopia"));
+			ColorBlindMode->AddDynamicOption(TEXT("Off"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.Category.General.ColorBlindMode.Off"));
+			ColorBlindMode->AddDynamicOption(TEXT("Deuteranopia"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.Category.General.ColorBlindMode.Deuteranopia"));
+			ColorBlindMode->AddDynamicOption(TEXT("Protanopia"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.Category.General.ColorBlindMode.Protanopia"));
+			ColorBlindMode->AddDynamicOption(TEXT("Tritanopia"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.Category.General.ColorBlindMode.Tritanopia"));
 			
 			ColorBlindMode->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetColorBlindMode));
 			ColorBlindMode->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetColorBlindMode));

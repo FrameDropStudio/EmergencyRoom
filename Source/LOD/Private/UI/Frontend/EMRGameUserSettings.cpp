@@ -3,6 +3,7 @@
 
 #include "UI/Frontend/EMRGameUserSettings.h"
 
+#include "Internationalization/Culture.h"
 #include "Internationalization/Internationalization.h"
 
 
