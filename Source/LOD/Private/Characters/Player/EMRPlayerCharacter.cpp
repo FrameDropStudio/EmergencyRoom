@@ -18,6 +18,8 @@
 #include "Camera/CameraComponent.h"
 #include "TimerManager.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "CommonInputSubsystem.h"
+#include "UI/Frontend/EMRGameUserSettings.h"
 
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
@@ -163,9 +165,37 @@ void AEMRPlayerCharacter::AddGameplayMappingContext() const
 
 void AEMRPlayerCharacter::HandleLookInput(const FInputActionValue& InputActionValue) 
 {
-	const FVector2D InputValue = InputActionValue.Get<FVector2D>() * LookSensitivity;
+	FVector2D InputValue = InputActionValue.Get<FVector2D>();
 	if (CachedPlayerController.IsValid() && !InputValue.IsNearlyZero())
 	{
+		const UEMRGameUserSettings* GameUserSettings = UEMRGameUserSettings::Get();
+		const UCommonInputSubsystem* CommonInputSubsystem = UCommonInputSubsystem::Get(CachedPlayerController->GetLocalPlayer());
+		const ECommonInputType CurrentInputType = CommonInputSubsystem ? CommonInputSubsystem->GetCurrentInputType() : ECommonInputType::MouseAndKeyboard;
+
+		float Sensitivity = LookSensitivity;
+		bool bInvertX = false;
+		bool bInvertY = false;
+
+		if (GameUserSettings)
+		{
+			if (CurrentInputType == ECommonInputType::Gamepad)
+			{
+				Sensitivity *= GameUserSettings->GetGamepadSensitivity();
+				bInvertX = GameUserSettings->GetGamepadInvertX();
+				bInvertY = GameUserSettings->GetGamepadInvertY();
+			}
+			else
+			{
+				Sensitivity *= GameUserSettings->GetMouseSensitivity();
+				bInvertX = GameUserSettings->GetMouseInvertX();
+				bInvertY = GameUserSettings->GetMouseInvertY();
+			}
+		}
+
+		InputValue *= Sensitivity;
+		InputValue.X *= bInvertX ? -1.f : 1.f;
+		InputValue.Y *= bInvertY ? -1.f : 1.f;
+
 		AddControllerYawInput(InputValue.X);
 		AddControllerPitchInput(InputValue.Y);
 	}
@@ -409,5 +439,3 @@ void AEMRPlayerCharacter::GrantStartupAbilities()
         }
     }
 }
-
-

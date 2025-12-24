@@ -18,6 +18,8 @@ public:
 	UEMRGameUserSettings();
 	
 	static UEMRGameUserSettings* Get();
+
+	virtual void ApplySettings(bool bCheckForCommandLineOverrides) override;
 	
 	//***** Gameplay Collection Tab *****//
 	UFUNCTION()
@@ -117,9 +119,59 @@ public:
 	UFUNCTION()
 	void SetMotionBlurEnabled(bool bInMotionBlurEnabled) { bMotionBlurEnabled = bInMotionBlurEnabled; }
 	//***** Video Collection Tab *****//
+
+
+	//***** Controls Collection Tab *****//
+	UFUNCTION()
+	float GetMouseSensitivity() const { return MouseSensitivity; }
+
+	UFUNCTION()
+	void SetMouseSensitivity(float InMouseSensitivity) { MouseSensitivity = InMouseSensitivity; }
+
+	UFUNCTION()
+	bool GetMouseInvertX() const { return bMouseInvertX; }
+
+	UFUNCTION()
+	void SetMouseInvertX(bool bInMouseInvertX) { bMouseInvertX = bInMouseInvertX; }
+
+	UFUNCTION()
+	bool GetMouseInvertY() const { return bMouseInvertY; }
+
+	UFUNCTION()
+	void SetMouseInvertY(bool bInMouseInvertY) { bMouseInvertY = bInMouseInvertY; }
+
+	UFUNCTION()
+	float GetGamepadSensitivity() const { return GamepadSensitivity; }
+
+	UFUNCTION()
+	void SetGamepadSensitivity(float InGamepadSensitivity) { GamepadSensitivity = InGamepadSensitivity; }
+
+	UFUNCTION()
+	bool GetGamepadInvertX() const { return bGamepadInvertX; }
+
+	UFUNCTION()
+	void SetGamepadInvertX(bool bInGamepadInvertX) { bGamepadInvertX = bInGamepadInvertX; }
+
+	UFUNCTION()
+	bool GetGamepadInvertY() const { return bGamepadInvertY; }
+
+	UFUNCTION()
+	void SetGamepadInvertY(bool bInGamepadInvertY) { bGamepadInvertY = bInGamepadInvertY; }
+	//***** Controls Collection Tab *****//
 	
 	
 private:
+	void ApplyGameplaySettings();
+	void ApplyVideoSettings();
+	void ApplyAudioSettings();
+	void ApplyControlSettings();
+	void ApplyShowFPSCounter();
+	void ApplyColorBlindMode();
+	void ApplyFieldOfView();
+	void ApplyMotionBlur();
+	void ApplySoundMix();
+	void ApplySoundClassVolume(const TSoftObjectPtr<class USoundClass>& SoundClass, float InVolume);
+
 	//***** Gameplay Collection Tab *****//
 	UPROPERTY(Config)
 	FString CurrentGameDifficulty;
@@ -158,6 +210,21 @@ private:
 	
 	UPROPERTY(Config)
 	bool bUseHDRAudio;
+
+	UPROPERTY(Config)
+	TSoftObjectPtr<USoundClass> MasterSoundClass;
+
+	UPROPERTY(Config)
+	TSoftObjectPtr<USoundClass> MusicSoundClass;
+
+	UPROPERTY(Config)
+	TSoftObjectPtr<USoundClass> SFXSoundClass;
+
+	UPROPERTY(Config)
+	TSoftObjectPtr<USoundClass> ProximityChatSoundClass;
+
+	UPROPERTY(Config)
+	TSoftObjectPtr<USoundClass> MicrophoneSoundClass;
 	//***** Audio Collection Tab *****//
 
 	//***** Video Collection Tab *****//
@@ -167,5 +234,28 @@ private:
 	UPROPERTY(Config)
 	bool bMotionBlurEnabled;
 	//***** Video Collection Tab *****//
+
+	//***** Controls Collection Tab *****//
+	UPROPERTY(Config)
+	float MouseSensitivity;
+
+	UPROPERTY(Config)
+	bool bMouseInvertX;
+
+	UPROPERTY(Config)
+	bool bMouseInvertY;
+
+	UPROPERTY(Config)
+	float GamepadSensitivity;
+
+	UPROPERTY(Config)
+	bool bGamepadInvertX;
+
+	UPROPERTY(Config)
+	bool bGamepadInvertY;
+	//***** Controls Collection Tab *****//
+
+	UPROPERTY(Transient)
+	TObjectPtr<class USoundMix> SettingsSoundMix = nullptr;
 	
 };
