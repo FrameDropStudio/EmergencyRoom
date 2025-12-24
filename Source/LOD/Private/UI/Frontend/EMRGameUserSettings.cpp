@@ -3,15 +3,24 @@
 
 #include "UI/Frontend/EMRGameUserSettings.h"
 
+#include "Internationalization/Internationalization.h"
+
 
 UEMRGameUserSettings::UEMRGameUserSettings()
 	: OverallVolume(1.f)
 	,MusicVolume(1.f)
 	,SFXVolume(1.f)
+	,ProximityChatVolume(1.f)
+	,MicrophoneVolume(1.f)
 	,bAllowBackgroundAudio(false)
 	,bUseHDRAudio(false)
+	,FieldOfView(90.f)
+	,bMotionBlurEnabled(true)
 {
-	
+	CurrentLanguage = FInternationalization::Get().GetCurrentCulture()->GetName();
+	bShowFPSCounter = false;
+	ColorBlindMode = TEXT("Off");
+	MicrophoneMode = TEXT("PushToTalk");
 }
 
 
@@ -46,6 +55,18 @@ void UEMRGameUserSettings::SetSFXVolume(float InVolume)
 }
 
 
+void UEMRGameUserSettings::SetProximityChatVolume(float InVolume)
+{
+	ProximityChatVolume = InVolume;
+}
+
+
+void UEMRGameUserSettings::SetMicrophoneVolume(float InVolume)
+{
+	MicrophoneVolume = InVolume;
+}
+
+
 void UEMRGameUserSettings::SetAllowBackgroundAudio(bool ShouldAllowBackgroundAudio)
 {
 	bAllowBackgroundAudio = ShouldAllowBackgroundAudio;
@@ -55,6 +76,20 @@ void UEMRGameUserSettings::SetAllowBackgroundAudio(bool ShouldAllowBackgroundAud
 void UEMRGameUserSettings::SetUseHDRAudio(bool ShouldUseHDRAudio)
 {
 	bUseHDRAudio = ShouldUseHDRAudio;
+}
+
+
+void UEMRGameUserSettings::SetCurrentLanguage(const FString& InNewLanguage)
+{
+	CurrentLanguage = InNewLanguage;
+
+	FInternationalization::Get().SetCurrentCulture(CurrentLanguage);
+}
+
+
+void UEMRGameUserSettings::SetShowFPSCounter(bool bInShowFPSCounter)
+{
+	bShowFPSCounter = bInShowFPSCounter;
 }
 
 
@@ -75,4 +110,10 @@ void UEMRGameUserSettings::SetCurrentDisplayGamma(float InNewDisplayGamma)
 	{
 		GEngine->DisplayGamma = InNewDisplayGamma;
 	}
+}
+
+
+void UEMRGameUserSettings::SetFieldOfView(float InFieldOfView)
+{
+	FieldOfView = InFieldOfView;
 }
