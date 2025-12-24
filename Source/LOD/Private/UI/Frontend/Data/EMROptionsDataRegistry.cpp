@@ -4,6 +4,7 @@
 #include "UI/Frontend/Data/EMROptionsDataRegistry.h"
 
 #include "EnhancedInputSubsystems.h"
+#include "Internationalization/Internationalization.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
 #include "LocalizationLibrary.h"
 #include "UI/Frontend/EMRGameUserSettings.h"
@@ -68,7 +69,86 @@ void UEMROptionsDataRegistry::InitGameplayCollectionTab()
 		MakeShared<FEMROptionsDataInteractionHelper>(GET_FUNCTION_NAME_STRING_CHECKED(UEMRGameUserSettings, GetCurrentGameDifficulty));
 	*/
 	
-	
+	// General Category
+	{
+		UEMRListDataObjectCollection* GeneralCategoryCollection = NewObject<UEMRListDataObjectCollection>();
+		if (!GeneralCategoryCollection) return;
+		
+		GeneralCategoryCollection->SetDataID(FName("GameplayCategoryCollection"));
+		GeneralCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.Category.General"));
+		
+		GameplayTabCollection->AddChildListData(GeneralCategoryCollection);
+		
+		// Language
+		{
+			UEMRListDataObjectString* Language = NewObject<UEMRListDataObjectString>();
+			if (!Language) return;
+			
+			Language->SetDataID(FName("Language"));
+			Language->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.Language.Name"));
+			Language->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.Language.Description"));
+
+			TArray<FCultureRef> AvailableCultures;
+			FInternationalization::Get().GetAvailableCultures(AvailableCultures, true);
+
+			for (const FCultureRef& Culture : AvailableCultures)
+			{
+				const FString CultureName = Culture->GetName();
+				if (CultureName.IsEmpty())
+				{
+					continue;
+				}
+
+				Language->AddDynamicOption(CultureName, FText::FromString(Culture->GetDisplayName()));
+			}
+			
+			Language->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetCurrentLanguage));
+			Language->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetCurrentLanguage));
+			Language->SetDefaultValueFromString(FInternationalization::Get().GetCurrentCulture()->GetName());
+			Language->SetShouldApplySettingsImmediately(true);
+			
+			GeneralCategoryCollection->AddChildListData(Language);
+		}
+		
+		// Show FPS Counter
+		{
+			UEMRListDataObjectStringBool* ShowFPSCounter = NewObject<UEMRListDataObjectStringBool>();
+			if (!ShowFPSCounter) return;
+			
+			ShowFPSCounter->SetDataID(FName("ShowFPSCounter"));
+			ShowFPSCounter->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.ShowFPSCounter.Name"));
+			ShowFPSCounter->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.ShowFPSCounter.Description"));
+			
+			ShowFPSCounter->SetFalseAsDefaultValue();
+			ShowFPSCounter->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetShowFPSCounter));
+			ShowFPSCounter->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetShowFPSCounter));
+			ShowFPSCounter->SetShouldApplySettingsImmediately(true);
+			
+			GeneralCategoryCollection->AddChildListData(ShowFPSCounter);
+		}
+		
+		// Color Blind Mode
+		{
+			UEMRListDataObjectString* ColorBlindMode = NewObject<UEMRListDataObjectString>();
+			if (!ColorBlindMode) return;
+			
+			ColorBlindMode->SetDataID(FName("ColorBlindMode"));
+			ColorBlindMode->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.ColorBlindMode.Name"));
+			ColorBlindMode->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.ColorBlindMode.Description"));
+			
+			ColorBlindMode->AddDynamicOption(TEXT("Off"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.ColorBlindMode.Off"));
+			ColorBlindMode->AddDynamicOption(TEXT("Deuteranopia"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.ColorBlindMode.Deuteranopia"));
+			ColorBlindMode->AddDynamicOption(TEXT("Protanopia"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.ColorBlindMode.Protanopia"));
+			ColorBlindMode->AddDynamicOption(TEXT("Tritanopia"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.ColorBlindMode.Tritanopia"));
+			
+			ColorBlindMode->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetColorBlindMode));
+			ColorBlindMode->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetColorBlindMode));
+			ColorBlindMode->SetDefaultValueFromString(TEXT("Off"));
+			ColorBlindMode->SetShouldApplySettingsImmediately(true);
+			
+			GeneralCategoryCollection->AddChildListData(ColorBlindMode);
+		}
+	}
 	
 	RegisteredOptionsTabCollections.Add(GameplayTabCollection);
 }
@@ -249,6 +329,48 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 			DisplayGamma->SetShouldApplySettingsImmediately(true);
 		
 			DisplayCategoryCollection->AddChildListData(DisplayGamma);
+		}
+
+
+		// Field of View
+		{
+			UEMRListDataObjectScalar* FieldOfView = NewObject<UEMRListDataObjectScalar>();
+			if (!FieldOfView) return;
+			
+			FieldOfView->SetDataID(FName("FieldOfView"));
+			FieldOfView->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.FieldOfView.Name"));
+			FieldOfView->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.FieldOfView.Description"));
+			FieldOfView->SetDisplayValueRange(TRange<float>(60.f, 120.f));
+			FieldOfView->SetOutputValueRange(TRange<float>(60.f, 120.f));
+			FieldOfView->SetSliderStepSize(1.f);
+			FieldOfView->SetDisplayNumericType(ECommonNumericType::Number);
+			FieldOfView->SetNumberFormattingOptions(UEMRListDataObjectScalar::NoDecimal());
+			FieldOfView->SetDefaultValueFromString(LexToString(90.f));
+			
+			FieldOfView->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetFieldOfView));
+			FieldOfView->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetFieldOfView));
+			FieldOfView->SetShouldApplySettingsImmediately(true);
+			
+			DisplayCategoryCollection->AddChildListData(FieldOfView);
+		}
+
+
+		// Motion Blur
+		{
+			UEMRListDataObjectStringBool* MotionBlur = NewObject<UEMRListDataObjectStringBool>();
+			if (!MotionBlur) return;
+			
+			MotionBlur->SetDataID(FName("MotionBlur"));
+			MotionBlur->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.MotionBlur.Name"));
+			MotionBlur->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Display.MotionBlur.Description"));
+			
+			MotionBlur->SetTrueAsDefaultValue();
+			MotionBlur->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetMotionBlurEnabled));
+			MotionBlur->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetMotionBlurEnabled));
+			
+			MotionBlur->SetShouldApplySettingsImmediately(true);
+			
+			DisplayCategoryCollection->AddChildListData(MotionBlur);
 		}
 	}
 	
@@ -612,6 +734,46 @@ void UEMROptionsDataRegistry::InitAudioCollectionTab()
 			
 			VolumeCategoryCollection->AddChildListData(SFXVolume);
 		}
+
+		// Proximity Chat Volume
+		{
+			UEMRListDataObjectScalar* ProximityChatVolume = NewObject<UEMRListDataObjectScalar>();
+			ProximityChatVolume->SetDataID(FName("ProximityChatVolume"));
+			ProximityChatVolume->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.ProximityChatVolume.Name"));
+			ProximityChatVolume->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.ProximityChatVolume.Description"));
+			ProximityChatVolume->SetDisplayValueRange(TRange<float>(0.f, 1.f));
+			ProximityChatVolume->SetOutputValueRange(TRange<float>(0.f, 2.f));
+			ProximityChatVolume->SetSliderStepSize(0.01f);
+			ProximityChatVolume->SetDefaultValueFromString(LexToString(1.f));
+			ProximityChatVolume->SetDisplayNumericType(ECommonNumericType::Percentage);
+			ProximityChatVolume->SetNumberFormattingOptions(UEMRListDataObjectScalar::NoDecimal());
+			
+			ProximityChatVolume->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetProximityChatVolume));
+			ProximityChatVolume->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetProximityChatVolume));
+			ProximityChatVolume->SetShouldApplySettingsImmediately(true);
+			
+			VolumeCategoryCollection->AddChildListData(ProximityChatVolume);
+		}
+
+		// Microphone Volume
+		{
+			UEMRListDataObjectScalar* MicrophoneVolume = NewObject<UEMRListDataObjectScalar>();
+			MicrophoneVolume->SetDataID(FName("MicrophoneVolume"));
+			MicrophoneVolume->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.MicrophoneVolume.Name"));
+			MicrophoneVolume->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.MicrophoneVolume.Description"));
+			MicrophoneVolume->SetDisplayValueRange(TRange<float>(0.f, 1.f));
+			MicrophoneVolume->SetOutputValueRange(TRange<float>(0.f, 2.f));
+			MicrophoneVolume->SetSliderStepSize(0.01f);
+			MicrophoneVolume->SetDefaultValueFromString(LexToString(1.f));
+			MicrophoneVolume->SetDisplayNumericType(ECommonNumericType::Percentage);
+			MicrophoneVolume->SetNumberFormattingOptions(UEMRListDataObjectScalar::NoDecimal());
+			
+			MicrophoneVolume->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetMicrophoneVolume));
+			MicrophoneVolume->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetMicrophoneVolume));
+			MicrophoneVolume->SetShouldApplySettingsImmediately(true);
+			
+			VolumeCategoryCollection->AddChildListData(MicrophoneVolume);
+		}
 	}
 	
 	// Sound Category
@@ -623,6 +785,26 @@ void UEMROptionsDataRegistry::InitAudioCollectionTab()
 		SoundCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound"));
 		
 		AudioTabCollection->AddChildListData(SoundCategoryCollection);
+
+		// Microphone Mode
+		{
+			UEMRListDataObjectString* MicrophoneMode = NewObject<UEMRListDataObjectString>();
+			if (!MicrophoneMode) return;
+			
+			MicrophoneMode->SetDataID(FName("MicrophoneMode"));
+			MicrophoneMode->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound.MicrophoneMode.Name"));
+			MicrophoneMode->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound.MicrophoneMode.Description"));
+			
+			MicrophoneMode->AddDynamicOption(TEXT("PushToTalk"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound.MicrophoneMode.PushToTalk"));
+			MicrophoneMode->AddDynamicOption(TEXT("OpenMic"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound.MicrophoneMode.OpenMic"));
+			
+			MicrophoneMode->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetMicrophoneMode));
+			MicrophoneMode->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetMicrophoneMode));
+			MicrophoneMode->SetDefaultValueFromString(TEXT("PushToTalk"));
+			MicrophoneMode->SetShouldApplySettingsImmediately(true);
+			
+			SoundCategoryCollection->AddChildListData(MicrophoneMode);
+		}
 		
 		// Allow Background Audio
 		{
