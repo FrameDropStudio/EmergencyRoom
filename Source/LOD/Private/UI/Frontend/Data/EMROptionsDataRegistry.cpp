@@ -68,155 +68,11 @@ void UEMROptionsDataRegistry::InitGameplayCollectionTab()
 		MakeShared<FEMROptionsDataInteractionHelper>(GET_FUNCTION_NAME_STRING_CHECKED(UEMRGameUserSettings, GetCurrentGameDifficulty));
 	*/
 	
-	// Game Difficulty
-	UEMRListDataObjectString* GameDifficulty = NewObject<UEMRListDataObjectString>();
-	GameDifficulty->SetDataID(FName("GameDifficulty"));
-	GameDifficulty->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.GameDifficulty"));
-	GameDifficulty->SetDescriptionRichText(FText::FromString(TEXT("Example for description text in details view")));
 	
-	GameDifficulty->AddDynamicOption(TEXT("UI.Options.Tab.Gameplay.GameDifficulty.Easy"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.GameDifficulty.Easy"));
-	GameDifficulty->AddDynamicOption(TEXT("UI.Options.Tab.Gameplay.GameDifficulty.Medium"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.GameDifficulty.Medium"));
-	GameDifficulty->AddDynamicOption(TEXT("UI.Options.Tab.Gameplay.GameDifficulty.Hard"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Gameplay.GameDifficulty.Hard"));
-	
-	GameDifficulty->SetDefaultValueFromString(TEXT("UI.Options.Tab.Gameplay.GameDifficulty.Medium"));
-	
-	GameDifficulty->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetCurrentGameDifficulty));
-	GameDifficulty->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetCurrentGameDifficulty));
-	
-	GameDifficulty->SetShouldApplySettingsImmediately(true);
-	
-	GameplayTabCollection->AddChildListData(GameDifficulty);
 	
 	RegisteredOptionsTabCollections.Add(GameplayTabCollection);
 }
 
-
-void UEMROptionsDataRegistry::InitAudioCollectionTab()
-{
-	UEMRListDataObjectCollection* AudioTabCollection = NewObject<UEMRListDataObjectCollection>();
-	if (!AudioTabCollection) return;
-
-	AudioTabCollection->SetDataID(FName("AudioTabCollection"));
-	AudioTabCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio"));
-	
-	// Volume Category
-	{
-		UEMRListDataObjectCollection* VolumeCategoryCollection = NewObject<UEMRListDataObjectCollection>();
-		VolumeCategoryCollection->SetDataID(FName("VolumeCategoryCollection"));
-		VolumeCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume"));
-	
-		AudioTabCollection->AddChildListData(VolumeCategoryCollection);
-		
-		// Overall Volume
-		{
-			UEMRListDataObjectScalar* OverallVolume = NewObject<UEMRListDataObjectScalar>();
-			OverallVolume->SetDataID(FName("OverallVolume"));
-			OverallVolume->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.OverallVolume.Name"));
-			OverallVolume->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.OverallVolume.Description"));
-			OverallVolume->SetDisplayValueRange(TRange<float>(0.f, 1.f));
-			OverallVolume->SetOutputValueRange(TRange<float>(0.f, 2.f));
-			OverallVolume->SetSliderStepSize(0.01f);
-			OverallVolume->SetDefaultValueFromString(LexToString(1.f));
-			OverallVolume->SetDisplayNumericType(ECommonNumericType::Percentage);
-			OverallVolume->SetNumberFormattingOptions(UEMRListDataObjectScalar::NoDecimal());
-			
-			OverallVolume->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetOverallVolume));
-			OverallVolume->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetOverallVolume));
-			OverallVolume->SetShouldApplySettingsImmediately(true);
-			
-			VolumeCategoryCollection->AddChildListData(OverallVolume);
-		}
-		
-		// Music Volume
-		{
-			UEMRListDataObjectScalar* MusicVolume = NewObject<UEMRListDataObjectScalar>();
-			MusicVolume->SetDataID(FName("MusicVolume"));
-			MusicVolume->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.MusicVolume.Name"));
-			MusicVolume->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.MusicVolume.Description"));
-			MusicVolume->SetDisplayValueRange(TRange<float>(0.f, 1.f));
-			MusicVolume->SetOutputValueRange(TRange<float>(0.f, 2.f));
-			MusicVolume->SetSliderStepSize(0.01f);
-			MusicVolume->SetDefaultValueFromString(LexToString(1.f));
-			MusicVolume->SetDisplayNumericType(ECommonNumericType::Percentage);
-			MusicVolume->SetNumberFormattingOptions(UEMRListDataObjectScalar::NoDecimal());
-			
-			MusicVolume->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetMusicVolume));
-			MusicVolume->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetMusicVolume));
-			MusicVolume->SetShouldApplySettingsImmediately(true);
-			
-			VolumeCategoryCollection->AddChildListData(MusicVolume);
-		}
-		
-		// SFX Volume
-		{
-			UEMRListDataObjectScalar* SFXVolume = NewObject<UEMRListDataObjectScalar>();
-			SFXVolume->SetDataID(FName("SFXVolume"));
-			SFXVolume->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.SFXVolume.Name"));
-			SFXVolume->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.SFXVolume.Description"));
-			SFXVolume->SetDisplayValueRange(TRange<float>(0.f, 1.f));
-			SFXVolume->SetOutputValueRange(TRange<float>(0.f, 2.f));
-			SFXVolume->SetSliderStepSize(0.01f);
-			SFXVolume->SetDefaultValueFromString(LexToString(1.f));
-			SFXVolume->SetDisplayNumericType(ECommonNumericType::Percentage);
-			SFXVolume->SetNumberFormattingOptions(UEMRListDataObjectScalar::NoDecimal());
-			
-			SFXVolume->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetSFXVolume));
-			SFXVolume->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetSFXVolume));
-			SFXVolume->SetShouldApplySettingsImmediately(true);
-			
-			VolumeCategoryCollection->AddChildListData(SFXVolume);
-		}
-	}
-	
-	// Sound Category
-	{
-		UEMRListDataObjectCollection* SoundCategoryCollection = NewObject<UEMRListDataObjectCollection>();
-		if (!SoundCategoryCollection) return;
-		
-		SoundCategoryCollection->SetDataID(FName("SoundCategoryCollection"));
-		SoundCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound"));
-		
-		AudioTabCollection->AddChildListData(SoundCategoryCollection);
-		
-		// Allow Background Audio
-		{
-			UEMRListDataObjectStringBool* AllowBackgroundAudio = NewObject<UEMRListDataObjectStringBool>();
-			if (!AllowBackgroundAudio) return;
-			
-			AllowBackgroundAudio->SetDataID(FName("AllowBackgroundAudio"));
-			AllowBackgroundAudio->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound.AllowBackgroundAudio.Name"));
-			AllowBackgroundAudio->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound.AllowBackgroundAudio.Description"));
-			
-			AllowBackgroundAudio->SetFalseAsDefaultValue();
-			AllowBackgroundAudio->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetAllowBackgroundAudio));
-			AllowBackgroundAudio->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetAllowBackgroundAudio));
-			
-			AllowBackgroundAudio->SetShouldApplySettingsImmediately(true);
-			
-			SoundCategoryCollection->AddChildListData(AllowBackgroundAudio);
-		}
-		
-		// Use HDR Audio
-		{
-			UEMRListDataObjectStringBool* UseHDRAudio = NewObject<UEMRListDataObjectStringBool>();
-			if (!UseHDRAudio) return;
-			
-			UseHDRAudio->SetDataID(FName("UseHDRAudio"));
-			UseHDRAudio->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound.UseHDRAudio.Name"));
-			UseHDRAudio->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound.UseHDRAudio.Description"));
-			
-			UseHDRAudio->SetFalseAsDefaultValue();
-			UseHDRAudio->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetUseHDRAudio));
-			UseHDRAudio->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetUseHDRAudio));
-			
-			UseHDRAudio->SetShouldApplySettingsImmediately(true);
-			
-			SoundCategoryCollection->AddChildListData(UseHDRAudio);
-		}
-	}
-	
-	RegisteredOptionsTabCollections.Add(AudioTabCollection);
-}
 
 
 void UEMROptionsDataRegistry::InitVideoCollectionTab()
@@ -371,18 +227,8 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 			
 			DisplayCategoryCollection->AddChildListData(FrameRateLimit);
 		}
-	}
-	
-	// Graphics Category
-	{
-		UEMRListDataObjectCollection* GraphicsCategoryCollection = NewObject<UEMRListDataObjectCollection>();
-		if (!GraphicsCategoryCollection) return;
 		
-		GraphicsCategoryCollection->SetDataID(FName("GraphicsCategoryCollection"));
-		GraphicsCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics"));
 		
-		VideoTabCollection->AddChildListData(GraphicsCategoryCollection);
-	
 		// Display Gamma
 		{
 			UEMRListDataObjectScalar* DisplayGamma = NewObject<UEMRListDataObjectScalar>();
@@ -402,8 +248,20 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 		
 			DisplayGamma->SetShouldApplySettingsImmediately(true);
 		
-			GraphicsCategoryCollection->AddChildListData(DisplayGamma);
+			DisplayCategoryCollection->AddChildListData(DisplayGamma);
 		}
+	}
+	
+	
+	// Graphics Category
+	{
+		UEMRListDataObjectCollection* GraphicsCategoryCollection = NewObject<UEMRListDataObjectCollection>();
+		if (!GraphicsCategoryCollection) return;
+		
+		GraphicsCategoryCollection->SetDataID(FName("GraphicsCategoryCollection"));
+		GraphicsCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics"));
+		
+		VideoTabCollection->AddChildListData(GraphicsCategoryCollection);
 		
 		
 		UEMRListDataObjectStringInteger* CachedOverallQuality = nullptr;
@@ -678,6 +536,120 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 }
 
 
+
+void UEMROptionsDataRegistry::InitAudioCollectionTab()
+{
+	UEMRListDataObjectCollection* AudioTabCollection = NewObject<UEMRListDataObjectCollection>();
+	if (!AudioTabCollection) return;
+
+	AudioTabCollection->SetDataID(FName("AudioTabCollection"));
+	AudioTabCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio"));
+	
+	// Volume Category
+	{
+		UEMRListDataObjectCollection* VolumeCategoryCollection = NewObject<UEMRListDataObjectCollection>();
+		VolumeCategoryCollection->SetDataID(FName("VolumeCategoryCollection"));
+		VolumeCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume"));
+	
+		AudioTabCollection->AddChildListData(VolumeCategoryCollection);
+		
+		// Overall Volume
+		{
+			UEMRListDataObjectScalar* OverallVolume = NewObject<UEMRListDataObjectScalar>();
+			OverallVolume->SetDataID(FName("OverallVolume"));
+			OverallVolume->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.OverallVolume.Name"));
+			OverallVolume->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.OverallVolume.Description"));
+			OverallVolume->SetDisplayValueRange(TRange<float>(0.f, 1.f));
+			OverallVolume->SetOutputValueRange(TRange<float>(0.f, 2.f));
+			OverallVolume->SetSliderStepSize(0.01f);
+			OverallVolume->SetDefaultValueFromString(LexToString(1.f));
+			OverallVolume->SetDisplayNumericType(ECommonNumericType::Percentage);
+			OverallVolume->SetNumberFormattingOptions(UEMRListDataObjectScalar::NoDecimal());
+			
+			OverallVolume->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetOverallVolume));
+			OverallVolume->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetOverallVolume));
+			OverallVolume->SetShouldApplySettingsImmediately(true);
+			
+			VolumeCategoryCollection->AddChildListData(OverallVolume);
+		}
+		
+		// Music Volume
+		{
+			UEMRListDataObjectScalar* MusicVolume = NewObject<UEMRListDataObjectScalar>();
+			MusicVolume->SetDataID(FName("MusicVolume"));
+			MusicVolume->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.MusicVolume.Name"));
+			MusicVolume->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.MusicVolume.Description"));
+			MusicVolume->SetDisplayValueRange(TRange<float>(0.f, 1.f));
+			MusicVolume->SetOutputValueRange(TRange<float>(0.f, 2.f));
+			MusicVolume->SetSliderStepSize(0.01f);
+			MusicVolume->SetDefaultValueFromString(LexToString(1.f));
+			MusicVolume->SetDisplayNumericType(ECommonNumericType::Percentage);
+			MusicVolume->SetNumberFormattingOptions(UEMRListDataObjectScalar::NoDecimal());
+			
+			MusicVolume->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetMusicVolume));
+			MusicVolume->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetMusicVolume));
+			MusicVolume->SetShouldApplySettingsImmediately(true);
+			
+			VolumeCategoryCollection->AddChildListData(MusicVolume);
+		}
+		
+		// SFX Volume
+		{
+			UEMRListDataObjectScalar* SFXVolume = NewObject<UEMRListDataObjectScalar>();
+			SFXVolume->SetDataID(FName("SFXVolume"));
+			SFXVolume->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.SFXVolume.Name"));
+			SFXVolume->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.SFXVolume.Description"));
+			SFXVolume->SetDisplayValueRange(TRange<float>(0.f, 1.f));
+			SFXVolume->SetOutputValueRange(TRange<float>(0.f, 2.f));
+			SFXVolume->SetSliderStepSize(0.01f);
+			SFXVolume->SetDefaultValueFromString(LexToString(1.f));
+			SFXVolume->SetDisplayNumericType(ECommonNumericType::Percentage);
+			SFXVolume->SetNumberFormattingOptions(UEMRListDataObjectScalar::NoDecimal());
+			
+			SFXVolume->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetSFXVolume));
+			SFXVolume->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetSFXVolume));
+			SFXVolume->SetShouldApplySettingsImmediately(true);
+			
+			VolumeCategoryCollection->AddChildListData(SFXVolume);
+		}
+	}
+	
+	// Sound Category
+	{
+		UEMRListDataObjectCollection* SoundCategoryCollection = NewObject<UEMRListDataObjectCollection>();
+		if (!SoundCategoryCollection) return;
+		
+		SoundCategoryCollection->SetDataID(FName("SoundCategoryCollection"));
+		SoundCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound"));
+		
+		AudioTabCollection->AddChildListData(SoundCategoryCollection);
+		
+		// Allow Background Audio
+		{
+			UEMRListDataObjectStringBool* AllowBackgroundAudio = NewObject<UEMRListDataObjectStringBool>();
+			if (!AllowBackgroundAudio) return;
+			
+			AllowBackgroundAudio->SetDataID(FName("AllowBackgroundAudio"));
+			AllowBackgroundAudio->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound.AllowBackgroundAudio.Name"));
+			AllowBackgroundAudio->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Sound.AllowBackgroundAudio.Description"));
+			
+			AllowBackgroundAudio->SetFalseAsDefaultValue();
+			AllowBackgroundAudio->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetAllowBackgroundAudio));
+			AllowBackgroundAudio->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetAllowBackgroundAudio));
+			
+			AllowBackgroundAudio->SetShouldApplySettingsImmediately(true);
+			
+			SoundCategoryCollection->AddChildListData(AllowBackgroundAudio);
+		}
+		
+	}
+	
+	RegisteredOptionsTabCollections.Add(AudioTabCollection);
+}
+
+
+
+
 void UEMROptionsDataRegistry::InitControlCollectionTab(ULocalPlayer* InOwningLocalPlayer)
 {
 	UEMRListDataObjectCollection* ControlsTabCollection = NewObject<UEMRListDataObjectCollection>();
@@ -692,6 +664,7 @@ void UEMROptionsDataRegistry::InitControlCollectionTab(ULocalPlayer* InOwningLoc
 	UEnhancedInputUserSettings* EIUserSettings = EISubsystem->GetUserSettings();
 	check(EIUserSettings);
 	
+	
 	// Mouse and Keyboard Category
 	{
 		UEMRListDataObjectCollection* MouseKeyboardCategoryCollection = NewObject<UEMRListDataObjectCollection>();
@@ -703,6 +676,7 @@ void UEMROptionsDataRegistry::InitControlCollectionTab(ULocalPlayer* InOwningLoc
 		ControlsTabCollection->AddChildListData(MouseKeyboardCategoryCollection);
 		
 
+		// Key remapping
 		UEnhancedPlayerMappableKeyProfile* MappableKeyProfile = EIUserSettings->GetActiveKeyProfile();
 		
 		check(MappableKeyProfile);
@@ -745,6 +719,8 @@ void UEMROptionsDataRegistry::InitControlCollectionTab(ULocalPlayer* InOwningLoc
 		
 		ControlsTabCollection->AddChildListData(GamepadCategoryCollection);
 		
+		
+		// Key remapping
 		UEnhancedPlayerMappableKeyProfile* MappableKeyProfile = EIUserSettings->GetActiveKeyProfile();
 		
 		check(MappableKeyProfile);
