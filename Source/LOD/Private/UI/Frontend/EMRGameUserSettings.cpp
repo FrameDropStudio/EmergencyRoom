@@ -231,7 +231,7 @@ void UEMRGameUserSettings::ApplyAudioSettings()
 	{
 		if (FAudioDeviceHandle AudioDevice = GEngine->GetMainAudioDevice())
 		{
-			AudioDevice->SetTransientMasterVolume(OverallVolume);
+			AudioDevice->SetTransientPrimaryVolume(OverallVolume);
 		}
 	}
 
