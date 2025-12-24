@@ -859,6 +859,61 @@ void UEMROptionsDataRegistry::InitControlCollectionTab(ULocalPlayer* InOwningLoc
 		
 		ControlsTabCollection->AddChildListData(MouseKeyboardCategoryCollection);
 		
+		// Mouse Sensitivity
+		{
+			UEMRListDataObjectScalar* MouseSensitivity = NewObject<UEMRListDataObjectScalar>();
+			if (!MouseSensitivity) return;
+			
+			MouseSensitivity->SetDataID(FName("MouseSensitivity"));
+			MouseSensitivity->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Controls.Category.MouseAndKeyboard.MouseSensitivity.Name"));
+			MouseSensitivity->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Controls.Category.MouseAndKeyboard.MouseSensitivity.Description"));
+			MouseSensitivity->SetDisplayValueRange(TRange<float>(0.1f, 5.f));
+			MouseSensitivity->SetOutputValueRange(TRange<float>(0.1f, 5.f));
+			MouseSensitivity->SetSliderStepSize(0.1f);
+			MouseSensitivity->SetDisplayNumericType(ECommonNumericType::Number);
+			MouseSensitivity->SetNumberFormattingOptions(UEMRListDataObjectScalar::WithDecimal(2));
+			MouseSensitivity->SetDefaultValueFromString(LexToString(1.f));
+			
+			MouseSensitivity->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetMouseSensitivity));
+			MouseSensitivity->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetMouseSensitivity));
+			MouseSensitivity->SetShouldApplySettingsImmediately(true);
+			
+			MouseKeyboardCategoryCollection->AddChildListData(MouseSensitivity);
+		}
+		
+		// Mouse Invert X
+		{
+			UEMRListDataObjectStringBool* MouseInvertX = NewObject<UEMRListDataObjectStringBool>();
+			if (!MouseInvertX) return;
+			
+			MouseInvertX->SetDataID(FName("MouseInvertX"));
+			MouseInvertX->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Controls.Category.MouseAndKeyboard.MouseInvertX.Name"));
+			MouseInvertX->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Controls.Category.MouseAndKeyboard.MouseInvertX.Description"));
+			
+			MouseInvertX->SetFalseAsDefaultValue();
+			MouseInvertX->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetMouseInvertX));
+			MouseInvertX->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetMouseInvertX));
+			MouseInvertX->SetShouldApplySettingsImmediately(true);
+			
+			MouseKeyboardCategoryCollection->AddChildListData(MouseInvertX);
+		}
+
+		// Mouse Invert Y
+		{
+			UEMRListDataObjectStringBool* MouseInvertY = NewObject<UEMRListDataObjectStringBool>();
+			if (!MouseInvertY) return;
+			
+			MouseInvertY->SetDataID(FName("MouseInvertY"));
+			MouseInvertY->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Controls.Category.MouseAndKeyboard.MouseInvertY.Name"));
+			MouseInvertY->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Controls.Category.MouseAndKeyboard.MouseInvertY.Description"));
+			
+			MouseInvertY->SetFalseAsDefaultValue();
+			MouseInvertY->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetMouseInvertY));
+			MouseInvertY->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetMouseInvertY));
+			MouseInvertY->SetShouldApplySettingsImmediately(true);
+			
+			MouseKeyboardCategoryCollection->AddChildListData(MouseInvertY);
+		}
 
 		// Key remapping
 		UEnhancedPlayerMappableKeyProfile* MappableKeyProfile = EIUserSettings->GetActiveKeyProfile();
@@ -902,6 +957,62 @@ void UEMROptionsDataRegistry::InitControlCollectionTab(ULocalPlayer* InOwningLoc
 		GamepadCategoryCollection->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Controls.Category.Gamepad"));
 		
 		ControlsTabCollection->AddChildListData(GamepadCategoryCollection);
+
+		// Gamepad Sensitivity
+		{
+			UEMRListDataObjectScalar* GamepadSensitivity = NewObject<UEMRListDataObjectScalar>();
+			if (!GamepadSensitivity) return;
+			
+			GamepadSensitivity->SetDataID(FName("GamepadSensitivity"));
+			GamepadSensitivity->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Controls.Category.Gamepad.GamepadSensitivity.Name"));
+			GamepadSensitivity->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Controls.Category.Gamepad.GamepadSensitivity.Description"));
+			GamepadSensitivity->SetDisplayValueRange(TRange<float>(0.1f, 5.f));
+			GamepadSensitivity->SetOutputValueRange(TRange<float>(0.1f, 5.f));
+			GamepadSensitivity->SetSliderStepSize(0.1f);
+			GamepadSensitivity->SetDisplayNumericType(ECommonNumericType::Number);
+			GamepadSensitivity->SetNumberFormattingOptions(UEMRListDataObjectScalar::WithDecimal(2));
+			GamepadSensitivity->SetDefaultValueFromString(LexToString(1.f));
+			
+			GamepadSensitivity->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetGamepadSensitivity));
+			GamepadSensitivity->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetGamepadSensitivity));
+			GamepadSensitivity->SetShouldApplySettingsImmediately(true);
+			
+			GamepadCategoryCollection->AddChildListData(GamepadSensitivity);
+		}
+
+		// Gamepad Invert X
+		{
+			UEMRListDataObjectStringBool* GamepadInvertX = NewObject<UEMRListDataObjectStringBool>();
+			if (!GamepadInvertX) return;
+			
+			GamepadInvertX->SetDataID(FName("GamepadInvertX"));
+			GamepadInvertX->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Controls.Category.Gamepad.GamepadInvertX.Name"));
+			GamepadInvertX->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Controls.Category.Gamepad.GamepadInvertX.Description"));
+			
+			GamepadInvertX->SetFalseAsDefaultValue();
+			GamepadInvertX->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetGamepadInvertX));
+			GamepadInvertX->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetGamepadInvertX));
+			GamepadInvertX->SetShouldApplySettingsImmediately(true);
+			
+			GamepadCategoryCollection->AddChildListData(GamepadInvertX);
+		}
+
+		// Gamepad Invert Y
+		{
+			UEMRListDataObjectStringBool* GamepadInvertY = NewObject<UEMRListDataObjectStringBool>();
+			if (!GamepadInvertY) return;
+			
+			GamepadInvertY->SetDataID(FName("GamepadInvertY"));
+			GamepadInvertY->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Controls.Category.Gamepad.GamepadInvertY.Name"));
+			GamepadInvertY->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Controls.Category.Gamepad.GamepadInvertY.Description"));
+			
+			GamepadInvertY->SetFalseAsDefaultValue();
+			GamepadInvertY->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetGamepadInvertY));
+			GamepadInvertY->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetGamepadInvertY));
+			GamepadInvertY->SetShouldApplySettingsImmediately(true);
+			
+			GamepadCategoryCollection->AddChildListData(GamepadInvertY);
+		}
 		
 		
 		// Key remapping
