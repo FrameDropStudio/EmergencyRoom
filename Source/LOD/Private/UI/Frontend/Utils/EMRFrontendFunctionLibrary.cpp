@@ -6,7 +6,7 @@
 #include "UI/Frontend/EMRFrontendDeveloperSettings.h"
 
 
-TSoftClassPtr<UEMRCommonActivatableWidgetBase> UEMRFrontendFunctionLibrary::GetFrontendSoftWidgetClassByTag(UPARAM(meta = (Categories = "EMR.UI.Widgets")) FGameplayTag InWidgetTag)
+TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> UEMRFrontendFunctionLibrary::GetFrontendSoftWidgetClassByTag(UPARAM(meta = (Categories = "EMR.UI.Widgets")) FGameplayTag InWidgetTag)
 {
 	const UEMRFrontendDeveloperSettings* FrontendDeveloperSettings = GetDefault<UEMRFrontendDeveloperSettings>();
 	if (!FrontendDeveloperSettings) return nullptr;

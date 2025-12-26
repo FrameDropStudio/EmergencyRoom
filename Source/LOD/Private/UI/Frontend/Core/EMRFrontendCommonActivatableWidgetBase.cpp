@@ -1,12 +1,12 @@
 
 
 
-#include "UI/Frontend/Core/EMRCommonActivatableWidgetBase.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 
 #include "UI/Frontend/EMRFrontendPlayerController.h"
 
 
-AEMRFrontendPlayerController* UEMRCommonActivatableWidgetBase::GetOwningFrontendPlayerController()
+AEMRFrontendPlayerController* UEMRFrontendCommonActivatableWidgetBase::GetOwningFrontendPlayerController()
 {
 	if (!CachedOwningFrontendPC.IsValid())
 	{

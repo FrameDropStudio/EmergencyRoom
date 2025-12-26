@@ -5,7 +5,7 @@
 #include "Engine/DeveloperSettings.h"
 #include "EMRFrontendDeveloperSettings.generated.h"
 
-class UEMRCommonActivatableWidgetBase;
+class UEMRFrontendCommonActivatableWidgetBase;
 /**
  * 
  */
@@ -16,7 +16,7 @@ class LOD_API UEMRFrontendDeveloperSettings : public UDeveloperSettings
 
 public:
 	UPROPERTY(Config, EditAnywhere, Category = "EMR|Widget Reference", meta = (ForceInlineRow, Categories = "EMR.UI.Widgets"))
-	TMap<FGameplayTag, TSoftClassPtr<UEMRCommonActivatableWidgetBase>> FrontendWidgetMap;
+	TMap<FGameplayTag, TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase>> FrontendWidgetMap;
 	
 	UPROPERTY(Config, EditAnywhere, Category = "EMR|Options Image Reference", meta = (ForceInlineRow, Categories = "EMR.UI.OptionsImages"))
 	TMap<FGameplayTag, TSoftObjectPtr<UTexture2D>> OptionsScreenSoftImageMap;

@@ -8,7 +8,7 @@
 #include "LocalizationLibrary.h"
 #include "GAS/EMRTags.h"
 #include "Styling/SlateBrush.h"
-#include "UI/Frontend/Core/EMRCommonButtonBase.h"
+#include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
 #include "UI/Frontend/Data/EMRListDataObjectKeyRemap.h"
 #include "UI/Frontend/Screens/EMRKeyRemapScreenWidget.h"
 #include "UI/Frontend/Subsystems/EMRUISubsystem.h"
@@ -71,7 +71,7 @@ void UEMRCommonListEntryWidgetKeyRemap::OnRemapKeyButtonClicked()
 	UEMRUISubsystem::Get(this)->PushSoftWidgetToStackAsync(
 		EMRTags::UI::WidgetStack::Modal,
 		UEMRFrontendFunctionLibrary::GetFrontendSoftWidgetClassByTag(EMRTags::UI::Widgets::KeyRemapScreen),
-		[this](EAsyncPushWidgetState PushState, UEMRCommonActivatableWidgetBase* PushedWidget)
+		[this](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
 		{
 			if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
 			{

@@ -4,8 +4,8 @@
 #include "UI/Frontend/Core/EMRCommonListEntryWidgetString.h"
 
 #include "CommonInputSubsystem.h"
-#include "UI/Frontend/Core/EMRCommonRotator.h"
-#include "UI/Frontend/Core/EMRCommonButtonBase.h"
+#include "UI/Frontend/Core/EMRFrontendCommonRotator.h"
+#include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
 #include "UI/Frontend/Data/EMRListDataObjectString.h"
 
 void UEMRCommonListEntryWidgetString::NativeOnInitialized()

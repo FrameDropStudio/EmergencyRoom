@@ -6,7 +6,7 @@
 #include "Engine/AssetManager.h"
 #include "GAS/EMRTags.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
-#include "UI/Frontend/Core/EMRCommonActivatableWidgetBase.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
 #include "UI/Frontend/Screens/EMRConfirmScreenWidget.h"
 #include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
@@ -53,7 +53,7 @@ void UEMRUISubsystem::RegisterCreatedPrimaryLayoutWidget(UEMRCommonPrimaryLayout
 }
 
 
-void UEMRUISubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWidgetStackTag, TSoftClassPtr<UEMRCommonActivatableWidgetBase> InSoftWidgetClass, TFunction<void(EAsyncPushWidgetState, UEMRCommonActivatableWidgetBase*)> AsyncPushStateCallback)
+void UEMRUISubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWidgetStackTag, TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> InSoftWidgetClass, TFunction<void(EAsyncPushWidgetState, UEMRFrontendCommonActivatableWidgetBase*)> AsyncPushStateCallback)
 {
 	check(!InSoftWidgetClass.IsNull());
 
@@ -68,9 +68,9 @@ void UEMRUISubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWidgetSta
 				UCommonActivatableWidgetContainerBase* FoundWidgetStack = CreatedPrimaryLayout->FindWidgetStackByTag(InWidgetStackTag);
 				check(FoundWidgetStack);
 
-				UEMRCommonActivatableWidgetBase* CreatedWidget = FoundWidgetStack->AddWidget<UEMRCommonActivatableWidgetBase>(
+				UEMRFrontendCommonActivatableWidgetBase* CreatedWidget = FoundWidgetStack->AddWidget<UEMRFrontendCommonActivatableWidgetBase>(
 					LoadedWidgetClass,
-					[AsyncPushStateCallback](UEMRCommonActivatableWidgetBase& CreatedWidgetInstance)
+					[AsyncPushStateCallback](UEMRFrontendCommonActivatableWidgetBase& CreatedWidgetInstance)
 					{
 						AsyncPushStateCallback(EAsyncPushWidgetState::OnCreatedBeforePush, &CreatedWidgetInstance);
 					}
@@ -112,7 +112,7 @@ void UEMRUISubsystem::PushConfirmScreenToModalStackAsync(EConfirmScreenType InSc
 	PushSoftWidgetToStackAsync(
 		EMRTags::UI::WidgetStack::Modal,
 		UEMRFrontendFunctionLibrary::GetFrontendSoftWidgetClassByTag(EMRTags::UI::Widgets::ConfirmScreen),
-		[CreatedScreenInfoObject, ButtonClickedCallback](EAsyncPushWidgetState InPushState, UEMRCommonActivatableWidgetBase* PushedWidget)
+		[CreatedScreenInfoObject, ButtonClickedCallback](EAsyncPushWidgetState InPushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
 		{
 			if (InPushState == EAsyncPushWidgetState::OnCreatedBeforePush)
 			{

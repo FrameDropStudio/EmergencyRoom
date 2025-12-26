@@ -6,7 +6,7 @@
 #include "UI/Frontend/Data/EMRListDataObjectBase.h"
 
 
-TSubclassOf<UEMRCommonListEntryWidgetBase> UEMRDataListEntryMapping::FindEntryWidgetClassByDataObject(UEMRListDataObjectBase* InDataObject) const
+TSubclassOf<UEMRFrontendCommonListEntryWidgetBase> UEMRDataListEntryMapping::FindEntryWidgetClassByDataObject(UEMRListDataObjectBase* InDataObject) const
 {
 	check(InDataObject);
 	

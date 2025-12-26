@@ -4,14 +4,14 @@
 
 #include "CoreMinimal.h"
 #include "CommonActivatableWidget.h"
-#include "EMRCommonActivatableWidgetBase.generated.h"
+#include "EMRFrontendCommonActivatableWidgetBase.generated.h"
 
 class AEMRFrontendPlayerController;
 /**
  * 
  */
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
-class LOD_API UEMRCommonActivatableWidgetBase : public UCommonActivatableWidget
+class LOD_API UEMRFrontendCommonActivatableWidgetBase : public UCommonActivatableWidget
 {
 	GENERATED_BODY()
 

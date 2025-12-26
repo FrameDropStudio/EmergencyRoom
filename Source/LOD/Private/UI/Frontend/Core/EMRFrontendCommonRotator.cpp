@@ -1,12 +1,12 @@
 
 
 
-#include "UI/Frontend/Core/EMRCommonRotator.h"
+#include "UI/Frontend/Core/EMRFrontendCommonRotator.h"
 
 #include "CommonTextBlock.h"
 
 
-void UEMRCommonRotator::SetSelectedOptionByText(const FText& InTextOption)
+void UEMRFrontendCommonRotator::SetSelectedOptionByText(const FText& InTextOption)
 {
 	const int32 FoundIndex = TextLabels.IndexOfByPredicate(
 		[InTextOption](const FText& TextItem)->bool

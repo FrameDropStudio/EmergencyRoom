@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "UI/Frontend/Core/EMRCommonActivatableWidgetBase.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
 #include "EMRConfirmScreenWidget.generated.h"
 
@@ -45,7 +45,7 @@ public:
  * 
  */
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
-class LOD_API UEMRConfirmScreenWidget : public UEMRCommonActivatableWidgetBase
+class LOD_API UEMRConfirmScreenWidget : public UEMRFrontendCommonActivatableWidgetBase
 {
 	GENERATED_BODY()
 

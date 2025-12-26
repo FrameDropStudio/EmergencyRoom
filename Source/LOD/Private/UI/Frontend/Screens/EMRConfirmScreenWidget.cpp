@@ -7,7 +7,7 @@
 #include "LocalizationLibrary.h"
 #include "Components/DynamicEntryBox.h"
 #include "ICommonInputModule.h"
-#include "UI/Frontend/Core/EMRCommonButtonBase.h"
+#include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
 
 
 UConfirmScreenInfoObject* UConfirmScreenInfoObject::CreateOkScreen(const FText& InScreenTitle, const FText& InScreenMessage)
@@ -80,8 +80,8 @@ void UEMRConfirmScreenWidget::InitConfirmScreen(UConfirmScreenInfoObject* InScre
 	if (DynamicEntryBox_Buttons->GetNumEntries() != 0)
 	{
 		// Clearing old buttons the EntryBox has. The Widget type for the EntryBox is specified in the child widget blueprint
-		DynamicEntryBox_Buttons->Reset<UEMRCommonButtonBase>(
-			[](UEMRCommonButtonBase& ExistingButton)
+		DynamicEntryBox_Buttons->Reset<UEMRFrontendCommonButtonBase>(
+			[](UEMRFrontendCommonButtonBase& ExistingButton)
 			{
 				ExistingButton.OnClicked().Clear();
 			});
@@ -91,7 +91,7 @@ void UEMRConfirmScreenWidget::InitConfirmScreen(UConfirmScreenInfoObject* InScre
 
 	for (const FConfirmScreenButtonInfo& AvailableButtonInfo : InScreenInfoObject->AvailableScreenButtons)
 	{
-		UEMRCommonButtonBase* AddedButton = DynamicEntryBox_Buttons->CreateEntry<UEMRCommonButtonBase>();
+		UEMRFrontendCommonButtonBase* AddedButton = DynamicEntryBox_Buttons->CreateEntry<UEMRFrontendCommonButtonBase>();
 		if (!AddedButton) continue;
 
 		AddedButton->SetButtonText(AvailableButtonInfo.ButtonTextToDisplay);

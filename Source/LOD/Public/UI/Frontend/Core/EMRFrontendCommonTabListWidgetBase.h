@@ -4,14 +4,14 @@
 
 #include "CoreMinimal.h"
 #include "CommonTabListWidgetBase.h"
-#include "EMRCommonTabListWidgetBase.generated.h"
+#include "EMRFrontendCommonTabListWidgetBase.generated.h"
 
-class UEMRCommonButtonBase;
+class UEMRFrontendCommonButtonBase;
 /**
  * 
  */
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
-class LOD_API UEMRCommonTabListWidgetBase : public UCommonTabListWidgetBase
+class LOD_API UEMRFrontendCommonTabListWidgetBase : public UCommonTabListWidgetBase
 {
 	GENERATED_BODY()
 
@@ -28,5 +28,5 @@ private:
 	int32 DebugEditorPreviewTabCount = 3;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|TabList Settings", meta = (AllowPrivateAccess = true))
-	TSubclassOf<UEMRCommonButtonBase> TabButtonEntryWidgetClass;
+	TSubclassOf<UEMRFrontendCommonButtonBase> TabButtonEntryWidgetClass;
 };

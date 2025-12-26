@@ -1,14 +1,14 @@
 
 
 
-#include "UI/Frontend/Core/EMRCommonButtonBase.h"
+#include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
 
 #include "CommonLazyImage.h"
 #include "CommonTextBlock.h"
 #include "UI/Frontend/Subsystems/EMRUISubsystem.h"
 
 
-void UEMRCommonButtonBase::SetButtonText(FText InText)
+void UEMRFrontendCommonButtonBase::SetButtonText(FText InText)
 {
 	if (CommonTextBlock_ButtonText && !InText.IsEmpty())
 	{
@@ -17,7 +17,7 @@ void UEMRCommonButtonBase::SetButtonText(FText InText)
 }
 
 
-void UEMRCommonButtonBase::SetButtonDisplayImage(const FSlateBrush& InBrush)
+void UEMRFrontendCommonButtonBase::SetButtonDisplayImage(const FSlateBrush& InBrush)
 {
 	if (CommonLazyImage_ButtonImage)
 	{
@@ -26,7 +26,7 @@ void UEMRCommonButtonBase::SetButtonDisplayImage(const FSlateBrush& InBrush)
 }
 
 
-void UEMRCommonButtonBase::NativePreConstruct()
+void UEMRFrontendCommonButtonBase::NativePreConstruct()
 {
 	Super::NativePreConstruct();
 
@@ -34,7 +34,7 @@ void UEMRCommonButtonBase::NativePreConstruct()
 }
 
 
-void UEMRCommonButtonBase::NativeOnCurrentTextStyleChanged()
+void UEMRFrontendCommonButtonBase::NativeOnCurrentTextStyleChanged()
 {
 	Super::NativeOnCurrentTextStyleChanged();
 
@@ -45,7 +45,7 @@ void UEMRCommonButtonBase::NativeOnCurrentTextStyleChanged()
 }
 
 
-void UEMRCommonButtonBase::NativeOnHovered()
+void UEMRFrontendCommonButtonBase::NativeOnHovered()
 {
 	Super::NativeOnHovered();
 
@@ -56,7 +56,7 @@ void UEMRCommonButtonBase::NativeOnHovered()
 }
 
 
-void UEMRCommonButtonBase::NativeOnUnhovered()
+void UEMRFrontendCommonButtonBase::NativeOnUnhovered()
 {
 	Super::NativeOnUnhovered();
 

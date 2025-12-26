@@ -1,39 +1,39 @@
 
 
 
-#include "UI/Frontend/Core/EMRCommonListView.h"
+#include "UI/Frontend/Core/EMRFrontendCommonListView.h"
 
 #include "Editor/WidgetCompilerLog.h"
 #include "UI/Frontend/Data/EMRDataListEntryMapping.h"
-#include "UI/Frontend/Core/EMRCommonListEntryWidgetBase.h"
+#include "UI/Frontend/Core/EMRFrontendCommonListEntryWidgetBase.h"
 #include "UI/Frontend/Data/EMRListDataObjectBase.h"
 #include "UI/Frontend/Data/EMRListDataObjectCollection.h"
 
 
-UUserWidget& UEMRCommonListView::OnGenerateEntryWidgetInternal(UObject* Item, TSubclassOf<UUserWidget> DesiredEntryClass, const TSharedRef<STableViewBase>& OwnerTable)
+UUserWidget& UEMRFrontendCommonListView::OnGenerateEntryWidgetInternal(UObject* Item, TSubclassOf<UUserWidget> DesiredEntryClass, const TSharedRef<STableViewBase>& OwnerTable)
 {
 	if (IsDesignTime())
 	{
 		return Super::OnGenerateEntryWidgetInternal(Item, DesiredEntryClass, OwnerTable);
 	}
 	
-	if (TSubclassOf<UEMRCommonListEntryWidgetBase> FoundWidgetClass = DataListEntryMapping->FindEntryWidgetClassByDataObject(CastChecked<UEMRListDataObjectBase>(Item)))
+	if (TSubclassOf<UEMRFrontendCommonListEntryWidgetBase> FoundWidgetClass = DataListEntryMapping->FindEntryWidgetClassByDataObject(CastChecked<UEMRListDataObjectBase>(Item)))
 	{
-		return GenerateTypedEntry<UEMRCommonListEntryWidgetBase>(FoundWidgetClass, OwnerTable);	
+		return GenerateTypedEntry<UEMRFrontendCommonListEntryWidgetBase>(FoundWidgetClass, OwnerTable);	
 	}
 	
 	return Super::OnGenerateEntryWidgetInternal(Item, DesiredEntryClass, OwnerTable);
 }
 
 
-bool UEMRCommonListView::OnIsSelectableOrNavigableInternal(UObject* FirstSelectedItem)
+bool UEMRFrontendCommonListView::OnIsSelectableOrNavigableInternal(UObject* FirstSelectedItem)
 {
 	return !FirstSelectedItem->IsA<UEMRListDataObjectCollection>();
 }
 
 
 #if WITH_EDITOR
-void UEMRCommonListView::ValidateCompiledDefaults(class IWidgetCompilerLog& CompileLog) const
+void UEMRFrontendCommonListView::ValidateCompiledDefaults(class IWidgetCompilerLog& CompileLog) const
 {
 	Super::ValidateCompiledDefaults(CompileLog);
 	

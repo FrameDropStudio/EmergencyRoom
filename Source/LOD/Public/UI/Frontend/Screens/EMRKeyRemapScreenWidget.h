@@ -4,7 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "CommonInputTypeEnum.h"
-#include "UI/Frontend/Core/EMRCommonActivatableWidgetBase.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "EMRKeyRemapScreenWidget.generated.h"
 
 class UCommonRichTextBlock;
@@ -13,7 +13,7 @@ class FKeyRemapScreenInputPreProcessor;
  * 
  */
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
-class LOD_API UEMRKeyRemapScreenWidget : public UEMRCommonActivatableWidgetBase
+class LOD_API UEMRKeyRemapScreenWidget : public UEMRFrontendCommonActivatableWidgetBase
 {
 	GENERATED_BODY()
 	

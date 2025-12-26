@@ -3,16 +3,16 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "EMRCommonListEntryWidgetBase.h"
+#include "EMRFrontendCommonListEntryWidgetBase.h"
 #include "EMRCommonListEntryWidgetKeyRemap.generated.h"
 
 class UEMRListDataObjectKeyRemap;
-class UEMRCommonButtonBase;
+class UEMRFrontendCommonButtonBase;
 /**
  * 
  */
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
-class LOD_API UEMRCommonListEntryWidgetKeyRemap : public UEMRCommonListEntryWidgetBase
+class LOD_API UEMRCommonListEntryWidgetKeyRemap : public UEMRFrontendCommonListEntryWidgetBase
 {
 	GENERATED_BODY()
 	
@@ -32,10 +32,10 @@ private:
 	
 	//*****  Bound Widgets *****//
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidget, AllowPrivateAccess = true))
-	TObjectPtr<UEMRCommonButtonBase> CommonButton_RemapKey;
+	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_RemapKey;
 	
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidget, AllowPrivateAccess = true))
-	TObjectPtr<UEMRCommonButtonBase> CommonButton_ResetKeyBinding;
+	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_ResetKeyBinding;
 	//*****  Bound Widgets *****//
 	
 	UPROPERTY(Transient)

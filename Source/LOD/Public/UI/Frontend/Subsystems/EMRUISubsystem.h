@@ -7,8 +7,8 @@
 #include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
 #include "EMRUISubsystem.generated.h"
 
-class UEMRCommonButtonBase;
-class UEMRCommonActivatableWidgetBase;
+class UEMRFrontendCommonButtonBase;
+class UEMRFrontendCommonActivatableWidgetBase;
 class UEMRCommonPrimaryLayoutWidget;
 struct FGameplayTag;
 
@@ -18,7 +18,7 @@ enum class EAsyncPushWidgetState : uint8
 	AfterPush
 };
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnButtonDescriptionTextUpdatedDelegate, UEMRCommonButtonBase*, BroadcastingButton, FText, DescriptionText);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnButtonDescriptionTextUpdatedDelegate, UEMRFrontendCommonButtonBase*, BroadcastingButton, FText, DescriptionText);
 /**
  * 
  */
@@ -35,7 +35,7 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void RegisterCreatedPrimaryLayoutWidget(UEMRCommonPrimaryLayoutWidget* InCreatedWidget);
 
-	void PushSoftWidgetToStackAsync(const FGameplayTag& InWidgetStackTag, TSoftClassPtr<UEMRCommonActivatableWidgetBase> InSoftWidgetClass, TFunction<void(EAsyncPushWidgetState, UEMRCommonActivatableWidgetBase*)> AsyncPushStateCallback);
+	void PushSoftWidgetToStackAsync(const FGameplayTag& InWidgetStackTag, TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> InSoftWidgetClass, TFunction<void(EAsyncPushWidgetState, UEMRFrontendCommonActivatableWidgetBase*)> AsyncPushStateCallback);
 
 	void PushConfirmScreenToModalStackAsync(EConfirmScreenType InScreenType, const FText& InScreenTitle, const FText& InScreenMessage, TFunction<void(EConfirmScreenButtonType)> ButtonClickedCallback);
 

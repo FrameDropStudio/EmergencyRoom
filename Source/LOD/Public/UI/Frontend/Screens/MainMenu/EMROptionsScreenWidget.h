@@ -3,20 +3,20 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "UI/Frontend/Core/EMRCommonActivatableWidgetBase.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
 #include "EMROptionsScreenWidget.generated.h"
 
 class UEMRListDataObjectBase;
 class UEMROptionsDetailsViewWidget;
-class UEMRCommonListView;
-class UEMRCommonTabListWidgetBase;
+class UEMRFrontendCommonListView;
+class UEMRFrontendCommonTabListWidgetBase;
 class UEMROptionsDataRegistry;
 /**
  * 
  */
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
-class LOD_API UEMROptionsScreenWidget : public UEMRCommonActivatableWidgetBase
+class LOD_API UEMROptionsScreenWidget : public UEMRFrontendCommonActivatableWidgetBase
 {
 	GENERATED_BODY()
 
@@ -45,10 +45,10 @@ private:
 
 	//***** Bound Widgets *****//
 	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRCommonTabListWidgetBase> TabListWidget_OptionsTabs;
+	TObjectPtr<UEMRFrontendCommonTabListWidgetBase> TabListWidget_OptionsTabs;
 
 	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRCommonListView> CommonListView_OptionsList;
+	TObjectPtr<UEMRFrontendCommonListView> CommonListView_OptionsList;
 	
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMROptionsDetailsViewWidget> DetailsView_ListEntryInfo;

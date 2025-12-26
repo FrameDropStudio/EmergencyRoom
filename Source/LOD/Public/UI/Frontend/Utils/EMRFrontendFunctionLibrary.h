@@ -7,7 +7,7 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "EMRFrontendFunctionLibrary.generated.h"
 
-class UEMRCommonActivatableWidgetBase;
+class UEMRFrontendCommonActivatableWidgetBase;
 /**
  * 
  */
@@ -18,7 +18,7 @@ class LOD_API UEMRFrontendFunctionLibrary : public UBlueprintFunctionLibrary
 
 public:
 	UFUNCTION(BlueprintPure, Category = "Frontend Function Library")
-	static TSoftClassPtr<UEMRCommonActivatableWidgetBase> GetFrontendSoftWidgetClassByTag(UPARAM(meta = (Categories = "EMR.UI.Widgets")) FGameplayTag InWidgetTag);
+	static TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> GetFrontendSoftWidgetClassByTag(UPARAM(meta = (Categories = "EMR.UI.Widgets")) FGameplayTag InWidgetTag);
 	
 	
 	UFUNCTION(BlueprintPure, Category = "Frontend Function Library")

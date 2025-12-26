@@ -7,12 +7,12 @@
 #include "LocalizationLibrary.h"
 #include "Input/CommonUIInputTypes.h"
 #include "UI/Frontend/EMRGameUserSettings.h"
-#include "UI/Frontend/Core/EMRCommonListEntryWidgetBase.h"
-#include "UI/Frontend/Core/EMRCommonListView.h"
+#include "UI/Frontend/Core/EMRFrontendCommonListEntryWidgetBase.h"
+#include "UI/Frontend/Core/EMRFrontendCommonListView.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
 #include "UI/Frontend/Data/EMRListDataObjectCollection.h"
 #include "UI/Frontend/Data/EMROptionsDataRegistry.h"
-#include "UI/Frontend/Core/EMRCommonTabListWidgetBase.h"
+#include "UI/Frontend/Core/EMRFrontendCommonTabListWidgetBase.h"
 #include "UI/Frontend/Core/EMROptionsDetailsViewWidget.h"
 #include "UI/Frontend/Subsystems/EMRUISubsystem.h"
 
@@ -200,7 +200,7 @@ void UEMROptionsScreenWidget::OnListViewItemHoveredChanged(UObject* InHoveredIte
 {
 	if (!InHoveredItem) return;
 	
-	UEMRCommonListEntryWidgetBase* HoveredEntryWidget = CommonListView_OptionsList->GetEntryWidgetFromItem<UEMRCommonListEntryWidgetBase>(InHoveredItem);
+	UEMRFrontendCommonListEntryWidgetBase* HoveredEntryWidget = CommonListView_OptionsList->GetEntryWidgetFromItem<UEMRFrontendCommonListEntryWidgetBase>(InHoveredItem);
 	check(HoveredEntryWidget);
 	
 	HoveredEntryWidget->NativeOnListEntryWidgetHovered(bWasHovered);

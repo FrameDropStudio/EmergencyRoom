@@ -4,7 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "CommonButtonBase.h"
-#include "EMRCommonButtonBase.generated.h"
+#include "EMRFrontendCommonButtonBase.generated.h"
 
 class UCommonLazyImage;
 class UCommonTextBlock;
@@ -12,7 +12,7 @@ class UCommonTextBlock;
  * 
  */
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
-class LOD_API UEMRCommonButtonBase : public UCommonButtonBase
+class LOD_API UEMRFrontendCommonButtonBase : public UCommonButtonBase
 {
 	GENERATED_BODY()
 	

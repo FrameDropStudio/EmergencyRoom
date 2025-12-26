@@ -6,7 +6,7 @@
 #include "Engine/DataAsset.h"
 #include "EMRDataListEntryMapping.generated.h"
 
-class UEMRCommonListEntryWidgetBase;
+class UEMRFrontendCommonListEntryWidgetBase;
 class UEMRListDataObjectBase;
 /**
  * 
@@ -17,9 +17,9 @@ class LOD_API UEMRDataListEntryMapping : public UDataAsset
 	GENERATED_BODY()
 	
 public:
-	TSubclassOf<UEMRCommonListEntryWidgetBase> FindEntryWidgetClassByDataObject(UEMRListDataObjectBase* InDataObject) const;
+	TSubclassOf<UEMRFrontendCommonListEntryWidgetBase> FindEntryWidgetClassByDataObject(UEMRListDataObjectBase* InDataObject) const;
 	
 private:
 	UPROPERTY(EditDefaultsOnly)
-	TMap<TSubclassOf<UEMRListDataObjectBase>, TSubclassOf<UEMRCommonListEntryWidgetBase>> DataObjectListEntryMap;
+	TMap<TSubclassOf<UEMRListDataObjectBase>, TSubclassOf<UEMRFrontendCommonListEntryWidgetBase>> DataObjectListEntryMap;
 };

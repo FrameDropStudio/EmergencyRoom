@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "EMRCommonListEntryWidgetBase.h"
+#include "EMRFrontendCommonListEntryWidgetBase.h"
 #include "EMRCommonListEntryWidgetScalar.generated.h"
 
 class UEMRListDataObjectScalar;
@@ -13,7 +13,7 @@ class UAnalogSlider;
  * 
  */
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
-class LOD_API UEMRCommonListEntryWidgetScalar : public UEMRCommonListEntryWidgetBase
+class LOD_API UEMRCommonListEntryWidgetScalar : public UEMRFrontendCommonListEntryWidgetBase
 {
 	GENERATED_BODY()
 	

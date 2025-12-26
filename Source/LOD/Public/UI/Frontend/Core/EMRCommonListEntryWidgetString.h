@@ -3,17 +3,17 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "UI/Frontend/Core/EMRCommonListEntryWidgetBase.h"
+#include "UI/Frontend/Core/EMRFrontendCommonListEntryWidgetBase.h"
 #include "EMRCommonListEntryWidgetString.generated.h"
 
 class UEMRListDataObjectString;
-class UEMRCommonRotator;
-class UEMRCommonButtonBase;
+class UEMRFrontendCommonRotator;
+class UEMRFrontendCommonButtonBase;
 /**
  * 
  */
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
-class LOD_API UEMRCommonListEntryWidgetString : public UEMRCommonListEntryWidgetBase
+class LOD_API UEMRCommonListEntryWidgetString : public UEMRFrontendCommonListEntryWidgetBase
 {
 	GENERATED_BODY()
 	
@@ -32,13 +32,13 @@ private:
 	
 	//***** Bound Widgets *****//
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidget, AllowPrivateAccess = true))
-	TObjectPtr<UEMRCommonButtonBase> CommonButton_PreviousOption;
+	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_PreviousOption;
 	
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidget, AllowPrivateAccess = true))
-	TObjectPtr<UEMRCommonButtonBase> CommonButton_NextOption;
+	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_NextOption;
 	
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidget, AllowPrivateAccess = true))
-	TObjectPtr<UEMRCommonRotator> CommonRotator_AvailableOptions;
+	TObjectPtr<UEMRFrontendCommonRotator> CommonRotator_AvailableOptions;
 	//***** Bound Widgets *****//
 	
 	UPROPERTY(Transient)

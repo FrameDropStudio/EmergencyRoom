@@ -7,9 +7,9 @@
 #include "Kismet/BlueprintAsyncActionBase.h"
 #include "EMRAsyncAction_PushSoftWidget.generated.h"
 
-class UEMRCommonActivatableWidgetBase;
+class UEMRFrontendCommonActivatableWidgetBase;
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPushSoftWidgetDelegate, UEMRCommonActivatableWidgetBase*, PushedWidget);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPushSoftWidgetDelegate, UEMRFrontendCommonActivatableWidgetBase*, PushedWidget);
 /**
  * 
  */
@@ -22,7 +22,7 @@ public:
 	UFUNCTION(BlueprintCallable, meta = (WorldContext = "WorldContextObject", HidePin = "WorldContextObject", BlueprintInternalUseOnly = "true", DisplayName = "Push Soft Widget To Widget Stack"))
 	static UEMRAsyncAction_PushSoftWidget* PushSoftWidget(const UObject* WorldContextObject,
 		APlayerController* OwningPlayerController,
-		TSoftClassPtr<UEMRCommonActivatableWidgetBase> InSoftWidgetClass,
+		TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> InSoftWidgetClass,
 		UPARAM(meta = (Categories = "EMR.UI.WidgetStack")) FGameplayTag InWidgetStackTag,
 		bool bFocusOnNewlyPushedWidget = true);
 
@@ -37,7 +37,7 @@ public:
 private:
 	TWeakObjectPtr<UWorld> CachedOwningWorld;
 	TWeakObjectPtr<APlayerController> CachedOwningPC;
-	TSoftClassPtr<UEMRCommonActivatableWidgetBase> CachedSoftWidgetClass;
+	TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> CachedSoftWidgetClass;
 	FGameplayTag CachedWidgetStackTag;
 	bool bCachedFocusOnNewlyPushedWidget = false;
 };

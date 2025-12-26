@@ -4,14 +4,14 @@
 
 #include "CoreMinimal.h"
 #include "CommonListView.h"
-#include "EMRCommonListView.generated.h"
+#include "EMRFrontendCommonListView.generated.h"
 
 class UEMRDataListEntryMapping;
 /**
  * 
  */
 UCLASS()
-class LOD_API UEMRCommonListView : public UCommonListView
+class LOD_API UEMRFrontendCommonListView : public UCommonListView
 {
 	GENERATED_BODY()
 

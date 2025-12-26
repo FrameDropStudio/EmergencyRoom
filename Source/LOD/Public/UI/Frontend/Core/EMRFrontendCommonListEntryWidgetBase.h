@@ -6,7 +6,7 @@
 #include "CommonUserWidget.h"
 #include "Blueprint/IUserObjectListEntry.h"
 #include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
-#include "EMRCommonListEntryWidgetBase.generated.h"
+#include "EMRFrontendCommonListEntryWidgetBase.generated.h"
 
 class UEMRListDataObjectBase;
 class UCommonTextBlock;
@@ -14,7 +14,7 @@ class UCommonTextBlock;
  * 
  */
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
-class LOD_API UEMRCommonListEntryWidgetBase : public UCommonUserWidget, public IUserObjectListEntry
+class LOD_API UEMRFrontendCommonListEntryWidgetBase : public UCommonUserWidget, public IUserObjectListEntry
 {
 	GENERATED_BODY()
 

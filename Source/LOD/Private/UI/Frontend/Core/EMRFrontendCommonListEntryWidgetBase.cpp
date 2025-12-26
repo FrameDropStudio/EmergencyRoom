@@ -1,7 +1,7 @@
 
 
 
-#include "UI/Frontend/Core/EMRCommonListEntryWidgetBase.h"
+#include "UI/Frontend/Core/EMRFrontendCommonListEntryWidgetBase.h"
 
 #include "CommonInputSubsystem.h"
 #include "CommonTextBlock.h"
@@ -10,7 +10,7 @@
 
 
 
-void UEMRCommonListEntryWidgetBase::NativeOnListEntryWidgetHovered(bool bWasHovered)
+void UEMRFrontendCommonListEntryWidgetBase::NativeOnListEntryWidgetHovered(bool bWasHovered)
 {
 	bool bIsSelected = false;
 	UObject* ListItem = GetListItem();
@@ -35,7 +35,7 @@ void UEMRCommonListEntryWidgetBase::NativeOnListEntryWidgetHovered(bool bWasHove
 }
 
 
-void UEMRCommonListEntryWidgetBase::NativeOnEntryReleased()
+void UEMRFrontendCommonListEntryWidgetBase::NativeOnEntryReleased()
 {
 	IUserObjectListEntry::NativeOnEntryReleased();
 	
@@ -43,7 +43,7 @@ void UEMRCommonListEntryWidgetBase::NativeOnEntryReleased()
 }
 
 
-void UEMRCommonListEntryWidgetBase::NativeOnListItemObjectSet(UObject* ListItemObject)
+void UEMRFrontendCommonListEntryWidgetBase::NativeOnListItemObjectSet(UObject* ListItemObject)
 {
 	IUserObjectListEntry::NativeOnListItemObjectSet(ListItemObject);
 
@@ -51,7 +51,7 @@ void UEMRCommonListEntryWidgetBase::NativeOnListItemObjectSet(UObject* ListItemO
 }
 
 
-FReply UEMRCommonListEntryWidgetBase::NativeOnFocusReceived(const FGeometry& InGeometry, const FFocusEvent& InFocusEvent)
+FReply UEMRFrontendCommonListEntryWidgetBase::NativeOnFocusReceived(const FGeometry& InGeometry, const FFocusEvent& InFocusEvent)
 {
 	UCommonInputSubsystem* CommonInputSubsystem = GetInputSubsystem();
 	if (CommonInputSubsystem && CommonInputSubsystem->GetCurrentInputType() == ECommonInputType::Gamepad)
@@ -69,7 +69,7 @@ FReply UEMRCommonListEntryWidgetBase::NativeOnFocusReceived(const FGeometry& InG
 }
 
 
-void UEMRCommonListEntryWidgetBase::NativeOnItemSelectionChanged(bool bIsSelected)
+void UEMRFrontendCommonListEntryWidgetBase::NativeOnItemSelectionChanged(bool bIsSelected)
 {
 	IUserObjectListEntry::NativeOnItemSelectionChanged(bIsSelected);
 	
@@ -77,7 +77,7 @@ void UEMRCommonListEntryWidgetBase::NativeOnItemSelectionChanged(bool bIsSelecte
 }
 
 
-void UEMRCommonListEntryWidgetBase::OnOwningListDataObjectSet(UEMRListDataObjectBase* InOwningListDataObject)
+void UEMRFrontendCommonListEntryWidgetBase::OnOwningListDataObjectSet(UEMRListDataObjectBase* InOwningListDataObject)
 {
 	if (CommonTextBlock_SettingDisplayName)
 	{
@@ -100,12 +100,12 @@ void UEMRCommonListEntryWidgetBase::OnOwningListDataObjectSet(UEMRListDataObject
 }
 
 
-void UEMRCommonListEntryWidgetBase::OnOwningListDataObjectModified(UEMRListDataObjectBase* OwningModifiedListData, EOptionsListDataModifyReason ModifyReason)
+void UEMRFrontendCommonListEntryWidgetBase::OnOwningListDataObjectModified(UEMRListDataObjectBase* OwningModifiedListData, EOptionsListDataModifyReason ModifyReason)
 {
 }
 
 
-void UEMRCommonListEntryWidgetBase::OnOwningDependencyDataObjectModified(UEMRListDataObjectBase* OwningModifiedDependencyData, EOptionsListDataModifyReason ModifyReason)
+void UEMRFrontendCommonListEntryWidgetBase::OnOwningDependencyDataObjectModified(UEMRListDataObjectBase* OwningModifiedDependencyData, EOptionsListDataModifyReason ModifyReason)
 {
 	if (CachedOwningDataObject)
 	{
@@ -114,7 +114,7 @@ void UEMRCommonListEntryWidgetBase::OnOwningDependencyDataObjectModified(UEMRLis
 }
 
 
-void UEMRCommonListEntryWidgetBase::OnToggleEditableState(bool bIsEditable)
+void UEMRFrontendCommonListEntryWidgetBase::OnToggleEditableState(bool bIsEditable)
 {
 	if (CommonTextBlock_SettingDisplayName)
 	{
@@ -123,7 +123,7 @@ void UEMRCommonListEntryWidgetBase::OnToggleEditableState(bool bIsEditable)
 }
 
 
-void UEMRCommonListEntryWidgetBase::SelectThisEntryWidget()
+void UEMRFrontendCommonListEntryWidgetBase::SelectThisEntryWidget()
 {
 	CastChecked<UListView>(GetOwningListView())->SetSelectedItem(GetListItem());
 }
