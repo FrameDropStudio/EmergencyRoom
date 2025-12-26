@@ -11,6 +11,9 @@ class UCommonTextBlock;
 class UCommonLazyImage;
 class UBorder;
 class UEMRTriagePatientCardCommonButton;
+class UEMRPatientUIController;
+class AEMRPatient;
+struct FEMRPatientUIData;
 /**
  * 
  */
@@ -19,6 +22,20 @@ class LOD_API UEMRTriagePatientCard : public UCommonUserWidget
 {
 	GENERATED_BODY()
 	
+public:
+	void InitializeCard(AEMRPatient* InPatient, UEMRPatientUIController* InUIController);
+	void ResetCard();
+
+protected:
+	virtual void NativeDestruct() override;
+
+private:
+	void Cleanup();
+	void UpdateSeverityBorder();
+
+	UFUNCTION()
+	void HandleVitalStatsUpdated(const FEMRPatientUIData& UIData);
+
 	//***** Bound Widgets *****//
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRTriagePatientCardCommonButton> CommonButton_EntryButton;
@@ -47,4 +64,21 @@ class LOD_API UEMRTriagePatientCard : public UCommonUserWidget
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UAnalogSlider> AnalogSlider_PatienceLevel;
 	//***** Bound Widgets *****//
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI|Triage", meta = (AllowPrivateAccess = true))
+	FLinearColor SeverityRedColor = FLinearColor(0.82f, 0.16f, 0.16f, 1.0f);
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI|Triage", meta = (AllowPrivateAccess = true))
+	FLinearColor SeverityYellowColor = FLinearColor(0.93f, 0.83f, 0.12f, 1.0f);
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI|Triage", meta = (AllowPrivateAccess = true))
+	FLinearColor SeverityGreenColor = FLinearColor(0.13f, 0.65f, 0.18f, 1.0f);
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI|Triage", meta = (AllowPrivateAccess = true))
+	FLinearColor SeverityBlackColor = FLinearColor(0.05f, 0.05f, 0.05f, 1.0f);
+
+	UPROPERTY()
+	TObjectPtr<UEMRPatientUIController> UIController;
+
+	TWeakObjectPtr<AEMRPatient> Patient;
 };
