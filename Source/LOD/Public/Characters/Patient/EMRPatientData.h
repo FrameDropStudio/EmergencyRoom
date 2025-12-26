@@ -56,15 +56,15 @@ public:
 	static FPrimaryAssetType GetPatientAssetType();
 	
 	
-        // Identity Getters
-        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-        FText GetRandomName() const;
+    // Identity Getters
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+    FText GetRandomName() const;
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-        int32 GetRandomAge() const;
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+    int32 GetRandomAge() const;
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-        FGameplayTag GetRandomBloodType() const;
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+    FGameplayTag GetRandomBloodType() const;
 
     UFUNCTION(BlueprintPure, Category = "EMR|Patient")
     FGameplayTag GetParticularity() const { return Type; }
@@ -80,9 +80,9 @@ public:
 	FGameplayTagContainer GetSymptoms() const { return Symptoms; }
 
 	
-        // Visual Getters
-        UFUNCTION(BlueprintPure, Category = "EMR|Patient")
-        TSoftObjectPtr<UTexture2D> GetPortrait() const { return Portrait; }
+    // Visual Getters
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient")
+    TSoftObjectPtr<UTexture2D> GetPortrait() const { return Portrait; }
 
 	// GAS Getters
     UFUNCTION(BlueprintPure, Category = "EMR|Patient")
@@ -105,9 +105,9 @@ public:
 
 	
 private:
-        // Identity
-        UPROPERTY(EditAnywhere, Category = "EMR|Identity")
-        TObjectPtr<const UEMRPatientIdentityPoolData> IdentityPool;
+    // Identity
+    UPROPERTY(EditAnywhere, Category = "EMR|Identity")
+    TObjectPtr<const UEMRPatientIdentityPoolData> IdentityPool;
 
     UPROPERTY(EditAnywhere, Category = "EMR|Identity", meta = (Categories = "EMR.Patient.Type"))
     FGameplayTag Type;
@@ -124,9 +124,9 @@ private:
 	FGameplayTagContainer Symptoms;
 	
 
-        // Visual
-        UPROPERTY(EditAnywhere, Category = "EMR|Visual")
-        TSoftObjectPtr<UTexture2D> Portrait;
+    // Visual
+    UPROPERTY(EditAnywhere, Category = "EMR|Visual")
+    TSoftObjectPtr<UTexture2D> Portrait;
 
 
     // GAS
