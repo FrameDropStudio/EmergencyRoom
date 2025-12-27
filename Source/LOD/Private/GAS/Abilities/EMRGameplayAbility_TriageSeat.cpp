@@ -153,6 +153,11 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 								return;
 							}
 
+							if (!PushedWidget->IsActivated())
+							{
+								PushedWidget->ActivateWidget();
+							}
+
 							UEMRTransparentCommonActivatableWidget* TransparentWidget = Cast<UEMRTransparentCommonActivatableWidget>(PushedWidget);
 							if (!TransparentWidget)
 							{
