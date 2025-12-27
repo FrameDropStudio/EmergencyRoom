@@ -57,3 +57,8 @@ FTransform AEMRTriageSeat::GetSeatTransform() const
 {
 	return SeatPoint ? SeatPoint->GetComponentTransform() : GetActorTransform();
 }
+
+USceneComponent* AEMRTriageSeat::GetSeatPointComponent() const
+{
+	return SeatPoint;
+}
