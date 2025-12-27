@@ -2,7 +2,6 @@
 
 #include "GameFramework/PlayerController.h"
 #include "UI/Common/EMRPreferredFocusWidgetInterface.h"
-#include "UI/Frontend/Utils/DebugHelper.h"
 
 
 void UEMRTransparentCommonActivatableWidget::SetFocusTargetWidget(UWidget* InFocusTargetWidget)
