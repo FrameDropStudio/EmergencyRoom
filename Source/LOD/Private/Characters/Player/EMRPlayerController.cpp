@@ -403,7 +403,10 @@ void AEMRPlayerController::SpawnHUDWidgets()
     {
         if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
         {
-            UISubsystem->CreatePrimaryLayoutWidget(PrimaryLayoutWidgetClass.Get());
+            if (!UISubsystem->GetPrimaryLayoutWidget())
+            {
+                UISubsystem->CreatePrimaryLayoutWidget(PrimaryLayoutWidgetClass.Get());
+            }
         }
     }
 
