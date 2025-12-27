@@ -58,7 +58,6 @@ void AEMRPlayerController::AcknowledgePossession(class APawn* InPawn)
 		PS->TryInitAbilityActorInfo();
 	}
 
-	SpawnHUDWidgets();
 	BindToRunState();
 	UpdateNightShiftWidgetsVisibility();
 }
@@ -697,6 +696,7 @@ void AEMRPlayerController::UnbindFromRunState()
 
 void AEMRPlayerController::HandleRunPhaseChanged(EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/)
 {
+    SpawnHUDWidgets();
     UpdateNightShiftWidgetsVisibility();
 }
 
@@ -709,10 +709,6 @@ void AEMRPlayerController::UpdateNightShiftWidgetsVisibility()
         RunGS ? static_cast<int32>(RunGS->GetRunPhase()) : -1,
         bIsInHub ? TEXT("true") : TEXT("false"),
         NightShiftSelectionWidget ? TEXT("true") : TEXT("false"));
-    if (bIsInHub && !NightShiftSelectionWidget)
-    {
-        SpawnHUDWidgets();
-    }
     if (NightShiftSelectionWidget)
     {
         if (bIsInHub)
