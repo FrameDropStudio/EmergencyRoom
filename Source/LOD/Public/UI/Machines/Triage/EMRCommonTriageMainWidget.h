@@ -2,8 +2,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
+#include "CommonActivatableWidget.h"
 #include "UI/Common/EMRPreferredFocusWidgetInterface.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "EMRCommonTriageMainWidget.generated.h"
 
 class UCommonTileView;
@@ -13,12 +14,12 @@ class UEMRWaitingSeatComponent;
 class UUserWidget;
 class UWidget;
 class AActor;
+
+DECLARE_MULTICAST_DELEGATE(FOnTriageWidgetDeactivated);
 /**
  * 
  */
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
-DECLARE_MULTICAST_DELEGATE(FOnTriageWidgetDeactivated);
-
 class LOD_API UEMRCommonTriageMainWidget : public UEMRFrontendCommonActivatableWidgetBase, public IEMRPreferredFocusWidgetInterface
 {
 	GENERATED_BODY()

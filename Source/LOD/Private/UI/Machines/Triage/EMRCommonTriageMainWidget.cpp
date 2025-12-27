@@ -12,6 +12,7 @@
 #include "UI/Machines/Triage/EMRTriagePatientCardObject.h"
 #include "UI/Patient/EMRPatientUIController.h"
 
+
 void UEMRCommonTriageMainWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
