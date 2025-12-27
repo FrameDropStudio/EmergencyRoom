@@ -76,7 +76,8 @@ void UEMRTransparentCommonActivatableWidget::ApplyFocusToTarget()
 	{
 		return;
 	}
-
+	
+	
 	FInputModeGameAndUI InputMode;
 	InputMode.SetHideCursorDuringCapture(false);
 	InputMode.SetWidgetToFocus(PreferredWidget->TakeWidget());
