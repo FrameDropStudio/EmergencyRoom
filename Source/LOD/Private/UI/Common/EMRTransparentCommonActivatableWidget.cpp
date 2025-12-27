@@ -22,6 +22,12 @@ void UEMRTransparentCommonActivatableWidget::NativeOnActivated()
 	Super::NativeOnActivated();
 
 	ApplyFocusToTarget();
+
+	if (APlayerController* PlayerController = GetOwningPlayer())
+	{
+		bWasIgnoringLookInput = PlayerController->IsLookInputIgnored();
+		PlayerController->SetIgnoreLookInput(true);
+	}
 }
 
 
@@ -30,6 +36,7 @@ void UEMRTransparentCommonActivatableWidget::NativeOnDeactivated()
 	APlayerController* PlayerController = GetOwningPlayer();
 	if (PlayerController)
 	{
+		PlayerController->SetIgnoreLookInput(bWasIgnoringLookInput);
 		PlayerController->SetInputMode(FInputModeGameOnly());
 		PlayerController->SetShowMouseCursor(false);
 	}
