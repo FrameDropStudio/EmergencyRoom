@@ -17,7 +17,7 @@ void UEMRCommonTriageMainWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
-	UE_LOG(LogTemp, Warning, TEXT("[CommonTriage] NativeConstruct widget=%s owningPlayer=%s"),
+	UE_LOG(LogTemp, Warning, TEXT("[EMRUI][CommonTriage] NativeConstruct widget=%s owningPlayer=%s"),
 		*GetName(), GetOwningPlayer() ? *GetOwningPlayer()->GetName() : TEXT("None"));
 
 	if (CommonTileView_PatientCards)
@@ -53,7 +53,7 @@ void UEMRCommonTriageMainWidget::NativeOnActivated()
 {
 	Super::NativeOnActivated();
 
-	UE_LOG(LogTemp, Warning, TEXT("[CommonTriage] Activated widget=%s owningPlayer=%s"),
+	UE_LOG(LogTemp, Warning, TEXT("[EMRUI][CommonTriage] Activated widget=%s owningPlayer=%s"),
 		*GetName(), GetOwningPlayer() ? *GetOwningPlayer()->GetName() : TEXT("None"));
 
 	ApplyFocusToPreferredWidget();
@@ -111,18 +111,18 @@ void UEMRCommonTriageMainWidget::ApplyFocusToPreferredWidget()
 	UWidget* PreferredWidget = ResolvePreferredFocusWidget();
 	if (!PreferredWidget)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[CommonTriage] Preferred focus widget not found"));
+		UE_LOG(LogTemp, Warning, TEXT("[EMRUI][CommonTriage] Preferred focus widget not found"));
 		return;
 	}
 
 	APlayerController* PlayerController = GetOwningPlayer();
 	if (!PlayerController)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[CommonTriage] Missing owning player controller when applying focus"));
+		UE_LOG(LogTemp, Warning, TEXT("[EMRUI][CommonTriage] Missing owning player controller when applying focus"));
 		return;
 	}
 
-	UE_LOG(LogTemp, Warning, TEXT("[CommonTriage] Applying focus to %s"), *PreferredWidget->GetName());
+	UE_LOG(LogTemp, Warning, TEXT("[EMRUI][CommonTriage] Applying focus to %s"), *PreferredWidget->GetName());
 
 	FInputModeGameAndUI InputMode;
 	InputMode.SetHideCursorDuringCapture(false);

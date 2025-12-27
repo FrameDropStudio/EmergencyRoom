@@ -23,7 +23,7 @@ UEMRUIManagerSubsystem* UEMRUIManagerSubsystem::Get(const UObject* WorldContextO
 				UEMRUIManagerSubsystem* Subsystem = LocalPlayer->GetSubsystem<UEMRUIManagerSubsystem>();
 				if (!Subsystem)
 				{
-					UE_LOG(LogTemp, Warning, TEXT("[UIManager] Failed to get UI manager subsystem from local player"));
+					UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] Failed to get UI manager subsystem from local player"));
 				}
 				return Subsystem;
 			}
@@ -58,7 +58,7 @@ UEMRCommonPrimaryLayoutWidget* UEMRUIManagerSubsystem::CreatePrimaryLayoutWidget
 {
 	if (IsValid(CreatedPrimaryLayout))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[UIManager] PrimaryLayout already created: %s"), *CreatedPrimaryLayout->GetName());
+		UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] PrimaryLayout already created: %s"), *CreatedPrimaryLayout->GetName());
 		return CreatedPrimaryLayout;
 	}
 
@@ -92,7 +92,7 @@ UEMRCommonPrimaryLayoutWidget* UEMRUIManagerSubsystem::CreatePrimaryLayoutWidget
 	}
 
 	CreatedWidget->AddToViewport();
-	UE_LOG(LogTemp, Warning, TEXT("[UIManager] PrimaryLayout created and added to viewport: %s"), *CreatedWidget->GetName());
+	UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] PrimaryLayout created and added to viewport: %s"), *CreatedWidget->GetName());
 
 	CreatedPrimaryLayout = CreatedWidget;
 	return CreatedPrimaryLayout;
@@ -103,7 +103,7 @@ void UEMRUIManagerSubsystem::RegisterCreatedPrimaryLayoutWidget(UEMRCommonPrimar
 {
 	check(InCreatedWidget);
 
-	UE_LOG(LogTemp, Warning, TEXT("[UIManager] PrimaryLayout registered: %s"), *InCreatedWidget->GetName());
+	UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] PrimaryLayout registered: %s"), *InCreatedWidget->GetName());
 	CreatedPrimaryLayout = InCreatedWidget;
 }
 
@@ -113,7 +113,7 @@ void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWi
 
 	if (!CreatedPrimaryLayout)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[UIManager] PushSoftWidgetToStackAsync called without a CreatedPrimaryLayout. StackTag=%s Class=%s"),
+		UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] PushSoftWidgetToStackAsync called without a CreatedPrimaryLayout. StackTag=%s Class=%s"),
 			*InWidgetStackTag.ToString(), *InSoftWidgetClass.ToSoftObjectPath().ToString());
 	}
 
@@ -125,13 +125,13 @@ void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWi
 				UClass* LoadedWidgetClass = InSoftWidgetClass.Get();
 				check(LoadedWidgetClass && CreatedPrimaryLayout);
 
-				UE_LOG(LogTemp, Warning, TEXT("[UIManager] Loaded widget class: %s for stack %s"),
+				UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] Loaded widget class: %s for stack %s"),
 					*LoadedWidgetClass->GetName(), *InWidgetStackTag.ToString());
 
 				UCommonActivatableWidgetContainerBase* FoundWidgetStack = CreatedPrimaryLayout->FindWidgetStackByTag(InWidgetStackTag);
 				check(FoundWidgetStack);
 
-				UE_LOG(LogTemp, Warning, TEXT("[UIManager] Found widget stack: %s"), *FoundWidgetStack->GetName());
+				UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] Found widget stack: %s"), *FoundWidgetStack->GetName());
 
 				UEMRFrontendCommonActivatableWidgetBase* CreatedWidget = FoundWidgetStack->AddWidget<UEMRFrontendCommonActivatableWidgetBase>(
 					LoadedWidgetClass,
