@@ -633,6 +633,9 @@ void AEMRPlayerController::HandlePendingTravelUpdated()
         return;
     }
 
+    SetShowMouseCursor(false);
+    SetInputMode(FInputModeGameOnly());
+
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][PlayerController] ClientTravel -> %s"), *TravelURL);
     ClientTravel(TravelURL, TRAVEL_Relative, true, FGuid());
 }
