@@ -85,6 +85,28 @@ UEMRCommonPrimaryLayoutWidget* UEMRUIManagerSubsystem::CreatePrimaryLayoutWidget
 
 	UEMRCommonPrimaryLayoutWidget* CreatedWidget = CreateWidget<UEMRCommonPrimaryLayoutWidget>(PC, InWidgetClass);
 
+	if (!InWidgetClass)
+	{
+		UE_LOG(LogTemp, Error, TEXT("CreatePrimaryLayoutWidget: InWidgetClass is null"));
+		return nullptr;
+	}
+
+	// Vérifier que la classe est bien chargée
+	if (!InWidgetClass->IsValidLowLevel())
+	{
+		UE_LOG(LogTemp, Error, TEXT("CreatePrimaryLayoutWidget: InWidgetClass is not valid"));
+		return nullptr;
+	}
+
+	// Vérifier l'héritage
+	if (!InWidgetClass->IsChildOf(UEMRCommonPrimaryLayoutWidget::StaticClass()))
+	{
+		UE_LOG(LogTemp, Error, TEXT("CreatePrimaryLayoutWidget: InWidgetClass does not inherit from UEMRCommonPrimaryLayoutWidget"));
+		return nullptr;
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("CreatePrimaryLayoutWidget: Creating widget of class %s"), *InWidgetClass->GetName());
+	
 	if (!CreatedWidget)
 	{
 		UE_LOG(LogTemp, Error, TEXT("CreatePrimaryLayoutWidget: CreateWidget failed"));
@@ -106,6 +128,7 @@ void UEMRUIManagerSubsystem::RegisterCreatedPrimaryLayoutWidget(UEMRCommonPrimar
 	UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] PrimaryLayout registered: %s"), *InCreatedWidget->GetName());
 	CreatedPrimaryLayout = InCreatedWidget;
 }
+
 
 void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWidgetStackTag, TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> InSoftWidgetClass, TFunction<void(EAsyncPushWidgetState, UEMRFrontendCommonActivatableWidgetBase*)> AsyncPushStateCallback)
 {

@@ -95,8 +95,9 @@ private:
         UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
         TSubclassOf<UEMRShopWidget> ShopWidgetClass;
 
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
-        TSubclassOf<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutWidgetClass;
+		UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+		TSoftClassPtr<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutWidgetClass;
+
 
         UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
         TSubclassOf<UEMRNightShiftStatusWidget> NightShiftStatusWidgetClass;

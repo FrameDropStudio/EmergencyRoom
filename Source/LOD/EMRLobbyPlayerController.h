@@ -35,8 +35,8 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
     TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> LobbyMenuWidgetClass;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
-    TSubclassOf<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutWidgetClass;
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+	TSoftClassPtr<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutWidgetClass;
 
     /** Instance of the lobby UI for this player. */
     UPROPERTY()

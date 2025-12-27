@@ -16,6 +16,7 @@ void UEMRCommonPrimaryLayoutWidget::NativeOnInitialized()
 	}
 }
 
+
 UCommonActivatableWidgetContainerBase* UEMRCommonPrimaryLayoutWidget::FindWidgetStackByTag(const FGameplayTag& Intag) const
 {
 	if (!RegisteredWidgetStackMap.Contains(Intag))

@@ -24,7 +24,7 @@
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Reference/EMREmergencyBookWidget.h"
 #include "Interaction/EMRBaseMachine.h"
-
+#include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
 
 
 void AEMRPlayerController::OnPossess(APawn* InPawn)
@@ -389,7 +389,7 @@ void AEMRPlayerController::SpawnHUDWidgets()
     {
         if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
         {
-            UISubsystem->CreatePrimaryLayoutWidget(PrimaryLayoutWidgetClass);
+            UISubsystem->CreatePrimaryLayoutWidget(PrimaryLayoutWidgetClass.Get());
         }
     }
 

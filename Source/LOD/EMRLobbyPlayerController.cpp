@@ -8,6 +8,7 @@
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "GameFramework/GameModeBase.h"
+#include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
 
 void AEMRLobbyPlayerController::ServerSetReadyState_Implementation(bool bIsReady)
 {
@@ -54,11 +55,11 @@ void AEMRLobbyPlayerController::ShowLobbyWidget()
         return;
     }
 
-    if (PrimaryLayoutWidgetClass)
+    if (PrimaryLayoutWidgetClass.IsValid())
     {
         if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
         {
-            UISubsystem->CreatePrimaryLayoutWidget(PrimaryLayoutWidgetClass);
+            UISubsystem->CreatePrimaryLayoutWidget(PrimaryLayoutWidgetClass.Get());
         }
     }
 
