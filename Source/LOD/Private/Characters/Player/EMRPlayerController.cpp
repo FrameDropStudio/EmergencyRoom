@@ -477,7 +477,7 @@ void AEMRPlayerController::HandlePendingTravelUpdated()
 
 
 
-/*void AEMRPlayerController::OpenMachineInteractionUI(AEMRPatient* Patient, FGameplayTag MachineType)
+void AEMRPlayerController::OpenMachineInteractionUI(AEMRPatient* Patient, FGameplayTag MachineType)
 {
     if (!Patient || !MachineType.IsValid())
     {
@@ -571,4 +571,3 @@ void AEMRPlayerController::OnCloseMachineUI()
         CloseMachineInteractionUI();
     }
 }
-*/

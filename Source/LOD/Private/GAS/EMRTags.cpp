@@ -485,6 +485,7 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(OptionsScreen, "EMR.UI.Widgets.OptionsScreen", "OptionsScreen widget");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(ConfirmScreen, "EMR.UI.Widgets.ConfirmScreen", "ConfirmScreen widget");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(KeyRemapScreen, "EMR.UI.Widgets.KeyRemapScreen", "KeyRemapScreen widget");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(TriageScreen, "EMR.UI.Widgets.TriageScreen", "TriageScreen widget");
 		}
 
 		namespace OptionsImages

@@ -432,6 +432,7 @@ namespace EMRTags
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(OptionsScreen);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(ConfirmScreen);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(KeyRemapScreen);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(TriageScreen);
 		}
 
 		namespace OptionsImages

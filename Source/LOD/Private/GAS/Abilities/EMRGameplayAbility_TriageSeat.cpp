@@ -48,7 +48,7 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 		return;
 	}
 
-	AEMRTriageSeat* SeatActor = TriggerEventData ? Cast<AEMRTriageSeat>(TriggerEventData->Target.Get()) : nullptr;
+	AEMRTriageSeat* SeatActor = const_cast<AEMRTriageSeat*>(Cast<AEMRTriageSeat>(TriggerEventData->Target.Get()));
 	if (!SeatActor)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[GA_TriageSeat] Missing triage seat in event data"));
