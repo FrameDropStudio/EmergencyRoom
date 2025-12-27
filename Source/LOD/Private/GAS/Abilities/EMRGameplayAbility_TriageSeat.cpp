@@ -6,12 +6,9 @@
 #include "GameFramework/PlayerController.h"
 #include "GAS/EMRTags.h"
 #include "Interaction/EMRTriageSeat.h"
-#include "UI/Common/EMRTransparentCommonActivatableWidget.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Machines/Triage/EMRCommonTriageMainWidget.h"
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
-#include "Blueprint/WidgetBlueprintLibrary.h"
-#include "UI/Frontend/Utils/DebugHelper.h"
 
 UEMRGameplayAbility_TriageSeat::UEMRGameplayAbility_TriageSeat()
 {
@@ -23,7 +20,6 @@ UEMRGameplayAbility_TriageSeat::UEMRGameplayAbility_TriageSeat()
 	TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
 	AbilityTriggers.Add(TriggerData);
 
-	TransparentActivatableWidgetClass = UEMRTransparentCommonActivatableWidget::StaticClass();
 	TriageWidgetStackTag = EMRTags::UI::WidgetStack::GameHud;
 }
 
@@ -105,76 +101,40 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 	APlayerController* PlayerController = Cast<APlayerController>(PlayerCharacter->GetController());
 	if (PlayerController && ActorInfo && ActorInfo->IsLocallyControlled())
 	{
-		TArray<UUserWidget*> TriageWidgets;
-		UWidgetBlueprintLibrary::GetAllWidgetsOfClass(PlayerCharacter, TriageWidgets, UEMRCommonTriageMainWidget::StaticClass(), false);
-
-		if (TriageWidgets.Num() > 0)
+		if (TriageMainWidgetClass.IsNull())
 		{
-			if (UEMRCommonTriageMainWidget* TriageWidget = Cast<UEMRCommonTriageMainWidget>(TriageWidgets[0]))
-			{
-				UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(PlayerCharacter);
-				if (UISubsystem)
+			UE_LOG(LogTemp, Warning, TEXT("[GA_TriageSeat] Missing triage main widget class"));
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+			return;
+		}
+
+		UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(PlayerCharacter);
+		if (UISubsystem)
+		{
+			const TWeakObjectPtr<AEMRPlayerCharacter> WeakPlayer = PlayerCharacter;
+			const TWeakObjectPtr<AEMRTriageSeat> WeakSeat = SeatActor;
+			const TWeakObjectPtr<APlayerController> WeakPlayerController = PlayerController;
+
+			UISubsystem->PushSoftWidgetToStackAsync(
+				TriageWidgetStackTag,
+				TriageMainWidgetClass,
+				[WeakPlayer, WeakSeat, WeakPlayerController](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
 				{
-					const TWeakObjectPtr<AEMRPlayerCharacter> WeakPlayer = PlayerCharacter;
-					const TWeakObjectPtr<AEMRTriageSeat> WeakSeat = SeatActor;
-					const TWeakObjectPtr<UEMRCommonTriageMainWidget> WeakTriageWidget = TriageWidget;
-					const TWeakObjectPtr<APlayerController> WeakPlayerController = PlayerController;
+					if (!PushedWidget)
+					{
+						return;
+					}
 
-					UISubsystem->PushSoftWidgetToStackAsync(
-						TriageWidgetStackTag,
-						TransparentActivatableWidgetClass,
-						[WeakPlayer, WeakSeat, WeakTriageWidget, WeakPlayerController](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+					if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
+					{
+						if (APlayerController* Controller = WeakPlayerController.Get())
 						{
-							if (!PushedWidget)
-							{
-								return;
-							}
+							PushedWidget->SetOwningPlayer(Controller);
+						}
 
-							if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
-							{
-								if (APlayerController* Controller = WeakPlayerController.Get())
-								{
-									PushedWidget->SetOwningPlayer(Controller);
-								}
-
-								if (UEMRTransparentCommonActivatableWidget* TransparentWidget = Cast<UEMRTransparentCommonActivatableWidget>(PushedWidget))
-								{
-									if (WeakTriageWidget.IsValid())
-									{
-										TransparentWidget->SetFocusTargetWidget(WeakTriageWidget.Get());
-									}
-								}
-
-								return;
-							}
-
-							if (PushState != EAsyncPushWidgetState::AfterPush)
-							{
-								return;
-							}
-
-							if (!PushedWidget->IsActivated())
-							{
-								PushedWidget->ActivateWidget();
-							}
-
-							UEMRTransparentCommonActivatableWidget* TransparentWidget = Cast<UEMRTransparentCommonActivatableWidget>(PushedWidget);
-							if (!TransparentWidget)
-							{
-								return;
-							}
-
-							if (WeakTriageWidget.IsValid())
-							{
-								TransparentWidget->SetFocusTargetWidget(WeakTriageWidget.Get());
-							}
-
-							if (!PushedWidget->IsActivated())
-							{
-								PushedWidget->ActivateWidget();
-							}
-
-							TransparentWidget->OnTransparentWidgetDeactivated.AddLambda([WeakPlayer, WeakSeat]()
+						if (UEMRCommonTriageMainWidget* TriageWidget = Cast<UEMRCommonTriageMainWidget>(PushedWidget))
+						{
+							TriageWidget->OnTriageWidgetDeactivated.AddLambda([WeakPlayer, WeakSeat]()
 							{
 								AEMRPlayerCharacter* Player = WeakPlayer.Get();
 								if (!Player)
@@ -194,9 +154,25 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 									Player->SetActorTransform(Seat->GetExitTransform(), false, nullptr, ETeleportType::TeleportPhysics);
 								}
 							});
-						});
-				}
-			}
+						}
+
+						return;
+					}
+
+					if (PushState != EAsyncPushWidgetState::AfterPush)
+					{
+						return;
+					}
+
+					if (!PushedWidget->IsActivated())
+					{
+						PushedWidget->ActivateWidget();
+					}
+				});
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[GA_TriageSeat] Missing UI manager subsystem"));
 		}
 	}
 

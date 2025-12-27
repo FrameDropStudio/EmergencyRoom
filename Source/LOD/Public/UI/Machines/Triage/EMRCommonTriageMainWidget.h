@@ -2,7 +2,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "CommonUserWidget.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Common/EMRPreferredFocusWidgetInterface.h"
 #include "EMRCommonTriageMainWidget.generated.h"
 
@@ -17,21 +17,28 @@ class AActor;
  * 
  */
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
-class LOD_API UEMRCommonTriageMainWidget : public UCommonUserWidget, public IEMRPreferredFocusWidgetInterface
+DECLARE_MULTICAST_DELEGATE(FOnTriageWidgetDeactivated);
+
+class LOD_API UEMRCommonTriageMainWidget : public UEMRFrontendCommonActivatableWidgetBase, public IEMRPreferredFocusWidgetInterface
 {
 	GENERATED_BODY()
 	
 public:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
-	
+	virtual void NativeOnActivated() override;
+	virtual void NativeOnDeactivated() override;
 
 	virtual UWidget* GetPreferredFocusWidget_Implementation() const override;
+
+	FOnTriageWidgetDeactivated OnTriageWidgetDeactivated;
 	
 private:
 	void RefreshPatientCards();
 	void ClearPatientCards();
 	UEMRWaitingRoomManagerComponent* ResolveWaitingRoomManager();
+	UWidget* ResolvePreferredFocusWidget() const;
+	void ApplyFocusToPreferredWidget();
 
 	UFUNCTION()
 	void OnSeatAssigned(UEMRWaitingSeatComponent* Seat, AActor* PatientActor);
@@ -56,4 +63,6 @@ private:
 
 	UPROPERTY()
 	TWeakObjectPtr<UEMRWaitingRoomManagerComponent> WaitingRoomManager;
+
+	bool bWasIgnoringLookInput = false;
 };
