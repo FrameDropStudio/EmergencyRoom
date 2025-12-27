@@ -6,6 +6,7 @@
 #include "GenericTeamAgentInterface.h"
 #include "Interfaces/EMRGameplayEventInterface.h"
 #include "Shop/EMRShopTypes.h"
+#include "Framework/EMRNightShiftGameState.h"
 #include "EMRPlayerController.generated.h"
 
 
@@ -15,10 +16,15 @@ class AEMRPatient;
 struct FShoppingCartEntry;
 class UInputAction;
 class UInputMappingContext;
-class UEMRGameplayWidget;
 class UEMREmergencyBookWidget;
 class AEMRPlayerCharacter;
 class UEMRNightShiftDefinition;
+class UEMRShopWidget;
+class UEMRNightShiftStatusWidget;
+class UEMRHubNightShiftSelectionWidget;
+class UEMRNightShiftSummaryWidget;
+class AEMRNightShiftGameState;
+class UWidget;
 
 
 UCLASS()
@@ -56,10 +62,20 @@ public:
         void Server_SelectNightShiftByIndex(int32 OfferIndex);
 
 private:
-        void SpawnGameplayWidget();
+        void SpawnHUDWidgets();
+        void BindToRunState();
+        void UnbindFromRunState();
+        void HandleRunPhaseChanged(EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/);
+        void UpdateNightShiftWidgetsVisibility();
+        void UpdateInputStateForHub(bool bIsInHub);
+        UWidget* GetHubWidgetToFocus() const;
 
         UFUNCTION()
         void ToggleShopVisibility();
+        void OpenShop();
+        void CloseShop();
+        void ApplyInputModeForShop();
+        bool IsInHubPhase() const;
 
         void OpenEmergencyBook();
         void CloseEmergencyBook();
@@ -71,14 +87,32 @@ private:
         virtual bool SendGameplayEventToActor(AActor* TargetActor, FGameplayTag EventTag, const FGameplayEventData& Payload) override;
 
 
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
-        TSubclassOf<UEMRGameplayWidget> GameplayWidgetClass;
-
         UPROPERTY(VisibleDefaultsOnly, Category = "EMR|Essential Variables")
         TObjectPtr<AEMRPlayerCharacter> PlayerCharacter = nullptr;
 
-        UPROPERTY(VisibleDefaultsOnly)
-        TObjectPtr<UEMRGameplayWidget> GameplayWidget = nullptr;
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+        TSubclassOf<UEMRShopWidget> ShopWidgetClass;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+        TSubclassOf<UEMRNightShiftStatusWidget> NightShiftStatusWidgetClass;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+        TSubclassOf<UEMRHubNightShiftSelectionWidget> NightShiftSelectionWidgetClass;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+        TSubclassOf<UEMRNightShiftSummaryWidget> NightShiftSummaryWidgetClass;
+
+        UPROPERTY(VisibleDefaultsOnly, Category = "EMR|UI")
+        TObjectPtr<UEMRShopWidget> ShopWidget = nullptr;
+
+        UPROPERTY(VisibleDefaultsOnly, Category = "EMR|UI")
+        TObjectPtr<UEMRNightShiftStatusWidget> NightShiftStatusWidget = nullptr;
+
+        UPROPERTY(VisibleDefaultsOnly, Category = "EMR|UI")
+        TObjectPtr<UEMRHubNightShiftSelectionWidget> NightShiftSelectionWidget = nullptr;
+
+        UPROPERTY(VisibleDefaultsOnly, Category = "EMR|UI")
+        TObjectPtr<UEMRNightShiftSummaryWidget> NightShiftSummaryWidget = nullptr;
 
         UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
         TSubclassOf<UEMREmergencyBookWidget> EmergencyBookWidgetClass;
@@ -89,6 +123,10 @@ private:
         bool bEmergencyBookCursorVisibleBeforeOpen = false;
         bool bWasIgnoringMoveInputBeforeMachineUI = false;
         bool bWasIgnoringLookInputBeforeMachineUI = false;
+        bool bIsShopOpen = false;
+
+        TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
+        FDelegateHandle RunPhaseChangedHandle;
 
 
         UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")

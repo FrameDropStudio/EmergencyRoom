@@ -9,13 +9,17 @@
 #include "GAS/EMRTags.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Blueprint/UserWidget.h"
+#include "Components/Widget.h"
 #include "Shop/EMRShopTypes.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "UI/Machines/EMRBaseMachineTaskWidget.h"
 #include "UI/Machines/EMRMachineInteractionWidget.h"
 #include "Framework/EMRNightShiftGameState.h"
-#include "UI/EMRGameplayWidget.h"
+#include "UI/EMRNightShiftStatusWidget.h"
+#include "UI/Hub/EMRHubNightShiftSelectionWidget.h"
+#include "UI/Hub/EMRNightShiftSummaryWidget.h"
+#include "UI/Shop/EMRShopWidget.h"
 #include "UI/Reference/EMREmergencyBookWidget.h"
 #include "Interaction/EMRBaseMachine.h"
 
@@ -52,7 +56,9 @@ void AEMRPlayerController::AcknowledgePossession(class APawn* InPawn)
 		PS->TryInitAbilityActorInfo();
 	}
 
-	SpawnGameplayWidget();
+	SpawnHUDWidgets();
+	BindToRunState();
+	UpdateNightShiftWidgetsVisibility();
 }
 
 
@@ -69,6 +75,9 @@ void AEMRPlayerController::BeginPlay()
             HandlePendingTravelUpdated();
         }
     }
+
+    BindToRunState();
+    UpdateNightShiftWidgetsVisibility();
 }
 
 
@@ -87,6 +96,9 @@ void AEMRPlayerController::OnRep_PlayerState()
             HandlePendingTravelUpdated();
         }
     }
+
+    BindToRunState();
+    UpdateNightShiftWidgetsVisibility();
 }
 
 
@@ -100,6 +112,8 @@ void AEMRPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
         }
         PendingTravelDelegateHandle.Reset();
     }
+
+    UnbindFromRunState();
 
     Super::EndPlay(EndPlayReason);
 }
@@ -362,27 +376,130 @@ void AEMRPlayerController::Server_SelectNightShiftByIndex_Implementation(int32 O
 }
 
 
-void AEMRPlayerController::SpawnGameplayWidget()
+void AEMRPlayerController::SpawnHUDWidgets()
 {
-    if (!GameplayWidgetClass || !IsLocalPlayerController())
+    if (!IsLocalPlayerController())
     {
         return;
     }
 
-    GameplayWidget = CreateWidget<UEMRGameplayWidget>(this, GameplayWidgetClass);
-    if (GameplayWidget)
+    if (!ShopWidget && ShopWidgetClass)
     {
-        GameplayWidget->AddToViewport();
+        ShopWidget = CreateWidget<UEMRShopWidget>(this, ShopWidgetClass);
+        if (ShopWidget)
+        {
+            ShopWidget->AddToViewport();
+
+            FWidgetTransform ShopTransform;
+            ShopTransform.Scale = FVector2D::ZeroVector;
+            ShopWidget->SetRenderTransform(ShopTransform);
+            ShopWidget->SetVisibility(ESlateVisibility::HitTestInvisible);
+        }
+    }
+
+    if (!NightShiftStatusWidget && NightShiftStatusWidgetClass)
+    {
+        NightShiftStatusWidget = CreateWidget<UEMRNightShiftStatusWidget>(this, NightShiftStatusWidgetClass);
+        if (NightShiftStatusWidget)
+        {
+            NightShiftStatusWidget->AddToViewport();
+        }
+    }
+
+    if (!NightShiftSelectionWidget && NightShiftSelectionWidgetClass)
+    {
+        NightShiftSelectionWidget = CreateWidget<UEMRHubNightShiftSelectionWidget>(this, NightShiftSelectionWidgetClass);
+        if (NightShiftSelectionWidget)
+        {
+            NightShiftSelectionWidget->AddToViewport();
+            NightShiftSelectionWidget->SetVisibility(ESlateVisibility::Collapsed);
+        }
+    }
+
+    if (!NightShiftSummaryWidget && NightShiftSummaryWidgetClass)
+    {
+        NightShiftSummaryWidget = CreateWidget<UEMRNightShiftSummaryWidget>(this, NightShiftSummaryWidgetClass);
+        if (NightShiftSummaryWidget)
+        {
+            NightShiftSummaryWidget->AddToViewport();
+            NightShiftSummaryWidget->SetVisibility(ESlateVisibility::Collapsed);
+        }
     }
 }
 
 
 void AEMRPlayerController::ToggleShopVisibility()
 {
-    if (GameplayWidget)
+    if (!ShopWidget)
     {
-            GameplayWidget->ToggleShopVisibility();
+        return;
     }
+
+    if (bIsShopOpen)
+    {
+        CloseShop();
+    }
+    else
+    {
+        OpenShop();
+    }
+}
+
+
+void AEMRPlayerController::OpenShop()
+{
+    if (!ShopWidget)
+    {
+        return;
+    }
+
+    bIsShopOpen = true;
+    ShopWidget->SetVisibility(ESlateVisibility::Visible);
+    ShopWidget->SetRenderTransform(FWidgetTransform());
+
+    ApplyInputModeForShop();
+    ShopWidget->SetFocus();
+}
+
+
+void AEMRPlayerController::CloseShop()
+{
+    if (ShopWidget)
+    {
+        FWidgetTransform ShopTransform;
+        ShopTransform.Scale = FVector2D::ZeroVector;
+        ShopWidget->SetRenderTransform(ShopTransform);
+        ShopWidget->SetVisibility(ESlateVisibility::HitTestInvisible);
+    }
+
+    bIsShopOpen = false;
+
+    if (IsInHubPhase())
+    {
+        UpdateInputStateForHub(true);
+    }
+    else if (!IsMachineUIOpen() && !(EmergencyBookWidget && EmergencyBookWidget->IsInViewport()))
+    {
+        SetShowMouseCursor(false);
+        SetInputMode(FInputModeGameOnly());
+    }
+}
+
+
+void AEMRPlayerController::ApplyInputModeForShop()
+{
+    FInputModeGameAndUI GameAndUIInputMode;
+    GameAndUIInputMode.SetHideCursorDuringCapture(false);
+    GameAndUIInputMode.SetWidgetToFocus(ShopWidget->TakeWidget());
+    SetInputMode(GameAndUIInputMode);
+    SetShowMouseCursor(true);
+}
+
+
+bool AEMRPlayerController::IsInHubPhase() const
+{
+    const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
+    return RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub;
 }
 
 
@@ -473,6 +590,122 @@ void AEMRPlayerController::HandlePendingTravelUpdated()
 
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][PlayerController] ClientTravel -> %s"), *TravelURL);
     ClientTravel(TravelURL, TRAVEL_Relative, true, FGuid());
+}
+
+
+void AEMRPlayerController::BindToRunState()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        CachedNightShiftGameState = World->GetGameState<AEMRNightShiftGameState>();
+    }
+
+    if (AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get())
+    {
+        if (!RunPhaseChangedHandle.IsValid())
+        {
+            RunPhaseChangedHandle = RunGS->OnRunPhaseChanged().AddUObject(
+                this,
+                &ThisClass::HandleRunPhaseChanged);
+        }
+    }
+}
+
+
+void AEMRPlayerController::UnbindFromRunState()
+{
+    if (AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get())
+    {
+        if (RunPhaseChangedHandle.IsValid())
+        {
+            RunGS->OnRunPhaseChanged().Remove(RunPhaseChangedHandle);
+            RunPhaseChangedHandle.Reset();
+        }
+    }
+
+    CachedNightShiftGameState.Reset();
+}
+
+
+void AEMRPlayerController::HandleRunPhaseChanged(EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/)
+{
+    UpdateNightShiftWidgetsVisibility();
+}
+
+
+void AEMRPlayerController::UpdateNightShiftWidgetsVisibility()
+{
+    const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
+    const bool bIsInHub = RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub;
+    const bool bBetweenNightShiftsInCycle = bIsInHub && RunGS->GetNightShiftIndexInCycle() > 0;
+
+    if (NightShiftSelectionWidget)
+    {
+        NightShiftSelectionWidget->SetVisibility(bIsInHub ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    }
+
+    if (NightShiftSummaryWidget)
+    {
+        NightShiftSummaryWidget->SetVisibility(
+            bBetweenNightShiftsInCycle ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    }
+
+    UpdateInputStateForHub(bIsInHub);
+}
+
+
+void AEMRPlayerController::UpdateInputStateForHub(bool bIsInHub)
+{
+    if (bIsShopOpen || IsMachineUIOpen() || (EmergencyBookWidget && EmergencyBookWidget->IsInViewport()))
+    {
+        return;
+    }
+
+    if (bIsInHub)
+    {
+        if (UWidget* FocusWidget = GetHubWidgetToFocus())
+        {
+            FInputModeGameAndUI GameAndUIInputMode;
+            GameAndUIInputMode.SetHideCursorDuringCapture(false);
+            GameAndUIInputMode.SetWidgetToFocus(FocusWidget->TakeWidget());
+            SetInputMode(GameAndUIInputMode);
+            SetShowMouseCursor(true);
+            FocusWidget->SetFocus();
+        }
+        else
+        {
+            FInputModeGameAndUI GameAndUIInputMode;
+            GameAndUIInputMode.SetHideCursorDuringCapture(false);
+            SetInputMode(GameAndUIInputMode);
+            SetShowMouseCursor(true);
+        }
+    }
+    else
+    {
+        SetShowMouseCursor(false);
+        SetInputMode(FInputModeGameOnly());
+    }
+}
+
+
+UWidget* AEMRPlayerController::GetHubWidgetToFocus() const
+{
+    if (NightShiftSelectionWidget && NightShiftSelectionWidget->GetVisibility() == ESlateVisibility::Visible)
+    {
+        return NightShiftSelectionWidget;
+    }
+
+    if (NightShiftSummaryWidget && NightShiftSummaryWidget->GetVisibility() == ESlateVisibility::Visible)
+    {
+        return NightShiftSummaryWidget;
+    }
+
+    return nullptr;
 }
 
 
