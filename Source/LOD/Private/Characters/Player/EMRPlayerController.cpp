@@ -399,68 +399,80 @@ void AEMRPlayerController::SpawnHUDWidgets()
         return;
     }
 
-    if (NightShiftSelectionWidgetClass.IsNull())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("LobbyMenuWidgetClass is not set on %s."), *GetName());
-        return;
-    }
-
     if (PrimaryLayoutWidgetClass.IsValid())
     {
         if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
         {
-            UISubsystem->CreatePrimaryLayoutWidget(PrimaryLayoutWidgetClass.Get());
+            if (!UISubsystem->GetPrimaryLayoutWidget())
+            {
+                UISubsystem->CreatePrimaryLayoutWidget(PrimaryLayoutWidgetClass.Get());
+            }
         }
     }
 
-    if (!NightShiftSelectionWidget)
+    const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
+    if (!RunGS && GetWorld())
     {
-        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
-        {
-            UISubsystem->PushSoftWidgetToStackAsync(
-                WidgetStackTag,
-                NightShiftSelectionWidgetClass,
-                [this](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
-                {
-                    UEMRHubNightShiftSelectionWidget* CreatedWidget = Cast<UEMRHubNightShiftSelectionWidget>(PushedWidget);
-                    if (!CreatedWidget)
-                    {
-                        return;
-                    }
-
-                    if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
-                    {
-                        NightShiftSelectionWidget = CreatedWidget;
-                        return;
-                    }
-
-                    if (PushState != EAsyncPushWidgetState::AfterPush)
-                    {
-                        return;
-                    }
-
-                    if (!CreatedWidget->IsActivated())
-                    {
-                        CreatedWidget->ActivateWidget();
-                    }
-
-                    FInputModeUIOnly InputMode;
-                    InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-                    InputMode.SetWidgetToFocus(CreatedWidget->TakeWidget());
-                    SetInputMode(InputMode);
-
-                    bShowMouseCursor = true;
-                });
-        }
-        return;
+        RunGS = GetWorld()->GetGameState<AEMRNightShiftGameState>();
     }
 
-    FInputModeUIOnly InputMode;
-    InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-    InputMode.SetWidgetToFocus(NightShiftSelectionWidget->TakeWidget());
-    SetInputMode(InputMode);
+    if (RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub)
+    {
+        if (NightShiftSelectionWidgetClass.IsNull())
+        {
+            UE_LOG(LogTemp, Warning, TEXT("LobbyMenuWidgetClass is not set on %s."), *GetName());
+            return;
+        }
 
-    bShowMouseCursor = true;
+        if (!NightShiftSelectionWidget)
+        {
+            if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+            {
+                UISubsystem->PushSoftWidgetToStackAsync(
+                    WidgetStackTag,
+                    NightShiftSelectionWidgetClass,
+                    [this](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+                    {
+                        UEMRHubNightShiftSelectionWidget* CreatedWidget = Cast<UEMRHubNightShiftSelectionWidget>(PushedWidget);
+                        if (!CreatedWidget)
+                        {
+                            return;
+                        }
+
+                        if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
+                        {
+                            NightShiftSelectionWidget = CreatedWidget;
+                            return;
+                        }
+
+                        if (PushState != EAsyncPushWidgetState::AfterPush)
+                        {
+                            return;
+                        }
+
+                        if (!CreatedWidget->IsActivated())
+                        {
+                            CreatedWidget->ActivateWidget();
+                        }
+
+                        FInputModeUIOnly InputMode;
+                        InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+                        InputMode.SetWidgetToFocus(CreatedWidget->TakeWidget());
+                        SetInputMode(InputMode);
+
+                        bShowMouseCursor = true;
+                    });
+            }
+            return;
+        }
+
+        FInputModeUIOnly InputMode;
+        InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        InputMode.SetWidgetToFocus(NightShiftSelectionWidget->TakeWidget());
+        SetInputMode(InputMode);
+
+        bShowMouseCursor = true;
+    }
 }
 
 
@@ -624,6 +636,9 @@ void AEMRPlayerController::HandlePendingTravelUpdated()
         return;
     }
 
+    SetShowMouseCursor(false);
+    SetInputMode(FInputModeGameOnly());
+
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][PlayerController] ClientTravel -> %s"), *TravelURL);
     ClientTravel(TravelURL, TRAVEL_Relative, true, FGuid());
 }
@@ -678,7 +693,10 @@ void AEMRPlayerController::UpdateNightShiftWidgetsVisibility()
 {
     const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
     const bool bIsInHub = RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub;
-    const bool bBetweenNightShiftsInCycle = bIsInHub && RunGS->GetNightShiftIndexInCycle() > 0;
+    if (bIsInHub && !NightShiftSelectionWidget)
+    {
+        SpawnHUDWidgets();
+    }
     if (NightShiftSelectionWidget)
     {
         if (bIsInHub)
