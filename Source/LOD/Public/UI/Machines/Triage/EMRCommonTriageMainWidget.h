@@ -3,6 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "CommonUserWidget.h"
+#include "UI/Common/EMRPreferredFocusWidgetInterface.h"
 #include "EMRCommonTriageMainWidget.generated.h"
 
 class UCommonTileView;
@@ -16,7 +17,7 @@ class AActor;
  * 
  */
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
-class LOD_API UEMRCommonTriageMainWidget : public UCommonUserWidget
+class LOD_API UEMRCommonTriageMainWidget : public UCommonUserWidget, public IEMRPreferredFocusWidgetInterface
 {
 	GENERATED_BODY()
 	
@@ -24,7 +25,7 @@ public:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
 
-	UWidget* GetPreferredFocusWidget() const;
+	virtual UWidget* GetPreferredFocusWidget_Implementation() const override;
 	
 private:
 	void RefreshPatientCards();

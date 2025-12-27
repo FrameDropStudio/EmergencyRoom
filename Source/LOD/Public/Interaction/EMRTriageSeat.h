@@ -25,6 +25,7 @@ public:
 
 	FTransform GetSeatTransform() const;
 	USceneComponent* GetSeatPointComponent() const;
+	FTransform GetExitTransform() const;
 
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Triage")
@@ -32,6 +33,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Triage")
 	TObjectPtr<UArrowComponent> SeatPoint = nullptr;
+
+	UPROPERTY(VisibleAnywhere, Category = "EMR|Triage")
+	TObjectPtr<UArrowComponent> ExitPoint = nullptr;
 
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
 	TObjectPtr<UEMRInteractableComponent> InteractableComponent = nullptr;

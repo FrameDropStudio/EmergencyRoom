@@ -1,8 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 #include "GAS/Abilities/EMRGameplayAbility.h"
 #include "EMRGameplayAbility_TriageSeat.generated.h"
+
+class UEMRFrontendCommonActivatableWidgetBase;
 
 UCLASS()
 class LOD_API UEMRGameplayAbility_TriageSeat : public UEMRGameplayAbility
@@ -18,6 +21,12 @@ public:
 		const FGameplayEventData* TriggerEventData) override;
 
 private:
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Triage")
+	TSoftClassPtr<class UEMRFrontendCommonActivatableWidgetBase> TransparentActivatableWidgetClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Triage", meta = (Categories = "EMR.UI.WidgetStack"))
+	FGameplayTag TriageWidgetStackTag;
+
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Triage")
 	FName PlayerSeatSocketName = TEXT("SeatSocket");
 };
