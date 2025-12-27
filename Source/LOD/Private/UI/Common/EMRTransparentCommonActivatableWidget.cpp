@@ -2,16 +2,20 @@
 
 #include "GameFramework/PlayerController.h"
 #include "UI/Common/EMRPreferredFocusWidgetInterface.h"
+#include "UI/Frontend/Utils/DebugHelper.h"
+
 
 void UEMRTransparentCommonActivatableWidget::SetFocusTargetWidget(UWidget* InFocusTargetWidget)
 {
 	FocusTargetWidget = InFocusTargetWidget;
 }
 
+
 UWidget* UEMRTransparentCommonActivatableWidget::GetFocusTargetWidget() const
 {
 	return FocusTargetWidget.Get();
 }
+
 
 void UEMRTransparentCommonActivatableWidget::NativeOnActivated()
 {
@@ -19,6 +23,7 @@ void UEMRTransparentCommonActivatableWidget::NativeOnActivated()
 
 	ApplyFocusToTarget();
 }
+
 
 void UEMRTransparentCommonActivatableWidget::NativeOnDeactivated()
 {

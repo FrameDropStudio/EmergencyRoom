@@ -11,6 +11,7 @@
 #include "UI/Machines/Triage/EMRCommonTriageMainWidget.h"
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
+#include "UI/Frontend/Utils/DebugHelper.h"
 
 UEMRGameplayAbility_TriageSeat::UEMRGameplayAbility_TriageSeat()
 {
@@ -137,6 +138,7 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 							if (WeakTriageWidget.IsValid())
 							{
 								TransparentWidget->SetFocusTargetWidget(WeakTriageWidget.Get());
+								Debug::Print(TEXT("TriageSeat ability: SetFocusTargetWidget"));
 							}
 
 							TransparentWidget->OnTransparentWidgetDeactivated.AddLambda([WeakPlayer, WeakSeat]()

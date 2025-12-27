@@ -25,6 +25,7 @@ class LOD_API UEMRUIManagerSubsystem : public ULocalPlayerSubsystem
 	GENERATED_BODY()
 
 public:
+	
 	static UEMRUIManagerSubsystem* Get(const UObject* WorldContextObject);
 
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;

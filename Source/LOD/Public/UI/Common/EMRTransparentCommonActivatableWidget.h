@@ -8,7 +8,7 @@ class UWidget;
 
 DECLARE_MULTICAST_DELEGATE(FOnTransparentActivatableWidgetDeactivated);
 
-UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
+UCLASS()
 class LOD_API UEMRTransparentCommonActivatableWidget : public UEMRFrontendCommonActivatableWidgetBase
 {
 	GENERATED_BODY()

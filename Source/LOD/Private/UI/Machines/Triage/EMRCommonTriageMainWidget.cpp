@@ -44,6 +44,7 @@ void UEMRCommonTriageMainWidget::NativeDestruct()
 	Super::NativeDestruct();
 }
 
+
 UWidget* UEMRCommonTriageMainWidget::GetPreferredFocusWidget_Implementation() const
 {
 	if (!CommonTileView_PatientCards)
