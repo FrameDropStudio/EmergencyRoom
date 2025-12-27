@@ -24,6 +24,8 @@ class UEMRNightShiftStatusWidget;
 class UEMRHubNightShiftSelectionWidget;
 class UEMRNightShiftSummaryWidget;
 class AEMRNightShiftGameState;
+class UEMRCommonPrimaryLayoutWidget;
+class UEMRFrontendCommonActivatableWidgetBase;
 class UWidget;
 
 
@@ -94,10 +96,13 @@ private:
         TSubclassOf<UEMRShopWidget> ShopWidgetClass;
 
         UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+        TSubclassOf<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutWidgetClass;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
         TSubclassOf<UEMRNightShiftStatusWidget> NightShiftStatusWidgetClass;
 
         UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
-        TSubclassOf<UEMRHubNightShiftSelectionWidget> NightShiftSelectionWidgetClass;
+        TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> NightShiftSelectionWidgetClass;
 
         UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
         TSubclassOf<UEMRNightShiftSummaryWidget> NightShiftSummaryWidgetClass;

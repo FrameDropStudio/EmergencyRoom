@@ -123,7 +123,19 @@ void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWi
 			[InSoftWidgetClass, this, InWidgetStackTag, AsyncPushStateCallback]()
 			{
 				UClass* LoadedWidgetClass = InSoftWidgetClass.Get();
-				check(LoadedWidgetClass && CreatedPrimaryLayout);
+				if (!LoadedWidgetClass)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] Failed to load widget class for stack %s"),
+						*InWidgetStackTag.ToString());
+					return;
+				}
+
+				if (!CreatedPrimaryLayout)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] Missing PrimaryLayout when pushing widget %s to stack %s"),
+						*LoadedWidgetClass->GetName(), *InWidgetStackTag.ToString());
+					return;
+				}
 
 				UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] Loaded widget class: %s for stack %s"),
 					*LoadedWidgetClass->GetName(), *InWidgetStackTag.ToString());

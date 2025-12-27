@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "LOD/EMRSessionSubsystem.h"
 #include "EMRLobbyMenuWidget.generated.h"
 
@@ -27,7 +27,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLobbyWidgetStatusMessage, const F
  * Simple bridge widget to drive hosting, discovery, and lobby ready checks without console commands.
  */
 UCLASS()
-class LOD_API UEMRLobbyMenuWidget : public UUserWidget
+class LOD_API UEMRLobbyMenuWidget : public UEMRFrontendCommonActivatableWidgetBase
 {
     GENERATED_BODY()
 
