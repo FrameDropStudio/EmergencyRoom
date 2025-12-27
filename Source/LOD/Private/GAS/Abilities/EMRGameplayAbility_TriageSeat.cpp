@@ -101,9 +101,11 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 	APlayerController* PlayerController = Cast<APlayerController>(PlayerCharacter->GetController());
 	if (PlayerController && ActorInfo && ActorInfo->IsLocallyControlled())
 	{
+		UE_LOG(LogTemp, Warning, TEXT("[EMRUI][GA_TriageSeat] Attempting to push triage widget. StackTag=%s"), *TriageWidgetStackTag.ToString());
+
 		if (TriageMainWidgetClass.IsNull())
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[GA_TriageSeat] Missing triage main widget class"));
+			UE_LOG(LogTemp, Warning, TEXT("[EMRUI][GA_TriageSeat] Missing triage main widget class"));
 			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 			return;
 		}
@@ -111,6 +113,9 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 		UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(PlayerCharacter);
 		if (UISubsystem)
 		{
+			const FString WidgetPath = TriageMainWidgetClass.ToSoftObjectPath().ToString();
+			UE_LOG(LogTemp, Warning, TEXT("[EMRUI][GA_TriageSeat] PushSoftWidgetToStackAsync class=%s stack=%s"), *WidgetPath, *TriageWidgetStackTag.ToString());
+
 			const TWeakObjectPtr<AEMRPlayerCharacter> WeakPlayer = PlayerCharacter;
 			const TWeakObjectPtr<AEMRTriageSeat> WeakSeat = SeatActor;
 			const TWeakObjectPtr<APlayerController> WeakPlayerController = PlayerController;
@@ -120,6 +125,10 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 				TriageMainWidgetClass,
 				[WeakPlayer, WeakSeat, WeakPlayerController](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
 				{
+					UE_LOG(LogTemp, Warning, TEXT("[EMRUI][GA_TriageSeat] Push state=%d widget=%s"),
+						static_cast<int32>(PushState),
+						PushedWidget ? *PushedWidget->GetName() : TEXT("None"));
+
 					if (!PushedWidget)
 					{
 						return;
