@@ -3,7 +3,7 @@
 
 #include "UI/Frontend/AsyncActions/EMRAsyncAction_PushConfirmScreen.h"
 
-#include "UI/Frontend/Subsystems/EMRUISubsystem.h"
+#include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 
 
 
@@ -35,7 +35,7 @@ void UEMRAsyncAction_PushConfirmScreen::Activate()
 {
 	Super::Activate();
 
-	UEMRUISubsystem::Get(CachedOwningWorld.Get())->PushConfirmScreenToModalStackAsync(
+	UEMRUIManagerSubsystem::Get(CachedOwningWorld.Get())->PushConfirmScreenToModalStackAsync(
 		CachedScreenType,
 		CachedScreenTitle,
 		CachedScreenMessage,

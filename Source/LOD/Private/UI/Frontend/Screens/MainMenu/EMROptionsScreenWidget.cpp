@@ -14,7 +14,7 @@
 #include "UI/Frontend/Data/EMROptionsDataRegistry.h"
 #include "UI/Frontend/Core/EMRFrontendCommonTabListWidgetBase.h"
 #include "UI/Frontend/Core/EMROptionsDetailsViewWidget.h"
-#include "UI/Frontend/Subsystems/EMRUISubsystem.h"
+#include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 
 
 void UEMROptionsScreenWidget::NativeOnInitialized()
@@ -101,7 +101,7 @@ void UEMROptionsScreenWidget::OnResetBoundActionTriggered()
 {
 	if (ResettableDataArray.IsEmpty()) return;
 	
-	UEMRUISubsystem::Get(this)->PushConfirmScreenToModalStackAsync(
+	UEMRUIManagerSubsystem::Get(this)->PushConfirmScreenToModalStackAsync(
 		EConfirmScreenType::YesNo,
 		GetLocalizedText(UIStringTableId, "UI.Confirm.Title.ResetSettings"), 
 		GetLocalizedText(UIStringTableId, "UI.Confirm.Message.ResetSettings"),

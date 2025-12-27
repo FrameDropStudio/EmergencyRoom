@@ -5,7 +5,7 @@
 
 #include "CommonLazyImage.h"
 #include "CommonTextBlock.h"
-#include "UI/Frontend/Subsystems/EMRUISubsystem.h"
+#include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 
 
 void UEMRFrontendCommonButtonBase::SetButtonText(FText InText)
@@ -51,7 +51,7 @@ void UEMRFrontendCommonButtonBase::NativeOnHovered()
 
 	if (!ButtonDescriptionText.IsEmpty())
 	{
-		UEMRUISubsystem::Get(this)->OnButtonDescriptionTextUpdated.Broadcast(this, ButtonDescriptionText);
+		UEMRUIManagerSubsystem::Get(this)->OnButtonDescriptionTextUpdated.Broadcast(this, ButtonDescriptionText);
 	}
 }
 
@@ -62,6 +62,6 @@ void UEMRFrontendCommonButtonBase::NativeOnUnhovered()
 
 	if (!ButtonDescriptionText.IsEmpty())
 	{
-		UEMRUISubsystem::Get(this)->OnButtonDescriptionTextUpdated.Broadcast(this, FText::GetEmpty());
+		UEMRUIManagerSubsystem::Get(this)->OnButtonDescriptionTextUpdated.Broadcast(this, FText::GetEmpty());
 	}
 }
