@@ -136,6 +136,15 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 								{
 									PushedWidget->SetOwningPlayer(Controller);
 								}
+
+								if (UEMRTransparentCommonActivatableWidget* TransparentWidget = Cast<UEMRTransparentCommonActivatableWidget>(PushedWidget))
+								{
+									if (WeakTriageWidget.IsValid())
+									{
+										TransparentWidget->SetFocusTargetWidget(WeakTriageWidget.Get());
+									}
+								}
+
 								return;
 							}
 
@@ -158,6 +167,11 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 							if (WeakTriageWidget.IsValid())
 							{
 								TransparentWidget->SetFocusTargetWidget(WeakTriageWidget.Get());
+							}
+
+							if (!PushedWidget->IsActivated())
+							{
+								PushedWidget->ActivateWidget();
 							}
 
 							TransparentWidget->OnTransparentWidgetDeactivated.AddLambda([WeakPlayer, WeakSeat]()
