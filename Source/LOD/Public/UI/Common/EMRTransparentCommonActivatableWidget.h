@@ -31,4 +31,5 @@ private:
 	void ApplyFocusToTarget();
 
 	TWeakObjectPtr<UWidget> FocusTargetWidget;
+	bool bWasIgnoringLookInput = false;
 };
