@@ -102,6 +102,7 @@ void AEMRPlayerController::OnRep_PlayerState()
     UpdateNightShiftWidgetsVisibility();
 }
 
+
 void AEMRPlayerController::PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel)
 {
     if (NightShiftSelectionWidget)
