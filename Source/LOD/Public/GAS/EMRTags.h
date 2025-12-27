@@ -112,6 +112,7 @@ namespace EMRTags
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(ToggleEmergencyBook);
 
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToSeat);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(TriageSeat);
 	
 
 		namespace Exam

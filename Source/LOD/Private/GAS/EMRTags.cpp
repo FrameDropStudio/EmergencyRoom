@@ -107,6 +107,7 @@ namespace EMRTags
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(ToggleEmergencyBook, "EMR.Abilities.ToggleEmergencyBook", "Open or close the emergency reference book");
 
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToSeat, "EMR.Abilities.MoveToSeat", "Trigger to move a patient toward an assigned waiting seat");
+            UE_DEFINE_GAMEPLAY_TAG_COMMENT(TriageSeat, "EMR.Abilities.TriageSeat", "Sit on a triage seat and focus the triage UI");
 
 			namespace Exam
 			{
