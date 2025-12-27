@@ -118,12 +118,36 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 					const TWeakObjectPtr<AEMRPlayerCharacter> WeakPlayer = PlayerCharacter;
 					const TWeakObjectPtr<AEMRTriageSeat> WeakSeat = SeatActor;
 					const TWeakObjectPtr<UEMRCommonTriageMainWidget> WeakTriageWidget = TriageWidget;
+					const TWeakObjectPtr<APlayerController> WeakPlayerController = PlayerController;
 
 					UISubsystem->PushSoftWidgetToStackAsync(
 						TriageWidgetStackTag,
 						TransparentActivatableWidgetClass,
-						[WeakPlayer, WeakSeat, WeakTriageWidget](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+						[WeakPlayer, WeakSeat, WeakTriageWidget, WeakPlayerController](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
 						{
+							if (!PushedWidget)
+							{
+								return;
+							}
+
+							if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
+							{
+								if (APlayerController* Controller = WeakPlayerController.Get())
+								{
+									PushedWidget->SetOwningPlayer(Controller);
+								}
+
+								if (UEMRTransparentCommonActivatableWidget* TransparentWidget = Cast<UEMRTransparentCommonActivatableWidget>(PushedWidget))
+								{
+									if (WeakTriageWidget.IsValid())
+									{
+										TransparentWidget->SetFocusTargetWidget(WeakTriageWidget.Get());
+									}
+								}
+
+								return;
+							}
+
 							if (PushState != EAsyncPushWidgetState::AfterPush)
 							{
 								return;
@@ -138,6 +162,11 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 							if (WeakTriageWidget.IsValid())
 							{
 								TransparentWidget->SetFocusTargetWidget(WeakTriageWidget.Get());
+							}
+
+							if (!PushedWidget->IsActivated())
+							{
+								PushedWidget->ActivateWidget();
 							}
 
 							TransparentWidget->OnTransparentWidgetDeactivated.AddLambda([WeakPlayer, WeakSeat]()
