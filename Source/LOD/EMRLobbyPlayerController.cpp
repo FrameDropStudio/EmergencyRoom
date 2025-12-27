@@ -68,7 +68,7 @@ void AEMRLobbyPlayerController::ShowLobbyWidget()
         if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
         {
             UISubsystem->PushSoftWidgetToStackAsync(
-                EMRTags::UI::WidgetStack::Frontend,
+                WidgetStackTag,
                 LobbyMenuWidgetClass,
                 [this](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
                 {

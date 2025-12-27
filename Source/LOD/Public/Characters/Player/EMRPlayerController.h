@@ -89,7 +89,7 @@ private:
         virtual bool SendGameplayEventToActor(AActor* TargetActor, FGameplayTag EventTag, const FGameplayEventData& Payload) override;
 
 
-        UPROPERTY(VisibleDefaultsOnly, Category = "EMR|Essential Variables")
+        UPROPERTY()
         TObjectPtr<AEMRPlayerCharacter> PlayerCharacter = nullptr;
 
         UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
@@ -97,29 +97,20 @@ private:
 
 		UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
 		TSoftClassPtr<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutWidgetClass;
-
-
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
-        TSubclassOf<UEMRNightShiftStatusWidget> NightShiftStatusWidgetClass;
-
+	
         UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
         TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> NightShiftSelectionWidgetClass;
+	
+		UPROPERTY(EditDefaultsOnly, Category = "EMR|UI", meta = (Categories = "EMR.UI.WidgetStack"))
+		FGameplayTag WidgetStackTag;
 
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
-        TSubclassOf<UEMRNightShiftSummaryWidget> NightShiftSummaryWidgetClass;
-
-        UPROPERTY(VisibleDefaultsOnly, Category = "EMR|UI")
+        UPROPERTY()
         TObjectPtr<UEMRShopWidget> ShopWidget = nullptr;
-
-        UPROPERTY(VisibleDefaultsOnly, Category = "EMR|UI")
-        TObjectPtr<UEMRNightShiftStatusWidget> NightShiftStatusWidget = nullptr;
-
-        UPROPERTY(VisibleDefaultsOnly, Category = "EMR|UI")
+	
+        UPROPERTY()
         TObjectPtr<UEMRHubNightShiftSelectionWidget> NightShiftSelectionWidget = nullptr;
 
-        UPROPERTY(VisibleDefaultsOnly, Category = "EMR|UI")
-        TObjectPtr<UEMRNightShiftSummaryWidget> NightShiftSummaryWidget = nullptr;
-
+   
         UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
         TSubclassOf<UEMREmergencyBookWidget> EmergencyBookWidgetClass;
 

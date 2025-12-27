@@ -380,12 +380,18 @@ void AEMRPlayerController::Server_SelectNightShiftByIndex_Implementation(int32 O
 
 void AEMRPlayerController::SpawnHUDWidgets()
 {
-    if (!IsLocalPlayerController())
+    if (!IsLocalController())
     {
         return;
     }
 
-    if (PrimaryLayoutWidgetClass)
+    if (NightShiftSelectionWidgetClass.IsNull())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("LobbyMenuWidgetClass is not set on %s."), *GetName());
+        return;
+    }
+
+    if (PrimaryLayoutWidgetClass.IsValid())
     {
         if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
         {
@@ -393,35 +399,12 @@ void AEMRPlayerController::SpawnHUDWidgets()
         }
     }
 
-    if (!ShopWidget && ShopWidgetClass)
-    {
-        ShopWidget = CreateWidget<UEMRShopWidget>(this, ShopWidgetClass);
-        if (ShopWidget)
-        {
-            ShopWidget->AddToViewport();
-
-            FWidgetTransform ShopTransform;
-            ShopTransform.Scale = FVector2D::ZeroVector;
-            ShopWidget->SetRenderTransform(ShopTransform);
-            ShopWidget->SetVisibility(ESlateVisibility::HitTestInvisible);
-        }
-    }
-
-    if (!NightShiftStatusWidget && NightShiftStatusWidgetClass)
-    {
-        NightShiftStatusWidget = CreateWidget<UEMRNightShiftStatusWidget>(this, NightShiftStatusWidgetClass);
-        if (NightShiftStatusWidget)
-        {
-            NightShiftStatusWidget->AddToViewport();
-        }
-    }
-
-    if (!NightShiftSelectionWidget && !NightShiftSelectionWidgetClass.IsNull())
+    if (!NightShiftSelectionWidget)
     {
         if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
         {
             UISubsystem->PushSoftWidgetToStackAsync(
-                EMRTags::UI::WidgetStack::GameHud,
+                WidgetStackTag,
                 NightShiftSelectionWidgetClass,
                 [this](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
                 {
@@ -434,7 +417,6 @@ void AEMRPlayerController::SpawnHUDWidgets()
                     if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
                     {
                         NightShiftSelectionWidget = CreatedWidget;
-                        NightShiftSelectionWidget->SetVisibility(ESlateVisibility::Collapsed);
                         return;
                     }
 
@@ -447,19 +429,24 @@ void AEMRPlayerController::SpawnHUDWidgets()
                     {
                         CreatedWidget->ActivateWidget();
                     }
+
+                    FInputModeUIOnly InputMode;
+                    InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+                    InputMode.SetWidgetToFocus(CreatedWidget->TakeWidget());
+                    SetInputMode(InputMode);
+
+                    bShowMouseCursor = true;
                 });
         }
+        return;
     }
 
-    if (!NightShiftSummaryWidget && NightShiftSummaryWidgetClass)
-    {
-        NightShiftSummaryWidget = CreateWidget<UEMRNightShiftSummaryWidget>(this, NightShiftSummaryWidgetClass);
-        if (NightShiftSummaryWidget)
-        {
-            NightShiftSummaryWidget->AddToViewport();
-            NightShiftSummaryWidget->SetVisibility(ESlateVisibility::Collapsed);
-        }
-    }
+    FInputModeUIOnly InputMode;
+    InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    InputMode.SetWidgetToFocus(NightShiftSelectionWidget->TakeWidget());
+    SetInputMode(InputMode);
+
+    bShowMouseCursor = true;
 }
 
 
@@ -678,17 +665,8 @@ void AEMRPlayerController::UpdateNightShiftWidgetsVisibility()
     const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
     const bool bIsInHub = RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub;
     const bool bBetweenNightShiftsInCycle = bIsInHub && RunGS->GetNightShiftIndexInCycle() > 0;
-
-    if (NightShiftSelectionWidget)
-    {
-        NightShiftSelectionWidget->SetVisibility(bIsInHub ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-    }
-
-    if (NightShiftSummaryWidget)
-    {
-        NightShiftSummaryWidget->SetVisibility(
-            bBetweenNightShiftsInCycle ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-    }
+	
+	
 
     UpdateInputStateForHub(bIsInHub);
 }
@@ -735,10 +713,6 @@ UWidget* AEMRPlayerController::GetHubWidgetToFocus() const
         return NightShiftSelectionWidget;
     }
 
-    if (NightShiftSummaryWidget && NightShiftSummaryWidget->GetVisibility() == ESlateVisibility::Visible)
-    {
-        return NightShiftSummaryWidget;
-    }
 
     return nullptr;
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 #include "GameFramework/PlayerController.h"
 #include "EMRLobbyPlayerController.generated.h"
 
@@ -34,7 +35,11 @@ protected:
     /** Widget class to instantiate when entering the lobby. */
     UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
     TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> LobbyMenuWidgetClass;
+	
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI", meta = (Categories = "EMR.UI.WidgetStack"))
+	FGameplayTag WidgetStackTag;
 
+	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
 	TSoftClassPtr<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutWidgetClass;
 
