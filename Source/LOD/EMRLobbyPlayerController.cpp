@@ -42,6 +42,22 @@ void AEMRLobbyPlayerController::BeginPlayingState()
     }
 }
 
+void AEMRLobbyPlayerController::PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel)
+{
+    if (LobbyMenuWidget)
+    {
+        if (LobbyMenuWidget->IsActivated())
+        {
+            LobbyMenuWidget->DeactivateWidget();
+        }
+
+        LobbyMenuWidget->RemoveFromParent();
+        LobbyMenuWidget = nullptr;
+    }
+
+    Super::PreClientTravel(PendingURL, TravelType, bIsSeamlessTravel);
+}
+
 void AEMRLobbyPlayerController::ShowLobbyWidget()
 {
     if (!IsLocalController())
@@ -117,6 +133,11 @@ void AEMRLobbyPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason
 {
     if (LobbyMenuWidget)
     {
+        if (LobbyMenuWidget->IsActivated())
+        {
+            LobbyMenuWidget->DeactivateWidget();
+        }
+
         LobbyMenuWidget->RemoveFromParent();
         LobbyMenuWidget = nullptr;
     }
