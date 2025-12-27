@@ -16,4 +16,8 @@ public:
 		const FGameplayAbilityActorInfo* ActorInfo,
 		const FGameplayAbilityActivationInfo ActivationInfo,
 		const FGameplayEventData* TriggerEventData) override;
+
+private:
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Triage")
+	FName PlayerSeatSocketName = TEXT("SeatSocket");
 };

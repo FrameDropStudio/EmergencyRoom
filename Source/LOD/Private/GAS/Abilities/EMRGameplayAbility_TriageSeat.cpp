@@ -2,6 +2,7 @@
 
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GAS/EMRTags.h"
@@ -49,8 +50,29 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 		return;
 	}
 
-	const FTransform SeatTransform = SeatActor->GetSeatTransform();
-	PlayerCharacter->TeleportTo(SeatTransform.GetLocation(), SeatTransform.Rotator());
+	USceneComponent* SeatPointComponent = SeatActor->GetSeatPointComponent();
+	if (!SeatPointComponent)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[GA_TriageSeat] Missing seat point component"));
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+
+	USkeletalMeshComponent* PlayerMesh = PlayerCharacter->GetMesh();
+	if (!PlayerMesh || !PlayerMesh->DoesSocketExist(PlayerSeatSocketName))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[GA_TriageSeat] Missing player seat socket: %s"), *PlayerSeatSocketName.ToString());
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+
+	const FTransform SeatTransform = SeatPointComponent->GetComponentTransform();
+	const FTransform SocketTransform = PlayerMesh->GetSocketTransform(PlayerSeatSocketName, RTS_World);
+	const FTransform ActorTransform = PlayerCharacter->GetActorTransform();
+	const FTransform AlignDelta = SeatTransform * SocketTransform.Inverse();
+	const FTransform NewActorTransform = AlignDelta * ActorTransform;
+	PlayerCharacter->SetActorTransform(NewActorTransform, false, nullptr, ETeleportType::TeleportPhysics);
+	PlayerCharacter->AttachToComponent(SeatPointComponent, FAttachmentTransformRules::KeepWorldTransform);
 	PlayerCharacter->SetIsSeated(true);
 
 	if (UCharacterMovementComponent* MovementComponent = PlayerCharacter->GetCharacterMovement())

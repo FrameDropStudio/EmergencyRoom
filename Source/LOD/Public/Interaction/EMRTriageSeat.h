@@ -9,6 +9,7 @@
 class UArrowComponent;
 class UEMRInteractableComponent;
 class UStaticMeshComponent;
+class USceneComponent;
 
 UCLASS()
 class LOD_API AEMRTriageSeat : public AActor, public IEMRInteractableInterface
@@ -23,6 +24,7 @@ public:
 	virtual bool IsInteractableEnabled_Implementation() const override;
 
 	FTransform GetSeatTransform() const;
+	USceneComponent* GetSeatPointComponent() const;
 
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Triage")
