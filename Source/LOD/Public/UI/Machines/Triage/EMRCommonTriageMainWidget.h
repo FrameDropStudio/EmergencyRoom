@@ -24,6 +24,7 @@ class LOD_API UEMRCommonTriageMainWidget : public UCommonUserWidget, public IEMR
 public:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
+	
 
 	virtual UWidget* GetPreferredFocusWidget_Implementation() const override;
 	
