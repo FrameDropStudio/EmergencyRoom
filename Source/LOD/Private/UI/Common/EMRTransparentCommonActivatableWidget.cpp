@@ -45,6 +45,7 @@ void UEMRTransparentCommonActivatableWidget::NativeOnDeactivated()
 	Super::NativeOnDeactivated();
 }
 
+
 UWidget* UEMRTransparentCommonActivatableWidget::ResolvePreferredFocusWidget() const
 {
 	UWidget* TargetWidget = FocusTargetWidget.Get();
@@ -60,6 +61,7 @@ UWidget* UEMRTransparentCommonActivatableWidget::ResolvePreferredFocusWidget() c
 
 	return TargetWidget;
 }
+
 
 void UEMRTransparentCommonActivatableWidget::ApplyFocusToTarget()
 {
