@@ -44,6 +44,27 @@ void UEMRCommonTriageMainWidget::NativeDestruct()
 	Super::NativeDestruct();
 }
 
+UWidget* UEMRCommonTriageMainWidget::GetPreferredFocusWidget() const
+{
+	if (!CommonTileView_PatientCards)
+	{
+		return nullptr;
+	}
+
+	if (CommonTileView_PatientCards->GetNumItems() > 0)
+	{
+		if (UObject* Item = CommonTileView_PatientCards->GetItemAt(0))
+		{
+			if (UUserWidget* EntryWidget = CommonTileView_PatientCards->GetEntryWidgetFromItem(Item))
+			{
+				return EntryWidget;
+			}
+		}
+	}
+
+	return CommonTileView_PatientCards;
+}
+
 void UEMRCommonTriageMainWidget::RefreshPatientCards()
 {
 	ClearPatientCards();

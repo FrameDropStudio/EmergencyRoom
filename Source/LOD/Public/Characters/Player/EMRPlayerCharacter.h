@@ -41,10 +41,19 @@ public:
 
 	UAbilitySystemComponent* GetAbilitySystemComponent() const;
 
+	UFUNCTION(BlueprintCallable, Category = "EMR|Movement")
+	void SetIsSeated(bool bInIsSeated);
+
+	UFUNCTION(BlueprintPure, Category = "EMR|Movement")
+	bool IsSeated() const { return bIsSeated; }
+
 
 private:
     UPROPERTY(VisibleAnywhere, Category = "EMR|Essential Variables")
     TWeakObjectPtr<APlayerController> CachedPlayerController;
+
+	UPROPERTY(BlueprintReadOnly, Category = "EMR|Movement", meta = (AllowPrivateAccess = "true"))
+	bool bIsSeated = false;
 
 UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
 TObjectPtr<UEMRInteractableDetectionComponent> InteractableDetectionComponent = nullptr;

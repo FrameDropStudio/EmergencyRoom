@@ -10,6 +10,7 @@ class UEMRWaitingRoomManagerComponent;
 class UEMRTriagePatientCardObject;
 class UEMRWaitingSeatComponent;
 class UUserWidget;
+class UWidget;
 class AActor;
 /**
  * 
@@ -22,6 +23,8 @@ class LOD_API UEMRCommonTriageMainWidget : public UCommonUserWidget
 public:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
+
+	UWidget* GetPreferredFocusWidget() const;
 	
 private:
 	void RefreshPatientCards();

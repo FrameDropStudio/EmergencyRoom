@@ -146,6 +146,11 @@ void AEMRPlayerCharacter::OnRep_PlayerState()
 	CachedAbilitySystemComponent = nullptr;
 }
 
+void AEMRPlayerCharacter::SetIsSeated(bool bInIsSeated)
+{
+	bIsSeated = bInIsSeated;
+}
+
 
 void AEMRPlayerCharacter::AddGameplayMappingContext() const
 {
