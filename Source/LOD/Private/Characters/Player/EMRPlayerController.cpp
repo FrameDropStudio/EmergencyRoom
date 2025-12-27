@@ -399,6 +399,10 @@ void AEMRPlayerController::SpawnHUDWidgets()
         return;
     }
 
+    UE_LOG(LogTemp, Log, TEXT("[RunPhaseDebug] SpawnHUDWidgets start - World=%s RunPhaseCached=%d"),
+        *GetNameSafe(GetWorld()),
+        CachedNightShiftGameState.IsValid() ? static_cast<int32>(CachedNightShiftGameState->GetRunPhase()) : -1);
+
     if (PrimaryLayoutWidgetClass.IsValid())
     {
         if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
@@ -415,6 +419,10 @@ void AEMRPlayerController::SpawnHUDWidgets()
     {
         RunGS = GetWorld()->GetGameState<AEMRNightShiftGameState>();
     }
+
+    UE_LOG(LogTemp, Log, TEXT("[RunPhaseDebug] SpawnHUDWidgets resolved RunPhase=%d HasNightShiftWidget=%s"),
+        RunGS ? static_cast<int32>(RunGS->GetRunPhase()) : -1,
+        NightShiftSelectionWidget ? TEXT("true") : TEXT("false"));
 
     if (RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub)
     {
@@ -656,6 +664,10 @@ void AEMRPlayerController::BindToRunState()
         CachedNightShiftGameState = World->GetGameState<AEMRNightShiftGameState>();
     }
 
+    UE_LOG(LogTemp, Log, TEXT("[RunPhaseDebug] BindToRunState - World=%s RunPhase=%d"),
+        *GetNameSafe(GetWorld()),
+        CachedNightShiftGameState.IsValid() ? static_cast<int32>(CachedNightShiftGameState->GetRunPhase()) : -1);
+
     if (AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get())
     {
         if (!RunPhaseChangedHandle.IsValid())
@@ -693,6 +705,10 @@ void AEMRPlayerController::UpdateNightShiftWidgetsVisibility()
 {
     const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
     const bool bIsInHub = RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub;
+    UE_LOG(LogTemp, Log, TEXT("[RunPhaseDebug] UpdateNightShiftWidgetsVisibility - RunPhase=%d IsHub=%s HasNightShiftWidget=%s"),
+        RunGS ? static_cast<int32>(RunGS->GetRunPhase()) : -1,
+        bIsInHub ? TEXT("true") : TEXT("false"),
+        NightShiftSelectionWidget ? TEXT("true") : TEXT("false"));
     if (bIsInHub && !NightShiftSelectionWidget)
     {
         SpawnHUDWidgets();
