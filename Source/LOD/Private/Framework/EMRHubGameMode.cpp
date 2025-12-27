@@ -59,6 +59,8 @@ void AEMRHubGameMode::BeginPlay()
     {
         if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
         {
+            UE_LOG(LogTemp, Log, TEXT("[RunPhaseDebug] Hub BeginPlay restored - Phase=%d"),
+                static_cast<int32>(GetNightShiftGameState() ? GetNightShiftGameState()->GetRunPhase() : EER_RunPhase::Hub));
             ProgressionSubsystem->LogAuthoritativeState(TEXT("Hub.BeginPlay.Restored"), GetNightShiftGameState());
             ProgressionSubsystem->CacheFromGameState(GetNightShiftGameState());
         }
@@ -380,6 +382,7 @@ void AEMRHubGameMode::StartNightShift(UEMRNightShiftDefinition* NightShiftDefini
     RunGS->SetCurrentNightShiftDefinition(NightShiftDefinition);
     RunGS->SetNightShiftOvertimeActive(false);
     RunGS->SetRunPhase(EER_RunPhase::InNightShift);
+    UE_LOG(LogTemp, Log, TEXT("[RunPhaseDebug] Hub StartNightShift - RunPhase now %d"), static_cast<int32>(RunGS->GetRunPhase()));
 
     const float NightShiftDuration = NightShiftDefinition->ExpectedDurationSeconds;
 

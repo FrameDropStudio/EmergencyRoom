@@ -15,6 +15,12 @@ void UEMRRunProgressionSubsystem::CacheFromGameState(const AEMRNightShiftGameSta
         return;
     }
 
+    UE_LOG(LogTemp, Log, TEXT("[RunPhaseDebug] CacheFromGameState - GameState=%s Phase=%d Cycle=%d NightShiftIndex=%d"),
+        *GetNameSafe(NightShiftGameState),
+        static_cast<int32>(NightShiftGameState->GetRunPhase()),
+        NightShiftGameState->GetCurrentCycleIndex(),
+        NightShiftGameState->GetNightShiftIndexInCycle());
+
     CachedState.RunPhase = NightShiftGameState->GetRunPhase();
     CachedState.bRunFailed = NightShiftGameState->HasRunFailed();
     CachedState.bFinalMissionUnlocked = NightShiftGameState->IsFinalMissionUnlocked();
@@ -49,8 +55,16 @@ bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRNightShiftGameState* Nigh
 {
     if (!NightShiftGameState || !NightShiftGameState->HasAuthority() || !bHasCachedState)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[RunPhaseDebug] ApplyToGameState skipped - GameState=%s HasAuthority=%s HasCachedState=%s"),
+            *GetNameSafe(NightShiftGameState),
+            NightShiftGameState && NightShiftGameState->HasAuthority() ? TEXT("true") : TEXT("false"),
+            bHasCachedState ? TEXT("true") : TEXT("false"));
         return false;
     }
+
+    UE_LOG(LogTemp, Log, TEXT("[RunPhaseDebug] ApplyToGameState start - GameState=%s CachedPhase=%d"),
+        *GetNameSafe(NightShiftGameState),
+        static_cast<int32>(CachedState.RunPhase));
 
     NightShiftGameState->SetRunPhase(CachedState.RunPhase);
     NightShiftGameState->SetRunFailed(CachedState.bRunFailed);
@@ -189,4 +203,3 @@ void UEMRRunProgressionSubsystem::RestoreNightShiftStartEconomy(AEMRNightShiftGa
 
     CacheFromGameState(NightShiftGameState);
 }
-
