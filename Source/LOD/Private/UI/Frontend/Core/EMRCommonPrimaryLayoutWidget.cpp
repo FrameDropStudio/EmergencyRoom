@@ -7,6 +7,10 @@
 
 UCommonActivatableWidgetContainerBase* UEMRCommonPrimaryLayoutWidget::FindWidgetStackByTag(const FGameplayTag& Intag) const
 {
+	if (!RegisteredWidgetStackMap.Contains(Intag))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[PrimaryLayout] Missing widget stack for tag %s"), *Intag.ToString());
+	}
 	checkf(RegisteredWidgetStackMap.Contains(Intag), TEXT("Can not find the widget stack by the tag %s"), *Intag.ToString());
 
 	return RegisteredWidgetStackMap.FindRef(Intag);
@@ -19,6 +23,8 @@ void UEMRCommonPrimaryLayoutWidget::RegisterWidgetStack(FGameplayTag InStackTag,
 	{
 		if (!RegisteredWidgetStackMap.Contains(InStackTag))
 		{
+			UE_LOG(LogTemp, Warning, TEXT("[PrimaryLayout] Registering widget stack %s -> %s"),
+				*InStackTag.ToString(), InStack ? *InStack->GetName() : TEXT("None"));
 			RegisteredWidgetStackMap.Add(InStackTag, InStack);
 		}
 	}
