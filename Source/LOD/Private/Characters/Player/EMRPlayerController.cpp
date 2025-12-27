@@ -428,7 +428,7 @@ void AEMRPlayerController::SpawnHUDWidgets()
     {
         if (NightShiftSelectionWidgetClass.IsNull())
         {
-            UE_LOG(LogTemp, Warning, TEXT("LobbyMenuWidgetClass is not set on %s."), *GetName());
+            UE_LOG(LogTemp, Warning, TEXT("NightShiftSelectionWidgetClass is not set on %s."), *GetName());
             return;
         }
 
