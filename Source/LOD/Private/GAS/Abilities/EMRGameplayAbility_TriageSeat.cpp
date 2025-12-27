@@ -138,7 +138,6 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 							if (WeakTriageWidget.IsValid())
 							{
 								TransparentWidget->SetFocusTargetWidget(WeakTriageWidget.Get());
-								Debug::Print(TEXT("TriageSeat ability: SetFocusTargetWidget"));
 							}
 
 							TransparentWidget->OnTransparentWidgetDeactivated.AddLambda([WeakPlayer, WeakSeat]()
