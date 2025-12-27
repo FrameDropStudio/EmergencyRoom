@@ -85,7 +85,7 @@ UEMRCommonPrimaryLayoutWidget* UEMRUIManagerSubsystem::CreatePrimaryLayoutWidget
 		return nullptr;
 	}
 
-	CreatedWidget->AddToPlayerScreen(0);
+	CreatedWidget->AddToViewport();
 
 	CreatedPrimaryLayout = CreatedWidget;
 	return CreatedPrimaryLayout;
