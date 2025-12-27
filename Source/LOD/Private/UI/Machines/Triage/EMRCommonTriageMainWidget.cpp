@@ -7,6 +7,7 @@
 #include "EngineUtils.h"
 #include "Environment/EMRWaitingRoomArea.h"
 #include "Environment/EMRWaitingRoomManagerComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "UI/Machines/Triage/EMRTriagePatientCardListEntry.h"
 #include "UI/Machines/Triage/EMRTriagePatientCardObject.h"
 #include "UI/Patient/EMRPatientUIController.h"
@@ -44,6 +45,33 @@ void UEMRCommonTriageMainWidget::NativeDestruct()
 	Super::NativeDestruct();
 }
 
+void UEMRCommonTriageMainWidget::NativeOnActivated()
+{
+	Super::NativeOnActivated();
+
+	ApplyFocusToPreferredWidget();
+
+	if (APlayerController* PlayerController = GetOwningPlayer())
+	{
+		bWasIgnoringLookInput = PlayerController->IsLookInputIgnored();
+		PlayerController->SetIgnoreLookInput(true);
+	}
+}
+
+void UEMRCommonTriageMainWidget::NativeOnDeactivated()
+{
+	if (APlayerController* PlayerController = GetOwningPlayer())
+	{
+		PlayerController->SetIgnoreLookInput(bWasIgnoringLookInput);
+		PlayerController->SetInputMode(FInputModeGameOnly());
+		PlayerController->SetShowMouseCursor(false);
+	}
+
+	OnTriageWidgetDeactivated.Broadcast();
+
+	Super::NativeOnDeactivated();
+}
+
 
 UWidget* UEMRCommonTriageMainWidget::GetPreferredFocusWidget_Implementation() const
 {
@@ -64,6 +92,34 @@ UWidget* UEMRCommonTriageMainWidget::GetPreferredFocusWidget_Implementation() co
 	}
 
 	return CommonTileView_PatientCards;
+}
+
+UWidget* UEMRCommonTriageMainWidget::ResolvePreferredFocusWidget() const
+{
+	return GetPreferredFocusWidget_Implementation();
+}
+
+void UEMRCommonTriageMainWidget::ApplyFocusToPreferredWidget()
+{
+	UWidget* PreferredWidget = ResolvePreferredFocusWidget();
+	if (!PreferredWidget)
+	{
+		return;
+	}
+
+	APlayerController* PlayerController = GetOwningPlayer();
+	if (!PlayerController)
+	{
+		return;
+	}
+
+	FInputModeGameAndUI InputMode;
+	InputMode.SetHideCursorDuringCapture(false);
+	InputMode.SetWidgetToFocus(PreferredWidget->TakeWidget());
+
+	PlayerController->SetInputMode(InputMode);
+	PlayerController->SetShowMouseCursor(true);
+	PreferredWidget->SetFocus();
 }
 
 void UEMRCommonTriageMainWidget::RefreshPatientCards()

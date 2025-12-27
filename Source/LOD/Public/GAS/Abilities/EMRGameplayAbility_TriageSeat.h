@@ -5,7 +5,6 @@
 #include "GAS/Abilities/EMRGameplayAbility.h"
 #include "EMRGameplayAbility_TriageSeat.generated.h"
 
-class UEMRTransparentCommonActivatableWidget;
 class UEMRFrontendCommonActivatableWidgetBase;
 
 UCLASS()
@@ -23,7 +22,7 @@ public:
 
 private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Triage")
-	TSoftClassPtr<UEMRTransparentCommonActivatableWidget> TransparentActivatableWidgetClass;
+	TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> TriageMainWidgetClass;
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Triage", meta = (Categories = "EMR.UI.WidgetStack"))
 	FGameplayTag TriageWidgetStackTag;
