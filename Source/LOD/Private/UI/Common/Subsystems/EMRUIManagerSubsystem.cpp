@@ -48,23 +48,49 @@ bool UEMRUIManagerSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 	return FoundClasses.IsEmpty();
 }
 
+
 UEMRCommonPrimaryLayoutWidget* UEMRUIManagerSubsystem::CreatePrimaryLayoutWidget(TSubclassOf<UEMRCommonPrimaryLayoutWidget> InWidgetClass)
 {
-	if (CreatedPrimaryLayout)
+	if (IsValid(CreatedPrimaryLayout))
 	{
 		return CreatedPrimaryLayout;
 	}
 
-	check(InWidgetClass);
+	if (!InWidgetClass)
+	{
+		UE_LOG(LogTemp, Error, TEXT("CreatePrimaryLayoutWidget: InWidgetClass is null"));
+		return nullptr;
+	}
 
-	UEMRCommonPrimaryLayoutWidget* CreatedWidget = CreateWidget<UEMRCommonPrimaryLayoutWidget>(GetLocalPlayer(), InWidgetClass);
-	check(CreatedWidget);
+	ULocalPlayer* LP = GetLocalPlayer();
+	UWorld* World = GetWorld();
+	if (!LP || !World)
+	{
+		UE_LOG(LogTemp, Error, TEXT("CreatePrimaryLayoutWidget: Missing LocalPlayer/World"));
+		return nullptr;
+	}
 
-	CreatedWidget->AddToViewport();
+	APlayerController* PC = LP->GetPlayerController(World);
+	if (!PC)
+	{
+		UE_LOG(LogTemp, Error, TEXT("CreatePrimaryLayoutWidget: Missing PlayerController"));
+		return nullptr;
+	}
+
+	UEMRCommonPrimaryLayoutWidget* CreatedWidget = CreateWidget<UEMRCommonPrimaryLayoutWidget>(PC, InWidgetClass);
+
+	if (!CreatedWidget)
+	{
+		UE_LOG(LogTemp, Error, TEXT("CreatePrimaryLayoutWidget: CreateWidget failed"));
+		return nullptr;
+	}
+
+	CreatedWidget->AddToPlayerScreen(0);
+
 	CreatedPrimaryLayout = CreatedWidget;
-
-	return CreatedWidget;
+	return CreatedPrimaryLayout;
 }
+
 
 void UEMRUIManagerSubsystem::RegisterCreatedPrimaryLayoutWidget(UEMRCommonPrimaryLayoutWidget* InCreatedWidget)
 {
