@@ -19,6 +19,7 @@ UEMRGameplayAbility_TriageSeat::UEMRGameplayAbility_TriageSeat()
 	AbilityTriggers.Add(TriggerData);
 }
 
+
 void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
 	const FGameplayAbilityActivationInfo ActivationInfo,

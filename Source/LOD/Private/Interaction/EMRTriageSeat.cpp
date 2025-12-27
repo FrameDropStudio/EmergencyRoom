@@ -29,6 +29,7 @@ AEMRTriageSeat::AEMRTriageSeat()
 	}
 }
 
+
 FGameplayEventData AEMRTriageSeat::GetInteractionEventData_Implementation(AActor* InterActor) const
 {
 	if (InteractableComponent)
@@ -39,15 +40,18 @@ FGameplayEventData AEMRTriageSeat::GetInteractionEventData_Implementation(AActor
 	return FGameplayEventData();
 }
 
+
 FText AEMRTriageSeat::GetInteractableDisplayName_Implementation() const
 {
 	return InteractableComponent ? InteractableComponent->GetDisplayName() : FText::FromString(GetName());
 }
 
+
 bool AEMRTriageSeat::IsInteractableEnabled_Implementation() const
 {
 	return InteractableComponent ? InteractableComponent->IsEnabled() : true;
 }
+
 
 FTransform AEMRTriageSeat::GetSeatTransform() const
 {
