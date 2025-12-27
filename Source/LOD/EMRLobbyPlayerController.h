@@ -6,6 +6,8 @@
 
 class AEMRLobbyGameMode;
 class AEMRLobbyPlayerState;
+class UEMRCommonPrimaryLayoutWidget;
+class UEMRFrontendCommonActivatableWidgetBase;
 class UEMRLobbyMenuWidget;
 
 UCLASS()
@@ -31,7 +33,10 @@ protected:
 protected:
     /** Widget class to instantiate when entering the lobby. */
     UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
-    TSubclassOf<UEMRLobbyMenuWidget> LobbyMenuWidgetClass;
+    TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> LobbyMenuWidgetClass;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+    TSubclassOf<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutWidgetClass;
 
     /** Instance of the lobby UI for this player. */
     UPROPERTY()

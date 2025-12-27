@@ -3,7 +3,10 @@
 #include "Blueprint/UserWidget.h"
 #include "EMRLobbyGameMode.h"
 #include "EMRLobbyPlayerState.h"
+#include "GAS/EMRTags.h"
 #include "UI/Lobby/EMRLobbyMenuWidget.h"
+#include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "GameFramework/GameModeBase.h"
 
 void AEMRLobbyPlayerController::ServerSetReadyState_Implementation(bool bIsReady)
@@ -45,24 +48,61 @@ void AEMRLobbyPlayerController::ShowLobbyWidget()
         return;
     }
 
-    if (!LobbyMenuWidgetClass)
+    if (LobbyMenuWidgetClass.IsNull())
     {
         UE_LOG(LogTemp, Warning, TEXT("LobbyMenuWidgetClass is not set on %s."), *GetName());
         return;
     }
 
-    if (!LobbyMenuWidget)
+    if (PrimaryLayoutWidgetClass)
     {
-        LobbyMenuWidget = CreateWidget<UEMRLobbyMenuWidget>(this, LobbyMenuWidgetClass);
+        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+        {
+            UISubsystem->CreatePrimaryLayoutWidget(PrimaryLayoutWidgetClass);
+        }
     }
 
     if (!LobbyMenuWidget)
     {
-        UE_LOG(LogTemp, Warning, TEXT("Failed to create LobbyMenuWidget for %s."), *GetName());
+        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+        {
+            UISubsystem->PushSoftWidgetToStackAsync(
+                EMRTags::UI::WidgetStack::Frontend,
+                LobbyMenuWidgetClass,
+                [this](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+                {
+                    UEMRLobbyMenuWidget* CreatedWidget = Cast<UEMRLobbyMenuWidget>(PushedWidget);
+                    if (!CreatedWidget)
+                    {
+                        return;
+                    }
+
+                    if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
+                    {
+                        LobbyMenuWidget = CreatedWidget;
+                        return;
+                    }
+
+                    if (PushState != EAsyncPushWidgetState::AfterPush)
+                    {
+                        return;
+                    }
+
+                    if (!CreatedWidget->IsActivated())
+                    {
+                        CreatedWidget->ActivateWidget();
+                    }
+
+                    FInputModeUIOnly InputMode;
+                    InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+                    InputMode.SetWidgetToFocus(CreatedWidget->TakeWidget());
+                    SetInputMode(InputMode);
+
+                    bShowMouseCursor = true;
+                });
+        }
         return;
     }
-
-    LobbyMenuWidget->AddToViewport();
 
     FInputModeUIOnly InputMode;
     InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);

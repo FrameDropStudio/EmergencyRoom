@@ -21,6 +21,9 @@ public:
 	UCommonActivatableWidgetContainerBase* FindWidgetStackByTag(const FGameplayTag& Intag) const;
 	
 protected:
+	virtual void NativeOnInitialized() override;
+
+protected:
 	UFUNCTION(BlueprintCallable, meta = (Categories = "EMR.UI.WidgetStack"))
 	void RegisterWidgetStack(FGameplayTag InStackTag, UCommonActivatableWidgetContainerBase* InStack);
 	

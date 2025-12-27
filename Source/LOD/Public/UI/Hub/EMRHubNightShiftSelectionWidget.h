@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "EMRHubNightShiftSelectionWidget.generated.h"
 
 class UButton;
@@ -13,7 +13,7 @@ class AEMRNightShiftGameState;
 
 /** Widget displayed in the hub to pick the next NightShift. */
 UCLASS()
-class LOD_API UEMRHubNightShiftSelectionWidget : public UUserWidget
+class LOD_API UEMRHubNightShiftSelectionWidget : public UEMRFrontendCommonActivatableWidgetBase
 {
     GENERATED_BODY()
 

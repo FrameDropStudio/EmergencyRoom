@@ -1,6 +1,7 @@
 #include "Characters/Player/EMRPlayerController.h"
 
 #include "AbilitySystemComponent.h"
+#include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Abilities/GameplayAbility.h"
@@ -20,6 +21,7 @@
 #include "UI/Hub/EMRHubNightShiftSelectionWidget.h"
 #include "UI/Hub/EMRNightShiftSummaryWidget.h"
 #include "UI/Shop/EMRShopWidget.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Reference/EMREmergencyBookWidget.h"
 #include "Interaction/EMRBaseMachine.h"
 
@@ -383,6 +385,14 @@ void AEMRPlayerController::SpawnHUDWidgets()
         return;
     }
 
+    if (PrimaryLayoutWidgetClass)
+    {
+        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+        {
+            UISubsystem->CreatePrimaryLayoutWidget(PrimaryLayoutWidgetClass);
+        }
+    }
+
     if (!ShopWidget && ShopWidgetClass)
     {
         ShopWidget = CreateWidget<UEMRShopWidget>(this, ShopWidgetClass);
@@ -406,13 +416,38 @@ void AEMRPlayerController::SpawnHUDWidgets()
         }
     }
 
-    if (!NightShiftSelectionWidget && NightShiftSelectionWidgetClass)
+    if (!NightShiftSelectionWidget && !NightShiftSelectionWidgetClass.IsNull())
     {
-        NightShiftSelectionWidget = CreateWidget<UEMRHubNightShiftSelectionWidget>(this, NightShiftSelectionWidgetClass);
-        if (NightShiftSelectionWidget)
+        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
         {
-            NightShiftSelectionWidget->AddToViewport();
-            NightShiftSelectionWidget->SetVisibility(ESlateVisibility::Collapsed);
+            UISubsystem->PushSoftWidgetToStackAsync(
+                EMRTags::UI::WidgetStack::GameHud,
+                NightShiftSelectionWidgetClass,
+                [this](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+                {
+                    UEMRHubNightShiftSelectionWidget* CreatedWidget = Cast<UEMRHubNightShiftSelectionWidget>(PushedWidget);
+                    if (!CreatedWidget)
+                    {
+                        return;
+                    }
+
+                    if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
+                    {
+                        NightShiftSelectionWidget = CreatedWidget;
+                        NightShiftSelectionWidget->SetVisibility(ESlateVisibility::Collapsed);
+                        return;
+                    }
+
+                    if (PushState != EAsyncPushWidgetState::AfterPush)
+                    {
+                        return;
+                    }
+
+                    if (!CreatedWidget->IsActivated())
+                    {
+                        CreatedWidget->ActivateWidget();
+                    }
+                });
         }
     }
 

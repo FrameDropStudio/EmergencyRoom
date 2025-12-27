@@ -2,8 +2,19 @@
 
 
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
+#include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
 
+
+void UEMRCommonPrimaryLayoutWidget::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+
+	if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+	{
+		UISubsystem->RegisterCreatedPrimaryLayoutWidget(this);
+	}
+}
 
 UCommonActivatableWidgetContainerBase* UEMRCommonPrimaryLayoutWidget::FindWidgetStackByTag(const FGameplayTag& Intag) const
 {
