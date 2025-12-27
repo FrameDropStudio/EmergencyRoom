@@ -1,0 +1,74 @@
+#include "UI/Common/EMRTransparentCommonActivatableWidget.h"
+
+#include "GameFramework/PlayerController.h"
+#include "UI/Common/EMRPreferredFocusWidgetInterface.h"
+
+void UEMRTransparentCommonActivatableWidget::SetFocusTargetWidget(UWidget* InFocusTargetWidget)
+{
+	FocusTargetWidget = InFocusTargetWidget;
+}
+
+UWidget* UEMRTransparentCommonActivatableWidget::GetFocusTargetWidget() const
+{
+	return FocusTargetWidget.Get();
+}
+
+void UEMRTransparentCommonActivatableWidget::NativeOnActivated()
+{
+	Super::NativeOnActivated();
+
+	ApplyFocusToTarget();
+}
+
+void UEMRTransparentCommonActivatableWidget::NativeOnDeactivated()
+{
+	APlayerController* PlayerController = GetOwningPlayer();
+	if (PlayerController)
+	{
+		PlayerController->SetInputMode(FInputModeGameOnly());
+		PlayerController->SetShowMouseCursor(false);
+	}
+
+	OnTransparentWidgetDeactivated.Broadcast();
+
+	Super::NativeOnDeactivated();
+}
+
+UWidget* UEMRTransparentCommonActivatableWidget::ResolvePreferredFocusWidget() const
+{
+	UWidget* TargetWidget = FocusTargetWidget.Get();
+	if (!TargetWidget)
+	{
+		return nullptr;
+	}
+
+	if (TargetWidget->Implements<UEMRPreferredFocusWidgetInterface>())
+	{
+		return IEMRPreferredFocusWidgetInterface::Execute_GetPreferredFocusWidget(TargetWidget);
+	}
+
+	return TargetWidget;
+}
+
+void UEMRTransparentCommonActivatableWidget::ApplyFocusToTarget()
+{
+	UWidget* PreferredWidget = ResolvePreferredFocusWidget();
+	if (!PreferredWidget)
+	{
+		return;
+	}
+
+	APlayerController* PlayerController = GetOwningPlayer();
+	if (!PlayerController)
+	{
+		return;
+	}
+
+	FInputModeGameAndUI InputMode;
+	InputMode.SetHideCursorDuringCapture(false);
+	InputMode.SetWidgetToFocus(PreferredWidget->TakeWidget());
+
+	PlayerController->SetInputMode(InputMode);
+	PlayerController->SetShowMouseCursor(true);
+	PreferredWidget->SetFocus();
+}

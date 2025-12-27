@@ -1,13 +1,16 @@
 #include "GAS/Abilities/EMRGameplayAbility_TriageSeat.h"
 
-#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GAS/EMRTags.h"
 #include "Interaction/EMRTriageSeat.h"
+#include "UI/Common/EMRTransparentCommonActivatableWidget.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Machines/Triage/EMRCommonTriageMainWidget.h"
+#include "UI/Frontend/Subsystems/EMRUISubsystem.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 
 UEMRGameplayAbility_TriageSeat::UEMRGameplayAbility_TriageSeat()
 {
@@ -18,6 +21,9 @@ UEMRGameplayAbility_TriageSeat::UEMRGameplayAbility_TriageSeat()
 	TriggerData.TriggerTag = EMRTags::Abilities::TriageSeat;
 	TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
 	AbilityTriggers.Add(TriggerData);
+
+	TransparentActivatableWidgetClass = UEMRTransparentCommonActivatableWidget::StaticClass();
+	TriageWidgetStackTag = EMRTags::UI::WidgetStack::GameHud;
 }
 
 
@@ -42,7 +48,7 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 		return;
 	}
 
-	const AEMRTriageSeat* SeatActor = TriggerEventData ? Cast<AEMRTriageSeat>(TriggerEventData->Target.Get()) : nullptr;
+	AEMRTriageSeat* SeatActor = TriggerEventData ? Cast<AEMRTriageSeat>(TriggerEventData->Target.Get()) : nullptr;
 	if (!SeatActor)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[GA_TriageSeat] Missing triage seat in event data"));
@@ -101,25 +107,62 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 		TArray<UUserWidget*> TriageWidgets;
 		UWidgetBlueprintLibrary::GetAllWidgetsOfClass(PlayerCharacter, TriageWidgets, UEMRCommonTriageMainWidget::StaticClass(), false);
 
-		UWidget* FocusWidget = nullptr;
 		if (TriageWidgets.Num() > 0)
 		{
 			if (UEMRCommonTriageMainWidget* TriageWidget = Cast<UEMRCommonTriageMainWidget>(TriageWidgets[0]))
 			{
-				FocusWidget = TriageWidget->GetPreferredFocusWidget();
+				UEMRUISubsystem* UISubsystem = UEMRUISubsystem::Get(PlayerCharacter);
+				if (UISubsystem)
+				{
+					const TWeakObjectPtr<AEMRPlayerCharacter> WeakPlayer = PlayerCharacter;
+					const TWeakObjectPtr<AEMRTriageSeat> WeakSeat = SeatActor;
+					const TWeakObjectPtr<UEMRCommonTriageMainWidget> WeakTriageWidget = TriageWidget;
+
+					UISubsystem->PushSoftWidgetToStackAsync(
+						TriageWidgetStackTag,
+						TransparentActivatableWidgetClass,
+						[WeakPlayer, WeakSeat, WeakTriageWidget](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+						{
+							if (PushState != EAsyncPushWidgetState::AfterPush)
+							{
+								return;
+							}
+
+							UEMRTransparentCommonActivatableWidget* TransparentWidget = Cast<UEMRTransparentCommonActivatableWidget>(PushedWidget);
+							if (!TransparentWidget)
+							{
+								return;
+							}
+
+							if (WeakTriageWidget.IsValid())
+							{
+								TransparentWidget->SetFocusTargetWidget(WeakTriageWidget.Get());
+							}
+
+							TransparentWidget->OnTransparentWidgetDeactivated.AddLambda([WeakPlayer, WeakSeat]()
+							{
+								AEMRPlayerCharacter* Player = WeakPlayer.Get();
+								if (!Player)
+								{
+									return;
+								}
+
+								Player->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+
+								if (UCharacterMovementComponent* MovementComponent = Player->GetCharacterMovement())
+								{
+									MovementComponent->SetMovementMode(MOVE_Walking);
+								}
+
+								if (AEMRTriageSeat* Seat = WeakSeat.Get())
+								{
+									Player->SetActorTransform(Seat->GetExitTransform(), false, nullptr, ETeleportType::TeleportPhysics);
+								}
+							});
+						});
+				}
 			}
 		}
-
-		FInputModeGameAndUI InputMode;
-		InputMode.SetHideCursorDuringCapture(false);
-		if (FocusWidget)
-		{
-			InputMode.SetWidgetToFocus(FocusWidget->TakeWidget());
-			FocusWidget->SetFocus();
-		}
-
-		PlayerController->SetInputMode(InputMode);
-		PlayerController->SetShowMouseCursor(true);
 	}
 
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);

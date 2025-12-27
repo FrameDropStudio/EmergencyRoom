@@ -21,6 +21,12 @@ AEMRTriageSeat::AEMRTriageSeat()
 	SeatPoint->SetArrowColor(FLinearColor::Blue);
 	SeatPoint->bIsScreenSizeScaled = true;
 
+	ExitPoint = CreateDefaultSubobject<UArrowComponent>(TEXT("ExitPoint"));
+	ExitPoint->SetupAttachment(GetRootComponent());
+	ExitPoint->SetArrowColor(FLinearColor::Green);
+	ExitPoint->bIsScreenSizeScaled = true;
+	ExitPoint->SetRelativeLocation(FVector(0.0f, 75.0f, 0.0f));
+
 	InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
 	if (InteractableComponent)
 	{
@@ -62,4 +68,9 @@ FTransform AEMRTriageSeat::GetSeatTransform() const
 USceneComponent* AEMRTriageSeat::GetSeatPointComponent() const
 {
 	return SeatPoint;
+}
+
+FTransform AEMRTriageSeat::GetExitTransform() const
+{
+	return ExitPoint ? ExitPoint->GetComponentTransform() : GetActorTransform();
 }
