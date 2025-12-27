@@ -58,22 +58,37 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 		return;
 	}
 
-	USkeletalMeshComponent* PlayerMesh = PlayerCharacter->GetMesh();
-	if (!PlayerMesh || !PlayerMesh->DoesSocketExist(PlayerSeatSocketName))
+	USkeletalMeshComponent* PlayerMesh = nullptr;
+	TInlineComponentArray<USkeletalMeshComponent*> SkeletalMeshes;
+	PlayerCharacter->GetComponents(SkeletalMeshes);
+	for (USkeletalMeshComponent* MeshComponent : SkeletalMeshes)
+	{
+		if (MeshComponent && MeshComponent->DoesSocketExist(PlayerSeatSocketName))
+		{
+			PlayerMesh = MeshComponent;
+			break;
+		}
+	}
+	
+	if (!PlayerMesh)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[GA_TriageSeat] Missing player seat socket: %s"), *PlayerSeatSocketName.ToString());
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 		return;
 	}
 
-	const FTransform SeatTransform = SeatPointComponent->GetComponentTransform();
-	const FTransform SocketTransform = PlayerMesh->GetSocketTransform(PlayerSeatSocketName, RTS_World);
-	const FTransform ActorTransform = PlayerCharacter->GetActorTransform();
-	const FTransform AlignDelta = SeatTransform * SocketTransform.Inverse();
-	const FTransform NewActorTransform = AlignDelta * ActorTransform;
-	PlayerCharacter->SetActorTransform(NewActorTransform, false, nullptr, ETeleportType::TeleportPhysics);
+	const FTransform SeatWorld   = SeatPointComponent->GetComponentTransform();
+	const FTransform SocketWorld = PlayerMesh->GetSocketTransform(PlayerSeatSocketName, RTS_World);
+	const FTransform ActorWorld  = PlayerCharacter->GetActorTransform();
+
+	// SocketWorld = SocketRelToActor * ActorWorld
+	const FTransform SocketRelToActor = SocketWorld.GetRelativeTransform(ActorWorld);
+
+	// ActorWorldNew = SocketRelToActor^-1 * SeatWorld
+	const FTransform NewActorWorld = SocketRelToActor.Inverse() * SeatWorld;
+
+	PlayerCharacter->SetActorTransform(NewActorWorld, false, nullptr, ETeleportType::TeleportPhysics);
 	PlayerCharacter->AttachToComponent(SeatPointComponent, FAttachmentTransformRules::KeepWorldTransform);
-	PlayerCharacter->SetIsSeated(true);
 
 	if (UCharacterMovementComponent* MovementComponent = PlayerCharacter->GetCharacterMovement())
 	{

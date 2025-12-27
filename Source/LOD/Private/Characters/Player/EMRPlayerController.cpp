@@ -56,6 +56,56 @@ void AEMRPlayerController::AcknowledgePossession(class APawn* InPawn)
 }
 
 
+
+void AEMRPlayerController::BeginPlay()
+{
+    Super::BeginPlay();
+
+    if (IsLocalController())
+    {
+        if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
+        {
+            PendingTravelDelegateHandle = RunGS->OnPendingTravelChanged().AddUObject(this, &ThisClass::HandlePendingTravelUpdated);
+            HandlePendingTravelUpdated();
+        }
+    }
+}
+
+
+void AEMRPlayerController::OnRep_PlayerState()
+{
+    Super::OnRep_PlayerState();
+
+    if (IsLocalController())
+    {
+        if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
+        {
+            if (!PendingTravelDelegateHandle.IsValid())
+            {
+                PendingTravelDelegateHandle = RunGS->OnPendingTravelChanged().AddUObject(this, &ThisClass::HandlePendingTravelUpdated);
+            }
+            HandlePendingTravelUpdated();
+        }
+    }
+}
+
+
+void AEMRPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (PendingTravelDelegateHandle.IsValid())
+    {
+        if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
+        {
+            RunGS->OnPendingTravelChanged().Remove(PendingTravelDelegateHandle);
+        }
+        PendingTravelDelegateHandle.Reset();
+    }
+
+    Super::EndPlay(EndPlayReason);
+}
+
+
+
 bool AEMRPlayerController::SendGameplayEvent(FGameplayTag EventTag, const FGameplayEventData& Payload)
 {
 	if (!EventTag.IsValid())
@@ -314,25 +364,25 @@ void AEMRPlayerController::Server_SelectNightShiftByIndex_Implementation(int32 O
 
 void AEMRPlayerController::SpawnGameplayWidget()
 {
-        if (!GameplayWidgetClass || !IsLocalPlayerController())
-        {
-                return;
-        }
+    if (!GameplayWidgetClass || !IsLocalPlayerController())
+    {
+        return;
+    }
 
-        GameplayWidget = CreateWidget<UEMRGameplayWidget>(this, GameplayWidgetClass);
-        if (GameplayWidget)
-        {
-                GameplayWidget->AddToViewport();
-        }
+    GameplayWidget = CreateWidget<UEMRGameplayWidget>(this, GameplayWidgetClass);
+    if (GameplayWidget)
+    {
+        GameplayWidget->AddToViewport();
+    }
 }
 
 
 void AEMRPlayerController::ToggleShopVisibility()
 {
-        if (GameplayWidget)
-        {
-                GameplayWidget->ToggleShopVisibility();
-        }
+    if (GameplayWidget)
+    {
+            GameplayWidget->ToggleShopVisibility();
+    }
 }
 
 
@@ -400,7 +450,34 @@ void AEMRPlayerController::CloseEmergencyBook()
 }
 
 
-void AEMRPlayerController::OpenMachineInteractionUI(AEMRPatient* Patient, FGameplayTag MachineType)
+
+void AEMRPlayerController::HandlePendingTravelUpdated()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    const UWorld* World = GetWorld();
+    const AEMRNightShiftGameState* RunGS = World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
+    if (!RunGS)
+    {
+        return;
+    }
+
+    const FString TravelURL = RunGS->GetPendingTravelURL();
+    if (TravelURL.IsEmpty())
+    {
+        return;
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][PlayerController] ClientTravel -> %s"), *TravelURL);
+    ClientTravel(TravelURL, TRAVEL_Relative, true, FGuid());
+}
+
+
+
+/*void AEMRPlayerController::OpenMachineInteractionUI(AEMRPatient* Patient, FGameplayTag MachineType)
 {
     if (!Patient || !MachineType.IsValid())
     {
@@ -411,8 +488,8 @@ void AEMRPlayerController::OpenMachineInteractionUI(AEMRPatient* Patient, FGamep
         // Prevent multiple opens
         if (ActiveMachineWidget && ActiveMachineWidget->IsInViewport())
         {
-                CloseMachineInteractionUI();
-                return;
+            CloseMachineInteractionUI();
+            return;
         }
 
         TSubclassOf<UEMRBaseMachineTaskWidget> MachineWidgetClass = nullptr;
@@ -494,77 +571,4 @@ void AEMRPlayerController::OnCloseMachineUI()
         CloseMachineInteractionUI();
     }
 }
-
-
-void AEMRPlayerController::BeginPlay()
-{
-    Super::BeginPlay();
-
-    SpawnGameplayWidget();
-
-    if (IsLocalController())
-    {
-        if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
-        {
-            PendingTravelDelegateHandle = RunGS->OnPendingTravelChanged().AddUObject(this, &ThisClass::HandlePendingTravelUpdated);
-            HandlePendingTravelUpdated();
-        }
-    }
-}
-
-
-void AEMRPlayerController::OnRep_PlayerState()
-{
-    Super::OnRep_PlayerState();
-
-    if (IsLocalController())
-    {
-        if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
-        {
-            if (!PendingTravelDelegateHandle.IsValid())
-            {
-                PendingTravelDelegateHandle = RunGS->OnPendingTravelChanged().AddUObject(this, &ThisClass::HandlePendingTravelUpdated);
-            }
-            HandlePendingTravelUpdated();
-        }
-    }
-}
-
-
-void AEMRPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
-{
-    if (PendingTravelDelegateHandle.IsValid())
-    {
-        if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
-        {
-            RunGS->OnPendingTravelChanged().Remove(PendingTravelDelegateHandle);
-        }
-        PendingTravelDelegateHandle.Reset();
-    }
-
-    Super::EndPlay(EndPlayReason);
-}
-
-void AEMRPlayerController::HandlePendingTravelUpdated()
-{
-    if (!IsLocalController())
-    {
-        return;
-    }
-
-    const UWorld* World = GetWorld();
-    const AEMRNightShiftGameState* RunGS = World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
-    if (!RunGS)
-    {
-        return;
-    }
-
-    const FString TravelURL = RunGS->GetPendingTravelURL();
-    if (TravelURL.IsEmpty())
-    {
-        return;
-    }
-
-    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][PlayerController] ClientTravel -> %s"), *TravelURL);
-    ClientTravel(TravelURL, TRAVEL_Relative, true, FGuid());
-}
+*/
