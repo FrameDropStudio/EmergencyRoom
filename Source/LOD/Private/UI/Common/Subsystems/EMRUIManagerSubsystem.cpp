@@ -107,6 +107,11 @@ void UEMRUIManagerSubsystem::RegisterCreatedPrimaryLayoutWidget(UEMRCommonPrimar
 	CreatedPrimaryLayout = InCreatedWidget;
 }
 
+UEMRCommonPrimaryLayoutWidget* UEMRUIManagerSubsystem::GetPrimaryLayoutWidget() const
+{
+	return CreatedPrimaryLayout;
+}
+
 
 void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWidgetStackTag, TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> InSoftWidgetClass, TFunction<void(EAsyncPushWidgetState, UEMRFrontendCommonActivatableWidgetBase*)> AsyncPushStateCallback)
 {

@@ -77,6 +77,10 @@ void AEMRNightShiftGameMode::BeginPlay()
 
             UE_LOG(LogTemp, Log, TEXT("[NightShiftGameMode] BeginPlay - Restored run from ProgressionSubsystem"));
         }
+        else
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[RunPhaseDebug] NightShift BeginPlay - ApplyToGameState failed"));
+        }
     }
 
     bNightShiftEndedByReputation = false;
