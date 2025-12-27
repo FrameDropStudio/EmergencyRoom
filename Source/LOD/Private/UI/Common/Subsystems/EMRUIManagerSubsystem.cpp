@@ -1,59 +1,79 @@
 ﻿
 
+#include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 
-#include "UI/Frontend/Subsystems/EMRUISubsystem.h"
-
+#include "Blueprint/UserWidget.h"
 #include "Engine/AssetManager.h"
 #include "GAS/EMRTags.h"
-#include "Widgets/CommonActivatableWidgetContainer.h"
-#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Frontend/Screens/EMRConfirmScreenWidget.h"
-#include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
 #include "UI/Frontend/Utils/EMRFrontendFunctionLibrary.h"
+#include "Widgets/CommonActivatableWidgetContainer.h"
 
-
-UEMRUISubsystem* UEMRUISubsystem::Get(const UObject* WorldContextObject)
+UEMRUIManagerSubsystem* UEMRUIManagerSubsystem::Get(const UObject* WorldContextObject)
 {
 	if (GEngine)
 	{
 		UWorld* World = GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::Assert);
-
 		if (World)
 		{
-			return UGameInstance::GetSubsystem<UEMRUISubsystem>(World->GetGameInstance());
+			if (ULocalPlayer* LocalPlayer = World->GetFirstLocalPlayerFromController())
+			{
+				return LocalPlayer->GetSubsystem<UEMRUIManagerSubsystem>();
+			}
 		}
-
-		return nullptr;
 	}
 
 	return nullptr;
 }
 
-
-bool UEMRUISubsystem::ShouldCreateSubsystem(UObject* Outer) const
+bool UEMRUIManagerSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
-	if (!CastChecked<UGameInstance>(Outer)->IsDedicatedServerInstance())
+	const ULocalPlayer* LocalPlayer = Cast<ULocalPlayer>(Outer);
+	if (!LocalPlayer)
 	{
-		TArray<UClass*> FoundClasses;
-		GetDerivedClasses(GetClass(), FoundClasses);
-
-		return FoundClasses.IsEmpty();
+		return false;
 	}
-	
-	return false;
+
+	const UWorld* World = LocalPlayer->GetWorld();
+	if (!World || World->GetNetMode() == NM_DedicatedServer)
+	{
+		return false;
+	}
+
+	TArray<UClass*> FoundClasses;
+	GetDerivedClasses(GetClass(), FoundClasses);
+
+	return FoundClasses.IsEmpty();
 }
 
+UEMRCommonPrimaryLayoutWidget* UEMRUIManagerSubsystem::CreatePrimaryLayoutWidget(TSubclassOf<UEMRCommonPrimaryLayoutWidget> InWidgetClass)
+{
+	if (CreatedPrimaryLayout)
+	{
+		return CreatedPrimaryLayout;
+	}
 
-void UEMRUISubsystem::RegisterCreatedPrimaryLayoutWidget(UEMRCommonPrimaryLayoutWidget* InCreatedWidget)
+	check(InWidgetClass);
+
+	UEMRCommonPrimaryLayoutWidget* CreatedWidget = CreateWidget<UEMRCommonPrimaryLayoutWidget>(GetLocalPlayer(), InWidgetClass);
+	check(CreatedWidget);
+
+	CreatedWidget->AddToViewport();
+	CreatedPrimaryLayout = CreatedWidget;
+
+	return CreatedWidget;
+}
+
+void UEMRUIManagerSubsystem::RegisterCreatedPrimaryLayoutWidget(UEMRCommonPrimaryLayoutWidget* InCreatedWidget)
 {
 	check(InCreatedWidget);
-	
+
 	CreatedPrimaryLayout = InCreatedWidget;
 }
 
-
-void UEMRUISubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWidgetStackTag, TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> InSoftWidgetClass, TFunction<void(EAsyncPushWidgetState, UEMRFrontendCommonActivatableWidgetBase*)> AsyncPushStateCallback)
+void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWidgetStackTag, TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> InSoftWidgetClass, TFunction<void(EAsyncPushWidgetState, UEMRFrontendCommonActivatableWidgetBase*)> AsyncPushStateCallback)
 {
 	check(!InSoftWidgetClass.IsNull());
 
@@ -81,11 +101,10 @@ void UEMRUISubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWidgetSta
 			));
 }
 
-
-void UEMRUISubsystem::PushConfirmScreenToModalStackAsync(EConfirmScreenType InScreenType, const FText& InScreenTitle, const FText& InScreenMessage, TFunction<void(EConfirmScreenButtonType)> ButtonClickedCallback)
+void UEMRUIManagerSubsystem::PushConfirmScreenToModalStackAsync(EConfirmScreenType InScreenType, const FText& InScreenTitle, const FText& InScreenMessage, TFunction<void(EConfirmScreenButtonType)> ButtonClickedCallback)
 {
 	UConfirmScreenInfoObject* CreatedScreenInfoObject = nullptr;
-	
+
 	switch (InScreenType)
 	{
 		case EConfirmScreenType::Ok:
@@ -95,14 +114,14 @@ void UEMRUISubsystem::PushConfirmScreenToModalStackAsync(EConfirmScreenType InSc
 		case EConfirmScreenType::YesNo:
 		CreatedScreenInfoObject = UConfirmScreenInfoObject::CreateYesNoScreen(InScreenTitle, InScreenMessage);
 			break;
-		
+
 		case EConfirmScreenType::OkCancel:
 		CreatedScreenInfoObject = UConfirmScreenInfoObject::CreateOkCancelScreen(InScreenTitle, InScreenMessage);
 			break;
 
 		case EConfirmScreenType::Unknown:
 			break;
-			
+
 		default:
 			break;
 	}

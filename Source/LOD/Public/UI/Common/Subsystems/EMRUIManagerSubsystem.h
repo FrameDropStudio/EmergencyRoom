@@ -1,15 +1,14 @@
 ﻿
-
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Subsystems/GameInstanceSubsystem.h"
+#include "Subsystems/LocalPlayerSubsystem.h"
 #include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
-#include "EMRUISubsystem.generated.h"
+#include "EMRUIManagerSubsystem.generated.h"
 
-class UEMRFrontendCommonButtonBase;
-class UEMRFrontendCommonActivatableWidgetBase;
 class UEMRCommonPrimaryLayoutWidget;
+class UEMRFrontendCommonActivatableWidgetBase;
+class UEMRFrontendCommonButtonBase;
 struct FGameplayTag;
 
 enum class EAsyncPushWidgetState : uint8
@@ -19,18 +18,19 @@ enum class EAsyncPushWidgetState : uint8
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnButtonDescriptionTextUpdatedDelegate, UEMRFrontendCommonButtonBase*, BroadcastingButton, FText, DescriptionText);
-/**
- * 
- */
+
 UCLASS()
-class LOD_API UEMRUISubsystem : public UGameInstanceSubsystem
+class LOD_API UEMRUIManagerSubsystem : public ULocalPlayerSubsystem
 {
 	GENERATED_BODY()
 
 public:
-	static UEMRUISubsystem* Get(const UObject* WorldContextObject);
+	static UEMRUIManagerSubsystem* Get(const UObject* WorldContextObject);
 
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+
+	UFUNCTION(BlueprintCallable)
+	UEMRCommonPrimaryLayoutWidget* CreatePrimaryLayoutWidget(TSubclassOf<UEMRCommonPrimaryLayoutWidget> InWidgetClass);
 
 	UFUNCTION(BlueprintCallable)
 	void RegisterCreatedPrimaryLayoutWidget(UEMRCommonPrimaryLayoutWidget* InCreatedWidget);
@@ -41,7 +41,7 @@ public:
 
 	UPROPERTY(BlueprintAssignable)
 	FOnButtonDescriptionTextUpdatedDelegate OnButtonDescriptionTextUpdated;
-	
+
 private:
 	UPROPERTY(Transient)
 	TObjectPtr<UEMRCommonPrimaryLayoutWidget> CreatedPrimaryLayout;

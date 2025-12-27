@@ -9,7 +9,7 @@
 #include "UI/Common/EMRTransparentCommonActivatableWidget.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Machines/Triage/EMRCommonTriageMainWidget.h"
-#include "UI/Frontend/Subsystems/EMRUISubsystem.h"
+#include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 
 UEMRGameplayAbility_TriageSeat::UEMRGameplayAbility_TriageSeat()
@@ -111,7 +111,7 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 		{
 			if (UEMRCommonTriageMainWidget* TriageWidget = Cast<UEMRCommonTriageMainWidget>(TriageWidgets[0]))
 			{
-				UEMRUISubsystem* UISubsystem = UEMRUISubsystem::Get(PlayerCharacter);
+				UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(PlayerCharacter);
 				if (UISubsystem)
 				{
 					const TWeakObjectPtr<AEMRPlayerCharacter> WeakPlayer = PlayerCharacter;

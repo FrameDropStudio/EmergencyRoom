@@ -3,7 +3,7 @@
 
 #include "UI/Frontend/AsyncActions/EMRAsyncAction_PushSoftWidget.h"
 
-#include "UI/Frontend/Subsystems/EMRUISubsystem.h"
+#include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 
 
@@ -38,7 +38,7 @@ void UEMRAsyncAction_PushSoftWidget::Activate()
 {
 	Super::Activate();
 
-	UEMRUISubsystem* UISubsystem = UEMRUISubsystem::Get(CachedOwningWorld.Get());
+	UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(CachedOwningWorld.Get());
 	if (!UISubsystem) return;
 
 	UISubsystem->PushSoftWidgetToStackAsync(CachedWidgetStackTag, CachedSoftWidgetClass,

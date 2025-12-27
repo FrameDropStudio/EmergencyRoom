@@ -11,7 +11,7 @@
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
 #include "UI/Frontend/Data/EMRListDataObjectKeyRemap.h"
 #include "UI/Frontend/Screens/EMRKeyRemapScreenWidget.h"
-#include "UI/Frontend/Subsystems/EMRUISubsystem.h"
+#include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
 #include "UI/Frontend/Utils/EMRFrontendFunctionLibrary.h"
 
@@ -68,7 +68,7 @@ void UEMRCommonListEntryWidgetKeyRemap::OnRemapKeyButtonClicked()
 {
 	SelectThisEntryWidget();
 	
-	UEMRUISubsystem::Get(this)->PushSoftWidgetToStackAsync(
+	UEMRUIManagerSubsystem::Get(this)->PushSoftWidgetToStackAsync(
 		EMRTags::UI::WidgetStack::Modal,
 		UEMRFrontendFunctionLibrary::GetFrontendSoftWidgetClassByTag(EMRTags::UI::Widgets::KeyRemapScreen),
 		[this](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
@@ -96,7 +96,7 @@ void UEMRCommonListEntryWidgetKeyRemap::OnResetKeyBindingButtonClicked()
 	// Check if current key is already the default key.
 	if (!CachedOwningKeyRemapDataObject->CanResetBackToDefaultValue())
 	{
-		UEMRUISubsystem::Get(this)->PushConfirmScreenToModalStackAsync(
+		UEMRUIManagerSubsystem::Get(this)->PushConfirmScreenToModalStackAsync(
 			EConfirmScreenType::Ok,
 			GetLocalizedText(UIStringTableId, "UI.Confirm.Title.ResetKeyMapping"),
 			GetLocalizedText(UIStringTableId, "UI.Confirm.Message.ResetKeyMapping.Error"),
@@ -106,7 +106,7 @@ void UEMRCommonListEntryWidgetKeyRemap::OnResetKeyBindingButtonClicked()
 	}
 	
 	// Reset the key binding back to default
-	UEMRUISubsystem::Get(this)->PushConfirmScreenToModalStackAsync(
+	UEMRUIManagerSubsystem::Get(this)->PushConfirmScreenToModalStackAsync(
 		EConfirmScreenType::YesNo,
 				GetLocalizedText(UIStringTableId, "UI.Confirm.Title.ResetKeyMapping"),
 				GetLocalizedText(UIStringTableId, "UI.Confirm.Message.ResetKeyMapping"),
@@ -131,7 +131,7 @@ void UEMRCommonListEntryWidgetKeyRemap::OnKeyToRemapPressed(const FKey& PressedK
 
 void UEMRCommonListEntryWidgetKeyRemap::OnKeyRemapCanceled(const FText& CanceledReason)
 {
-	UEMRUISubsystem::Get(this)->PushConfirmScreenToModalStackAsync(
+	UEMRUIManagerSubsystem::Get(this)->PushConfirmScreenToModalStackAsync(
 		EConfirmScreenType::Ok,
 		GetLocalizedText(UIStringTableId, "UI.Confirm.Title.Remap"),
 		CanceledReason,
