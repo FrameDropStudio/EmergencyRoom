@@ -25,6 +25,7 @@ public:
 
 protected:
     virtual void BeginPlayingState() override;
+    virtual void PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel) override;
 
     /** Spawn and display the lobby UI for the local player. */
     void ShowLobbyWidget();

@@ -103,6 +103,20 @@ void AEMRPlayerController::OnRep_PlayerState()
     UpdateNightShiftWidgetsVisibility();
 }
 
+void AEMRPlayerController::PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel)
+{
+    if (NightShiftSelectionWidget)
+    {
+        NightShiftSelectionWidget->SetVisibility(ESlateVisibility::Collapsed);
+        if (NightShiftSelectionWidget->IsActivated())
+        {
+            NightShiftSelectionWidget->DeactivateWidget();
+        }
+    }
+
+    Super::PreClientTravel(PendingURL, TravelType, bIsSeamlessTravel);
+}
+
 
 void AEMRPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
@@ -665,8 +679,26 @@ void AEMRPlayerController::UpdateNightShiftWidgetsVisibility()
     const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
     const bool bIsInHub = RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub;
     const bool bBetweenNightShiftsInCycle = bIsInHub && RunGS->GetNightShiftIndexInCycle() > 0;
-	
-	
+    if (NightShiftSelectionWidget)
+    {
+        if (bIsInHub)
+        {
+            NightShiftSelectionWidget->SetVisibility(ESlateVisibility::Visible);
+            if (!NightShiftSelectionWidget->IsActivated())
+            {
+                NightShiftSelectionWidget->ActivateWidget();
+            }
+        }
+        else
+        {
+            NightShiftSelectionWidget->SetVisibility(ESlateVisibility::Collapsed);
+            if (NightShiftSelectionWidget->IsActivated())
+            {
+                NightShiftSelectionWidget->DeactivateWidget();
+            }
+        }
+    }
+
 
     UpdateInputStateForHub(bIsInHub);
 }
