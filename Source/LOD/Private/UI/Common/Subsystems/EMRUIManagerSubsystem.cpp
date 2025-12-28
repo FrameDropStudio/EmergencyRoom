@@ -98,6 +98,57 @@ UEMRCommonPrimaryLayoutWidget* UEMRUIManagerSubsystem::CreatePrimaryLayoutWidget
 	return CreatedPrimaryLayout;
 }
 
+UEMRCommonPrimaryLayoutWidget* UEMRUIManagerSubsystem::EnsurePrimaryLayout(APlayerController* CurrentPC, TSubclassOf<UEMRCommonPrimaryLayoutWidget> InWidgetClass)
+{
+	const bool bHasExistingLayout = IsValid(CreatedPrimaryLayout);
+	const bool bIsInViewport = bHasExistingLayout ? CreatedPrimaryLayout->IsInViewport() : false;
+	const APlayerController* ExistingOwner = bHasExistingLayout ? CreatedPrimaryLayout->GetOwningPlayer() : nullptr;
+
+	UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] EnsurePrimaryLayout - Existing=%s InViewport=%s OwningPlayer=%s CurrentPC=%s"),
+		bHasExistingLayout ? *CreatedPrimaryLayout->GetName() : TEXT("None"),
+		bIsInViewport ? TEXT("true") : TEXT("false"),
+		*GetNameSafe(ExistingOwner),
+		*GetNameSafe(CurrentPC));
+
+	if (!CurrentPC)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[EMRUI][UIManager] EnsurePrimaryLayout: CurrentPC is null"));
+		return CreatedPrimaryLayout;
+	}
+
+	if (!InWidgetClass)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[EMRUI][UIManager] EnsurePrimaryLayout: InWidgetClass is null"));
+		return CreatedPrimaryLayout;
+	}
+
+	const bool bNeedsRebuild = !bHasExistingLayout || !bIsInViewport || ExistingOwner != CurrentPC;
+	if (!bNeedsRebuild)
+	{
+		return CreatedPrimaryLayout;
+	}
+
+	if (bHasExistingLayout)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] EnsurePrimaryLayout rebuilding PrimaryLayout: %s"), *CreatedPrimaryLayout->GetName());
+		CreatedPrimaryLayout->RemoveFromParent();
+	}
+
+	UEMRCommonPrimaryLayoutWidget* CreatedWidget = CreateWidget<UEMRCommonPrimaryLayoutWidget>(CurrentPC, InWidgetClass);
+	if (!CreatedWidget)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[EMRUI][UIManager] EnsurePrimaryLayout: CreateWidget failed"));
+		CreatedPrimaryLayout = nullptr;
+		return nullptr;
+	}
+
+	CreatedWidget->AddToViewport();
+	RegisterCreatedPrimaryLayoutWidget(CreatedWidget);
+
+	UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] EnsurePrimaryLayout created and added to viewport: %s"), *CreatedWidget->GetName());
+
+	return CreatedPrimaryLayout;
+}
 
 void UEMRUIManagerSubsystem::RegisterCreatedPrimaryLayoutWidget(UEMRCommonPrimaryLayoutWidget* InCreatedWidget)
 {
@@ -121,6 +172,14 @@ void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWi
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] PushSoftWidgetToStackAsync called without a CreatedPrimaryLayout. StackTag=%s Class=%s"),
 			*InWidgetStackTag.ToString(), *InSoftWidgetClass.ToSoftObjectPath().ToString());
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] PushSoftWidgetToStackAsync using PrimaryLayout=%s InViewport=%s OwningPlayer=%s StackTag=%s"),
+			*CreatedPrimaryLayout->GetName(),
+			CreatedPrimaryLayout->IsInViewport() ? TEXT("true") : TEXT("false"),
+			*GetNameSafe(CreatedPrimaryLayout->GetOwningPlayer()),
+			*InWidgetStackTag.ToString());
 	}
 
 	UAssetManager::Get().GetStreamableManager().RequestAsyncLoad(
@@ -147,7 +206,13 @@ void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWi
 					*LoadedWidgetClass->GetName(), *InWidgetStackTag.ToString());
 
 				UCommonActivatableWidgetContainerBase* FoundWidgetStack = CreatedPrimaryLayout->FindWidgetStackByTag(InWidgetStackTag);
-				check(FoundWidgetStack);
+				if (!FoundWidgetStack)
+				{
+					UE_LOG(LogTemp, Error, TEXT("[EMRUI][UIManager] Missing widget stack container for tag %s on PrimaryLayout %s"),
+						*InWidgetStackTag.ToString(),
+						*CreatedPrimaryLayout->GetName());
+					return;
+				}
 
 				UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] Found widget stack: %s"), *FoundWidgetStack->GetName());
 
@@ -158,6 +223,10 @@ void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWi
 						AsyncPushStateCallback(EAsyncPushWidgetState::OnCreatedBeforePush, &CreatedWidgetInstance);
 					}
 					);
+
+				UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] Push result for stack %s: %s"),
+					*InWidgetStackTag.ToString(),
+					CreatedWidget ? *CreatedWidget->GetName() : TEXT("None"));
 
 				AsyncPushStateCallback(EAsyncPushWidgetState::AfterPush, CreatedWidget);
 			}
