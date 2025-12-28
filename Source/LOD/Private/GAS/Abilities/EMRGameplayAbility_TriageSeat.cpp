@@ -113,77 +113,68 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 		UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(PlayerCharacter);
 		if (UISubsystem)
 		{
-			const FString WidgetPath = TriageMainWidgetClass.ToSoftObjectPath().ToString();
-			UE_LOG(LogTemp, Warning, TEXT("[EMRUI][GA_TriageSeat] PushSoftWidgetToStackAsync class=%s stack=%s"), *WidgetPath, *TriageWidgetStackTag.ToString());
+			if (TriageMainWidgetClass.IsNull())
+			{
+				UE_LOG(LogTemp, Warning, TEXT("NightShiftSelectionWidgetClass is not set on %s."), *GetName());
+				return;
+			}
 
-			const TWeakObjectPtr<AEMRPlayerCharacter> WeakPlayer = PlayerCharacter;
-			const TWeakObjectPtr<AEMRTriageSeat> WeakSeat = SeatActor;
-			const TWeakObjectPtr<APlayerController> WeakPlayerController = PlayerController;
 
 			UISubsystem->PushSoftWidgetToStackAsync(
 				TriageWidgetStackTag,
 				TriageMainWidgetClass,
-				[WeakPlayer, WeakSeat, WeakPlayerController](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+				[this, PlayerController, PlayerCharacter, SeatActor](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
 				{
-					UE_LOG(LogTemp, Warning, TEXT("[EMRUI][GA_TriageSeat] Push state=%d widget=%s"),
-						static_cast<int32>(PushState),
-						PushedWidget ? *PushedWidget->GetName() : TEXT("None"));
-
-					if (!PushedWidget)
+					UEMRCommonTriageMainWidget* TriageWidget = Cast<UEMRCommonTriageMainWidget>(PushedWidget);
+					if (!TriageWidget)
 					{
 						return;
 					}
-
+                
 					if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
 					{
-						if (APlayerController* Controller = WeakPlayerController.Get())
+						PushedWidget->SetOwningPlayer(PlayerController);
+                	
+						TriageWidget->OnTriageWidgetDeactivated.AddLambda([PlayerCharacter, SeatActor]()
 						{
-							PushedWidget->SetOwningPlayer(Controller);
-						}
-
-						if (UEMRCommonTriageMainWidget* TriageWidget = Cast<UEMRCommonTriageMainWidget>(PushedWidget))
-						{
-							TriageWidget->OnTriageWidgetDeactivated.AddLambda([WeakPlayer, WeakSeat]()
+							if (!PlayerCharacter)
 							{
-								AEMRPlayerCharacter* Player = WeakPlayer.Get();
-								if (!Player)
-								{
-									return;
-								}
+								return;
+							}
 
-								Player->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+							PlayerCharacter->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 
-								if (UCharacterMovementComponent* MovementComponent = Player->GetCharacterMovement())
-								{
-									MovementComponent->SetMovementMode(MOVE_Walking);
-								}
+							if (UCharacterMovementComponent* MovementComponent = PlayerCharacter->GetCharacterMovement())
+							{
+								MovementComponent->SetMovementMode(MOVE_Walking);
+							}
 
-								if (AEMRTriageSeat* Seat = WeakSeat.Get())
-								{
-									Player->SetActorTransform(Seat->GetExitTransform(), false, nullptr, ETeleportType::TeleportPhysics);
-								}
-							});
-						}
-
-						return;
+							if (SeatActor)
+							{
+								PlayerCharacter->SetActorTransform(SeatActor->GetExitTransform(), false, nullptr, ETeleportType::TeleportPhysics);
+							}
+						});
 					}
-
+                
 					if (PushState != EAsyncPushWidgetState::AfterPush)
 					{
 						return;
 					}
 
-					if (!PushedWidget->IsActivated())
+					if (!TriageWidget->IsActivated())
 					{
-						PushedWidget->ActivateWidget();
+						TriageWidget->ActivateWidget();
 					}
+
+					FInputModeUIOnly InputMode;
+					InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+					InputMode.SetWidgetToFocus(TriageWidget->TakeWidget());
+					PlayerController->SetInputMode(InputMode);
+
+					PlayerController->bShowMouseCursor = true;
 				});
 		}
-		else
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[GA_TriageSeat] Missing UI manager subsystem"));
-		}
 	}
-
+	
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
