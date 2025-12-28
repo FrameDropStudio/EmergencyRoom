@@ -131,6 +131,10 @@ UEMRCommonPrimaryLayoutWidget* UEMRUIManagerSubsystem::EnsurePrimaryLayout(APlay
 	const bool bHasExistingLayout = IsValid(CreatedPrimaryLayout);
 	const bool bIsInViewport = bHasExistingLayout ? CreatedPrimaryLayout->IsInViewport() : false;
 	const APlayerController* ExistingOwner = bHasExistingLayout ? CreatedPrimaryLayout->GetOwningPlayer() : nullptr;
+	const ULocalPlayer* SubsystemLocalPlayer = GetLocalPlayer();
+	const ULocalPlayer* CurrentPCLocalPlayer = CurrentPC ? CurrentPC->GetLocalPlayer() : nullptr;
+	const UWorld* CurrentWorld = GetWorld();
+	const ENetMode CurrentNetMode = CurrentWorld ? CurrentWorld->GetNetMode() : NM_Standalone;
 
 	UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] EnsurePrimaryLayout - Existing=%s InViewport=%s OwningPlayer=%s CurrentPC=%s"),
 		bHasExistingLayout ? *CreatedPrimaryLayout->GetName() : TEXT("None"),
@@ -140,6 +144,18 @@ UEMRCommonPrimaryLayoutWidget* UEMRUIManagerSubsystem::EnsurePrimaryLayout(APlay
 	UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] EnsurePrimaryLayout called. InWidgetClass=%s CurrentPC=%s"),
 		*GetNameSafe(InWidgetClass),
 		*GetNameSafe(CurrentPC));
+	UE_LOG(LogTemp, Warning, TEXT("[EMRUI][InputTrace] EnsurePrimaryLayout locals: SubsystemLP=%s CurrentPCLP=%s NetMode=%d World=%s"),
+		*GetNameSafe(SubsystemLocalPlayer),
+		*GetNameSafe(CurrentPCLocalPlayer),
+		static_cast<int32>(CurrentNetMode),
+		*GetNameSafe(CurrentWorld));
+	if (bHasExistingLayout)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[EMRUI][InputTrace] EnsurePrimaryLayout existing layout owner: Layout=%s LayoutOwner=%s LayoutOwnerLP=%s"),
+			*CreatedPrimaryLayout->GetName(),
+			*GetNameSafe(ExistingOwner),
+			*GetNameSafe(ExistingOwner ? ExistingOwner->GetLocalPlayer() : nullptr));
+	}
 
 	if (!CurrentPC)
 	{
@@ -177,6 +193,10 @@ UEMRCommonPrimaryLayoutWidget* UEMRUIManagerSubsystem::EnsurePrimaryLayout(APlay
 	RegisterCreatedPrimaryLayoutWidget(CreatedWidget);
 
 	UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] EnsurePrimaryLayout created and added to viewport: %s"), *CreatedWidget->GetName());
+	UE_LOG(LogTemp, Warning, TEXT("[EMRUI][InputTrace] EnsurePrimaryLayout created: Layout=%s Owner=%s OwnerLP=%s"),
+		*CreatedWidget->GetName(),
+		*GetNameSafe(CreatedWidget->GetOwningPlayer()),
+		*GetNameSafe(CreatedWidget->GetOwningPlayer() ? CreatedWidget->GetOwningPlayer()->GetLocalPlayer() : nullptr));
 
 	return CreatedPrimaryLayout;
 }
@@ -214,6 +234,10 @@ void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWi
 			CreatedPrimaryLayout->IsInViewport() ? TEXT("true") : TEXT("false"),
 			*GetNameSafe(CreatedPrimaryLayout->GetOwningPlayer()),
 			*InWidgetStackTag.ToString());
+		UE_LOG(LogTemp, Warning, TEXT("[EMRUI][InputTrace] PushSoftWidgetToStackAsync layout info: Layout=%s LayoutOwner=%s LayoutOwnerLP=%s"),
+			*CreatedPrimaryLayout->GetName(),
+			*GetNameSafe(CreatedPrimaryLayout->GetOwningPlayer()),
+			*GetNameSafe(CreatedPrimaryLayout->GetOwningPlayer() ? CreatedPrimaryLayout->GetOwningPlayer()->GetLocalPlayer() : nullptr));
 		UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] PushSoftWidgetToStackAsync start. StackTag=%s Class=%s PrimaryLayout=%s"),
 			*InWidgetStackTag.ToString(),
 			*InSoftWidgetClass.ToSoftObjectPath().ToString(),
@@ -265,6 +289,13 @@ void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWi
 				UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] Push result for stack %s: %s"),
 					*InWidgetStackTag.ToString(),
 					CreatedWidget ? *CreatedWidget->GetName() : TEXT("None"));
+				if (CreatedWidget)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[EMRUI][InputTrace] PushSoftWidgetToStackAsync created widget owner: Widget=%s Owner=%s OwnerLP=%s"),
+						*CreatedWidget->GetName(),
+						*GetNameSafe(CreatedWidget->GetOwningPlayer()),
+						*GetNameSafe(CreatedWidget->GetOwningPlayer() ? CreatedWidget->GetOwningPlayer()->GetLocalPlayer() : nullptr));
+				}
 
 				AsyncPushStateCallback(EAsyncPushWidgetState::AfterPush, CreatedWidget);
 			}
