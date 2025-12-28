@@ -21,6 +21,7 @@
 #include "Interaction/EMRTriageSeat.h"
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "TimerManager.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
 
 
@@ -74,6 +75,8 @@ void AEMRPlayerController::BeginPlay()
     {
         bIsTraveling = false;
         bIgnoreNightShiftWidgetPush = false;
+        bDeferNightShiftWidgetPush = true;
+        NightShiftWidgetDeferAttempts = 0;
         UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] BeginPlay local controller."));
         if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
         {
@@ -103,6 +106,8 @@ void AEMRPlayerController::OnRep_PlayerState()
 
     if (IsLocalController())
     {
+        bDeferNightShiftWidgetPush = true;
+        NightShiftWidgetDeferAttempts = 0;
         UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] OnRep_PlayerState local controller."));
         if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
         {
@@ -130,6 +135,9 @@ void AEMRPlayerController::PreClientTravel(const FString& PendingURL, ETravelTyp
 {
     bIsTraveling = true;
     bIgnoreNightShiftWidgetPush = true;
+    bDeferNightShiftWidgetPush = true;
+    NightShiftWidgetDeferAttempts = 0;
+    ResetNightShiftWidgetDeferState();
     CleanupHubUI();
 
     Super::PreClientTravel(PendingURL, TravelType, bIsSeamlessTravel);
@@ -148,6 +156,7 @@ void AEMRPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
     }
 
     CleanupHubUI();
+    ResetNightShiftWidgetDeferState();
     UnbindFromRunState();
 
     Super::EndPlay(EndPlayReason);
@@ -393,6 +402,16 @@ void AEMRPlayerController::SpawnHUDWidgets()
 
     if (!IsLocalController() || bIsTraveling || bIgnoreNightShiftWidgetPush)
     {
+        if (bIsTraveling && IsLocalController())
+        {
+            ScheduleNightShiftWidgetDeferredPush();
+        }
+        return;
+    }
+
+    if (bDeferNightShiftWidgetPush)
+    {
+        ScheduleNightShiftWidgetDeferredPush();
         return;
     }
 
@@ -664,6 +683,9 @@ void AEMRPlayerController::HandlePendingTravelUpdated()
 
     bIsTraveling = true;
     bIgnoreNightShiftWidgetPush = true;
+    bDeferNightShiftWidgetPush = true;
+    NightShiftWidgetDeferAttempts = 0;
+    ResetNightShiftWidgetDeferState();
     CleanupHubUI();
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][PlayerController] ClientTravel -> %s"), *TravelURL);
     ClientTravel(TravelURL, TRAVEL_Relative, true, FGuid());
@@ -757,7 +779,55 @@ void AEMRPlayerController::HandleRunPhaseChanged(EER_RunPhase NewPhase, EER_RunP
         return;
     }
 
+    ScheduleNightShiftWidgetDeferredPush();
+}
+
+void AEMRPlayerController::ScheduleNightShiftWidgetDeferredPush()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        if (World->GetTimerManager().IsTimerActive(NightShiftWidgetDeferHandle))
+        {
+            return;
+        }
+    }
+
+    if (NightShiftWidgetDeferAttempts >= MaxNightShiftWidgetDeferAttempts)
+    {
+        bDeferNightShiftWidgetPush = false;
+        if (!bIsTraveling && !bIgnoreNightShiftWidgetPush)
+        {
+            SpawnHUDWidgets();
+        }
+        return;
+    }
+
+    ++NightShiftWidgetDeferAttempts;
+    bDeferNightShiftWidgetPush = false;
+
+    if (UWorld* World = GetWorld())
+    {
+        constexpr float DeferredDelaySeconds = 0.05f;
+        World->GetTimerManager().SetTimer(NightShiftWidgetDeferHandle, this, &ThisClass::HandleNightShiftWidgetDeferredPush, DeferredDelaySeconds, false);
+    }
+}
+
+void AEMRPlayerController::HandleNightShiftWidgetDeferredPush()
+{
     SpawnHUDWidgets();
+}
+
+void AEMRPlayerController::ResetNightShiftWidgetDeferState()
+{
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(NightShiftWidgetDeferHandle);
+    }
 }
 
 void AEMRPlayerController::CleanupHubUI()

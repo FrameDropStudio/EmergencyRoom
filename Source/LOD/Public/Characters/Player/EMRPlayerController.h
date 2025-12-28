@@ -67,6 +67,9 @@ private:
         void BindToRunState();
         void UnbindFromRunState();
         void HandleRunPhaseChanged(EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/);
+        void ScheduleNightShiftWidgetDeferredPush();
+        void HandleNightShiftWidgetDeferredPush();
+        void ResetNightShiftWidgetDeferState();
 
 
         bool IsInHubPhase() const;
@@ -109,6 +112,10 @@ private:
         bool bNightShiftWidgetPushPending = false;
         bool bIgnoreNightShiftWidgetPush = false;
         int32 NightShiftWidgetPushId = 0;
+        bool bDeferNightShiftWidgetPush = false;
+        int32 NightShiftWidgetDeferAttempts = 0;
+        FTimerHandle NightShiftWidgetDeferHandle;
+        static constexpr int32 MaxNightShiftWidgetDeferAttempts = 5;
 
         TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
         FDelegateHandle RunPhaseChangedHandle;
