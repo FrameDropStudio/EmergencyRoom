@@ -20,14 +20,26 @@ UEMRUIManagerSubsystem* UEMRUIManagerSubsystem::Get(const UObject* WorldContextO
 		{
 			if (ULocalPlayer* LocalPlayer = World->GetFirstLocalPlayerFromController())
 			{
+				UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] UIManager Get: LocalPlayer=%s World=%s"),
+					*GetNameSafe(LocalPlayer),
+					*GetNameSafe(World));
 				UEMRUIManagerSubsystem* Subsystem = LocalPlayer->GetSubsystem<UEMRUIManagerSubsystem>();
 				if (!Subsystem)
 				{
-					UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] Failed to get UI manager subsystem from local player"));
+					UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] UIManager Get failed: no subsystem on local player %s"), *GetNameSafe(LocalPlayer));
 				}
 				return Subsystem;
 			}
+			UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] UIManager Get failed: no LocalPlayer for World=%s"), *GetNameSafe(World));
 		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] UIManager Get failed: no World from context."));
+		}
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] UIManager Get failed: GEngine is null."));
 	}
 
 	return nullptr;
@@ -109,6 +121,9 @@ UEMRCommonPrimaryLayoutWidget* UEMRUIManagerSubsystem::EnsurePrimaryLayout(APlay
 		bIsInViewport ? TEXT("true") : TEXT("false"),
 		*GetNameSafe(ExistingOwner),
 		*GetNameSafe(CurrentPC));
+	UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] EnsurePrimaryLayout called. InWidgetClass=%s CurrentPC=%s"),
+		*GetNameSafe(InWidgetClass),
+		*GetNameSafe(CurrentPC));
 
 	if (!CurrentPC)
 	{
@@ -172,6 +187,8 @@ void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWi
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] PushSoftWidgetToStackAsync called without a CreatedPrimaryLayout. StackTag=%s Class=%s"),
 			*InWidgetStackTag.ToString(), *InSoftWidgetClass.ToSoftObjectPath().ToString());
+		UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] PushSoftWidgetToStackAsync missing PrimaryLayout. StackTag=%s Class=%s"),
+			*InWidgetStackTag.ToString(), *InSoftWidgetClass.ToSoftObjectPath().ToString());
 	}
 	else
 	{
@@ -180,6 +197,10 @@ void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWi
 			CreatedPrimaryLayout->IsInViewport() ? TEXT("true") : TEXT("false"),
 			*GetNameSafe(CreatedPrimaryLayout->GetOwningPlayer()),
 			*InWidgetStackTag.ToString());
+		UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] PushSoftWidgetToStackAsync start. StackTag=%s Class=%s PrimaryLayout=%s"),
+			*InWidgetStackTag.ToString(),
+			*InSoftWidgetClass.ToSoftObjectPath().ToString(),
+			*CreatedPrimaryLayout->GetName());
 	}
 
 	UAssetManager::Get().GetStreamableManager().RequestAsyncLoad(

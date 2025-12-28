@@ -35,10 +35,15 @@ void AEMRLobbyPlayerController::BeginPlayingState()
 
     if (IsLocalController())
     {
+        UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] Lobby BeginPlayingState on local controller."));
         ShowLobbyWidget();
 
         // Always start unready when entering the lobby.
         ServerSetReadyState(false);
+    }
+    else
+    {
+        UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] Lobby BeginPlayingState on non-local controller."));
     }
 }
 
@@ -61,14 +66,19 @@ void AEMRLobbyPlayerController::ShowLobbyWidget()
 {
     if (!IsLocalController())
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] Lobby ShowLobbyWidget aborted: not local controller."));
         return;
     }
 
     if (LobbyMenuWidgetClass.IsNull())
     {
-        UE_LOG(LogTemp, Warning, TEXT("LobbyMenuWidgetClass is not set on %s."), *GetName());
+        UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] Lobby ShowLobbyWidget aborted: LobbyMenuWidgetClass is null on %s."), *GetName());
         return;
     }
+
+    UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] Lobby ShowLobbyWidget start. LobbyMenuWidget=%s PrimaryLayoutClassValid=%s"),
+        LobbyMenuWidget ? *LobbyMenuWidget->GetName() : TEXT("None"),
+        PrimaryLayoutWidgetClass.IsValid() ? TEXT("true") : TEXT("false"));
 
     if (PrimaryLayoutWidgetClass.IsValid())
     {
@@ -76,17 +86,31 @@ void AEMRLobbyPlayerController::ShowLobbyWidget()
         {
             UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutWidgetClass.Get());
         }
+        else
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] Lobby ShowLobbyWidget: UI subsystem missing."));
+        }
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] Lobby ShowLobbyWidget: PrimaryLayoutWidgetClass is not loaded/valid."));
     }
 
     if (!LobbyMenuWidget)
     {
         if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
         {
+            UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] Lobby pushing widget to stack. StackTag=%s Class=%s"),
+                *WidgetStackTag.ToString(),
+                *LobbyMenuWidgetClass.ToSoftObjectPath().ToString());
             UISubsystem->PushSoftWidgetToStackAsync(
                 WidgetStackTag,
                 LobbyMenuWidgetClass,
                 [this](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
                 {
+                    UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] Lobby push callback state=%d Widget=%s"),
+                        static_cast<int32>(PushState),
+                        PushedWidget ? *PushedWidget->GetName() : TEXT("None"));
                     UEMRLobbyMenuWidget* CreatedWidget = Cast<UEMRLobbyMenuWidget>(PushedWidget);
                     if (!CreatedWidget)
                     {
