@@ -152,6 +152,11 @@ void AEMRLobbyPlayerController::CleanupLobbyUI()
             LobbyMenuWidget->DeactivateWidget();
         }
 
+        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+        {
+            UISubsystem->RemoveWidgetFromStack(WidgetStackTag, LobbyMenuWidget);
+        }
+
         LobbyMenuWidget = nullptr;
     }
 }
