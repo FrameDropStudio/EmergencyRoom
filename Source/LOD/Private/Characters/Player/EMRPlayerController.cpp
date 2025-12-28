@@ -402,12 +402,11 @@ void AEMRPlayerController::SpawnHUDWidgets()
         *GetNameSafe(GetWorld()),
         CachedNightShiftGameState.IsValid() ? static_cast<int32>(CachedNightShiftGameState->GetRunPhase()) : -1);
 
-    if (PrimaryLayoutWidgetClass.IsValid() && !CachedPrimaryLayoutWidget)
+    if (PrimaryLayoutWidgetClass.IsValid())
     {
         if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
         {
-        	CachedPrimaryLayoutWidget = UISubsystem->CreatePrimaryLayoutWidget(PrimaryLayoutWidgetClass.Get());
-        	UISubsystem->RegisterCreatedPrimaryLayoutWidget(CachedPrimaryLayoutWidget);
+        	CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutWidgetClass.Get());
         }
     }
 
@@ -539,6 +538,10 @@ void AEMRPlayerController::ShowTriageWidget(TSoftClassPtr<UEMRFrontendCommonActi
         UE_LOG(LogTemp, Warning, TEXT("[EMRUI][PlayerController] UI subsystem missing"));
         return;
     }
+
+    UE_LOG(LogTemp, Warning, TEXT("[EMRUI][PlayerController] Triage push requested. Stack=%s WidgetClass=%s"),
+        *TriageStackTag.ToString(),
+        *TriageWidgetClass.ToSoftObjectPath().ToString());
 
     TWeakObjectPtr<AEMRPlayerCharacter> PlayerCharacterPtr = InPlayerCharacter;
     TWeakObjectPtr<AEMRTriageSeat> SeatActorPtr = SeatActor;

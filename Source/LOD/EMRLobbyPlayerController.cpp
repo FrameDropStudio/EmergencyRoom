@@ -51,7 +51,6 @@ void AEMRLobbyPlayerController::PreClientTravel(const FString& PendingURL, ETrav
             LobbyMenuWidget->DeactivateWidget();
         }
 
-        LobbyMenuWidget->RemoveFromParent();
         LobbyMenuWidget = nullptr;
     }
 
@@ -75,7 +74,7 @@ void AEMRLobbyPlayerController::ShowLobbyWidget()
     {
         if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
         {
-            UISubsystem->CreatePrimaryLayoutWidget(PrimaryLayoutWidgetClass.Get());
+            UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutWidgetClass.Get());
         }
     }
 
@@ -123,7 +122,6 @@ void AEMRLobbyPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason
             LobbyMenuWidget->DeactivateWidget();
         }
 
-        LobbyMenuWidget->RemoveFromParent();
         LobbyMenuWidget = nullptr;
     }
 

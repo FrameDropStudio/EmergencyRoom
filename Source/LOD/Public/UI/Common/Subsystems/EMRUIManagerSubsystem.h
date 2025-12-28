@@ -9,6 +9,7 @@
 class UEMRCommonPrimaryLayoutWidget;
 class UEMRFrontendCommonActivatableWidgetBase;
 class UEMRFrontendCommonButtonBase;
+class APlayerController;
 struct FGameplayTag;
 
 enum class EAsyncPushWidgetState : uint8
@@ -32,6 +33,9 @@ public:
 
 	UFUNCTION(BlueprintCallable)
 	UEMRCommonPrimaryLayoutWidget* CreatePrimaryLayoutWidget(TSubclassOf<UEMRCommonPrimaryLayoutWidget> InWidgetClass);
+
+	UFUNCTION(BlueprintCallable)
+	UEMRCommonPrimaryLayoutWidget* EnsurePrimaryLayout(APlayerController* CurrentPC, TSubclassOf<UEMRCommonPrimaryLayoutWidget> InWidgetClass);
 
 	UFUNCTION(BlueprintCallable)
 	void RegisterCreatedPrimaryLayoutWidget(UEMRCommonPrimaryLayoutWidget* InCreatedWidget);
