@@ -56,6 +56,11 @@ void AEMRLobbyPlayerController::PreClientTravel(const FString& PendingURL, ETrav
             LobbyMenuWidget->DeactivateWidget();
         }
 
+        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+        {
+            UISubsystem->RemoveWidgetFromStack(WidgetStackTag, LobbyMenuWidget);
+        }
+
         LobbyMenuWidget = nullptr;
     }
 
