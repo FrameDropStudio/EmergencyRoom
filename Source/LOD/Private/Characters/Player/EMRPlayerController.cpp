@@ -72,11 +72,23 @@ void AEMRPlayerController::BeginPlay()
 
     if (IsLocalController())
     {
+        UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] BeginPlay local controller."));
         if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
         {
+            UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] BeginPlay RunGS=%s RunPhase=%d"),
+                *GetNameSafe(RunGS),
+                static_cast<int32>(RunGS->GetRunPhase()));
             PendingTravelDelegateHandle = RunGS->OnPendingTravelChanged().AddUObject(this, &ThisClass::HandlePendingTravelUpdated);
             HandlePendingTravelUpdated();
         }
+        else
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] BeginPlay missing RunGS."));
+        }
+    }
+    else
+    {
+        UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] BeginPlay non-local controller."));
     }
 
     BindToRunState();
@@ -89,6 +101,7 @@ void AEMRPlayerController::OnRep_PlayerState()
 
     if (IsLocalController())
     {
+        UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] OnRep_PlayerState local controller."));
         if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
         {
             if (!PendingTravelDelegateHandle.IsValid())
@@ -97,6 +110,14 @@ void AEMRPlayerController::OnRep_PlayerState()
             }
             HandlePendingTravelUpdated();
         }
+        else
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] OnRep_PlayerState missing RunGS."));
+        }
+    }
+    else
+    {
+        UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] OnRep_PlayerState non-local controller."));
     }
 
     BindToRunState();
@@ -395,9 +416,11 @@ void AEMRPlayerController::SpawnHUDWidgets()
 {
     if (!IsLocalController())
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets aborted: not local controller."));
         return;
     }
 
+    UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets start."));
     UE_LOG(LogTemp, Log, TEXT("[RunPhaseDebug] SpawnHUDWidgets start - World=%s RunPhaseCached=%d"),
         *GetNameSafe(GetWorld()),
         CachedNightShiftGameState.IsValid() ? static_cast<int32>(CachedNightShiftGameState->GetRunPhase()) : -1);
@@ -408,6 +431,14 @@ void AEMRPlayerController::SpawnHUDWidgets()
         {
         	CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutWidgetClass.Get());
         }
+        else
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets: UI subsystem missing."));
+        }
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets: PrimaryLayoutWidgetClass is not loaded/valid."));
     }
 
     const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
@@ -424,7 +455,7 @@ void AEMRPlayerController::SpawnHUDWidgets()
     {
         if (NightShiftSelectionWidgetClass.IsNull())
         {
-            UE_LOG(LogTemp, Warning, TEXT("NightShiftSelectionWidgetClass is not set on %s."), *GetName());
+            UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets aborted: NightShiftSelectionWidgetClass is null on %s."), *GetName());
             return;
         }
 
@@ -432,11 +463,17 @@ void AEMRPlayerController::SpawnHUDWidgets()
         {
             if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
             {
+                UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets pushing widget to stack. StackTag=%s Class=%s"),
+                    *WidgetStackTag.ToString(),
+                    *NightShiftSelectionWidgetClass.ToSoftObjectPath().ToString());
                 UISubsystem->PushSoftWidgetToStackAsync(
                     WidgetStackTag,
                     NightShiftSelectionWidgetClass,
                     [this](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
                     {
+                        UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets push callback state=%d Widget=%s"),
+                            static_cast<int32>(PushState),
+                            PushedWidget ? *PushedWidget->GetName() : TEXT("None"));
                         UEMRCommonHubNightShiftSelectionWidget* CreatedWidget = Cast<UEMRCommonHubNightShiftSelectionWidget>(PushedWidget);
                         if (!CreatedWidget)
                         {
@@ -666,6 +703,7 @@ void AEMRPlayerController::BindToRunState()
 {
     if (!IsLocalController())
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] BindToRunState aborted: not local controller."));
         return;
     }
 
@@ -673,6 +711,10 @@ void AEMRPlayerController::BindToRunState()
     {
         CachedNightShiftGameState = World->GetGameState<AEMRNightShiftGameState>();
     }
+
+    UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] BindToRunState RunGS=%s RunPhase=%d"),
+        *GetNameSafe(CachedNightShiftGameState.Get()),
+        CachedNightShiftGameState.IsValid() ? static_cast<int32>(CachedNightShiftGameState->GetRunPhase()) : -1);
 
     UE_LOG(LogTemp, Log, TEXT("[RunPhaseDebug] BindToRunState - World=%s RunPhase=%d"),
         *GetNameSafe(GetWorld()),
@@ -707,6 +749,7 @@ void AEMRPlayerController::UnbindFromRunState()
 
 void AEMRPlayerController::HandleRunPhaseChanged(EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/)
 {
+    UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] HandleRunPhaseChanged -> SpawnHUDWidgets."));
     SpawnHUDWidgets();
 }
 
