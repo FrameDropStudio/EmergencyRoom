@@ -438,7 +438,6 @@ void UEMRXRayMachineTaskWidget::OnCloseButtonClicked()
     {
         if (AEMRPlayerController* EMRPC = Cast<AEMRPlayerController>(PC))
         {
-            EMRPC->CloseMachineInteractionUI();
         }
     }
 }

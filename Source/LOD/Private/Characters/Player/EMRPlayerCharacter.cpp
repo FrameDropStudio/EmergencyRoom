@@ -77,12 +77,12 @@ void AEMRPlayerCharacter::PawnClientRestart()
 {
     Super::PawnClientRestart();
 
-        CachedAbilitySystemComponent = nullptr;
-        CachedPlayerController = GetController<APlayerController>();
+    CachedAbilitySystemComponent = nullptr;
+    CachedPlayerController = GetController<APlayerController>();
 
-        AddGameplayMappingContext();
+    AddGameplayMappingContext();
 
-        InitializeFirstPersonCarriedItemMesh();
+    InitializeFirstPersonCarriedItemMesh();
 }
 
 
@@ -270,8 +270,8 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
 
 void AEMRPlayerCharacter::SetInputEnabled(const bool bIsEnabled)
 {
-        APlayerController* PlayerController = CachedPlayerController.Get();
-        if (!PlayerController) { return; }
+    APlayerController* PlayerController = CachedPlayerController.Get();
+    if (!PlayerController) { return; }
 	
 	if (bIsEnabled)
 	{
@@ -279,8 +279,8 @@ void AEMRPlayerCharacter::SetInputEnabled(const bool bIsEnabled)
 	}
 	else
 	{
-                DisableInput(PlayerController);
-        }
+        DisableInput(PlayerController);
+    }
 }
 
 
@@ -406,9 +406,9 @@ AActor* AEMRPlayerCharacter::FindCarriedActor() const
 
 void AEMRPlayerCharacter::GrantStartupAbilities()
 {
-        UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
-        if (StartupAbilities.IsEmpty() || !ASC || !HasAuthority())
-        {
+    UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+    if (StartupAbilities.IsEmpty() || !ASC || !HasAuthority())
+    {
 		return;
 	}
 	

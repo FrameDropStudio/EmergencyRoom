@@ -2,8 +2,6 @@
 
 #include "AbilitySystemComponent.h"
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
-#include "EnhancedInputComponent.h"
-#include "EnhancedInputSubsystems.h"
 #include "Abilities/GameplayAbility.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
 #include "Characters/Player/EMRPlayerState.h"
@@ -14,13 +12,8 @@
 #include "Shop/EMRShopTypes.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
-#include "UI/Machines/EMRBaseMachineTaskWidget.h"
-#include "UI/Machines/EMRMachineInteractionWidget.h"
 #include "Framework/EMRNightShiftGameState.h"
-#include "UI/EMRNightShiftStatusWidget.h"
 #include "UI/Hub/EMRCommonHubNightShiftSelectionWidget.h"
-#include "UI/Hub/DEPRECATEDEMRNightShiftSummaryWidget.h"
-#include "UI/Shop/EMRShopWidget.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Reference/EMREmergencyBookWidget.h"
 #include "UI/Machines/Triage/EMRCommonTriageMainWidget.h"
@@ -28,6 +21,7 @@
 #include "Interaction/EMRTriageSeat.h"
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "UI/Frontend/Utils/DebugHelper.h"
 
 
 void AEMRPlayerController::OnPossess(APawn* InPawn)
@@ -271,64 +265,36 @@ void AEMRPlayerController::GetLifetimeReplicatedProps(TArray<class FLifetimeProp
 }
 
 
-void AEMRPlayerController::SetupInputComponent()
-{
-	Super::SetupInputComponent();
-
-	if (UIInputMappingContext)
-	{
-		UEnhancedInputLocalPlayerSubsystem* InputSubsystem = GetLocalPlayer()->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>();
-		if (InputSubsystem)
-		{
-			constexpr int32 MappingPriority = 1;
-			InputSubsystem->RemoveMappingContext(UIInputMappingContext);
-			InputSubsystem->AddMappingContext(UIInputMappingContext, MappingPriority);	
-		}
-	}
-	
-	UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(InputComponent);
-	if (!EnhancedInputComponent) { return; }
-
-	EnhancedInputComponent->BindAction(ToggleShopInputAction, ETriggerEvent::Started, this, &AEMRPlayerController::ToggleShopVisibility);
-	EnhancedInputComponent->BindAction(CloseMachineUIInputAction, ETriggerEvent::Started, this, &AEMRPlayerController::OnCloseMachineUI);
-}
-
-
-bool AEMRPlayerController::IsMachineUIOpen() const
-{
-return ActiveMachineWidget != nullptr && ActiveMachineWidget->IsInViewport();
-}
-
 
 void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded)
 {
-        if (!Patient)
-        {
-                UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] Patient is NULL"));
-                return;
-        }
+    if (!Patient)
+    {
+            UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] Patient is NULL"));
+            return;
+    }
 
-        if (!bNoExamNeeded && Exams.Num() == 0)
-        {
-                UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] No exams provided"));
-                return;
-        }
+    if (!bNoExamNeeded && Exams.Num() == 0)
+    {
+            UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] No exams provided"));
+            return;
+    }
 
-        UEMRExamQueueSubsystem* ExamQueue = GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
-        if (!ExamQueue)
-        {
-                UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] ExamQueueSubsystem is NULL"));
-                return;
-        }
+    UEMRExamQueueSubsystem* ExamQueue = GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
+    if (!ExamQueue)
+    {
+            UE_LOG(LogTemp, Error, TEXT("[PlayerController::Server_CompleteReceptionTask] ExamQueueSubsystem is NULL"));
+            return;
+    }
 
-        if (bNoExamNeeded)
-        {
-                ExamQueue->BypassExamQueueToTreatment(Patient);
-        }
-        else
-        {
-                ExamQueue->AddPatientToExamQueue(Patient, Exams);
-        }
+    if (bNoExamNeeded)
+    {
+            ExamQueue->BypassExamQueueToTreatment(Patient);
+    }
+    else
+    {
+            ExamQueue->AddPatientToExamQueue(Patient, Exams);
+    }
 
     if (const UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
@@ -413,20 +379,14 @@ void AEMRPlayerController::SpawnHUDWidgets()
 {
     if (!IsLocalController())
     {
-        UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets aborted: not local controller."));
         return;
     }
 
     if (bIsTraveling)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets aborted: traveling."));
         return;
     }
-
-    UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets start."));
-    UE_LOG(LogTemp, Log, TEXT("[RunPhaseDebug] SpawnHUDWidgets start - World=%s RunPhaseCached=%d"),
-        *GetNameSafe(GetWorld()),
-        CachedNightShiftGameState.IsValid() ? static_cast<int32>(CachedNightShiftGameState->GetRunPhase()) : -1);
+	
 
     if (PrimaryLayoutWidgetClass.IsValid())
     {
@@ -449,13 +409,11 @@ void AEMRPlayerController::SpawnHUDWidgets()
     {
         RunGS = GetWorld()->GetGameState<AEMRNightShiftGameState>();
     }
-
-    UE_LOG(LogTemp, Log, TEXT("[RunPhaseDebug] SpawnHUDWidgets resolved RunPhase=%d HasNightShiftWidget=%s"),
-        RunGS ? static_cast<int32>(RunGS->GetRunPhase()) : -1,
-        NightShiftSelectionWidget ? TEXT("true") : TEXT("false"));
+	
 
     if (RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub)
     {
+    	Debug::Print(TEXT("RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub"));
         if (NightShiftSelectionWidgetClass.IsNull())
         {
             UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets aborted: NightShiftSelectionWidgetClass is null on %s."), *GetName());
@@ -474,9 +432,6 @@ void AEMRPlayerController::SpawnHUDWidgets()
                     NightShiftSelectionWidgetClass,
                     [this](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
                     {
-                        UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets push callback state=%d Widget=%s"),
-                            static_cast<int32>(PushState),
-                            PushedWidget ? *PushedWidget->GetName() : TEXT("None"));
                         UEMRCommonHubNightShiftSelectionWidget* CreatedWidget = Cast<UEMRCommonHubNightShiftSelectionWidget>(PushedWidget);
                         if (!CreatedWidget)
                         {
@@ -494,15 +449,6 @@ void AEMRPlayerController::SpawnHUDWidgets()
                             return;
                         }
 
-                        if (bIsTraveling || !IsInHubPhase())
-                        {
-                            if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
-                            {
-                                UISubsystem->RemoveWidgetFromStack(WidgetStackTag, CreatedWidget);
-                            }
-                            return;
-                        }
-
                         if (!CreatedWidget->IsActivated())
                         {
                             CreatedWidget->ActivateWidget();
@@ -511,54 +457,6 @@ void AEMRPlayerController::SpawnHUDWidgets()
             }
         }
     }
-}
-
-
-void AEMRPlayerController::ToggleShopVisibility()
-{
-    if (!ShopWidget)
-    {
-        return;
-    }
-
-    if (bIsShopOpen)
-    {
-        CloseShop();
-    }
-    else
-    {
-        OpenShop();
-    }
-}
-
-
-void AEMRPlayerController::OpenShop()
-{
-    if (!ShopWidget)
-    {
-        return;
-    }
-
-    bIsShopOpen = true;
-    ShopWidget->SetVisibility(ESlateVisibility::Visible);
-    ShopWidget->SetRenderTransform(FWidgetTransform());
-    ShopWidget->SetFocus();
-}
-
-
-void AEMRPlayerController::CloseShop()
-{
-    if (ShopWidget)
-    {
-        FWidgetTransform ShopTransform;
-        ShopTransform.Scale = FVector2D::ZeroVector;
-        ShopWidget->SetRenderTransform(ShopTransform);
-        ShopWidget->SetVisibility(ESlateVisibility::HitTestInvisible);
-    }
-
-    bIsShopOpen = false;
-
-
 }
 
 
@@ -717,7 +615,6 @@ void AEMRPlayerController::BindToRunState()
 {
     if (!IsLocalController())
     {
-        UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] BindToRunState aborted: not local controller."));
         return;
     }
 
@@ -726,26 +623,16 @@ void AEMRPlayerController::BindToRunState()
         CachedNightShiftGameState = World->GetGameState<AEMRNightShiftGameState>();
     }
 
-    UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] BindToRunState RunGS=%s RunPhase=%d"),
-        *GetNameSafe(CachedNightShiftGameState.Get()),
-        CachedNightShiftGameState.IsValid() ? static_cast<int32>(CachedNightShiftGameState->GetRunPhase()) : -1);
-
-    UE_LOG(LogTemp, Log, TEXT("[RunPhaseDebug] BindToRunState - World=%s RunPhase=%d"),
-        *GetNameSafe(GetWorld()),
-        CachedNightShiftGameState.IsValid() ? static_cast<int32>(CachedNightShiftGameState->GetRunPhase()) : -1);
 
     if (AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get())
     {
         if (!RunPhaseChangedHandle.IsValid())
         {
-            RunPhaseChangedHandle = RunGS->OnRunPhaseChanged().AddUObject(
-                this,
-                &ThisClass::HandleRunPhaseChanged);
+            RunPhaseChangedHandle = RunGS->OnRunPhaseChanged().AddUObject(this, &ThisClass::HandleRunPhaseChanged);
         }
 
         if (RunGS->GetRunPhase() == EER_RunPhase::Hub)
         {
-            UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] BindToRunState: RunPhase is Hub, ensuring HUD widgets."));
             SpawnHUDWidgets();
         }
     }
@@ -778,6 +665,7 @@ void AEMRPlayerController::HandleRunPhaseChanged(EER_RunPhase NewPhase, EER_RunP
     SpawnHUDWidgets();
 }
 
+
 void AEMRPlayerController::CleanupHubUI()
 {
     if (!IsLocalController())
@@ -791,11 +679,7 @@ void AEMRPlayerController::CleanupHubUI()
         {
             NightShiftSelectionWidget->DeactivateWidget();
         }
-
-        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
-        {
-            UISubsystem->RemoveWidgetFromStack(WidgetStackTag, NightShiftSelectionWidget);
-        }
+    	
 
         NightShiftSelectionWidget = nullptr;
     }
@@ -807,80 +691,4 @@ void AEMRPlayerController::CleanupHubUI()
 }
 
 
-UWidget* AEMRPlayerController::GetHubWidgetToFocus() const
-{
-    if (NightShiftSelectionWidget && NightShiftSelectionWidget->GetVisibility() == ESlateVisibility::Visible)
-    {
-        return NightShiftSelectionWidget;
-    }
 
-
-    return nullptr;
-}
-
-
-
-void AEMRPlayerController::OpenMachineInteractionUI(AEMRPatient* Patient, FGameplayTag MachineType)
-{
-    if (!Patient || !MachineType.IsValid())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] Invalid patient or machine type"));
-        return;
-    }
-
-        // Prevent multiple opens
-        if (ActiveMachineWidget && ActiveMachineWidget->IsInViewport())
-        {
-            CloseMachineInteractionUI();
-            return;
-        }
-
-        TSubclassOf<UEMRBaseMachineTaskWidget> MachineWidgetClass = nullptr;
-
-    if (MachineWidgetClassMap.Num() > 0)
-    {
-        if (const TSubclassOf<UEMRBaseMachineTaskWidget>* FoundClass = MachineWidgetClassMap.Find(MachineType))
-        {
-            MachineWidgetClass = *FoundClass;
-        }
-    }
-
-    if (!MachineWidgetClass && MachineInteractionWidgetClass)
-    {
-        const UEMRMachineInteractionWidget* MachineCDO = MachineInteractionWidgetClass->GetDefaultObject<UEMRMachineInteractionWidget>();
-        MachineWidgetClass = MachineCDO ? MachineCDO->GetMachineWidgetClass(MachineType) : nullptr;
-    }
-
-        if (!MachineWidgetClass)
-        {
-                UE_LOG(LogTemp, Error, TEXT("[PlayerController] No machine widget class set for %s"), *MachineType.ToString());
-                return;
-        }
-
-        ActiveMachineWidget = CreateWidget<UEMRBaseMachineTaskWidget>(this, MachineWidgetClass);
-    if (ActiveMachineWidget)
-    {
-        ActiveMachineWidget->AddToViewport();
-        ActiveMachineWidget->InitializeMachineWidget(Patient);
-    }
-}
-
-
-void AEMRPlayerController::CloseMachineInteractionUI()
-{
-    if (ActiveMachineWidget)
-        {
-                ActiveMachineWidget->RemoveFromParent();
-                ActiveMachineWidget = nullptr;
-        }
-}
-
-
-void AEMRPlayerController::OnCloseMachineUI()
-{
-    if (IsMachineUIOpen())
-    {
-        UE_LOG(LogTemp, Log, TEXT("[PlayerController] Closing machine UI with Close action"));
-        CloseMachineInteractionUI();
-    }
-}

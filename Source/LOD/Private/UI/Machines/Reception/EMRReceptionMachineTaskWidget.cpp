@@ -263,7 +263,6 @@ void UEMRReceptionMachineTaskWidget::OnValidateButtonClicked()
     if (AEMRPlayerController* PC = Cast<AEMRPlayerController>(GetOwningPlayer()))
     {
         PC->Server_CompleteReceptionTask(CurrentPatient, Results, bNoExamNeeded);
-        PC->CloseMachineInteractionUI();
     }
     else
     {
@@ -368,7 +367,6 @@ void UEMRReceptionMachineTaskWidget::OnCloseButtonClicked()
     {
         if (AEMRPlayerController* EMRPC = Cast<AEMRPlayerController>(PC))
         {
-            EMRPC->CloseMachineInteractionUI();
         }
     }
 }

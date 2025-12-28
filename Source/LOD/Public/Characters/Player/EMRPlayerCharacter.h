@@ -55,13 +55,13 @@ private:
 	UPROPERTY(BlueprintReadOnly, Category = "EMR|Movement", meta = (AllowPrivateAccess = "true"))
 	bool bIsSeated = false;
 
-UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
-TObjectPtr<UEMRInteractableDetectionComponent> InteractableDetectionComponent = nullptr;
+	UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
+	TObjectPtr<UEMRInteractableDetectionComponent> InteractableDetectionComponent = nullptr;
 
-UFUNCTION()
-void HandleInteractableTargetChanged(AActor* NewTarget);
+	UFUNCTION()
+	void HandleInteractableTargetChanged(AActor* NewTarget);
 
-TWeakObjectPtr<AActor> PreviousInteractableTarget;
+	TWeakObjectPtr<AActor> PreviousInteractableTarget;
 	
 	
 	
@@ -105,8 +105,7 @@ private:
     void StartCarriedItemRefreshTimer();
     void StopCarriedItemRefreshTimer();
     void RefreshFirstPersonCarriedItem();
-    void AttachFirstPersonMeshToCamera();
-    class AActor* FindCarriedActor() const;
+    AActor* FindCarriedActor() const;
 
 	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
@@ -143,8 +142,6 @@ private:
 	UPROPERTY()
 	mutable TObjectPtr<UAbilitySystemComponent> CachedAbilitySystemComponent;
 	
-    void InvalidateAbilitySystemCache();
-
 	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|GAS")
 	TMap<EAbilityInputID, TSubclassOf<UGameplayAbility>> StartupAbilities;

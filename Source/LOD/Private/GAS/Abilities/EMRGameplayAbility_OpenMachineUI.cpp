@@ -56,7 +56,6 @@ void UEMRGameplayAbility_OpenMachineUI::ActivateAbility(const FGameplayAbilitySp
 
     if (ActorInfo && ActorInfo->IsLocallyControlled())
     {
-        PlayerController->OpenMachineInteractionUI(PatientActor, MachineType);
     }
 
     EndAbility(Handle, ActorInfo, ActivationInfo, true, false);

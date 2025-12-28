@@ -45,13 +45,7 @@ public:
 
         virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 
-        // For UI Only
-        virtual void SetupInputComponent() override;
-
-
-        UFUNCTION(BlueprintPure, Category = "EMR|UI")
-        bool IsMachineUIOpen() const;
-
+	
         UFUNCTION(BlueprintCallable, Category = "EMR|UI")
         void ToggleEmergencyBook();
 
@@ -73,12 +67,8 @@ private:
         void BindToRunState();
         void UnbindFromRunState();
         void HandleRunPhaseChanged(EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/);
-        UWidget* GetHubWidgetToFocus() const;
 
-        UFUNCTION()
-        void ToggleShopVisibility();
-        void OpenShop();
-        void CloseShop();
+
         bool IsInHubPhase() const;
 
         void OpenEmergencyBook();
@@ -93,10 +83,7 @@ private:
 
         UPROPERTY()
         TObjectPtr<AEMRPlayerCharacter> PlayerCharacter = nullptr;
-
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
-        TSubclassOf<UEMRShopWidget> ShopWidgetClass;
-
+	
 		UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
 		TSoftClassPtr<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutWidgetClass;
 	
@@ -106,9 +93,7 @@ private:
 		UPROPERTY(EditDefaultsOnly, Category = "EMR|UI", meta = (Categories = "EMR.UI.WidgetStack"))
 		FGameplayTag WidgetStackTag;
 
-        UPROPERTY()
-        TObjectPtr<UEMRShopWidget> ShopWidget = nullptr;
-	
+
         UPROPERTY()
         TObjectPtr<UEMRCommonHubNightShiftSelectionWidget> NightShiftSelectionWidget = nullptr;
 
@@ -118,20 +103,13 @@ private:
 
         UPROPERTY()
         TObjectPtr<UEMREmergencyBookWidget> EmergencyBookWidget = nullptr;
-
-        bool bIsShopOpen = false;
+	
+	
         bool bIsTraveling = false;
 
         TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
         FDelegateHandle RunPhaseChangedHandle;
 
-
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
-        TObjectPtr<UInputMappingContext> UIInputMappingContext = nullptr;
-
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
-        TObjectPtr<UInputAction> ToggleShopInputAction = nullptr;
-	
 	
 		UPROPERTY(BlueprintReadWrite, VisibleAnywhere, Category = "EMR|UI", meta = (AllowPrivateAccess = true))
 		TObjectPtr<UEMRCommonPrimaryLayoutWidget> CachedPrimaryLayoutWidget;
@@ -141,12 +119,6 @@ private:
         /*********PATIENT**********/
         /**************************/
 
-public:
-        UFUNCTION(BlueprintCallable, Category = "EMR|UI")
-        void OpenMachineInteractionUI(AEMRPatient* Patient, FGameplayTag MachineType);
-
-        UFUNCTION(BlueprintCallable, Category = "EMR|UI")
-        void CloseMachineInteractionUI();
 
 protected:
         UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI")
@@ -158,11 +130,6 @@ protected:
 private:
         UPROPERTY()
         TObjectPtr<UEMRBaseMachineTaskWidget> ActiveMachineWidget;
-
-        void OnCloseMachineUI();
-
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
-        TObjectPtr<UInputAction> CloseMachineUIInputAction;
 
 protected:
     virtual void BeginPlay() override;

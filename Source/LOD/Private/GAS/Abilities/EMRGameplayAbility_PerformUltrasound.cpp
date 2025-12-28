@@ -70,7 +70,6 @@ void UEMRGameplayAbility_PerformUltrasound::ActivateAbility(const FGameplayAbili
         if (!bWasSuccessful)
         {
             ApplyEffectToPatient(SourceASC, PatientASC, ExamFailureEffectClass);
-            PlayerController->CloseMachineInteractionUI();
             EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
             return;
         }
@@ -88,7 +87,6 @@ void UEMRGameplayAbility_PerformUltrasound::ActivateAbility(const FGameplayAbili
         }
     }
 
-    PlayerController->CloseMachineInteractionUI();
 
     EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }

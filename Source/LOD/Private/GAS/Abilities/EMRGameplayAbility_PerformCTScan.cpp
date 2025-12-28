@@ -70,7 +70,6 @@ void UEMRGameplayAbility_PerformCTScan::ActivateAbility(const FGameplayAbilitySp
         if (!bWasSuccessful)
         {
             ApplyEffectToPatient(SourceASC, PatientASC, ExamFailureEffectClass);
-            PlayerController->CloseMachineInteractionUI();
             EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
             return;
         }
@@ -90,7 +89,6 @@ void UEMRGameplayAbility_PerformCTScan::ActivateAbility(const FGameplayAbilitySp
 
 
 
-    PlayerController->CloseMachineInteractionUI();
 
     EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }

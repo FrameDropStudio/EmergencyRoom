@@ -127,15 +127,7 @@ void AEMRLobbyPlayerController::ShowLobbyWidget()
                     {
                         return;
                     }
-
-                    if (bIsTraveling)
-                    {
-                        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
-                        {
-                            UISubsystem->RemoveWidgetFromStack(WidgetStackTag, CreatedWidget);
-                        }
-                        return;
-                    }
+                	
 
                     if (!CreatedWidget->IsActivated())
                     {
@@ -158,11 +150,6 @@ void AEMRLobbyPlayerController::CleanupLobbyUI()
         if (LobbyMenuWidget->IsActivated())
         {
             LobbyMenuWidget->DeactivateWidget();
-        }
-
-        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
-        {
-            UISubsystem->RemoveWidgetFromStack(WidgetStackTag, LobbyMenuWidget);
         }
 
         LobbyMenuWidget = nullptr;

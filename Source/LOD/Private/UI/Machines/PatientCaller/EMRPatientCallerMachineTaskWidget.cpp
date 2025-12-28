@@ -249,27 +249,14 @@ void UEMRPatientCallerMachineTaskWidget::OnCallPatientRequested(AEMRPatient* Pat
     }
 
     RefreshPatientEntries();
-    CloseWidget();
 }
 
 
 void UEMRPatientCallerMachineTaskWidget::OnCloseButtonClicked()
 {
-    CloseWidget();
 }
 
 
-void UEMRPatientCallerMachineTaskWidget::CloseWidget()
-{
-    AEMRPlayerController* PlayerController = GetOwningPlayer<AEMRPlayerController>();
-    if (!PlayerController)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[PatientCaller] Unable to close widget: missing owning player controller"));
-        return;
-    }
-
-    PlayerController->CloseMachineInteractionUI();
-}
 
 
 void UEMRPatientCallerMachineTaskWidget::HandleEntryWidgetGenerated(UUserWidget& Widget)

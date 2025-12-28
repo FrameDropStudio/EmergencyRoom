@@ -135,7 +135,6 @@ void UEMRUltrasoundMachineTaskWidget::OnCloseButtonClicked()
     {
         if (AEMRPlayerController* EMRPC = Cast<AEMRPlayerController>(PC))
         {
-            EMRPC->CloseMachineInteractionUI();
         }
     }
 }

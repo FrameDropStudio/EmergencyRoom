@@ -255,7 +255,7 @@ void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWi
 			));
 }
 
-void UEMRUIManagerSubsystem::RemoveWidgetFromStack(const FGameplayTag& InWidgetStackTag, UEMRFrontendCommonActivatableWidgetBase* WidgetToRemove)
+/*void UEMRUIManagerSubsystem::RemoveWidgetFromStack(const FGameplayTag& InWidgetStackTag, UEMRFrontendCommonActivatableWidgetBase* WidgetToRemove)
 {
 	if (!WidgetToRemove)
 	{
@@ -277,9 +277,9 @@ void UEMRUIManagerSubsystem::RemoveWidgetFromStack(const FGameplayTag& InWidgetS
 		return;
 	}
 	
-
+	WidgetToRemove->DeactivateWidget();
 	FoundWidgetStack->RemoveWidget(*WidgetToRemove);
-}
+}*/
 
 
 void UEMRUIManagerSubsystem::PushConfirmScreenToModalStackAsync(EConfirmScreenType InScreenType, const FText& InScreenTitle, const FText& InScreenMessage, TFunction<void(EConfirmScreenButtonType)> ButtonClickedCallback)

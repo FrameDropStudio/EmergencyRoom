@@ -83,7 +83,6 @@ void UEMRGameplayAbility_PerformXRay::ActivateAbility(const FGameplayAbilitySpec
 	}
 
 	
-	PlayerController->CloseMachineInteractionUI();
 
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
