@@ -111,69 +111,69 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 		}
 
 		UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(PlayerCharacter);
-		if (UISubsystem)
+		if (!UISubsystem)
 		{
-			if (TriageMainWidgetClass.IsNull())
-			{
-				UE_LOG(LogTemp, Warning, TEXT("NightShiftSelectionWidgetClass is not set on %s."), *GetName());
-				return;
-			}
-
-
-			UISubsystem->PushSoftWidgetToStackAsync(
-				TriageWidgetStackTag,
-				TriageMainWidgetClass,
-				[this, PlayerController, PlayerCharacter, SeatActor](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
-				{
-					UEMRCommonTriageMainWidget* TriageWidget = Cast<UEMRCommonTriageMainWidget>(PushedWidget);
-					if (!TriageWidget)
-					{
-						return;
-					}
-                
-					if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
-					{
-						PushedWidget->SetOwningPlayer(PlayerController);
-                	
-						TriageWidget->OnTriageWidgetDeactivated.AddLambda([PlayerCharacter, SeatActor]()
-						{
-							if (!PlayerCharacter)
-							{
-								return;
-							}
-
-							PlayerCharacter->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-
-							if (UCharacterMovementComponent* MovementComponent = PlayerCharacter->GetCharacterMovement())
-							{
-								MovementComponent->SetMovementMode(MOVE_Walking);
-							}
-
-							if (SeatActor)
-							{
-								PlayerCharacter->SetActorTransform(SeatActor->GetExitTransform(), false, nullptr, ETeleportType::TeleportPhysics);
-							}
-						});
-					}
-                
-					if (PushState != EAsyncPushWidgetState::AfterPush)
-					{
-						return;
-					}
-
-					if (!TriageWidget->IsActivated())
-					{
-						TriageWidget->ActivateWidget();
-					}
-
-					FInputModeUIOnly InputMode;
-					InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-					InputMode.SetWidgetToFocus(TriageWidget->TakeWidget());
-					PlayerController->SetInputMode(InputMode);
-
-					PlayerController->bShowMouseCursor = true;
-				});
+			UE_LOG(LogTemp, Warning, TEXT("[EMRUI][GA_TriageSeat] UI subsystem missing"));
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+			return;
 		}
+
+		UISubsystem->PushSoftWidgetToStackAsync(
+			TriageWidgetStackTag,
+			TriageMainWidgetClass,
+			[this, PlayerController, PlayerCharacter, SeatActor](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+			{
+				UEMRCommonTriageMainWidget* TriageWidget = Cast<UEMRCommonTriageMainWidget>(PushedWidget);
+				if (!TriageWidget)
+				{
+					EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
+					return;
+				}
+			
+				if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
+				{
+					PushedWidget->SetOwningPlayer(PlayerController);
+				
+					TriageWidget->OnTriageWidgetDeactivated.AddLambda([PlayerCharacter, SeatActor]()
+					{
+						if (!PlayerCharacter)
+						{
+							return;
+						}
+
+						PlayerCharacter->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+
+						if (UCharacterMovementComponent* MovementComponent = PlayerCharacter->GetCharacterMovement())
+						{
+							MovementComponent->SetMovementMode(MOVE_Walking);
+						}
+
+						if (SeatActor)
+						{
+							PlayerCharacter->SetActorTransform(SeatActor->GetExitTransform(), false, nullptr, ETeleportType::TeleportPhysics);
+						}
+					});
+				}
+			
+				if (PushState != EAsyncPushWidgetState::AfterPush)
+				{
+					return;
+				}
+
+				if (!TriageWidget->IsActivated())
+				{
+					TriageWidget->ActivateWidget();
+				}
+
+				FInputModeUIOnly InputMode;
+				InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+				InputMode.SetWidgetToFocus(TriageWidget->TakeWidget());
+				PlayerController->SetInputMode(InputMode);
+
+				PlayerController->bShowMouseCursor = true;
+				EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
+			});
+		return;
 	}
 	
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
