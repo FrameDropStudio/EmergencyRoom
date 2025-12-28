@@ -41,6 +41,7 @@ void UEMRCommonHubNightShiftSelectionWidget::NativeOnInitialized()
 	APlayerController* OwningPC = GetOwningPlayer();
 	const int32 PlayerIndex = OwningPC ? UGameplayStatics::GetPlayerControllerID(OwningPC) : -1;
 	const bool bIsLocalController = OwningPC ? OwningPC->IsLocalController() : false;
+	const ULocalPlayer* OwningLocalPlayer = OwningPC ? OwningPC->GetLocalPlayer() : nullptr;
 
 	UE_LOG(LogTemp, Warning, TEXT("[NightShiftSelection] NativeOnInitialized - Widget=%s | NetMode=%s | IsServer=%d | IsClient=%d | PlayerIndex=%d | IsLocal=%d | Outer=%s"),
 		*GetName(),
@@ -50,6 +51,12 @@ void UEMRCommonHubNightShiftSelectionWidget::NativeOnInitialized()
 		PlayerIndex,
 		bIsLocalController,
 		GetOuter() ? *GetOuter()->GetName() : TEXT("NULL"));
+	UE_LOG(LogTemp, Warning, TEXT("[EMRUI][InputTrace] NightShiftSelection init: Widget=%s OwningPC=%s OwningLP=%s PlayerIndex=%d IsLocal=%d"),
+		*GetName(),
+		*GetNameSafe(OwningPC),
+		*GetNameSafe(OwningLocalPlayer),
+		PlayerIndex,
+		bIsLocalController ? 1 : 0);
 	CommonListView_NightShifts->OnItemIsHoveredChanged().AddUObject(this, &ThisClass::OnListViewItemHoveredChanged);
 	CommonListView_NightShifts->OnItemSelectionChanged().AddUObject(this, &ThisClass::OnListViewItemSelectionChanged);
 }
