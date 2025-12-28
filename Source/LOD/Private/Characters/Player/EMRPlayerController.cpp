@@ -23,7 +23,7 @@
 #include "UI/Shop/EMRShopWidget.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Reference/EMREmergencyBookWidget.h"
-#include "UI/Machines/Triage/EMRTriageMainWidget.h"
+#include "UI/Machines/Triage/EMRCommonTriageMainWidget.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "Interaction/EMRTriageSeat.h"
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
@@ -589,7 +589,7 @@ void AEMRPlayerController::ShowTriageWidget(TSoftClassPtr<UEMRFrontendCommonActi
         TriageWidgetClass,
         [this, PlayerCharacterPtr, SeatActorPtr](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
         {
-            UEMRTriageMainWidget* TriageWidget = Cast<UEMRTriageMainWidget>(PushedWidget);
+            UEMRCommonTriageMainWidget* TriageWidget = Cast<UEMRCommonTriageMainWidget>(PushedWidget);
             if (!TriageWidget)
             {
                 return;
