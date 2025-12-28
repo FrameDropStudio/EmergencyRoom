@@ -29,6 +29,7 @@ protected:
 
     /** Spawn and display the lobby UI for the local player. */
     void ShowLobbyWidget();
+    void CleanupLobbyUI();
 
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -47,4 +48,6 @@ protected:
     /** Instance of the lobby UI for this player. */
     UPROPERTY()
     TObjectPtr<UEMRLobbyMenuWidget> LobbyMenuWidget;
+
+    bool bIsTraveling = false;
 };

@@ -69,6 +69,7 @@ public:
 
 private:
         void SpawnHUDWidgets();
+        void CleanupHubUI();
         void BindToRunState();
         void UnbindFromRunState();
         void HandleRunPhaseChanged(EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/);
@@ -119,6 +120,7 @@ private:
         TObjectPtr<UEMREmergencyBookWidget> EmergencyBookWidget = nullptr;
 
         bool bIsShopOpen = false;
+        bool bIsTraveling = false;
 
         TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
         FDelegateHandle RunPhaseChangedHandle;
