@@ -107,6 +107,7 @@ private:
 	
         bool bIsTraveling = false;
         bool bNightShiftWidgetPushPending = false;
+        bool bIgnoreNightShiftWidgetPush = false;
 
         TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
         FDelegateHandle RunPhaseChangedHandle;
