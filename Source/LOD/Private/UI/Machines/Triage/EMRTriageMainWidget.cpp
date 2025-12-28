@@ -70,7 +70,6 @@ void UEMRTriageMainWidget::NativeOnDeactivated()
 	if (APlayerController* PlayerController = GetOwningPlayer())
 	{
 		PlayerController->SetIgnoreLookInput(bWasIgnoringLookInput);
-		PlayerController->SetInputMode(FInputModeGameOnly());
 		PlayerController->SetShowMouseCursor(false);
 	}
 
@@ -124,11 +123,7 @@ void UEMRTriageMainWidget::ApplyFocusToPreferredWidget()
 
 	UE_LOG(LogTemp, Warning, TEXT("[EMRUI][CommonTriage] Applying focus to %s"), *PreferredWidget->GetName());
 
-	FInputModeGameAndUI InputMode;
-	InputMode.SetHideCursorDuringCapture(false);
-	InputMode.SetWidgetToFocus(PreferredWidget->TakeWidget());
 
-	PlayerController->SetInputMode(InputMode);
 	PlayerController->SetShowMouseCursor(true);
 	PreferredWidget->SetFocus();
 }

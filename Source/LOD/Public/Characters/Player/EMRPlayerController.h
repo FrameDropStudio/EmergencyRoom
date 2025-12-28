@@ -135,6 +135,10 @@ private:
 
         UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
         TObjectPtr<UInputAction> ToggleShopInputAction = nullptr;
+	
+	
+		UPROPERTY(BlueprintReadWrite, VisibleAnywhere, Category = "EMR|UI", meta = (AllowPrivateAccess = true))
+		TObjectPtr<UEMRCommonPrimaryLayoutWidget> CachedPrimaryLayoutWidget;
 
 
         /**************************/

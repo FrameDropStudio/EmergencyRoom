@@ -412,7 +412,7 @@ void AEMRPlayerController::SpawnHUDWidgets()
         {
             if (!UISubsystem->GetPrimaryLayoutWidget())
             {
-                UISubsystem->CreatePrimaryLayoutWidget(PrimaryLayoutWidgetClass.Get());
+                CachedPrimaryLayoutWidget = UISubsystem->CreatePrimaryLayoutWidget(PrimaryLayoutWidgetClass.Get());
             }
         }
     }
@@ -465,24 +465,9 @@ void AEMRPlayerController::SpawnHUDWidgets()
                         {
                             CreatedWidget->ActivateWidget();
                         }
-
-                        FInputModeUIOnly InputMode;
-                        InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-                        InputMode.SetWidgetToFocus(CreatedWidget->TakeWidget());
-                        SetInputMode(InputMode);
-
-                        bShowMouseCursor = true;
                     });
             }
-            return;
         }
-
-        FInputModeUIOnly InputMode;
-        InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-        InputMode.SetWidgetToFocus(NightShiftSelectionWidget->TakeWidget());
-        SetInputMode(InputMode);
-
-        bShowMouseCursor = true;
     }
 }
 
@@ -630,13 +615,6 @@ void AEMRPlayerController::ShowTriageWidget(TSoftClassPtr<UEMRFrontendCommonActi
             {
                 TriageWidget->ActivateWidget();
             }
-
-            FInputModeUIOnly InputMode;
-            InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-            InputMode.SetWidgetToFocus(TriageWidget->TakeWidget());
-            SetInputMode(InputMode);
-
-            bShowMouseCursor = true;
         });
 }
 
@@ -725,10 +703,7 @@ void AEMRPlayerController::HandlePendingTravelUpdated()
     {
         return;
     }
-
-    SetShowMouseCursor(false);
-    SetInputMode(FInputModeGameOnly());
-
+	
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][PlayerController] ClientTravel -> %s"), *TravelURL);
     ClientTravel(TravelURL, TRAVEL_Relative, true, FGuid());
 }
@@ -819,35 +794,7 @@ void AEMRPlayerController::UpdateNightShiftWidgetsVisibility()
 
 void AEMRPlayerController::UpdateInputStateForHub(bool bIsInHub)
 {
-    if (bIsShopOpen || IsMachineUIOpen() || (EmergencyBookWidget && EmergencyBookWidget->IsInViewport()))
-    {
-        return;
-    }
 
-    if (bIsInHub)
-    {
-        if (UWidget* FocusWidget = GetHubWidgetToFocus())
-        {
-            FInputModeGameAndUI GameAndUIInputMode;
-            GameAndUIInputMode.SetHideCursorDuringCapture(false);
-            GameAndUIInputMode.SetWidgetToFocus(FocusWidget->TakeWidget());
-            SetInputMode(GameAndUIInputMode);
-            SetShowMouseCursor(true);
-            FocusWidget->SetFocus();
-        }
-        else
-        {
-            FInputModeGameAndUI GameAndUIInputMode;
-            GameAndUIInputMode.SetHideCursorDuringCapture(false);
-            SetInputMode(GameAndUIInputMode);
-            SetShowMouseCursor(true);
-        }
-    }
-    else
-    {
-        SetShowMouseCursor(false);
-        SetInputMode(FInputModeGameOnly());
-    }
 }
 
 

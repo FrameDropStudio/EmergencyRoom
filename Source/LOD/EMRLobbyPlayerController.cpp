@@ -109,24 +109,9 @@ void AEMRLobbyPlayerController::ShowLobbyWidget()
                     {
                         CreatedWidget->ActivateWidget();
                     }
-
-                    FInputModeUIOnly InputMode;
-                    InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-                    InputMode.SetWidgetToFocus(CreatedWidget->TakeWidget());
-                    SetInputMode(InputMode);
-
-                    bShowMouseCursor = true;
                 });
         }
-        return;
     }
-
-    FInputModeUIOnly InputMode;
-    InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-    InputMode.SetWidgetToFocus(LobbyMenuWidget->TakeWidget());
-    SetInputMode(InputMode);
-
-    bShowMouseCursor = true;
 }
 
 void AEMRLobbyPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
