@@ -22,7 +22,7 @@ class UEMRNightShiftDefinition;
 class UEMRShopWidget;
 class UEMRNightShiftStatusWidget;
 class UEMRCommonHubNightShiftSelectionWidget;
-class UEMRNightShiftSummaryWidget;
+class UDEPRECATEDEMRNightShiftSummaryWidget;
 class AEMRNightShiftGameState;
 class AEMRTriageSeat;
 class UEMRCommonPrimaryLayoutWidget;

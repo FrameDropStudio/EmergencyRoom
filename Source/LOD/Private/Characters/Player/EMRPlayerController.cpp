@@ -19,11 +19,11 @@
 #include "Framework/EMRNightShiftGameState.h"
 #include "UI/EMRNightShiftStatusWidget.h"
 #include "UI/Hub/EMRCommonHubNightShiftSelectionWidget.h"
-#include "UI/Hub/EMRNightShiftSummaryWidget.h"
+#include "UI/Hub/DEPRECATEDEMRNightShiftSummaryWidget.h"
 #include "UI/Shop/EMRShopWidget.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Reference/EMREmergencyBookWidget.h"
-#include "UI/Machines/Triage/EMRCommonTriageMainWidget.h"
+#include "UI/Machines/Triage/EMRTriageMainWidget.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "Interaction/EMRTriageSeat.h"
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
@@ -589,7 +589,7 @@ void AEMRPlayerController::ShowTriageWidget(TSoftClassPtr<UEMRFrontendCommonActi
         TriageWidgetClass,
         [this, PlayerCharacterPtr, SeatActorPtr](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
         {
-            UEMRCommonTriageMainWidget* TriageWidget = Cast<UEMRCommonTriageMainWidget>(PushedWidget);
+            UEMRTriageMainWidget* TriageWidget = Cast<UEMRTriageMainWidget>(PushedWidget);
             if (!TriageWidget)
             {
                 return;

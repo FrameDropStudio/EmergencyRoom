@@ -3,13 +3,13 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Framework/EMRNightShiftGameState.h"
-#include "EMRNightShiftSummaryWidget.generated.h"
+#include "DEPRECATEDEMRNightShiftSummaryWidget.generated.h"
 
 class UTextBlock;
 
 /** Displays end-of-NightShift metrics once players return to the Hub. */
 UCLASS()
-class LOD_API UEMRNightShiftSummaryWidget : public UUserWidget
+class LOD_API UDEPRECATEDEMRNightShiftSummaryWidget : public UUserWidget
 {
     GENERATED_BODY()
 

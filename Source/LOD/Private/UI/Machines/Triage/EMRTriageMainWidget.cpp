@@ -1,6 +1,6 @@
 ﻿
 
-#include "UI/Machines/Triage/EMRCommonTriageMainWidget.h"
+#include "UI/Machines/Triage/EMRTriageMainWidget.h"
 
 #include "CommonTileView.h"
 #include "Characters/Patient/EMRPatient.h"
@@ -13,7 +13,7 @@
 #include "UI/Patient/EMRPatientUIController.h"
 
 
-void UEMRCommonTriageMainWidget::NativeConstruct()
+void UEMRTriageMainWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
@@ -28,7 +28,7 @@ void UEMRCommonTriageMainWidget::NativeConstruct()
 	RefreshPatientCards();
 }
 
-void UEMRCommonTriageMainWidget::NativeDestruct()
+void UEMRTriageMainWidget::NativeDestruct()
 {
 	ClearPatientCards();
 
@@ -49,7 +49,7 @@ void UEMRCommonTriageMainWidget::NativeDestruct()
 	Super::NativeDestruct();
 }
 
-void UEMRCommonTriageMainWidget::NativeOnActivated()
+void UEMRTriageMainWidget::NativeOnActivated()
 {
 	Super::NativeOnActivated();
 
@@ -65,7 +65,7 @@ void UEMRCommonTriageMainWidget::NativeOnActivated()
 	}
 }
 
-void UEMRCommonTriageMainWidget::NativeOnDeactivated()
+void UEMRTriageMainWidget::NativeOnDeactivated()
 {
 	if (APlayerController* PlayerController = GetOwningPlayer())
 	{
@@ -80,7 +80,7 @@ void UEMRCommonTriageMainWidget::NativeOnDeactivated()
 }
 
 
-UWidget* UEMRCommonTriageMainWidget::GetPreferredFocusWidget_Implementation() const
+UWidget* UEMRTriageMainWidget::GetPreferredFocusWidget_Implementation() const
 {
 	if (!CommonTileView_PatientCards)
 	{
@@ -101,12 +101,12 @@ UWidget* UEMRCommonTriageMainWidget::GetPreferredFocusWidget_Implementation() co
 	return CommonTileView_PatientCards;
 }
 
-UWidget* UEMRCommonTriageMainWidget::ResolvePreferredFocusWidget() const
+UWidget* UEMRTriageMainWidget::ResolvePreferredFocusWidget() const
 {
 	return GetPreferredFocusWidget_Implementation();
 }
 
-void UEMRCommonTriageMainWidget::ApplyFocusToPreferredWidget()
+void UEMRTriageMainWidget::ApplyFocusToPreferredWidget()
 {
 	UWidget* PreferredWidget = ResolvePreferredFocusWidget();
 	if (!PreferredWidget)
@@ -133,7 +133,7 @@ void UEMRCommonTriageMainWidget::ApplyFocusToPreferredWidget()
 	PreferredWidget->SetFocus();
 }
 
-void UEMRCommonTriageMainWidget::RefreshPatientCards()
+void UEMRTriageMainWidget::RefreshPatientCards()
 {
 	ClearPatientCards();
 
@@ -183,7 +183,7 @@ void UEMRCommonTriageMainWidget::RefreshPatientCards()
 	}
 }
 
-void UEMRCommonTriageMainWidget::ClearPatientCards()
+void UEMRTriageMainWidget::ClearPatientCards()
 {
 	for (UObject* ItemObject : PatientCardObjects)
 	{
@@ -201,7 +201,7 @@ void UEMRCommonTriageMainWidget::ClearPatientCards()
 	}
 }
 
-UEMRWaitingRoomManagerComponent* UEMRCommonTriageMainWidget::ResolveWaitingRoomManager()
+UEMRWaitingRoomManagerComponent* UEMRTriageMainWidget::ResolveWaitingRoomManager()
 {
 	if (WaitingRoomManager.IsValid())
 	{
@@ -232,22 +232,22 @@ UEMRWaitingRoomManagerComponent* UEMRCommonTriageMainWidget::ResolveWaitingRoomM
 	return nullptr;
 }
 
-void UEMRCommonTriageMainWidget::OnSeatAssigned(UEMRWaitingSeatComponent* Seat, AActor* PatientActor)
+void UEMRTriageMainWidget::OnSeatAssigned(UEMRWaitingSeatComponent* Seat, AActor* PatientActor)
 {
 	RefreshPatientCards();
 }
 
-void UEMRCommonTriageMainWidget::OnSeatReleased(UEMRWaitingSeatComponent* Seat)
+void UEMRTriageMainWidget::OnSeatReleased(UEMRWaitingSeatComponent* Seat)
 {
 	RefreshPatientCards();
 }
 
-void UEMRCommonTriageMainWidget::OnPatientCalled(AActor* PatientActor)
+void UEMRTriageMainWidget::OnPatientCalled(AActor* PatientActor)
 {
 	RefreshPatientCards();
 }
 
-void UEMRCommonTriageMainWidget::HandleEntryWidgetReleased(UUserWidget& Widget)
+void UEMRTriageMainWidget::HandleEntryWidgetReleased(UUserWidget& Widget)
 {
 	if (UEMRTriagePatientCardListEntry* EntryWidget = Cast<UEMRTriagePatientCardListEntry>(&Widget))
 	{

@@ -1,9 +1,9 @@
-#include "UI/Hub/EMRHubNightShiftEntryWidget.h"
+#include "UI/Hub/DEPRECATEDEMRHubNightShiftEntryWidget.h"
 
 #include "Components/TextBlock.h"
 #include "Data/EMRNightShiftDefinition.h"
 
-void UEMRHubNightShiftEntryWidget::NativeOnListItemObjectSet(UObject* ListItemObject)
+void UDEPRECATEDEMRHubNightShiftEntryWidget::NativeOnListItemObjectSet(UObject* ListItemObject)
 {
     IUserObjectListEntry::NativeOnListItemObjectSet(ListItemObject);
 

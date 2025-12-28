@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/IUserObjectListEntry.h"
 #include "Blueprint/UserWidget.h"
-#include "EMRHubNightShiftEntryWidget.generated.h"
+#include "DEPRECATEDEMRHubNightShiftEntryWidget.generated.h"
 
 class UTextBlock;
 class UEMRNightShiftDefinition;
@@ -32,7 +32,7 @@ public:
 };
 
 UCLASS()
-class LOD_API UEMRHubNightShiftEntryWidget : public UUserWidget, public IUserObjectListEntry
+class LOD_API UDEPRECATEDEMRHubNightShiftEntryWidget : public UUserWidget, public IUserObjectListEntry
 {
     GENERATED_BODY()
 

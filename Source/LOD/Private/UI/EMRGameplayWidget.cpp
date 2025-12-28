@@ -5,7 +5,7 @@
 #include "Components/WidgetSwitcher.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "UI/Hub/EMRCommonHubNightShiftSelectionWidget.h"
-#include "UI/Hub/EMRNightShiftSummaryWidget.h"
+#include "UI/Hub/DEPRECATEDEMRNightShiftSummaryWidget.h"
 #include "UI/Shop/EMRShopWidget.h"
 
 

@@ -1,9 +1,9 @@
-#include "UI/Hub/EMRNightShiftSummaryWidget.h"
+#include "UI/Hub/DEPRECATEDEMRNightShiftSummaryWidget.h"
 
 #include "Components/TextBlock.h"
 #include "Engine/World.h"
 
-void UEMRNightShiftSummaryWidget::NativeConstruct()
+void UDEPRECATEDEMRNightShiftSummaryWidget::NativeConstruct()
 {
     Super::NativeConstruct();
 
@@ -11,7 +11,7 @@ void UEMRNightShiftSummaryWidget::NativeConstruct()
     InitializeFromExistingState();
 }
 
-void UEMRNightShiftSummaryWidget::NativeDestruct()
+void UDEPRECATEDEMRNightShiftSummaryWidget::NativeDestruct()
 {
     UnbindFromRunState();
     CachedRunState.Reset();
@@ -19,7 +19,7 @@ void UEMRNightShiftSummaryWidget::NativeDestruct()
     Super::NativeDestruct();
 }
 
-void UEMRNightShiftSummaryWidget::BindToRunState()
+void UDEPRECATEDEMRNightShiftSummaryWidget::BindToRunState()
 {
     if (UWorld* World = GetWorld())
     {
@@ -37,7 +37,7 @@ void UEMRNightShiftSummaryWidget::BindToRunState()
     }
 }
 
-void UEMRNightShiftSummaryWidget::UnbindFromRunState()
+void UDEPRECATEDEMRNightShiftSummaryWidget::UnbindFromRunState()
 {
     if (AEMRNightShiftGameState* RunGS = CachedRunState.Get())
     {
@@ -49,7 +49,7 @@ void UEMRNightShiftSummaryWidget::UnbindFromRunState()
     }
 }
 
-void UEMRNightShiftSummaryWidget::InitializeFromExistingState()
+void UDEPRECATEDEMRNightShiftSummaryWidget::InitializeFromExistingState()
 {
     if (const AEMRNightShiftGameState* RunGS = CachedRunState.Get())
     {
@@ -60,12 +60,12 @@ void UEMRNightShiftSummaryWidget::InitializeFromExistingState()
     }
 }
 
-void UEMRNightShiftSummaryWidget::HandleSummaryChanged(const FEMRNightShiftSummary& Summary)
+void UDEPRECATEDEMRNightShiftSummaryWidget::HandleSummaryChanged(const FEMRNightShiftSummary& Summary)
 {
     RefreshFromSummary(Summary, CachedRunState.Get());
 }
 
-void UEMRNightShiftSummaryWidget::RefreshFromSummary(const FEMRNightShiftSummary& Summary, const AEMRNightShiftGameState* RunGS)
+void UDEPRECATEDEMRNightShiftSummaryWidget::RefreshFromSummary(const FEMRNightShiftSummary& Summary, const AEMRNightShiftGameState* RunGS)
 {
     const AEMRNightShiftGameState* EffectiveRunState = RunGS;
     if (!EffectiveRunState)

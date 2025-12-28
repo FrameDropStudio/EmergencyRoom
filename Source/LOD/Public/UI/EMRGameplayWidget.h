@@ -12,7 +12,7 @@ class UWidgetSwitcher;
 class UEMRShopWidget;
 class UEMRNightShiftStatusWidget;
 class UEMRCommonHubNightShiftSelectionWidget;
-class UEMRNightShiftSummaryWidget;
+class UDEPRECATEDEMRNightShiftSummaryWidget;
 class AEMRNightShiftGameState;
 
 UCLASS()
@@ -52,7 +52,7 @@ private:
     TObjectPtr<UEMRCommonHubNightShiftSelectionWidget> Widget_NightShiftSelection;
 
     UPROPERTY(meta = (BindWidget))
-    TObjectPtr<UEMRNightShiftSummaryWidget> Widget_NightShiftSummary;
+    TObjectPtr<UDEPRECATEDEMRNightShiftSummaryWidget> Widget_NightShiftSummary;
 
     UPROPERTY(Transient, meta = (BindWidgetAnim))
     TObjectPtr<UWidgetAnimation> ShopPopupAnimation;

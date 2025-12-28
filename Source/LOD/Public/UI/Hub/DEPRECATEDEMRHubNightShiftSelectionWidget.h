@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
-#include "EMRHubNightShiftSelectionWidget.generated.h"
+#include "DEPRECATEDEMRHubNightShiftSelectionWidget.generated.h"
 
 class UButton;
 class UListView;
@@ -13,7 +13,7 @@ class AEMRNightShiftGameState;
 
 /** Widget displayed in the hub to pick the next NightShift. */
 UCLASS()
-class LOD_API UEMRHubNightShiftSelectionWidget : public UEMRFrontendCommonActivatableWidgetBase
+class LOD_API UDEPRECATEDEMRHubNightShiftSelectionWidget : public UEMRFrontendCommonActivatableWidgetBase
 {
     GENERATED_BODY()
 

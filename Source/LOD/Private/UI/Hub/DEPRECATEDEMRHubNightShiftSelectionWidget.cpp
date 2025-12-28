@@ -1,4 +1,4 @@
-#include "UI/Hub/EMRHubNightShiftSelectionWidget.h"
+#include "UI/Hub/DEPRECATEDEMRHubNightShiftSelectionWidget.h"
 
 #include "Components/Button.h"
 #include "Components/ListView.h"
@@ -7,11 +7,11 @@
 #include "Framework/EMRNightShiftGameState.h"
 #include "TimerManager.h"
 #include "Subsystems/EMRRunProgressionSubsystem.h"
-#include "UI/Hub/EMRHubNightShiftEntryWidget.h"
+#include "UI/Hub/DEPRECATEDEMRHubNightShiftEntryWidget.h"
 #include "Characters/Player/EMRPlayerController.h"
 
 
-void UEMRHubNightShiftSelectionWidget::NativeConstruct()
+void UDEPRECATEDEMRHubNightShiftSelectionWidget::NativeConstruct()
 {
     Super::NativeConstruct();
 
@@ -32,7 +32,7 @@ void UEMRHubNightShiftSelectionWidget::NativeConstruct()
     BindToGameStateUpdates();
 }
 
-void UEMRHubNightShiftSelectionWidget::NativeDestruct()
+void UDEPRECATEDEMRHubNightShiftSelectionWidget::NativeDestruct()
 {
     if (ListView_NightShifts)
     {
@@ -49,7 +49,7 @@ void UEMRHubNightShiftSelectionWidget::NativeDestruct()
     Super::NativeDestruct();
 }
 
-void UEMRHubNightShiftSelectionWidget::RefreshNightShifts()
+void UDEPRECATEDEMRHubNightShiftSelectionWidget::RefreshNightShifts()
 {
     if (!ListView_NightShifts)
     {
@@ -86,7 +86,7 @@ void UEMRHubNightShiftSelectionWidget::RefreshNightShifts()
 }
 
 
-void UEMRHubNightShiftSelectionWidget::BuildEntriesFromSubsystem(TArray<UEMRHubNightShiftEntryObject*>& OutEntries, bool& bOutHasProgression)
+void UDEPRECATEDEMRHubNightShiftSelectionWidget::BuildEntriesFromSubsystem(TArray<UEMRHubNightShiftEntryObject*>& OutEntries, bool& bOutHasProgression)
 {
     const UWorld* World = GetWorld();
     if (!World)
@@ -120,7 +120,7 @@ void UEMRHubNightShiftSelectionWidget::BuildEntriesFromSubsystem(TArray<UEMRHubN
 }
 
 
-void UEMRHubNightShiftSelectionWidget::BuildEntriesFromGameState(TArray<UEMRHubNightShiftEntryObject*>& OutEntries, bool bSubsystemHasProgression)
+void UDEPRECATEDEMRHubNightShiftSelectionWidget::BuildEntriesFromGameState(TArray<UEMRHubNightShiftEntryObject*>& OutEntries, bool bSubsystemHasProgression)
 {
     const UWorld* World = GetWorld();
     const AEMRNightShiftGameState* RunGS = World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
@@ -161,13 +161,13 @@ void UEMRHubNightShiftSelectionWidget::BuildEntriesFromGameState(TArray<UEMRHubN
 }
 
 
-void UEMRHubNightShiftSelectionWidget::HandleSelectionChanged(UObject* SelectedItem)
+void UDEPRECATEDEMRHubNightShiftSelectionWidget::HandleSelectionChanged(UObject* SelectedItem)
 {
     UpdateSelectionFromItem(SelectedItem);
 }
 
 
-void UEMRHubNightShiftSelectionWidget::UpdateSelectionFromItem(UObject* SelectedItem)
+void UDEPRECATEDEMRHubNightShiftSelectionWidget::UpdateSelectionFromItem(UObject* SelectedItem)
 {
     UEMRHubNightShiftEntryObject* EntryObject = Cast<UEMRHubNightShiftEntryObject>(SelectedItem);
     const bool bIsUnlockedSelection = EntryObject && EntryObject->bUnlocked;
@@ -180,7 +180,7 @@ void UEMRHubNightShiftSelectionWidget::UpdateSelectionFromItem(UObject* Selected
 }
 
 
-void UEMRHubNightShiftSelectionWidget::UpdateMetadataDisplay(UEMRNightShiftDefinition* Definition)
+void UDEPRECATEDEMRHubNightShiftSelectionWidget::UpdateMetadataDisplay(UEMRNightShiftDefinition* Definition)
 {
     if (Text_Difficulty)
     {
@@ -232,7 +232,7 @@ void UEMRHubNightShiftSelectionWidget::UpdateMetadataDisplay(UEMRNightShiftDefin
 }
 
 
-void UEMRHubNightShiftSelectionWidget::UpdateConfirmState(bool bHasUnlockedSelection)
+void UDEPRECATEDEMRHubNightShiftSelectionWidget::UpdateConfirmState(bool bHasUnlockedSelection)
 {
     if (Button_Confirm)
     {
@@ -241,7 +241,7 @@ void UEMRHubNightShiftSelectionWidget::UpdateConfirmState(bool bHasUnlockedSelec
 }
 
 
-void UEMRHubNightShiftSelectionWidget::OnConfirmClicked()
+void UDEPRECATEDEMRHubNightShiftSelectionWidget::OnConfirmClicked()
 {
     if (!SelectedNightShift || SelectedOfferIndex == INDEX_NONE)
     {
@@ -255,7 +255,7 @@ void UEMRHubNightShiftSelectionWidget::OnConfirmClicked()
 }
 
 
-void UEMRHubNightShiftSelectionWidget::OnCancelClicked()
+void UDEPRECATEDEMRHubNightShiftSelectionWidget::OnCancelClicked()
 {
     SelectedNightShift = nullptr;
     SelectedOfferIndex = INDEX_NONE;
@@ -270,7 +270,7 @@ void UEMRHubNightShiftSelectionWidget::OnCancelClicked()
 }
 
 
-void UEMRHubNightShiftSelectionWidget::BindToGameStateUpdates()
+void UDEPRECATEDEMRHubNightShiftSelectionWidget::BindToGameStateUpdates()
 {
     UnbindFromGameStateUpdates();
 
@@ -291,7 +291,7 @@ void UEMRHubNightShiftSelectionWidget::BindToGameStateUpdates()
     OnGameStateSelectionLockChanged();
 }
 
-void UEMRHubNightShiftSelectionWidget::UnbindFromGameStateUpdates()
+void UDEPRECATEDEMRHubNightShiftSelectionWidget::UnbindFromGameStateUpdates()
 {
     if (UWorld* World = GetWorld())
     {
@@ -312,18 +312,18 @@ void UEMRHubNightShiftSelectionWidget::UnbindFromGameStateUpdates()
     CachedNightShiftGameState.Reset();
 }
 
-AEMRNightShiftGameState* UEMRHubNightShiftSelectionWidget::ResolveNightShiftGameState() const
+AEMRNightShiftGameState* UDEPRECATEDEMRHubNightShiftSelectionWidget::ResolveNightShiftGameState() const
 {
     UWorld* World = GetWorld();
     return World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
 }
 
-void UEMRHubNightShiftSelectionWidget::OnGameStateNightShiftsUpdated()
+void UDEPRECATEDEMRHubNightShiftSelectionWidget::OnGameStateNightShiftsUpdated()
 {
     RefreshNightShifts();
 }
 
-void UEMRHubNightShiftSelectionWidget::OnGameStateSelectionLockChanged()
+void UDEPRECATEDEMRHubNightShiftSelectionWidget::OnGameStateSelectionLockChanged()
 {
     const bool bLocked = CachedNightShiftGameState.IsValid() ? CachedNightShiftGameState->IsNightShiftSelectionLocked() : false;
     if (Button_Confirm)
