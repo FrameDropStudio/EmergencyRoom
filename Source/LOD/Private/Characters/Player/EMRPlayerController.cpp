@@ -23,8 +23,11 @@
 #include "UI/Shop/EMRShopWidget.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Reference/EMREmergencyBookWidget.h"
+#include "UI/Machines/Triage/EMRCommonTriageMainWidget.h"
 #include "Interaction/EMRBaseMachine.h"
+#include "Interaction/EMRTriageSeat.h"
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 
 void AEMRPlayerController::OnPossess(APawn* InPawn)
@@ -556,6 +559,85 @@ bool AEMRPlayerController::IsInHubPhase() const
 {
     const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
     return RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub;
+}
+
+void AEMRPlayerController::ShowTriageWidget(TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> TriageWidgetClass, FGameplayTag TriageStackTag, AEMRPlayerCharacter* InPlayerCharacter, AEMRTriageSeat* SeatActor)
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    if (TriageWidgetClass.IsNull())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRUI][PlayerController] Missing triage main widget class"));
+        return;
+    }
+
+    UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this);
+    if (!UISubsystem)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRUI][PlayerController] UI subsystem missing"));
+        return;
+    }
+
+    TWeakObjectPtr<AEMRPlayerCharacter> PlayerCharacterPtr = InPlayerCharacter;
+    TWeakObjectPtr<AEMRTriageSeat> SeatActorPtr = SeatActor;
+
+    UISubsystem->PushSoftWidgetToStackAsync(
+        TriageStackTag,
+        TriageWidgetClass,
+        [this, PlayerCharacterPtr, SeatActorPtr](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+        {
+            UEMRCommonTriageMainWidget* TriageWidget = Cast<UEMRCommonTriageMainWidget>(PushedWidget);
+            if (!TriageWidget)
+            {
+                return;
+            }
+
+            if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
+            {
+                PushedWidget->SetOwningPlayer(this);
+
+                TriageWidget->OnTriageWidgetDeactivated.AddLambda([PlayerCharacterPtr, SeatActorPtr]()
+                {
+                    AEMRPlayerCharacter* PlayerCharacter = PlayerCharacterPtr.Get();
+                    if (!PlayerCharacter)
+                    {
+                        return;
+                    }
+
+                    PlayerCharacter->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+
+                    if (UCharacterMovementComponent* MovementComponent = PlayerCharacter->GetCharacterMovement())
+                    {
+                        MovementComponent->SetMovementMode(MOVE_Walking);
+                    }
+
+                    if (AEMRTriageSeat* Seat = SeatActorPtr.Get())
+                    {
+                        PlayerCharacter->SetActorTransform(Seat->GetExitTransform(), false, nullptr, ETeleportType::TeleportPhysics);
+                    }
+                });
+            }
+
+            if (PushState != EAsyncPushWidgetState::AfterPush)
+            {
+                return;
+            }
+
+            if (!TriageWidget->IsActivated())
+            {
+                TriageWidget->ActivateWidget();
+            }
+
+            FInputModeUIOnly InputMode;
+            InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+            InputMode.SetWidgetToFocus(TriageWidget->TakeWidget());
+            SetInputMode(InputMode);
+
+            bShowMouseCursor = true;
+        });
 }
 
 
