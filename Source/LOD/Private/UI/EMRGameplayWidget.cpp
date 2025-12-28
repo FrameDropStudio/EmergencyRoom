@@ -1,13 +1,11 @@
 
 #include "UI/EMRGameplayWidget.h"
 
-#include "Components/CanvasPanel.h"
 #include "Components/WidgetSwitcher.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "UI/Hub/EMRCommonHubNightShiftSelectionWidget.h"
 #include "UI/Hub/DEPRECATEDEMRNightShiftSummaryWidget.h"
 #include "UI/Shop/EMRShopWidget.h"
-#include "Slate/SlateEnums.h"
 
 
 
@@ -131,20 +129,7 @@ void UEMRGameplayWidget::UpdateNightShiftWidgetsVisibility()
 
 void UEMRGameplayWidget::UpdateInputStateForHub(bool bIsInHub)
 {
-        if (APlayerController* PlayerController = GetOwningPlayer())
-        {
-                if (bIsInHub)
-                {
-                        if (UWidget* FocusWidget = GetHubWidgetToFocus())
-                        {
-                                FocusWidget->SetFocus();
-                        }
-                }
-                else
-                {
-                        PlayerController->ClearFocus(EFocusCause::SetDirectly);
-                }
-        }
+
 }
 
 

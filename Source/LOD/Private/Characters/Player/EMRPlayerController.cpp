@@ -62,7 +62,6 @@ void AEMRPlayerController::AcknowledgePossession(class APawn* InPawn)
 	}
 
 	BindToRunState();
-	UpdateNightShiftWidgetsVisibility();
 }
 
 
@@ -81,7 +80,6 @@ void AEMRPlayerController::BeginPlay()
     }
 
     BindToRunState();
-    UpdateNightShiftWidgetsVisibility();
 }
 
 
@@ -102,7 +100,6 @@ void AEMRPlayerController::OnRep_PlayerState()
     }
 
     BindToRunState();
-    UpdateNightShiftWidgetsVisibility();
 }
 
 
@@ -110,7 +107,6 @@ void AEMRPlayerController::PreClientTravel(const FString& PendingURL, ETravelTyp
 {
     if (NightShiftSelectionWidget)
     {
-        NightShiftSelectionWidget->SetVisibility(ESlateVisibility::Collapsed);
         if (NightShiftSelectionWidget->IsActivated())
         {
             NightShiftSelectionWidget->DeactivateWidget();
@@ -406,14 +402,12 @@ void AEMRPlayerController::SpawnHUDWidgets()
         *GetNameSafe(GetWorld()),
         CachedNightShiftGameState.IsValid() ? static_cast<int32>(CachedNightShiftGameState->GetRunPhase()) : -1);
 
-    if (PrimaryLayoutWidgetClass.IsValid())
+    if (PrimaryLayoutWidgetClass.IsValid() && !CachedPrimaryLayoutWidget)
     {
         if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
         {
-            if (!UISubsystem->GetPrimaryLayoutWidget())
-            {
-                CachedPrimaryLayoutWidget = UISubsystem->CreatePrimaryLayoutWidget(PrimaryLayoutWidgetClass.Get());
-            }
+        	CachedPrimaryLayoutWidget = UISubsystem->CreatePrimaryLayoutWidget(PrimaryLayoutWidgetClass.Get());
+        	UISubsystem->RegisterCreatedPrimaryLayoutWidget(CachedPrimaryLayoutWidget);
         }
     }
 
@@ -516,10 +510,7 @@ void AEMRPlayerController::CloseShop()
 
     bIsShopOpen = false;
 
-    if (IsInHubPhase())
-    {
-        UpdateInputStateForHub(true);
-    }
+
 }
 
 
@@ -714,46 +705,6 @@ void AEMRPlayerController::UnbindFromRunState()
 void AEMRPlayerController::HandleRunPhaseChanged(EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/)
 {
     SpawnHUDWidgets();
-    UpdateNightShiftWidgetsVisibility();
-}
-
-
-void AEMRPlayerController::UpdateNightShiftWidgetsVisibility()
-{
-    const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
-    const bool bIsInHub = RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub;
-    UE_LOG(LogTemp, Log, TEXT("[RunPhaseDebug] UpdateNightShiftWidgetsVisibility - RunPhase=%d IsHub=%s HasNightShiftWidget=%s"),
-        RunGS ? static_cast<int32>(RunGS->GetRunPhase()) : -1,
-        bIsInHub ? TEXT("true") : TEXT("false"),
-        NightShiftSelectionWidget ? TEXT("true") : TEXT("false"));
-    if (NightShiftSelectionWidget)
-    {
-        if (bIsInHub)
-        {
-            NightShiftSelectionWidget->SetVisibility(ESlateVisibility::Visible);
-            if (!NightShiftSelectionWidget->IsActivated())
-            {
-                NightShiftSelectionWidget->ActivateWidget();
-            }
-        }
-        else
-        {
-            NightShiftSelectionWidget->SetVisibility(ESlateVisibility::Collapsed);
-            if (NightShiftSelectionWidget->IsActivated())
-            {
-                NightShiftSelectionWidget->DeactivateWidget();
-            }
-        }
-    }
-
-
-    UpdateInputStateForHub(bIsInHub);
-}
-
-
-void AEMRPlayerController::UpdateInputStateForHub(bool bIsInHub)
-{
-
 }
 
 
