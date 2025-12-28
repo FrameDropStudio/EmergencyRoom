@@ -24,6 +24,7 @@ class UEMRNightShiftStatusWidget;
 class UEMRHubNightShiftSelectionWidget;
 class UEMRNightShiftSummaryWidget;
 class AEMRNightShiftGameState;
+class AEMRTriageSeat;
 class UEMRCommonPrimaryLayoutWidget;
 class UEMRFrontendCommonActivatableWidgetBase;
 class UWidget;
@@ -53,6 +54,9 @@ public:
 
         UFUNCTION(BlueprintCallable, Category = "EMR|UI")
         void ToggleEmergencyBook();
+
+        UFUNCTION(BlueprintCallable, Category = "EMR|UI")
+        void ShowTriageWidget(TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> TriageWidgetClass, FGameplayTag TriageStackTag, AEMRPlayerCharacter* PlayerCharacter, AEMRTriageSeat* SeatActor);
 
         UFUNCTION(Server, Reliable)
         void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded);
