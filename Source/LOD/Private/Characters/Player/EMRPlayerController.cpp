@@ -132,6 +132,13 @@ void AEMRPlayerController::PreClientTravel(const FString& PendingURL, ETravelTyp
         {
             NightShiftSelectionWidget->DeactivateWidget();
         }
+
+        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+        {
+            UISubsystem->RemoveWidgetFromStack(WidgetStackTag, NightShiftSelectionWidget);
+        }
+
+        NightShiftSelectionWidget = nullptr;
     }
 
     Super::PreClientTravel(PendingURL, TravelType, bIsSeamlessTravel);
@@ -753,9 +760,24 @@ void AEMRPlayerController::UnbindFromRunState()
 }
 
 
-void AEMRPlayerController::HandleRunPhaseChanged(EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/)
+void AEMRPlayerController::HandleRunPhaseChanged(EER_RunPhase NewPhase, EER_RunPhase /*PreviousPhase*/)
 {
     UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] HandleRunPhaseChanged -> SpawnHUDWidgets."));
+    if (NewPhase != EER_RunPhase::Hub && NightShiftSelectionWidget)
+    {
+        if (NightShiftSelectionWidget->IsActivated())
+        {
+            NightShiftSelectionWidget->DeactivateWidget();
+        }
+
+        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+        {
+            UISubsystem->RemoveWidgetFromStack(WidgetStackTag, NightShiftSelectionWidget);
+        }
+
+        NightShiftSelectionWidget = nullptr;
+    }
+
     SpawnHUDWidgets();
 }
 
