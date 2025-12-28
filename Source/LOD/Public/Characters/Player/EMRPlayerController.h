@@ -80,7 +80,6 @@ private:
         void ToggleShopVisibility();
         void OpenShop();
         void CloseShop();
-        void ApplyInputModeForShop();
         bool IsInHubPhase() const;
 
         void OpenEmergencyBook();
@@ -121,9 +120,6 @@ private:
         UPROPERTY()
         TObjectPtr<UEMREmergencyBookWidget> EmergencyBookWidget = nullptr;
 
-        bool bEmergencyBookCursorVisibleBeforeOpen = false;
-        bool bWasIgnoringMoveInputBeforeMachineUI = false;
-        bool bWasIgnoringLookInputBeforeMachineUI = false;
         bool bIsShopOpen = false;
 
         TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;

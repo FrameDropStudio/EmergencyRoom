@@ -7,6 +7,7 @@
 #include "UI/Hub/EMRCommonHubNightShiftSelectionWidget.h"
 #include "UI/Hub/DEPRECATEDEMRNightShiftSummaryWidget.h"
 #include "UI/Shop/EMRShopWidget.h"
+#include "Slate/SlateEnums.h"
 
 
 
@@ -14,10 +15,6 @@ void UEMRGameplayWidget::NativeConstruct()
 {
         Super::NativeConstruct();
 
-        GetOwningPlayer()->SetShowMouseCursor(false);
-        SetFocusToGameOnly();
-	
-	
         if (Widget_Shop)
         {
                 FWidgetTransform ShopTransform;
@@ -57,8 +54,6 @@ void UEMRGameplayWidget::OpenShop()
 {
 	Widget_Shop->SetVisibility(ESlateVisibility::Visible);
 	PlayAnimationForward(ShopPopupAnimation);
-	GetOwningPlayer()->SetShowMouseCursor(true);
-	SetFocusToGameAndUI();
 
 	Widget_Shop->SetFocus();
 }
@@ -69,41 +64,6 @@ void UEMRGameplayWidget::CloseShop()
 {
 	PlayAnimationReverse(ShopPopupAnimation);
         Widget_Shop->SetVisibility(ESlateVisibility::HitTestInvisible);
-        GetOwningPlayer()->SetShowMouseCursor(false);
-        SetFocusToGameOnly();
-}
-
-
-
-void UEMRGameplayWidget::SetOwningPawnInputEnabled(bool bIsPawnInputEnabled)
-{
-        if (bIsPawnInputEnabled)
-        {
-                GetOwningPlayerPawn()->EnableInput(GetOwningPlayer());
-	}
-	else
-	{
-		GetOwningPlayerPawn()->DisableInput(GetOwningPlayer());
-	}
-}
-
-
-
-void UEMRGameplayWidget::SetFocusToGameAndUI()
-{
-	FInputModeGameAndUI GameAndUIInputMode;
-	GameAndUIInputMode.SetHideCursorDuringCapture(false);
-	
-	GetOwningPlayer()->SetInputMode(GameAndUIInputMode);
-}
-
-
-
-void UEMRGameplayWidget::SetFocusToGameOnly()
-{
-	FInputModeGameOnly GameOnlyInputMode;
-
-        GetOwningPlayer()->SetInputMode(GameOnlyInputMode);
 }
 
 
@@ -177,24 +137,12 @@ void UEMRGameplayWidget::UpdateInputStateForHub(bool bIsInHub)
                 {
                         if (UWidget* FocusWidget = GetHubWidgetToFocus())
                         {
-                                FInputModeGameAndUI GameAndUIInputMode;
-                                GameAndUIInputMode.SetHideCursorDuringCapture(false);
-                                GameAndUIInputMode.SetWidgetToFocus(FocusWidget->TakeWidget());
-                                PlayerController->SetInputMode(GameAndUIInputMode);
-
                                 FocusWidget->SetFocus();
                         }
-                        else
-                        {
-                                SetFocusToGameAndUI();
-                        }
-
-                        PlayerController->SetShowMouseCursor(true);
                 }
                 else
                 {
-                        PlayerController->SetShowMouseCursor(false);
-                        SetFocusToGameOnly();
+                        PlayerController->ClearFocus(EFocusCause::SetDirectly);
                 }
         }
 }

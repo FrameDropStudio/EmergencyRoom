@@ -65,5 +65,4 @@ private:
 	UPROPERTY()
 	TWeakObjectPtr<UEMRWaitingRoomManagerComponent> WaitingRoomManager;
 
-	bool bWasIgnoringLookInput = false;
 };

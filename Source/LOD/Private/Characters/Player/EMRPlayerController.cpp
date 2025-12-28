@@ -500,8 +500,6 @@ void AEMRPlayerController::OpenShop()
     bIsShopOpen = true;
     ShopWidget->SetVisibility(ESlateVisibility::Visible);
     ShopWidget->SetRenderTransform(FWidgetTransform());
-
-    ApplyInputModeForShop();
     ShopWidget->SetFocus();
 }
 
@@ -522,21 +520,6 @@ void AEMRPlayerController::CloseShop()
     {
         UpdateInputStateForHub(true);
     }
-    else if (!IsMachineUIOpen() && !(EmergencyBookWidget && EmergencyBookWidget->IsInViewport()))
-    {
-        SetShowMouseCursor(false);
-        SetInputMode(FInputModeGameOnly());
-    }
-}
-
-
-void AEMRPlayerController::ApplyInputModeForShop()
-{
-    FInputModeGameAndUI GameAndUIInputMode;
-    GameAndUIInputMode.SetHideCursorDuringCapture(false);
-    GameAndUIInputMode.SetWidgetToFocus(ShopWidget->TakeWidget());
-    SetInputMode(GameAndUIInputMode);
-    SetShowMouseCursor(true);
 }
 
 
@@ -645,18 +628,8 @@ void AEMRPlayerController::OpenEmergencyBook()
         return;
     }
 
-    bEmergencyBookCursorVisibleBeforeOpen = bShowMouseCursor;
-
     EmergencyBookWidget->AddToViewport();
     EmergencyBookWidget->RefreshBookEntries();
-
-    SetShowMouseCursor(true);
-
-    FInputModeGameAndUI InputMode;
-    InputMode.SetWidgetToFocus(EmergencyBookWidget->TakeWidget());
-    InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-    InputMode.SetHideCursorDuringCapture(false);
-    SetInputMode(InputMode);
 }
 
 
@@ -665,20 +638,6 @@ void AEMRPlayerController::CloseEmergencyBook()
     if (EmergencyBookWidget)
     {
         EmergencyBookWidget->RemoveFromParent();
-    }
-
-    const bool bShouldShowCursor = bEmergencyBookCursorVisibleBeforeOpen || IsMachineUIOpen();
-    SetShowMouseCursor(bShouldShowCursor);
-
-    if (bShouldShowCursor)
-    {
-        FInputModeGameAndUI InputMode;
-        InputMode.SetHideCursorDuringCapture(false);
-        SetInputMode(InputMode);
-    }
-    else
-    {
-        SetInputMode(FInputModeGameOnly());
     }
 }
 
@@ -853,20 +812,6 @@ void AEMRPlayerController::OpenMachineInteractionUI(AEMRPatient* Patient, FGamep
     {
         ActiveMachineWidget->AddToViewport();
         ActiveMachineWidget->InitializeMachineWidget(Patient);
-
-                bWasIgnoringMoveInputBeforeMachineUI = IsMoveInputIgnored();
-                bWasIgnoringLookInputBeforeMachineUI = IsLookInputIgnored();
-
-                SetIgnoreMoveInput(true);
-                SetIgnoreLookInput(true);
-
-                SetShowMouseCursor(true);
-
-                FInputModeGameAndUI InputMode;
-                InputMode.SetWidgetToFocus(ActiveMachineWidget->TakeWidget());
-                InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-                InputMode.SetHideCursorDuringCapture(false);
-                SetInputMode(InputMode);
     }
 }
 
@@ -878,22 +823,6 @@ void AEMRPlayerController::CloseMachineInteractionUI()
                 ActiveMachineWidget->RemoveFromParent();
                 ActiveMachineWidget = nullptr;
         }
-
-        if (PlayerCharacter)
-        {
-                if (!bWasIgnoringMoveInputBeforeMachineUI)
-                {
-                        SetIgnoreMoveInput(false);
-                }
-
-                if (!bWasIgnoringLookInputBeforeMachineUI)
-                {
-                        SetIgnoreLookInput(false);
-                }
-        }
-
-        SetShowMouseCursor(false);
-        SetInputMode(FInputModeGameOnly());
 }
 
 

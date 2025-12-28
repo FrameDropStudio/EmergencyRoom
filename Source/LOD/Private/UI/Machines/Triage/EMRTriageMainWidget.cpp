@@ -58,21 +58,10 @@ void UEMRTriageMainWidget::NativeOnActivated()
 
 	ApplyFocusToPreferredWidget();
 
-	if (APlayerController* PlayerController = GetOwningPlayer())
-	{
-		bWasIgnoringLookInput = PlayerController->IsLookInputIgnored();
-		PlayerController->SetIgnoreLookInput(true);
-	}
 }
 
 void UEMRTriageMainWidget::NativeOnDeactivated()
 {
-	if (APlayerController* PlayerController = GetOwningPlayer())
-	{
-		PlayerController->SetIgnoreLookInput(bWasIgnoringLookInput);
-		PlayerController->SetShowMouseCursor(false);
-	}
-
 	OnTriageWidgetDeactivated.Broadcast();
 
 	Super::NativeOnDeactivated();
@@ -124,7 +113,6 @@ void UEMRTriageMainWidget::ApplyFocusToPreferredWidget()
 	UE_LOG(LogTemp, Warning, TEXT("[EMRUI][CommonTriage] Applying focus to %s"), *PreferredWidget->GetName());
 
 
-	PlayerController->SetShowMouseCursor(true);
 	PreferredWidget->SetFocus();
 }
 
