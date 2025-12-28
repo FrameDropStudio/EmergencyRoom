@@ -173,6 +173,7 @@ void UEMRUIManagerSubsystem::RegisterCreatedPrimaryLayoutWidget(UEMRCommonPrimar
 	CreatedPrimaryLayout = InCreatedWidget;
 }
 
+
 UEMRCommonPrimaryLayoutWidget* UEMRUIManagerSubsystem::GetPrimaryLayoutWidget() const
 {
 	return CreatedPrimaryLayout;
