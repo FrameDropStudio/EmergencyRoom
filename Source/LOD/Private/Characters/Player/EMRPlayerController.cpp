@@ -442,6 +442,7 @@ void AEMRPlayerController::SpawnHUDWidgets()
     if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
     {
         bNightShiftWidgetPushPending = true;
+        const int32 PushId = ++NightShiftWidgetPushId;
         UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets pushing widget to stack. StackTag=%s Class=%s"),
             *WidgetStackTag.ToString(),
             *NightShiftSelectionWidgetClass.ToSoftObjectPath().ToString());
@@ -449,7 +450,7 @@ void AEMRPlayerController::SpawnHUDWidgets()
         UISubsystem->PushSoftWidgetToStackAsync(
             WidgetStackTag,
             NightShiftSelectionWidgetClass,
-            [this](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+            [this, PushId](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
             {
                 UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] NightShift widget push state=%d Widget=%s"),
                     static_cast<int32>(PushState),
@@ -461,6 +462,19 @@ void AEMRPlayerController::SpawnHUDWidgets()
                     UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] NightShift push provided non-compatible widget."));
                     if (PushState == EAsyncPushWidgetState::AfterPush)
                     {
+                        bNightShiftWidgetPushPending = false;
+                    }
+                    return;
+                }
+
+                if (PushId != NightShiftWidgetPushId)
+                {
+                    if (PushState == EAsyncPushWidgetState::AfterPush)
+                    {
+                        if (UEMRUIManagerSubsystem* CleanupSubsystem = UEMRUIManagerSubsystem::Get(this))
+                        {
+                            CleanupSubsystem->RemoveWidgetFromStack(WidgetStackTag, CreatedWidget);
+                        }
                         bNightShiftWidgetPushPending = false;
                     }
                     return;
@@ -501,7 +515,12 @@ void AEMRPlayerController::SpawnHUDWidgets()
 
 bool AEMRPlayerController::IsInHubPhase() const
 {
-    const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
+    const UWorld* World = GetWorld();
+    const AEMRNightShiftGameState* RunGS = World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
+    if (RunGS && CachedNightShiftGameState.Get() != RunGS)
+    {
+        CachedNightShiftGameState = const_cast<AEMRNightShiftGameState*>(RunGS);
+    }
     return RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub;
 }
 
@@ -748,6 +767,8 @@ void AEMRPlayerController::CleanupHubUI()
         return;
     }
 
+    ++NightShiftWidgetPushId;
+
     if (NightShiftSelectionWidget)
     {
         UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] CleanupHubUI removing NightShift widget %s"), *GetNameSafe(NightShiftSelectionWidget));
@@ -763,8 +784,9 @@ void AEMRPlayerController::CleanupHubUI()
         }
 
         NightShiftSelectionWidget = nullptr;
-        bNightShiftWidgetPushPending = false;
     }
+
+    bNightShiftWidgetPushPending = false;
 
     if (EmergencyBookWidget && EmergencyBookWidget->IsInViewport())
     {
