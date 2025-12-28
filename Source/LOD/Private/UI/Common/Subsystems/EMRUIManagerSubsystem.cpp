@@ -278,10 +278,15 @@ void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWi
 
 				UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] Found widget stack: %s"), *FoundWidgetStack->GetName());
 
+				APlayerController* LayoutOwner = CreatedPrimaryLayout ? CreatedPrimaryLayout->GetOwningPlayer() : nullptr;
 				UEMRFrontendCommonActivatableWidgetBase* CreatedWidget = FoundWidgetStack->AddWidget<UEMRFrontendCommonActivatableWidgetBase>(
 					LoadedWidgetClass,
-					[AsyncPushStateCallback](UEMRFrontendCommonActivatableWidgetBase& CreatedWidgetInstance)
+					[AsyncPushStateCallback, LayoutOwner](UEMRFrontendCommonActivatableWidgetBase& CreatedWidgetInstance)
 					{
+						if (LayoutOwner)
+						{
+							CreatedWidgetInstance.SetOwningPlayer(LayoutOwner);
+						}
 						AsyncPushStateCallback(EAsyncPushWidgetState::OnCreatedBeforePush, &CreatedWidgetInstance);
 					}
 					);
