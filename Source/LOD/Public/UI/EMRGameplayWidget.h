@@ -11,7 +11,7 @@ class UCanvasPanel;
 class UWidgetSwitcher;
 class UEMRShopWidget;
 class UEMRNightShiftStatusWidget;
-class UEMRHubNightShiftSelectionWidget;
+class UEMRCommonHubNightShiftSelectionWidget;
 class UEMRNightShiftSummaryWidget;
 class AEMRNightShiftGameState;
 
@@ -49,7 +49,7 @@ private:
     TObjectPtr<UEMRNightShiftStatusWidget> Widget_NightShiftStatus;
 
     UPROPERTY(meta = (BindWidget))
-    TObjectPtr<UEMRHubNightShiftSelectionWidget> Widget_NightShiftSelection;
+    TObjectPtr<UEMRCommonHubNightShiftSelectionWidget> Widget_NightShiftSelection;
 
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UEMRNightShiftSummaryWidget> Widget_NightShiftSummary;

@@ -21,7 +21,7 @@ class AEMRPlayerCharacter;
 class UEMRNightShiftDefinition;
 class UEMRShopWidget;
 class UEMRNightShiftStatusWidget;
-class UEMRHubNightShiftSelectionWidget;
+class UEMRCommonHubNightShiftSelectionWidget;
 class UEMRNightShiftSummaryWidget;
 class AEMRNightShiftGameState;
 class AEMRTriageSeat;
@@ -112,7 +112,7 @@ private:
         TObjectPtr<UEMRShopWidget> ShopWidget = nullptr;
 	
         UPROPERTY()
-        TObjectPtr<UEMRHubNightShiftSelectionWidget> NightShiftSelectionWidget = nullptr;
+        TObjectPtr<UEMRCommonHubNightShiftSelectionWidget> NightShiftSelectionWidget = nullptr;
 
    
         UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
