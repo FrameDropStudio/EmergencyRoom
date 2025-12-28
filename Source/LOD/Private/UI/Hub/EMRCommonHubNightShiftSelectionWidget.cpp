@@ -364,8 +364,6 @@ void UEMRCommonHubNightShiftSelectionWidget::OnConfirmClicked()
 	{
 		OwningPC->Server_SelectNightShiftByIndex(SelectedOfferIndex);
 	}
-	Debug::Print(TEXT("OnConfirmClicked()"));
-	DeactivateWidget();
 }
 
 
