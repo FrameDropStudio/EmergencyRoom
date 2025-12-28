@@ -18,7 +18,23 @@ UEMRUIManagerSubsystem* UEMRUIManagerSubsystem::Get(const UObject* WorldContextO
 		UWorld* World = GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::Assert);
 		if (World)
 		{
-			if (ULocalPlayer* LocalPlayer = World->GetFirstLocalPlayerFromController())
+			APlayerController* ContextPC = nullptr;
+			if (const UUserWidget* UserWidget = Cast<UUserWidget>(WorldContextObject))
+			{
+				ContextPC = UserWidget->GetOwningPlayer();
+			}
+			else if (const APlayerController* AsPC = Cast<APlayerController>(WorldContextObject))
+			{
+				ContextPC = const_cast<APlayerController*>(AsPC);
+			}
+
+			ULocalPlayer* LocalPlayer = ContextPC ? ContextPC->GetLocalPlayer() : nullptr;
+			if (!LocalPlayer)
+			{
+				LocalPlayer = World->GetFirstLocalPlayerFromController();
+			}
+
+			if (LocalPlayer)
 			{
 				UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] UIManager Get: LocalPlayer=%s World=%s"),
 					*GetNameSafe(LocalPlayer),
