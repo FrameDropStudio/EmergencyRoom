@@ -18,7 +18,7 @@
 #include "UI/Machines/EMRMachineInteractionWidget.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "UI/EMRNightShiftStatusWidget.h"
-#include "UI/Hub/EMRHubNightShiftSelectionWidget.h"
+#include "UI/Hub/EMRCommonHubNightShiftSelectionWidget.h"
 #include "UI/Hub/EMRNightShiftSummaryWidget.h"
 #include "UI/Shop/EMRShopWidget.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
@@ -444,7 +444,7 @@ void AEMRPlayerController::SpawnHUDWidgets()
                     NightShiftSelectionWidgetClass,
                     [this](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
                     {
-                        UEMRHubNightShiftSelectionWidget* CreatedWidget = Cast<UEMRHubNightShiftSelectionWidget>(PushedWidget);
+                        UEMRCommonHubNightShiftSelectionWidget* CreatedWidget = Cast<UEMRCommonHubNightShiftSelectionWidget>(PushedWidget);
                         if (!CreatedWidget)
                         {
                             return;
