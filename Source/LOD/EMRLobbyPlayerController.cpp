@@ -35,6 +35,7 @@ void AEMRLobbyPlayerController::BeginPlayingState()
 
     if (IsLocalController())
     {
+        bIsTraveling = false;
         UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] Lobby BeginPlayingState on local controller."));
         ShowLobbyWidget();
 
@@ -49,20 +50,8 @@ void AEMRLobbyPlayerController::BeginPlayingState()
 
 void AEMRLobbyPlayerController::PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel)
 {
-    if (LobbyMenuWidget)
-    {
-        if (LobbyMenuWidget->IsActivated())
-        {
-            LobbyMenuWidget->DeactivateWidget();
-        }
-
-        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
-        {
-            UISubsystem->RemoveWidgetFromStack(WidgetStackTag, LobbyMenuWidget);
-        }
-
-        LobbyMenuWidget = nullptr;
-    }
+    bIsTraveling = true;
+    CleanupLobbyUI();
 
     Super::PreClientTravel(PendingURL, TravelType, bIsSeamlessTravel);
 }
@@ -72,6 +61,12 @@ void AEMRLobbyPlayerController::ShowLobbyWidget()
     if (!IsLocalController())
     {
         UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] Lobby ShowLobbyWidget aborted: not local controller."));
+        return;
+    }
+
+    if (bIsTraveling)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] Lobby ShowLobbyWidget aborted: traveling."));
         return;
     }
 
@@ -133,6 +128,15 @@ void AEMRLobbyPlayerController::ShowLobbyWidget()
                         return;
                     }
 
+                    if (bIsTraveling)
+                    {
+                        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+                        {
+                            UISubsystem->RemoveWidgetFromStack(WidgetStackTag, CreatedWidget);
+                        }
+                        return;
+                    }
+
                     if (!CreatedWidget->IsActivated())
                     {
                         CreatedWidget->ActivateWidget();
@@ -142,8 +146,13 @@ void AEMRLobbyPlayerController::ShowLobbyWidget()
     }
 }
 
-void AEMRLobbyPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+void AEMRLobbyPlayerController::CleanupLobbyUI()
 {
+    if (!IsLocalController())
+    {
+        return;
+    }
+
     if (LobbyMenuWidget)
     {
         if (LobbyMenuWidget->IsActivated())
@@ -151,8 +160,18 @@ void AEMRLobbyPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason
             LobbyMenuWidget->DeactivateWidget();
         }
 
+        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+        {
+            UISubsystem->RemoveWidgetFromStack(WidgetStackTag, LobbyMenuWidget);
+        }
+
         LobbyMenuWidget = nullptr;
     }
+}
+
+void AEMRLobbyPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    CleanupLobbyUI();
 
     Super::EndPlay(EndPlayReason);
 }

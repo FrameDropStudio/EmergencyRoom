@@ -72,6 +72,7 @@ void AEMRPlayerController::BeginPlay()
 
     if (IsLocalController())
     {
+        bIsTraveling = false;
         UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] BeginPlay local controller."));
         if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
         {
@@ -126,20 +127,8 @@ void AEMRPlayerController::OnRep_PlayerState()
 
 void AEMRPlayerController::PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel)
 {
-    if (NightShiftSelectionWidget)
-    {
-        if (NightShiftSelectionWidget->IsActivated())
-        {
-            NightShiftSelectionWidget->DeactivateWidget();
-        }
-
-        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
-        {
-            UISubsystem->RemoveWidgetFromStack(WidgetStackTag, NightShiftSelectionWidget);
-        }
-
-        NightShiftSelectionWidget = nullptr;
-    }
+    bIsTraveling = true;
+    CleanupHubUI();
 
     Super::PreClientTravel(PendingURL, TravelType, bIsSeamlessTravel);
 }
@@ -156,6 +145,7 @@ void AEMRPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
         PendingTravelDelegateHandle.Reset();
     }
 
+    CleanupHubUI();
     UnbindFromRunState();
 
     Super::EndPlay(EndPlayReason);
@@ -427,6 +417,12 @@ void AEMRPlayerController::SpawnHUDWidgets()
         return;
     }
 
+    if (bIsTraveling)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets aborted: traveling."));
+        return;
+    }
+
     UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets start."));
     UE_LOG(LogTemp, Log, TEXT("[RunPhaseDebug] SpawnHUDWidgets start - World=%s RunPhaseCached=%d"),
         *GetNameSafe(GetWorld()),
@@ -495,6 +491,15 @@ void AEMRPlayerController::SpawnHUDWidgets()
 
                         if (PushState != EAsyncPushWidgetState::AfterPush)
                         {
+                            return;
+                        }
+
+                        if (bIsTraveling || !IsInHubPhase())
+                        {
+                            if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+                            {
+                                UISubsystem->RemoveWidgetFromStack(WidgetStackTag, CreatedWidget);
+                            }
                             return;
                         }
 
@@ -700,7 +705,9 @@ void AEMRPlayerController::HandlePendingTravelUpdated()
     {
         return;
     }
-	
+
+    bIsTraveling = true;
+    CleanupHubUI();
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][PlayerController] ClientTravel -> %s"), *TravelURL);
     ClientTravel(TravelURL, TRAVEL_Relative, true, FGuid());
 }
@@ -763,7 +770,22 @@ void AEMRPlayerController::UnbindFromRunState()
 void AEMRPlayerController::HandleRunPhaseChanged(EER_RunPhase NewPhase, EER_RunPhase /*PreviousPhase*/)
 {
     UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] HandleRunPhaseChanged -> SpawnHUDWidgets."));
-    if (NewPhase != EER_RunPhase::Hub && NightShiftSelectionWidget)
+    if (NewPhase != EER_RunPhase::Hub)
+    {
+        CleanupHubUI();
+    }
+
+    SpawnHUDWidgets();
+}
+
+void AEMRPlayerController::CleanupHubUI()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    if (NightShiftSelectionWidget)
     {
         if (NightShiftSelectionWidget->IsActivated())
         {
@@ -778,7 +800,10 @@ void AEMRPlayerController::HandleRunPhaseChanged(EER_RunPhase NewPhase, EER_RunP
         NightShiftSelectionWidget = nullptr;
     }
 
-    SpawnHUDWidgets();
+    if (EmergencyBookWidget && EmergencyBookWidget->IsInViewport())
+    {
+        CloseEmergencyBook();
+    }
 }
 
 
