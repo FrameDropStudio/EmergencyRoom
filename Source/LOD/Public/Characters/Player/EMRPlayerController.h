@@ -107,9 +107,11 @@ private:
 	
         bool bIsTraveling = false;
         bool bNightShiftWidgetPushPending = false;
+        bool bIgnoreNightShiftWidgetPush = false;
 
         TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
         FDelegateHandle RunPhaseChangedHandle;
+        FDelegateHandle NightShiftSelectionLockHandle;
 
 	
 		UPROPERTY(BlueprintReadWrite, VisibleAnywhere, Category = "EMR|UI", meta = (AllowPrivateAccess = true))
@@ -141,6 +143,7 @@ protected:
 
 private:
     void HandlePendingTravelUpdated();
+    void HandleNightShiftSelectionLockedChanged();
 
     FDelegateHandle PendingTravelDelegateHandle;
 

@@ -28,6 +28,9 @@ void AEMRPlayerController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
 
+	bIsTraveling = false;
+	bIgnoreNightShiftWidgetPush = false;
+
 	AEMRPlayerState* PS = GetPlayerState<AEMRPlayerState>();
 	PlayerCharacter = Cast<AEMRPlayerCharacter>(InPawn);
 	if (PS && PlayerCharacter)
@@ -45,6 +48,9 @@ void AEMRPlayerController::AcknowledgePossession(class APawn* InPawn)
 {
 	Super::AcknowledgePossession(InPawn);
 	
+	bIsTraveling = false;
+	bIgnoreNightShiftWidgetPush = false;
+
 	PlayerCharacter = Cast<AEMRPlayerCharacter>(InPawn);
 	AEMRPlayerState* PS = GetPlayerState<AEMRPlayerState>();
 	if (PS)
@@ -67,6 +73,7 @@ void AEMRPlayerController::BeginPlay()
     if (IsLocalController())
     {
         bIsTraveling = false;
+        bIgnoreNightShiftWidgetPush = false;
         UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] BeginPlay local controller."));
         if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
         {
@@ -122,6 +129,7 @@ void AEMRPlayerController::OnRep_PlayerState()
 void AEMRPlayerController::PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel)
 {
     bIsTraveling = true;
+    bIgnoreNightShiftWidgetPush = true;
     CleanupHubUI();
 
     Super::PreClientTravel(PendingURL, TravelType, bIsSeamlessTravel);
@@ -383,7 +391,7 @@ void AEMRPlayerController::SpawnHUDWidgets()
         *GetNameSafe(NightShiftSelectionWidget),
         bNightShiftWidgetPushPending ? 1 : 0);
 
-    if (!IsLocalController() || bIsTraveling)
+    if (!IsLocalController() || bIsTraveling || bIgnoreNightShiftWidgetPush)
     {
         return;
     }
@@ -403,6 +411,11 @@ void AEMRPlayerController::SpawnHUDWidgets()
     if (!(RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub))
     {
         UE_LOG(LogTemp, Verbose, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets aborted: not in Hub phase."));
+        return;
+    }
+    if (RunGS->IsNightShiftSelectionLocked())
+    {
+        UE_LOG(LogTemp, Verbose, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets aborted: night shift selection locked."));
         return;
     }
 
@@ -463,6 +476,18 @@ void AEMRPlayerController::SpawnHUDWidgets()
                 if (PushState == EAsyncPushWidgetState::AfterPush)
                 {
                     bNightShiftWidgetPushPending = false;
+                    if (bIsTraveling || bIgnoreNightShiftWidgetPush || !IsInHubPhase())
+                    {
+                        if (UEMRUIManagerSubsystem* CleanupSubsystem = UEMRUIManagerSubsystem::Get(this))
+                        {
+                            CleanupSubsystem->RemoveWidgetFromStack(WidgetStackTag, CreatedWidget);
+                        }
+                        if (NightShiftSelectionWidget == CreatedWidget)
+                        {
+                            NightShiftSelectionWidget = nullptr;
+                        }
+                        return;
+                    }
                     if (!CreatedWidget->IsActivated())
                     {
                         UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] Activating NightShift widget %s"), *GetNameSafe(CreatedWidget));
@@ -619,6 +644,7 @@ void AEMRPlayerController::HandlePendingTravelUpdated()
     }
 
     bIsTraveling = true;
+    bIgnoreNightShiftWidgetPush = true;
     CleanupHubUI();
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][PlayerController] ClientTravel -> %s"), *TravelURL);
     ClientTravel(TravelURL, TRAVEL_Relative, true, FGuid());
@@ -643,6 +669,10 @@ void AEMRPlayerController::BindToRunState()
         {
             RunPhaseChangedHandle = RunGS->OnRunPhaseChanged().AddUObject(this, &ThisClass::HandleRunPhaseChanged);
         }
+        if (!NightShiftSelectionLockHandle.IsValid())
+        {
+            NightShiftSelectionLockHandle = RunGS->OnNightShiftSelectionLockedChanged().AddUObject(this, &ThisClass::HandleNightShiftSelectionLockedChanged);
+        }
 
         if (RunGS->GetRunPhase() == EER_RunPhase::Hub)
         {
@@ -660,9 +690,41 @@ void AEMRPlayerController::UnbindFromRunState()
             RunGS->OnRunPhaseChanged().Remove(RunPhaseChangedHandle);
             RunPhaseChangedHandle.Reset();
         }
+        if (NightShiftSelectionLockHandle.IsValid())
+        {
+            RunGS->OnNightShiftSelectionLockedChanged().Remove(NightShiftSelectionLockHandle);
+            NightShiftSelectionLockHandle.Reset();
+        }
     }
 
     CachedNightShiftGameState.Reset();
+}
+
+void AEMRPlayerController::HandleNightShiftSelectionLockedChanged()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
+    if (!RunGS)
+    {
+        return;
+    }
+
+    if (RunGS->IsNightShiftSelectionLocked())
+    {
+        bIgnoreNightShiftWidgetPush = true;
+        CleanupHubUI();
+        return;
+    }
+
+    bIgnoreNightShiftWidgetPush = false;
+    if (RunGS->GetRunPhase() == EER_RunPhase::Hub)
+    {
+        SpawnHUDWidgets();
+    }
 }
 
 
@@ -693,6 +755,11 @@ void AEMRPlayerController::CleanupHubUI()
         if (NightShiftSelectionWidget->IsActivated())
         {
             NightShiftSelectionWidget->DeactivateWidget();
+        }
+
+        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+        {
+            UISubsystem->RemoveWidgetFromStack(WidgetStackTag, NightShiftSelectionWidget);
         }
 
         NightShiftSelectionWidget = nullptr;
