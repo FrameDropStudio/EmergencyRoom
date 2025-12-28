@@ -728,6 +728,12 @@ void AEMRPlayerController::BindToRunState()
                 this,
                 &ThisClass::HandleRunPhaseChanged);
         }
+
+        if (RunGS->GetRunPhase() == EER_RunPhase::Hub)
+        {
+            UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] BindToRunState: RunPhase is Hub, ensuring HUD widgets."));
+            SpawnHUDWidgets();
+        }
     }
 }
 
