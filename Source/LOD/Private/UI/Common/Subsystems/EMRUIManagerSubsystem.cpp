@@ -255,11 +255,11 @@ void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWi
 			));
 }
 
-bool UEMRUIManagerSubsystem::RemoveWidgetFromStack(const FGameplayTag& InWidgetStackTag, UEMRFrontendCommonActivatableWidgetBase* WidgetToRemove)
+void UEMRUIManagerSubsystem::RemoveWidgetFromStack(const FGameplayTag& InWidgetStackTag, UEMRFrontendCommonActivatableWidgetBase* WidgetToRemove)
 {
 	if (!WidgetToRemove)
 	{
-		return false;
+		return;
 	}
 
 	if (!CreatedPrimaryLayout)
@@ -267,23 +267,20 @@ bool UEMRUIManagerSubsystem::RemoveWidgetFromStack(const FGameplayTag& InWidgetS
 		UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] RemoveWidgetFromStack called without a CreatedPrimaryLayout. StackTag=%s Widget=%s"),
 			*InWidgetStackTag.ToString(),
 			*WidgetToRemove->GetName());
-		return false;
+		return;
 	}
 
 	UCommonActivatableWidgetContainerBase* FoundWidgetStack = CreatedPrimaryLayout->FindWidgetStackByTag(InWidgetStackTag);
 	if (!FoundWidgetStack)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[EMRUI][UIManager] RemoveWidgetFromStack missing widget stack for tag %s"), *InWidgetStackTag.ToString());
-		return false;
+		return;
 	}
+	
 
-	const bool bRemoved = FoundWidgetStack->RemoveWidget(*WidgetToRemove);
-	UE_LOG(LogTemp, Log, TEXT("[EMRUI][UIManager] RemoveWidgetFromStack removed=%s StackTag=%s Widget=%s"),
-		bRemoved ? TEXT("true") : TEXT("false"),
-		*InWidgetStackTag.ToString(),
-		*WidgetToRemove->GetName());
-	return bRemoved;
+	FoundWidgetStack->RemoveWidget(*WidgetToRemove);
 }
+
 
 void UEMRUIManagerSubsystem::PushConfirmScreenToModalStackAsync(EConfirmScreenType InScreenType, const FText& InScreenTitle, const FText& InScreenMessage, TFunction<void(EConfirmScreenButtonType)> ButtonClickedCallback)
 {
