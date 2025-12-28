@@ -3,13 +3,16 @@
 
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
+#include "UI/Frontend/Utils/DebugHelper.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
 
 
 void UEMRCommonPrimaryLayoutWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
+	
 
+	Debug::Print(TEXT("UEMRCommonPrimaryLayoutWidget::NativeOnInitialized()"));
 	if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
 	{
 		UISubsystem->RegisterCreatedPrimaryLayoutWidget(this);

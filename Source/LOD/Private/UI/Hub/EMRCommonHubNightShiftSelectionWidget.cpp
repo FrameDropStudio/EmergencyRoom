@@ -10,6 +10,50 @@
 #include "UI/Frontend/Core/EMRFrontendCommonListView.h"
 #include "UI/Hub/EMRCommonHubNightShiftListDataObject.h"
 #include "Characters/Player/EMRPlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Engine/NetDriver.h"
+#include "Engine/EngineBaseTypes.h"
+#include "UI/Frontend/Core/EMRFrontendCommonListEntryWidgetBase.h"
+#include "UI/Frontend/Utils/DebugHelper.h"
+
+
+void UEMRCommonHubNightShiftSelectionWidget::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	
+	const UWorld* World = GetWorld();
+	const ENetMode NetMode = World ? World->GetNetMode() : NM_Standalone;
+	const auto NetModeToString = [](ENetMode Mode)
+	{
+		switch (Mode)
+		{
+		case NM_Standalone: return TEXT("Standalone");
+		case NM_DedicatedServer: return TEXT("DedicatedServer");
+		case NM_ListenServer: return TEXT("ListenServer");
+		case NM_Client: return TEXT("Client");
+		default: return TEXT("Unknown");
+		}
+	};
+	const FString NetModeStr = World ? NetModeToString(NetMode) : TEXT("NoWorld");
+	const bool bIsServer = World && World->GetNetMode() < NM_Client;
+	const bool bIsClient = World && World->GetNetMode() != NM_DedicatedServer;
+    
+	APlayerController* OwningPC = GetOwningPlayer();
+	const int32 PlayerIndex = OwningPC ? UGameplayStatics::GetPlayerControllerID(OwningPC) : -1;
+	const bool bIsLocalController = OwningPC ? OwningPC->IsLocalController() : false;
+
+	UE_LOG(LogTemp, Warning, TEXT("[NightShiftSelection] NativeOnInitialized - Widget=%s | NetMode=%s | IsServer=%d | IsClient=%d | PlayerIndex=%d | IsLocal=%d | Outer=%s"),
+		*GetName(),
+		*NetModeStr,
+		bIsServer,
+		bIsClient,
+		PlayerIndex,
+		bIsLocalController,
+		GetOuter() ? *GetOuter()->GetName() : TEXT("NULL"));
+	CommonListView_NightShifts->OnItemIsHoveredChanged().AddUObject(this, &ThisClass::OnListViewItemHoveredChanged);
+	CommonListView_NightShifts->OnItemSelectionChanged().AddUObject(this, &ThisClass::OnListViewItemSelectionChanged);
+}
+
 
 void UEMRCommonHubNightShiftSelectionWidget::NativeConstruct()
 {
@@ -63,11 +107,7 @@ void UEMRCommonHubNightShiftSelectionWidget::NativeDestruct()
 void UEMRCommonHubNightShiftSelectionWidget::NativeOnActivated()
 {
 	Super::NativeOnActivated();
-
-	if (UWidget* PreferredWidget = GetPreferredFocusWidget_Implementation())
-	{
-		PreferredWidget->SetFocus();
-	}
+	
 }
 
 void UEMRCommonHubNightShiftSelectionWidget::NativeOnDeactivated()
@@ -77,8 +117,14 @@ void UEMRCommonHubNightShiftSelectionWidget::NativeOnDeactivated()
 
 UWidget* UEMRCommonHubNightShiftSelectionWidget::NativeGetDesiredFocusTarget() const
 {
-	return GetPreferredFocusWidget_Implementation();
+	if (GetPreferredFocusWidget_Implementation())
+	{
+		return GetPreferredFocusWidget_Implementation();
+	}
+	
+	return Super::NativeGetDesiredFocusTarget();
 }
+
 
 UWidget* UEMRCommonHubNightShiftSelectionWidget::GetPreferredFocusWidget_Implementation() const
 {
@@ -100,6 +146,7 @@ UWidget* UEMRCommonHubNightShiftSelectionWidget::GetPreferredFocusWidget_Impleme
 
 	return CommonListView_NightShifts;
 }
+
 
 void UEMRCommonHubNightShiftSelectionWidget::RefreshNightShifts()
 {
@@ -135,6 +182,7 @@ void UEMRCommonHubNightShiftSelectionWidget::RefreshNightShifts()
 	UpdateConfirmState(false);
 }
 
+
 void UEMRCommonHubNightShiftSelectionWidget::BuildEntriesFromSubsystem(TArray<UEMRCommonHubNightShiftListDataObject*>& OutEntries, bool& bOutHasProgression)
 {
 	const UWorld* World = GetWorld();
@@ -167,6 +215,7 @@ void UEMRCommonHubNightShiftSelectionWidget::BuildEntriesFromSubsystem(TArray<UE
 		OutEntries.Add(EntryObject);
 	}
 }
+
 
 void UEMRCommonHubNightShiftSelectionWidget::BuildEntriesFromGameState(TArray<UEMRCommonHubNightShiftListDataObject*>& OutEntries, bool bSubsystemHasProgression)
 {
@@ -206,10 +255,12 @@ void UEMRCommonHubNightShiftSelectionWidget::BuildEntriesFromGameState(TArray<UE
 	}
 }
 
+
 void UEMRCommonHubNightShiftSelectionWidget::HandleSelectionChanged(UObject* SelectedItem)
 {
 	UpdateSelectionFromItem(SelectedItem);
 }
+
 
 void UEMRCommonHubNightShiftSelectionWidget::UpdateSelectionFromItem(UObject* SelectedItem)
 {
@@ -222,6 +273,7 @@ void UEMRCommonHubNightShiftSelectionWidget::UpdateSelectionFromItem(UObject* Se
 	UpdateMetadataDisplay(SelectedNightShift);
 	UpdateConfirmState(bIsUnlockedSelection);
 }
+
 
 void UEMRCommonHubNightShiftSelectionWidget::UpdateMetadataDisplay(UEMRNightShiftDefinition* Definition)
 {
@@ -274,6 +326,7 @@ void UEMRCommonHubNightShiftSelectionWidget::UpdateMetadataDisplay(UEMRNightShif
 	}
 }
 
+
 void UEMRCommonHubNightShiftSelectionWidget::UpdateConfirmState(bool bHasUnlockedSelection)
 {
 	if (CommonButton_Confirm)
@@ -281,6 +334,24 @@ void UEMRCommonHubNightShiftSelectionWidget::UpdateConfirmState(bool bHasUnlocke
 		CommonButton_Confirm->SetIsEnabled(bHasUnlockedSelection && SelectedNightShift != nullptr && !bSelectionLocked);
 	}
 }
+
+
+void UEMRCommonHubNightShiftSelectionWidget::OnListViewItemHoveredChanged(UObject* InHoveredItem, bool bWasHovered)
+{
+	if (!InHoveredItem) return;
+	
+	UEMRFrontendCommonListEntryWidgetBase* HoveredEntryWidget = CommonListView_NightShifts->GetEntryWidgetFromItem<UEMRFrontendCommonListEntryWidgetBase>(InHoveredItem);
+	check(HoveredEntryWidget);
+	
+	HoveredEntryWidget->NativeOnListEntryWidgetHovered(bWasHovered);
+}
+
+
+void UEMRCommonHubNightShiftSelectionWidget::OnListViewItemSelectionChanged(UObject* InSelectedItem)
+{
+	
+}
+
 
 void UEMRCommonHubNightShiftSelectionWidget::OnConfirmClicked()
 {
@@ -293,7 +364,10 @@ void UEMRCommonHubNightShiftSelectionWidget::OnConfirmClicked()
 	{
 		OwningPC->Server_SelectNightShiftByIndex(SelectedOfferIndex);
 	}
+	Debug::Print(TEXT("OnConfirmClicked()"));
+	DeactivateWidget();
 }
+
 
 void UEMRCommonHubNightShiftSelectionWidget::OnCancelClicked()
 {
@@ -308,6 +382,7 @@ void UEMRCommonHubNightShiftSelectionWidget::OnCancelClicked()
 	UpdateMetadataDisplay(nullptr);
 	UpdateConfirmState(false);
 }
+
 
 void UEMRCommonHubNightShiftSelectionWidget::BindToGameStateUpdates()
 {
@@ -330,6 +405,7 @@ void UEMRCommonHubNightShiftSelectionWidget::BindToGameStateUpdates()
 	OnGameStateSelectionLockChanged();
 }
 
+
 void UEMRCommonHubNightShiftSelectionWidget::UnbindFromGameStateUpdates()
 {
 	if (UWorld* World = GetWorld())
@@ -351,16 +427,19 @@ void UEMRCommonHubNightShiftSelectionWidget::UnbindFromGameStateUpdates()
 	CachedNightShiftGameState.Reset();
 }
 
+
 AEMRNightShiftGameState* UEMRCommonHubNightShiftSelectionWidget::ResolveNightShiftGameState() const
 {
 	UWorld* World = GetWorld();
 	return World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
 }
 
+
 void UEMRCommonHubNightShiftSelectionWidget::OnGameStateNightShiftsUpdated()
 {
 	RefreshNightShifts();
 }
+
 
 void UEMRCommonHubNightShiftSelectionWidget::OnGameStateSelectionLockChanged()
 {

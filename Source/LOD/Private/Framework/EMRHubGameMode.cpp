@@ -31,7 +31,6 @@ void AEMRHubGameMode::BeginPlay()
         return;
     }
 	
-
 	
     bool bRestoredRun = false;
     if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())

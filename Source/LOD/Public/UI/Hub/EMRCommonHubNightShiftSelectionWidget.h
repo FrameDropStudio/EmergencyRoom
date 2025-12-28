@@ -1,3 +1,4 @@
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -17,8 +18,8 @@ UCLASS()
 class LOD_API UEMRCommonHubNightShiftSelectionWidget : public UEMRFrontendCommonActivatableWidgetBase, public IEMRPreferredFocusWidgetInterface
 {
 	GENERATED_BODY()
-
 public:
+	virtual void NativeOnInitialized() override;
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
 	virtual void NativeOnActivated() override;
@@ -40,6 +41,10 @@ private:
 	void UpdateMetadataDisplay(UEMRNightShiftDefinition* Definition);
 	void UpdateConfirmState(bool bHasUnlockedSelection);
 
+		
+	void OnListViewItemHoveredChanged(UObject* InHoveredItem, bool bWasHovered);
+	void OnListViewItemSelectionChanged(UObject* InSelectedItem);
+	
 	UFUNCTION()
 	void HandleSelectionChanged(UObject* SelectedItem);
 
