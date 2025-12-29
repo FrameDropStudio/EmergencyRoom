@@ -190,24 +190,47 @@ IOnlineFriendsPtr UEMRLobbySessionSubsystem::GetFriendsInterface() const
 
 UTexture2D* UEMRLobbySessionSubsystem::CreateSteamAvatarTexture(const FUniqueNetId& FriendNetId) const
 {
+	UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] CreateSteamAvatarTexture"))
+	UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] Entry - FriendNetId Type: %s, IsValid: %d"), 
+		*FriendNetId.GetType().ToString(), FriendNetId.IsValid());
+
 	if (FriendNetId.GetType() != STEAM_SUBSYSTEM)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] Not a Steam ID, returning nullptr. Type was: %s"), 
+			*FriendNetId.GetType().ToString());
 		return nullptr;
 	}
 
+	UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] Creating BPUniqueNetId wrapper..."));
 	FBPUniqueNetId BpUniqueNetId;
 	BpUniqueNetId.SetUniqueNetId(&FriendNetId);
 
+	UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] BPUniqueNetId created. IsValid: %d"), 
+		BpUniqueNetId.IsValid());
 
 	EBlueprintAsyncResultSwitch Result = EBlueprintAsyncResultSwitch::OnFailure;
+	UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] Calling GetSteamFriendAvatar..."));
+	
 	UTexture2D* SteamAvatar = UAdvancedSteamFriendsLibrary::GetSteamFriendAvatar(
 		BpUniqueNetId,
 		Result,
 		SteamAvatarSize::SteamAvatar_Medium);
 
+	UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] GetSteamFriendAvatar returned. Result: %d, Avatar: %s"), 
+		(int32)Result, SteamAvatar ? *SteamAvatar->GetName() : TEXT("nullptr"));
+
 	if (Result == EBlueprintAsyncResultSwitch::OnSuccess)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] Success - returning valid avatar"));
 		return SteamAvatar;
+	}
+	else if (Result == EBlueprintAsyncResultSwitch::AsyncLoading)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] Avatar is async loading - returning nullptr for now"));
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] Failure - returning nullptr"));
 	}
 
 	return nullptr;
