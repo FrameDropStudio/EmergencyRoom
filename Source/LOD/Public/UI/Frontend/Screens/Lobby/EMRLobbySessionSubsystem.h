@@ -45,6 +45,7 @@ private:
 	UTexture2D* CreateSteamAvatarTexture(const FUniqueNetId& FriendNetId) const;
 	FText ResolveSteamFriendName(const FUniqueNetId& FriendNetId, const FString& FallbackName) const;
 	bool IsSteamNetId(const FUniqueNetId& FriendNetId) const;
+	bool TryBuildSteamUniqueNetId(const FUniqueNetId& FriendNetId, FBPUniqueNetId& OutUniqueNetId) const;
 	void QueueSteamInfoRefresh();
 
 	TArray<TObjectPtr<UEMRListDataObjectLobbyFriend>> CachedFriendData;

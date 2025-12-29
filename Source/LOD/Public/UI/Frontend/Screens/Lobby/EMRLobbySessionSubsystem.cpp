@@ -135,7 +135,7 @@ void UEMRLobbySessionSubsystem::RebuildFriendData(const TArray<TSharedRef<FOnlin
 		const FString FallbackName = Friend->GetDisplayName();
 		const FText FriendName = ResolveSteamFriendName(FriendNetId, FallbackName);
 		FBPUniqueNetId BpUniqueNetId;
-		BpUniqueNetId.SetUniqueNetId(&FriendNetId);
+		TryBuildSteamUniqueNetId(FriendNetId, BpUniqueNetId);
 
 		FriendData->SetFriendData(
 			FName(FriendIdString),
@@ -205,13 +205,12 @@ IOnlineFriendsPtr UEMRLobbySessionSubsystem::GetFriendsInterface() const
 
 UTexture2D* UEMRLobbySessionSubsystem::CreateSteamAvatarTexture(const FUniqueNetId& FriendNetId) const
 {
-	if (!IsSteamNetId(FriendNetId))
+	FBPUniqueNetId BpUniqueNetId;
+	if (!TryBuildSteamUniqueNetId(FriendNetId, BpUniqueNetId))
 	{
 		return nullptr;
 	}
 
-	FBPUniqueNetId BpUniqueNetId;
-	BpUniqueNetId.SetUniqueNetId(&FriendNetId);
 	EBlueprintAsyncResultSwitch Result = EBlueprintAsyncResultSwitch::OnFailure;
 
 	UAdvancedSteamFriendsLibrary::RequestSteamFriendInfo(BpUniqueNetId, true);
@@ -231,13 +230,11 @@ UTexture2D* UEMRLobbySessionSubsystem::CreateSteamAvatarTexture(const FUniqueNet
 
 FText UEMRLobbySessionSubsystem::ResolveSteamFriendName(const FUniqueNetId& FriendNetId, const FString& FallbackName) const
 {
-	if (!IsSteamNetId(FriendNetId))
+	FBPUniqueNetId BpUniqueNetId;
+	if (!TryBuildSteamUniqueNetId(FriendNetId, BpUniqueNetId))
 	{
 		return FText::FromString(FallbackName);
 	}
-
-	FBPUniqueNetId BpUniqueNetId;
-	BpUniqueNetId.SetUniqueNetId(&FriendNetId);
 
 	UAdvancedSteamFriendsLibrary::RequestSteamFriendInfo(BpUniqueNetId, true);
 	FString PersonaName = UAdvancedSteamFriendsLibrary::GetSteamPersonaName(BpUniqueNetId);
@@ -261,6 +258,17 @@ FText UEMRLobbySessionSubsystem::ResolveSteamFriendName(const FUniqueNetId& Frie
 bool UEMRLobbySessionSubsystem::IsSteamNetId(const FUniqueNetId& FriendNetId) const
 {
 	return FriendNetId.GetType() == STEAM_SUBSYSTEM;
+}
+
+bool UEMRLobbySessionSubsystem::TryBuildSteamUniqueNetId(const FUniqueNetId& FriendNetId, FBPUniqueNetId& OutUniqueNetId) const
+{
+	if (!IsSteamNetId(FriendNetId) || !FriendNetId.IsValid())
+	{
+		return false;
+	}
+
+	OutUniqueNetId.SetUniqueNetId(&FriendNetId);
+	return OutUniqueNetId.IsValid();
 }
 
 void UEMRLobbySessionSubsystem::QueueSteamInfoRefresh()
