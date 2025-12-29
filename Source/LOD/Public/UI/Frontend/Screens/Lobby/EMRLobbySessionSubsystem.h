@@ -25,10 +25,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "EMR|Lobby")
 	void RefreshFriendsList();
-
-	//UFUNCTION(BlueprintCallable, Category = "EMR|Lobby")
-	//void SetFriendListWidget(UEMRFrontendLobbyFriendList* InFriendListWidget);
-
+	
 	const TArray<TObjectPtr<UEMRListDataObjectLobbyFriend>>& GetCachedFriendList() const { return CachedFriendData; }
 
 	UPROPERTY(BlueprintAssignable, Category = "EMR|Lobby")

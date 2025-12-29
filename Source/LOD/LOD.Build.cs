@@ -36,7 +36,8 @@ public class LOD : ModuleRules
                         "CommonInput",
                         "PropertyPath",
                         "OnlineSubsystemSteam",
-                        "AdvancedSteamSessions"
+                        "AdvancedSteamSessions",
+                        "AdvancedSessions"// Needed for UAdvancedSteamFriendsLibrary
                 });
 
 		// Uncomment if you are using Slate UI
