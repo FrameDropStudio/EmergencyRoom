@@ -26,6 +26,7 @@ public:
 protected:
     virtual void PostLogin(APlayerController* NewPlayer) override;
     virtual void Logout(AController* Exiting) override;
+    virtual bool ShouldUseSeamlessTravel() const override;
 
 private:
     bool AreAllPlayersReady() const;
