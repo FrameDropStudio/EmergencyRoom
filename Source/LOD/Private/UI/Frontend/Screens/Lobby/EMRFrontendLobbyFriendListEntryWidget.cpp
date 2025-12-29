@@ -65,7 +65,11 @@ void UEMRFrontendLobbyFriendListEntryWidget::RefreshFromData()
 
 	if (CommonLazyImage_FriendPortrait)
 	{
-		if (CachedFriendDataObject->GetFriendPortrait().IsNull())
+		if (UTexture2D* FriendPortraitTexture = CachedFriendDataObject->GetFriendPortraitTexture())
+		{
+			CommonLazyImage_FriendPortrait->SetBrushFromTexture(FriendPortraitTexture);
+		}
+		else if (CachedFriendDataObject->GetFriendPortrait().IsNull())
 		{
 			CommonLazyImage_FriendPortrait->SetBrush(FSlateBrush());
 		}

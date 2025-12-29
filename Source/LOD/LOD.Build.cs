@@ -34,7 +34,8 @@ public class LOD : ModuleRules
                         "CommonUI",
                         "DeveloperSettings",
                         "CommonInput",
-                        "PropertyPath"
+                        "PropertyPath",
+                        "OnlineSubsystemSteam"
                 });
 
 		// Uncomment if you are using Slate UI
