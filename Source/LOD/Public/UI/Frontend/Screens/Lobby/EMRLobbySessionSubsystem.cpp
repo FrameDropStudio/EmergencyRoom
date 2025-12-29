@@ -1,12 +1,8 @@
 #include "EMRLobbySessionSubsystem.h"
 
-#include <ThirdParty/Steamworks/Steamv161/sdk/public/steam/isteamfriends.h>
-#include <ThirdParty/Steamworks/Steamv161/sdk/public/steam/isteamutils.h>
 #include "OnlineSubsystem.h"
-#include "Kismet/BlueprintFunctionLibrary.h"
 #include "OnlineSubsystemUtils.h"
 #include "UI/Frontend/Data/EMRListDataObjectLobbyFriend.h"
-#include "Online/CoreOnline.h"
 #include "AdvancedSteamFriendsLibrary.h"
 #include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyFriendList.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
@@ -200,58 +196,14 @@ UTexture2D* UEMRLobbySessionSubsystem::CreateSteamAvatarTexture(const FUniqueNet
 		return nullptr;
 	}
 
-	if (!SteamFriends() || !SteamUtils())
-	{
-		return nullptr;
-	}
+	FBPUniqueNetId BpUniqueNetId;
+	BpUniqueNetId.SetUniqueNetId(&FriendNetId);
 
+	EBlueprintAsyncResultSwitch Result = EBlueprintAsyncResultSwitch::OnFailure;
+	UTexture2D* AvatarTexture = UAdvancedSteamFriendsLibrary::GetSteamFriendAvatar(
+		BpUniqueNetId,
+		Result,
+		SteamAvatarSize::SteamAvatar_Medium);
 
-	const FUniqueNetIdSteam& SteamNetId = static_cast<const FUniqueNetIdSteam&>(FriendNetId);
-	const int32 ImageHandle = SteamFriends()->GetMediumFriendAvatar(SteamNetId.GetSteamID());
-	if (ImageHandle <= 0)
-	{
-		return nullptr;
-	}
-
-	uint32 Width = 0;
-	uint32 Height = 0;
-	if (!SteamUtils()->GetImageSize(ImageHandle, &Width, &Height) || Width == 0 || Height == 0)
-	{
-		return nullptr;
-	}
-
-	TArray<uint8> SteamRGBA;
-	SteamRGBA.SetNumUninitialized(Width * Height * 4);
-	if (!SteamUtils()->GetImageRGBA(ImageHandle, SteamRGBA.GetData(), SteamRGBA.Num()))
-	{
-		return nullptr;
-	}
-
-	UTexture2D* AvatarTexture = UTexture2D::CreateTransient(static_cast<int32>(Width), static_cast<int32>(Height), PF_B8G8R8A8);
-	if (!AvatarTexture || !AvatarTexture->GetPlatformData() || AvatarTexture->GetPlatformData()->Mips.Num() == 0)
-	{
-		return nullptr;
-	}
-
-	AvatarTexture->SRGB = true;
-	FTexture2DMipMap& Mip = AvatarTexture->GetPlatformData()->Mips[0];
-	void* TextureData = Mip.BulkData.Lock(LOCK_READ_WRITE);
-	uint8* Dest = static_cast<uint8*>(TextureData);
-	for (int32 Index = 0; Index < SteamRGBA.Num(); Index += 4)
-	{
-		const uint8 R = SteamRGBA[Index];
-		const uint8 G = SteamRGBA[Index + 1];
-		const uint8 B = SteamRGBA[Index + 2];
-		const uint8 A = SteamRGBA[Index + 3];
-
-		Dest[Index] = B;
-		Dest[Index + 1] = G;
-		Dest[Index + 2] = R;
-		Dest[Index + 3] = A;
-	}
-	Mip.BulkData.Unlock();
-	AvatarTexture->UpdateResource();
-
-	return AvatarTexture;
+	return Result == EBlueprintAsyncResultSwitch::OnSuccess ? AvatarTexture : nullptr;
 }
-
