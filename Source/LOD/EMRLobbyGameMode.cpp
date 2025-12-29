@@ -12,6 +12,7 @@ AEMRLobbyGameMode::AEMRLobbyGameMode()
     PlayerControllerClass = AEMRLobbyPlayerController::StaticClass();
     PlayerStateClass = AEMRLobbyPlayerState::StaticClass();
 
+    bUseSeamlessTravel = true;
     HubMapPath = TEXT("/Game/EmergencyRoom/Maps/HubMap");
 }
 
@@ -53,6 +54,11 @@ void AEMRLobbyGameMode::Logout(AController* Exiting)
     }
 
     Super::Logout(Exiting);
+}
+
+bool AEMRLobbyGameMode::ShouldUseSeamlessTravel() const
+{
+    return true;
 }
 
 bool AEMRLobbyGameMode::AreAllPlayersReady() const

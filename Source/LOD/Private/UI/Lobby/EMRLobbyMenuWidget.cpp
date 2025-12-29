@@ -17,7 +17,7 @@
 UEMRLobbyMenuWidget::UEMRLobbyMenuWidget(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer)
 {
-    LobbyMapPath = TEXT("/Game/EmergencyRoom/Maps/Lobby/Lobby");
+    LobbyMapPath = TEXT("/Game/EmergencyRoom/Maps/LobbyMap");
     DefaultPublicConnections = 4;
     bIsLANMatch = true;
     MaxSearchResults = 100;
