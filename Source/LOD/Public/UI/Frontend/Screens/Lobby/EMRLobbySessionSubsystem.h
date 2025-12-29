@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Interfaces/OnlineFriendsInterface.h"
+#include "Templates/SharedPointer.h"
 #include "EMRLobbySessionSubsystem.generated.h"
 
 class UEMRFrontendLobbyFriendList;
@@ -42,9 +43,15 @@ private:
 	int32 GetLocalUserNum() const;
 	IOnlineFriendsPtr GetFriendsInterface() const;
 	UTexture2D* CreateSteamAvatarTexture(const FUniqueNetId& FriendNetId) const;
+	FText ResolveSteamFriendName(const FUniqueNetId& FriendNetId, const FString& FallbackName) const;
+	bool IsSteamNetId(const FUniqueNetId& FriendNetId) const;
+	void QueueSteamInfoRefresh();
 
 	TArray<TObjectPtr<UEMRListDataObjectLobbyFriend>> CachedFriendData;
 	TWeakObjectPtr<UEMRFrontendLobbyFriendList> BoundFriendListWidget;
 	FDelegateHandle FriendsListChangedHandle;
 	FDelegateHandle ReadFriendsListHandle; // reserved (not used in UE5.7 path)
+	FTimerHandle SteamInfoRefreshHandle;
+	bool bPendingSteamInfoRefresh = false;
+	bool bTextFilteringReady = false;
 };

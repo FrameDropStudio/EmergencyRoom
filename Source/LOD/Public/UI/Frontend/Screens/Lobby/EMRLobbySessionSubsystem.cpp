@@ -8,6 +8,7 @@
 #include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyFriendList.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
 #include "Engine/Texture2D.h"
+#include "TimerManager.h"
 
 
 
@@ -27,6 +28,7 @@ void UEMRLobbySessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		Debug::Print(TEXT("[LobbyFriends] Subsystem initialized without friends interface."));
 	}
 
+	bTextFilteringReady = UAdvancedSteamFriendsLibrary::InitTextFiltering();
 	RefreshFriendsList();
 }
 
@@ -50,6 +52,11 @@ void UEMRLobbySessionSubsystem::Deinitialize()
 
 void UEMRLobbySessionSubsystem::RefreshFriendsList()
 {
+	bPendingSteamInfoRefresh = false;
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(SteamInfoRefreshHandle);
+	}
 
 	if (IOnlineFriendsPtr FriendsInterface = GetFriendsInterface())
 	{
@@ -118,26 +125,29 @@ void UEMRLobbySessionSubsystem::HandleReadFriendsListComplete(int32 LocalUserNum
 void UEMRLobbySessionSubsystem::RebuildFriendData(const TArray<TSharedRef<FOnlineFriend>>& Friends)
 {
 	CachedFriendData.Reset();
+	bool bHasPendingSteamInfo = false;
 
 	for (const TSharedRef<FOnlineFriend>& Friend : Friends)
 	{
 		UEMRListDataObjectLobbyFriend* FriendData = NewObject<UEMRListDataObjectLobbyFriend>(this);
+		const FUniqueNetId& FriendNetId = *Friend->GetUserId();
+		const FString FriendIdString = FriendNetId.ToString();
+		const FString FallbackName = Friend->GetDisplayName();
+		const FText FriendName = ResolveSteamFriendName(FriendNetId, FallbackName);
+		FBPUniqueNetId BpUniqueNetId;
+		BpUniqueNetId.SetUniqueNetId(&FriendNetId);
+
 		FriendData->SetFriendData(
-			FName(Friend->GetUserId()->ToString()),
-			FText::FromString(Friend->GetDisplayName()),
+			FName(FriendIdString),
+			FriendName,
 			TSoftObjectPtr<UTexture2D>());
+		FriendData->SetFriendUniqueNetId(BpUniqueNetId);
 		
-		UTexture2D* SteamAvatar = CreateSteamAvatarTexture(*Friend->GetUserId());
-		if (SteamAvatar)
+		UTexture2D* SteamAvatar = CreateSteamAvatarTexture(FriendNetId);
+		if (!SteamAvatar && IsSteamNetId(FriendNetId))
 		{
-			Debug::Print(TEXT("SteamAvatar: ") + SteamAvatar->GetName());
+			bHasPendingSteamInfo = true;
 		}
-		else
-		{
-			Debug::Print(TEXT("SteamAvatar nullptr"));
-		}
-
-
 		FriendData->SetFriendPortraitTexture(SteamAvatar);
 		FriendData->InitDataObject();
 		CachedFriendData.Add(FriendData);
@@ -159,6 +169,11 @@ void UEMRLobbySessionSubsystem::RebuildFriendData(const TArray<TSharedRef<FOnlin
 	{
 		BoundFriendListWidget->SetListItems(FriendItems);
 		BoundFriendListWidget->RequestRefresh();
+	}
+
+	if (bHasPendingSteamInfo)
+	{
+		QueueSteamInfoRefresh();
 	}
 }
 
@@ -190,48 +205,82 @@ IOnlineFriendsPtr UEMRLobbySessionSubsystem::GetFriendsInterface() const
 
 UTexture2D* UEMRLobbySessionSubsystem::CreateSteamAvatarTexture(const FUniqueNetId& FriendNetId) const
 {
-	UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] CreateSteamAvatarTexture"))
-	UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] Entry - FriendNetId Type: %s, IsValid: %d"), 
-		*FriendNetId.GetType().ToString(), FriendNetId.IsValid());
-
-	if (FriendNetId.GetType() != STEAM_SUBSYSTEM)
+	if (!IsSteamNetId(FriendNetId))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] Not a Steam ID, returning nullptr. Type was: %s"), 
-			*FriendNetId.GetType().ToString());
 		return nullptr;
 	}
 
-	UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] Creating BPUniqueNetId wrapper..."));
 	FBPUniqueNetId BpUniqueNetId;
 	BpUniqueNetId.SetUniqueNetId(&FriendNetId);
-
-	UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] BPUniqueNetId created. IsValid: %d"), 
-		BpUniqueNetId.IsValid());
-
 	EBlueprintAsyncResultSwitch Result = EBlueprintAsyncResultSwitch::OnFailure;
-	UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] Calling GetSteamFriendAvatar..."));
+
+	UAdvancedSteamFriendsLibrary::RequestSteamFriendInfo(BpUniqueNetId, true);
 	
 	UTexture2D* SteamAvatar = UAdvancedSteamFriendsLibrary::GetSteamFriendAvatar(
 		BpUniqueNetId,
 		Result,
 		SteamAvatarSize::SteamAvatar_Medium);
 
-	UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] GetSteamFriendAvatar returned. Result: %d, Avatar: %s"), 
-		(int32)Result, SteamAvatar ? *SteamAvatar->GetName() : TEXT("nullptr"));
-
 	if (Result == EBlueprintAsyncResultSwitch::OnSuccess)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] Success - returning valid avatar"));
 		return SteamAvatar;
-	}
-	else if (Result == EBlueprintAsyncResultSwitch::AsyncLoading)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] Avatar is async loading - returning nullptr for now"));
-	}
-	else
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[CreateSteamAvatar] Failure - returning nullptr"));
 	}
 
 	return nullptr;
+}
+
+FText UEMRLobbySessionSubsystem::ResolveSteamFriendName(const FUniqueNetId& FriendNetId, const FString& FallbackName) const
+{
+	if (!IsSteamNetId(FriendNetId))
+	{
+		return FText::FromString(FallbackName);
+	}
+
+	FBPUniqueNetId BpUniqueNetId;
+	BpUniqueNetId.SetUniqueNetId(&FriendNetId);
+
+	UAdvancedSteamFriendsLibrary::RequestSteamFriendInfo(BpUniqueNetId, true);
+	FString PersonaName = UAdvancedSteamFriendsLibrary::GetSteamPersonaName(BpUniqueNetId);
+	if (PersonaName.IsEmpty())
+	{
+		PersonaName = FallbackName;
+	}
+
+	if (bTextFilteringReady)
+	{
+		FString FilteredText;
+		if (UAdvancedSteamFriendsLibrary::FilterText(PersonaName, EBPTextFilteringContext::FContext_Name, BpUniqueNetId, FilteredText))
+		{
+			PersonaName = FilteredText;
+		}
+	}
+
+	return FText::FromString(PersonaName);
+}
+
+bool UEMRLobbySessionSubsystem::IsSteamNetId(const FUniqueNetId& FriendNetId) const
+{
+	return FriendNetId.GetType() == STEAM_SUBSYSTEM;
+}
+
+void UEMRLobbySessionSubsystem::QueueSteamInfoRefresh()
+{
+	if (bPendingSteamInfoRefresh)
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		bPendingSteamInfoRefresh = true;
+		World->GetTimerManager().SetTimer(
+			SteamInfoRefreshHandle,
+			FTimerDelegate::CreateWeakLambda(this, [this]()
+			{
+				bPendingSteamInfoRefresh = false;
+				RefreshFriendsList();
+			}),
+			1.0f,
+			false);
+	}
 }
