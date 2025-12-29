@@ -31,6 +31,11 @@ void UEMRListDataObjectLobbyFriend::SetFriendId(const FName& InFriendId)
 	FriendId = InFriendId;
 }
 
+void UEMRListDataObjectLobbyFriend::SetFriendUniqueNetId(const FBPUniqueNetId& InFriendUniqueNetId)
+{
+	FriendUniqueNetId = InFriendUniqueNetId;
+}
+
 
 void UEMRListDataObjectLobbyFriend::SetFriendData(const FName& InFriendId, const FText& InFriendName, const TSoftObjectPtr<UTexture2D>& InFriendPortrait)
 {
