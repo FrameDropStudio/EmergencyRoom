@@ -16,10 +16,12 @@ class LOD_API UEMRListDataObjectLobbyFriend : public UEMRListDataObjectBase
 public:
 	const FText& GetFriendName() const { return FriendName; }
 	const TSoftObjectPtr<UTexture2D>& GetFriendPortrait() const { return FriendPortrait; }
+	UTexture2D* GetFriendPortraitTexture() const { return FriendPortraitTexture; }
 	const FName& GetFriendId() const { return FriendId; }
 
 	void SetFriendName(const FText& InFriendName);
 	void SetFriendPortrait(const TSoftObjectPtr<UTexture2D>& InFriendPortrait);
+	void SetFriendPortraitTexture(UTexture2D* InFriendPortraitTexture);
 	void SetFriendId(const FName& InFriendId);
 	void SetFriendData(const FName& InFriendId, const FText& InFriendName, const TSoftObjectPtr<UTexture2D>& InFriendPortrait);
 
@@ -30,4 +32,6 @@ private:
 	FName FriendId;
 	FText FriendName;
 	TSoftObjectPtr<UTexture2D> FriendPortrait;
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> FriendPortraitTexture;
 };

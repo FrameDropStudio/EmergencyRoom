@@ -19,6 +19,12 @@ void UEMRListDataObjectLobbyFriend::SetFriendPortrait(const TSoftObjectPtr<UText
 	NotifyListDataModified(this, EOptionsListDataModifyReason::DirectlyModified);
 }
 
+void UEMRListDataObjectLobbyFriend::SetFriendPortraitTexture(UTexture2D* InFriendPortraitTexture)
+{
+	FriendPortraitTexture = InFriendPortraitTexture;
+	NotifyListDataModified(this, EOptionsListDataModifyReason::DirectlyModified);
+}
+
 
 void UEMRListDataObjectLobbyFriend::SetFriendId(const FName& InFriendId)
 {

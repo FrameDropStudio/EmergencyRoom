@@ -7,6 +7,7 @@
 
 class UEMRFrontendLobbyFriendList;
 class UEMRListDataObjectLobbyFriend;
+class UTexture2D;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLobbyFriendsUpdated, const TArray<UEMRListDataObjectLobbyFriend*>&, FriendList);
 
@@ -43,6 +44,9 @@ private:
 	void RebuildFriendData(const TArray<TSharedRef<FOnlineFriend>>& Friends);
 	int32 GetLocalUserNum() const;
 	IOnlineFriendsPtr GetFriendsInterface() const;
+#if WITH_STEAM
+	UTexture2D* CreateSteamAvatarTexture(const FUniqueNetId& FriendNetId) const;
+#endif
 
 	TArray<TObjectPtr<UEMRListDataObjectLobbyFriend>> CachedFriendData;
 	TWeakObjectPtr<UEMRFrontendLobbyFriendList> BoundFriendListWidget;
