@@ -131,7 +131,11 @@ void UEMRLobbySessionSubsystem::RebuildFriendData(const TArray<TSharedRef<FOnlin
 	{
 		const FUniqueNetId& FriendNetId = *Friend->GetUserId();
 		FBPUniqueNetId BpUniqueNetId;
-		UAdvancedSteamFriendsLibrary::RequestSteamFriendInfo(BpUniqueNetId);
+		const bool bHasSteamUniqueNetId = TryBuildSteamUniqueNetId(FriendNetId, BpUniqueNetId);
+		if (bHasSteamUniqueNetId)
+		{
+			UAdvancedSteamFriendsLibrary::RequestSteamFriendInfo(BpUniqueNetId);
+		}
 		UEMRListDataObjectLobbyFriend* FriendData = NewObject<UEMRListDataObjectLobbyFriend>(this);
 
 		const FString FriendIdString = FriendNetId.ToString();
@@ -142,7 +146,10 @@ void UEMRLobbySessionSubsystem::RebuildFriendData(const TArray<TSharedRef<FOnlin
 			FName(FriendIdString),
 			FriendName,
 			TSoftObjectPtr<UTexture2D>());
-		FriendData->SetFriendUniqueNetId(BpUniqueNetId);
+		if (bHasSteamUniqueNetId)
+		{
+			FriendData->SetFriendUniqueNetId(BpUniqueNetId);
+		}
 		
 		UTexture2D* SteamAvatar = CreateSteamAvatarTexture(FriendNetId);
 		if (!SteamAvatar && IsSteamNetId(FriendNetId))
