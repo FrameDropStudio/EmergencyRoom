@@ -6,6 +6,7 @@
 #include "Templates/SharedPointer.h"
 #include "EMRLobbySessionSubsystem.generated.h"
 
+struct FBPUniqueNetId;
 class UEMRFrontendLobbyFriendList;
 class UEMRListDataObjectLobbyFriend;
 class UTexture2D;

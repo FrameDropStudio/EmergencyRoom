@@ -38,8 +38,6 @@ public class LOD : ModuleRules
                         "OnlineSubsystemSteam",
                         "AdvancedSteamSessions",
                         "AdvancedSessions",
-                        "SteamShared",
-                        "Steamworks",
                 });
                 
 

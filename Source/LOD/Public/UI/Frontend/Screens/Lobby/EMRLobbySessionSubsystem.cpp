@@ -129,13 +129,14 @@ void UEMRLobbySessionSubsystem::RebuildFriendData(const TArray<TSharedRef<FOnlin
 
 	for (const TSharedRef<FOnlineFriend>& Friend : Friends)
 	{
-		UEMRListDataObjectLobbyFriend* FriendData = NewObject<UEMRListDataObjectLobbyFriend>(this);
 		const FUniqueNetId& FriendNetId = *Friend->GetUserId();
+		FBPUniqueNetId BpUniqueNetId;
+		UAdvancedSteamFriendsLibrary::RequestSteamFriendInfo(BpUniqueNetId);
+		UEMRListDataObjectLobbyFriend* FriendData = NewObject<UEMRListDataObjectLobbyFriend>(this);
+
 		const FString FriendIdString = FriendNetId.ToString();
 		const FString FallbackName = Friend->GetDisplayName();
 		const FText FriendName = ResolveSteamFriendName(FriendNetId, FallbackName);
-		FBPUniqueNetId BpUniqueNetId;
-		TryBuildSteamUniqueNetId(FriendNetId, BpUniqueNetId);
 
 		FriendData->SetFriendData(
 			FName(FriendIdString),
@@ -212,8 +213,6 @@ UTexture2D* UEMRLobbySessionSubsystem::CreateSteamAvatarTexture(const FUniqueNet
 	}
 
 	EBlueprintAsyncResultSwitch Result = EBlueprintAsyncResultSwitch::OnFailure;
-
-	UAdvancedSteamFriendsLibrary::RequestSteamFriendInfo(BpUniqueNetId);
 	
 	UTexture2D* SteamAvatar = UAdvancedSteamFriendsLibrary::GetSteamFriendAvatar(
 		BpUniqueNetId,
@@ -236,7 +235,6 @@ FText UEMRLobbySessionSubsystem::ResolveSteamFriendName(const FUniqueNetId& Frie
 		return FText::FromString(FallbackName);
 	}
 
-	UAdvancedSteamFriendsLibrary::RequestSteamFriendInfo(BpUniqueNetId, true);
 	FString PersonaName = UAdvancedSteamFriendsLibrary::GetSteamPersonaName(BpUniqueNetId);
 	if (PersonaName.IsEmpty())
 	{
