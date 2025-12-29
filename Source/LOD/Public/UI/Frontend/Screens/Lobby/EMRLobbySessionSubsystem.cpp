@@ -14,9 +14,14 @@ void UEMRLobbySessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 	if (IOnlineFriendsPtr FriendsInterface = GetFriendsInterface())
 	{
+		Debug::Print(TEXT("[LobbyFriends] Subsystem initialized. Binding friends list change delegate."));
 		FriendsListChangedHandle = FriendsInterface->AddOnFriendsChangeDelegate_Handle(
 			GetLocalUserNum(),
 			FOnFriendsChangeDelegate::CreateUObject(this, &ThisClass::HandleFriendsListChanged));
+	}
+	else
+	{
+		Debug::Print(TEXT("[LobbyFriends] Subsystem initialized without friends interface."));
 	}
 
 	RefreshFriendsList();
@@ -42,16 +47,21 @@ void UEMRLobbySessionSubsystem::Deinitialize()
 
 void UEMRLobbySessionSubsystem::RefreshFriendsList()
 {
-	Debug::Print(TEXT("RefreshFriendsList"));
+	Debug::Print(FString::Printf(TEXT("[LobbyFriends] RefreshFriendsList (LocalUser=%d)."), GetLocalUserNum()));
 
 	if (IOnlineFriendsPtr FriendsInterface = GetFriendsInterface())
 	{
 		// UE 5.7: bind completion delegate directly when issuing the async read
 		const FString ListName = EFriendsLists::ToString(EFriendsLists::Default);
+		Debug::Print(FString::Printf(TEXT("[LobbyFriends] ReadFriendsList requested. List=%s"), *ListName));
 		FriendsInterface->ReadFriendsList(
 			GetLocalUserNum(),
 			ListName,
 			FOnReadFriendsListComplete::CreateUObject(this, &ThisClass::HandleReadFriendsListComplete));
+	}
+	else
+	{
+		Debug::Print(TEXT("[LobbyFriends] RefreshFriendsList aborted: friends interface missing."));
 	}
 }
 
@@ -61,6 +71,7 @@ void UEMRLobbySessionSubsystem::HandleFriendsListChanged()
 	IOnlineFriendsPtr FriendsInterface = GetFriendsInterface();
 	if (!FriendsInterface)
 	{
+		Debug::Print(TEXT("[LobbyFriends] HandleFriendsListChanged aborted: friends interface missing."));
 		return;
 	}
 
@@ -68,41 +79,50 @@ void UEMRLobbySessionSubsystem::HandleFriendsListChanged()
 	TArray<TSharedRef<FOnlineFriend>> Friends;
 	if (!FriendsInterface->GetFriendsList(GetLocalUserNum(), ListName, Friends))
 	{
+		Debug::Print(TEXT("[LobbyFriends] HandleFriendsListChanged: GetFriendsList failed."));
 		return;
 	}
 
+	Debug::Print(FString::Printf(TEXT("[LobbyFriends] HandleFriendsListChanged: %d friends found."), Friends.Num()));
 	RebuildFriendData(Friends);
 }
 
 
 void UEMRLobbySessionSubsystem::HandleReadFriendsListComplete(int32 LocalUserNum, bool bWasSuccessful, const FString& ListName, const FString& ErrorStr)
 {
-	Debug::Print(TEXT("HandleReadFriendsListComplete"));
+	Debug::Print(FString::Printf(TEXT("[LobbyFriends] HandleReadFriendsListComplete (User=%d List=%s Success=%s)."),
+		LocalUserNum,
+		*ListName,
+		bWasSuccessful ? TEXT("true") : TEXT("false")));
 	if (!bWasSuccessful)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[LobbyFriends] ReadFriendsList failed. User=%d List=%s Error=%s"), LocalUserNum, *ListName, *ErrorStr);
+		Debug::Print(FString::Printf(TEXT("[LobbyFriends] ReadFriendsList failed: %s"), *ErrorStr));
 		return;
 	}
 
 	IOnlineFriendsPtr FriendsInterface = GetFriendsInterface();
 	if (!FriendsInterface)
 	{
+		Debug::Print(TEXT("[LobbyFriends] HandleReadFriendsListComplete aborted: friends interface missing."));
 		return;
 	}
 
 	TArray<TSharedRef<FOnlineFriend>> Friends;
 	if (!FriendsInterface->GetFriendsList(LocalUserNum, ListName, Friends))
 	{
+		Debug::Print(TEXT("[LobbyFriends] HandleReadFriendsListComplete: GetFriendsList failed."));
 		return;
 	}
 
+	Debug::Print(FString::Printf(TEXT("[LobbyFriends] HandleReadFriendsListComplete: %d friends found."), Friends.Num()));
 	RebuildFriendData(Friends);
 }
 
 
 void UEMRLobbySessionSubsystem::RebuildFriendData(const TArray<TSharedRef<FOnlineFriend>>& Friends)
 {
-	Debug::Print(TEXT("RebuildFriendData"));
+	Debug::Print(FString::Printf(TEXT("[LobbyFriends] RebuildFriendData (%d)."), Friends.Num()));
 	CachedFriendData.Reset();
 
 	for (const TSharedRef<FOnlineFriend>& Friend : Friends)
@@ -127,6 +147,7 @@ void UEMRLobbySessionSubsystem::RebuildFriendData(const TArray<TSharedRef<FOnlin
 	}
 
 	OnLobbyFriendsUpdated.Broadcast(FriendItems);
+	Debug::Print(FString::Printf(TEXT("[LobbyFriends] Broadcasted friends update (%d)."), FriendItems.Num()));
 
 	if (BoundFriendListWidget.IsValid())
 	{
