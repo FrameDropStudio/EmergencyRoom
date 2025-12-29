@@ -27,7 +27,6 @@ public:
 
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
     virtual void BeginPlay() override;
-	bool ShouldUseSeamlessTravel() const;
 
     /** Ask the GameMode to start a NightShift using the selected definition. */
     UFUNCTION(BlueprintCallable, Category="EMR|Server")

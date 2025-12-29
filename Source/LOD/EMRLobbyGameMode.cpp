@@ -56,10 +56,6 @@ void AEMRLobbyGameMode::Logout(AController* Exiting)
     Super::Logout(Exiting);
 }
 
-bool AEMRLobbyGameMode::ShouldUseSeamlessTravel() const
-{
-    return true;
-}
 
 bool AEMRLobbyGameMode::AreAllPlayersReady() const
 {

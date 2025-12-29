@@ -74,12 +74,6 @@ void AEMRHubGameMode::BeginPlay()
 }
 
 
-bool AEMRHubGameMode::ShouldUseSeamlessTravel() const
-{
-    return true;
-}
-
-
 AEMRNightShiftGameState* AEMRHubGameMode::GetNightShiftGameState() const
 {
     return GetGameState<AEMRNightShiftGameState>();
