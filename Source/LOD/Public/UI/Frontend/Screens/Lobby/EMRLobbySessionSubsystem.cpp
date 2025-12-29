@@ -4,6 +4,7 @@
 #include "OnlineSubsystemUtils.h"
 #include "UI/Frontend/Data/EMRListDataObjectLobbyFriend.h"
 #include "AdvancedSteamFriendsLibrary.h"
+#include "BlueprintDataDefinitions.h"
 #include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyFriendList.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
 #include "Engine/Texture2D.h"
@@ -17,7 +18,6 @@ void UEMRLobbySessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 	if (IOnlineFriendsPtr FriendsInterface = GetFriendsInterface())
 	{
-		Debug::Print(TEXT("[LobbyFriends] Subsystem initialized. Binding friends list change delegate."));
 		FriendsListChangedHandle = FriendsInterface->AddOnFriendsChangeDelegate_Handle(
 			GetLocalUserNum(),
 			FOnFriendsChangeDelegate::CreateUObject(this, &ThisClass::HandleFriendsListChanged));
@@ -50,13 +50,11 @@ void UEMRLobbySessionSubsystem::Deinitialize()
 
 void UEMRLobbySessionSubsystem::RefreshFriendsList()
 {
-	Debug::Print(FString::Printf(TEXT("[LobbyFriends] RefreshFriendsList (LocalUser=%d)."), GetLocalUserNum()));
 
 	if (IOnlineFriendsPtr FriendsInterface = GetFriendsInterface())
 	{
 		// UE 5.7: bind completion delegate directly when issuing the async read
 		const FString ListName = EFriendsLists::ToString(EFriendsLists::Default);
-		Debug::Print(FString::Printf(TEXT("[LobbyFriends] ReadFriendsList requested. List=%s"), *ListName));
 		FriendsInterface->ReadFriendsList(
 			GetLocalUserNum(),
 			ListName,
@@ -86,17 +84,12 @@ void UEMRLobbySessionSubsystem::HandleFriendsListChanged()
 		return;
 	}
 
-	Debug::Print(FString::Printf(TEXT("[LobbyFriends] HandleFriendsListChanged: %d friends found."), Friends.Num()));
 	RebuildFriendData(Friends);
 }
 
 
 void UEMRLobbySessionSubsystem::HandleReadFriendsListComplete(int32 LocalUserNum, bool bWasSuccessful, const FString& ListName, const FString& ErrorStr)
 {
-	Debug::Print(FString::Printf(TEXT("[LobbyFriends] HandleReadFriendsListComplete (User=%d List=%s Success=%s)."),
-		LocalUserNum,
-		*ListName,
-		bWasSuccessful ? TEXT("true") : TEXT("false")));
 	if (!bWasSuccessful)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[LobbyFriends] ReadFriendsList failed. User=%d List=%s Error=%s"), LocalUserNum, *ListName, *ErrorStr);
@@ -118,14 +111,12 @@ void UEMRLobbySessionSubsystem::HandleReadFriendsListComplete(int32 LocalUserNum
 		return;
 	}
 
-	Debug::Print(FString::Printf(TEXT("[LobbyFriends] HandleReadFriendsListComplete: %d friends found."), Friends.Num()));
 	RebuildFriendData(Friends);
 }
 
 
 void UEMRLobbySessionSubsystem::RebuildFriendData(const TArray<TSharedRef<FOnlineFriend>>& Friends)
 {
-	Debug::Print(FString::Printf(TEXT("[LobbyFriends] RebuildFriendData (%d)."), Friends.Num()));
 	CachedFriendData.Reset();
 
 	for (const TSharedRef<FOnlineFriend>& Friend : Friends)
@@ -135,10 +126,19 @@ void UEMRLobbySessionSubsystem::RebuildFriendData(const TArray<TSharedRef<FOnlin
 			FName(Friend->GetUserId()->ToString()),
 			FText::FromString(Friend->GetDisplayName()),
 			TSoftObjectPtr<UTexture2D>());
-		if (UTexture2D* SteamAvatar = CreateSteamAvatarTexture(*Friend->GetUserId()))
+		
+		UTexture2D* SteamAvatar = CreateSteamAvatarTexture(*Friend->GetUserId());
+		if (SteamAvatar)
 		{
-			FriendData->SetFriendPortraitTexture(SteamAvatar);
+			Debug::Print(TEXT("SteamAvatar: ") + SteamAvatar->GetName());
 		}
+		else
+		{
+			Debug::Print(TEXT("SteamAvatar nullptr"));
+		}
+
+
+		FriendData->SetFriendPortraitTexture(SteamAvatar);
 		FriendData->InitDataObject();
 		CachedFriendData.Add(FriendData);
 	}
@@ -154,7 +154,6 @@ void UEMRLobbySessionSubsystem::RebuildFriendData(const TArray<TSharedRef<FOnlin
 	}
 
 	OnLobbyFriendsUpdated.Broadcast(FriendItems);
-	Debug::Print(FString::Printf(TEXT("[LobbyFriends] Broadcasted friends update (%d)."), FriendItems.Num()));
 
 	if (BoundFriendListWidget.IsValid())
 	{
@@ -199,11 +198,17 @@ UTexture2D* UEMRLobbySessionSubsystem::CreateSteamAvatarTexture(const FUniqueNet
 	FBPUniqueNetId BpUniqueNetId;
 	BpUniqueNetId.SetUniqueNetId(&FriendNetId);
 
+
 	EBlueprintAsyncResultSwitch Result = EBlueprintAsyncResultSwitch::OnFailure;
-	UTexture2D* AvatarTexture = UAdvancedSteamFriendsLibrary::GetSteamFriendAvatar(
+	UTexture2D* SteamAvatar = UAdvancedSteamFriendsLibrary::GetSteamFriendAvatar(
 		BpUniqueNetId,
 		Result,
 		SteamAvatarSize::SteamAvatar_Medium);
 
-	return Result == EBlueprintAsyncResultSwitch::OnSuccess ? AvatarTexture : nullptr;
+	if (Result == EBlueprintAsyncResultSwitch::OnSuccess)
+	{
+		return SteamAvatar;
+	}
+
+	return nullptr;
 }
