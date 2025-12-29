@@ -110,7 +110,7 @@ private:
         bool bIgnoreNightShiftWidgetPush = false;
         int32 NightShiftWidgetPushId = 0;
 
-        TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
+        mutable TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
         FDelegateHandle RunPhaseChangedHandle;
         FDelegateHandle NightShiftSelectionLockHandle;
 

@@ -516,10 +516,10 @@ void AEMRPlayerController::SpawnHUDWidgets()
 bool AEMRPlayerController::IsInHubPhase() const
 {
     const UWorld* World = GetWorld();
-    const AEMRNightShiftGameState* RunGS = World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
+	AEMRNightShiftGameState* RunGS = World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
     if (RunGS && CachedNightShiftGameState.Get() != RunGS)
     {
-        CachedNightShiftGameState = const_cast<AEMRNightShiftGameState*>(RunGS);
+        CachedNightShiftGameState = RunGS;
     }
     return RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub;
 }
