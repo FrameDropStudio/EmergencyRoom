@@ -19,7 +19,6 @@ void UEMRFrontendLobbySocialsScreenWidget::SetFriendListItems(const TArray<UEMRL
 		Debug::Print(TEXT("[LobbyFriends] Friend list widget missing on socials screen."));
 		return;
 	}
-
 	CommonListView_FriendList->SetListItems(InFriendListItems);
 	CommonListView_FriendList->RequestRefresh();
 	Debug::Print(FString::Printf(TEXT("[LobbyFriends] Friend list updated (%d)."), InFriendListItems.Num()));

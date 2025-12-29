@@ -24,7 +24,7 @@ protected:
 
 private:
 	//***** Bound Widgets *****//
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
 	TObjectPtr<UEMRFrontendLobbyFriendList> CommonListView_FriendList;
 	//***** Bound Widgets *****//
 };
