@@ -3,16 +3,16 @@
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
 #include "GameFramework/PlayerController.h"
-#include "EMRLobbyPlayerController.generated.h"
+#include "DEPRECTAEDEMRLobbyPlayerController.generated.h"
 
-class AEMRLobbyGameMode;
-class AEMRLobbyPlayerState;
+class ADEPRECTAEDEMRLobbyGameMode;
+class ADEPRECTAEDEMRLobbyPlayerState;
 class UEMRCommonPrimaryLayoutWidget;
 class UEMRFrontendCommonActivatableWidgetBase;
 class UEMRLobbyMenuWidget;
 
 UCLASS()
-class LOD_API AEMRLobbyPlayerController : public APlayerController
+class LOD_API ADEPRECTAEDEMRLobbyPlayerController : public APlayerController
 {
     GENERATED_BODY()
 

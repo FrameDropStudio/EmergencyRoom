@@ -2,19 +2,19 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
-#include "EMRLobbyGameState.generated.h"
+#include "DEPRECTAEDEMRLobbyGameState.generated.h"
 
-class AEMRLobbyPlayerState;
+class ADEPRECTAEDEMRLobbyPlayerState;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnLobbyReadinessChanged, int32, ReadyPlayers, int32, TotalPlayers);
 
 UCLASS()
-class LOD_API AEMRLobbyGameState : public AGameStateBase
+class LOD_API ADEPRECTAEDEMRLobbyGameState : public AGameStateBase
 {
     GENERATED_BODY()
 
 public:
-    AEMRLobbyGameState();
+    ADEPRECTAEDEMRLobbyGameState();
 
     UFUNCTION(BlueprintPure, Category = "EMR|Lobby")
     int32 GetReadyPlayerCount() const { return ReadyPlayerCount; }

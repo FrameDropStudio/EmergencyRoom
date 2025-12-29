@@ -1,10 +1,11 @@
-
-
 #include "EMRLobbySessionSubsystem.h"
 
 #include "OnlineSubsystem.h"
+#include "OnlineSubsystemUtils.h"
 #include "UI/Frontend/Data/EMRListDataObjectLobbyFriend.h"
+#include "Online/CoreOnline.h"
 #include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyFriendList.h"
+#include "UI/Frontend/Utils/DebugHelper.h"
 
 
 void UEMRLobbySessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -13,9 +14,9 @@ void UEMRLobbySessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 	if (IOnlineFriendsPtr FriendsInterface = GetFriendsInterface())
 	{
-		ReadFriendsListHandle = FriendsInterface->AddOnReadFriendsListCompleteDelegate_Handle(
+		FriendsListChangedHandle = FriendsInterface->AddOnFriendsChangeDelegate_Handle(
 			GetLocalUserNum(),
-			FOnReadFriendsListComplete::CreateUObject(this, &ThisClass::HandleReadFriendsListComplete));
+			FOnFriendsChangeDelegate::CreateUObject(this, &ThisClass::HandleFriendsListChanged));
 	}
 
 	RefreshFriendsList();
@@ -26,8 +27,14 @@ void UEMRLobbySessionSubsystem::Deinitialize()
 {
 	if (IOnlineFriendsPtr FriendsInterface = GetFriendsInterface())
 	{
-		FriendsInterface->ClearOnReadFriendsListCompleteDelegate_Handle(GetLocalUserNum(), ReadFriendsListHandle);
+		if (FriendsListChangedHandle.IsValid())
+		{
+			FriendsInterface->ClearOnFriendsChangeDelegate_Handle(GetLocalUserNum(), FriendsListChangedHandle);
+			FriendsListChangedHandle.Reset();
+		}
 	}
+
+	ReadFriendsListHandle.Reset();
 
 	Super::Deinitialize();
 }
@@ -35,39 +42,45 @@ void UEMRLobbySessionSubsystem::Deinitialize()
 
 void UEMRLobbySessionSubsystem::RefreshFriendsList()
 {
+	Debug::Print(TEXT("RefreshFriendsList"));
+
 	if (IOnlineFriendsPtr FriendsInterface = GetFriendsInterface())
 	{
-		FriendsInterface->ReadFriendsList(GetLocalUserNum(), EFriendsLists::ToString(EFriendsLists::Default));
+		// UE 5.7: bind completion delegate directly when issuing the async read
+		const FString ListName = EFriendsLists::ToString(EFriendsLists::Default);
+		FriendsInterface->ReadFriendsList(
+			GetLocalUserNum(),
+			ListName,
+			FOnReadFriendsListComplete::CreateUObject(this, &ThisClass::HandleReadFriendsListComplete));
 	}
 }
 
 
-void UEMRLobbySessionSubsystem::SetFriendListWidget(UEMRFrontendLobbyFriendList* InFriendListWidget)
+void UEMRLobbySessionSubsystem::HandleFriendsListChanged()
 {
-	BoundFriendListWidget = InFriendListWidget;
-
-	if (BoundFriendListWidget.IsValid() && !CachedFriendData.IsEmpty())
+	IOnlineFriendsPtr FriendsInterface = GetFriendsInterface();
+	if (!FriendsInterface)
 	{
-		TArray<UEMRListDataObjectLobbyFriend*> FriendItems;
-		FriendItems.Reserve(CachedFriendData.Num());
-		for (UEMRListDataObjectLobbyFriend* FriendData : CachedFriendData)
-		{
-			if (FriendData)
-			{
-				FriendItems.Add(FriendData);
-			}
-		}
-
-		BoundFriendListWidget->SetListItems(FriendItems);
-		BoundFriendListWidget->RequestRefresh();
+		return;
 	}
+
+	const FString ListName = EFriendsLists::ToString(EFriendsLists::Default);
+	TArray<TSharedRef<FOnlineFriend>> Friends;
+	if (!FriendsInterface->GetFriendsList(GetLocalUserNum(), ListName, Friends))
+	{
+		return;
+	}
+
+	RebuildFriendData(Friends);
 }
 
 
 void UEMRLobbySessionSubsystem::HandleReadFriendsListComplete(int32 LocalUserNum, bool bWasSuccessful, const FString& ListName, const FString& ErrorStr)
 {
+	Debug::Print(TEXT("HandleReadFriendsListComplete"));
 	if (!bWasSuccessful)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("[LobbyFriends] ReadFriendsList failed. User=%d List=%s Error=%s"), LocalUserNum, *ListName, *ErrorStr);
 		return;
 	}
 
@@ -89,6 +102,7 @@ void UEMRLobbySessionSubsystem::HandleReadFriendsListComplete(int32 LocalUserNum
 
 void UEMRLobbySessionSubsystem::RebuildFriendData(const TArray<TSharedRef<FOnlineFriend>>& Friends)
 {
+	Debug::Print(TEXT("RebuildFriendData"));
 	CachedFriendData.Reset();
 
 	for (const TSharedRef<FOnlineFriend>& Friend : Friends)
@@ -138,7 +152,7 @@ int32 UEMRLobbySessionSubsystem::GetLocalUserNum() const
 
 IOnlineFriendsPtr UEMRLobbySessionSubsystem::GetFriendsInterface() const
 {
-	if (IOnlineSubsystem* OnlineSubsystem = IOnlineSubsystem::Get())
+	if (IOnlineSubsystem* OnlineSubsystem = Online::GetSubsystem(GetWorld()))
 	{
 		return OnlineSubsystem->GetFriendsInterface();
 	}

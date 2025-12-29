@@ -24,6 +24,6 @@ protected:
 private:
 	//***** Bound Widgets *****//
 	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRFrontendLobbyFriendList> FriendList_LobbyFriends;
+	TObjectPtr<UEMRFrontendLobbyFriendList> CommonListView_FriendList;
 	//***** Bound Widgets *****//
 };

@@ -8,21 +8,21 @@
 
 void UEMRFrontendLobbySocialsScreenWidget::SetFriendListItems(const TArray<UEMRListDataObjectLobbyFriend*>& InFriendListItems)
 {
-	if (!FriendList_LobbyFriends)
+	if (!CommonListView_FriendList)
 	{
 		return;
 	}
 
-	FriendList_LobbyFriends->SetListItems(InFriendListItems);
-	FriendList_LobbyFriends->RequestRefresh();
+	CommonListView_FriendList->SetListItems(InFriendListItems);
+	CommonListView_FriendList->RequestRefresh();
 }
 
 
 UWidget* UEMRFrontendLobbySocialsScreenWidget::NativeGetDesiredFocusTarget() const
 {
-	if (FriendList_LobbyFriends)
+	if (CommonListView_FriendList)
 	{
-		return FriendList_LobbyFriends;
+		return CommonListView_FriendList;
 	}
 
 	return Super::NativeGetDesiredFocusTarget();

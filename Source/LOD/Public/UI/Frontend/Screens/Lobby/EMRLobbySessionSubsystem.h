@@ -25,8 +25,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "EMR|Lobby")
 	void RefreshFriendsList();
 
-	UFUNCTION(BlueprintCallable, Category = "EMR|Lobby")
-	void SetFriendListWidget(UEMRFrontendLobbyFriendList* InFriendListWidget);
+	//UFUNCTION(BlueprintCallable, Category = "EMR|Lobby")
+	//void SetFriendListWidget(UEMRFrontendLobbyFriendList* InFriendListWidget);
 
 	const TArray<TObjectPtr<UEMRListDataObjectLobbyFriend>>& GetCachedFriendList() const { return CachedFriendData; }
 
@@ -34,12 +34,18 @@ public:
 	FOnLobbyFriendsUpdated OnLobbyFriendsUpdated;
 
 private:
+	UFUNCTION()
 	void HandleReadFriendsListComplete(int32 LocalUserNum, bool bWasSuccessful, const FString& ListName, const FString& ErrorStr);
+
+	UFUNCTION()
+	void HandleFriendsListChanged();
+
 	void RebuildFriendData(const TArray<TSharedRef<FOnlineFriend>>& Friends);
 	int32 GetLocalUserNum() const;
 	IOnlineFriendsPtr GetFriendsInterface() const;
 
 	TArray<TObjectPtr<UEMRListDataObjectLobbyFriend>> CachedFriendData;
 	TWeakObjectPtr<UEMRFrontendLobbyFriendList> BoundFriendListWidget;
-	FDelegateHandle ReadFriendsListHandle;
+	FDelegateHandle FriendsListChangedHandle;
+	FDelegateHandle ReadFriendsListHandle; // reserved (not used in UE5.7 path)
 };

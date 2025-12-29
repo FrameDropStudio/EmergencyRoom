@@ -2,13 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
-#include "LOD/EMRSessionSubsystem.h"
+#include "LOD/DEPRECTAEDEMRSessionSubsystem.h"
 #include "EMRLobbyMenuWidget.generated.h"
 
-class UEMRSessionSubsystem;
-class AEMRLobbyPlayerController;
-class AEMRLobbyPlayerState;
-class AEMRLobbyGameState;
+class UDEPRECTAEDEMRSessionSubsystem;
+class ADEPRECTAEDEMRLobbyPlayerController;
+class ADEPRECTAEDEMRLobbyPlayerState;
+class ADEPRECTAEDEMRLobbyGameState;
 class UButton;
 class UCheckBox;
 class UEditableTextBox;
@@ -127,9 +127,9 @@ protected:
     void UpdateReadyToggle(bool bIsReady);
     void RefreshSessionList();
 
-    UEMRSessionSubsystem* GetSessionSubsystem() const;
-    AEMRLobbyPlayerController* GetLobbyPlayerController() const;
-    AEMRLobbyPlayerState* GetLobbyPlayerState() const;
+    UDEPRECTAEDEMRSessionSubsystem* GetSessionSubsystem() const;
+    ADEPRECTAEDEMRLobbyPlayerController* GetLobbyPlayerController() const;
+    ADEPRECTAEDEMRLobbyPlayerState* GetLobbyPlayerState() const;
 
 protected:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Lobby")
@@ -180,7 +180,7 @@ private:
 
     TArray<FEMRSessionSearchEntry> CachedResults;
 
-    TWeakObjectPtr<AEMRLobbyPlayerState> CachedLobbyPlayerState;
+    TWeakObjectPtr<ADEPRECTAEDEMRLobbyPlayerState> CachedLobbyPlayerState;
 
     bool bApplyingReadyFromState = false;
 };

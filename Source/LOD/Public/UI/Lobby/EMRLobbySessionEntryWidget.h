@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/IUserObjectListEntry.h"
-#include "LOD/EMRSessionSubsystem.h"
+#include "LOD/DEPRECTAEDEMRSessionSubsystem.h"
 #include "EMRLobbySessionEntryWidget.generated.h"
 
 class UButton;

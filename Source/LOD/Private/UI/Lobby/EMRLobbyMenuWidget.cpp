@@ -1,10 +1,10 @@
 
 #include "UI/Lobby/EMRLobbyMenuWidget.h"
 
-#include "LOD/EMRLobbyGameState.h"
-#include "LOD/EMRLobbyPlayerController.h"
-#include "LOD/EMRLobbyPlayerState.h"
-#include "LOD/EMRSessionSubsystem.h"
+#include "LOD/DEPRECTAEDEMRLobbyGameState.h"
+#include "LOD/DEPRECTAEDEMRLobbyPlayerController.h"
+#include "LOD/DEPRECTAEDEMRLobbyPlayerState.h"
+#include "LOD/DEPRECTAEDEMRSessionSubsystem.h"
 #include "Components/Button.h"
 #include "Components/CheckBox.h"
 #include "Components/EditableTextBox.h"
@@ -38,7 +38,7 @@ void UEMRLobbyMenuWidget::NativeDestruct()
 {
     UnbindWidgetCallbacks();
 
-    if (UEMRSessionSubsystem* SessionSubsystem = GetSessionSubsystem())
+    if (UDEPRECTAEDEMRSessionSubsystem* SessionSubsystem = GetSessionSubsystem())
     {
         SessionSubsystem->OnSessionsFound.RemoveDynamic(this, &UEMRLobbyMenuWidget::HandleSessionsFound);
         SessionSubsystem->OnSessionCreated.RemoveDynamic(this, &UEMRLobbyMenuWidget::HandleSessionCreated);
@@ -50,7 +50,7 @@ void UEMRLobbyMenuWidget::NativeDestruct()
         CachedLobbyPlayerState->OnReadyStateChanged.RemoveDynamic(this, &UEMRLobbyMenuWidget::HandleLocalReadyStateChanged);
     }
 
-    if (AEMRLobbyGameState* LobbyGameState = GetWorld()->GetGameState<AEMRLobbyGameState>())
+    if (ADEPRECTAEDEMRLobbyGameState* LobbyGameState = GetWorld()->GetGameState<ADEPRECTAEDEMRLobbyGameState>())
     {
         LobbyGameState->OnLobbyReadinessChanged.RemoveDynamic(this, &UEMRLobbyMenuWidget::HandleLobbyReadinessChanged);
     }
@@ -61,7 +61,7 @@ void UEMRLobbyMenuWidget::NativeDestruct()
 
 void UEMRLobbyMenuWidget::HostLobby()
 {
-    if (UEMRSessionSubsystem* SessionSubsystem = GetSessionSubsystem())
+    if (UDEPRECTAEDEMRSessionSubsystem* SessionSubsystem = GetSessionSubsystem())
     {
         SessionSubsystem->HostLobbySession(DefaultPublicConnections, bIsLANMatch, LobbyMapPath);
     }
@@ -70,7 +70,7 @@ void UEMRLobbyMenuWidget::HostLobby()
 
 void UEMRLobbyMenuWidget::RefreshSessions()
 {
-    if (UEMRSessionSubsystem* SessionSubsystem = GetSessionSubsystem())
+    if (UDEPRECTAEDEMRSessionSubsystem* SessionSubsystem = GetSessionSubsystem())
     {
         SessionSubsystem->FindSessions(MaxSearchResults, bIsLANMatch);
     }
@@ -78,7 +78,7 @@ void UEMRLobbyMenuWidget::RefreshSessions()
 
 void UEMRLobbyMenuWidget::JoinSessionFromEntry(const FEMRSessionSearchEntry& SessionEntry)
 {
-    if (UEMRSessionSubsystem* SessionSubsystem = GetSessionSubsystem())
+    if (UDEPRECTAEDEMRSessionSubsystem* SessionSubsystem = GetSessionSubsystem())
     {
         SessionSubsystem->JoinSessionBySearchIndex(SessionEntry.ResultIndex);
     }
@@ -86,7 +86,7 @@ void UEMRLobbyMenuWidget::JoinSessionFromEntry(const FEMRSessionSearchEntry& Ses
 
 void UEMRLobbyMenuWidget::JoinByAddress(const FString& Address)
 {
-    if (UEMRSessionSubsystem* SessionSubsystem = GetSessionSubsystem())
+    if (UDEPRECTAEDEMRSessionSubsystem* SessionSubsystem = GetSessionSubsystem())
     {
         SessionSubsystem->JoinSessionByAddress(Address);
     }
@@ -94,7 +94,7 @@ void UEMRLobbyMenuWidget::JoinByAddress(const FString& Address)
 
 void UEMRLobbyMenuWidget::SetReadyState(bool bNewReady)
 {
-    if (AEMRLobbyPlayerController* LobbyPC = GetLobbyPlayerController())
+    if (ADEPRECTAEDEMRLobbyPlayerController* LobbyPC = GetLobbyPlayerController())
     {
         LobbyPC->ServerSetReadyState(bNewReady);
     }
@@ -102,7 +102,7 @@ void UEMRLobbyMenuWidget::SetReadyState(bool bNewReady)
 
 void UEMRLobbyMenuWidget::RequestStartMatch()
 {
-    if (AEMRLobbyPlayerController* LobbyPC = GetLobbyPlayerController())
+    if (ADEPRECTAEDEMRLobbyPlayerController* LobbyPC = GetLobbyPlayerController())
     {
         LobbyPC->ServerRequestStartMatch();
     }
@@ -110,7 +110,7 @@ void UEMRLobbyMenuWidget::RequestStartMatch()
 
 void UEMRLobbyMenuWidget::BindToSessionSubsystem()
 {
-    if (UEMRSessionSubsystem* SessionSubsystem = GetSessionSubsystem())
+    if (UDEPRECTAEDEMRSessionSubsystem* SessionSubsystem = GetSessionSubsystem())
     {
         SessionSubsystem->OnSessionsFound.AddDynamic(this, &UEMRLobbyMenuWidget::HandleSessionsFound);
         SessionSubsystem->OnSessionCreated.AddDynamic(this, &UEMRLobbyMenuWidget::HandleSessionCreated);
@@ -120,7 +120,7 @@ void UEMRLobbyMenuWidget::BindToSessionSubsystem()
 
 void UEMRLobbyMenuWidget::BindToLobbyState()
 {
-    if (AEMRLobbyGameState* LobbyGameState = GetWorld()->GetGameState<AEMRLobbyGameState>())
+    if (ADEPRECTAEDEMRLobbyGameState* LobbyGameState = GetWorld()->GetGameState<ADEPRECTAEDEMRLobbyGameState>())
     {
         LobbyGameState->OnLobbyReadinessChanged.AddDynamic(this, &UEMRLobbyMenuWidget::HandleLobbyReadinessChanged);
         HandleLobbyReadinessChanged(LobbyGameState->GetReadyPlayerCount(), LobbyGameState->GetConnectedPlayerCount());
@@ -131,7 +131,7 @@ void UEMRLobbyMenuWidget::BindToLobbyState()
 
 void UEMRLobbyMenuWidget::RegisterLocalPlayerStateCallbacks()
 {
-    if (AEMRLobbyPlayerState* LobbyPlayerState = GetLobbyPlayerState())
+    if (ADEPRECTAEDEMRLobbyPlayerState* LobbyPlayerState = GetLobbyPlayerState())
     {
         CachedLobbyPlayerState = LobbyPlayerState;
         CachedLobbyPlayerState->OnReadyStateChanged.AddDynamic(this, &UEMRLobbyMenuWidget::HandleLocalReadyStateChanged);
@@ -320,19 +320,19 @@ void UEMRLobbyMenuWidget::UpdateReadyToggle(bool bIsReady)
     }
 }
 
-UEMRSessionSubsystem* UEMRLobbyMenuWidget::GetSessionSubsystem() const
+UDEPRECTAEDEMRSessionSubsystem* UEMRLobbyMenuWidget::GetSessionSubsystem() const
 {
-    return GetWorld() ? GetWorld()->GetGameInstance()->GetSubsystem<UEMRSessionSubsystem>() : nullptr;
+    return GetWorld() ? GetWorld()->GetGameInstance()->GetSubsystem<UDEPRECTAEDEMRSessionSubsystem>() : nullptr;
 }
 
-AEMRLobbyPlayerController* UEMRLobbyMenuWidget::GetLobbyPlayerController() const
+ADEPRECTAEDEMRLobbyPlayerController* UEMRLobbyMenuWidget::GetLobbyPlayerController() const
 {
-    return GetOwningPlayer<AEMRLobbyPlayerController>();
+    return GetOwningPlayer<ADEPRECTAEDEMRLobbyPlayerController>();
 }
 
-AEMRLobbyPlayerState* UEMRLobbyMenuWidget::GetLobbyPlayerState() const
+ADEPRECTAEDEMRLobbyPlayerState* UEMRLobbyMenuWidget::GetLobbyPlayerState() const
 {
-    return GetOwningPlayerState<AEMRLobbyPlayerState>();
+    return GetOwningPlayerState<ADEPRECTAEDEMRLobbyPlayerState>();
 }
 
 void UEMRLobbyMenuWidget::BindWidgetCallbacks()

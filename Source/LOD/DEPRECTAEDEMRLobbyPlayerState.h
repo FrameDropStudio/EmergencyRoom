@@ -2,17 +2,17 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerState.h"
-#include "EMRLobbyPlayerState.generated.h"
+#include "DEPRECTAEDEMRLobbyPlayerState.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLobbyReadyStateChanged, bool, bIsReady);
 
 UCLASS()
-class LOD_API AEMRLobbyPlayerState : public APlayerState
+class LOD_API ADEPRECTAEDEMRLobbyPlayerState : public APlayerState
 {
     GENERATED_BODY()
 
 public:
-    AEMRLobbyPlayerState();
+    ADEPRECTAEDEMRLobbyPlayerState();
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Lobby")
     void SetIsReady(bool bNewReady);

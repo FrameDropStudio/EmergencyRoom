@@ -1,4 +1,4 @@
-#include "EMRSessionSubsystem.h"
+#include "DEPRECTAEDEMRSessionSubsystem.h"
 
 #include "GameFramework/PlayerController.h"
 #include "Online/OnlineSessionNames.h"
@@ -11,25 +11,25 @@ namespace
     static const FName EMRSessionName(TEXT("EMRSession"));
 }
 
-UEMRSessionSubsystem::UEMRSessionSubsystem()
+UDEPRECTAEDEMRSessionSubsystem::UDEPRECTAEDEMRSessionSubsystem()
 {
 }
 
-void UEMRSessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+void UDEPRECTAEDEMRSessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
 
     if (IOnlineSessionPtr SessionInterface = GetSessionInterface())
     {
-        CreateSessionCompleteHandle = SessionInterface->AddOnCreateSessionCompleteDelegate_Handle(FOnCreateSessionCompleteDelegate::CreateUObject(this, &UEMRSessionSubsystem::HandleCreateSessionCompleted));
-        StartSessionCompleteHandle = SessionInterface->AddOnStartSessionCompleteDelegate_Handle(FOnStartSessionCompleteDelegate::CreateUObject(this, &UEMRSessionSubsystem::HandleStartSessionCompleted));
-        DestroySessionCompleteHandle = SessionInterface->AddOnDestroySessionCompleteDelegate_Handle(FOnDestroySessionCompleteDelegate::CreateUObject(this, &UEMRSessionSubsystem::HandleDestroySessionCompleted));
-        FindSessionsCompleteHandle = SessionInterface->AddOnFindSessionsCompleteDelegate_Handle(FOnFindSessionsCompleteDelegate::CreateUObject(this, &UEMRSessionSubsystem::HandleFindSessionsCompleted));
-        JoinSessionCompleteHandle = SessionInterface->AddOnJoinSessionCompleteDelegate_Handle(FOnJoinSessionCompleteDelegate::CreateUObject(this, &UEMRSessionSubsystem::HandleJoinSessionCompleted));
+        CreateSessionCompleteHandle = SessionInterface->AddOnCreateSessionCompleteDelegate_Handle(FOnCreateSessionCompleteDelegate::CreateUObject(this, &UDEPRECTAEDEMRSessionSubsystem::HandleCreateSessionCompleted));
+        StartSessionCompleteHandle = SessionInterface->AddOnStartSessionCompleteDelegate_Handle(FOnStartSessionCompleteDelegate::CreateUObject(this, &UDEPRECTAEDEMRSessionSubsystem::HandleStartSessionCompleted));
+        DestroySessionCompleteHandle = SessionInterface->AddOnDestroySessionCompleteDelegate_Handle(FOnDestroySessionCompleteDelegate::CreateUObject(this, &UDEPRECTAEDEMRSessionSubsystem::HandleDestroySessionCompleted));
+        FindSessionsCompleteHandle = SessionInterface->AddOnFindSessionsCompleteDelegate_Handle(FOnFindSessionsCompleteDelegate::CreateUObject(this, &UDEPRECTAEDEMRSessionSubsystem::HandleFindSessionsCompleted));
+        JoinSessionCompleteHandle = SessionInterface->AddOnJoinSessionCompleteDelegate_Handle(FOnJoinSessionCompleteDelegate::CreateUObject(this, &UDEPRECTAEDEMRSessionSubsystem::HandleJoinSessionCompleted));
     }
 }
 
-void UEMRSessionSubsystem::Deinitialize()
+void UDEPRECTAEDEMRSessionSubsystem::Deinitialize()
 {
     if (IOnlineSessionPtr SessionInterface = GetSessionInterface())
     {
@@ -43,13 +43,13 @@ void UEMRSessionSubsystem::Deinitialize()
     Super::Deinitialize();
 }
 
-bool UEMRSessionSubsystem::HostLobbySession(int32 NumPublicConnections, bool bIsLANMatch, const FString& LobbyMapPath)
+bool UDEPRECTAEDEMRSessionSubsystem::HostLobbySession(int32 NumPublicConnections, bool bIsLANMatch, const FString& LobbyMapPath)
 {
     PendingLobbyMap = LobbyMapPath;
     return CreateSessionInternal(NumPublicConnections, bIsLANMatch);
 }
 
-void UEMRSessionSubsystem::FindSessions(int32 MaxSearchResults, bool bIsLANQuery)
+void UDEPRECTAEDEMRSessionSubsystem::FindSessions(int32 MaxSearchResults, bool bIsLANQuery)
 {
 	CachedSearchResults.Reset();
 
@@ -69,7 +69,7 @@ void UEMRSessionSubsystem::FindSessions(int32 MaxSearchResults, bool bIsLANQuery
 	GetSessionInterface()->FindSessions(0, LastSessionSearch.ToSharedRef());
 }
 
-bool UEMRSessionSubsystem::JoinSessionBySearchIndex(int32 ResultIndex)
+bool UDEPRECTAEDEMRSessionSubsystem::JoinSessionBySearchIndex(int32 ResultIndex)
 {
     if (!CachedSearchResults.IsValidIndex(ResultIndex))
     {
@@ -79,7 +79,7 @@ bool UEMRSessionSubsystem::JoinSessionBySearchIndex(int32 ResultIndex)
     return JoinSession(CachedSearchResults[ResultIndex]);
 }
 
-bool UEMRSessionSubsystem::JoinSession(const FOnlineSessionSearchResult& SessionResult)
+bool UDEPRECTAEDEMRSessionSubsystem::JoinSession(const FOnlineSessionSearchResult& SessionResult)
 {
     if (!GetSessionInterface().IsValid())
     {
@@ -89,7 +89,7 @@ bool UEMRSessionSubsystem::JoinSession(const FOnlineSessionSearchResult& Session
     return GetSessionInterface()->JoinSession(0, EMRSessionName, SessionResult);
 }
 
-bool UEMRSessionSubsystem::JoinSessionByAddress(const FString& ConnectionAddress)
+bool UDEPRECTAEDEMRSessionSubsystem::JoinSessionByAddress(const FString& ConnectionAddress)
 {
     if (ConnectionAddress.IsEmpty())
     {
@@ -100,7 +100,7 @@ bool UEMRSessionSubsystem::JoinSessionByAddress(const FString& ConnectionAddress
     return true;
 }
 
-bool UEMRSessionSubsystem::StartActiveSession()
+bool UDEPRECTAEDEMRSessionSubsystem::StartActiveSession()
 {
     if (!GetSessionInterface().IsValid())
     {
@@ -110,7 +110,7 @@ bool UEMRSessionSubsystem::StartActiveSession()
     return GetSessionInterface()->StartSession(EMRSessionName);
 }
 
-bool UEMRSessionSubsystem::DestroyActiveSession()
+bool UDEPRECTAEDEMRSessionSubsystem::DestroyActiveSession()
 {
     if (!GetSessionInterface().IsValid())
     {
@@ -120,7 +120,7 @@ bool UEMRSessionSubsystem::DestroyActiveSession()
     return GetSessionInterface()->DestroySession(EMRSessionName);
 }
 
-bool UEMRSessionSubsystem::CreateSessionInternal(int32 NumPublicConnections, bool bIsLANMatch)
+bool UDEPRECTAEDEMRSessionSubsystem::CreateSessionInternal(int32 NumPublicConnections, bool bIsLANMatch)
 {
     if (!GetSessionInterface().IsValid())
     {
@@ -145,7 +145,7 @@ bool UEMRSessionSubsystem::CreateSessionInternal(int32 NumPublicConnections, boo
     return GetSessionInterface()->CreateSession(0, EMRSessionName, *LastSessionSettings);
 }
 
-void UEMRSessionSubsystem::TravelToLobby(const FString& LobbyMapPath)
+void UDEPRECTAEDEMRSessionSubsystem::TravelToLobby(const FString& LobbyMapPath)
 {
     if (LobbyMapPath.IsEmpty())
     {
@@ -164,7 +164,7 @@ void UEMRSessionSubsystem::TravelToLobby(const FString& LobbyMapPath)
     }
 }
 
-void UEMRSessionSubsystem::TravelToAddress(const FString& ConnectionAddress) const
+void UDEPRECTAEDEMRSessionSubsystem::TravelToAddress(const FString& ConnectionAddress) const
 {
     if (ConnectionAddress.IsEmpty())
     {
@@ -180,7 +180,7 @@ void UEMRSessionSubsystem::TravelToAddress(const FString& ConnectionAddress) con
     }
 }
 
-void UEMRSessionSubsystem::HandleCreateSessionCompleted(FName SessionName, bool bWasSuccessful)
+void UDEPRECTAEDEMRSessionSubsystem::HandleCreateSessionCompleted(FName SessionName, bool bWasSuccessful)
 {
     OnSessionCreated.Broadcast(bWasSuccessful);
 
@@ -190,17 +190,17 @@ void UEMRSessionSubsystem::HandleCreateSessionCompleted(FName SessionName, bool 
     }
 }
 
-void UEMRSessionSubsystem::HandleStartSessionCompleted(FName SessionName, bool bWasSuccessful)
+void UDEPRECTAEDEMRSessionSubsystem::HandleStartSessionCompleted(FName SessionName, bool bWasSuccessful)
 {
     OnSessionStarted.Broadcast(bWasSuccessful);
 }
 
-void UEMRSessionSubsystem::HandleDestroySessionCompleted(FName SessionName, bool bWasSuccessful)
+void UDEPRECTAEDEMRSessionSubsystem::HandleDestroySessionCompleted(FName SessionName, bool bWasSuccessful)
 {
     OnSessionDestroyed.Broadcast(bWasSuccessful);
 }
 
-void UEMRSessionSubsystem::HandleFindSessionsCompleted(bool bWasSuccessful)
+void UDEPRECTAEDEMRSessionSubsystem::HandleFindSessionsCompleted(bool bWasSuccessful)
 {
     CachedSearchResults.Reset();
 
@@ -220,7 +220,7 @@ void UEMRSessionSubsystem::HandleFindSessionsCompleted(bool bWasSuccessful)
     OnSessionsFound.Broadcast(BlueprintResults);
 }
 
-void UEMRSessionSubsystem::HandleJoinSessionCompleted(FName SessionName, EOnJoinSessionCompleteResult::Type Result)
+void UDEPRECTAEDEMRSessionSubsystem::HandleJoinSessionCompleted(FName SessionName, EOnJoinSessionCompleteResult::Type Result)
 {
     FString ConnectionString;
     if (Result == EOnJoinSessionCompleteResult::Success && GetSessionInterface().IsValid())
@@ -232,7 +232,7 @@ void UEMRSessionSubsystem::HandleJoinSessionCompleted(FName SessionName, EOnJoin
     OnSessionJoined.Broadcast(ToEMRJoinResult(Result), ConnectionString);
 }
 
-IOnlineSessionPtr UEMRSessionSubsystem::GetSessionInterface() const
+IOnlineSessionPtr UDEPRECTAEDEMRSessionSubsystem::GetSessionInterface() const
 {
     if (const IOnlineSubsystem* OnlineSubsystem = Online::GetSubsystem(GetWorld()))
     {
@@ -242,7 +242,7 @@ IOnlineSessionPtr UEMRSessionSubsystem::GetSessionInterface() const
     return nullptr;
 }
 
-FEMRSessionSearchEntry UEMRSessionSubsystem::BuildBlueprintResult(const FOnlineSessionSearchResult& Result, int32 Index) const
+FEMRSessionSearchEntry UDEPRECTAEDEMRSessionSubsystem::BuildBlueprintResult(const FOnlineSessionSearchResult& Result, int32 Index) const
 {
     FEMRSessionSearchEntry Entry;
     Entry.ResultIndex = Index;
@@ -259,7 +259,7 @@ FEMRSessionSearchEntry UEMRSessionSubsystem::BuildBlueprintResult(const FOnlineS
     return Entry;
 }
 
-EEMRJoinSessionResult UEMRSessionSubsystem::ToEMRJoinResult(EOnJoinSessionCompleteResult::Type Result) const
+EEMRJoinSessionResult UDEPRECTAEDEMRSessionSubsystem::ToEMRJoinResult(EOnJoinSessionCompleteResult::Type Result) const
 {
     switch (Result)
     {

@@ -1,8 +1,8 @@
-#include "EMRLobbyPlayerController.h"
+#include "DEPRECTAEDEMRLobbyPlayerController.h"
 
 #include "Blueprint/UserWidget.h"
-#include "EMRLobbyGameMode.h"
-#include "EMRLobbyPlayerState.h"
+#include "DEPRECTAEDEMRLobbyGameMode.h"
+#include "DEPRECTAEDEMRLobbyPlayerState.h"
 #include "GAS/EMRTags.h"
 #include "UI/Lobby/EMRLobbyMenuWidget.h"
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
@@ -10,26 +10,26 @@
 #include "GameFramework/GameModeBase.h"
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
 
-void AEMRLobbyPlayerController::ServerSetReadyState_Implementation(bool bIsReady)
+void ADEPRECTAEDEMRLobbyPlayerController::ServerSetReadyState_Implementation(bool bIsReady)
 {
-    if (AEMRLobbyPlayerState* LobbyPS = GetPlayerState<AEMRLobbyPlayerState>())
+    if (ADEPRECTAEDEMRLobbyPlayerState* LobbyPS = GetPlayerState<ADEPRECTAEDEMRLobbyPlayerState>())
     {
         LobbyPS->SetIsReady(bIsReady);
     }
 }
 
-void AEMRLobbyPlayerController::ServerRequestStartMatch_Implementation()
+void ADEPRECTAEDEMRLobbyPlayerController::ServerRequestStartMatch_Implementation()
 {
     if (HasAuthority())
     {
-        if (AEMRLobbyGameMode* LobbyGameMode = Cast<AEMRLobbyGameMode>(GetWorld()->GetAuthGameMode()))
+        if (ADEPRECTAEDEMRLobbyGameMode* LobbyGameMode = Cast<ADEPRECTAEDEMRLobbyGameMode>(GetWorld()->GetAuthGameMode()))
         {
             LobbyGameMode->AttemptStartGame();
         }
     }
 }
 
-void AEMRLobbyPlayerController::BeginPlayingState()
+void ADEPRECTAEDEMRLobbyPlayerController::BeginPlayingState()
 {
     Super::BeginPlayingState();
 
@@ -48,7 +48,7 @@ void AEMRLobbyPlayerController::BeginPlayingState()
     }
 }
 
-void AEMRLobbyPlayerController::PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel)
+void ADEPRECTAEDEMRLobbyPlayerController::PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel)
 {
     bIsTraveling = true;
     CleanupLobbyUI();
@@ -56,7 +56,7 @@ void AEMRLobbyPlayerController::PreClientTravel(const FString& PendingURL, ETrav
     Super::PreClientTravel(PendingURL, TravelType, bIsSeamlessTravel);
 }
 
-void AEMRLobbyPlayerController::ShowLobbyWidget()
+void ADEPRECTAEDEMRLobbyPlayerController::ShowLobbyWidget()
 {
     if (!IsLocalController())
     {
@@ -138,7 +138,7 @@ void AEMRLobbyPlayerController::ShowLobbyWidget()
     }
 }
 
-void AEMRLobbyPlayerController::CleanupLobbyUI()
+void ADEPRECTAEDEMRLobbyPlayerController::CleanupLobbyUI()
 {
     if (!IsLocalController())
     {
@@ -156,7 +156,7 @@ void AEMRLobbyPlayerController::CleanupLobbyUI()
     }
 }
 
-void AEMRLobbyPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+void ADEPRECTAEDEMRLobbyPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     CleanupLobbyUI();
 

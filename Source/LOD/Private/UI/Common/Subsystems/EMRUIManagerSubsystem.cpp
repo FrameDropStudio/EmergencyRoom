@@ -126,6 +126,7 @@ UEMRCommonPrimaryLayoutWidget* UEMRUIManagerSubsystem::CreatePrimaryLayoutWidget
 	return CreatedPrimaryLayout;
 }
 
+
 UEMRCommonPrimaryLayoutWidget* UEMRUIManagerSubsystem::EnsurePrimaryLayout(APlayerController* CurrentPC, TSubclassOf<UEMRCommonPrimaryLayoutWidget> InWidgetClass)
 {
 	const bool bHasExistingLayout = IsValid(CreatedPrimaryLayout);

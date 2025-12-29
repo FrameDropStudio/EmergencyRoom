@@ -6,7 +6,7 @@
 #include "OnlineSessionSettings.h"
 #include "OnlineSubsystem.h"
 #include "Interfaces/OnlineSessionInterface.h"
-#include "EMRSessionSubsystem.generated.h"
+#include "DEPRECTAEDEMRSessionSubsystem.generated.h"
 
 
 class UWorld;
@@ -58,12 +58,12 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnEMRSessionJoined, EEMRJoinSessio
  * interact with a single blueprint-friendly API.
  */
 UCLASS()
-class LOD_API UEMRSessionSubsystem : public UGameInstanceSubsystem
+class LOD_API UDEPRECTAEDEMRSessionSubsystem : public UGameInstanceSubsystem
 {
     GENERATED_BODY()
 
 public:
-    UEMRSessionSubsystem();
+    UDEPRECTAEDEMRSessionSubsystem();
 
     // UGameInstanceSubsystem
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
