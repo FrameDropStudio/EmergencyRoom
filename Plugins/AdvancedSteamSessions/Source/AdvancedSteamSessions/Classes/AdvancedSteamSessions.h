@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "Modules/ModuleManager.h"
 
-class ADVANCEDSTEAMSESSIONS_API AdvancedSteamSessions : public IModuleInterface
+class AdvancedSteamSessions : public IModuleInterface
 {
 public:
 	/** IModuleInterface implementation */

@@ -213,7 +213,7 @@ UTexture2D* UEMRLobbySessionSubsystem::CreateSteamAvatarTexture(const FUniqueNet
 
 	EBlueprintAsyncResultSwitch Result = EBlueprintAsyncResultSwitch::OnFailure;
 
-	UAdvancedSteamFriendsLibrary::RequestSteamFriendInfo(BpUniqueNetId, true);
+	UAdvancedSteamFriendsLibrary::RequestSteamFriendInfo(BpUniqueNetId);
 	
 	UTexture2D* SteamAvatar = UAdvancedSteamFriendsLibrary::GetSteamFriendAvatar(
 		BpUniqueNetId,
