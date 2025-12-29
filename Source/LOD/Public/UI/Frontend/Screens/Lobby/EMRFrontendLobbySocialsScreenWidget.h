@@ -1,0 +1,29 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
+#include "EMRFrontendLobbySocialsScreenWidget.generated.h"
+
+class UEMRFrontendLobbyFriendList;
+class UEMRListDataObjectLobbyFriend;
+/**
+ * 
+ */
+UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
+class LOD_API UEMRFrontendLobbySocialsScreenWidget : public UEMRFrontendCommonActivatableWidgetBase
+{
+	GENERATED_BODY()
+
+public:
+	UFUNCTION(BlueprintCallable)
+	void SetFriendListItems(const TArray<UEMRListDataObjectLobbyFriend*>& InFriendListItems);
+
+protected:
+	virtual UWidget* NativeGetDesiredFocusTarget() const override;
+
+private:
+	//***** Bound Widgets *****//
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UEMRFrontendLobbyFriendList> FriendList_LobbyFriends;
+	//***** Bound Widgets *****//
+};

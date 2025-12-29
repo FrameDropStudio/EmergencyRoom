@@ -1,0 +1,45 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Interfaces/OnlineFriendsInterface.h"
+#include "EMRLobbySessionSubsystem.generated.h"
+
+class UEMRFrontendLobbyFriendList;
+class UEMRListDataObjectLobbyFriend;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLobbyFriendsUpdated, const TArray<UEMRListDataObjectLobbyFriend*>&, FriendList);
+
+/**
+ * Lightweight lobby subsystem focused on reading the Online Friends list and keeping the lobby UI in sync.
+ */
+UCLASS()
+class LOD_API UEMRLobbySessionSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	UFUNCTION(BlueprintCallable, Category = "EMR|Lobby")
+	void RefreshFriendsList();
+
+	UFUNCTION(BlueprintCallable, Category = "EMR|Lobby")
+	void SetFriendListWidget(UEMRFrontendLobbyFriendList* InFriendListWidget);
+
+	const TArray<TObjectPtr<UEMRListDataObjectLobbyFriend>>& GetCachedFriendList() const { return CachedFriendData; }
+
+	UPROPERTY(BlueprintAssignable, Category = "EMR|Lobby")
+	FOnLobbyFriendsUpdated OnLobbyFriendsUpdated;
+
+private:
+	void HandleReadFriendsListComplete(int32 LocalUserNum, bool bWasSuccessful, const FString& ListName, const FString& ErrorStr);
+	void RebuildFriendData(const TArray<TSharedRef<FOnlineFriend>>& Friends);
+	int32 GetLocalUserNum() const;
+	IOnlineFriendsPtr GetFriendsInterface() const;
+
+	TArray<TObjectPtr<UEMRListDataObjectLobbyFriend>> CachedFriendData;
+	TWeakObjectPtr<UEMRFrontendLobbyFriendList> BoundFriendListWidget;
+	FDelegateHandle ReadFriendsListHandle;
+};
