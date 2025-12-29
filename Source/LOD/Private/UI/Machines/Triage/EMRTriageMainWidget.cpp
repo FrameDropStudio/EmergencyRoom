@@ -156,7 +156,7 @@ void UEMRTriageMainWidget::RefreshPatientCards()
 		{
 			continue;
 		}
-
+		
 		UIController->BindToPatient(Patient);
 
 		UEMRTriagePatientCardObject* CardObject = NewObject<UEMRTriagePatientCardObject>(this);
