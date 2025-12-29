@@ -1,17 +1,18 @@
 #include "EMRLobbySessionSubsystem.h"
 
+#include <ThirdParty/Steamworks/Steamv161/sdk/public/steam/isteamfriends.h>
+#include <ThirdParty/Steamworks/Steamv161/sdk/public/steam/isteamutils.h>
 #include "OnlineSubsystem.h"
+#include "Kismet/BlueprintFunctionLibrary.h"
 #include "OnlineSubsystemUtils.h"
 #include "UI/Frontend/Data/EMRListDataObjectLobbyFriend.h"
 #include "Online/CoreOnline.h"
+#include "AdvancedSteamFriendsLibrary.h"
 #include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyFriendList.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
 #include "Engine/Texture2D.h"
 
-#if WITH_STEAM
-#include "OnlineSubsystemSteamTypes.h"
-#include "steam/steam_api.h"
-#endif
+
 
 
 void UEMRLobbySessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -138,12 +139,10 @@ void UEMRLobbySessionSubsystem::RebuildFriendData(const TArray<TSharedRef<FOnlin
 			FName(Friend->GetUserId()->ToString()),
 			FText::FromString(Friend->GetDisplayName()),
 			TSoftObjectPtr<UTexture2D>());
-#if WITH_STEAM
 		if (UTexture2D* SteamAvatar = CreateSteamAvatarTexture(*Friend->GetUserId()))
 		{
 			FriendData->SetFriendPortraitTexture(SteamAvatar);
 		}
-#endif
 		FriendData->InitDataObject();
 		CachedFriendData.Add(FriendData);
 	}
@@ -193,7 +192,7 @@ IOnlineFriendsPtr UEMRLobbySessionSubsystem::GetFriendsInterface() const
 	return nullptr;
 }
 
-#if WITH_STEAM
+
 UTexture2D* UEMRLobbySessionSubsystem::CreateSteamAvatarTexture(const FUniqueNetId& FriendNetId) const
 {
 	if (FriendNetId.GetType() != STEAM_SUBSYSTEM)
@@ -205,6 +204,7 @@ UTexture2D* UEMRLobbySessionSubsystem::CreateSteamAvatarTexture(const FUniqueNet
 	{
 		return nullptr;
 	}
+
 
 	const FUniqueNetIdSteam& SteamNetId = static_cast<const FUniqueNetIdSteam&>(FriendNetId);
 	const int32 ImageHandle = SteamFriends()->GetMediumFriendAvatar(SteamNetId.GetSteamID());
@@ -254,4 +254,4 @@ UTexture2D* UEMRLobbySessionSubsystem::CreateSteamAvatarTexture(const FUniqueNet
 
 	return AvatarTexture;
 }
-#endif
+

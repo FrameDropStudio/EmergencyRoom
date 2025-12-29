@@ -35,7 +35,8 @@ public class LOD : ModuleRules
                         "DeveloperSettings",
                         "CommonInput",
                         "PropertyPath",
-                        "OnlineSubsystemSteam"
+                        "OnlineSubsystemSteam",
+                        "AdvancedSteamSessions"
                 });
 
 		// Uncomment if you are using Slate UI
