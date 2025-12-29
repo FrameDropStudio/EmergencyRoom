@@ -20,10 +20,18 @@ public:
 
 protected:
 	virtual UWidget* NativeGetDesiredFocusTarget() const override;
+	virtual void NativeOnInitialized() override;
+	virtual void NativeDestruct() override;
 
 private:
+	UFUNCTION()
+	void HandleLobbyFriendsUpdated(const TArray<UEMRListDataObjectLobbyFriend*>& FriendList);
+
 	//***** Bound Widgets *****//
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRFrontendLobbyFriendList> CommonListView_FriendList;
 	//***** Bound Widgets *****//
+
+	UPROPERTY()
+	TObjectPtr<class UEMRLobbySessionSubsystem> LobbySessionSubsystem;
 };
