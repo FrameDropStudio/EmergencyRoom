@@ -117,6 +117,7 @@ void AEMRLobbyPlayerSlot::NotifyAssignmentChanged(APlayerState* PreviousPlayerSt
     }
 }
 
+
 void AEMRLobbyPlayerSlot::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);

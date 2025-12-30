@@ -53,6 +53,6 @@ public:
 	FOnButtonDescriptionTextUpdatedDelegate OnButtonDescriptionTextUpdated;
 
 private:
-	UPROPERTY(Transient)
+	UPROPERTY()
 	TObjectPtr<UEMRCommonPrimaryLayoutWidget> CreatedPrimaryLayout;
 };
