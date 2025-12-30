@@ -33,16 +33,15 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Lobby")
     int32 GetSlotIndex() const;
-
-    UFUNCTION(BlueprintCallable, Category = "Lobby")
-    FTransform GetPlacementTransformForPawn(APawn* Pawn) const;
-
+	
     UFUNCTION(BlueprintNativeEvent, Category = "Lobby")
     void HandleSlotAssigned(APlayerState* NewPlayerState);
+	
     virtual void HandleSlotAssigned_Implementation(APlayerState* NewPlayerState);
 
     UFUNCTION(BlueprintNativeEvent, Category = "Lobby")
     void HandleSlotCleared(APlayerState* OldPlayerState);
+	
     virtual void HandleSlotCleared_Implementation(APlayerState* OldPlayerState);
 
 protected:
