@@ -111,7 +111,10 @@ void AEMRLobbyPlayerSlot::SetAssignedPlayerState(APlayerState* NewPlayerState)
 
     if (HasAuthority())
     {
-        NotifyAssignmentChanged(PreviousPlayerState, AssignedPlayerState);
+        if (GetNetMode() != NM_ListenServer)
+        {
+            NotifyAssignmentChanged(PreviousPlayerState, AssignedPlayerState);
+        }
     }
 }
 
