@@ -7,6 +7,8 @@
 class AEMRLobbyPlayerSlot;
 class APlayerState;
 
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnLobbySlotRegistered, AEMRLobbyPlayerSlot*);
+
 UCLASS()
 class LOD_API AEMRLobbyGameState : public AGameStateBase
 {
@@ -16,6 +18,8 @@ public:
     AEMRLobbyGameState();
 
     virtual void BeginPlay() override;
+
+    FOnLobbySlotRegistered OnLobbySlotRegistered;
 
     void RegisterLobbySlot(AEMRLobbyPlayerSlot* SlotActor);
     void UnregisterLobbySlot(AEMRLobbyPlayerSlot* SlotActor);
