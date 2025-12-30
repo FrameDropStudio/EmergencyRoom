@@ -9,6 +9,21 @@ AEMRLobbyGameMode::AEMRLobbyGameMode()
     GameStateClass = AEMRLobbyGameState::StaticClass();
 }
 
+void AEMRLobbyGameMode::BeginPlay()
+{
+    Super::BeginPlay();
+
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (AEMRLobbyGameState* LobbyGameState = GetLobbyGameState())
+    {
+        LobbyGameState->OnLobbySlotRegistered.AddUObject(this, &AEMRLobbyGameMode::HandleLobbySlotRegistered);
+    }
+}
+
 void AEMRLobbyGameMode::PostLogin(APlayerController* NewPlayer)
 {
     Super::PostLogin(NewPlayer);
@@ -27,7 +42,10 @@ void AEMRLobbyGameMode::PostLogin(APlayerController* NewPlayer)
 
     if (AEMRLobbyGameState* LobbyGameState = GetLobbyGameState())
     {
-        LobbyGameState->AssignSlotToPlayer(PlayerState);
+        if (!LobbyGameState->AssignSlotToPlayer(PlayerState))
+        {
+            PendingPlayerStates.AddUnique(PlayerState);
+        }
     }
 }
 
@@ -37,6 +55,7 @@ void AEMRLobbyGameMode::Logout(AController* Exiting)
 
     if (HasAuthority() && PlayerState)
     {
+        RemovePendingPlayerState(PlayerState);
         if (AEMRLobbyGameState* LobbyGameState = GetLobbyGameState())
         {
             LobbyGameState->ClearSlotForPlayer(PlayerState);
@@ -49,4 +68,53 @@ void AEMRLobbyGameMode::Logout(AController* Exiting)
 AEMRLobbyGameState* AEMRLobbyGameMode::GetLobbyGameState() const
 {
     return GetGameState<AEMRLobbyGameState>();
+}
+
+void AEMRLobbyGameMode::HandleLobbySlotRegistered(AEMRLobbyPlayerSlot* SlotActor)
+{
+    if (!HasAuthority() || !SlotActor)
+    {
+        return;
+    }
+
+    TryAssignPendingPlayers();
+}
+
+void AEMRLobbyGameMode::RemovePendingPlayerState(APlayerState* PlayerState)
+{
+    if (!PlayerState)
+    {
+        return;
+    }
+
+    PendingPlayerStates.Remove(PlayerState);
+}
+
+void AEMRLobbyGameMode::TryAssignPendingPlayers()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    AEMRLobbyGameState* LobbyGameState = GetLobbyGameState();
+    if (!LobbyGameState)
+    {
+        return;
+    }
+
+    for (int32 Index = PendingPlayerStates.Num() - 1; Index >= 0; --Index)
+    {
+        APlayerState* PlayerState = PendingPlayerStates[Index].Get();
+        if (!PlayerState)
+        {
+            PendingPlayerStates.RemoveAt(Index);
+            continue;
+        }
+
+        if (LobbyGameState->AssignSlotToPlayer(PlayerState))
+        {
+            PendingPlayerStates.RemoveAt(Index);
+        }
+    }
 }

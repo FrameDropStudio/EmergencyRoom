@@ -25,8 +25,12 @@ void AEMRLobbyGameState::RegisterLobbySlot(AEMRLobbyPlayerSlot* SlotActor)
         return;
     }
 
-    LobbySlots.AddUnique(SlotActor);
-    SortSlotCache();
+    if (!LobbySlots.Contains(SlotActor))
+    {
+        LobbySlots.Add(SlotActor);
+        SortSlotCache();
+        OnLobbySlotRegistered.Broadcast(SlotActor);
+    }
 }
 
 void AEMRLobbyGameState::UnregisterLobbySlot(AEMRLobbyPlayerSlot* SlotActor)
