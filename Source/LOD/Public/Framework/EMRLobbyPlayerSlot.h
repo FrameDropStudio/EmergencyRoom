@@ -1,0 +1,58 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "EMRLobbyPlayerSlot.generated.h"
+
+class APlayerState;
+class AEMRLobbyGameState;
+
+UCLASS()
+class LOD_API AEMRLobbyPlayerSlot : public AActor
+{
+    GENERATED_BODY()
+
+public:
+    AEMRLobbyPlayerSlot();
+
+    virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+    UFUNCTION(BlueprintCallable, Category = "Lobby")
+    bool AssignPlayerState(APlayerState* NewPlayerState);
+
+    UFUNCTION(BlueprintCallable, Category = "Lobby")
+    bool ClearPlayerState();
+
+    UFUNCTION(BlueprintCallable, Category = "Lobby")
+    bool IsOccupied() const;
+
+    UFUNCTION(BlueprintCallable, Category = "Lobby")
+    APlayerState* GetAssignedPlayerState() const;
+
+    UFUNCTION(BlueprintCallable, Category = "Lobby")
+    int32 GetSlotIndex() const;
+
+    UFUNCTION(BlueprintImplementableEvent, Category = "Lobby")
+    void HandleSlotAssigned(APlayerState* NewPlayerState);
+
+    UFUNCTION(BlueprintImplementableEvent, Category = "Lobby")
+    void HandleSlotCleared(APlayerState* OldPlayerState);
+
+protected:
+    UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "Lobby")
+    int32 SlotIndex = 0;
+
+    UPROPERTY(ReplicatedUsing = OnRep_AssignedPlayerState)
+    APlayerState* AssignedPlayerState = nullptr;
+
+    UFUNCTION()
+    void OnRep_AssignedPlayerState(APlayerState* PreviousPlayerState);
+
+    void SetAssignedPlayerState(APlayerState* NewPlayerState);
+
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+private:
+    void NotifyAssignmentChanged(APlayerState* PreviousPlayerState, APlayerState* NewPlayerState);
+};
