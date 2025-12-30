@@ -100,12 +100,6 @@ void AEMRLobbyPlayerSlot::HandleSlotCleared_Implementation(APlayerState* OldPlay
 
 void AEMRLobbyPlayerSlot::OnRep_AssignedPlayerState(APlayerState* PreviousPlayerState)
 {
-    if (GetNetMode() == NM_ListenServer)
-    {
-        return;
-    }
-
-    NotifyAssignmentChanged(PreviousPlayerState, AssignedPlayerState);
 }
 
 
@@ -116,10 +110,7 @@ void AEMRLobbyPlayerSlot::SetAssignedPlayerState(APlayerState* NewPlayerState)
 
     if (HasAuthority())
     {
-        if (GetNetMode() != NM_ListenServer)
-        {
-            NotifyAssignmentChanged(PreviousPlayerState, AssignedPlayerState);
-        }
+    	NotifyAssignmentChanged(PreviousPlayerState, AssignedPlayerState);
     }
 }
 
