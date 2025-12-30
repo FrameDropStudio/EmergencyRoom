@@ -1,6 +1,9 @@
 #include "Framework/EMRLobbyPlayerSlot.h"
 
+#include "Components/CapsuleComponent.h"
 #include "Framework/EMRLobbyGameState.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/Controller.h"
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
 
@@ -86,6 +89,64 @@ APlayerState* AEMRLobbyPlayerSlot::GetAssignedPlayerState() const
 int32 AEMRLobbyPlayerSlot::GetSlotIndex() const
 {
     return SlotIndex;
+}
+
+FTransform AEMRLobbyPlayerSlot::GetPlacementTransformForPawn(APawn* Pawn) const
+{
+    FVector Location = GetActorLocation();
+    float CapsuleHalfHeight = 0.0f;
+
+    if (const ACharacter* Character = Cast<ACharacter>(Pawn))
+    {
+        if (const UCapsuleComponent* CapsuleComponent = Character->GetCapsuleComponent())
+        {
+            CapsuleHalfHeight = CapsuleComponent->GetScaledCapsuleHalfHeight();
+        }
+    }
+    else if (const UCapsuleComponent* CapsuleComponent = Pawn ? Pawn->FindComponentByClass<UCapsuleComponent>() : nullptr)
+    {
+        CapsuleHalfHeight = CapsuleComponent->GetScaledCapsuleHalfHeight();
+    }
+
+    Location.Z += CapsuleHalfHeight;
+    return FTransform(GetActorRotation(), Location);
+}
+
+void AEMRLobbyPlayerSlot::HandleSlotAssigned_Implementation(APlayerState* NewPlayerState)
+{
+    if (!HasAuthority() || !NewPlayerState)
+    {
+        return;
+    }
+
+    const AController* OwnerController = Cast<AController>(NewPlayerState->GetOwner());
+    APawn* Pawn = OwnerController ? OwnerController->GetPawn() : nullptr;
+    if (!Pawn)
+    {
+        return;
+    }
+
+    Pawn->SetActorTransform(GetPlacementTransformForPawn(Pawn));
+    Pawn->SetActorHiddenInGame(false);
+    Pawn->SetActorEnableCollision(true);
+}
+
+void AEMRLobbyPlayerSlot::HandleSlotCleared_Implementation(APlayerState* OldPlayerState)
+{
+    if (!HasAuthority() || !OldPlayerState)
+    {
+        return;
+    }
+
+    const AController* OwnerController = Cast<AController>(OldPlayerState->GetOwner());
+    APawn* Pawn = OwnerController ? OwnerController->GetPawn() : nullptr;
+    if (!Pawn)
+    {
+        return;
+    }
+
+    Pawn->SetActorHiddenInGame(true);
+    Pawn->SetActorEnableCollision(false);
 }
 
 void AEMRLobbyPlayerSlot::OnRep_AssignedPlayerState(APlayerState* PreviousPlayerState)

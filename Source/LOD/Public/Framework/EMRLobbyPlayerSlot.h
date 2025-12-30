@@ -6,6 +6,7 @@
 
 class APlayerState;
 class AEMRLobbyGameState;
+class APawn;
 
 UCLASS()
 class LOD_API AEMRLobbyPlayerSlot : public AActor
@@ -33,11 +34,16 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Lobby")
     int32 GetSlotIndex() const;
 
-    UFUNCTION(BlueprintImplementableEvent, Category = "Lobby")
-    void HandleSlotAssigned(APlayerState* NewPlayerState);
+    UFUNCTION(BlueprintCallable, Category = "Lobby")
+    FTransform GetPlacementTransformForPawn(APawn* Pawn) const;
 
-    UFUNCTION(BlueprintImplementableEvent, Category = "Lobby")
+    UFUNCTION(BlueprintNativeEvent, Category = "Lobby")
+    void HandleSlotAssigned(APlayerState* NewPlayerState);
+    virtual void HandleSlotAssigned_Implementation(APlayerState* NewPlayerState);
+
+    UFUNCTION(BlueprintNativeEvent, Category = "Lobby")
     void HandleSlotCleared(APlayerState* OldPlayerState);
+    virtual void HandleSlotCleared_Implementation(APlayerState* OldPlayerState);
 
 protected:
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "Lobby")
