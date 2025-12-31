@@ -1,5 +1,3 @@
-
-
 #include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyScreenWidget.h"
 
 #include "GAS/EMRTags.h"
@@ -18,10 +16,7 @@ void UEMRFrontendLobbyScreenWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
 
-	if (CommonButton_Socials)
-	{
-		CommonButton_Socials->OnClicked().AddUObject(this, &ThisClass::HandleSocialsButtonClicked);
-	}
+
 }
 
 
@@ -41,7 +36,12 @@ void UEMRFrontendLobbyScreenWidget::HandleSocialsButtonClicked()
 	UIManagerSubsystem->PushSoftWidgetToStackAsync(
 		SocialsScreenStackTag,
 		SocialsScreenWidgetClass,
-		[](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+		[this](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
 		{
+			if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
+			{
+				LastPushedSocialsWidget = PushedWidget;
+				OnSocialsWidgetPushed.Broadcast(PushedWidget);
+			}
 		});
 }

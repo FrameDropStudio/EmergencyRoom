@@ -6,6 +6,9 @@
 #include "EMRFrontendLobbyScreenWidget.generated.h"
 
 class UEMRFrontendCommonButtonBase;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSocialsWidgetPushed, UEMRFrontendCommonActivatableWidgetBase*, PushedWidget);
+
 /**
  * 
  */
@@ -20,14 +23,23 @@ public:
 protected:
 	virtual void NativeOnInitialized() override;
 
+public:
+	UPROPERTY(BlueprintAssignable, Category = "EMR|Lobby Screen")
+	FOnSocialsWidgetPushed OnSocialsWidgetPushed;
+
+	UPROPERTY(BlueprintReadOnly, Category = "EMR|Lobby Screen")
+	TWeakObjectPtr<UEMRFrontendCommonActivatableWidgetBase> LastPushedSocialsWidget;
+
 private:
+	UFUNCTION(BlueprintCallable)
 	void HandleSocialsButtonClicked();
 
 	//***** Bound Widgets *****//
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
 	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Socials;
 	//***** Bound Widgets *****//
-
+	
+	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Lobby Screen")
 	TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> SocialsScreenWidgetClass;
 

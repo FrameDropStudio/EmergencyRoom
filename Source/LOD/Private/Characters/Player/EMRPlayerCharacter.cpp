@@ -1,4 +1,3 @@
-
 #include "Characters/Player/EMRPlayerCharacter.h"
 
 #include "Characters/Player/EMRPlayerState.h"
@@ -19,6 +18,7 @@
 #include "TimerManager.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "CommonInputSubsystem.h"
+#include "Net/UnrealNetwork.h"
 #include "UI/Frontend/EMRGameUserSettings.h"
 
 
@@ -124,6 +124,13 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 }
 
 
+void AEMRPlayerCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ThisClass, PlayerInfos);
+}
+
+
 UAbilitySystemComponent* AEMRPlayerCharacter::GetAbilitySystemComponent() const
 {
 	if (!CachedAbilitySystemComponent)
@@ -139,6 +146,12 @@ UAbilitySystemComponent* AEMRPlayerCharacter::GetAbilitySystemComponent() const
 }
 
 
+FPlayerInfos AEMRPlayerCharacter::GetPlayerInfos() const
+{
+	return PlayerInfos;
+}
+
+
 void AEMRPlayerCharacter::OnRep_PlayerState()
 {
 	Super::OnRep_PlayerState();
@@ -149,6 +162,30 @@ void AEMRPlayerCharacter::OnRep_PlayerState()
 void AEMRPlayerCharacter::SetIsSeated(bool bInIsSeated)
 {
 	bIsSeated = bInIsSeated;
+}
+
+
+void AEMRPlayerCharacter::UpdatePlayerInfo(const FPlayerInfos& InPlayerInfos)
+{
+	if (!HasAuthority())
+	{
+		Server_UpdatePlayerInfo(InPlayerInfos);
+		return;
+	}
+
+	// On listen server
+	PlayerInfos.PlayerName = InPlayerInfos.PlayerName;
+	PlayerInfos.PlayerController = InPlayerInfos.PlayerController;
+	PlayerInfos.PlayerState = InPlayerInfos.PlayerState;
+	PlayerInfos.bIsPlayerReady = InPlayerInfos.bIsPlayerReady;
+	
+	OnRep_PlayerInfos();
+}
+
+
+void AEMRPlayerCharacter::Server_UpdatePlayerInfo_Implementation(const FPlayerInfos& InPlayerInfos)
+{
+	UpdatePlayerInfo(InPlayerInfos);
 }
 
 
