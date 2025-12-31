@@ -36,7 +36,10 @@ private:
 
 	//***** Bound Widgets *****//
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
-	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Socials;
+	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_InviteFriends;
+	
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
+	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Ready;
 	//***** Bound Widgets *****//
 	
 	
