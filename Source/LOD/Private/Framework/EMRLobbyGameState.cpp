@@ -43,6 +43,7 @@ void AEMRLobbyGameState::UnregisterLobbySlot(AEMRLobbyPlayerSlot* SlotActor)
     LobbySlots.Remove(SlotActor);
 }
 
+
 bool AEMRLobbyGameState::AssignSlotToPlayer(APlayerState* PlayerState)
 {
     if (!HasAuthority() || !PlayerState)

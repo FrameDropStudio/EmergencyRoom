@@ -5,12 +5,14 @@
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
+#include "UI/Frontend/Utils/DebugHelper.h"
 
 AEMRLobbyPlayerSlot::AEMRLobbyPlayerSlot()
 {
     bReplicates = true;
     bAlwaysRelevant = true;
 }
+
 
 void AEMRLobbyPlayerSlot::BeginPlay()
 {
@@ -25,6 +27,7 @@ void AEMRLobbyPlayerSlot::BeginPlay()
     }
 }
 
+
 void AEMRLobbyPlayerSlot::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     if (HasAuthority())
@@ -37,6 +40,7 @@ void AEMRLobbyPlayerSlot::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
     Super::EndPlay(EndPlayReason);
 }
+
 
 bool AEMRLobbyPlayerSlot::AssignPlayerState(APlayerState* NewPlayerState)
 {
@@ -75,20 +79,24 @@ bool AEMRLobbyPlayerSlot::ClearPlayerState()
     return true;
 }
 
+
 bool AEMRLobbyPlayerSlot::IsOccupied() const
 {
     return AssignedPlayerState != nullptr;
 }
+
 
 APlayerState* AEMRLobbyPlayerSlot::GetAssignedPlayerState() const
 {
     return AssignedPlayerState;
 }
 
+
 int32 AEMRLobbyPlayerSlot::GetSlotIndex() const
 {
     return SlotIndex;
 }
+
 
 bool AEMRLobbyPlayerSlot::GetLobbyPlayerInfo(FLobbyPlayerInfo& OutLobbyPlayerInfo) const
 {
@@ -102,10 +110,12 @@ bool AEMRLobbyPlayerSlot::GetLobbyPlayerInfo(FLobbyPlayerInfo& OutLobbyPlayerInf
     return true;
 }
 
+
 AEMRPlayerState* AEMRLobbyPlayerSlot::GetAssignedEMRPlayerState() const
 {
     return Cast<AEMRPlayerState>(AssignedPlayerState);
 }
+
 
 void AEMRLobbyPlayerSlot::HandleSlotAssigned_Implementation(APlayerState* NewPlayerState)
 {

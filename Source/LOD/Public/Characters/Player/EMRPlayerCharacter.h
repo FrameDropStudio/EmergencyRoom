@@ -28,24 +28,6 @@ struct FTimerHandle;
 class AActor;
 
 
-USTRUCT(BlueprintType)
-struct FPlayerInfos
-{
-	GENERATED_BODY()
-	
-public:
-	UPROPERTY(BlueprintReadWrite, Category = "Player Infos")
-	FText PlayerName = FText::GetEmpty();
-
-	UPROPERTY(BlueprintReadWrite, Category = "Player Infos")
-	bool bIsPlayerReady = false;
-	
-	UPROPERTY(BlueprintReadWrite, Category = "Player Infos")
-	TObjectPtr<APlayerController> PlayerController = nullptr;
-	
-	UPROPERTY(BlueprintReadWrite, Category = "Player Infos")
-	TObjectPtr<APlayerState> PlayerState = nullptr;
-};
 
 
 UCLASS()
@@ -57,36 +39,21 @@ public:
     AEMRPlayerCharacter();
     virtual void PawnClientRestart() override;
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
-	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     virtual void OnRep_PlayerState() override;
     virtual void BeginPlay() override;
 
 	UAbilitySystemComponent* GetAbilitySystemComponent() const;
 	
-	UFUNCTION(BlueprintCallable)
-	FPlayerInfos GetPlayerInfos() const;
-
 	UFUNCTION(BlueprintCallable, Category = "EMR|Movement")
 	void SetIsSeated(bool bInIsSeated);
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Movement")
 	bool IsSeated() const { return bIsSeated; }
-	
-	UFUNCTION(Server, Reliable)
-	void Server_UpdatePlayerInfo(const FPlayerInfos& InPlayerInfos);
-
-	UFUNCTION(BlueprintCallable, Category = "EMR|Widget")
-	void UpdatePlayerInfo(const FPlayerInfos& InPlayerInfos);
-
-	UFUNCTION(BlueprintImplementableEvent, Category = "EMR|Widget")
-	void OnRep_PlayerInfos();
 
 private:
     UPROPERTY(VisibleAnywhere, Category = "EMR|Essential Variables")
     TWeakObjectPtr<APlayerController> CachedPlayerController;
 	
-	UPROPERTY(ReplicatedUsing = OnRep_PlayerInfos)
-	FPlayerInfos PlayerInfos;
 
 	UPROPERTY(BlueprintReadOnly, Category = "EMR|Movement", meta = (AllowPrivateAccess = "true"))
 	bool bIsSeated = false;

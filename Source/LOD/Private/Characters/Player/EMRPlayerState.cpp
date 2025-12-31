@@ -1,5 +1,4 @@
-﻿
-#include "Characters/Player/EMRPlayerState.h"
+﻿#include "Characters/Player/EMRPlayerState.h"
 
 #include "GAS/EMRAbilitySystemComponent.h"
 #include "Net/UnrealNetwork.h"
@@ -23,7 +22,7 @@ void AEMRPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME_CONDITION_NOTIFY(AEMRPlayerState, bAbilityActorInfoReady, COND_OwnerOnly, REPNOTIFY_Always);
-	DOREPLIFETIME_CONDITION_NOTIFY(AEMRPlayerState, LobbyPlayerInfo, COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(AEMRPlayerState, LobbyPlayerInfo, COND_None, REPNOTIFY_OnChanged);
 }
 
 
@@ -54,7 +53,7 @@ void AEMRPlayerState::BeginPlay()
 
 	if (HasAuthority())
 	{
-		RefreshLobbyPlayerInfo();
+		UpdateLobbyPlayerInfo();
 	}
 
     // Client might receive PlayerState before Pawn, so we try init here too
@@ -101,6 +100,7 @@ void AEMRPlayerState::OnRep_AbilityActorInfoReady()
     }
 }
 
+
 void AEMRPlayerState::SetLobbyReady(bool bReady)
 {
 	if (!HasAuthority())
@@ -115,24 +115,42 @@ void AEMRPlayerState::SetLobbyReady(bool bReady)
 	}
 
 	LobbyPlayerInfo.bIsPlayerReady = bReady;
-	RefreshLobbyPlayerInfo();
+	UpdateLobbyPlayerInfo();
 	NotifyLobbyPlayerInfoChanged();
 }
+
 
 void AEMRPlayerState::Server_SetLobbyReady_Implementation(bool bReady)
 {
 	SetLobbyReady(bReady);
 }
 
+
+void AEMRPlayerState::UpdateLobbyPlayerInfo()
+{
+	if (!HasAuthority())
+	{
+		Server_UpdateLobbyPlayerInfo();
+		return;
+	}
+	
+	LobbyPlayerInfo.PlayerName = FText::FromString(GetPlayerName());
+	
+	OnRep_LobbyPlayerInfo();
+}
+
+
 void AEMRPlayerState::OnRep_LobbyPlayerInfo()
 {
 	NotifyLobbyPlayerInfoChanged();
 }
 
-void AEMRPlayerState::RefreshLobbyPlayerInfo()
+
+void AEMRPlayerState::Server_UpdateLobbyPlayerInfo_Implementation()
 {
-	LobbyPlayerInfo.PlayerName = FText::FromString(GetPlayerName());
+	UpdateLobbyPlayerInfo();
 }
+
 
 void AEMRPlayerState::NotifyLobbyPlayerInfoChanged()
 {

@@ -53,7 +53,6 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Lobby")
 	FOnLobbyPlayerInfoChanged OnLobbyPlayerInfoChanged;
 
-
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -80,8 +79,12 @@ private:
 
 	UFUNCTION(Server, Reliable)
 	void Server_SetLobbyReady(bool bReady);
+	
+	UFUNCTION(Server, Reliable)
+	void Server_UpdateLobbyPlayerInfo();
 
-	void RefreshLobbyPlayerInfo();
+	UFUNCTION(BlueprintCallable, Category = "Lobby")
+	void UpdateLobbyPlayerInfo();
 
 	void NotifyLobbyPlayerInfoChanged();
 };
