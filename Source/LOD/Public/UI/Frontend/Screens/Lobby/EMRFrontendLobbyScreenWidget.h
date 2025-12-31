@@ -34,6 +34,9 @@ private:
 	UFUNCTION(BlueprintCallable)
 	void HandleSocialsButtonClicked();
 
+	UFUNCTION(BlueprintCallable)
+	void HandleReadyButtonClicked();
+
 	//***** Bound Widgets *****//
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
 	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_InviteFriends;

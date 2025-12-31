@@ -23,6 +23,7 @@ void AEMRPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME_CONDITION_NOTIFY(AEMRPlayerState, bAbilityActorInfoReady, COND_OwnerOnly, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(AEMRPlayerState, LobbyPlayerInfo, COND_None, REPNOTIFY_Always);
 }
 
 
@@ -50,6 +51,11 @@ void AEMRPlayerState::InitializeAbilitySystemForPawn(APawn* InPawn)
 void AEMRPlayerState::BeginPlay()
 {
     Super::BeginPlay();
+
+	if (HasAuthority())
+	{
+		RefreshLobbyPlayerInfo();
+	}
 
     // Client might receive PlayerState before Pawn, so we try init here too
     if (!HasAuthority())
@@ -93,4 +99,42 @@ void AEMRPlayerState::OnRep_AbilityActorInfoReady()
     {
         TryInitAbilityActorInfo();
     }
+}
+
+void AEMRPlayerState::SetLobbyReady(bool bReady)
+{
+	if (!HasAuthority())
+	{
+		Server_SetLobbyReady(bReady);
+		return;
+	}
+
+	if (LobbyPlayerInfo.bIsPlayerReady == bReady)
+	{
+		return;
+	}
+
+	LobbyPlayerInfo.bIsPlayerReady = bReady;
+	RefreshLobbyPlayerInfo();
+	NotifyLobbyPlayerInfoChanged();
+}
+
+void AEMRPlayerState::Server_SetLobbyReady_Implementation(bool bReady)
+{
+	SetLobbyReady(bReady);
+}
+
+void AEMRPlayerState::OnRep_LobbyPlayerInfo()
+{
+	NotifyLobbyPlayerInfoChanged();
+}
+
+void AEMRPlayerState::RefreshLobbyPlayerInfo()
+{
+	LobbyPlayerInfo.PlayerName = FText::FromString(GetPlayerName());
+}
+
+void AEMRPlayerState::NotifyLobbyPlayerInfoChanged()
+{
+	OnLobbyPlayerInfoChanged.Broadcast(LobbyPlayerInfo);
 }

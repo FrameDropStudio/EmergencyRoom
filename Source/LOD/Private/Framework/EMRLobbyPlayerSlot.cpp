@@ -1,6 +1,7 @@
 #include "Framework/EMRLobbyPlayerSlot.h"
 
 #include "Framework/EMRLobbyGameState.h"
+#include "Characters/Player/EMRPlayerState.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
@@ -89,6 +90,23 @@ int32 AEMRLobbyPlayerSlot::GetSlotIndex() const
     return SlotIndex;
 }
 
+bool AEMRLobbyPlayerSlot::GetLobbyPlayerInfo(FLobbyPlayerInfo& OutLobbyPlayerInfo) const
+{
+    const AEMRPlayerState* EMRPlayerState = GetAssignedEMRPlayerState();
+    if (!EMRPlayerState)
+    {
+        return false;
+    }
+
+    OutLobbyPlayerInfo = EMRPlayerState->GetLobbyPlayerInfo();
+    return true;
+}
+
+AEMRPlayerState* AEMRLobbyPlayerSlot::GetAssignedEMRPlayerState() const
+{
+    return Cast<AEMRPlayerState>(AssignedPlayerState);
+}
+
 void AEMRLobbyPlayerSlot::HandleSlotAssigned_Implementation(APlayerState* NewPlayerState)
 {
 }
@@ -100,6 +118,7 @@ void AEMRLobbyPlayerSlot::HandleSlotCleared_Implementation(APlayerState* OldPlay
 
 void AEMRLobbyPlayerSlot::OnRep_AssignedPlayerState(APlayerState* PreviousPlayerState)
 {
+    NotifyAssignmentChanged(PreviousPlayerState, AssignedPlayerState);
 }
 
 

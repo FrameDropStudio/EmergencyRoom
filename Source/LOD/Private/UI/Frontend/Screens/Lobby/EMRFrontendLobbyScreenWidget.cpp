@@ -1,6 +1,7 @@
 #include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyScreenWidget.h"
 
 #include "GAS/EMRTags.h"
+#include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyPlayerController.h"
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
 
@@ -16,7 +17,11 @@ void UEMRFrontendLobbyScreenWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
 
-
+	if (CommonButton_Ready)
+	{
+		CommonButton_Ready->OnClicked().RemoveAll(this);
+		CommonButton_Ready->OnClicked().AddUObject(this, &ThisClass::HandleReadyButtonClicked);
+	}
 }
 
 
@@ -44,4 +49,12 @@ void UEMRFrontendLobbyScreenWidget::HandleSocialsButtonClicked()
 				OnSocialsWidgetPushed.Broadcast(PushedWidget);
 			}
 		});
+}
+
+void UEMRFrontendLobbyScreenWidget::HandleReadyButtonClicked()
+{
+	if (AEMRFrontendLobbyPlayerController* LobbyPlayerController = GetOwningPlayer<AEMRFrontendLobbyPlayerController>())
+	{
+		LobbyPlayerController->ToggleLobbyReady();
+	}
 }
