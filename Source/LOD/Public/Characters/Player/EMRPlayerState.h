@@ -10,6 +10,21 @@ class UEMRAbilitySystemComponent;
 class UEMRPatientAttributeSet;
 class UEMRTeamAttributeSet;
 
+USTRUCT(BlueprintType)
+struct FLobbyPlayerInfo
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(BlueprintReadWrite, Category = "Lobby")
+	FText PlayerName = FText::GetEmpty();
+
+	UPROPERTY(BlueprintReadWrite, Category = "Lobby")
+	bool bIsPlayerReady = false;
+};
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLobbyPlayerInfoChanged, const FLobbyPlayerInfo&, LobbyPlayerInfo);
+
 UCLASS()
 class AEMRPlayerState : public APlayerState, public IAbilitySystemInterface
 {
@@ -25,6 +40,18 @@ public:
 	void TryInitAbilityActorInfo();
 
 	TSubclassOf<UGameplayEffect> GetAddTagsToPlayerEffect() const { return AddTagsToPlayerEffect; };
+	
+	UFUNCTION(BlueprintCallable, Category = "Lobby")
+	FLobbyPlayerInfo GetLobbyPlayerInfo() const { return LobbyPlayerInfo; }
+
+	UFUNCTION(BlueprintCallable, Category = "Lobby")
+	bool IsLobbyReady() const { return LobbyPlayerInfo.bIsPlayerReady; }
+
+	UFUNCTION(BlueprintCallable, Category = "Lobby")
+	void SetLobbyReady(bool bReady);
+
+	UPROPERTY(BlueprintAssignable, Category = "Lobby")
+	FOnLobbyPlayerInfoChanged OnLobbyPlayerInfoChanged;
 
 
 protected:
@@ -44,4 +71,17 @@ private:
 	
 	UFUNCTION()
 	void OnRep_AbilityActorInfoReady();
+
+	UPROPERTY(ReplicatedUsing = OnRep_LobbyPlayerInfo)
+	FLobbyPlayerInfo LobbyPlayerInfo;
+
+	UFUNCTION()
+	void OnRep_LobbyPlayerInfo();
+
+	UFUNCTION(Server, Reliable)
+	void Server_SetLobbyReady(bool bReady);
+
+	void RefreshLobbyPlayerInfo();
+
+	void NotifyLobbyPlayerInfoChanged();
 };

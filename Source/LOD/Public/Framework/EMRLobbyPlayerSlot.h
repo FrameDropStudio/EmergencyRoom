@@ -7,6 +7,8 @@
 class APlayerState;
 class AEMRLobbyGameState;
 class APawn;
+struct FLobbyPlayerInfo;
+class AEMRPlayerState;
 
 UCLASS()
 class LOD_API AEMRLobbyPlayerSlot : public AActor
@@ -33,6 +35,12 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Lobby")
     int32 GetSlotIndex() const;
+
+    UFUNCTION(BlueprintCallable, Category = "Lobby")
+    bool GetLobbyPlayerInfo(FLobbyPlayerInfo& OutLobbyPlayerInfo) const;
+
+    UFUNCTION(BlueprintCallable, Category = "Lobby")
+    AEMRPlayerState* GetAssignedEMRPlayerState() const;
 	
     UFUNCTION(BlueprintNativeEvent, Category = "Lobby")
     void HandleSlotAssigned(APlayerState* NewPlayerState);
