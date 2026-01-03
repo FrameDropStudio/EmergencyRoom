@@ -6,6 +6,8 @@
 #include "EMRFrontendLobbyScreenWidget.generated.h"
 
 class UEMRFrontendCommonButtonBase;
+class UCommonTextBlock;
+class UEditableTextBox;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSocialsWidgetPushed, UEMRFrontendCommonActivatableWidgetBase*, PushedWidget);
 
@@ -37,12 +39,32 @@ private:
 	UFUNCTION(BlueprintCallable)
 	void HandleReadyButtonClicked();
 
+	UFUNCTION()
+	void HandleValidateInviteCodeClicked();
+
+	UFUNCTION()
+	void HandleRegenerateInviteCodeClicked();
+
+	void RefreshInviteCodeDisplay(const FString& NewCode);
+
 	//***** Bound Widgets *****//
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
 	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_InviteFriends;
 	
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
 	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Ready;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
+	TObjectPtr<UCommonTextBlock> CommonTextBlock_InviteCode;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
+	TObjectPtr<UEditableTextBox> EditableTextBox_InviteCode;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
+	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_ValidateInviteCode;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
+	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_RegenerateInviteCode;
 	//***** Bound Widgets *****//
 	
 	

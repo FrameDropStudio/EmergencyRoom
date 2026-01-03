@@ -3,6 +3,7 @@
 #include "Framework/EMRLobbyPlayerSlot.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerState.h"
+#include "Net/UnrealNetwork.h"
 
 AEMRLobbyGameState::AEMRLobbyGameState()
 {
@@ -16,6 +17,34 @@ void AEMRLobbyGameState::BeginPlay()
     {
         RebuildSlotCache();
     }
+}
+
+void AEMRLobbyGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+    DOREPLIFETIME(AEMRLobbyGameState, LobbyInviteCode);
+}
+
+void AEMRLobbyGameState::SetLobbyInviteCode(const FString& InCode)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (LobbyInviteCode == InCode)
+    {
+        return;
+    }
+
+    LobbyInviteCode = InCode;
+    OnRep_LobbyInviteCode();
+}
+
+void AEMRLobbyGameState::OnRep_LobbyInviteCode()
+{
+    OnLobbyInviteCodeChanged.Broadcast(LobbyInviteCode);
 }
 
 void AEMRLobbyGameState::RegisterLobbySlot(AEMRLobbyPlayerSlot* SlotActor)

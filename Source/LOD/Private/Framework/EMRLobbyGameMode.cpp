@@ -3,6 +3,7 @@
 #include "Framework/EMRLobbyGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
+#include "Subsystems/EMRLobbyInviteCodeSubsystem.h"
 
 AEMRLobbyGameMode::AEMRLobbyGameMode()
 {
@@ -21,6 +22,22 @@ void AEMRLobbyGameMode::BeginPlay()
     if (AEMRLobbyGameState* LobbyGameState = GetLobbyGameState())
     {
         LobbyGameState->OnLobbySlotRegistered.AddUObject(this, &AEMRLobbyGameMode::HandleLobbySlotRegistered);
+    }
+
+    if (UEMRLobbyInviteCodeSubsystem* InviteCodeSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLobbyInviteCodeSubsystem>() : nullptr)
+    {
+        const FString NewCode = InviteCodeSubsystem->GenerateInviteCode();
+        if (!NewCode.IsEmpty() && InviteCodeSubsystem->UpdateSessionInviteCode(NewCode))
+        {
+            if (AEMRLobbyGameState* LobbyGameState = GetLobbyGameState())
+            {
+                LobbyGameState->SetLobbyInviteCode(NewCode);
+            }
+        }
+        else
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[LobbyGameMode] Failed to generate or update invite code."));
+        }
     }
 }
 

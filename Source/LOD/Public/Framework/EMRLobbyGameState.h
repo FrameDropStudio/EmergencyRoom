@@ -8,6 +8,7 @@ class AEMRLobbyPlayerSlot;
 class APlayerState;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnLobbySlotRegistered, AEMRLobbyPlayerSlot*);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnLobbyInviteCodeChanged, const FString&);
 
 UCLASS()
 class LOD_API AEMRLobbyGameState : public AGameStateBase
@@ -18,6 +19,7 @@ public:
     AEMRLobbyGameState();
 
     virtual void BeginPlay() override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
     FOnLobbySlotRegistered OnLobbySlotRegistered;
 
@@ -36,10 +38,24 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Lobby")
     int32 GetRegisteredSlotCount() const;
 
+    UFUNCTION(BlueprintCallable, Category = "Lobby|InviteCode")
+    const FString& GetLobbyInviteCode() const { return LobbyInviteCode; }
+
+    UFUNCTION(BlueprintCallable, Category = "Lobby|InviteCode")
+    void SetLobbyInviteCode(const FString& InCode);
+
+    FOnLobbyInviteCodeChanged OnLobbyInviteCodeChanged;
+
 private:
     void RebuildSlotCache();
     void SortSlotCache();
 
+    UFUNCTION()
+    void OnRep_LobbyInviteCode();
+
     UPROPERTY()
     TArray<TWeakObjectPtr<AEMRLobbyPlayerSlot>> LobbySlots;
+
+    UPROPERTY(ReplicatedUsing = OnRep_LobbyInviteCode, BlueprintReadOnly, Category = "Lobby|InviteCode", meta = (AllowPrivateAccess = "true"))
+    FString LobbyInviteCode;
 };
