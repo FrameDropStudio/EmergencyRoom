@@ -29,9 +29,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Lobby|InviteCode")
 	void RequestRegenerateLobbyInviteCode();
 
+	UFUNCTION(BlueprintCallable, Category = "Lobby")
+	void RequestStartGame();
+
 private:
 	UFUNCTION(Server, Reliable)
 	void Server_RegenerateLobbyInviteCode();
+
+	UFUNCTION(Server, Reliable)
+	void Server_RequestStartGame();
 
 	void HandleInviteJoinResult(ELobbyInviteJoinResult Result);
 };

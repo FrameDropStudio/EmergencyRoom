@@ -8,6 +8,10 @@
 class UEMRFrontendCommonButtonBase;
 class UCommonTextBlock;
 class UEditableTextBox;
+class AEMRPlayerState;
+class AEMRLobbyGameState;
+class APlayerState;
+struct FLobbyPlayerInfo;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSocialsWidgetPushed, UEMRFrontendCommonActivatableWidgetBase*, PushedWidget);
 
@@ -24,6 +28,7 @@ public:
 
 protected:
 	virtual void NativeOnInitialized() override;
+	virtual void NativeDestruct() override;
 
 public:
 	UPROPERTY(BlueprintAssignable, Category = "EMR|Lobby Screen")
@@ -45,6 +50,18 @@ private:
 	UFUNCTION(BlueprintCallable)
 	void HandleReadyButtonClicked();
 
+	UFUNCTION(BlueprintCallable)
+	void HandleStartGameClicked();
+
+	UFUNCTION()
+	void HandleLobbyPlayerInfoChanged(const FLobbyPlayerInfo& Info);
+
+	void HandleLobbyPlayerStateAdded(APlayerState* PlayerState);
+	void HandleLobbyPlayerStateRemoved(APlayerState* PlayerState);
+	void BindToLobbyGameState();
+	void RefreshStartGameState();
+	bool AreNonHostPlayersReady() const;
+
 	UFUNCTION()
 	void HandleValidateInviteCodeClicked();
 
@@ -65,6 +82,9 @@ private:
 	
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
 	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Ready;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
+	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_StartGame;
 
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
 	TObjectPtr<UCommonTextBlock> CommonTextBlock_InviteCode;
@@ -94,4 +114,7 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Lobby Screen", meta = (Categories = "EMR.UI.WidgetStack"))
 	FGameplayTag CharactersScreenStackTag;
+
+	TSet<TWeakObjectPtr<AEMRPlayerState>> BoundLobbyPlayerStates;
+	TWeakObjectPtr<AEMRLobbyGameState> BoundLobbyGameState;
 };

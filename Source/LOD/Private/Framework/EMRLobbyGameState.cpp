@@ -19,6 +19,26 @@ void AEMRLobbyGameState::BeginPlay()
     }
 }
 
+void AEMRLobbyGameState::AddPlayerState(APlayerState* PlayerState)
+{
+    Super::AddPlayerState(PlayerState);
+
+    if (PlayerState)
+    {
+        OnLobbyPlayerStateAdded.Broadcast(PlayerState);
+    }
+}
+
+void AEMRLobbyGameState::RemovePlayerState(APlayerState* PlayerState)
+{
+    Super::RemovePlayerState(PlayerState);
+
+    if (PlayerState)
+    {
+        OnLobbyPlayerStateRemoved.Broadcast(PlayerState);
+    }
+}
+
 void AEMRLobbyGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);

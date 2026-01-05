@@ -5,6 +5,7 @@
 
 #include "Camera/CameraActor.h"
 #include "Characters/Player/EMRPlayerState.h"
+#include "Framework/EMRLobbyGameMode.h"
 #include "Framework/EMRLobbyGameState.h"
 #include "Kismet/GameplayStatics.h"
 #include "LocalizationLibrary.h"
@@ -77,6 +78,11 @@ void AEMRFrontendLobbyPlayerController::RequestRegenerateLobbyInviteCode()
 	Server_RegenerateLobbyInviteCode();
 }
 
+void AEMRFrontendLobbyPlayerController::RequestStartGame()
+{
+	Server_RequestStartGame();
+}
+
 void AEMRFrontendLobbyPlayerController::Server_RegenerateLobbyInviteCode_Implementation()
 {
 	if (!IsLocalController())
@@ -105,6 +111,19 @@ void AEMRFrontendLobbyPlayerController::Server_RegenerateLobbyInviteCode_Impleme
 	if (AEMRLobbyGameState* LobbyGameState = GetWorld() ? GetWorld()->GetGameState<AEMRLobbyGameState>() : nullptr)
 	{
 		LobbyGameState->SetLobbyInviteCode(NewCode);
+	}
+}
+
+void AEMRFrontendLobbyPlayerController::Server_RequestStartGame_Implementation()
+{
+	if (!HasAuthority() || !IsLocalController())
+	{
+		return;
+	}
+
+	if (AEMRLobbyGameMode* LobbyGameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AEMRLobbyGameMode>() : nullptr)
+	{
+		LobbyGameMode->StartLobbyGame();
 	}
 }
 

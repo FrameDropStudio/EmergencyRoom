@@ -1,6 +1,7 @@
 #include "Framework/EMRLobbyGameMode.h"
 
 #include "Framework/EMRLobbyGameState.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 
@@ -67,6 +68,16 @@ void AEMRLobbyGameMode::Logout(AController* Exiting)
     Super::Logout(Exiting);
 }
 
+bool AEMRLobbyGameMode::StartLobbyGame()
+{
+    if (!HasAuthority())
+    {
+        return false;
+    }
+
+    return TravelToHubLevel();
+}
+
 AEMRLobbyGameState* AEMRLobbyGameMode::GetLobbyGameState() const
 {
     return GetGameState<AEMRLobbyGameState>();
@@ -118,5 +129,57 @@ void AEMRLobbyGameMode::TryAssignPendingPlayers()
         {
             PendingPlayerStates.RemoveAt(Index);
         }
+    }
+}
+
+bool AEMRLobbyGameMode::TravelToHubLevel()
+{
+    if (HubLevel.IsNull())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[LobbyGameMode] TravelToHubLevel aborted: HubLevel is null"));
+        return false;
+    }
+
+    const FSoftObjectPath LevelPath = HubLevel.ToSoftObjectPath();
+    const FString LevelLongName = LevelPath.GetLongPackageName();
+    if (LevelLongName.IsEmpty())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[LobbyGameMode] TravelToHubLevel aborted: invalid HubLevel"));
+        return false;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return false;
+    }
+
+    const FString SanitizedLevelLongName = UWorld::RemovePIEPrefix(LevelLongName);
+    const FString ClientTravelURL = SanitizedLevelLongName;
+    const FString ServerTravelURL = SanitizedLevelLongName.Contains(TEXT("?"))
+        ? SanitizedLevelLongName + TEXT("&listen")
+        : SanitizedLevelLongName + TEXT("?listen");
+
+    NotifyControllersOfPendingTravel(ClientTravelURL);
+    World->ServerTravel(ServerTravelURL, true);
+    return true;
+}
+
+void AEMRLobbyGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
+{
+    if (TravelURL.IsEmpty())
+    {
+        return;
+    }
+
+    for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+    {
+        APlayerController* Controller = It->Get();
+        if (!Controller || Controller->IsLocalController())
+        {
+            continue;
+        }
+
+        Controller->ClientTravel(TravelURL, TRAVEL_Relative, true);
     }
 }

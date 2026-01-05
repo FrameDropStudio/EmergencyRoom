@@ -10,6 +10,7 @@ class UEMRLobbyCharacterCatalog;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnLobbySlotRegistered, AEMRLobbyPlayerSlot*);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnLobbyInviteCodeChanged, const FString&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnLobbyPlayerStateChanged, APlayerState*);
 
 UCLASS()
 class LOD_API AEMRLobbyGameState : public AGameStateBase
@@ -21,8 +22,12 @@ public:
 
     virtual void BeginPlay() override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+    virtual void AddPlayerState(APlayerState* PlayerState) override;
+    virtual void RemovePlayerState(APlayerState* PlayerState) override;
 
     FOnLobbySlotRegistered OnLobbySlotRegistered;
+    FOnLobbyPlayerStateChanged OnLobbyPlayerStateAdded;
+    FOnLobbyPlayerStateChanged OnLobbyPlayerStateRemoved;
 
     void RegisterLobbySlot(AEMRLobbyPlayerSlot* SlotActor);
     void UnregisterLobbySlot(AEMRLobbyPlayerSlot* SlotActor);

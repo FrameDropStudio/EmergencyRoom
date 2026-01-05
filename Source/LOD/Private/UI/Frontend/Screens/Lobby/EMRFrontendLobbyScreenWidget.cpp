@@ -1,8 +1,10 @@
 #include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyScreenWidget.h"
 
 #include "CommonTextBlock.h"
+#include "Characters/Player/EMRPlayerState.h"
 #include "Components/EditableTextBox.h"
 #include "Framework/EMRLobbyGameState.h"
+#include "GameFramework/PlayerState.h"
 #include "GAS/EMRTags.h"
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
@@ -41,6 +43,12 @@ void UEMRFrontendLobbyScreenWidget::NativeOnInitialized()
 		CommonButton_Ready->OnClicked().AddUObject(this, &ThisClass::HandleReadyButtonClicked);
 	}
 
+	if (CommonButton_StartGame)
+	{
+		CommonButton_StartGame->OnClicked().RemoveAll(this);
+		CommonButton_StartGame->OnClicked().AddUObject(this, &ThisClass::HandleStartGameClicked);
+	}
+
 	if (CommonButton_ValidateInviteCode)
 	{
 		CommonButton_ValidateInviteCode->OnClicked().RemoveAll(this);
@@ -71,10 +79,35 @@ void UEMRFrontendLobbyScreenWidget::NativeOnInitialized()
 		CommonButton_RegenerateInviteCode->SetIsEnabled(bIsHost);
 	}
 
+	BindToLobbyGameState();
+	RefreshStartGameState();
+
 	if (UEMRLobbyCharacterSelectionSubsystem* SelectionSubsystem = GetOwningLocalPlayer() ? GetOwningLocalPlayer()->GetSubsystem<UEMRLobbyCharacterSelectionSubsystem>() : nullptr)
 	{
 		SelectionSubsystem->ApplySavedSelectionToPlayerState();
 	}
+}
+
+void UEMRFrontendLobbyScreenWidget::NativeDestruct()
+{
+	if (BoundLobbyGameState.IsValid())
+	{
+		BoundLobbyGameState->OnLobbyPlayerStateAdded.RemoveAll(this);
+		BoundLobbyGameState->OnLobbyPlayerStateRemoved.RemoveAll(this);
+	}
+
+	for (const TWeakObjectPtr<AEMRPlayerState>& PlayerState : BoundLobbyPlayerStates)
+	{
+		if (AEMRPlayerState* EMRPlayerState = PlayerState.Get())
+		{
+			EMRPlayerState->OnLobbyPlayerInfoChanged.RemoveDynamic(this, &ThisClass::HandleLobbyPlayerInfoChanged);
+		}
+	}
+
+	BoundLobbyPlayerStates.Reset();
+	BoundLobbyGameState.Reset();
+
+	Super::NativeDestruct();
 }
 
 
@@ -163,6 +196,14 @@ void UEMRFrontendLobbyScreenWidget::HandleReadyButtonClicked()
 	}
 }
 
+void UEMRFrontendLobbyScreenWidget::HandleStartGameClicked()
+{
+	if (AEMRFrontendLobbyPlayerController* FrontendPlayerController = GetOwningPlayer<AEMRFrontendLobbyPlayerController>())
+	{
+		FrontendPlayerController->RequestStartGame();
+	}
+}
+
 void UEMRFrontendLobbyScreenWidget::HandleValidateInviteCodeClicked()
 {
 	if (!EditableTextBox_InviteCode)
@@ -191,6 +232,122 @@ void UEMRFrontendLobbyScreenWidget::HandleBackToMenuClicked()
 	{
 		LobbySessionSubsystem->ReturnToFrontend(GetOwningPlayer());
 	}
+}
+
+void UEMRFrontendLobbyScreenWidget::HandleLobbyPlayerInfoChanged(const FLobbyPlayerInfo& Info)
+{
+	RefreshStartGameState();
+}
+
+void UEMRFrontendLobbyScreenWidget::HandleLobbyPlayerStateAdded(APlayerState* PlayerState)
+{
+	AEMRPlayerState* EMRPlayerState = Cast<AEMRPlayerState>(PlayerState);
+	if (!EMRPlayerState)
+	{
+		return;
+	}
+
+	if (BoundLobbyPlayerStates.Contains(EMRPlayerState))
+	{
+		return;
+	}
+
+	BoundLobbyPlayerStates.Add(EMRPlayerState);
+	EMRPlayerState->OnLobbyPlayerInfoChanged.AddDynamic(this, &ThisClass::HandleLobbyPlayerInfoChanged);
+	RefreshStartGameState();
+}
+
+void UEMRFrontendLobbyScreenWidget::HandleLobbyPlayerStateRemoved(APlayerState* PlayerState)
+{
+	AEMRPlayerState* EMRPlayerState = Cast<AEMRPlayerState>(PlayerState);
+	if (!EMRPlayerState)
+	{
+		return;
+	}
+
+	EMRPlayerState->OnLobbyPlayerInfoChanged.RemoveDynamic(this, &ThisClass::HandleLobbyPlayerInfoChanged);
+	BoundLobbyPlayerStates.Remove(EMRPlayerState);
+	RefreshStartGameState();
+}
+
+void UEMRFrontendLobbyScreenWidget::BindToLobbyGameState()
+{
+	AEMRLobbyGameState* LobbyGameState = GetWorld() ? GetWorld()->GetGameState<AEMRLobbyGameState>() : nullptr;
+	if (!LobbyGameState)
+	{
+		return;
+	}
+
+	if (BoundLobbyGameState.Get() != LobbyGameState)
+	{
+		if (BoundLobbyGameState.IsValid())
+		{
+			BoundLobbyGameState->OnLobbyPlayerStateAdded.RemoveAll(this);
+			BoundLobbyGameState->OnLobbyPlayerStateRemoved.RemoveAll(this);
+		}
+
+		BoundLobbyGameState = LobbyGameState;
+		LobbyGameState->OnLobbyPlayerStateAdded.AddUObject(this, &ThisClass::HandleLobbyPlayerStateAdded);
+		LobbyGameState->OnLobbyPlayerStateRemoved.AddUObject(this, &ThisClass::HandleLobbyPlayerStateRemoved);
+	}
+
+	for (APlayerState* PlayerState : LobbyGameState->PlayerArray)
+	{
+		HandleLobbyPlayerStateAdded(PlayerState);
+	}
+}
+
+void UEMRFrontendLobbyScreenWidget::RefreshStartGameState()
+{
+	if (!CommonButton_StartGame)
+	{
+		return;
+	}
+
+	const bool bIsHost = GetOwningPlayer() && GetOwningPlayer()->HasAuthority();
+	CommonButton_StartGame->SetVisibility(bIsHost ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+
+	if (!bIsHost)
+	{
+		return;
+	}
+
+	if (!BoundLobbyGameState.IsValid())
+	{
+		BindToLobbyGameState();
+	}
+
+	CommonButton_StartGame->SetIsEnabled(AreNonHostPlayersReady());
+}
+
+bool UEMRFrontendLobbyScreenWidget::AreNonHostPlayersReady() const
+{
+	AEMRLobbyGameState* LobbyGameState = BoundLobbyGameState.IsValid()
+		? BoundLobbyGameState.Get()
+		: (GetWorld() ? GetWorld()->GetGameState<AEMRLobbyGameState>() : nullptr);
+	if (!LobbyGameState)
+	{
+		return false;
+	}
+
+	APlayerController* OwningController = GetOwningPlayer();
+	APlayerState* HostPlayerState = OwningController ? OwningController->PlayerState : nullptr;
+
+	for (APlayerState* PlayerState : LobbyGameState->PlayerArray)
+	{
+		if (!PlayerState || PlayerState == HostPlayerState)
+		{
+			continue;
+		}
+
+		const AEMRPlayerState* EMRPlayerState = Cast<AEMRPlayerState>(PlayerState);
+		if (!EMRPlayerState || !EMRPlayerState->IsLobbyReady())
+		{
+			return false;
+		}
+	}
+
+	return true;
 }
 
 void UEMRFrontendLobbyScreenWidget::RefreshInviteCodeDisplay(const FString& NewCode)
