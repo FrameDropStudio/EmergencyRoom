@@ -42,6 +42,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Lobby|Session")
 	void ReturnToFrontend(APlayerController* OwningPC);
 
+	void EnsureLobbyPresentation();
+
 	FOnLobbySessionStateChanged OnLobbySessionStateChanged;
 
 private:

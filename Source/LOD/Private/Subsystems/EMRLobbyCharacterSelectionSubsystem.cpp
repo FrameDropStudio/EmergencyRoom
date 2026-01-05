@@ -48,6 +48,11 @@ void UEMRLobbyCharacterSelectionSubsystem::ApplySavedSelectionToPlayerState()
 {
     if (CurrentSelectionIndex == INDEX_NONE)
     {
+        const int32 DefaultIndex = GetFirstCatalogCharacterIndex();
+        if (DefaultIndex != INDEX_NONE)
+        {
+            SetSelectionIndex(DefaultIndex);
+        }
         return;
     }
 
@@ -111,6 +116,14 @@ void UEMRLobbyCharacterSelectionSubsystem::SaveSelection() const
 
 void UEMRLobbyCharacterSelectionSubsystem::ApplySelectionToPlayerState()
 {
+    const int32 ResolvedIndex = ResolveSelectionIndex(CurrentSelectionIndex);
+    if (ResolvedIndex != CurrentSelectionIndex)
+    {
+        CurrentSelectionIndex = ResolvedIndex;
+        SaveSelection();
+        OnSelectionChanged.Broadcast(CurrentSelectionIndex);
+    }
+
     UWorld* World = GetWorld();
     if (!World)
     {
@@ -133,11 +146,24 @@ void UEMRLobbyCharacterSelectionSubsystem::ApplySelectionToPlayerState()
     EMRPlayerState->SetLobbyCharacterIndex(CurrentSelectionIndex);
 }
 
-int32 UEMRLobbyCharacterSelectionSubsystem::ResolveSelectionIndex(int32 InIndex) const
+int32 UEMRLobbyCharacterSelectionSubsystem::GetFirstCatalogCharacterIndex() const
 {
     const AEMRLobbyGameState* LobbyGameState = GetWorld() ? GetWorld()->GetGameState<AEMRLobbyGameState>() : nullptr;
     const UEMRLobbyCharacterCatalog* Catalog = LobbyGameState ? LobbyGameState->GetLobbyCharacterCatalog() : nullptr;
     if (!Catalog || Catalog->Characters.IsEmpty())
+    {
+        return INDEX_NONE;
+    }
+
+    return 0;
+}
+
+int32 UEMRLobbyCharacterSelectionSubsystem::ResolveSelectionIndex(int32 InIndex) const
+{
+    const AEMRLobbyGameState* LobbyGameState = GetWorld() ? GetWorld()->GetGameState<AEMRLobbyGameState>() : nullptr;
+    const UEMRLobbyCharacterCatalog* Catalog = LobbyGameState ? LobbyGameState->GetLobbyCharacterCatalog() : nullptr;
+    const int32 FirstIndex = GetFirstCatalogCharacterIndex();
+    if (FirstIndex == INDEX_NONE || !Catalog)
     {
         return InIndex;
     }
@@ -147,5 +173,5 @@ int32 UEMRLobbyCharacterSelectionSubsystem::ResolveSelectionIndex(int32 InIndex)
         return InIndex;
     }
 
-    return FMath::Clamp(Catalog->DefaultCharacterIndex, 0, Catalog->Characters.Num() - 1);
+    return FirstIndex;
 }

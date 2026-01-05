@@ -135,10 +135,9 @@ void AEMRPlayerState::SetLobbyCharacterIndex(int32 NewIndex)
 		const UEMRLobbyCharacterCatalog* Catalog = LobbyGameState->GetLobbyCharacterCatalog();
 		if (Catalog && Catalog->Characters.Num() > 0)
 		{
-			const int32 DefaultIndex = FMath::Clamp(Catalog->DefaultCharacterIndex, 0, Catalog->Characters.Num() - 1);
 			if (!Catalog->Characters.IsValidIndex(NewIndex))
 			{
-				ResolvedIndex = DefaultIndex;
+				ResolvedIndex = 0;
 			}
 		}
 	}

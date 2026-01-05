@@ -17,6 +17,8 @@
 #include "GAS/EMRTags.h"
 #include "Framework/EMRLobbyGameState.h"
 #include "Misc/PackageName.h"
+#include "Camera/CameraActor.h"
+#include "Widgets/CommonActivatableWidgetContainer.h"
 
 void UEMRLobbySessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -251,10 +253,7 @@ void UEMRLobbySessionSubsystem::HandleStartSessionComplete(FName SessionName, bo
 		}
 	}
 
-	if (UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(this))
-	{
-		TryPushLobbyScreen();
-	}
+	EnsureLobbyPresentation();
 }
 
 void UEMRLobbySessionSubsystem::HandleDestroySessionComplete(FName SessionName, bool bWasSuccessful)
@@ -427,10 +426,31 @@ void UEMRLobbySessionSubsystem::HandlePostLoadMap(UWorld* LoadedWorld)
 
 	bPendingShowLobbyScreen = false;
 
-	if (UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(LoadedWorld))
+	EnsureLobbyPresentation();
+}
+
+void UEMRLobbySessionSubsystem::EnsureLobbyPresentation()
+{
+	UWorld* World = GetWorld();
+	if (!World)
 	{
-		TryPushLobbyScreen();
+		return;
 	}
+
+	if (APlayerController* PrimaryPC = World->GetFirstPlayerController())
+	{
+		if (PrimaryPC->IsLocalController())
+		{
+			TArray<AActor*> FoundCameras;
+			UGameplayStatics::GetAllActorsOfClassWithTag(World, ACameraActor::StaticClass(), FName("Default"), FoundCameras);
+			if (!FoundCameras.IsEmpty())
+			{
+				PrimaryPC->SetViewTarget(FoundCameras[0]);
+			}
+		}
+	}
+
+	TryPushLobbyScreen();
 }
 
 void UEMRLobbySessionSubsystem::TryPushLobbyScreen()
@@ -478,9 +498,34 @@ void UEMRLobbySessionSubsystem::TryPushLobbyScreen()
 	LobbyScreenRetryCount = 0;
 	World->GetTimerManager().ClearTimer(LobbyScreenRetryHandle);
 
+	const TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> LobbyScreenClass =
+		UEMRFrontendFunctionLibrary::GetFrontendSoftWidgetClassByTag(EMRTags::UI::Widgets::LobbyScreen);
+	const FSoftObjectPath LobbyScreenPath = LobbyScreenClass.ToSoftObjectPath();
+	if (LobbyScreenPath.IsValid())
+	{
+		if (UCommonActivatableWidgetContainerBase* FoundWidgetStack = PrimaryLayout->FindWidgetStackByTag(EMRTags::UI::WidgetStack::Frontend))
+		{
+			if (UCommonActivatableWidget* ActiveWidget = FoundWidgetStack->GetActiveWidget())
+			{
+				if (ActiveWidget->GetClass()->GetPathName() == LobbyScreenPath.ToString())
+				{
+					return;
+				}
+			}
+
+			for (UCommonActivatableWidget* ExistingWidget : FoundWidgetStack->GetWidgetList())
+			{
+				if (ExistingWidget && ExistingWidget->GetClass()->GetPathName() == LobbyScreenPath.ToString())
+				{
+					return;
+				}
+			}
+		}
+	}
+
 	UIManagerSubsystem->PushSoftWidgetToStackAsync(
 		EMRTags::UI::WidgetStack::Frontend,
-		UEMRFrontendFunctionLibrary::GetFrontendSoftWidgetClassByTag(EMRTags::UI::Widgets::LobbyScreen),
+		LobbyScreenClass,
 		[](EAsyncPushWidgetState, UEMRFrontendCommonActivatableWidgetBase*) {});
 }
 

@@ -45,6 +45,10 @@ void UEMRFrontendLobbyCharacterSelectionWidget::NativeOnActivated()
     Super::NativeOnActivated();
 
     SpawnPreviewStageIfNeeded();
+    if (AEMRLobbyCharacterPreviewStage* PreviewStage = CachedPreviewStage.Get())
+    {
+        PreviewStage->SetPreviewCaptureEnabled(true);
+    }
     CurrentIndex = ResolveInitialIndex();
     RefreshPreview();
 }
@@ -75,6 +79,10 @@ void UEMRFrontendLobbyCharacterSelectionWidget::NativeDestruct()
         SelectionChangedHandle.Reset();
     }
 
+    if (AEMRLobbyCharacterPreviewStage* PreviewStage = CachedPreviewStage.Get())
+    {
+        PreviewStage->SetPreviewCaptureEnabled(false);
+    }
     DestroyPreviewStage();
 
     Super::NativeDestruct();
@@ -156,7 +164,7 @@ void UEMRFrontendLobbyCharacterSelectionWidget::RefreshPreview()
 
     if (!Catalog->Characters.IsValidIndex(CurrentIndex))
     {
-        CurrentIndex = FMath::Clamp(Catalog->DefaultCharacterIndex, 0, Catalog->Characters.Num() - 1);
+        CurrentIndex = 0;
     }
 
     const FLobbyCharacterDefinition* Definition = Catalog->GetCharacterDefinition(CurrentIndex);
@@ -167,25 +175,34 @@ void UEMRFrontendLobbyCharacterSelectionWidget::RefreshPreview()
 
     if (AEMRLobbyCharacterPreviewStage* PreviewStage = CachedPreviewStage.Get())
     {
-        if (!PreviewStage->GetRenderTarget() && Image_CharacterPreview)
+        UTextureRenderTarget2D* RenderTarget = PreviewStage->GetRenderTarget();
+        const bool bNeedsNewTarget = !RenderTarget
+            || RenderTarget->RenderTargetFormat != RTF_RGBA8_SRGB
+            || RenderTarget->SizeX != 512
+            || RenderTarget->SizeY != 512;
+
+        if (bNeedsNewTarget && Image_CharacterPreview)
         {
-            UTextureRenderTarget2D* RenderTarget = UKismetRenderingLibrary::CreateRenderTarget2D(this, 512, 512, RTF_RGBA8);
+            RenderTarget = UKismetRenderingLibrary::CreateRenderTarget2D(this, 512, 512, RTF_RGBA8_SRGB);
             RenderTarget->ClearColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
             RenderTarget->UpdateResourceImmediate(true);
+        }
+
+        if (RenderTarget)
+        {
             PreviewStage->SetRenderTarget(RenderTarget);
         }
 
+        PreviewStage->SetPreviewCaptureEnabled(true);
         PreviewStage->SetCharacterIndex(CurrentIndex);
+        PreviewStage->RequestPreviewCapture();
 
-        if (Image_CharacterPreview)
+        if (Image_CharacterPreview && RenderTarget)
         {
-            if (UTextureRenderTarget2D* RenderTarget = PreviewStage->GetRenderTarget())
-            {
-                FSlateBrush Brush;
-                Brush.SetResourceObject(RenderTarget);
-                Image_CharacterPreview->SetBrush(Brush);
-                Image_CharacterPreview->SetColorAndOpacity(FLinearColor::White);
-            }
+            FSlateBrush Brush;
+            Brush.SetResourceObject(RenderTarget);
+            Image_CharacterPreview->SetBrush(Brush);
+            Image_CharacterPreview->SetColorAndOpacity(FLinearColor::White);
         }
     }
 }
@@ -212,7 +229,7 @@ int32 UEMRFrontendLobbyCharacterSelectionWidget::ResolveInitialIndex() const
         return IndexFromSubsystem;
     }
 
-    return FMath::Clamp(Catalog->DefaultCharacterIndex, 0, Catalog->Characters.Num() - 1);
+    return 0;
 }
 
 int32 UEMRFrontendLobbyCharacterSelectionWidget::GetCharacterCount() const

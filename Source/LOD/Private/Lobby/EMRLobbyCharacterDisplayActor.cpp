@@ -60,7 +60,7 @@ void AEMRLobbyCharacterDisplayActor::ApplyCharacterDefinition()
     int32 ResolvedIndex = CharacterIndex;
     if (!Catalog->Characters.IsValidIndex(ResolvedIndex))
     {
-        ResolvedIndex = FMath::Clamp(Catalog->DefaultCharacterIndex, 0, Catalog->Characters.Num() - 1);
+        ResolvedIndex = 0;
     }
 
     const FLobbyCharacterDefinition* Definition = Catalog->GetCharacterDefinition(ResolvedIndex);

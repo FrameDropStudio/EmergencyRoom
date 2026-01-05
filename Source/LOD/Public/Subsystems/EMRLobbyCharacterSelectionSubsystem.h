@@ -21,6 +21,7 @@ public:
     FOnLobbyCharacterSelectionChanged OnSelectionChanged;
 
 private:
+    int32 GetFirstCatalogCharacterIndex() const;
     FString GetSaveSlotName() const;
     void LoadSelection();
     void SaveSelection() const;

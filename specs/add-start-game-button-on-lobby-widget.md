@@ -1,4 +1,4 @@
-s# Feature: Add Start Game Button on Lobby Widget
+# Feature: Add Start Game Button on Lobby Widget
 
 ## Status: APPROVED
 

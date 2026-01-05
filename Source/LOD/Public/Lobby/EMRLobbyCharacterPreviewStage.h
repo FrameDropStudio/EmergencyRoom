@@ -8,6 +8,7 @@ class USceneComponent;
 class USkeletalMeshComponent;
 class USceneCaptureComponent2D;
 class UTextureRenderTarget2D;
+struct FTimerHandle;
 
 UCLASS()
 class LOD_API AEMRLobbyCharacterPreviewStage : public AActor
@@ -19,6 +20,9 @@ public:
 
     void SetCharacterIndex(int32 NewIndex);
     void SetRenderTarget(UTextureRenderTarget2D* InRenderTarget);
+    void CapturePreview();
+    void SetPreviewCaptureEnabled(bool bEnabled);
+    void RequestPreviewCapture();
     UTextureRenderTarget2D* GetRenderTarget() const { return RenderTarget; }
 
 protected:
@@ -37,8 +41,15 @@ protected:
 private:
     void ApplyCharacterDefinition();
     void UpdateCameraForMesh();
+    void HandleDeferredCapture();
 
     int32 CharacterIndex = INDEX_NONE;
+
+    bool bPreviewCaptureEnabled = false;
+    bool bPreviousCaptureEveryFrame = false;
+    bool bPreviousCaptureOnMovement = false;
+
+    FTimerHandle DeferredCaptureHandle;
 
     UPROPERTY(EditDefaultsOnly, Category = "Lobby|Characters")
     float PreviewFOV = 30.f;

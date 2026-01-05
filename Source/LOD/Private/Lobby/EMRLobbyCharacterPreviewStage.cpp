@@ -6,6 +6,7 @@
 #include "Framework/EMRLobbyGameState.h"
 #include "Lobby/EMRLobbyCharacterCatalog.h"
 #include "Math/RotationMatrix.h"
+#include "TimerManager.h"
 
 AEMRLobbyCharacterPreviewStage::AEMRLobbyCharacterPreviewStage()
 {
@@ -21,17 +22,30 @@ AEMRLobbyCharacterPreviewStage::AEMRLobbyCharacterPreviewStage()
     SceneCapture = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("SceneCapture"));
     SceneCapture->SetupAttachment(Root);
     SceneCapture->bCaptureEveryFrame = true;
-    SceneCapture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
-    SceneCapture->ShowOnlyComponent(PreviewMesh);
+    SceneCapture->bCaptureOnMovement = false;
+
+    // Render the full scene (no ShowOnly/Hidden lists) so Blueprint lights affect the preview.
+    SceneCapture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_RenderScenePrimitives;
+
+    // Use the same path as the main viewport (tonemapped) for a stable UI texture.
     SceneCapture->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+
     SceneCapture->PostProcessSettings.bOverride_VignetteIntensity = true;
     SceneCapture->PostProcessSettings.VignetteIntensity = 0.0f;
+
+    // Reduce sources of purple/invalid color when used in UMG.
+    SceneCapture->ShowFlags.SetAtmosphere(false);
+    SceneCapture->ShowFlags.SetFog(false);
+    SceneCapture->ShowFlags.SetBloom(true);
+    SceneCapture->ShowFlags.SetTemporalAA(true);
+    SceneCapture->ShowFlags.SetAntiAliasing(true);
 }
 
 void AEMRLobbyCharacterPreviewStage::SetCharacterIndex(int32 NewIndex)
 {
     CharacterIndex = NewIndex;
     ApplyCharacterDefinition();
+    RequestPreviewCapture();
 }
 
 void AEMRLobbyCharacterPreviewStage::SetRenderTarget(UTextureRenderTarget2D* InRenderTarget)
@@ -41,6 +55,33 @@ void AEMRLobbyCharacterPreviewStage::SetRenderTarget(UTextureRenderTarget2D* InR
     {
         SceneCapture->TextureTarget = RenderTarget;
     }
+}
+
+void AEMRLobbyCharacterPreviewStage::CapturePreview()
+{
+    if (SceneCapture)
+    {
+        SceneCapture->CaptureScene();
+    }
+}
+
+void AEMRLobbyCharacterPreviewStage::SetPreviewCaptureEnabled(bool bEnabled)
+{
+    bPreviewCaptureEnabled = bEnabled;
+    if (SceneCapture)
+    {
+        SceneCapture->bCaptureEveryFrame = bEnabled;
+    }
+}
+
+void AEMRLobbyCharacterPreviewStage::RequestPreviewCapture()
+{
+    if (!SceneCapture)
+    {
+        return;
+    }
+
+    CapturePreview();
 }
 
 void AEMRLobbyCharacterPreviewStage::ApplyCharacterDefinition()
@@ -72,7 +113,7 @@ void AEMRLobbyCharacterPreviewStage::ApplyCharacterDefinition()
     int32 ResolvedIndex = CharacterIndex;
     if (!Catalog->Characters.IsValidIndex(ResolvedIndex))
     {
-        ResolvedIndex = FMath::Clamp(Catalog->DefaultCharacterIndex, 0, Catalog->Characters.Num() - 1);
+        ResolvedIndex = 0;
     }
 
     const FLobbyCharacterDefinition* Definition = Catalog->GetCharacterDefinition(ResolvedIndex);
@@ -107,7 +148,6 @@ void AEMRLobbyCharacterPreviewStage::UpdateCameraForMesh()
     }
 
     SceneCapture->FOVAngle = PreviewFOV;
-    SceneCapture->ShowOnlyComponent(PreviewMesh);
 
     const float HalfFOVRadians = FMath::DegreesToRadians(FMath::Max(PreviewFOV, 5.f) * 0.5f);
     float Radius = PreviewMesh->Bounds.SphereRadius;
