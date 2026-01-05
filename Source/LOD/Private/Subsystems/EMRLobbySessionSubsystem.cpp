@@ -1,0 +1,583 @@
+#include "Subsystems/EMRLobbySessionSubsystem.h"
+
+#include "OnlineSubsystem.h"
+#include "OnlineSessionSettings.h"
+#include "OnlineSubsystemUtils.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "Engine/Engine.h"
+#include "GameFramework/PlayerController.h"
+#include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
+#include "Kismet/GameplayStatics.h"
+#include "Framework/EMRFrontendGameState.h"
+#include "Subsystems/EMRLobbyInviteCodeSubsystem.h"
+#include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
+#include "UI/Frontend/Utils/EMRFrontendFunctionLibrary.h"
+#include "GAS/EMRTags.h"
+#include "Framework/EMRLobbyGameState.h"
+#include "Misc/PackageName.h"
+
+void UEMRLobbySessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+
+	FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &ThisClass::HandlePostLoadMap);
+
+	IOnlineSubsystem* Subsystem = Online::GetSubsystem(GetWorld());
+	if (!Subsystem)
+	{
+		return;
+	}
+
+	IOnlineSessionPtr SessionInterface = Subsystem->GetSessionInterface();
+	if (SessionInterface.IsValid())
+	{
+		SessionInviteAcceptedHandle = SessionInterface->AddOnSessionUserInviteAcceptedDelegate_Handle(
+			FOnSessionUserInviteAcceptedDelegate::CreateUObject(this, &ThisClass::HandleSessionUserInviteAccepted));
+	}
+}
+
+void UEMRLobbySessionSubsystem::Deinitialize()
+{
+	FCoreUObjectDelegates::PostLoadMapWithWorld.RemoveAll(this);
+
+	IOnlineSubsystem* Subsystem = Online::GetSubsystem(GetWorld());
+	if (Subsystem)
+	{
+		IOnlineSessionPtr SessionInterface = Subsystem->GetSessionInterface();
+		if (SessionInterface.IsValid() && SessionInviteAcceptedHandle.IsValid())
+		{
+			SessionInterface->ClearOnSessionUserInviteAcceptedDelegate_Handle(SessionInviteAcceptedHandle);
+		}
+	}
+
+	Super::Deinitialize();
+}
+
+void UEMRLobbySessionSubsystem::HostLobbySession(APlayerController* OwningPC)
+{
+	PendingHostPlayerController = OwningPC;
+
+        if (UWorld* World = GetWorld())
+        {
+                const bool bIsStandaloneNetMode = (World->GetNetMode() == NM_Standalone);
+                const bool bCanListenTravel = bIsStandaloneNetMode
+                        && (World->WorldType == EWorldType::Game
+                                || World->WorldType == EWorldType::PIE
+                                || World->WorldType == EWorldType::GamePreview);
+                if (bCanListenTravel)
+                {
+                        const FName LobbyMap = GetLobbyMapName();
+                        const FString CurrentMapName = UGameplayStatics::GetCurrentLevelName(World, true);
+                        const FString CurrentLobbyMapName = FPackageName::GetShortName(LobbyMap.ToString());
+                        const bool bAlreadyInLobbyMap = !CurrentMapName.IsEmpty() && (CurrentMapName == CurrentLobbyMapName);
+                        if (!LobbyMap.IsNone() && !bAlreadyInLobbyMap)
+                        {
+                                bPendingHostListenTravel = true;
+                                UE_LOG(LogTemp, Log, TEXT("[LobbySessionHost] Opening listen session on %s"), *LobbyMap.ToString());
+                                UGameplayStatics::OpenLevel(World, LobbyMap, true, TEXT("listen"));
+                                return;
+                        }
+                }
+        }
+
+	IOnlineSubsystem* Subsystem = Online::GetSubsystem(GetWorld());
+	if (!Subsystem)
+	{
+		SetState(ELobbySessionState::Failed);
+		return;
+	}
+
+	IOnlineSessionPtr SessionInterface = Subsystem->GetSessionInterface();
+	if (!SessionInterface.IsValid())
+	{
+		SetState(ELobbySessionState::Failed);
+		return;
+	}
+
+
+	if (SessionInterface->GetNamedSession(GetLobbySessionName()) != nullptr)
+	{
+		DestroySessionInternal();
+		return;
+	}
+
+	CreateSessionInternal();
+}
+
+void UEMRLobbySessionSubsystem::DestroyLobbySession()
+{
+	DestroySessionInternal();
+}
+
+void UEMRLobbySessionSubsystem::DestroySessionInternal()
+{
+	IOnlineSubsystem* Subsystem = Online::GetSubsystem(GetWorld());
+	if (!Subsystem)
+	{
+		return;
+	}
+
+	IOnlineSessionPtr SessionInterface = Subsystem->GetSessionInterface();
+	if (!SessionInterface.IsValid())
+	{
+		return;
+	}
+
+	if (SessionInterface->GetNamedSession(GetLobbySessionName()) == nullptr)
+	{
+		SetState(ELobbySessionState::Idle);
+		return;
+	}
+
+	DestroySessionCompleteHandle = SessionInterface->AddOnDestroySessionCompleteDelegate_Handle(
+		FOnDestroySessionCompleteDelegate::CreateUObject(this, &ThisClass::HandleDestroySessionComplete));
+
+	SessionInterface->DestroySession(GetLobbySessionName());
+}
+
+void UEMRLobbySessionSubsystem::CreateSessionInternal()
+{
+	SetState(ELobbySessionState::Creating);
+
+	IOnlineSubsystem* Subsystem = Online::GetSubsystem(GetWorld());
+	if (!Subsystem)
+	{
+		SetState(ELobbySessionState::Failed);
+		return;
+	}
+
+	IOnlineSessionPtr SessionInterface = Subsystem->GetSessionInterface();
+	if (!SessionInterface.IsValid())
+	{
+		SetState(ELobbySessionState::Failed);
+		return;
+	}
+
+	const FName SubsystemName = Subsystem->GetSubsystemName();
+	const FName NullSubsystemName(TEXT("NULL"));
+	const FName LanSubsystemName(TEXT("LAN"));
+	const bool bIsLan = (SubsystemName == NAME_None || SubsystemName == NullSubsystemName || SubsystemName == LanSubsystemName);
+
+	FOnlineSessionSettings SessionSettings;
+	SessionSettings.bIsLANMatch = bIsLan;
+	SessionSettings.bUsesPresence = !bIsLan;
+	SessionSettings.bUseLobbiesIfAvailable = !bIsLan;
+	SessionSettings.bShouldAdvertise = true;
+	SessionSettings.bAllowJoinInProgress = true;
+        SessionSettings.bAllowJoinViaPresence = true;
+        SessionSettings.bAllowJoinViaPresenceFriendsOnly = false;
+        SessionSettings.NumPublicConnections = GetPublicConnections();
+        if (UWorld* World = GetWorld())
+        {
+                const int32 HostPort = World->URL.Port;
+                if (HostPort > 0)
+                {
+                        SessionSettings.Set(UEMRLobbyInviteCodeSubsystem::LobbyHostPortSessionKey, HostPort,
+                                EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
+                }
+        }
+
+	CreateSessionCompleteHandle = SessionInterface->AddOnCreateSessionCompleteDelegate_Handle(
+		FOnCreateSessionCompleteDelegate::CreateUObject(this, &ThisClass::HandleCreateSessionComplete));
+
+	const int32 LocalUserNum = PendingHostPlayerController.IsValid() && PendingHostPlayerController->GetLocalPlayer()
+		? PendingHostPlayerController->GetLocalPlayer()->GetControllerId()
+		: 0;
+
+	if (!SessionInterface->CreateSession(LocalUserNum, GetLobbySessionName(), SessionSettings))
+	{
+		SessionInterface->ClearOnCreateSessionCompleteDelegate_Handle(CreateSessionCompleteHandle);
+		SetState(ELobbySessionState::Failed);
+	}
+}
+
+void UEMRLobbySessionSubsystem::HandleCreateSessionComplete(FName SessionName, bool bWasSuccessful)
+{
+	IOnlineSubsystem* Subsystem = Online::GetSubsystem(GetWorld());
+	IOnlineSessionPtr SessionInterface = Subsystem ? Subsystem->GetSessionInterface() : nullptr;
+	if (SessionInterface.IsValid())
+	{
+		SessionInterface->ClearOnCreateSessionCompleteDelegate_Handle(CreateSessionCompleteHandle);
+	}
+
+	if (!bWasSuccessful)
+	{
+		PendingHostPlayerController.Reset();
+		SetState(ELobbySessionState::Failed);
+		return;
+	}
+
+	StartSessionCompleteHandle = SessionInterface->AddOnStartSessionCompleteDelegate_Handle(
+		FOnStartSessionCompleteDelegate::CreateUObject(this, &ThisClass::HandleStartSessionComplete));
+
+	SessionInterface->StartSession(SessionName);
+}
+
+void UEMRLobbySessionSubsystem::HandleStartSessionComplete(FName SessionName, bool bWasSuccessful)
+{
+	IOnlineSubsystem* Subsystem = Online::GetSubsystem(GetWorld());
+	IOnlineSessionPtr SessionInterface = Subsystem ? Subsystem->GetSessionInterface() : nullptr;
+	if (SessionInterface.IsValid())
+	{
+		SessionInterface->ClearOnStartSessionCompleteDelegate_Handle(StartSessionCompleteHandle);
+	}
+
+	if (!bWasSuccessful)
+	{
+		PendingHostPlayerController.Reset();
+		SetState(ELobbySessionState::Failed);
+		return;
+	}
+
+	SetState(ELobbySessionState::Hosting);
+	PendingHostPlayerController.Reset();
+
+	if (AEMRFrontendGameState* FrontendGameState = GetWorld() ? GetWorld()->GetGameState<AEMRFrontendGameState>() : nullptr)
+	{
+		FrontendGameState->SetLobbyHosting(true);
+	}
+
+	if (UEMRLobbyInviteCodeSubsystem* InviteCodeSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLobbyInviteCodeSubsystem>() : nullptr)
+	{
+		const FString NewCode = InviteCodeSubsystem->GenerateInviteCode();
+		if (!NewCode.IsEmpty() && InviteCodeSubsystem->UpdateSessionInviteCode(NewCode))
+		{
+			if (AEMRLobbyGameState* LobbyGameState = GetWorld() ? GetWorld()->GetGameState<AEMRLobbyGameState>() : nullptr)
+			{
+				LobbyGameState->SetLobbyInviteCode(NewCode);
+			}
+		}
+	}
+
+	if (UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(this))
+	{
+		TryPushLobbyScreen();
+	}
+}
+
+void UEMRLobbySessionSubsystem::HandleDestroySessionComplete(FName SessionName, bool bWasSuccessful)
+{
+	IOnlineSubsystem* Subsystem = Online::GetSubsystem(GetWorld());
+	IOnlineSessionPtr SessionInterface = Subsystem ? Subsystem->GetSessionInterface() : nullptr;
+	if (SessionInterface.IsValid())
+	{
+		SessionInterface->ClearOnDestroySessionCompleteDelegate_Handle(DestroySessionCompleteHandle);
+	}
+
+	if (AEMRFrontendGameState* FrontendGameState = GetWorld() ? GetWorld()->GetGameState<AEMRFrontendGameState>() : nullptr)
+	{
+		FrontendGameState->SetLobbyHosting(false);
+	}
+
+	if (bPendingReturnToFrontend)
+	{
+		APlayerController* ReturnController = PendingReturnPlayerController.IsValid()
+			? PendingReturnPlayerController.Get()
+			: (GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr);
+		bPendingReturnToFrontend = false;
+		PendingReturnPlayerController.Reset();
+		TravelToFrontend(ReturnController);
+		SetState(ELobbySessionState::Idle);
+		return;
+	}
+
+	if (PendingInviteJoinResult.IsSet())
+	{
+		FOnlineSessionSearchResult PendingResult = PendingInviteJoinResult.GetValue();
+		PendingInviteJoinResult.Reset();
+		JoinSessionInternal(PendingResult);
+		return;
+	}
+
+	if (PendingHostPlayerController.IsValid())
+	{
+		CreateSessionInternal();
+		return;
+	}
+
+	SetState(ELobbySessionState::Idle);
+}
+
+void UEMRLobbySessionSubsystem::HandleJoinSessionComplete(FName SessionName, EOnJoinSessionCompleteResult::Type Result)
+{
+	UE_LOG(LogTemp, Log, TEXT("[LobbySessionJoin] JoinSessionComplete %s Result=%d"), *SessionName.ToString(), static_cast<int32>(Result));
+	IOnlineSubsystem* Subsystem = Online::GetSubsystem(GetWorld());
+	IOnlineSessionPtr SessionInterface = Subsystem ? Subsystem->GetSessionInterface() : nullptr;
+	if (SessionInterface.IsValid())
+	{
+		SessionInterface->ClearOnJoinSessionCompleteDelegate_Handle(JoinSessionCompleteHandle);
+	}
+
+	if (Result != EOnJoinSessionCompleteResult::Success || !SessionInterface.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[LobbySessionJoin] JoinSession failed Result=%d"), static_cast<int32>(Result));
+		PendingJoinPlayerController.Reset();
+		SetState(ELobbySessionState::Failed);
+		return;
+	}
+
+	APlayerController* JoinController = PendingJoinPlayerController.IsValid()
+		? PendingJoinPlayerController.Get()
+		: (GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr);
+
+	FString ConnectString;
+	if (!JoinController || !SessionInterface->GetResolvedConnectString(SessionName, ConnectString))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[LobbySessionJoin] ResolveConnectString failed. PC=%s"), *GetNameSafe(JoinController));
+		PendingJoinPlayerController.Reset();
+		SetState(ELobbySessionState::Failed);
+		return;
+	}
+
+	bPendingShowLobbyScreen = true;
+	UE_LOG(LogTemp, Log, TEXT("[LobbySessionJoin] ClientTravel to %s (Absolute, non-seamless)"), *ConnectString);
+	JoinController->ClientTravel(ConnectString, TRAVEL_Absolute, false, FGuid());
+	PendingJoinPlayerController.Reset();
+	SetState(ELobbySessionState::Joined);
+}
+
+void UEMRLobbySessionSubsystem::HandleSessionUserInviteAccepted(bool bWasSuccessful, int32 LocalUserNum, FUniqueNetIdPtr PersonInvited, const FOnlineSessionSearchResult& SearchResult)
+{
+	if (!bWasSuccessful || !SearchResult.IsValid())
+	{
+		SetState(ELobbySessionState::Failed);
+		return;
+	}
+
+	PendingJoinPlayerController = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+
+	IOnlineSubsystem* Subsystem = Online::GetSubsystem(GetWorld());
+	IOnlineSessionPtr SessionInterface = Subsystem ? Subsystem->GetSessionInterface() : nullptr;
+	if (!SessionInterface.IsValid())
+	{
+		SetState(ELobbySessionState::Failed);
+		return;
+	}
+
+	if (SessionInterface->GetNamedSession(GetLobbySessionName()) != nullptr)
+	{
+		PendingInviteJoinResult = SearchResult;
+		DestroySessionInternal();
+		return;
+	}
+
+	JoinSessionInternal(SearchResult);
+}
+
+void UEMRLobbySessionSubsystem::JoinSessionInternal(const FOnlineSessionSearchResult& Result)
+{
+	UE_LOG(LogTemp, Log, TEXT("[LobbySessionJoin] JoinSessionInternal ResultValid=%d"), Result.IsValid() ? 1 : 0);
+	SetState(ELobbySessionState::Joining);
+
+	IOnlineSubsystem* Subsystem = Online::GetSubsystem(GetWorld());
+	IOnlineSessionPtr SessionInterface = Subsystem ? Subsystem->GetSessionInterface() : nullptr;
+	if (!SessionInterface.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[LobbySessionJoin] Invalid SessionInterface"));
+		SetState(ELobbySessionState::Failed);
+		return;
+	}
+
+	JoinSessionCompleteHandle = SessionInterface->AddOnJoinSessionCompleteDelegate_Handle(
+		FOnJoinSessionCompleteDelegate::CreateUObject(this, &ThisClass::HandleJoinSessionComplete));
+
+	const int32 LocalUserNum = PendingJoinPlayerController.IsValid() && PendingJoinPlayerController->GetLocalPlayer()
+		? PendingJoinPlayerController->GetLocalPlayer()->GetControllerId()
+		: 0;
+
+	if (!SessionInterface->JoinSession(LocalUserNum, GetLobbySessionName(), Result))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[LobbySessionJoin] JoinSession failed to start"));
+		SessionInterface->ClearOnJoinSessionCompleteDelegate_Handle(JoinSessionCompleteHandle);
+		SetState(ELobbySessionState::Failed);
+	}
+}
+
+void UEMRLobbySessionSubsystem::HandlePostLoadMap(UWorld* LoadedWorld)
+{
+	if (bPendingHostListenTravel)
+	{
+		bPendingHostListenTravel = false;
+		PendingHostPlayerController = LoadedWorld ? LoadedWorld->GetFirstPlayerController() : nullptr;
+
+		IOnlineSubsystem* Subsystem = Online::GetSubsystem(LoadedWorld);
+		IOnlineSessionPtr SessionInterface = Subsystem ? Subsystem->GetSessionInterface() : nullptr;
+		if (!SessionInterface.IsValid())
+		{
+			SetState(ELobbySessionState::Failed);
+			return;
+		}
+
+		if (SessionInterface->GetNamedSession(GetLobbySessionName()) != nullptr)
+		{
+			DestroySessionInternal();
+			return;
+		}
+
+		CreateSessionInternal();
+		return;
+	}
+
+	if (!bPendingShowLobbyScreen || !LoadedWorld)
+	{
+		return;
+	}
+
+	bPendingShowLobbyScreen = false;
+
+	if (UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(LoadedWorld))
+	{
+		TryPushLobbyScreen();
+	}
+}
+
+void UEMRLobbySessionSubsystem::TryPushLobbyScreen()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(World);
+	if (!UIManagerSubsystem)
+	{
+		return;
+	}
+
+	UEMRCommonPrimaryLayoutWidget* PrimaryLayout = UIManagerSubsystem->GetPrimaryLayoutWidget();
+	APlayerController* PrimaryPC = World->GetFirstPlayerController();
+	if (PrimaryLayout && !PrimaryLayout->IsInViewport() && PrimaryPC)
+	{
+		PrimaryLayout = UIManagerSubsystem->EnsurePrimaryLayout(PrimaryPC, PrimaryLayout->GetClass());
+	}
+
+	const bool bLayoutReady = PrimaryLayout && PrimaryLayout->IsInViewport();
+	if (!bLayoutReady)
+	{
+		const int32 MaxRetries = 20;
+		if (LobbyScreenRetryCount < MaxRetries)
+		{
+			++LobbyScreenRetryCount;
+			World->GetTimerManager().SetTimer(
+				LobbyScreenRetryHandle,
+				this,
+				&ThisClass::TryPushLobbyScreen,
+				0.1f,
+				false);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[LobbySessionHost] Lobby screen push timed out waiting for PrimaryLayout."));
+		}
+		return;
+	}
+
+	LobbyScreenRetryCount = 0;
+	World->GetTimerManager().ClearTimer(LobbyScreenRetryHandle);
+
+	UIManagerSubsystem->PushSoftWidgetToStackAsync(
+		EMRTags::UI::WidgetStack::Frontend,
+		UEMRFrontendFunctionLibrary::GetFrontendSoftWidgetClassByTag(EMRTags::UI::Widgets::LobbyScreen),
+		[](EAsyncPushWidgetState, UEMRFrontendCommonActivatableWidgetBase*) {});
+}
+
+void UEMRLobbySessionSubsystem::SetState(ELobbySessionState NewState)
+{
+	if (CurrentState == NewState)
+	{
+		return;
+	}
+
+	CurrentState = NewState;
+	OnLobbySessionStateChanged.Broadcast(CurrentState);
+}
+
+
+FName UEMRLobbySessionSubsystem::GetLobbySessionName() const
+{
+        const FName BaseName = LobbySessionName.IsNone() ? NAME_GameSession : LobbySessionName;
+#if WITH_EDITOR
+        if (UWorld* World = GetWorld())
+        {
+                if (World->WorldType == EWorldType::PIE && GEngine)
+                {
+                        if (const FWorldContext* Context = GEngine->GetWorldContextFromWorld(World))
+                        {
+                                return FName(*FString::Printf(TEXT("%s_PIE_%d"), *BaseName.ToString(), Context->PIEInstance));
+                        }
+                }
+        }
+#endif
+        return BaseName;
+}
+
+FName UEMRLobbySessionSubsystem::GetLobbyMapName() const
+{
+	if (!LobbyMapName.IsNone())
+	{
+		return LobbyMapName;
+	}
+
+	return FName(TEXT("/Game/EmergencyRoom/Maps/NewLobbyMap"));
+}
+
+FName UEMRLobbySessionSubsystem::GetFrontendMapName() const
+{
+	if (!FrontendMapName.IsNone())
+	{
+		return FrontendMapName;
+	}
+
+	return FName(TEXT("/Game/EmergencyRoom/Maps/FrontEndTestMap"));
+}
+
+int32 UEMRLobbySessionSubsystem::GetPublicConnections() const
+{
+	return DefaultPublicConnections > 0 ? DefaultPublicConnections : 8;
+}
+
+void UEMRLobbySessionSubsystem::ReturnToFrontend(APlayerController* OwningPC)
+{
+	PendingReturnPlayerController = OwningPC;
+	bPendingReturnToFrontend = true;
+
+	IOnlineSubsystem* Subsystem = Online::GetSubsystem(GetWorld());
+	IOnlineSessionPtr SessionInterface = Subsystem ? Subsystem->GetSessionInterface() : nullptr;
+	if (!SessionInterface.IsValid() || SessionInterface->GetNamedSession(GetLobbySessionName()) == nullptr)
+	{
+		TravelToFrontend(OwningPC);
+		bPendingReturnToFrontend = false;
+		PendingReturnPlayerController.Reset();
+		SetState(ELobbySessionState::Idle);
+		return;
+	}
+
+	DestroySessionInternal();
+}
+
+void UEMRLobbySessionSubsystem::TravelToFrontend(APlayerController* OwningPC)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	const FName FrontendMap = GetFrontendMapName();
+	if (FrontendMap.IsNone())
+	{
+		return;
+	}
+
+	APlayerController* TravelController = OwningPC ? OwningPC : World->GetFirstPlayerController();
+	if (TravelController && !TravelController->HasAuthority())
+	{
+		TravelController->ClientTravel(FrontendMap.ToString(), TRAVEL_Absolute, false);
+		return;
+	}
+
+	UGameplayStatics::OpenLevel(World, FrontendMap);
+}

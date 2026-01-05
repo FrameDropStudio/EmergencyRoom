@@ -1,0 +1,195 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Data/EMRNightShiftDefinition.h"
+#include "EMRNightShiftSpawnSubsystem.generated.h"
+
+class AEMRNightShiftGameState;
+class UCurveFloat;
+class UEMRDifficultyTuningData;
+
+
+USTRUCT(BlueprintType)
+struct FEMRNightShiftSpawnRequest
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    int32 SequenceId = INDEX_NONE;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    float RequestTimestamp = 0.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    EEMRNightShiftDifficultyTier RequestedDifficulty = EEMRNightShiftDifficultyTier::Standard;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    FGameplayTagContainer SourceTags;
+
+	bool operator<(const FEMRNightShiftSpawnRequest& Other) const
+	{
+		return SequenceId > Other.SequenceId; // Inverted: heap uses max-heap by default
+	}
+};
+
+
+USTRUCT(BlueprintType)
+struct FEMRNightShiftSpawnModifierDebug
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    FEMRNightShiftSpawnModifier ModifierDefinition;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    float Accumulator = 0.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    bool bEnabled = false;
+};
+
+USTRUCT(BlueprintType)
+struct FEMRNightShiftSpawnDebugInfo
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    bool bSpawningEnabled = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    float ElapsedSeconds = 0.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    float BaseAccumulator = 0.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    int32 ActivePatientCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    int32 PendingRequestCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    int32 SpawnSequenceCounter = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    bool bImmediateRequestPending = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    float BaseSpawnRatePerSecond = 0.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    float DifficultySpawnRateMultiplier = 1.0f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    float PlayerCountMultiplier = 1.0f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    FEMRNightShiftSpawnProfile ActiveProfile;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    TArray<FEMRNightShiftSpawnModifierDebug> Modifiers;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    TArray<FEMRNightShiftSpawnRequest> PendingRequests;
+};
+
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FNightShiftSpawnRequestNative, const FEMRNightShiftSpawnRequest&);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FNightShiftSpawnRequestBP, const FEMRNightShiftSpawnRequest&, Request);
+
+UCLASS()
+class LOD_API UEMRNightShiftSpawnSubsystem : public UTickableWorldSubsystem
+{
+    GENERATED_BODY()
+
+public:
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+    virtual void Deinitialize() override;
+    virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+    virtual void Tick(float DeltaTime) override;
+    virtual TStatId GetStatId() const override;
+
+    bool StartNightShiftSpawning(const UEMRNightShiftDefinition* Definition);
+    void StopNightShiftSpawning();
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
+    void SetSpawnModifierEnabled(FGameplayTag ModifierTag, bool bEnabled);
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
+    void NotifyActivePatientReleased();
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
+    void RequestImmediateSpawn(const FGameplayTagContainer& SourceTags = FGameplayTagContainer());
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
+    int32 GetPendingRequestCount() const { return PendingSpawnRequests.Num(); }
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
+    int32 GetActivePatientCount() const { return ActivePatientCount; }
+
+    bool IsSpawning() const { return bSpawningEnabled; }
+
+    FNightShiftSpawnRequestNative& OnSpawnRequestReady() { return SpawnRequestNativeDelegate; }
+
+    UPROPERTY(BlueprintAssignable, Category = "EMR|NightShift|Spawning")
+    FNightShiftSpawnRequestBP OnSpawnRequestReady_BP;
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
+    FEMRNightShiftSpawnDebugInfo GetDebugInfo() const;
+
+private:
+    struct FSpawnModifierState
+    {
+        FEMRNightShiftSpawnModifier ModifierDefinition;
+        TObjectPtr<UCurveFloat> SpawnCurve = nullptr;
+        float Accumulator = 0.f;
+        bool bEnabled = false;
+    };
+
+    void ResetRuntimeState();
+    bool EnsureServerContext() const;
+    float ApplySpawnRateMultipliers(float BaseRate) const;
+    void LoadDifficultyTuningData();
+    int32 GetConnectedPlayerCount() const;
+    void GenerateBaseRequests(float DeltaTime);
+    void GenerateModifierRequests(float DeltaTime);
+    void PumpQueue();
+    bool TrySpawnPatient(const FEMRNightShiftSpawnRequest& Request);
+    FTransform BuildSpawnTransform() const;
+    void EnqueueSpawnRequest(const FGameplayTagContainer& SourceTags);
+    void EnqueueImmediateRequest(const FGameplayTagContainer& SourceTags);
+    AEMRNightShiftGameState* GetNightShiftGameState() const;
+
+    FVector ComputeSpawnOffset() const;
+
+    TWeakObjectPtr<const UEMRNightShiftDefinition> ActiveDefinition;
+    FEMRNightShiftSpawnProfile ActiveProfile;
+
+    float BaseSpawnRatePerSecond = 0.f;
+	
+    TArray<FSpawnModifierState> ModifierStates;
+
+    bool bSpawningEnabled = false;
+    bool bImmediateRequestPending = false;
+    float ElapsedSeconds = 0.f;
+    float BaseAccumulator = 0.f;
+    int32 ActivePatientCount = 0;
+    int32 SpawnSequenceCounter = 0;
+
+    TArray<FEMRNightShiftSpawnRequest> PendingSpawnRequests;
+
+    UPROPERTY()
+    TObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuning = nullptr;
+
+    float DifficultySpawnRateMultiplier = 1.0f;
+    float PlayerCountMultiplier = 1.0f;
+
+    FNightShiftSpawnRequestNative SpawnRequestNativeDelegate;
+
+    int32 GetMaxPendingRequestCount() const;
+	
+    float SpawnOffsetSpacing = 300.f;
+	
+    int32 SpawnOffsetColumns = 3;
+
+    mutable int32 SpawnOffsetCounter = 0;
+};

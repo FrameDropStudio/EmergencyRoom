@@ -1,0 +1,82 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
+#include "EMRFrontendLobbyScreenWidget.generated.h"
+
+class UEMRFrontendCommonButtonBase;
+class UCommonTextBlock;
+class UEditableTextBox;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSocialsWidgetPushed, UEMRFrontendCommonActivatableWidgetBase*, PushedWidget);
+
+/**
+ * 
+ */
+UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
+class LOD_API UEMRFrontendLobbyScreenWidget : public UEMRFrontendCommonActivatableWidgetBase
+{
+	GENERATED_BODY()
+
+public:
+	UEMRFrontendLobbyScreenWidget(const FObjectInitializer& ObjectInitializer);
+
+protected:
+	virtual void NativeOnInitialized() override;
+
+public:
+	UPROPERTY(BlueprintAssignable, Category = "EMR|Lobby Screen")
+	FOnSocialsWidgetPushed OnSocialsWidgetPushed;
+
+	UPROPERTY(BlueprintReadOnly, Category = "EMR|Lobby Screen")
+	TWeakObjectPtr<UEMRFrontendCommonActivatableWidgetBase> LastPushedSocialsWidget;
+
+private:
+	UFUNCTION(BlueprintCallable)
+	void HandleSocialsButtonClicked();
+
+	UFUNCTION(BlueprintCallable)
+	void HandleReadyButtonClicked();
+
+	UFUNCTION()
+	void HandleValidateInviteCodeClicked();
+
+	UFUNCTION()
+	void HandleRegenerateInviteCodeClicked();
+
+	UFUNCTION()
+	void HandleBackToMenuClicked();
+
+	void RefreshInviteCodeDisplay(const FString& NewCode);
+
+	//***** Bound Widgets *****//
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
+	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_InviteFriends;
+	
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
+	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Ready;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
+	TObjectPtr<UCommonTextBlock> CommonTextBlock_InviteCode;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
+	TObjectPtr<UEditableTextBox> EditableTextBox_InviteCode;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
+	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_ValidateInviteCode;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
+	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_RegenerateInviteCode;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
+	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_BackToMenu;
+	//***** Bound Widgets *****//
+	
+	
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Lobby Screen")
+	TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> SocialsScreenWidgetClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Lobby Screen", meta = (Categories = "EMR.UI.WidgetStack"))
+	FGameplayTag SocialsScreenStackTag;
+};

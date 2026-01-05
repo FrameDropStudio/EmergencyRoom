@@ -1,0 +1,102 @@
+﻿
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
+#include "EMRItemData.generated.h"
+
+class UEMRItemData;
+class UStaticMesh;
+class UGameplayEffect;
+class AActor;
+
+USTRUCT()
+struct FItemCollection
+{
+	GENERATED_BODY()
+public:
+	FItemCollection();
+	FItemCollection(const TArray<const UEMRItemData*>& InItem);
+	void AddItem(const UEMRItemData* NewItem, const bool bAddUnique = false);
+	bool Contains(const UEMRItemData* Item) const;
+	const TArray<const UEMRItemData*>& GetItems() const;
+	
+private:
+	UPROPERTY()
+	TArray<const UEMRItemData*> Items;
+};
+
+
+UENUM(BlueprintType)
+enum class EShopItemCategory : uint8
+{
+	PhysicalCare,       // Bandage, Suture, Cast, Splint, Sling
+	InjectableMeds,     // IV : Thrombolysis, Antibiotic, Insulin, Adrenaline
+	OralMeds,           // Pills : Analgesic, Aspirin, Corticosteroid
+	LifeSupport,        // Oxygen, Hydration, Observation
+};
+
+
+UCLASS()
+class LOD_API UEMRItemData : public UPrimaryDataAsset
+{
+	GENERATED_BODY()
+
+public:
+	virtual FPrimaryAssetId GetPrimaryAssetId() const override;
+	static FPrimaryAssetType GetShopItemAssetType();
+
+    UTexture2D* GetItemIcon() const;
+    FText GetItemName() const { return ItemName; }
+    FText GetItemDescription() const { return ItemDescription; }
+    bool IsItemConsumable() const { return bItemConsumable; }
+    TSubclassOf<UGameplayEffect> GetItemConsumedEffect() const { return ItemConsumedEffect; }
+    int32 GetItemPrice() const { return ItemPrice; }
+    FGameplayTag GetItemType() const { return ItemType; }
+	FGameplayTag GetUseItemTag() const { return UseItemTag; }
+    TSubclassOf<AActor> GetWorldItemClass() const { return WorldItemClass; }
+    UStaticMesh* GetWorldItemMesh() const;
+    FVector GetFirstPersonMeshRelativeLocation() const { return FirstPersonMeshRelativeLocation; }
+    FRotator GetFirstPersonMeshRelativeRotation() const { return FirstPersonMeshRelativeRotation; }
+    FVector GetFirstPersonMeshRelativeScale() const { return FirstPersonMeshRelativeScale; }
+	
+private:
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
+	TSoftObjectPtr<UTexture2D> ItemIcon = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
+	FText ItemName = FText();
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
+	FText ItemDescription = FText();
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (InlineEditConditionToggle))
+	bool bItemConsumable = false;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
+    int32 ItemPrice = 0.f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (EditCondition = "bItemConsumable"))
+    TSubclassOf<UGameplayEffect> ItemConsumedEffect = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
+    FGameplayTag ItemType;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
+	FGameplayTag UseItemTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
+    TSubclassOf<AActor> WorldItemClass = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
+    TSoftObjectPtr<UStaticMesh> WorldItemMesh = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
+    FVector FirstPersonMeshRelativeLocation = FVector::ZeroVector;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
+    FRotator FirstPersonMeshRelativeRotation = FRotator::ZeroRotator;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
+    FVector FirstPersonMeshRelativeScale = FVector::OneVector;
+};

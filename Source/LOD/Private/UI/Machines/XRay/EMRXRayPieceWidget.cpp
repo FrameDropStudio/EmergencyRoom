@@ -1,0 +1,231 @@
+﻿
+#include "UI/Machines/XRay/EMRXRayPieceWidget.h"
+#include "Components/Image.h"
+#include "Components/Button.h"
+#include "Components/Border.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "UI/Machines/XRay/EMRXRayMachineTaskWidget.h"
+
+
+void UEMRXRayPieceWidget::NativeConstruct()
+{
+    Super::NativeConstruct();
+
+    if (Button_Piece)
+    {
+        Button_Piece->OnClicked.AddDynamic(this, &UEMRXRayPieceWidget::OnPieceButtonClicked);
+        Button_Piece->SetBackgroundColor(FLinearColor::Transparent);
+    }
+
+    UpdateVisualFeedback();
+}
+
+
+void UEMRXRayPieceWidget::NativeDestruct()
+{
+    if (Button_Piece)
+    {
+        Button_Piece->OnClicked.RemoveDynamic(this, &UEMRXRayPieceWidget::OnPieceButtonClicked);
+    }
+
+    Super::NativeDestruct();
+}
+
+
+void UEMRXRayPieceWidget::InitializePiece(const FEMRXRayPieceData& InPieceData)
+{
+    PieceID = InPieceData.PieceID;
+    CorrectPosition = InPieceData.CorrectPosition;
+    CurrentPosition = InPieceData.CurrentPosition;
+    bCorrectlyPlaced = InPieceData.bCorrectlyPlaced;
+
+    if (Image_Piece && InPieceData.PieceTexture)
+    {
+    	FSlateBrush Brush;
+    	Brush.SetResourceObject(InPieceData.PieceTexture);
+    	
+    	Brush.SetUVRegion(FBox2D(InPieceData.UVPosition,InPieceData.UVPosition + InPieceData.UVSize));
+
+    	const FVector2D TextureSize(InPieceData.PieceTexture->GetSizeX(), InPieceData.PieceTexture->GetSizeY());
+    	const FVector2D PieceSizeInPixels = InPieceData.UVSize * TextureSize;
+
+    	Brush.ImageSize = PieceSizeInPixels;
+    	Brush.DrawAs = ESlateBrushDrawType::Image;
+    	Brush.Tiling = ESlateBrushTileType::NoTile;
+        
+    	Image_Piece->SetBrush(Brush);
+
+    	if (Button_Piece)
+    	{
+    		if (UCanvasPanelSlot* ButtonSlot = Cast<UCanvasPanelSlot>(Button_Piece->Slot))
+    		{
+    			ButtonSlot->SetSize(PieceSizeInPixels);
+    		}
+    	}
+    }
+
+    UpdateVisualFeedback();
+}
+
+
+void UEMRXRayPieceWidget::SetCurrentPosition(FVector2D NewPosition)
+{
+    CurrentPosition = NewPosition;
+}
+
+
+void UEMRXRayPieceWidget::SetCorrectlyPlaced(bool bCorrect)
+{
+    bCorrectlyPlaced = bCorrect;
+    UpdateVisualFeedback();
+}
+
+
+void UEMRXRayPieceWidget::UpdateVisualFeedback()
+{
+    if (!Image_Piece)
+    {
+        return;
+    }
+
+    FLinearColor TargetColor;
+
+    if (bDragging)
+    {
+        TargetColor = DraggingColor;
+    }
+    else if (bCorrectlyPlaced)
+    {
+        TargetColor = CorrectColor;
+    }
+    else
+    {
+        TargetColor = NormalColor;
+    }
+
+    Image_Piece->SetColorAndOpacity(TargetColor);
+
+	if (Border_Validation)
+	{
+		if (bCorrectlyPlaced)
+		{
+			Border_Validation->SetBrushColor(FLinearColor::Green);
+		}
+		else
+		{
+			Border_Validation->SetBrushColor(FLinearColor::Transparent);
+		}
+	}
+}
+
+
+void UEMRXRayPieceWidget::StartDragging()
+{
+    if (bDragging)
+    {
+        return;
+    }
+
+    bDragging = true;
+    UpdateVisualFeedback();
+
+    OnPiecePickedUp.Broadcast(this);
+}
+
+
+void UEMRXRayPieceWidget::StopDragging()
+{
+    if (!bDragging)
+    {
+        return;
+    }
+
+    bDragging = false;
+    UpdateVisualFeedback();
+
+    OnPieceDropped.Broadcast(this, CurrentPosition);
+}
+
+
+FReply UEMRXRayPieceWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (bCorrectlyPlaced)
+	{
+		return FReply::Handled();
+	}
+	
+	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+	{
+		if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Slot))
+		{
+			UCanvasPanel* ParentCanvas = Cast<UCanvasPanel>(GetParent());
+			if (ParentCanvas)
+			{
+				FVector2D ScreenSpacePosition = InMouseEvent.GetScreenSpacePosition();
+				FVector2D LocalPositionInCanvas = ParentCanvas->GetCachedGeometry().AbsoluteToLocal(ScreenSpacePosition);
+
+				DragOffset = LocalPositionInCanvas - CanvasSlot->GetPosition();
+				
+
+				StartDragging();
+
+				// ✅ Capturer la souris pour suivre en dehors du widget
+				return FReply::Handled()
+					.CaptureMouse(TakeWidget())
+					.DetectDrag(TakeWidget(), EKeys::LeftMouseButton);
+			}
+		}
+	}
+
+    return FReply::Unhandled();
+}
+
+
+FReply UEMRXRayPieceWidget::NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+    if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton && bDragging)
+    {
+        StopDragging();
+    	return FReply::Handled().ReleaseMouseCapture();
+    }
+
+    return FReply::Unhandled();
+}
+
+
+FReply UEMRXRayPieceWidget::NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (bDragging && !InMouseEvent.IsMouseButtonDown(EKeys::LeftMouseButton))
+	{
+		StopDragging();
+		return FReply::Handled().ReleaseMouseCapture();
+		return FReply::Handled();
+	}
+	
+	if (bDragging)
+	{
+		if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Slot))
+		{
+			UCanvasPanel* ParentCanvas = Cast<UCanvasPanel>(GetParent());
+			if (ParentCanvas)
+			{
+				FVector2D ScreenSpacePosition = InMouseEvent.GetScreenSpacePosition();
+				FVector2D LocalPositionInCanvas = ParentCanvas->GetCachedGeometry().AbsoluteToLocal(ScreenSpacePosition);
+				FVector2D NewPosition = LocalPositionInCanvas - DragOffset;
+
+				CurrentPosition = NewPosition;
+				CanvasSlot->SetPosition(NewPosition);
+
+				return FReply::Handled();
+			}
+		}
+	}
+	
+    return FReply::Unhandled();
+}
+
+
+void UEMRXRayPieceWidget::OnPieceButtonClicked()
+{
+}

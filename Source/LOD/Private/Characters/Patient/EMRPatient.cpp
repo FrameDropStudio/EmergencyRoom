@@ -1,0 +1,632 @@
+#include "Characters/Patient/EMRPatient.h"
+
+#include "GAS/EMRAbilitySystemComponent.h"
+#include "GAS/EMRTags.h"
+#include "Data/EMRAttributeToTagMapping.h"
+#include "Characters/Patient/EMRPatientData.h"
+#include "Components/CapsuleComponent.h"
+#include "Engine/StreamableManager.h"
+#include "Framework/EMRAssetManager.h"
+#include "Subsystems/EMRNavigationIntentSubsystem.h"
+#include "GAS/Attributes/EMRPatientAttributeSet.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Data/EMRDifficultyTuningData.h"
+#include "Interaction/EMRInteractableComponent.h"
+#include "Subsystems/EMRNightShiftSpawnSubsystem.h"
+#include "Framework/EMRNightShiftGameState.h"
+#include "GameplayTagContainer.h"
+#include "GameplayEffectTypes.h"
+#include "Framework/EMRNightShiftGameMode.h"
+#include "NavMesh/RecastNavMesh.h"
+#include "Net/UnrealNetwork.h"
+#include "Subsystems/EMRSubsystemConfig.h"
+
+
+AEMRPatient::AEMRPatient()
+{
+    AbilitySystemComponent = CreateDefaultSubobject<UEMRAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
+    AttributeSet = CreateDefaultSubobject<UEMRPatientAttributeSet>(TEXT("AttributeSet"));
+
+    InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
+
+	GetCapsuleComponent()->InitCapsuleSize(25.f, 92.f);
+
+    if (UCharacterMovementComponent* PatientMovement = GetCharacterMovement())
+    {
+	    PatientMovement->bUseRVOAvoidance = false;
+
+    	FNavAgentProperties& NavProps = PatientMovement->NavAgentProps;
+
+    	NavProps.AgentRadius                   = 15.f;
+    	NavProps.AgentHeight                   = 95.f;
+    	NavProps.AgentStepHeight               = -1.f;   // -1 = laisse le NavData décider
+    	NavProps.NavWalkingSearchHeightScale   = 0.5f;
+    	NavProps.PreferredNavData              = ARecastNavMesh::StaticClass();
+
+    	// Capacités de l’agent
+    	NavProps.bCanCrouch = true;
+    	NavProps.bCanJump   = true;
+    	NavProps.bCanWalk   = true;
+    	NavProps.bCanSwim   = true;
+    	NavProps.bCanFly    = false;
+    }
+}
+
+
+void AEMRPatient::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
+{
+        Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+        DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, PatientDataID, COND_None, REPNOTIFY_Always);
+        DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, bCanReceiveTreatment, COND_None, REPNOTIFY_Always);
+        DOREPLIFETIME(ThisClass, FullName);
+        DOREPLIFETIME(ThisClass, Age);
+        DOREPLIFETIME(ThisClass, BloodType);
+}
+
+
+UAbilitySystemComponent* AEMRPatient::GetAbilitySystemComponent() const
+{
+	return AbilitySystemComponent;
+}
+
+
+FGameplayEventData AEMRPatient::GetInteractionEventData_Implementation(AActor* InterActor) const
+{
+    if (InteractableComponent)
+    {
+        FGameplayEventData EventData = InteractableComponent->BuildInteractionEventData(InterActor);
+        EventData.Instigator = InterActor;
+        EventData.Target = this;
+        return EventData;
+    }
+
+    return FGameplayEventData();
+}
+
+FText AEMRPatient::GetInteractableDisplayName_Implementation() const
+{
+        if (!FullName.IsEmpty())
+        {
+                return FullName;
+        }
+
+        return InteractableComponent ? InteractableComponent->GetDisplayName() : FText::FromString(GetName());
+}
+
+bool AEMRPatient::IsInteractableEnabled_Implementation() const
+{
+        return bCanReceiveTreatment && (InteractableComponent ? InteractableComponent->IsEnabled() : true);
+}
+
+
+void AEMRPatient::BeginPlay()
+{
+    Super::BeginPlay();
+
+    if (HasAuthority())
+    {
+        AbilitySystemComponent->InitAbilityActorInfo(this, this);
+        BuildAttributeToTagMap();
+        RegisterPatienceChangeDelegate();
+
+        if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+        {
+            NavigationSubsystem->RegisterPatient(this);
+        }
+    }
+}
+
+void AEMRPatient::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (HasAuthority())
+    {
+        UnregisterPatienceChangeDelegate();
+
+        if (UWorld* World = GetWorld())
+        {
+            if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+            {
+                SpawnSubsystem->NotifyActivePatientReleased();
+            }
+        }
+    }
+
+    Super::EndPlay(EndPlayReason);
+}
+
+
+void AEMRPatient::InitializeFromPatientData(const UEMRPatientData* InPatientData)
+{
+	if (!InPatientData)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[EMRPatientCharacter] Attempted to initialize with null PatientData"));
+		return;
+	}
+
+        PatientData = InPatientData;
+
+        if (HasAuthority())
+        {
+                PatientDataID = InPatientData->GetPrimaryAssetId();
+                GenerateIdentityFromData();
+
+                ApplyPatientAttributes();
+                RegisterPatienceChangeDelegate();
+                GrantStartupAbilities();
+                GrantStartupEffects();
+
+                float OvertimeMultiplier = 1.0f;
+                if (const UWorld* World = GetWorld())
+                {
+                    if (const AEMRNightShiftGameState* RunGS = World->GetGameState<AEMRNightShiftGameState>())
+                    {
+                        OvertimeMultiplier = RunGS->GetOvertimePatienceDrainMultiplier();
+                    }
+                }
+
+                RefreshPatienceDrainEffect(OvertimeMultiplier);
+                ApplyPathologyTags();
+        }
+}
+
+
+void AEMRPatient::ApplyPathologyTags()
+{
+    if (!PatientData || !HasAuthority())
+    {
+        return;
+    }
+
+    UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+    if (!ASC)
+    {
+        return;
+    }
+
+    TSubclassOf<UGameplayEffect> TagEffect = PatientData->GetAddTagToPatientEffect();
+    if (!TagEffect)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] AddTagToPatientEffect not defined for %s"), *GetName());
+        return;
+    }
+
+    const FGameplayTagContainer Pathologies = PatientData->GetPathologies();
+    if (Pathologies.IsEmpty())
+    {
+        return;
+    }
+
+    FGameplayEffectContextHandle EffectContext = ASC->MakeEffectContext();
+    EffectContext.AddSourceObject(this);
+
+    for (const FGameplayTag& PathologyTag : Pathologies)
+    {
+        if (!PathologyTag.IsValid())
+        {
+            continue;
+        }
+
+        FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(TagEffect, 1.0f, EffectContext);
+        if (SpecHandle.IsValid())
+        {
+            SpecHandle.Data->DynamicGrantedTags.AddTag(PathologyTag);
+            ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+        }
+    }
+}
+
+
+void AEMRPatient::LoadPatientDataFromID()
+{
+	if (!PatientDataID.IsValid())
+	{
+		return;
+	}
+
+	UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
+	FStreamableDelegate LoadDelegate;
+	LoadDelegate.BindLambda([this]()
+	{
+		UObject* LoadedAsset = UEMRAssetManager::Get().GetPrimaryAssetObject(PatientDataID);
+		PatientData = Cast<UEMRPatientData>(LoadedAsset);
+
+                if (PatientData)
+                {
+                        BuildAttributeToTagMap();
+                }
+                else
+                {
+                        UE_LOG(LogTemp, Error, TEXT("[Client] Failed to load PatientData from ID: %s"), *PatientDataID.ToString());
+                }
+        });
+
+	AssetManager.LoadPrimaryAsset(PatientDataID, TArray<FName>(), LoadDelegate);
+}
+
+
+void AEMRPatient::ApplyPatientAttributes()
+{
+        if (!PatientData || !GetAbilitySystemComponent() || !HasAuthority())
+        {
+		return;
+	}
+
+	TSubclassOf<UGameplayEffect> InitEffect = PatientData->GetInitializationEffect();
+	if (!InitEffect)
+	{
+		return;
+	}
+
+	FGameplayEffectContextHandle EffectContext = GetAbilitySystemComponent()->MakeEffectContext();
+	EffectContext.AddSourceObject(this);
+
+        FGameplayEffectSpecHandle SpecHandle = GetAbilitySystemComponent()->MakeOutgoingSpec(
+                InitEffect,
+                1.0f,
+                EffectContext
+        );
+
+        if (SpecHandle.IsValid())
+        {
+                const float InitialPatience = GetInitialPatienceForSeverity();
+                const FGameplayTag PatienceTag = GetAttributeTag(UEMRPatientAttributeSet::GetPatienceAttribute());
+                const FGameplayTag MaxPatienceTag = GetAttributeTag(UEMRPatientAttributeSet::GetMaxPatienceAttribute());
+
+                const TArray<FEMRAttributeValue> VitalStats = PatientData->GetDefaultVitalStats();
+                if (VitalStats.Num() == 0)
+                {
+                        UE_LOG(LogTemp, Warning, TEXT("[Server] No vital stats defined for patient data %s"), *PatientData->GetName());
+                }
+
+                for (const FEMRAttributeValue& Stat : VitalStats)
+                {
+                        if (Stat.Attribute.IsValid())
+                        {
+                                if (Stat.Attribute == UEMRPatientAttributeSet::GetPatienceAttribute()
+                                        || Stat.Attribute == UEMRPatientAttributeSet::GetMaxPatienceAttribute())
+                                {
+                                        continue;
+                                }
+
+                                FGameplayTag AttributeTag = GetAttributeTag(Stat.Attribute);
+                                if (AttributeTag.IsValid())
+                                {
+                                        SpecHandle.Data->SetSetByCallerMagnitude(AttributeTag, Stat.Value);
+                                }
+                                else
+                                {
+                                        UE_LOG(LogTemp, Error, TEXT("[Server] Missing tag mapping for attribute %s on patient %s"),
+                                                        *Stat.Attribute.GetName(), *GetName());
+                                }
+                        }
+                }
+
+                if (InitialPatience > 0.0f)
+                {
+                        if (PatienceTag.IsValid())
+                        {
+                                SpecHandle.Data->SetSetByCallerMagnitude(PatienceTag, InitialPatience);
+                        }
+                        else
+                        {
+                                UE_LOG(LogTemp, Error, TEXT("[Server] Missing tag mapping for patience attribute on patient %s"), *GetName());
+                        }
+
+                        if (MaxPatienceTag.IsValid())
+                        {
+                                SpecHandle.Data->SetSetByCallerMagnitude(MaxPatienceTag, InitialPatience);
+                        }
+                        else
+                        {
+                                UE_LOG(LogTemp, Error, TEXT("[Server] Missing tag mapping for max patience attribute on patient %s"), *GetName());
+                        }
+                }
+
+                GetAbilitySystemComponent()->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+        }
+}
+
+
+void AEMRPatient::GrantStartupAbilities()
+{
+	if (!PatientData || !GetAbilitySystemComponent() || !HasAuthority())
+	{
+		return;
+	}
+
+	
+	const TArray<TSubclassOf<UGameplayAbility>>& Abilities = PatientData->GetStartupAbilities();
+	for (const TSubclassOf<UGameplayAbility>& AbilityClass : Abilities)
+	{
+		if (AbilityClass)
+		{
+			if (!GetAbilitySystemComponent()->FindAbilitySpecFromClass(AbilityClass))
+			{
+				GetAbilitySystemComponent()->GiveAbility(FGameplayAbilitySpec(AbilityClass, 1, INDEX_NONE, this));
+			}
+		}
+	}
+}
+
+
+void AEMRPatient::GrantStartupEffects()
+{
+        if (!PatientData || !GetAbilitySystemComponent() || !HasAuthority())
+        {
+                return;
+        }
+
+	const TArray<TSubclassOf<UGameplayEffect>>& Effects = PatientData->GetStartupEffects();
+	for (const TSubclassOf<UGameplayEffect>& Effect : Effects)
+	{
+		if (Effect)
+		{
+			FGameplayEffectContextHandle EffectContext = GetAbilitySystemComponent()->MakeEffectContext();
+			EffectContext.AddSourceObject(this);
+
+			FGameplayEffectSpecHandle SpecHandle = GetAbilitySystemComponent()->MakeOutgoingSpec(
+				Effect,
+				1.0f,
+				EffectContext
+			);
+
+			if (SpecHandle.IsValid())
+			{
+				GetAbilitySystemComponent()->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+                        }
+                }
+        }
+}
+
+void AEMRPatient::RefreshPatienceDrainEffect(float OvertimeMultiplier)
+{
+        if (!HasAuthority())
+        {
+                return;
+        }
+
+        if (!PatientData || !GetAbilitySystemComponent())
+        {
+                return;
+        }
+
+        UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+        if (ActivePatienceDrainEffectHandle.IsValid())
+        {
+                ASC->RemoveActiveGameplayEffect(ActivePatienceDrainEffectHandle);
+                ActivePatienceDrainEffectHandle.Invalidate();
+        }
+
+        TSubclassOf<UGameplayEffect> PatienceDrainEffect = PatientData->GetPatienceDrainEffect();
+        if (!PatienceDrainEffect)
+        {
+                return;
+        }
+
+        FGameplayEffectContextHandle EffectContext = ASC->MakeEffectContext();
+        EffectContext.AddSourceObject(this);
+
+        FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(PatienceDrainEffect, OvertimeMultiplier, EffectContext);
+        if (SpecHandle.IsValid())
+        {
+                ActivePatienceDrainEffectHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+        }
+}
+
+
+void AEMRPatient::ResetForPooling()
+{
+    if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+    {
+            ASC->CancelAllAbilities();
+            ASC->ClearAllAbilities();
+            ASC->RemoveAllGameplayCues();
+
+                const FGameplayEffectQuery RemoveAllEffects = FGameplayEffectQuery::MakeQuery_MatchAllEffectTags(FGameplayTagContainer());
+            ASC->RemoveActiveEffects(RemoveAllEffects);
+            ASC->ForceReplication();
+    }
+
+    TArray<UActorComponent*> Components;
+    GetComponents(Components);
+    for (UActorComponent* Component : Components)
+    {
+        if (Component && Component->ComponentHasTag(EMRTags::Component::TreatmentAttachment.GetModuleName()))
+        {
+            Component->DestroyComponent();
+        }
+    }
+
+    UnregisterPatienceChangeDelegate();
+
+        PatientData = nullptr;
+        PatientDataID = FPrimaryAssetId();
+        bCanReceiveTreatment = false;
+        FullName = FText();
+        Age = 0;
+        BloodType = FGameplayTag::EmptyTag;
+        ActivePatienceDrainEffectHandle.Invalidate();
+        CachedDifficultyTuning.Reset();
+}
+
+
+void AEMRPatient::RegisterPatienceChangeDelegate()
+{
+        if (PatienceChangeDelegateHandle.IsValid() || !HasAuthority())
+        {
+                return;
+        }
+
+        if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+        {
+                PatienceChangeDelegateHandle = ASC->GetGameplayAttributeValueChangeDelegate(UEMRPatientAttributeSet::GetPatienceAttribute())
+                        .AddUObject(this, &ThisClass::HandlePatienceChanged);
+        }
+}
+
+void AEMRPatient::UnregisterPatienceChangeDelegate()
+{
+        if (!PatienceChangeDelegateHandle.IsValid())
+        {
+                return;
+        }
+
+        if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+        {
+                ASC->GetGameplayAttributeValueChangeDelegate(UEMRPatientAttributeSet::GetPatienceAttribute()).Remove(PatienceChangeDelegateHandle);
+        }
+
+        PatienceChangeDelegateHandle = FDelegateHandle();
+}
+
+void AEMRPatient::HandlePatienceChanged(const FOnAttributeChangeData& ChangeData)
+{
+        if (!HasAuthority() || ChangeData.NewValue > 0.f)
+        {
+                return;
+        }
+
+        UnregisterPatienceChangeDelegate();
+
+        if (UWorld* World = GetWorld())
+        {
+                if (AEMRNightShiftGameMode* NightShiftGameMode = World->GetAuthGameMode<AEMRNightShiftGameMode>())
+                {
+                        NightShiftGameMode->HandlePatientOutOfPatience(this);
+                }
+        }
+}
+
+
+void AEMRPatient::BuildAttributeToTagMap()
+{
+        if (!CachedAttributeToTagMap.IsEmpty()) return;
+	
+	TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
+	UEMRAssetManager::Get().CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
+	
+	if (LoadedSubsystemConfig.Num() <= 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] SubsystemConfig not loaded"));
+		return;
+	}
+
+	UDataTable* AttributeToTagMap = LoadedSubsystemConfig[0]->GetAttributeToTagMapping();
+	if (!AttributeToTagMap)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] AttributeToTagMap is not set"));
+		return;
+	}
+
+	static const FString Context(TEXT("AttributeToTagMap"));
+	TArray<FEMRAttributeToTagMapping*> Rows;
+	AttributeToTagMap->GetAllRows(Context, Rows);
+
+	for (const FEMRAttributeToTagMapping* Row : Rows)
+	{
+		if (!Row)
+		{
+			continue;
+		}
+
+		CachedAttributeToTagMap.FindOrAdd(Row->Attribute) = Row->Tag;	
+	}
+}
+
+
+FGameplayTag AEMRPatient::GetAttributeTag(const FGameplayAttribute& Attribute) const
+{
+        if (CachedAttributeToTagMap.Num() == 0)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] CachedAttributeToTagMap is empty, call BuildAttributeToTagMap first"));
+        return FGameplayTag::EmptyTag;
+    }
+
+    const FGameplayTag* Tag = CachedAttributeToTagMap.Find(Attribute);
+    return Tag ? *Tag : FGameplayTag::EmptyTag;
+}
+
+
+void AEMRPatient::OnRep_PatientDataID()
+{
+        if (!PatientDataID.IsValid())
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[Client] Received invalid PatientDataID"));
+                return;
+        }
+        LoadPatientDataFromID();
+
+        BuildAttributeToTagMap();
+}
+
+
+void AEMRPatient::GenerateIdentityFromData()
+{
+    if (!PatientData)
+    {
+        return;
+    }
+
+    const FText RandomName = PatientData->GetRandomName();
+    if (!RandomName.IsEmpty())
+    {
+        FullName = RandomName;
+    }
+
+    Age = PatientData->GetRandomAge();
+
+    const FGameplayTag RandomBloodType = PatientData->GetRandomBloodType();
+    BloodType = RandomBloodType.IsValid() ? RandomBloodType : FGameplayTag::EmptyTag;
+}
+
+
+const UEMRDifficultyTuningData* AEMRPatient::GetDifficultyTuning() const
+{
+        if (CachedDifficultyTuning.IsValid())
+        {
+                return CachedDifficultyTuning.Get();
+        }
+
+        TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
+        UEMRAssetManager::Get().CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
+
+        if (LoadedSubsystemConfig.Num() <= 0)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] SubsystemConfig not loaded, cannot fetch DifficultyTuning"));
+                return nullptr;
+        }
+
+        CachedDifficultyTuning = LoadedSubsystemConfig[0]->GetDifficultyTuning();
+        if (!CachedDifficultyTuning.IsValid())
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] DifficultyTuning not set in SubsystemConfig"));
+        }
+
+        return CachedDifficultyTuning.Get();
+}
+
+
+float AEMRPatient::GetInitialPatienceForSeverity() const
+{
+        if (!PatientData)
+        {
+                return 0.0f;
+        }
+
+        const UEMRDifficultyTuningData* DifficultyTuning = GetDifficultyTuning();
+        if (!DifficultyTuning)
+        {
+                return 0.0f;
+        }
+
+        const FGameplayTag Severity = PatientData->GetSeverity();
+        const float InitialPatience = DifficultyTuning->GetPatientInitialPatience(Severity);
+
+        if (InitialPatience <= 0.0f)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[EMRPatient] Initial patience missing or zero for severity %s on patient %s"), *Severity.ToString(), *GetName());
+        }
+
+        return InitialPatience;
+}

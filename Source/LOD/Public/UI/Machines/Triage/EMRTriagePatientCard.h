@@ -1,0 +1,84 @@
+﻿// 
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "CommonUserWidget.h"
+#include "EMRTriagePatientCard.generated.h"
+
+class UAnalogSlider;
+class UCommonTextBlock;
+class UCommonLazyImage;
+class UBorder;
+class UEMRTriagePatientCardCommonButton;
+class UEMRPatientUIController;
+class AEMRPatient;
+struct FEMRPatientUIData;
+/**
+ * 
+ */
+UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
+class LOD_API UEMRTriagePatientCard : public UCommonUserWidget
+{
+	GENERATED_BODY()
+	
+public:
+	void InitializeCard(AEMRPatient* InPatient, UEMRPatientUIController* InUIController);
+	void ResetCard();
+
+protected:
+	virtual void NativeDestruct() override;
+
+private:
+	void Cleanup();
+	void UpdateSeverityBorder();
+
+	UFUNCTION()
+	void HandleVitalStatsUpdated(const FEMRPatientUIData& UIData);
+
+	//***** Bound Widgets *****//
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UEMRTriagePatientCardCommonButton> CommonButton_EntryButton;
+	
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UBorder> Border_CardColor;
+	
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UCommonLazyImage> CommonLazyImage_Portrait;
+	
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UCommonTextBlock> CommonTextBlock_Name;
+	
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UCommonTextBlock> CommonTextBlock_Age;
+	
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UCommonTextBlock> CommonTextBlock_BloodGroup;
+	
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UCommonTextBlock> CommonTextBlock_Symptoms;
+	
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UCommonTextBlock> CommonTextBlock_Pathologies;
+	
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UAnalogSlider> AnalogSlider_PatienceLevel;
+	//***** Bound Widgets *****//
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI|Triage", meta = (AllowPrivateAccess = true))
+	FLinearColor SeverityRedColor = FLinearColor(0.82f, 0.16f, 0.16f, 1.0f);
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI|Triage", meta = (AllowPrivateAccess = true))
+	FLinearColor SeverityYellowColor = FLinearColor(0.93f, 0.83f, 0.12f, 1.0f);
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI|Triage", meta = (AllowPrivateAccess = true))
+	FLinearColor SeverityGreenColor = FLinearColor(0.13f, 0.65f, 0.18f, 1.0f);
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI|Triage", meta = (AllowPrivateAccess = true))
+	FLinearColor SeverityBlackColor = FLinearColor(0.05f, 0.05f, 0.05f, 1.0f);
+
+	UPROPERTY()
+	TObjectPtr<UEMRPatientUIController> UIController;
+
+	TWeakObjectPtr<AEMRPatient> Patient;
+};

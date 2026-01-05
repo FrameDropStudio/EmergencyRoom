@@ -1,0 +1,97 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "OnlineSessionSettings.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Interfaces/OnlineSessionInterface.h"
+#include "EMRLobbySessionSubsystem.generated.h"
+
+class APlayerController;
+
+UENUM(BlueprintType)
+enum class ELobbySessionState : uint8
+{
+	Idle,
+	Creating,
+	Hosting,
+	Joining,
+	Joined,
+	Failed
+};
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnLobbySessionStateChanged, ELobbySessionState);
+
+UCLASS(Config = Game)
+class LOD_API UEMRLobbySessionSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	UFUNCTION(BlueprintCallable, Category = "Lobby|Session")
+	void HostLobbySession(APlayerController* OwningPC);
+
+	UFUNCTION(BlueprintCallable, Category = "Lobby|Session")
+	void DestroyLobbySession();
+
+	UFUNCTION(BlueprintCallable, Category = "Lobby|Session")
+	ELobbySessionState GetLobbySessionState() const { return CurrentState; }
+
+	UFUNCTION(BlueprintCallable, Category = "Lobby|Session")
+	void ReturnToFrontend(APlayerController* OwningPC);
+
+	FOnLobbySessionStateChanged OnLobbySessionStateChanged;
+
+private:
+	void SetState(ELobbySessionState NewState);
+	FName GetLobbySessionName() const;
+	FName GetLobbyMapName() const;
+	FName GetFrontendMapName() const;
+	int32 GetPublicConnections() const;
+	void TryPushLobbyScreen();
+	void TravelToFrontend(APlayerController* OwningPC);
+
+	void CreateSessionInternal();
+	void DestroySessionInternal();
+	void JoinSessionInternal(const FOnlineSessionSearchResult& Result);
+
+	void HandleCreateSessionComplete(FName SessionName, bool bWasSuccessful);
+	void HandleStartSessionComplete(FName SessionName, bool bWasSuccessful);
+	void HandleDestroySessionComplete(FName SessionName, bool bWasSuccessful);
+	void HandleJoinSessionComplete(FName SessionName, EOnJoinSessionCompleteResult::Type Result);
+	void HandleSessionUserInviteAccepted(bool bWasSuccessful, int32 LocalUserNum, FUniqueNetIdPtr PersonInvited, const FOnlineSessionSearchResult& SearchResult);
+	void HandlePostLoadMap(UWorld* LoadedWorld);
+
+	UPROPERTY(Config)
+	FName LobbySessionName;
+
+	UPROPERTY(Config)
+	int32 DefaultPublicConnections = 8;
+
+	UPROPERTY(Config)
+	FName LobbyMapName;
+
+	UPROPERTY(Config)
+	FName FrontendMapName;
+
+	ELobbySessionState CurrentState = ELobbySessionState::Idle;
+
+	TWeakObjectPtr<APlayerController> PendingHostPlayerController;
+	TWeakObjectPtr<APlayerController> PendingJoinPlayerController;
+	TOptional<FOnlineSessionSearchResult> PendingInviteJoinResult;
+	TWeakObjectPtr<APlayerController> PendingReturnPlayerController;
+	bool bPendingShowLobbyScreen = false;
+	bool bPendingHostListenTravel = false;
+	bool bPendingReturnToFrontend = false;
+
+	FDelegateHandle CreateSessionCompleteHandle;
+	FDelegateHandle StartSessionCompleteHandle;
+	FDelegateHandle DestroySessionCompleteHandle;
+	FDelegateHandle JoinSessionCompleteHandle;
+	FDelegateHandle SessionInviteAcceptedHandle;
+
+	FTimerHandle LobbyScreenRetryHandle;
+	int32 LobbyScreenRetryCount = 0;
+};
