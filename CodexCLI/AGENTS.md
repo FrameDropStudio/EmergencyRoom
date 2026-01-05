@@ -15,6 +15,7 @@ Provide the global guidance needed for CodexCLI to function without duplicating 
 - Files in `agents/` and `commands/` are the source of truth for detailed behavior. **Do not repeat those rules here.**
 - Keep this note short and focused on high-level folder guidance.
 - Keep additions generic and compatible with existing commands.
+- When Unreal Engine API behavior is uncertain, consult the local UE source at `K:\GameDev\UE_5.7` before deciding on an approach.
 
 ## When to edit this folder
 - Add a new agent: create a file in `agents/` and update the orchestrator if needed.

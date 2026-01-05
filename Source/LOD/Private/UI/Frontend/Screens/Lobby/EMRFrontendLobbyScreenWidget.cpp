@@ -78,6 +78,19 @@ void UEMRFrontendLobbyScreenWidget::HandleSocialsButtonClicked()
 		return;
 	}
 
+	if (LastPushedSocialsWidget.IsValid())
+	{
+		UEMRFrontendCommonActivatableWidgetBase* ExistingWidget = LastPushedSocialsWidget.Get();
+		if (ExistingWidget->IsActivated())
+		{
+			UIManagerSubsystem->RemoveWidgetFromStack(SocialsScreenStackTag, ExistingWidget);
+			LastPushedSocialsWidget = nullptr;
+			return;
+		}
+
+		LastPushedSocialsWidget = nullptr;
+	}
+
 	UIManagerSubsystem->PushSoftWidgetToStackAsync(
 		SocialsScreenStackTag,
 		SocialsScreenWidgetClass,

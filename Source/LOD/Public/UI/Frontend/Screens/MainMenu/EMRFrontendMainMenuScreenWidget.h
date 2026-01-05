@@ -59,5 +59,5 @@ private:
     FText QuitConfirmTitle;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|MainMenu|Quit")
-    FText QuitConfirmMessageAl;
+    FText QuitConfirmMessage;
 };
