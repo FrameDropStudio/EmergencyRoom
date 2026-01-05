@@ -9,6 +9,8 @@ class AEMRLobbyGameState;
 class APawn;
 struct FLobbyPlayerInfo;
 class AEMRPlayerState;
+class UWidgetComponent;
+class UEMRFrontendPlayerSlotInfosWidget;
 
 UCLASS()
 class LOD_API AEMRLobbyPlayerSlot : public AActor
@@ -66,6 +68,7 @@ protected:
     UPROPERTY(ReplicatedUsing = OnRep_AssignedPlayerState)
     APlayerState* AssignedPlayerState = nullptr;
 
+
     UFUNCTION()
     void OnRep_AssignedPlayerState(APlayerState* PreviousPlayerState);
 
@@ -75,6 +78,14 @@ protected:
 
 private:
     void NotifyAssignmentChanged(APlayerState* PreviousPlayerState, APlayerState* NewPlayerState);
+
+    void CachePlayerInfoWidget();
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<UWidgetComponent> CachedPlayerInfoWidgetComponent;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<UEMRFrontendPlayerSlotInfosWidget> CachedPlayerInfoWidgetInstance;
 
     UPROPERTY()
     TWeakObjectPtr<AEMRPlayerState> BoundPlayerState;

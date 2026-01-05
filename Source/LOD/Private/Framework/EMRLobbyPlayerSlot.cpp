@@ -2,10 +2,12 @@
 
 #include "Framework/EMRLobbyGameState.h"
 #include "Characters/Player/EMRPlayerState.h"
+#include "Components/WidgetComponent.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
+#include "UI/Frontend/Screens/Lobby/EMRFrontendPlayerSlotInfosWidget.h"
 
 AEMRLobbyPlayerSlot::AEMRLobbyPlayerSlot()
 {
@@ -17,6 +19,13 @@ AEMRLobbyPlayerSlot::AEMRLobbyPlayerSlot()
 void AEMRLobbyPlayerSlot::BeginPlay()
 {
     Super::BeginPlay();
+
+    CachePlayerInfoWidget();
+    if (CachedPlayerInfoWidgetComponent.IsValid() && !IsOccupied())
+    {
+        CachedPlayerInfoWidgetComponent->SetHiddenInGame(true);
+        CachedPlayerInfoWidgetComponent->SetVisibility(false);
+    }
 
     if (HasAuthority())
     {
@@ -139,6 +148,18 @@ void AEMRLobbyPlayerSlot::HandleSlotCleared_Implementation(APlayerState* OldPlay
     }
 
     BoundPlayerState.Reset();
+
+    CachePlayerInfoWidget();
+    if (CachedPlayerInfoWidgetInstance.IsValid())
+    {
+        CachedPlayerInfoWidgetInstance->ClearPlayerInfo();
+    }
+
+    if (CachedPlayerInfoWidgetComponent.IsValid())
+    {
+        CachedPlayerInfoWidgetComponent->SetHiddenInGame(true);
+        CachedPlayerInfoWidgetComponent->SetVisibility(false);
+    }
 }
 
 
@@ -147,9 +168,54 @@ void AEMRLobbyPlayerSlot::OnRep_AssignedPlayerState(APlayerState* PreviousPlayer
     NotifyAssignmentChanged(PreviousPlayerState, AssignedPlayerState);
 }
 
+
 void AEMRLobbyPlayerSlot::HandleLobbyPlayerInfoChanged(const FLobbyPlayerInfo& Info)
 {
     OnLobbyPlayerInfoChanged(Info);
+
+    CachePlayerInfoWidget();
+    if (CachedPlayerInfoWidgetInstance.IsValid())
+    {
+        CachedPlayerInfoWidgetInstance->SetPlayerInfo(Info.PlayerName, Info.bIsPlayerReady);
+    }
+
+    if (CachedPlayerInfoWidgetComponent.IsValid())
+    {
+        CachedPlayerInfoWidgetComponent->SetHiddenInGame(false);
+        CachedPlayerInfoWidgetComponent->SetVisibility(true);
+    }
+}
+
+
+void AEMRLobbyPlayerSlot::CachePlayerInfoWidget()
+{
+    if (CachedPlayerInfoWidgetComponent.IsValid())
+    {
+        if (!CachedPlayerInfoWidgetInstance.IsValid())
+        {
+            CachedPlayerInfoWidgetInstance = Cast<UEMRFrontendPlayerSlotInfosWidget>(CachedPlayerInfoWidgetComponent->GetUserWidgetObject());
+        }
+        return;
+    }
+
+    TInlineComponentArray<UWidgetComponent*> WidgetComponents(this);
+    for (UWidgetComponent* WidgetComponent : WidgetComponents)
+    {
+        if (!WidgetComponent)
+        {
+            continue;
+        }
+
+        UClass* WidgetClass = WidgetComponent->GetWidgetClass();
+        if (WidgetClass && WidgetClass->IsChildOf(UEMRFrontendPlayerSlotInfosWidget::StaticClass()))
+        {
+            CachedPlayerInfoWidgetComponent = WidgetComponent;
+            CachedPlayerInfoWidgetInstance = Cast<UEMRFrontendPlayerSlotInfosWidget>(WidgetComponent->GetUserWidgetObject());
+            CachedPlayerInfoWidgetComponent->SetDrawAtDesiredSize(true);
+            CachedPlayerInfoWidgetComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            break;
+        }
+    }
 }
 
 
