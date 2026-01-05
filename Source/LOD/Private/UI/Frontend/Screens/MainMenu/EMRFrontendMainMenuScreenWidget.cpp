@@ -1,6 +1,18 @@
 ﻿#include "UI/Frontend/Screens/MainMenu/EMRFrontendMainMenuScreenWidget.h"
 
+#include "GAS/EMRTags.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "LocalizationLibrary.h"
+#include "Subsystems/EMRLobbySessionSubsystem.h"
+#include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
+
+UEMRFrontendMainMenuScreenWidget::UEMRFrontendMainMenuScreenWidget(const FObjectInitializer& ObjectInitializer)
+    : Super(ObjectInitializer)
+{
+    OptionsScreenStackTag = EMRTags::UI::WidgetStack::Frontend;
+}
 
 void UEMRFrontendMainMenuScreenWidget::NativeOnInitialized()
 {
@@ -39,10 +51,37 @@ void UEMRFrontendMainMenuScreenWidget::NativeOnInitialized()
 
 void UEMRFrontendMainMenuScreenWidget::HandleLobbyButtonClicked()
 {
+    if (UEMRLobbySessionSubsystem* LobbySessionSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLobbySessionSubsystem>() : nullptr)
+    {
+        const ELobbySessionState CurrentState = LobbySessionSubsystem->GetLobbySessionState();
+        if (CurrentState == ELobbySessionState::Creating || CurrentState == ELobbySessionState::Hosting)
+        {
+            return;
+        }
+
+        if (APlayerController* OwningPlayer = GetOwningPlayer())
+        {
+            LobbySessionSubsystem->HostLobbySession(OwningPlayer);
+        }
+    }
 }
 
 void UEMRFrontendMainMenuScreenWidget::HandleOptionsButtonClicked()
 {
+    if (OptionsScreenWidgetClass.IsNull() || !OptionsScreenStackTag.IsValid())
+    {
+        return;
+    }
+
+    if (UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(this))
+    {
+        UIManagerSubsystem->PushSoftWidgetToStackAsync(
+            OptionsScreenStackTag,
+            OptionsScreenWidgetClass,
+            [](EAsyncPushWidgetState, UEMRFrontendCommonActivatableWidgetBase*)
+            {
+            });
+    }
 }
 
 void UEMRFrontendMainMenuScreenWidget::HandleCreditsButtonClicked()
@@ -55,4 +94,21 @@ void UEMRFrontendMainMenuScreenWidget::HandleReportBugButtonClicked()
 
 void UEMRFrontendMainMenuScreenWidget::HandleQuitButtonClicked()
 {
+    if (UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(this))
+    {
+        UIManagerSubsystem->PushConfirmScreenToModalStackAsync(
+            EConfirmScreenType::YesNo,
+            QuitConfirmTitle,
+            QuitConfirmMessage,
+            [this](EConfirmScreenButtonType ClickedButtonType)
+            {
+                if (ClickedButtonType == EConfirmScreenButtonType::Confirmed)
+                {
+                    if (APlayerController* OwningPlayer = GetOwningPlayer())
+                    {
+                        UKismetSystemLibrary::QuitGame(this, OwningPlayer, EQuitPreference::Quit, true);
+                    }
+                }
+            });
+    }
 }

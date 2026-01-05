@@ -1,10 +1,12 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "EMRFrontendMainMenuScreenWidget.generated.h"
 
 class UEMRFrontendCommonButtonBase;
+class UEMRFrontendCommonActivatableWidgetBase;
 
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
 class LOD_API UEMRFrontendMainMenuScreenWidget : public UEMRFrontendCommonActivatableWidgetBase
@@ -12,6 +14,8 @@ class LOD_API UEMRFrontendMainMenuScreenWidget : public UEMRFrontendCommonActiva
     GENERATED_BODY()
 
 protected:
+    UEMRFrontendMainMenuScreenWidget(const FObjectInitializer& ObjectInitializer);
+
     virtual void NativeOnInitialized() override;
 
 private:
@@ -44,4 +48,16 @@ private:
 
     UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
     TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Quit;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|MainMenu|Options", meta = (Categories = "EMR.UI.WidgetStack"))
+    FGameplayTag OptionsScreenStackTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|MainMenu|Options")
+    TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> OptionsScreenWidgetClass;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|MainMenu|Quit")
+    FText QuitConfirmTitle;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|MainMenu|Quit")
+    FText QuitConfirmMessageAl;
 };
