@@ -53,6 +53,13 @@ public:
     virtual void HandleSlotCleared_Implementation(APlayerState* OldPlayerState);
 
 protected:
+    UFUNCTION()
+    void HandleLobbyPlayerInfoChanged(const FLobbyPlayerInfo& Info);
+
+    UFUNCTION(BlueprintImplementableEvent, Category = "Lobby")
+    void OnLobbyPlayerInfoChanged(const FLobbyPlayerInfo& Info);
+
+protected:
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "Lobby")
     int32 SlotIndex = 0;
 
@@ -68,4 +75,7 @@ protected:
 
 private:
     void NotifyAssignmentChanged(APlayerState* PreviousPlayerState, APlayerState* NewPlayerState);
+
+    UPROPERTY()
+    TWeakObjectPtr<AEMRPlayerState> BoundPlayerState;
 };

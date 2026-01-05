@@ -16,7 +16,17 @@
 
 void AEMRFrontendLobbyPlayerController::OnPossess(APawn* InPawn)
 {
-	Super::OnPossess(InPawn);
+        Super::OnPossess(InPawn);
+
+        if (IsLocalController())
+        {
+                TArray<AActor*> FoundCameras;
+                UGameplayStatics::GetAllActorsOfClassWithTag(this, ACameraActor::StaticClass(), FName("Default"), FoundCameras);
+                if (!FoundCameras.IsEmpty())
+                {
+                        SetViewTarget(FoundCameras[0]);
+                }
+        }
 	
 	
 
@@ -25,9 +35,17 @@ void AEMRFrontendLobbyPlayerController::OnPossess(APawn* InPawn)
 
 void AEMRFrontendLobbyPlayerController::AcknowledgePossession(class APawn* P)
 {
-	Super::AcknowledgePossession(P);
-	
+        Super::AcknowledgePossession(P);
 
+        if (IsLocalController())
+        {
+                TArray<AActor*> FoundCameras;
+                UGameplayStatics::GetAllActorsOfClassWithTag(this, ACameraActor::StaticClass(), FName("Default"), FoundCameras);
+                if (!FoundCameras.IsEmpty())
+                {
+                        SetViewTarget(FoundCameras[0]);
+                }
+        }
 }
 
 void AEMRFrontendLobbyPlayerController::ToggleLobbyReady()
@@ -99,10 +117,28 @@ void AEMRFrontendLobbyPlayerController::HandleInviteJoinResult(ELobbyInviteJoinR
 
 	if (UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(this))
 	{
+	const FString MessageKey = [Result]()
+	{
+		switch (Result)
+		{
+		case ELobbyInviteJoinResult::InvalidCode:
+			return FString(TEXT("UI.Confirm.Message.LobbyCodeInvalid"));
+		case ELobbyInviteJoinResult::SearchFailed:
+			return FString(TEXT("UI.Confirm.Message.LobbyCodeSearchFailed"));
+		case ELobbyInviteJoinResult::LobbyFull:
+			return FString(TEXT("UI.Confirm.Message.LobbyFull"));
+		case ELobbyInviteJoinResult::JoinFailed:
+			return FString(TEXT("UI.Confirm.Message.LobbyCodeJoinFailed"));
+		case ELobbyInviteJoinResult::NotFound:
+		default:
+			return FString(TEXT("UI.Confirm.Message.LobbyCodeNotFound"));
+		}
+		}();
+
 		UIManagerSubsystem->PushConfirmScreenToModalStackAsync(
 			EConfirmScreenType::Ok,
 			FText::GetEmpty(),
-			GetLocalizedText(UIStringTableId, "UI.Confirm.Message.LobbyCodeNotFound"),
+			GetLocalizedText(UIStringTableId, MessageKey),
 			[](EConfirmScreenButtonType ClickedButtonType) {});
 	}
 }

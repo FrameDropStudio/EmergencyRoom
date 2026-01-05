@@ -119,16 +119,37 @@ AEMRPlayerState* AEMRLobbyPlayerSlot::GetAssignedEMRPlayerState() const
 
 void AEMRLobbyPlayerSlot::HandleSlotAssigned_Implementation(APlayerState* NewPlayerState)
 {
+    AEMRPlayerState* EMRPlayerState = Cast<AEMRPlayerState>(NewPlayerState);
+    if (!EMRPlayerState)
+    {
+        return;
+    }
+
+    BoundPlayerState = EMRPlayerState;
+    EMRPlayerState->OnLobbyPlayerInfoChanged.AddDynamic(this, &ThisClass::HandleLobbyPlayerInfoChanged);
+    HandleLobbyPlayerInfoChanged(EMRPlayerState->GetLobbyPlayerInfo());
 }
 
 void AEMRLobbyPlayerSlot::HandleSlotCleared_Implementation(APlayerState* OldPlayerState)
 {
+    AEMRPlayerState* EMRPlayerState = Cast<AEMRPlayerState>(OldPlayerState);
+    if (EMRPlayerState)
+    {
+        EMRPlayerState->OnLobbyPlayerInfoChanged.RemoveDynamic(this, &ThisClass::HandleLobbyPlayerInfoChanged);
+    }
+
+    BoundPlayerState.Reset();
 }
 
 
 void AEMRLobbyPlayerSlot::OnRep_AssignedPlayerState(APlayerState* PreviousPlayerState)
 {
     NotifyAssignmentChanged(PreviousPlayerState, AssignedPlayerState);
+}
+
+void AEMRLobbyPlayerSlot::HandleLobbyPlayerInfoChanged(const FLobbyPlayerInfo& Info)
+{
+    OnLobbyPlayerInfoChanged(Info);
 }
 
 

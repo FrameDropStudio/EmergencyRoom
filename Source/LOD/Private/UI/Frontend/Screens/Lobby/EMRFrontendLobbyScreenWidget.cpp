@@ -4,9 +4,10 @@
 #include "Components/EditableTextBox.h"
 #include "Framework/EMRLobbyGameState.h"
 #include "GAS/EMRTags.h"
-#include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyPlayerController.h"
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
+#include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyPlayerController.h"
+#include "Subsystems/EMRLobbySessionSubsystem.h"
 
 
 UEMRFrontendLobbyScreenWidget::UEMRFrontendLobbyScreenWidget(const FObjectInitializer& ObjectInitializer)
@@ -19,6 +20,12 @@ UEMRFrontendLobbyScreenWidget::UEMRFrontendLobbyScreenWidget(const FObjectInitia
 void UEMRFrontendLobbyScreenWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
+
+	if (CommonButton_InviteFriends)
+	{
+		CommonButton_InviteFriends->OnClicked().RemoveAll(this);
+		CommonButton_InviteFriends->OnClicked().AddUObject(this, &ThisClass::HandleSocialsButtonClicked);
+	}
 
 	if (CommonButton_Ready)
 	{
@@ -36,6 +43,12 @@ void UEMRFrontendLobbyScreenWidget::NativeOnInitialized()
 	{
 		CommonButton_RegenerateInviteCode->OnClicked().RemoveAll(this);
 		CommonButton_RegenerateInviteCode->OnClicked().AddUObject(this, &ThisClass::HandleRegenerateInviteCodeClicked);
+	}
+
+	if (CommonButton_BackToMenu)
+	{
+		CommonButton_BackToMenu->OnClicked().RemoveAll(this);
+		CommonButton_BackToMenu->OnClicked().AddUObject(this, &ThisClass::HandleBackToMenuClicked);
 	}
 
 	if (AEMRLobbyGameState* LobbyGameState = GetWorld() ? GetWorld()->GetGameState<AEMRLobbyGameState>() : nullptr)
@@ -80,9 +93,9 @@ void UEMRFrontendLobbyScreenWidget::HandleSocialsButtonClicked()
 
 void UEMRFrontendLobbyScreenWidget::HandleReadyButtonClicked()
 {
-	if (AEMRFrontendLobbyPlayerController* LobbyPlayerController = GetOwningPlayer<AEMRFrontendLobbyPlayerController>())
+	if (AEMRFrontendLobbyPlayerController* FrontendPlayerController = GetOwningPlayer<AEMRFrontendLobbyPlayerController>())
 	{
-		LobbyPlayerController->ToggleLobbyReady();
+		FrontendPlayerController->ToggleLobbyReady();
 	}
 }
 
@@ -94,17 +107,25 @@ void UEMRFrontendLobbyScreenWidget::HandleValidateInviteCodeClicked()
 	}
 
 	const FString Code = EditableTextBox_InviteCode->GetText().ToString();
-	if (AEMRFrontendLobbyPlayerController* LobbyPlayerController = GetOwningPlayer<AEMRFrontendLobbyPlayerController>())
+	if (AEMRFrontendLobbyPlayerController* FrontendPlayerController = GetOwningPlayer<AEMRFrontendLobbyPlayerController>())
 	{
-		LobbyPlayerController->RequestJoinLobbyByInviteCode(Code);
+		FrontendPlayerController->RequestJoinLobbyByInviteCode(Code);
 	}
 }
 
 void UEMRFrontendLobbyScreenWidget::HandleRegenerateInviteCodeClicked()
 {
-	if (AEMRFrontendLobbyPlayerController* LobbyPlayerController = GetOwningPlayer<AEMRFrontendLobbyPlayerController>())
+	if (AEMRFrontendLobbyPlayerController* FrontendPlayerController = GetOwningPlayer<AEMRFrontendLobbyPlayerController>())
 	{
-		LobbyPlayerController->RequestRegenerateLobbyInviteCode();
+		FrontendPlayerController->RequestRegenerateLobbyInviteCode();
+	}
+}
+
+void UEMRFrontendLobbyScreenWidget::HandleBackToMenuClicked()
+{
+	if (UEMRLobbySessionSubsystem* LobbySessionSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLobbySessionSubsystem>() : nullptr)
+	{
+		LobbySessionSubsystem->ReturnToFrontend(GetOwningPlayer());
 	}
 }
 

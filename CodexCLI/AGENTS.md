@@ -6,14 +6,15 @@ This folder contains the configuration for the agents and commands used by Codex
 Provide the global guidance needed for CodexCLI to function without duplicating rules already defined in the agent or command files.
 
 ## Structure
-- `agents/`: role definitions (designer, architect, developer).
+- `agents/`: optional role or agent definitions used by custom workflows.
 - `commands/`: orchestrators and workflows (e.g., `feature.md`, `push.md`).
 - `ARCHITECTURE.md`: technical overview of the project.
+
 
 ## Global rules
 - Files in `agents/` and `commands/` are the source of truth for detailed behavior. **Do not repeat those rules here.**
 - Keep this note short and focused on high-level folder guidance.
-- Additions must remain compatible with the `commands/feature.md` orchestrator and the Designer → Architect → Developer pipeline.
+- Keep additions generic and compatible with existing commands.
 
 ## When to edit this folder
 - Add a new agent: create a file in `agents/` and update the orchestrator if needed.

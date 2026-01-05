@@ -5,11 +5,45 @@
 #include "UI/Frontend/Data/EMRListDataObjectLobbyFriend.h"
 #include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyFriendList.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
+#include "Subsystems/EMRLobbyFriendsSubsystem.h"
+#include "Engine/LocalPlayer.h"
 
 
 void UEMRFrontendLobbySocialsScreenWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
+
+	RefreshFriendsList();
+}
+
+void UEMRFrontendLobbySocialsScreenWidget::RefreshFriendsList()
+{
+	if (APlayerController* OwningPC = GetOwningPlayer())
+	{
+		if (ULocalPlayer* LocalPlayer = OwningPC->GetLocalPlayer())
+		{
+			UEMRLobbyFriendsSubsystem* FriendsSubsystem = LocalPlayer->GetSubsystem<UEMRLobbyFriendsSubsystem>();
+			if (!FriendsSubsystem)
+			{
+				return;
+			}
+
+			CachedFriendsSubsystem = FriendsSubsystem;
+			FriendsSubsystem->OnFriendsListUpdated.RemoveAll(this);
+			FriendsSubsystem->OnFriendsListUpdated.AddUObject(this, &ThisClass::HandleFriendsListUpdated);
+			FriendsSubsystem->RequestFriendsList(OwningPC);
+		}
+	}
+}
+
+void UEMRFrontendLobbySocialsScreenWidget::HandleFriendsListUpdated()
+{
+	if (!CachedFriendsSubsystem.IsValid())
+	{
+		return;
+	}
+
+	SetFriendListItems(CachedFriendsSubsystem->GetFriendListItems());
 }
 
 void UEMRFrontendLobbySocialsScreenWidget::SetFriendListItems(const TArray<UEMRListDataObjectLobbyFriend*>& InFriendListItems)

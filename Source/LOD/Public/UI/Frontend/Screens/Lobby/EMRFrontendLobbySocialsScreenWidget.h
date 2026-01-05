@@ -6,6 +6,7 @@
 
 class UEMRFrontendLobbyFriendList;
 class UEMRListDataObjectLobbyFriend;
+class UEMRLobbyFriendsSubsystem;
 /**
  * 
  */
@@ -23,8 +24,13 @@ protected:
 	virtual void NativeOnInitialized() override;
 
 private:
+	void RefreshFriendsList();
+	void HandleFriendsListUpdated();
+
 	//***** Bound Widgets *****//
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
 	TObjectPtr<UEMRFrontendLobbyFriendList> CommonListView_FriendList;
 	//***** Bound Widgets *****//
+
+	TWeakObjectPtr<UEMRLobbyFriendsSubsystem> CachedFriendsSubsystem;
 };

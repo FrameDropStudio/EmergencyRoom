@@ -7,6 +7,8 @@
 #include "Styling/SlateBrush.h"
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
 #include "UI/Frontend/Data/EMRListDataObjectLobbyFriend.h"
+#include "Subsystems/EMRLobbyFriendsSubsystem.h"
+#include "Engine/LocalPlayer.h"
 
 
 void UEMRFrontendLobbyFriendListEntryWidget::NativeOnInitialized()
@@ -46,6 +48,17 @@ void UEMRFrontendLobbyFriendListEntryWidget::HandleInviteButtonClicked()
 
 	if (CachedFriendDataObject)
 	{
+		if (APlayerController* OwningPC = GetOwningPlayer())
+		{
+			if (ULocalPlayer* LocalPlayer = OwningPC->GetLocalPlayer())
+			{
+				if (UEMRLobbyFriendsSubsystem* FriendsSubsystem = LocalPlayer->GetSubsystem<UEMRLobbyFriendsSubsystem>())
+				{
+					FriendsSubsystem->SendLobbyInvite(CachedFriendDataObject->GetFriendUniqueNetId(), OwningPC);
+				}
+			}
+		}
+
 		BP_OnInviteButtonClicked(CachedFriendDataObject);
 	}
 }
