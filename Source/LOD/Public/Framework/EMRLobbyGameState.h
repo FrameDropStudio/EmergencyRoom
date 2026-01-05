@@ -6,6 +6,7 @@
 
 class AEMRLobbyPlayerSlot;
 class APlayerState;
+class UEMRLobbyCharacterCatalog;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnLobbySlotRegistered, AEMRLobbyPlayerSlot*);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnLobbyInviteCodeChanged, const FString&);
@@ -46,6 +47,9 @@ public:
 
     FOnLobbyInviteCodeChanged OnLobbyInviteCodeChanged;
 
+    UFUNCTION(BlueprintCallable, Category = "Lobby|Characters")
+    const UEMRLobbyCharacterCatalog* GetLobbyCharacterCatalog() const { return LobbyCharacterCatalog; }
+
 private:
     void RebuildSlotCache();
     void SortSlotCache();
@@ -58,4 +62,8 @@ private:
 
     UPROPERTY(ReplicatedUsing = OnRep_LobbyInviteCode, BlueprintReadOnly, Category = "Lobby|InviteCode", meta = (AllowPrivateAccess = "true"))
     FString LobbyInviteCode;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Lobby|Characters", meta = (AllowPrivateAccess = "true"))
+    TObjectPtr<UEMRLobbyCharacterCatalog> LobbyCharacterCatalog = nullptr;
+
 };

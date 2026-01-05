@@ -5,6 +5,7 @@
 #include "Components/WidgetComponent.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerState.h"
+#include "Lobby/EMRLobbyCharacterDisplayActor.h"
 #include "Net/UnrealNetwork.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
 #include "UI/Frontend/Screens/Lobby/EMRFrontendPlayerSlotInfosWidget.h"
@@ -13,6 +14,8 @@ AEMRLobbyPlayerSlot::AEMRLobbyPlayerSlot()
 {
     bReplicates = true;
     bAlwaysRelevant = true;
+
+    CharacterDisplayActorClass = AEMRLobbyCharacterDisplayActor::StaticClass();
 }
 
 
@@ -137,6 +140,12 @@ void AEMRLobbyPlayerSlot::HandleSlotAssigned_Implementation(APlayerState* NewPla
     BoundPlayerState = EMRPlayerState;
     EMRPlayerState->OnLobbyPlayerInfoChanged.AddDynamic(this, &ThisClass::HandleLobbyPlayerInfoChanged);
     HandleLobbyPlayerInfoChanged(EMRPlayerState->GetLobbyPlayerInfo());
+
+    if (HasAuthority())
+    {
+        SpawnCharacterDisplayActor();
+        UpdateCharacterDisplayActor(EMRPlayerState->GetLobbyPlayerInfo());
+    }
 }
 
 void AEMRLobbyPlayerSlot::HandleSlotCleared_Implementation(APlayerState* OldPlayerState)
@@ -159,6 +168,11 @@ void AEMRLobbyPlayerSlot::HandleSlotCleared_Implementation(APlayerState* OldPlay
     {
         CachedPlayerInfoWidgetComponent->SetHiddenInGame(true);
         CachedPlayerInfoWidgetComponent->SetVisibility(false);
+    }
+
+    if (HasAuthority())
+    {
+        DestroyCharacterDisplayActor();
     }
 }
 
@@ -183,6 +197,11 @@ void AEMRLobbyPlayerSlot::HandleLobbyPlayerInfoChanged(const FLobbyPlayerInfo& I
     {
         CachedPlayerInfoWidgetComponent->SetHiddenInGame(false);
         CachedPlayerInfoWidgetComponent->SetVisibility(true);
+    }
+
+    if (HasAuthority())
+    {
+        UpdateCharacterDisplayActor(Info);
     }
 }
 
@@ -250,4 +269,65 @@ void AEMRLobbyPlayerSlot::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
     DOREPLIFETIME(AEMRLobbyPlayerSlot, AssignedPlayerState);
+}
+
+void AEMRLobbyPlayerSlot::SpawnCharacterDisplayActor()
+{
+    if (!HasAuthority() || SpawnedCharacterDisplayActor.IsValid())
+    {
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    TSubclassOf<AEMRLobbyCharacterDisplayActor> SpawnClass = CharacterDisplayActorClass;
+    if (!SpawnClass)
+    {
+        SpawnClass = AEMRLobbyCharacterDisplayActor::StaticClass();
+    }
+
+    FActorSpawnParameters SpawnParams;
+    SpawnParams.Owner = this;
+    SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+    AEMRLobbyCharacterDisplayActor* SpawnedActor = World->SpawnActor<AEMRLobbyCharacterDisplayActor>(SpawnClass, GetActorTransform(), SpawnParams);
+    if (!SpawnedActor)
+    {
+        return;
+    }
+
+    SpawnedActor->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
+    SpawnedCharacterDisplayActor = SpawnedActor;
+}
+
+void AEMRLobbyPlayerSlot::DestroyCharacterDisplayActor()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (AEMRLobbyCharacterDisplayActor* SpawnedActor = SpawnedCharacterDisplayActor.Get())
+    {
+        SpawnedActor->Destroy();
+    }
+
+    SpawnedCharacterDisplayActor.Reset();
+}
+
+void AEMRLobbyPlayerSlot::UpdateCharacterDisplayActor(const FLobbyPlayerInfo& Info)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (AEMRLobbyCharacterDisplayActor* SpawnedActor = SpawnedCharacterDisplayActor.Get())
+    {
+        SpawnedActor->SetCharacterIndex(Info.SelectedCharacterIndex);
+    }
 }

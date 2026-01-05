@@ -1,0 +1,33 @@
+﻿#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "EMRLobbyCharacterDisplayActor.generated.h"
+
+class USkeletalMeshComponent;
+
+UCLASS()
+class LOD_API AEMRLobbyCharacterDisplayActor : public AActor
+{
+    GENERATED_BODY()
+
+public:
+    AEMRLobbyCharacterDisplayActor();
+
+    void SetCharacterIndex(int32 NewIndex);
+
+protected:
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Lobby|Characters")
+    TObjectPtr<USkeletalMeshComponent> MeshComponent;
+
+    UPROPERTY(ReplicatedUsing = OnRep_CharacterIndex)
+    int32 CharacterIndex = INDEX_NONE;
+
+    UFUNCTION()
+    void OnRep_CharacterIndex();
+
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+private:
+    void ApplyCharacterDefinition();
+};

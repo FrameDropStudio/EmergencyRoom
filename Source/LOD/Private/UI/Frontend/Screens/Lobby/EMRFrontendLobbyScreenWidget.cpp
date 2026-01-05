@@ -8,12 +8,14 @@
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
 #include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyPlayerController.h"
 #include "Subsystems/EMRLobbySessionSubsystem.h"
+#include "Subsystems/EMRLobbyCharacterSelectionSubsystem.h"
 
 
 UEMRFrontendLobbyScreenWidget::UEMRFrontendLobbyScreenWidget(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
 	SocialsScreenStackTag = EMRTags::UI::WidgetStack::Frontend;
+	CharactersScreenStackTag = EMRTags::UI::WidgetStack::Frontend;
 }
 
 
@@ -25,6 +27,12 @@ void UEMRFrontendLobbyScreenWidget::NativeOnInitialized()
 	{
 		CommonButton_InviteFriends->OnClicked().RemoveAll(this);
 		CommonButton_InviteFriends->OnClicked().AddUObject(this, &ThisClass::HandleSocialsButtonClicked);
+	}
+
+	if (CommonButton_Characters)
+	{
+		CommonButton_Characters->OnClicked().RemoveAll(this);
+		CommonButton_Characters->OnClicked().AddUObject(this, &ThisClass::HandleCharactersButtonClicked);
 	}
 
 	if (CommonButton_Ready)
@@ -61,6 +69,11 @@ void UEMRFrontendLobbyScreenWidget::NativeOnInitialized()
 	{
 		const bool bIsHost = GetOwningPlayer() && GetOwningPlayer()->HasAuthority();
 		CommonButton_RegenerateInviteCode->SetIsEnabled(bIsHost);
+	}
+
+	if (UEMRLobbyCharacterSelectionSubsystem* SelectionSubsystem = GetOwningLocalPlayer() ? GetOwningLocalPlayer()->GetSubsystem<UEMRLobbyCharacterSelectionSubsystem>() : nullptr)
+	{
+		SelectionSubsystem->ApplySavedSelectionToPlayerState();
 	}
 }
 
@@ -100,6 +113,44 @@ void UEMRFrontendLobbyScreenWidget::HandleSocialsButtonClicked()
 			{
 				LastPushedSocialsWidget = PushedWidget;
 				OnSocialsWidgetPushed.Broadcast(PushedWidget);
+			}
+		});
+}
+
+void UEMRFrontendLobbyScreenWidget::HandleCharactersButtonClicked()
+{
+	if (CharactersScreenWidgetClass.IsNull())
+	{
+		return;
+	}
+
+	UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(this);
+	if (!UIManagerSubsystem)
+	{
+		return;
+	}
+
+	if (LastPushedCharactersWidget.IsValid())
+	{
+		UEMRFrontendCommonActivatableWidgetBase* ExistingWidget = LastPushedCharactersWidget.Get();
+		if (ExistingWidget->IsActivated())
+		{
+			UIManagerSubsystem->RemoveWidgetFromStack(CharactersScreenStackTag, ExistingWidget);
+			LastPushedCharactersWidget = nullptr;
+			return;
+		}
+
+		LastPushedCharactersWidget = nullptr;
+	}
+
+	UIManagerSubsystem->PushSoftWidgetToStackAsync(
+		CharactersScreenStackTag,
+		CharactersScreenWidgetClass,
+		[this](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+		{
+			if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
+			{
+				LastPushedCharactersWidget = PushedWidget;
 			}
 		});
 }

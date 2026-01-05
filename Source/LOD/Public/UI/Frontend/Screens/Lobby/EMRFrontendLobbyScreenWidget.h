@@ -32,9 +32,15 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "EMR|Lobby Screen")
 	TWeakObjectPtr<UEMRFrontendCommonActivatableWidgetBase> LastPushedSocialsWidget;
 
+	UPROPERTY(BlueprintReadOnly, Category = "EMR|Lobby Screen")
+	TWeakObjectPtr<UEMRFrontendCommonActivatableWidgetBase> LastPushedCharactersWidget;
+
 private:
 	UFUNCTION(BlueprintCallable)
 	void HandleSocialsButtonClicked();
+
+	UFUNCTION(BlueprintCallable)
+	void HandleCharactersButtonClicked();
 
 	UFUNCTION(BlueprintCallable)
 	void HandleReadyButtonClicked();
@@ -53,6 +59,9 @@ private:
 	//***** Bound Widgets *****//
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
 	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_InviteFriends;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional, AllowPrivateAccess = true))
+	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Characters;
 	
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
 	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Ready;
@@ -79,4 +88,10 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Lobby Screen", meta = (Categories = "EMR.UI.WidgetStack"))
 	FGameplayTag SocialsScreenStackTag;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Lobby Screen")
+	TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> CharactersScreenWidgetClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Lobby Screen", meta = (Categories = "EMR.UI.WidgetStack"))
+	FGameplayTag CharactersScreenStackTag;
 };

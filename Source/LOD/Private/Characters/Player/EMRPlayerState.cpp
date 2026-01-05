@@ -1,6 +1,8 @@
 ﻿#include "Characters/Player/EMRPlayerState.h"
 
 #include "GAS/EMRAbilitySystemComponent.h"
+#include "Framework/EMRLobbyGameState.h"
+#include "Lobby/EMRLobbyCharacterCatalog.h"
 #include "Net/UnrealNetwork.h"
 
 
@@ -119,10 +121,47 @@ void AEMRPlayerState::SetLobbyReady(bool bReady)
 	NotifyLobbyPlayerInfoChanged();
 }
 
+void AEMRPlayerState::SetLobbyCharacterIndex(int32 NewIndex)
+{
+	if (!HasAuthority())
+	{
+		Server_SetLobbyCharacterIndex(NewIndex);
+		return;
+	}
+
+	int32 ResolvedIndex = NewIndex;
+	if (const AEMRLobbyGameState* LobbyGameState = GetWorld() ? GetWorld()->GetGameState<AEMRLobbyGameState>() : nullptr)
+	{
+		const UEMRLobbyCharacterCatalog* Catalog = LobbyGameState->GetLobbyCharacterCatalog();
+		if (Catalog && Catalog->Characters.Num() > 0)
+		{
+			const int32 DefaultIndex = FMath::Clamp(Catalog->DefaultCharacterIndex, 0, Catalog->Characters.Num() - 1);
+			if (!Catalog->Characters.IsValidIndex(NewIndex))
+			{
+				ResolvedIndex = DefaultIndex;
+			}
+		}
+	}
+
+	if (LobbyPlayerInfo.SelectedCharacterIndex == ResolvedIndex)
+	{
+		return;
+	}
+
+	LobbyPlayerInfo.SelectedCharacterIndex = ResolvedIndex;
+	UpdateLobbyPlayerInfo();
+	NotifyLobbyPlayerInfoChanged();
+}
+
 
 void AEMRPlayerState::Server_SetLobbyReady_Implementation(bool bReady)
 {
 	SetLobbyReady(bReady);
+}
+
+void AEMRPlayerState::Server_SetLobbyCharacterIndex_Implementation(int32 NewIndex)
+{
+	SetLobbyCharacterIndex(NewIndex);
 }
 
 
