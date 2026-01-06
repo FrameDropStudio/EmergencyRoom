@@ -82,12 +82,7 @@ void UEMRFrontendLobbyScreenWidget::NativeOnInitialized()
 		CommonButton_RegenerateInviteCode->OnClicked().RemoveAll(this);
 		CommonButton_RegenerateInviteCode->OnClicked().AddUObject(this, &ThisClass::HandleRegenerateInviteCodeClicked);
 	}
-
-	if (CommonButton_BackToMenu)
-	{
-		CommonButton_BackToMenu->OnClicked().RemoveAll(this);
-		CommonButton_BackToMenu->OnClicked().AddUObject(this, &ThisClass::HandleBackToMenuClicked);
-	}
+	
 
 	if (AEMRLobbyGameState* LobbyGameState = GetWorld() ? GetWorld()->GetGameState<AEMRLobbyGameState>() : nullptr)
 	{

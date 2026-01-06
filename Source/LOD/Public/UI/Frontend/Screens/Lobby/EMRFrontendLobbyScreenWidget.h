@@ -104,9 +104,6 @@ private:
 
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
 	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_RegenerateInviteCode;
-
-	UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
-	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_BackToMenu;
 	//***** Bound Widgets *****//
 	
 	
