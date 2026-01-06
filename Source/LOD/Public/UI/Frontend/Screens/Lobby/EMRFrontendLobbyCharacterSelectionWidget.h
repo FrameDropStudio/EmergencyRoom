@@ -6,6 +6,8 @@
 
 class UCommonTextBlock;
 class UImage;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
 class UEMRFrontendCommonButtonBase;
 class AEMRLobbyCharacterPreviewStage;
 
@@ -47,10 +49,18 @@ private:
     TObjectPtr<UImage> Image_CharacterPreview = nullptr;
     //***** Bound Widgets *****//
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|UI|Lobby")
+    TObjectPtr<UMaterialInterface> PreviewMaterial = nullptr;
+
+    static const FName PreviewTextureParamName;
+
     int32 CurrentIndex = INDEX_NONE;
 
     TWeakObjectPtr<AEMRLobbyCharacterPreviewStage> CachedPreviewStage;
     FDelegateHandle SelectionChangedHandle;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> PreviewMaterialInstance = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "Lobby|Characters")
     TSubclassOf<AEMRLobbyCharacterPreviewStage> PreviewStageClass;

@@ -27,7 +27,7 @@ namespace
 
         while (!Stack.IsEmpty())
         {
-            AActor* Current = Stack.Pop(false);
+        	AActor* Current = Stack.Pop(EAllowShrinking::No);
             if (!Current || OutActors.Contains(Current))
             {
                 continue;

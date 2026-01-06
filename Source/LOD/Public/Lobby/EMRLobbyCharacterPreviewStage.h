@@ -40,8 +40,6 @@ protected:
 
 private:
     void ApplyCharacterDefinition();
-    void UpdateCameraForMesh();
-    void HandleDeferredCapture();
     void DestroyPreviewActor();
 
     int32 CharacterIndex = INDEX_NONE;
@@ -55,12 +53,12 @@ private:
     UPROPERTY(Transient)
     TWeakObjectPtr<AActor> PreviewActor;
 
-    UPROPERTY(EditDefaultsOnly, Category = "Lobby|Characters")
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Characters")
     float PreviewFOV = 30.f;
 
-    UPROPERTY(EditDefaultsOnly, Category = "Lobby|Characters")
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Characters")
     float CameraDistanceMultiplier = 1.2f;
 
-    UPROPERTY(EditDefaultsOnly, Category = "Lobby|Characters")
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Characters")
     FVector CameraOffset = FVector::ZeroVector;
 };

@@ -21,7 +21,7 @@ namespace
 
         while (!Stack.IsEmpty())
         {
-            AActor* Current = Stack.Pop(false);
+            AActor* Current = Stack.Pop(EAllowShrinking::No);
             if (!Current || OutActors.Contains(Current))
             {
                 continue;
@@ -63,32 +63,26 @@ namespace
 AEMRLobbyCharacterPreviewStage::AEMRLobbyCharacterPreviewStage()
 {
     bReplicates = false;
-
-	PreviewMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("PreviewMesh"));
+	
     Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
     SetRootComponent(Root);
 	
+	PreviewMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("PreviewMesh"));
+	PreviewMesh->SetupAttachment(GetRootComponent());
 
     SceneCapture = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("SceneCapture"));
-    SceneCapture->SetupAttachment(Root);
+    SceneCapture->SetupAttachment(GetRootComponent());
     SceneCapture->bCaptureEveryFrame = true;
     SceneCapture->bCaptureOnMovement = false;
 
     // Render the full scene (no ShowOnly/Hidden lists) so Blueprint lights affect the preview.
     SceneCapture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_RenderScenePrimitives;
 
-    // Use the same path as the main viewport (tonemapped) for a stable UI texture.
-    SceneCapture->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+    // Capture scene color so alpha encodes inverse opacity (for UI masking).
+    SceneCapture->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
 
     SceneCapture->PostProcessSettings.bOverride_VignetteIntensity = true;
     SceneCapture->PostProcessSettings.VignetteIntensity = 0.0f;
-
-    // Reduce sources of purple/invalid color when used in UMG.
-    SceneCapture->ShowFlags.SetAtmosphere(false);
-    SceneCapture->ShowFlags.SetFog(false);
-    SceneCapture->ShowFlags.SetBloom(true);
-    SceneCapture->ShowFlags.SetTemporalAA(true);
-    SceneCapture->ShowFlags.SetAntiAliasing(true);
 }
 
 void AEMRLobbyCharacterPreviewStage::SetCharacterIndex(int32 NewIndex)
@@ -198,10 +192,9 @@ void AEMRLobbyCharacterPreviewStage::ApplyCharacterDefinition()
                     {
                         SpawnedActor->SetReplicates(false);
                         SpawnedActor->AttachToActor(this, FAttachmentTransformRules::KeepRelativeTransform);
-                        SpawnedActor->SetActorRelativeLocation(Definition->RelativeTransform.GetLocation());
-                        SpawnedActor->SetActorRelativeRotation(FRotator::ZeroRotator);
+                    	SpawnedActor->SetActorLocation(PreviewMesh->GetComponentLocation());
+                    	SpawnedActor->SetActorRotation(PreviewMesh->GetComponentRotation());
                         SpawnedActor->SetActorRelativeScale3D(FVector::OneVector);
-                        SpawnedActor->AddActorLocalRotation(Definition->PreviewRotationOffset);
                         SpawnedActor->SetActorHiddenInGame(false);
                         SpawnedActor->SetActorEnableCollision(false);
                         SpawnedActor->SetActorTickEnabled(true);
@@ -259,7 +252,6 @@ void AEMRLobbyCharacterPreviewStage::ApplyCharacterDefinition()
                 }
             }
         }
-        UpdateCameraForMesh();
         return;
     }
 
@@ -281,71 +273,10 @@ void AEMRLobbyCharacterPreviewStage::ApplyCharacterDefinition()
         PreviewMesh->SetAnimInstanceClass(nullptr);
     }
 
-    PreviewMesh->SetRelativeTransform(Definition->RelativeTransform);
-    PreviewMesh->AddLocalRotation(Definition->PreviewRotationOffset);
-
-    UpdateCameraForMesh();
+    //PreviewMesh->SetRelativeTransform(Definition->RelativeTransform);
+    //PreviewMesh->AddLocalRotation(Definition->PreviewRotationOffset);
 }
 
-void AEMRLobbyCharacterPreviewStage::UpdateCameraForMesh()
-{
-    if (!SceneCapture || !PreviewMesh)
-    {
-        return;
-    }
-
-    SceneCapture->FOVAngle = PreviewFOV;
-
-    const float HalfFOVRadians = FMath::DegreesToRadians(FMath::Max(PreviewFOV, 5.f) * 0.5f);
-    float Radius = PreviewMesh->Bounds.SphereRadius;
-    FVector Target = PreviewMesh->Bounds.Origin;
-
-    if (AActor* SpawnedPreviewActor = PreviewActor.Get())
-    {
-        FBox Bounds(ForceInit);
-        bool bHasBounds = false;
-
-        TInlineComponentArray<USkinnedMeshComponent*> SkinnedComponents(SpawnedPreviewActor);
-        for (USkinnedMeshComponent* Component : SkinnedComponents)
-        {
-            if (!Component || !Component->IsRegistered())
-            {
-                continue;
-            }
-
-            const FBoxSphereBounds ComponentBounds = Component->Bounds;
-            if (ComponentBounds.SphereRadius > KINDA_SMALL_NUMBER)
-            {
-                Bounds += ComponentBounds.GetBox();
-                bHasBounds = true;
-            }
-        }
-
-        if (!bHasBounds)
-        {
-        	Bounds = SpawnedPreviewActor->GetComponentsBoundingBox(true);
-        	bHasBounds = (Bounds.IsValid != 0);
-        }
-
-        if (bHasBounds)
-        {
-            Target = Bounds.GetCenter();
-            Radius = Bounds.GetExtent().Size();
-        }
-    }
-    if (Radius <= KINDA_SMALL_NUMBER)
-    {
-        Radius = 50.f;
-    }
-
-    float Distance = Radius / FMath::Tan(HalfFOVRadians);
-    Distance *= CameraDistanceMultiplier;
-
-    const FVector CameraLocation = Target + FVector(0.f, -Distance, 0.f) + CameraOffset;
-    const FRotator CameraRotation = FRotationMatrix::MakeFromX(Target - CameraLocation).Rotator();
-
-    SceneCapture->SetWorldLocationAndRotation(CameraLocation, CameraRotation);
-}
 
 void AEMRLobbyCharacterPreviewStage::DestroyPreviewActor()
 {

@@ -8,9 +8,12 @@
 #include "Kismet/GameplayStatics.h"
 #include "Lobby/EMRLobbyCharacterCatalog.h"
 #include "Lobby/EMRLobbyCharacterPreviewStage.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Subsystems/EMRLobbyCharacterSelectionSubsystem.h"
 #include "Styling/SlateBrush.h"
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
+
+const FName UEMRFrontendLobbyCharacterSelectionWidget::PreviewTextureParamName(TEXT("PreviewTexture"));
 
 void UEMRFrontendLobbyCharacterSelectionWidget::NativeOnInitialized()
 {
@@ -177,13 +180,13 @@ void UEMRFrontendLobbyCharacterSelectionWidget::RefreshPreview()
     {
         UTextureRenderTarget2D* RenderTarget = PreviewStage->GetRenderTarget();
         const bool bNeedsNewTarget = !RenderTarget
-            || RenderTarget->RenderTargetFormat != RTF_RGBA8_SRGB
+            || RenderTarget->RenderTargetFormat != RTF_RGBA16f
             || RenderTarget->SizeX != 512
             || RenderTarget->SizeY != 512;
 
         if (bNeedsNewTarget && Image_CharacterPreview)
         {
-            RenderTarget = UKismetRenderingLibrary::CreateRenderTarget2D(this, 512, 512, RTF_RGBA8_SRGB);
+            RenderTarget = UKismetRenderingLibrary::CreateRenderTarget2D(this, 512, 512, RTF_RGBA16f);
             RenderTarget->ClearColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
             RenderTarget->UpdateResourceImmediate(true);
         }
@@ -199,9 +202,36 @@ void UEMRFrontendLobbyCharacterSelectionWidget::RefreshPreview()
 
         if (Image_CharacterPreview && RenderTarget)
         {
-            FSlateBrush Brush;
-            Brush.SetResourceObject(RenderTarget);
-            Image_CharacterPreview->SetBrush(Brush);
+            if (PreviewMaterial)
+            {
+                if (!PreviewMaterialInstance)
+                {
+                    PreviewMaterialInstance = UMaterialInstanceDynamic::Create(PreviewMaterial, this);
+                    if (PreviewMaterialInstance)
+                    {
+                        Image_CharacterPreview->SetBrushFromMaterial(PreviewMaterialInstance);
+                    }
+                }
+
+                if (PreviewMaterialInstance)
+                {
+                    PreviewMaterialInstance->SetTextureParameterValue(PreviewTextureParamName, RenderTarget);
+                }
+            }
+            else
+            {
+                static bool bWarnedMissingPreviewMaterial = false;
+                if (!bWarnedMissingPreviewMaterial)
+                {
+                    UE_LOG(LogTemp, Warning, TEXT("[LobbyCharacterSelection] PreviewMaterial is not set; using raw render target."));
+                    bWarnedMissingPreviewMaterial = true;
+                }
+
+                FSlateBrush Brush;
+                Brush.SetResourceObject(RenderTarget);
+                Image_CharacterPreview->SetBrush(Brush);
+            }
+
             Image_CharacterPreview->SetColorAndOpacity(FLinearColor::White);
         }
     }
