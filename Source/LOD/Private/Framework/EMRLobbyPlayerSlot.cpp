@@ -141,6 +141,12 @@ void AEMRLobbyPlayerSlot::HandleSlotAssigned_Implementation(APlayerState* NewPla
     EMRPlayerState->OnLobbyPlayerInfoChanged.AddDynamic(this, &ThisClass::HandleLobbyPlayerInfoChanged);
     HandleLobbyPlayerInfoChanged(EMRPlayerState->GetLobbyPlayerInfo());
 
+    CachePlayerInfoWidget();
+    if (CachedPlayerInfoWidgetInstance.IsValid())
+    {
+        CachedPlayerInfoWidgetInstance->SetAssignedPlayerState(EMRPlayerState);
+    }
+
     if (HasAuthority())
     {
         SpawnCharacterDisplayActor();
@@ -162,6 +168,7 @@ void AEMRLobbyPlayerSlot::HandleSlotCleared_Implementation(APlayerState* OldPlay
     if (CachedPlayerInfoWidgetInstance.IsValid())
     {
         CachedPlayerInfoWidgetInstance->ClearPlayerInfo();
+        CachedPlayerInfoWidgetInstance->SetAssignedPlayerState(nullptr);
     }
 
     if (CachedPlayerInfoWidgetComponent.IsValid())

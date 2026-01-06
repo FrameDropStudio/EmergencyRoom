@@ -44,6 +44,8 @@ public:
 
 	void EnsureLobbyPresentation();
 
+	void QueueKickedFromLobbyMessage(const FText& Title, const FText& Message);
+
 	FOnLobbySessionStateChanged OnLobbySessionStateChanged;
 
 private:
@@ -65,6 +67,7 @@ private:
 	void HandleJoinSessionComplete(FName SessionName, EOnJoinSessionCompleteResult::Type Result);
 	void HandleSessionUserInviteAccepted(bool bWasSuccessful, int32 LocalUserNum, FUniqueNetIdPtr PersonInvited, const FOnlineSessionSearchResult& SearchResult);
 	void HandlePostLoadMap(UWorld* LoadedWorld);
+	void TryShowPendingKickedMessage(UWorld* LoadedWorld);
 
 	UPROPERTY(Config)
 	FName LobbySessionName;
@@ -87,6 +90,10 @@ private:
 	bool bPendingShowLobbyScreen = false;
 	bool bPendingHostListenTravel = false;
 	bool bPendingReturnToFrontend = false;
+	bool bPendingKickedMessage = false;
+
+	FText PendingKickedTitle;
+	FText PendingKickedMessage;
 
 	FDelegateHandle CreateSessionCompleteHandle;
 	FDelegateHandle StartSessionCompleteHandle;

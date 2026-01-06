@@ -24,6 +24,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Lobby|Travel")
     bool StartLobbyGame();
 
+    UFUNCTION(BlueprintCallable, Category = "Lobby")
+    bool KickLobbyPlayer(APlayerState* TargetPlayerState);
+
 private:
     void HandleLobbySlotRegistered(AEMRLobbyPlayerSlot* SlotActor);
     void AssignSlotsForExistingPlayers();

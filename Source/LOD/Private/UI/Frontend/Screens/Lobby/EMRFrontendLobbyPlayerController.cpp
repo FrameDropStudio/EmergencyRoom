@@ -9,6 +9,7 @@
 #include "Framework/EMRLobbyGameState.h"
 #include "Kismet/GameplayStatics.h"
 #include "LocalizationLibrary.h"
+#include "Subsystems/EMRLobbySessionSubsystem.h"
 #include "Subsystems/EMRLobbyInviteCodeSubsystem.h"
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
@@ -83,6 +84,11 @@ void AEMRFrontendLobbyPlayerController::RequestStartGame()
 	Server_RequestStartGame();
 }
 
+void AEMRFrontendLobbyPlayerController::RequestKickPlayer(APlayerState* TargetPlayerState)
+{
+	Server_RequestKickPlayer(TargetPlayerState);
+}
+
 void AEMRFrontendLobbyPlayerController::Server_RegenerateLobbyInviteCode_Implementation()
 {
 	if (!IsLocalController())
@@ -124,6 +130,35 @@ void AEMRFrontendLobbyPlayerController::Server_RequestStartGame_Implementation()
 	if (AEMRLobbyGameMode* LobbyGameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AEMRLobbyGameMode>() : nullptr)
 	{
 		LobbyGameMode->StartLobbyGame();
+	}
+}
+
+void AEMRFrontendLobbyPlayerController::Server_RequestKickPlayer_Implementation(APlayerState* TargetPlayerState)
+{
+	if (!HasAuthority() || !IsLocalController())
+	{
+		return;
+	}
+
+	if (!TargetPlayerState || TargetPlayerState == PlayerState)
+	{
+		return;
+	}
+
+	if (AEMRLobbyGameMode* LobbyGameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AEMRLobbyGameMode>() : nullptr)
+	{
+		LobbyGameMode->KickLobbyPlayer(TargetPlayerState);
+	}
+}
+
+void AEMRFrontendLobbyPlayerController::Client_HandleKickedFromLobby_Implementation()
+{
+	if (UEMRLobbySessionSubsystem* LobbySessionSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLobbySessionSubsystem>() : nullptr)
+	{
+		const FText KickedTitle = GetLocalizedText(UIStringTableId, TEXT("UI.Confirm.Title.LobbyKicked"));
+		const FText KickedMessage = GetLocalizedText(UIStringTableId, TEXT("UI.Confirm.Message.LobbyKicked"));
+		LobbySessionSubsystem->QueueKickedFromLobbyMessage(KickedTitle, KickedMessage);
+		LobbySessionSubsystem->ReturnToFrontend(this);
 	}
 }
 

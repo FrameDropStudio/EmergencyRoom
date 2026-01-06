@@ -120,6 +120,12 @@ void AEMRLobbyCharacterDisplayActor::SetCharacterIndex(int32 NewIndex)
     OnRep_CharacterIndex();
 }
 
+void AEMRLobbyCharacterDisplayActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    DestroyCharacterActor();
+    Super::EndPlay(EndPlayReason);
+}
+
 
 void AEMRLobbyCharacterDisplayActor::OnRep_CharacterIndex()
 {

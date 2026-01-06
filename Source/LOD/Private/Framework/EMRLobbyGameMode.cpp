@@ -3,7 +3,9 @@
 #include "Framework/EMRLobbyGameState.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerState.h"
+#include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyPlayerController.h"
 
 AEMRLobbyGameMode::AEMRLobbyGameMode()
 {
@@ -79,6 +81,55 @@ bool AEMRLobbyGameMode::StartLobbyGame()
     }
 
     return TravelToHubLevel();
+}
+
+bool AEMRLobbyGameMode::KickLobbyPlayer(APlayerState* TargetPlayerState)
+{
+    if (!HasAuthority() || !TargetPlayerState)
+    {
+        return false;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return false;
+    }
+
+    APlayerController* TargetController = nullptr;
+    for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+    {
+        APlayerController* Controller = It->Get();
+        if (Controller && Controller->PlayerState == TargetPlayerState)
+        {
+            TargetController = Controller;
+            break;
+        }
+    }
+
+    if (!TargetController)
+    {
+        return false;
+    }
+
+    if (AEMRFrontendLobbyPlayerController* LobbyController = Cast<AEMRFrontendLobbyPlayerController>(TargetController))
+    {
+        if (AEMRLobbyGameState* LobbyGameState = GetLobbyGameState())
+        {
+            LobbyGameState->ClearSlotForPlayer(TargetPlayerState);
+        }
+
+        if (APawn* TargetPawn = TargetController->GetPawn())
+        {
+            TargetController->UnPossess();
+            TargetPawn->Destroy();
+        }
+
+        LobbyController->Client_HandleKickedFromLobby();
+        return true;
+    }
+
+    return false;
 }
 
 AEMRLobbyGameState* AEMRLobbyGameMode::GetLobbyGameState() const

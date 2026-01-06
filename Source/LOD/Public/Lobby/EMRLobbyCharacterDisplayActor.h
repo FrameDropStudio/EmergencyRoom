@@ -16,6 +16,8 @@ public:
 
     void SetCharacterIndex(int32 NewIndex);
 
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 protected:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Lobby|Characters")
     TObjectPtr<USkeletalMeshComponent> MeshComponent;

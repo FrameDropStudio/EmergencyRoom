@@ -14,6 +14,7 @@
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Frontend/Utils/EMRFrontendFunctionLibrary.h"
+#include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
 #include "GAS/EMRTags.h"
 #include "Framework/EMRLobbyGameState.h"
 #include "Misc/PackageName.h"
@@ -396,6 +397,8 @@ void UEMRLobbySessionSubsystem::JoinSessionInternal(const FOnlineSessionSearchRe
 
 void UEMRLobbySessionSubsystem::HandlePostLoadMap(UWorld* LoadedWorld)
 {
+	TryShowPendingKickedMessage(LoadedWorld);
+
 	if (bPendingHostListenTravel)
 	{
 		bPendingHostListenTravel = false;
@@ -427,6 +430,48 @@ void UEMRLobbySessionSubsystem::HandlePostLoadMap(UWorld* LoadedWorld)
 	bPendingShowLobbyScreen = false;
 
 	EnsureLobbyPresentation();
+}
+
+void UEMRLobbySessionSubsystem::QueueKickedFromLobbyMessage(const FText& Title, const FText& Message)
+{
+	PendingKickedTitle = Title;
+	PendingKickedMessage = Message;
+	bPendingKickedMessage = true;
+}
+
+void UEMRLobbySessionSubsystem::TryShowPendingKickedMessage(UWorld* LoadedWorld)
+{
+	if (!bPendingKickedMessage || !LoadedWorld)
+	{
+		return;
+	}
+
+	const FName FrontendMap = GetFrontendMapName();
+	if (FrontendMap.IsNone())
+	{
+		return;
+	}
+
+	const FString CurrentMapName = UGameplayStatics::GetCurrentLevelName(LoadedWorld, true);
+	const FString FrontendMapShortName = FPackageName::GetShortName(FrontendMap.ToString());
+	if (CurrentMapName != FrontendMapShortName)
+	{
+		return;
+	}
+
+	bPendingKickedMessage = false;
+
+	UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(LoadedWorld);
+	if (!UIManagerSubsystem)
+	{
+		return;
+	}
+
+	UIManagerSubsystem->PushConfirmScreenToModalStackAsync(
+		EConfirmScreenType::Ok,
+		PendingKickedTitle,
+		PendingKickedMessage,
+		[](EConfirmScreenButtonType) {});
 }
 
 void UEMRLobbySessionSubsystem::EnsureLobbyPresentation()
