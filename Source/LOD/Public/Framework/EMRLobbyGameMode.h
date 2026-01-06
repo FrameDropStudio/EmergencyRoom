@@ -26,6 +26,7 @@ public:
 
 private:
     void HandleLobbySlotRegistered(AEMRLobbyPlayerSlot* SlotActor);
+    void AssignSlotsForExistingPlayers();
     void RemovePendingPlayerState(APlayerState* PlayerState);
     void TryAssignPendingPlayers();
     bool TravelToHubLevel();

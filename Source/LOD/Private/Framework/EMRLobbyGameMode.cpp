@@ -23,6 +23,8 @@ void AEMRLobbyGameMode::BeginPlay()
     if (AEMRLobbyGameState* LobbyGameState = GetLobbyGameState())
     {
         LobbyGameState->OnLobbySlotRegistered.AddUObject(this, &AEMRLobbyGameMode::HandleLobbySlotRegistered);
+        AssignSlotsForExistingPlayers();
+        TryAssignPendingPlayers();
     }
 
     // Invite code generation now happens in the lobby session subsystem after session creation.
@@ -130,6 +132,42 @@ void AEMRLobbyGameMode::TryAssignPendingPlayers()
         {
             PendingPlayerStates.RemoveAt(Index);
         }
+    }
+}
+
+void AEMRLobbyGameMode::AssignSlotsForExistingPlayers()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    AEMRLobbyGameState* LobbyGameState = GetLobbyGameState();
+    if (!LobbyGameState)
+    {
+        return;
+    }
+
+    for (APlayerState* PlayerState : LobbyGameState->PlayerArray)
+    {
+        if (!PlayerState)
+        {
+            continue;
+        }
+
+        if (LobbyGameState->FindSlotForPlayer(PlayerState))
+        {
+            RemovePendingPlayerState(PlayerState);
+            continue;
+        }
+
+        if (!LobbyGameState->AssignSlotToPlayer(PlayerState))
+        {
+            PendingPlayerStates.AddUnique(PlayerState);
+            continue;
+        }
+
+        RemovePendingPlayerState(PlayerState);
     }
 }
 
