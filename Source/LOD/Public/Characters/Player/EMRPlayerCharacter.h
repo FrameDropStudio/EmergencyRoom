@@ -44,11 +44,18 @@ public:
 
 	UAbilitySystemComponent* GetAbilitySystemComponent() const;
 	
-	UFUNCTION(BlueprintCallable, Category = "EMR|Movement")
-	void SetIsSeated(bool bInIsSeated);
+    UFUNCTION(BlueprintCallable, Category = "EMR|Movement")
+    void SetIsSeated(bool bInIsSeated);
 
-	UFUNCTION(BlueprintPure, Category = "EMR|Movement")
-	bool IsSeated() const { return bIsSeated; }
+    UFUNCTION(BlueprintPure, Category = "EMR|Movement")
+    bool IsSeated() const { return bIsSeated; }
+
+protected:
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Collision")
+    float FixedCapsuleRadius = 42.f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Collision")
+    float FixedCapsuleHalfHeight = 96.f;
 
 private:
     UPROPERTY(VisibleAnywhere, Category = "EMR|Essential Variables")

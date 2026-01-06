@@ -6,6 +6,7 @@
 
 class USkeletalMesh;
 class UAnimInstance;
+class AEMRPlayerCharacter;
 
 USTRUCT(BlueprintType)
 struct FLobbyCharacterDefinition
@@ -15,6 +16,9 @@ struct FLobbyCharacterDefinition
 public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Lobby|Characters")
     FText DisplayName;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Lobby|Characters")
+    TSubclassOf<AEMRPlayerCharacter> PlayerCharacterClass = nullptr;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Lobby|Characters")
     TObjectPtr<USkeletalMesh> SkeletalMesh = nullptr;

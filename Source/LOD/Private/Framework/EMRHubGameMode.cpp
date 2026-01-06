@@ -1,8 +1,11 @@
 #include "Framework/EMRHubGameMode.h"
 
+#include "Characters/Player/EMRPlayerCharacter.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "Framework/EMRAssetManager.h"
 #include "Framework/EMRNightShiftGameState.h"
+#include "Lobby/EMRLobbyCharacterCatalog.h"
+#include "Characters/Player/EMRPlayerState.h"
 #include "Subsystems/EMRRunRulesSubsystem.h"
 #include "Characters/Player/EMRPlayerController.h"
 #include "Subsystems/EMRRunProgressionSubsystem.h"
@@ -12,6 +15,25 @@
 AEMRHubGameMode::AEMRHubGameMode()
 {
     bUseSeamlessTravel = true;
+}
+
+UClass* AEMRHubGameMode::GetDefaultPawnClassForController_Implementation(AController* InController)
+{
+    const AEMRPlayerState* EMRPlayerState = InController ? InController->GetPlayerState<AEMRPlayerState>() : nullptr;
+    const UEMRLobbyCharacterCatalog* Catalog = PlayerCharacterCatalog.LoadSynchronous();
+    if (EMRPlayerState && Catalog)
+    {
+        const int32 SelectedIndex = EMRPlayerState->GetLobbyCharacterIndex();
+        if (const FLobbyCharacterDefinition* Definition = Catalog->GetCharacterDefinition(SelectedIndex))
+        {
+            if (Definition->PlayerCharacterClass)
+            {
+                return Definition->PlayerCharacterClass;
+            }
+        }
+    }
+
+    return Super::GetDefaultPawnClassForController_Implementation(InController);
 }
 
 void AEMRHubGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)

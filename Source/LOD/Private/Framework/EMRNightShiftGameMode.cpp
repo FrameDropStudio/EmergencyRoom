@@ -5,12 +5,14 @@
 #include "GameMapsSettings.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Player/EMRPlayerController.h"
+#include "Characters/Player/EMRPlayerState.h"
 #include "Characters/Patient/EMRPatientData.h"
 #include "Data/EMRDifficultyTuningData.h"
 #include "Data/EMREconomySystemGenerics.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "Framework/EMRAssetManager.h"
 #include "Framework/EMRNightShiftGameState.h"
+#include "Lobby/EMRLobbyCharacterCatalog.h"
 #include "Subsystems/EMRRunRulesSubsystem.h"
 #include "Subsystems/EMRRunProgressionSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
@@ -27,6 +29,7 @@
 #include "AbilitySystemComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Characters/Player/EMRPlayerCharacter.h"
 
 namespace
 {
@@ -37,6 +40,25 @@ AEMRNightShiftGameMode::AEMRNightShiftGameMode()
 {
         GameStateClass = AEMRNightShiftGameState::StaticClass();
         bUseSeamlessTravel = true;
+}
+
+UClass* AEMRNightShiftGameMode::GetDefaultPawnClassForController_Implementation(AController* InController)
+{
+    const AEMRPlayerState* EMRPlayerState = InController ? InController->GetPlayerState<AEMRPlayerState>() : nullptr;
+    const UEMRLobbyCharacterCatalog* Catalog = PlayerCharacterCatalog.LoadSynchronous();
+    if (EMRPlayerState && Catalog)
+    {
+        const int32 SelectedIndex = EMRPlayerState->GetLobbyCharacterIndex();
+        if (const FLobbyCharacterDefinition* Definition = Catalog->GetCharacterDefinition(SelectedIndex))
+        {
+            if (Definition->PlayerCharacterClass)
+            {
+                return Definition->PlayerCharacterClass;
+            }
+        }
+    }
+
+    return Super::GetDefaultPawnClassForController_Implementation(InController);
 }
 
 void AEMRNightShiftGameMode::BeginPlay()

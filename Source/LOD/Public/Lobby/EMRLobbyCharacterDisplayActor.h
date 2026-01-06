@@ -30,4 +30,13 @@ protected:
 
 private:
     void ApplyCharacterDefinition();
+
+    void DestroyCharacterActor();
+    void RefreshSpawnedActorVisibility();
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AActor> SpawnedCharacterActor;
+
+    FTimerHandle VisibilityRefreshHandle;
+    int32 VisibilityRefreshRemaining = 0;
 };

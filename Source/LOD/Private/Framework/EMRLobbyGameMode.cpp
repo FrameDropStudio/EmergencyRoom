@@ -8,6 +8,7 @@
 AEMRLobbyGameMode::AEMRLobbyGameMode()
 {
     GameStateClass = AEMRLobbyGameState::StaticClass();
+    bUseSeamlessTravel = true;
 }
 
 void AEMRLobbyGameMode::BeginPlay()

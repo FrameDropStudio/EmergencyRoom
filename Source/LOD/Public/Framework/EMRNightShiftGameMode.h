@@ -17,6 +17,7 @@ class AEMRPlayerController;
 class UEMRDifficultyTuningData;
 class UWorld;
 struct FOnAttributeChangeData;
+class UEMRLobbyCharacterCatalog;
 
 /** GameMode used during NightShifts (objectives, overtime, extraction). */
 UCLASS()
@@ -29,6 +30,8 @@ public:
 
     virtual void BeginPlay() override;
     bool ShouldUseSeamlessTravel() const;
+
+    virtual UClass* GetDefaultPawnClassForController_Implementation(AController* InController) override;
 
     UFUNCTION(BlueprintCallable, Category="EMR|Server")
     void NotifyNightShiftFinished();
@@ -66,6 +69,9 @@ protected:
     /** Hub map to load after a NightShift ends. Falls back to GameDefaultMap when unset. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
     TSoftObjectPtr<UWorld> HubLevel;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Players")
+    TSoftObjectPtr<UEMRLobbyCharacterCatalog> PlayerCharacterCatalog;
 
     UPROPERTY(EditDefaultsOnly, Category="EMR|Patients")
     TSubclassOf<AEMRPatient> DefaultPatientBlueprintClass;

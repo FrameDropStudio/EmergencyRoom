@@ -42,6 +42,7 @@ private:
     void ApplyCharacterDefinition();
     void UpdateCameraForMesh();
     void HandleDeferredCapture();
+    void DestroyPreviewActor();
 
     int32 CharacterIndex = INDEX_NONE;
 
@@ -50,6 +51,9 @@ private:
     bool bPreviousCaptureOnMovement = false;
 
     FTimerHandle DeferredCaptureHandle;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AActor> PreviewActor;
 
     UPROPERTY(EditDefaultsOnly, Category = "Lobby|Characters")
     float PreviewFOV = 30.f;

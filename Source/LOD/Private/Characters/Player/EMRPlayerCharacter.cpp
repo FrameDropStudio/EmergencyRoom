@@ -20,6 +20,7 @@
 #include "CommonInputSubsystem.h"
 #include "Net/UnrealNetwork.h"
 #include "UI/Frontend/EMRGameUserSettings.h"
+#include "Components/CapsuleComponent.h"
 
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
@@ -61,6 +62,11 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
 void AEMRPlayerCharacter::BeginPlay()
 {
     Super::BeginPlay();
+
+    if (UCapsuleComponent* PlayerCapsuleComponent = GetCapsuleComponent())
+    {
+        PlayerCapsuleComponent->SetCapsuleSize(FixedCapsuleRadius, FixedCapsuleHalfHeight, true);
+    }
 
     CachedPlayerController = GetController<APlayerController>();
 

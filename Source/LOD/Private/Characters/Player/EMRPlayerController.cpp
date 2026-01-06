@@ -22,6 +22,7 @@
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
+#include "Subsystems/EMRLobbyCharacterSelectionSubsystem.h"
 
 
 void AEMRPlayerController::OnPossess(APawn* InPawn)
@@ -75,6 +76,12 @@ void AEMRPlayerController::BeginPlay()
         bIsTraveling = false;
         bIgnoreNightShiftWidgetPush = false;
         UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] BeginPlay local controller."));
+
+        if (UEMRLobbyCharacterSelectionSubsystem* SelectionSubsystem = GetLocalPlayer() ? GetLocalPlayer()->GetSubsystem<UEMRLobbyCharacterSelectionSubsystem>() : nullptr)
+        {
+            SelectionSubsystem->ApplySavedSelectionToPlayerState();
+        }
+
         if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
         {
             UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] BeginPlay RunGS=%s RunPhase=%d"),

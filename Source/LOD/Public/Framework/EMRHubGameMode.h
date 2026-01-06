@@ -12,6 +12,7 @@ class UEMRRunRulesSubsystem;
 class UEMRPatientPoolSubsystem;
 class AEMRPlayerController;
 class UWorld;
+class UEMRLobbyCharacterCatalog;
 
 /**
  * GameMode used in the Hub level to manage the run loop (cycle setup, mission selection,
@@ -31,6 +32,8 @@ public:
     /** Ask the GameMode to start a NightShift using the selected definition. */
     UFUNCTION(BlueprintCallable, Category="EMR|Server")
     void StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift);
+
+    virtual UClass* GetDefaultPawnClassForController_Implementation(AController* InController) override;
 
 protected:
     AEMRNightShiftGameState* GetNightShiftGameState() const;
@@ -66,6 +69,9 @@ protected:
     /** Avoid immediately re-offering the same NightShifts between two consecutive selections. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
     bool bAvoidRepeatingLastSelection = true;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Players")
+    TSoftObjectPtr<UEMRLobbyCharacterCatalog> PlayerCharacterCatalog;
 
 private:
     /** Cache of the last NightShift selection (not replicated). Used to avoid immediate re-rolls. */

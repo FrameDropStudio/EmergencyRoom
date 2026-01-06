@@ -1,6 +1,95 @@
 ﻿#include "Lobby/EMRLobbyCharacterDisplayActor.h"
 
+#include "Characters/Player/EMRPlayerCharacter.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/ArrowComponent.h"
+#include "Components/BillboardComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/SkinnedMeshComponent.h"
+#include "Components/ShapeComponent.h"
+#include "Camera/CameraComponent.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
+
+namespace
+{
+    void GatherAttachedActors(AActor* RootActor, TArray<AActor*>& OutActors)
+    {
+        if (!RootActor)
+        {
+            return;
+        }
+
+        TArray<AActor*> Stack;
+        Stack.Add(RootActor);
+
+        while (!Stack.IsEmpty())
+        {
+            AActor* Current = Stack.Pop(false);
+            if (!Current || OutActors.Contains(Current))
+            {
+                continue;
+            }
+
+            OutActors.Add(Current);
+
+            TArray<AActor*> Attached;
+            Current->GetAttachedActors(Attached);
+            for (AActor* Child : Attached)
+            {
+                if (Child && !OutActors.Contains(Child))
+                {
+                    Stack.Add(Child);
+                }
+            }
+        }
+    }
+
+    bool IsGroomLikeComponent(const UActorComponent* Component)
+    {
+        if (!Component)
+        {
+            return false;
+        }
+
+        const FString ClassName = Component->GetClass()->GetName();
+        return ClassName.Contains(TEXT("Groom")) || ClassName.Contains(TEXT("HairStrands"));
+    }
+
+    void ForceGroomVisible(AActor* RootActor)
+    {
+        if (!RootActor)
+        {
+            return;
+        }
+
+        TArray<AActor*> ActorHierarchy;
+        GatherAttachedActors(RootActor, ActorHierarchy);
+        for (AActor* HierarchyActor : ActorHierarchy)
+        {
+            if (!HierarchyActor)
+            {
+                continue;
+            }
+
+            TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(HierarchyActor);
+            for (UPrimitiveComponent* Component : PrimitiveComponents)
+            {
+                if (!Component || !IsGroomLikeComponent(Component))
+                {
+                    continue;
+                }
+
+                Component->SetHiddenInGame(false, false);
+                Component->SetVisibility(true, false);
+                Component->SetComponentTickEnabled(true);
+            }
+        }
+    }
+}
+#include "Engine/World.h"
 #include "Framework/EMRLobbyGameState.h"
 #include "Lobby/EMRLobbyCharacterCatalog.h"
 #include "Net/UnrealNetwork.h"
@@ -31,10 +120,12 @@ void AEMRLobbyCharacterDisplayActor::SetCharacterIndex(int32 NewIndex)
     OnRep_CharacterIndex();
 }
 
+
 void AEMRLobbyCharacterDisplayActor::OnRep_CharacterIndex()
 {
     ApplyCharacterDefinition();
 }
+
 
 void AEMRLobbyCharacterDisplayActor::ApplyCharacterDefinition()
 {
@@ -66,9 +157,69 @@ void AEMRLobbyCharacterDisplayActor::ApplyCharacterDefinition()
     const FLobbyCharacterDefinition* Definition = Catalog->GetCharacterDefinition(ResolvedIndex);
     if (!Definition)
     {
+        DestroyCharacterActor();
         MeshComponent->SetSkeletalMesh(nullptr);
         return;
     }
+
+    if (Definition->PlayerCharacterClass)
+    {
+        if (GetNetMode() != NM_DedicatedServer)
+        {
+            UClass* DesiredClass = Definition->PlayerCharacterClass;
+            if (!SpawnedCharacterActor.IsValid() || SpawnedCharacterActor->GetClass() != DesiredClass)
+            {
+                DestroyCharacterActor();
+
+                if (UWorld* World = GetWorld())
+                {
+                    FActorSpawnParameters SpawnParams;
+                    SpawnParams.Owner = this;
+                    SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+                    if (AActor* SpawnedActor = World->SpawnActor<AActor>(DesiredClass, GetActorTransform(), SpawnParams))
+                    {
+                        SpawnedActor->SetReplicates(false);
+                        SpawnedActor->AttachToActor(this, FAttachmentTransformRules::KeepRelativeTransform);
+                        SpawnedActor->SetActorHiddenInGame(false);
+                        SpawnedActor->SetActorEnableCollision(false);
+                        SpawnedActor->SetActorTickEnabled(true);
+
+                        SpawnedCharacterActor = SpawnedActor;
+                    }
+                }
+            }
+        }
+
+        if (AActor* SpawnedActor = SpawnedCharacterActor.Get())
+        {
+            SpawnedActor->SetActorRelativeLocation(Definition->RelativeTransform.GetLocation());
+            SpawnedActor->SetActorRelativeRotation(FRotator::ZeroRotator);
+            SpawnedActor->SetActorRelativeScale3D(FVector::OneVector);
+            SpawnedActor->AddActorLocalRotation(Definition->SlotRotationOffset);
+        	SpawnedActor->SetActorHiddenInGame(false);
+            //RefreshSpawnedActorVisibility();
+
+            /*if (UWorld* SpawnWorld = GetWorld())
+            {
+                SpawnWorld->GetTimerManager().ClearTimer(VisibilityRefreshHandle);
+                VisibilityRefreshRemaining = 10;
+                SpawnWorld->GetTimerManager().SetTimer(VisibilityRefreshHandle, this, &ThisClass::RefreshSpawnedActorVisibility, 0.2f, true);
+            }*/
+
+            if (UCapsuleComponent* CapsuleComponent = SpawnedActor->FindComponentByClass<UCapsuleComponent>())
+            {
+                CapsuleComponent->SetHiddenInGame(true);
+                CapsuleComponent->SetVisibility(false, false);
+                CapsuleComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            }
+        }
+
+        return;
+    }
+
+    DestroyCharacterActor();
+    MeshComponent->SetVisibility(true, true);
 
     MeshComponent->SetSkeletalMesh(Definition->SkeletalMesh);
     if (Definition->AnimClass)
@@ -83,6 +234,76 @@ void AEMRLobbyCharacterDisplayActor::ApplyCharacterDefinition()
 
     MeshComponent->SetRelativeTransform(Definition->RelativeTransform);
     MeshComponent->AddLocalRotation(Definition->SlotRotationOffset);
+}
+
+void AEMRLobbyCharacterDisplayActor::DestroyCharacterActor()
+{
+    if (AActor* SpawnedActor = SpawnedCharacterActor.Get())
+    {
+        SpawnedActor->Destroy();
+    }
+
+    SpawnedCharacterActor.Reset();
+
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(VisibilityRefreshHandle);
+    }
+}
+
+
+void AEMRLobbyCharacterDisplayActor::RefreshSpawnedActorVisibility()
+{
+    AActor* SpawnedActor = SpawnedCharacterActor.Get();
+    if (!SpawnedActor)
+    {
+        return;
+    }
+
+    SpawnedActor->SetActorHiddenInGame(false);
+
+    TArray<AActor*> ActorHierarchy;
+    GatherAttachedActors(SpawnedActor, ActorHierarchy);
+    for (AActor* HierarchyActor : ActorHierarchy)
+    {
+        if (!HierarchyActor)
+        {
+            continue;
+        }
+
+        HierarchyActor->SetActorHiddenInGame(false);
+
+        TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(HierarchyActor);
+        for (UPrimitiveComponent* Component : PrimitiveComponents)
+        {
+            if (!Component)
+            {
+                continue;
+            }
+
+            if (IsGroomLikeComponent(Component))
+            {
+                continue;
+            }
+        	
+            Component->SetOnlyOwnerSee(false);
+            Component->SetOwnerNoSee(false);
+            Component->SetComponentTickEnabled(true);
+        	
+        }
+    }
+
+    if (VisibilityRefreshRemaining > 0)
+    {
+        --VisibilityRefreshRemaining;
+        if (VisibilityRefreshRemaining <= 0)
+        {
+            if (UWorld* World = GetWorld())
+            {
+                World->GetTimerManager().ClearTimer(VisibilityRefreshHandle);
+            }
+        }
+    }
 }
 
 void AEMRLobbyCharacterDisplayActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
