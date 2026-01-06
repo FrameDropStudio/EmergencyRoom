@@ -128,6 +128,23 @@ void AEMRLobbyCharacterPreviewStage::RequestPreviewCapture()
     CapturePreview();
 }
 
+void AEMRLobbyCharacterPreviewStage::ClearPreview()
+{
+    DestroyPreviewActor();
+
+    if (PreviewMesh)
+    {
+        PreviewMesh->SetSkeletalMesh(nullptr);
+    }
+
+    CharacterIndex = INDEX_NONE;
+
+    if (SceneCapture)
+    {
+        SceneCapture->ClearHiddenComponents();
+    }
+}
+
 void AEMRLobbyCharacterPreviewStage::ApplyCharacterDefinition()
 {
     if (!PreviewMesh)

@@ -24,6 +24,7 @@ public:
     void SetPreviewCaptureEnabled(bool bEnabled);
     void RequestPreviewCapture();
     UTextureRenderTarget2D* GetRenderTarget() const { return RenderTarget; }
+    void ClearPreview();
 
 protected:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Lobby|Characters")

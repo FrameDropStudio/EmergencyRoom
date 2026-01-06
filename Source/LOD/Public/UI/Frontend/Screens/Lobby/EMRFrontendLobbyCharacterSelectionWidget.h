@@ -19,6 +19,7 @@ class LOD_API UEMRFrontendLobbyCharacterSelectionWidget : public UEMRFrontendCom
 protected:
     virtual void NativeOnInitialized() override;
     virtual void NativeOnActivated() override;
+    virtual void NativeOnDeactivated() override;
     virtual void NativeDestruct() override;
 
 private:

@@ -56,6 +56,17 @@ void UEMRFrontendLobbyCharacterSelectionWidget::NativeOnActivated()
     RefreshPreview();
 }
 
+void UEMRFrontendLobbyCharacterSelectionWidget::NativeOnDeactivated()
+{
+    if (AEMRLobbyCharacterPreviewStage* PreviewStage = CachedPreviewStage.Get())
+    {
+        PreviewStage->SetPreviewCaptureEnabled(false);
+        PreviewStage->ClearPreview();
+    }
+
+    Super::NativeOnDeactivated();
+}
+
 void UEMRFrontendLobbyCharacterSelectionWidget::NativeDestruct()
 {
     if (CommonButton_Left)
