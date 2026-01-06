@@ -8,6 +8,7 @@
 class UEMRFrontendCommonButtonBase;
 class UCommonTextBlock;
 class UEditableTextBox;
+class UWidget;
 class AEMRPlayerState;
 class AEMRLobbyGameState;
 class APlayerState;
@@ -26,9 +27,13 @@ class LOD_API UEMRFrontendLobbyScreenWidget : public UEMRFrontendCommonActivatab
 public:
 	UEMRFrontendLobbyScreenWidget(const FObjectInitializer& ObjectInitializer);
 
+	void FocusCharactersButton();
+	void FocusInviteFriendsButton();
+
 protected:
 	virtual void NativeOnInitialized() override;
 	virtual void NativeDestruct() override;
+	virtual UWidget* NativeGetDesiredFocusTarget() const override;
 
 public:
 	UPROPERTY(BlueprintAssignable, Category = "EMR|Lobby Screen")
@@ -127,4 +132,5 @@ private:
 	TWeakObjectPtr<AEMRLobbyGameState> BoundLobbyGameState;
 
 	FUIActionBindingHandle BackActionHandle;
+	mutable TWeakObjectPtr<UWidget> PendingFocusWidget;
 };

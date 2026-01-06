@@ -4,20 +4,31 @@
 #include "Components/Image.h"
 #include "Framework/EMRLobbyGameState.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "GAS/EMRTags.h"
+#include "ICommonInputModule.h"
+#include "Input/CommonUIInputTypes.h"
 #include "Kismet/KismetRenderingLibrary.h"
 #include "Kismet/GameplayStatics.h"
 #include "Lobby/EMRLobbyCharacterCatalog.h"
 #include "Lobby/EMRLobbyCharacterPreviewStage.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Subsystems/EMRLobbyCharacterSelectionSubsystem.h"
+#include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
+#include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
+#include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyScreenWidget.h"
 #include "Styling/SlateBrush.h"
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
+#include "Widgets/CommonActivatableWidgetContainer.h"
 
 const FName UEMRFrontendLobbyCharacterSelectionWidget::PreviewTextureParamName(TEXT("PreviewTexture"));
 
 void UEMRFrontendLobbyCharacterSelectionWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
+
+    BackActionHandle = RegisterUIActionBinding(FBindUIActionArgs(ICommonInputModule::GetSettings().GetDefaultBackAction(),
+        true,
+        FSimpleDelegate::CreateUObject(this, &ThisClass::OnBackBoundActionTriggered)));
 
     BindInput();
 }
@@ -87,6 +98,38 @@ void UEMRFrontendLobbyCharacterSelectionWidget::NativeDestruct()
     DestroyPreviewStage();
 
     Super::NativeDestruct();
+}
+
+void UEMRFrontendLobbyCharacterSelectionWidget::OnBackBoundActionTriggered()
+{
+    DeactivateWidget();
+
+    UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(this);
+    if (!UIManagerSubsystem)
+    {
+        return;
+    }
+
+    UEMRCommonPrimaryLayoutWidget* PrimaryLayout = UIManagerSubsystem->GetPrimaryLayoutWidget();
+    if (!PrimaryLayout)
+    {
+        return;
+    }
+
+    UCommonActivatableWidgetContainerBase* FrontendStack = PrimaryLayout->FindWidgetStackByTag(EMRTags::UI::WidgetStack::Frontend);
+    if (!FrontendStack)
+    {
+        return;
+    }
+
+    for (UCommonActivatableWidget* Widget : FrontendStack->GetWidgetList())
+    {
+        if (UEMRFrontendLobbyScreenWidget* LobbyScreen = Cast<UEMRFrontendLobbyScreenWidget>(Widget))
+        {
+            LobbyScreen->FocusCharactersButton();
+            break;
+        }
+    }
 }
 
 void UEMRFrontendLobbyCharacterSelectionWidget::UnbindInput()

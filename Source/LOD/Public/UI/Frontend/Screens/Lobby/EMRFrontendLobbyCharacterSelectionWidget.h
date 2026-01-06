@@ -25,6 +25,7 @@ protected:
 private:
     void BindInput();
     void UnbindInput();
+    void OnBackBoundActionTriggered();
     void HandleLeftClicked();
     void HandleRightClicked();
     void HandleCloseClicked();
@@ -64,6 +65,8 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> PreviewMaterialInstance = nullptr;
+
+    FUIActionBindingHandle BackActionHandle;
 
     UPROPERTY(EditDefaultsOnly, Category = "Lobby|Characters")
     TSubclassOf<AEMRLobbyCharacterPreviewStage> PreviewStageClass;

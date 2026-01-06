@@ -22,6 +22,22 @@ UEMRFrontendLobbyScreenWidget::UEMRFrontendLobbyScreenWidget(const FObjectInitia
 	CharactersScreenStackTag = EMRTags::UI::WidgetStack::Frontend;
 }
 
+void UEMRFrontendLobbyScreenWidget::FocusCharactersButton()
+{
+	if (CommonButton_Characters)
+	{
+		PendingFocusWidget = CommonButton_Characters;
+	}
+}
+
+void UEMRFrontendLobbyScreenWidget::FocusInviteFriendsButton()
+{
+	if (CommonButton_InviteFriends)
+	{
+		PendingFocusWidget = CommonButton_InviteFriends;
+	}
+}
+
 
 void UEMRFrontendLobbyScreenWidget::NativeOnInitialized()
 {
@@ -92,6 +108,23 @@ void UEMRFrontendLobbyScreenWidget::NativeOnInitialized()
 	{
 		SelectionSubsystem->ApplySavedSelectionToPlayerState();
 	}
+}
+
+UWidget* UEMRFrontendLobbyScreenWidget::NativeGetDesiredFocusTarget() const
+{
+	if (PendingFocusWidget.IsValid())
+	{
+		UWidget* PendingWidget = PendingFocusWidget.Get();
+		PendingFocusWidget.Reset();
+		return PendingWidget;
+	}
+
+	if (CommonButton_InviteFriends)
+	{
+		return CommonButton_InviteFriends;
+	}
+
+	return Super::NativeGetDesiredFocusTarget();
 }
 
 void UEMRFrontendLobbyScreenWidget::NativeDestruct()

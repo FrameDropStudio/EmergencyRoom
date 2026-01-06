@@ -24,6 +24,7 @@ protected:
 	virtual void NativeOnInitialized() override;
 
 private:
+	void OnBackBoundActionTriggered();
 	void RefreshFriendsList();
 	void HandleFriendsListUpdated();
 
@@ -33,4 +34,6 @@ private:
 	//***** Bound Widgets *****//
 
 	TWeakObjectPtr<UEMRLobbyFriendsSubsystem> CachedFriendsSubsystem;
+
+	FUIActionBindingHandle BackActionHandle;
 };
