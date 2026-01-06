@@ -23,6 +23,8 @@ protected:
     virtual void NativeDestruct() override;
 
 private:
+    void BindInput();
+    void UnbindInput();
     void HandleLeftClicked();
     void HandleRightClicked();
     void HandleCloseClicked();

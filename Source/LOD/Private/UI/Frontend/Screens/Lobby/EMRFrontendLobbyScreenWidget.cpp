@@ -6,6 +6,8 @@
 #include "Framework/EMRLobbyGameState.h"
 #include "GameFramework/PlayerState.h"
 #include "GAS/EMRTags.h"
+#include "ICommonInputModule.h"
+#include "Input/CommonUIInputTypes.h"
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
 #include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyPlayerController.h"
@@ -24,6 +26,10 @@ UEMRFrontendLobbyScreenWidget::UEMRFrontendLobbyScreenWidget(const FObjectInitia
 void UEMRFrontendLobbyScreenWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
+
+	BackActionHandle = RegisterUIActionBinding(FBindUIActionArgs(ICommonInputModule::GetSettings().GetDefaultBackAction(),
+		true,
+		FSimpleDelegate::CreateUObject(this, &ThisClass::OnBackBoundActionTriggered)));
 
 	if (CommonButton_InviteFriends)
 	{
@@ -228,10 +234,38 @@ void UEMRFrontendLobbyScreenWidget::HandleRegenerateInviteCodeClicked()
 
 void UEMRFrontendLobbyScreenWidget::HandleBackToMenuClicked()
 {
-	if (UEMRLobbySessionSubsystem* LobbySessionSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLobbySessionSubsystem>() : nullptr)
+	UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(this);
+	if (!UIManagerSubsystem)
 	{
-		LobbySessionSubsystem->ReturnToFrontend(GetOwningPlayer());
+		return;
 	}
+
+	const FText FallbackTitle = FText::FromString(TEXT("Return to Main Menu"));
+	const FText FallbackMessage = FText::FromString(TEXT("Do you want to leave the lobby and return to the main menu?"));
+	const FText Title = BackConfirmTitle.IsEmpty() ? FallbackTitle : BackConfirmTitle;
+	const FText Message = BackConfirmMessage.IsEmpty() ? FallbackMessage : BackConfirmMessage;
+
+	UIManagerSubsystem->PushConfirmScreenToModalStackAsync(
+		EConfirmScreenType::YesNo,
+		Title,
+		Message,
+		[this](EConfirmScreenButtonType ClickedButtonType)
+		{
+			if (ClickedButtonType != EConfirmScreenButtonType::Confirmed)
+			{
+				return;
+			}
+
+			if (UEMRLobbySessionSubsystem* LobbySessionSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLobbySessionSubsystem>() : nullptr)
+			{
+				LobbySessionSubsystem->ReturnToFrontend(GetOwningPlayer());
+			}
+		});
+}
+
+void UEMRFrontendLobbyScreenWidget::OnBackBoundActionTriggered()
+{
+	HandleBackToMenuClicked();
 }
 
 void UEMRFrontendLobbyScreenWidget::HandleLobbyPlayerInfoChanged(const FLobbyPlayerInfo& Info)

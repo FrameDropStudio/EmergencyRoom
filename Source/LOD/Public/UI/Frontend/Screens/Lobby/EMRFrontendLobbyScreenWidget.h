@@ -41,6 +41,8 @@ public:
 	TWeakObjectPtr<UEMRFrontendCommonActivatableWidgetBase> LastPushedCharactersWidget;
 
 private:
+	void OnBackBoundActionTriggered();
+
 	UFUNCTION(BlueprintCallable)
 	void HandleSocialsButtonClicked();
 
@@ -115,6 +117,14 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Lobby Screen", meta = (Categories = "EMR.UI.WidgetStack"))
 	FGameplayTag CharactersScreenStackTag;
 
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Lobby Screen|Back")
+	FText BackConfirmTitle;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Lobby Screen|Back")
+	FText BackConfirmMessage;
+
 	TSet<TWeakObjectPtr<AEMRPlayerState>> BoundLobbyPlayerStates;
 	TWeakObjectPtr<AEMRLobbyGameState> BoundLobbyGameState;
+
+	FUIActionBindingHandle BackActionHandle;
 };

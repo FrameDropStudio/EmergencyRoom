@@ -3,55 +3,7 @@
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SkinnedMeshComponent.h"
-#include "Components/ShapeComponent.h"
-#include "Camera/CameraComponent.h"
-#include "GameFramework/SpringArmComponent.h"
 
-namespace
-{
-    void GatherAttachedActors(AActor* RootActor, TArray<AActor*>& OutActors)
-    {
-        if (!RootActor)
-        {
-            return;
-        }
-
-        TArray<AActor*> Stack;
-        Stack.Add(RootActor);
-
-        while (!Stack.IsEmpty())
-        {
-            AActor* Current = Stack.Pop(EAllowShrinking::No);
-            if (!Current || OutActors.Contains(Current))
-            {
-                continue;
-            }
-
-            OutActors.Add(Current);
-
-            TArray<AActor*> Attached;
-            Current->GetAttachedActors(Attached);
-            for (AActor* Child : Attached)
-            {
-                if (Child && !OutActors.Contains(Child))
-                {
-                    Stack.Add(Child);
-                }
-            }
-        }
-    }
-
-    bool IsGroomLikeComponent(const UActorComponent* Component)
-    {
-        if (!Component)
-        {
-            return false;
-        }
-
-        const FString ClassName = Component->GetClass()->GetName();
-        return ClassName.Contains(TEXT("Groom")) || ClassName.Contains(TEXT("HairStrands"));
-    }
-}
 #include "Engine/World.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Framework/EMRLobbyGameState.h"
@@ -235,39 +187,7 @@ void AEMRLobbyCharacterPreviewStage::ApplyCharacterDefinition()
 
         if (SceneCapture)
         {
-            SceneCapture->ClearHiddenComponents();
-            if (AActor* SpawnedPreviewActor = PreviewActor.Get())
-            {
-                TArray<AActor*> ActorHierarchy;
-                GatherAttachedActors(SpawnedPreviewActor, ActorHierarchy);
-                for (AActor* HierarchyActor : ActorHierarchy)
-                {
-                    if (!HierarchyActor)
-                    {
-                        continue;
-                    }
-
-                    TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(HierarchyActor);
-                    for (UPrimitiveComponent* Component : PrimitiveComponents)
-                    {
-                        if (!Component)
-                        {
-                            continue;
-                        }
-
-                        if (Component->IsA<USkinnedMeshComponent>() || Component->IsA<UShapeComponent>() || IsGroomLikeComponent(Component))
-                        {
-                            continue;
-                        }
-
-                        if (Component->IsA<UCameraComponent>() || Component->IsA<USpringArmComponent>())
-                        {
-                            SceneCapture->HideComponent(Component);
-                            continue;
-                        }
-                    }
-                }
-            }
+	        SceneCapture->ClearHiddenComponents();
         }
         return;
     }
@@ -289,9 +209,6 @@ void AEMRLobbyCharacterPreviewStage::ApplyCharacterDefinition()
     {
         PreviewMesh->SetAnimInstanceClass(nullptr);
     }
-
-    //PreviewMesh->SetRelativeTransform(Definition->RelativeTransform);
-    //PreviewMesh->AddLocalRotation(Definition->PreviewRotationOffset);
 }
 
 

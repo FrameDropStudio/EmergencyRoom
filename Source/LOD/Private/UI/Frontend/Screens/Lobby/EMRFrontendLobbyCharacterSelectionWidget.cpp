@@ -19,6 +19,11 @@ void UEMRFrontendLobbyCharacterSelectionWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
 
+    BindInput();
+}
+
+void UEMRFrontendLobbyCharacterSelectionWidget::BindInput()
+{
     if (CommonButton_Left)
     {
         CommonButton_Left->OnClicked().RemoveAll(this);
@@ -37,9 +42,12 @@ void UEMRFrontendLobbyCharacterSelectionWidget::NativeOnInitialized()
         CommonButton_Close->OnClicked().AddUObject(this, &ThisClass::HandleCloseClicked);
     }
 
-    if (UEMRLobbyCharacterSelectionSubsystem* SelectionSubsystem = GetOwningLocalPlayer() ? GetOwningLocalPlayer()->GetSubsystem<UEMRLobbyCharacterSelectionSubsystem>() : nullptr)
+    if (!SelectionChangedHandle.IsValid())
     {
-        SelectionChangedHandle = SelectionSubsystem->OnSelectionChanged.AddUObject(this, &ThisClass::HandleSelectionChanged);
+        if (UEMRLobbyCharacterSelectionSubsystem* SelectionSubsystem = GetOwningLocalPlayer() ? GetOwningLocalPlayer()->GetSubsystem<UEMRLobbyCharacterSelectionSubsystem>() : nullptr)
+        {
+            SelectionChangedHandle = SelectionSubsystem->OnSelectionChanged.AddUObject(this, &ThisClass::HandleSelectionChanged);
+        }
     }
 }
 
@@ -47,6 +55,7 @@ void UEMRFrontendLobbyCharacterSelectionWidget::NativeOnActivated()
 {
     Super::NativeOnActivated();
 
+    BindInput();
     SpawnPreviewStageIfNeeded();
     if (AEMRLobbyCharacterPreviewStage* PreviewStage = CachedPreviewStage.Get())
     {
@@ -68,6 +77,19 @@ void UEMRFrontendLobbyCharacterSelectionWidget::NativeOnDeactivated()
 }
 
 void UEMRFrontendLobbyCharacterSelectionWidget::NativeDestruct()
+{
+    UnbindInput();
+
+    if (AEMRLobbyCharacterPreviewStage* PreviewStage = CachedPreviewStage.Get())
+    {
+        PreviewStage->SetPreviewCaptureEnabled(false);
+    }
+    DestroyPreviewStage();
+
+    Super::NativeDestruct();
+}
+
+void UEMRFrontendLobbyCharacterSelectionWidget::UnbindInput()
 {
     if (CommonButton_Left)
     {
@@ -92,14 +114,6 @@ void UEMRFrontendLobbyCharacterSelectionWidget::NativeDestruct()
         }
         SelectionChangedHandle.Reset();
     }
-
-    if (AEMRLobbyCharacterPreviewStage* PreviewStage = CachedPreviewStage.Get())
-    {
-        PreviewStage->SetPreviewCaptureEnabled(false);
-    }
-    DestroyPreviewStage();
-
-    Super::NativeDestruct();
 }
 
 void UEMRFrontendLobbyCharacterSelectionWidget::HandleLeftClicked()
