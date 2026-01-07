@@ -32,6 +32,14 @@ void UEMRLobbyCharacterSelectionSubsystem::Deinitialize()
 
 void UEMRLobbyCharacterSelectionSubsystem::SetSelectionIndex(int32 NewIndex)
 {
+    const ULocalPlayer* LocalPlayer = GetLocalPlayer();
+    APlayerController* PlayerController = LocalPlayer ? LocalPlayer->GetPlayerController(GetWorld()) : nullptr;
+    const AEMRPlayerState* EMRPlayerState = PlayerController ? PlayerController->GetPlayerState<AEMRPlayerState>() : nullptr;
+    if (EMRPlayerState && EMRPlayerState->IsLobbyReady())
+    {
+        return;
+    }
+
     const int32 ResolvedIndex = ResolveSelectionIndex(NewIndex);
     if (ResolvedIndex == CurrentSelectionIndex)
     {

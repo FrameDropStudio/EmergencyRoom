@@ -19,6 +19,8 @@
 AEMRHubGameMode::AEMRHubGameMode()
 {
     bUseSeamlessTravel = true;
+    PlayerStateClass = ResolvePlayerStateClass();
+    PlayerControllerClass = AEMRPlayerController::StaticClass();
 }
 
 UClass* AEMRHubGameMode::GetDefaultPawnClassForController_Implementation(AController* InController)
@@ -27,7 +29,12 @@ UClass* AEMRHubGameMode::GetDefaultPawnClassForController_Implementation(AContro
     const UEMRLobbyCharacterCatalog* Catalog = PlayerCharacterCatalog.LoadSynchronous();
     if (EMRPlayerState && Catalog)
     {
-        const int32 SelectedIndex = EMRPlayerState->GetLobbyCharacterIndex();
+        int32 SelectedIndex = EMRPlayerState->GetLobbyCharacterIndex();
+        if (!Catalog->Characters.IsValidIndex(SelectedIndex))
+        {
+            SelectedIndex = Catalog->DefaultCharacterIndex;
+        }
+
         if (const FLobbyCharacterDefinition* Definition = Catalog->GetCharacterDefinition(SelectedIndex))
         {
             if (Definition->PlayerCharacterClass)
@@ -38,6 +45,11 @@ UClass* AEMRHubGameMode::GetDefaultPawnClassForController_Implementation(AContro
     }
 
     return Super::GetDefaultPawnClassForController_Implementation(InController);
+}
+
+UClass* AEMRHubGameMode::ResolvePlayerStateClass() const
+{
+    return AEMRPlayerState::StaticClass();
 }
 
 void AEMRHubGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)

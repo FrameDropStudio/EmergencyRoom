@@ -45,6 +45,7 @@ protected:
     UEMRRunProgressionSubsystem* GetRunProgressionSubsystem() const;
     UEMRRunRulesSubsystem* GetRunRulesSubsystem() const;
     void SyncRunStateToSubsystem();
+    UClass* ResolvePlayerStateClass() const;
 
     void StartNewRun();
     void SetupCycle(int32 CycleIndex);

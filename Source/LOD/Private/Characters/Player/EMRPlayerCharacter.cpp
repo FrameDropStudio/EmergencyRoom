@@ -223,6 +223,11 @@ void AEMRPlayerCharacter::HandleLookInput(const FInputActionValue& InputActionVa
 
 void AEMRPlayerCharacter::HandleMoveInput(const FInputActionValue& InputActionValue)
 {
+    if (bIsSeated)
+    {
+        return;
+    }
+
     const FVector2D InputValue = InputActionValue.Get<FVector2D>();
     if (CachedPlayerController.IsValid() && !InputValue.IsNearlyZero())
     {

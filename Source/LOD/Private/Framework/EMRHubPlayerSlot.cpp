@@ -7,6 +7,7 @@
 #include "Components/SceneComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
 
@@ -205,14 +206,27 @@ void AEMRHubPlayerSlot::SeatPawn(APawn* Pawn)
     }
 
     USceneComponent* AttachComponent = SeatAttachComponent ? SeatAttachComponent : SeatPoint;
-    if (!AttachComponent)
+    USceneComponent* SeatTransformComponent = SeatPoint ? SeatPoint : AttachComponent;
+    if (!AttachComponent || !SeatTransformComponent)
     {
         UE_LOG(LogTemp, Warning, TEXT("[HubPlayerSlot] Missing seat attach component for slot %d"), SlotIndex);
         return;
     }
 
-    Pawn->SetActorTransform(AttachComponent->GetComponentTransform(), false, nullptr, ETeleportType::TeleportPhysics);
+    const FTransform SeatTransform = SeatTransformComponent->GetComponentTransform();
+    Pawn->SetActorTransform(SeatTransform, false, nullptr, ETeleportType::TeleportPhysics);
     Pawn->AttachToComponent(AttachComponent, FAttachmentTransformRules::KeepWorldTransform);
+
+    if (AController* Controller = Pawn->GetController())
+    {
+        const FRotator SeatRotation = SeatTransform.GetRotation().Rotator();
+        Controller->SetControlRotation(SeatRotation);
+
+        if (APlayerController* PlayerController = Cast<APlayerController>(Controller))
+        {
+            PlayerController->ClientSetRotation(SeatRotation, true);
+        }
+    }
 
     if (AEMRPlayerCharacter* PlayerCharacter = Cast<AEMRPlayerCharacter>(Pawn))
     {

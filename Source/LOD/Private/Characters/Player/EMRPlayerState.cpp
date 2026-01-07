@@ -129,6 +129,11 @@ void AEMRPlayerState::SetLobbyCharacterIndex(int32 NewIndex)
 		return;
 	}
 
+	if (LobbyPlayerInfo.bIsPlayerReady)
+	{
+		return;
+	}
+
 	int32 ResolvedIndex = NewIndex;
 	if (const AEMRLobbyGameState* LobbyGameState = GetWorld() ? GetWorld()->GetGameState<AEMRLobbyGameState>() : nullptr)
 	{
