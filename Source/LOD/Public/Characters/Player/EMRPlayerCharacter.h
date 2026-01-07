@@ -41,6 +41,7 @@ public:
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
     virtual void OnRep_PlayerState() override;
     virtual void BeginPlay() override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UAbilitySystemComponent* GetAbilitySystemComponent() const;
 	
@@ -62,7 +63,7 @@ private:
     TWeakObjectPtr<APlayerController> CachedPlayerController;
 	
 
-	UPROPERTY(BlueprintReadOnly, Category = "EMR|Movement", meta = (AllowPrivateAccess = "true"))
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "EMR|Movement", meta = (AllowPrivateAccess = "true"))
 	bool bIsSeated = false;
 
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")

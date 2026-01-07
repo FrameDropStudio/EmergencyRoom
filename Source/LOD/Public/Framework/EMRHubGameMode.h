@@ -13,6 +13,9 @@ class UEMRPatientPoolSubsystem;
 class AEMRPlayerController;
 class UWorld;
 class UEMRLobbyCharacterCatalog;
+class AEMRHubGameState;
+class AEMRHubPlayerSlot;
+class APlayerState;
 
 /**
  * GameMode used in the Hub level to manage the run loop (cycle setup, mission selection,
@@ -28,6 +31,8 @@ public:
 
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
     virtual void BeginPlay() override;
+    virtual void PostLogin(APlayerController* NewPlayer) override;
+    virtual void Logout(AController* Exiting) override;
 
     /** Ask the GameMode to start a NightShift using the selected definition. */
     UFUNCTION(BlueprintCallable, Category="EMR|Server")
@@ -53,6 +58,13 @@ protected:
 
     void HandleRestoredRunState();
 
+    void HandleHubSlotRegistered(AEMRHubPlayerSlot* SlotActor);
+    void AssignSlotsForExistingPlayers();
+    void RemovePendingPlayerState(APlayerState* PlayerState);
+    void TryAssignPendingPlayers();
+
+    AEMRHubGameState* GetHubGameState() const;
+
     /*-------------------------------------------------
         Data & configuration
     --------------------------------------------------*/
@@ -76,6 +88,9 @@ protected:
 private:
     /** Cache of the last NightShift selection (not replicated). Used to avoid immediate re-rolls. */
     TArray<TWeakObjectPtr<UEMRNightShiftDefinition>> LastNightShiftSelection;
+
+    UPROPERTY()
+    TArray<TWeakObjectPtr<APlayerState>> PendingPlayerStates;
 
     UPROPERTY()
     mutable TWeakObjectPtr<UEMRRunRulesSubsystem> RunRulesSubsystem;

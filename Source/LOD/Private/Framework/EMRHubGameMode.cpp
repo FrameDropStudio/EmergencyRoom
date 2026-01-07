@@ -3,6 +3,8 @@
 #include "Characters/Player/EMRPlayerCharacter.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "Framework/EMRAssetManager.h"
+#include "Framework/EMRHubGameState.h"
+#include "Framework/EMRHubPlayerSlot.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "Lobby/EMRLobbyCharacterCatalog.h"
 #include "Characters/Player/EMRPlayerState.h"
@@ -11,6 +13,8 @@
 #include "Subsystems/EMRRunProgressionSubsystem.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 
 AEMRHubGameMode::AEMRHubGameMode()
 {
@@ -51,6 +55,11 @@ void AEMRHubGameMode::BeginPlay()
     if (!HasAuthority())
     {
         return;
+    }
+
+    if (AEMRHubGameState* HubGameState = GetHubGameState())
+    {
+        HubGameState->OnHubSlotRegistered.AddUObject(this, &ThisClass::HandleHubSlotRegistered);
     }
 	
 	
@@ -93,6 +102,54 @@ void AEMRHubGameMode::BeginPlay()
         UE_LOG(LogTemp, Log, TEXT("[HubGameMode] BeginPlay - Starting new run"));
         StartNewRun();
     }
+
+    AssignSlotsForExistingPlayers();
+    TryAssignPendingPlayers();
+}
+
+void AEMRHubGameMode::PostLogin(APlayerController* NewPlayer)
+{
+    Super::PostLogin(NewPlayer);
+
+    if (!HasAuthority() || !NewPlayer)
+    {
+        return;
+    }
+
+    APlayerState* PlayerState = NewPlayer->PlayerState;
+    if (!PlayerState)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[HubGameMode] PostLogin - PlayerState missing for %s"), *GetNameSafe(NewPlayer));
+        return;
+    }
+
+    AEMRHubGameState* HubGameState = GetHubGameState();
+    if (!HubGameState || HubGameState->GetRunPhase() != EER_RunPhase::Hub)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[HubGameMode] PostLogin - Hub seating skipped (RunPhase=%d)"), HubGameState ? static_cast<int32>(HubGameState->GetRunPhase()) : -1);
+        return;
+    }
+
+    if (!HubGameState->AssignSlotToPlayer(PlayerState))
+    {
+        PendingPlayerStates.AddUnique(PlayerState);
+    }
+}
+
+void AEMRHubGameMode::Logout(AController* Exiting)
+{
+    APlayerState* PlayerState = Exiting ? Exiting->PlayerState : nullptr;
+
+    if (HasAuthority() && PlayerState)
+    {
+        RemovePendingPlayerState(PlayerState);
+        if (AEMRHubGameState* HubGameState = GetHubGameState())
+        {
+            HubGameState->ClearSlotForPlayer(PlayerState);
+        }
+    }
+
+    Super::Logout(Exiting);
 }
 
 
@@ -525,5 +582,95 @@ void AEMRHubGameMode::HandleRestoredRunState()
     default:
         UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Resuming phase %d"), static_cast<int32>(RunGS->GetRunPhase()));
         break;
+    }
+}
+
+AEMRHubGameState* AEMRHubGameMode::GetHubGameState() const
+{
+    return GetGameState<AEMRHubGameState>();
+}
+
+void AEMRHubGameMode::HandleHubSlotRegistered(AEMRHubPlayerSlot* SlotActor)
+{
+    if (!HasAuthority() || !SlotActor)
+    {
+        return;
+    }
+
+    TryAssignPendingPlayers();
+}
+
+void AEMRHubGameMode::AssignSlotsForExistingPlayers()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    AEMRHubGameState* HubGameState = GetHubGameState();
+    if (!HubGameState || HubGameState->GetRunPhase() != EER_RunPhase::Hub)
+    {
+        return;
+    }
+
+    for (APlayerState* PlayerState : HubGameState->PlayerArray)
+    {
+        if (!PlayerState)
+        {
+            continue;
+        }
+
+        if (HubGameState->FindSlotForPlayer(PlayerState))
+        {
+            RemovePendingPlayerState(PlayerState);
+            continue;
+        }
+
+        if (!HubGameState->AssignSlotToPlayer(PlayerState))
+        {
+            PendingPlayerStates.AddUnique(PlayerState);
+            continue;
+        }
+
+        RemovePendingPlayerState(PlayerState);
+    }
+}
+
+void AEMRHubGameMode::RemovePendingPlayerState(APlayerState* PlayerState)
+{
+    if (!PlayerState)
+    {
+        return;
+    }
+
+    PendingPlayerStates.Remove(PlayerState);
+}
+
+void AEMRHubGameMode::TryAssignPendingPlayers()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    AEMRHubGameState* HubGameState = GetHubGameState();
+    if (!HubGameState || HubGameState->GetRunPhase() != EER_RunPhase::Hub)
+    {
+        return;
+    }
+
+    for (int32 Index = PendingPlayerStates.Num() - 1; Index >= 0; --Index)
+    {
+        APlayerState* PlayerState = PendingPlayerStates[Index].Get();
+        if (!PlayerState)
+        {
+            PendingPlayerStates.RemoveAt(Index);
+            continue;
+        }
+
+        if (HubGameState->AssignSlotToPlayer(PlayerState))
+        {
+            PendingPlayerStates.RemoveAt(Index);
+        }
     }
 }

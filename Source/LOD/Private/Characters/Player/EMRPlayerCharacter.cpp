@@ -152,6 +152,13 @@ void AEMRPlayerCharacter::OnRep_PlayerState()
 	CachedAbilitySystemComponent = nullptr;
 }
 
+void AEMRPlayerCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+    DOREPLIFETIME(AEMRPlayerCharacter, bIsSeated);
+}
+
 void AEMRPlayerCharacter::SetIsSeated(bool bInIsSeated)
 {
 	bIsSeated = bInIsSeated;

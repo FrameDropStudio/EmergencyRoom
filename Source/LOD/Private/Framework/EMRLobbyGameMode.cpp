@@ -250,26 +250,23 @@ bool AEMRLobbyGameMode::TravelToHubLevel()
         ? SanitizedLevelLongName + TEXT("&listen")
         : SanitizedLevelLongName + TEXT("?listen");
 
-    NotifyControllersOfPendingTravel(ClientTravelURL);
+    // NOTE: Do not call ClientTravel on connected clients here. ServerTravel will migrate them automatically.
+    // Calling ClientTravel in parallel can cause net driver/world teardown issues (Fatal World Leaks).
+
+    const bool bWasSeamless = bUseSeamlessTravel;
+    if (World->WorldType == EWorldType::PIE)
+    {
+        bUseSeamlessTravel = false;
+    }
+
     World->ServerTravel(ServerTravelURL, true);
+    bUseSeamlessTravel = bWasSeamless;
     return true;
 }
 
 void AEMRLobbyGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
 {
-    if (TravelURL.IsEmpty())
-    {
-        return;
-    }
-
-    for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
-    {
-        APlayerController* Controller = It->Get();
-        if (!Controller || Controller->IsLocalController())
-        {
-            continue;
-        }
-
-        Controller->ClientTravel(TravelURL, TRAVEL_Relative, true);
-    }
+    // Deprecated: Travel is driven by ServerTravel. Kept as a hook for future UI-only notifications.
+    // Intentionally does not call ClientTravel.
+    (void)TravelURL;
 }
