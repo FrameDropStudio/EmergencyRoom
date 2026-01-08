@@ -168,7 +168,6 @@ void UEMRCommonHubNightShiftSelectionWidget::RefreshNightShifts()
 
 	SelectedNightShift = nullptr;
 	SelectedOfferIndex = INDEX_NONE;
-	UpdateMetadataDisplay(nullptr);
 	UpdateConfirmState(false);
 }
 
@@ -255,62 +254,10 @@ void UEMRCommonHubNightShiftSelectionWidget::UpdateSelectionFromItem(UObject* Se
         UEMRCommonHubNightShiftListDataObject* EntryObject = Cast<UEMRCommonHubNightShiftListDataObject>(SelectedItem);
         const bool bIsUnlockedSelection = EntryObject && EntryObject->IsUnlocked();
 
-        SelectedNightShift = bIsUnlockedSelection ? EntryObject->GetDefinition() : nullptr;
-        SelectedOfferIndex = bIsUnlockedSelection ? EntryObject->GetOfferIndex() : INDEX_NONE;
+	SelectedNightShift = bIsUnlockedSelection ? EntryObject->GetDefinition() : nullptr;
+	SelectedOfferIndex = bIsUnlockedSelection ? EntryObject->GetOfferIndex() : INDEX_NONE;
 
-        UpdateMetadataDisplay(SelectedNightShift);
-        UpdateConfirmState(bIsUnlockedSelection);
-}
-
-
-void UEMRCommonHubNightShiftSelectionWidget::UpdateMetadataDisplay(UEMRNightShiftDefinition* Definition)
-{
-	if (CommonTextBlock_Difficulty)
-	{
-		FText DifficultyText;
-		if (Definition)
-		{
-			if (const UEnum* DifficultyEnum = StaticEnum<EEMRNightShiftDifficultyTier>())
-			{
-				DifficultyText = DifficultyEnum->GetDisplayNameTextByValue(static_cast<int64>(Definition->DifficultyTier));
-			}
-		}
-		CommonTextBlock_Difficulty->SetText(DifficultyText);
-	}
-
-	if (CommonTextBlock_Reward)
-	{
-		FText RewardText;
-		if (Definition)
-		{
-			if (const UEnum* RevenueEnum = StaticEnum<EEMRNightShiftRevenuePotential>())
-			{
-				RewardText = RevenueEnum->GetDisplayNameTextByValue(static_cast<int64>(Definition->RevenuePotential));
-			}
-		}
-		CommonTextBlock_Reward->SetText(RewardText);
-	}
-
-	if (CommonTextBlock_Map)
-	{
-		FText MapText;
-
-		if (Definition)
-		{
-			const FSoftObjectPath& MapPath = Definition->HospitalLevel.ToSoftObjectPath();
-
-			if (!MapPath.IsNull())
-			{
-				const FString AssetName = MapPath.GetAssetName();
-				MapText = FText::FromString(AssetName);
-			}
-                        else
-                        {
-                        }
-		}
-
-		CommonTextBlock_Map->SetText(MapText);
-	}
+	UpdateConfirmState(bIsUnlockedSelection);
 }
 
 
@@ -364,7 +311,6 @@ void UEMRCommonHubNightShiftSelectionWidget::OnCancelClicked()
 		CommonListView_NightShifts->ClearSelection();
 	}
 
-	UpdateMetadataDisplay(nullptr);
 	UpdateConfirmState(false);
 }
 

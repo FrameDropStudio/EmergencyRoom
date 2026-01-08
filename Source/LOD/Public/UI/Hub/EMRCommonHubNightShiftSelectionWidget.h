@@ -38,7 +38,6 @@ private:
 	void BuildEntriesFromGameState(TArray<UEMRCommonHubNightShiftListDataObject*>& OutEntries, bool bSubsystemHasProgression);
 
 	void UpdateSelectionFromItem(UObject* SelectedItem);
-	void UpdateMetadataDisplay(UEMRNightShiftDefinition* Definition);
 	void UpdateConfirmState(bool bHasUnlockedSelection);
 
 		
@@ -69,15 +68,6 @@ private:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Cancel = nullptr;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UCommonTextBlock> CommonTextBlock_Difficulty = nullptr;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UCommonTextBlock> CommonTextBlock_Reward = nullptr;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UCommonTextBlock> CommonTextBlock_Map = nullptr;
 	//***** Bound Widgets *****//
 
 	UPROPERTY()

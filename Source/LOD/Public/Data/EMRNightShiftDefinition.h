@@ -48,7 +48,6 @@ struct FEMRNightShiftSpawnModifier
 	/** Additional spawn rate curve (additive to base spawn). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn", meta = (AssetBundles = "SpawnCurves"))
 	TSoftObjectPtr<UCurveFloat> SpawnRateCurve;
-
 };
 
 
