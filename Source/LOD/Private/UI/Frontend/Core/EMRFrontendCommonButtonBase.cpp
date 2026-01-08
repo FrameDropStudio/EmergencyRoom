@@ -47,21 +47,21 @@ void UEMRFrontendCommonButtonBase::NativeOnCurrentTextStyleChanged()
 
 void UEMRFrontendCommonButtonBase::NativeOnHovered()
 {
-	Super::NativeOnHovered();
+        Super::NativeOnHovered();
 
-	if (!ButtonDescriptionText.IsEmpty())
-	{
-		UEMRUIManagerSubsystem::Get(this)->OnButtonDescriptionTextUpdated.Broadcast(this, ButtonDescriptionText);
-	}
+        if (!ButtonDescriptionText.IsEmpty())
+        {
+                UEMRUIManagerSubsystem::Get(this)->OnButtonDescriptionTextUpdated.Broadcast(this, ButtonDescriptionText);
+        }
 }
 
 
 void UEMRFrontendCommonButtonBase::NativeOnUnhovered()
 {
-	Super::NativeOnUnhovered();
+        Super::NativeOnUnhovered();
 
-	if (!ButtonDescriptionText.IsEmpty())
-	{
-		UEMRUIManagerSubsystem::Get(this)->OnButtonDescriptionTextUpdated.Broadcast(this, FText::GetEmpty());
-	}
+        if (!ButtonDescriptionText.IsEmpty())
+        {
+                UEMRUIManagerSubsystem::Get(this)->OnButtonDescriptionTextUpdated.Broadcast(this, FText::GetEmpty());
+        }
 }

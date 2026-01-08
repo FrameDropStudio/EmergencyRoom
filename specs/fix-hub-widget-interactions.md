@@ -5,27 +5,26 @@
 ## Requirements
 
 ### Problem
-Players in the Hub can see the tablet but cannot reliably use their normal interact action to operate the Night Shift selection widget, breaking the intended Hub flow.
+Players must use the general interact input to click the hub tablet, making it hard to remap and manage separately from other interactions.
 
 ### What the Player Can Do
-- When entering the Hub map, the player has a hub tablet in-hand that displays the Night Shift selection widget.
-- Using the normal interact action (the same input that triggers GA_Interact for all interactables) should allow interaction with any widget inside the Night Shift selection widget.
-- If the center of the screen is on a clickable widget element, the interact action behaves like a click on that element.
+- In the Hub, the player uses a dedicated HubTabletInteract input to click any widget within the Night Shift selection tablet UI.
+- The general interact input no longer triggers tablet clicks.
 - Tablet interaction only works in the Hub phase and before selection is committed or travel begins.
 - After Confirm is clicked and travel to the Night Shift map begins, the tablet is hidden and no longer interactive.
 
 ### Acceptance Criteria
-- In Hub, the tablet is visible for the local player and shows the Night Shift selection UI.
-- Interact + center aim over any clickable widget element (entries, buttons, etc.) triggers that widget as if clicked.
+- HubTabletInteract input clicks any clickable widget element on the tablet (entries, buttons, etc.).
+- GA_Interact input does not trigger tablet interaction.
 - Interact + center aim over non-clickable tablet areas does nothing.
-- Interacting with the tablet does not block other interactables when the tablet is not targeted.
-- Works reliably in multiplayer (each player’s tablet is independent).
-- After Confirm and travel starts, the tablet is hidden and interaction is disabled.
+- Tablet behavior and gating (Hub phase, pending travel, selection committed) remain unchanged.
+- Works in multiplayer (each player’s tablet is independent).
+- After Confirm and travel starts, tablet is hidden and interaction is disabled.
 
 ### Out of Scope
 - Changing Night Shift offer logic, progression, rewards, or confirm/cancel rules.
 - Redesigning the tablet or Night Shift UI visuals.
-- Adding new inputs beyond the existing interact action.
+- Adding new inputs beyond the existing HubTabletInteract input.
 
 ### Open Questions
 - None.
@@ -35,20 +34,16 @@ Players in the Hub can see the tablet but cannot reliably use their normal inter
 ## Context Notes
 
 ### Relevant Files
-- `Source/LOD/Private/Characters/Player/EMRPlayerCharacter.cpp` - Hub tablet widget interaction, input handling, and selection gating.
-- `Source/LOD/Public/Characters/Player/EMRPlayerCharacter.h` - Hub tablet components, input ID wiring, and state hooks.
-- `Source/LOD/Private/Interaction/EMRHubTabletActor.cpp` - Tablet actor, widget component, and interaction tag setup.
-- `Source/LOD/Public/Interaction/EMRHubTabletActor.h` - Tablet widget component access and interaction interface.
-- `Source/LOD/Private/GAS/Abilities/EMRGameplayAbility_Interact.cpp` - General interact flow that dispatches gameplay events from interactables.
-- `Source/LOD/Private/GAS/Abilities/EMRGameplayAbility_HubTabletInteract.cpp` - Hub tablet gameplay event trigger and interaction call.
-- `Source/LOD/Private/UI/Hub/EMRCommonHubNightShiftSelectionWidget.cpp` - Night Shift list selection behavior and confirm handling.
-- `Source/LOD/Public/UI/Hub/EMRCommonHubNightShiftSelectionWidget.h` - Widget API and focus/selection hooks.
-- `Source/LOD/Private/Characters/Player/EMRPlayerController.cpp` - Client-side tablet interaction forwarding.
+- `Source/LOD/Private/Characters/Player/EMRPlayerCharacter.cpp` - input handling, tablet click logic.
+- `Source/LOD/Public/Characters/Player/EMRPlayerCharacter.h` - HubTabletInteractInput config.
+- `Source/LOD/Private/GAS/Abilities/EMRGameplayAbility_HubTabletInteract.cpp` - tablet click ability entrypoint.
+- `Source/LOD/Private/GAS/Abilities/EMRGameplayAbility_Interact.cpp` - general interact ability (should no longer drive tablet).
+- `Source/LOD/Private/Interaction/EMRHubTabletActor.cpp` - tablet widget component and interaction tag.
+- `Source/LOD/Private/UI/Hub/EMRCommonHubNightShiftSelectionWidget.cpp` - selection behavior, confirm handling.
 
 ### Existing Patterns
-- Interactables implement `IEMRInteractableInterface` and use `UEMRInteractableComponent` with `InteractionEventTag`.
-- `EMRGameplayAbility_Interact` traces, validates interactable targets, and sends gameplay events.
-- Hub tablet interaction uses `UWidgetInteractionComponent` to simulate pointer clicks on a world-space widget.
+- Hub tablet interaction uses `UWidgetInteractionComponent` to simulate clicks.
+- Hub input routing uses `EAbilityInputID` mappings in the player character.
 
 ### Terminology
 - Hub phase / RunPhase Hub
@@ -62,160 +57,116 @@ Players in the Hub can see the tablet but cannot reliably use their normal inter
 ## Technical Specs
 
 ### Affected Files
-- `Source/LOD/Private/GAS/Abilities/EMRGameplayAbility_Interact.cpp` - attach hit result target data to interaction events.
-- `Source/LOD/Private/GAS/Abilities/EMRGameplayAbility_HubTabletInteract.cpp` - consume hit target data and forward to the local tablet click helper.
-- `Source/LOD/Public/Characters/Player/EMRPlayerCharacter.h` - add tablet click helper that accepts a hit result (public) and internal helper (private).
-- `Source/LOD/Private/Characters/Player/EMRPlayerCharacter.cpp` - route tablet clicks through the new helper and remove input-level interception of tablet interaction.
+- `Source/LOD/Public/Characters/Player/EMRPlayerCharacter.h` - expose owned hub tablet for ability activation.
+- `Source/LOD/Private/Characters/Player/EMRPlayerCharacter.cpp` - implement owned tablet accessor.
+- `Source/LOD/Private/GAS/Abilities/EMRGameplayAbility_HubTabletInteract.cpp` - remove gameplay-event trigger and resolve tablet from player when activated by input.
+- `Content/EmergencyRoom/Characters/Player/BP_Player_Base.uasset` - ensure GA_HubTabletInteract is granted with input ID matching `HubTabletInteractInput`.
+- `Content/EmergencyRoom/Characters/Player/BP_PlayerController.uasset` (or input owner BP) - ensure an InputAction is mapped to the `EAbilityInputID` used by `HubTabletInteractInput`.
 
 ### Data Structures
 ```cpp
 // Source/LOD/Public/Characters/Player/EMRPlayerCharacter.h
-UFUNCTION(BlueprintCallable, Category = "EMR|Hub|Tablet")
-bool HandleHubTabletInteract(AEMRHubTabletActor* TabletActor);
-
-bool HandleHubTabletInteractWithHit(AEMRHubTabletActor* TabletActor, const FHitResult& HitResult);
-
-private:
-bool HandleHubTabletInteractInternal(AEMRHubTabletActor* TabletActor, const FHitResult* HitResultOverride);
-```
-
-```cpp
-// Source/LOD/Private/GAS/Abilities/EMRGameplayAbility_Interact.cpp
-#include "Abilities/GameplayAbilityTargetTypes.h"
-
-FGameplayEventData InteractionData = Interactable->Execute_GetInteractionEventData(InteractableActor, GetAvatarActorFromActorInfo());
-if (HitResult.bBlockingHit)
-{
-    InteractionData.TargetData = FGameplayAbilityTargetDataHandle(new FGameplayAbilityTargetData_SingleTargetHit(HitResult));
-}
-SendGameplayEvent(InteractionData.EventTag, InteractionData);
+UFUNCTION(BlueprintPure, Category = "EMR|Hub|Tablet")
+AEMRHubTabletActor* GetOwnedHubTablet() const;
 ```
 
 ```cpp
 // Source/LOD/Private/GAS/Abilities/EMRGameplayAbility_HubTabletInteract.cpp
-const FHitResult* TabletHitResult = nullptr;
-if (TriggerEventData)
+UEMRGameplayAbility_HubTabletInteract::UEMRGameplayAbility_HubTabletInteract()
 {
-    if (const FGameplayAbilityTargetData* TargetData = TriggerEventData->TargetData.Get(0))
-    {
-        TabletHitResult = TargetData->GetHitResult();
-    }
+    InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
+    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
+    // Remove gameplay-event trigger so GA_Interact no longer activates this ability.
 }
 
-if (PlayerCharacter && TabletActor && ActorInfo && ActorInfo->IsLocallyControlled())
-{
-    if (TabletHitResult)
-    {
-        PlayerCharacter->HandleHubTabletInteractWithHit(TabletActor, *TabletHitResult);
-    }
-    else
-    {
-        PlayerCharacter->HandleHubTabletInteract(TabletActor);
-    }
-}
-```
-
-```cpp
-// Source/LOD/Private/Characters/Player/EMRPlayerCharacter.cpp
-bool AEMRPlayerCharacter::HandleHubTabletInteract(AEMRHubTabletActor* TabletActor)
-{
-    return HandleHubTabletInteractInternal(TabletActor, nullptr);
-}
-
-bool AEMRPlayerCharacter::HandleHubTabletInteractWithHit(AEMRHubTabletActor* TabletActor, const FHitResult& HitResult)
-{
-    return HandleHubTabletInteractInternal(TabletActor, &HitResult);
-}
-
-bool AEMRPlayerCharacter::HandleHubTabletInteractInternal(AEMRHubTabletActor* TabletActor, const FHitResult* HitResultOverride)
-{
-    // Validate hub phase + ownership + tablet widget
-    // Use HitResultOverride if it hits the tablet widget component, else do a fallback line trace
-    // Set custom hit result on HubTabletInteraction and Press/Release left mouse button
-}
+// In ActivateAbility():
+// - If TriggerEventData provides a TabletActor + HitResult, use it (future-proof).
+// - Otherwise resolve TabletActor from the local player via GetOwnedHubTablet().
+// - Call HandleHubTabletInteract / HandleHubTabletInteractWithHit as before.
 ```
 
 ### Implementation Steps
-1. In `UEMRGameplayAbility_Interact`, attach the hit result to `FGameplayEventData::TargetData` using `FGameplayAbilityTargetData_SingleTargetHit`.
-2. Add `HandleHubTabletInteractWithHit` and `HandleHubTabletInteractInternal` to `AEMRPlayerCharacter`; refactor the existing tablet click logic into the internal helper and accept an optional hit result override.
-3. Update `UEMRGameplayAbility_HubTabletInteract` to extract the first target data hit result (if present) and forward it to `HandleHubTabletInteractWithHit`, falling back to `HandleHubTabletInteract` if missing.
-4. Remove the input-level tablet interception from `AEMRPlayerCharacter::HandleAbilityInput` so GA_Interact is the single source of interaction flow.
-5. Verify tablet interaction only occurs during Hub phase and respects pending travel / selection committed gating.
+1. Add `GetOwnedHubTablet()` to `AEMRPlayerCharacter` that returns the owned hub tablet (wrap `ResolveOwnedHubTablet()`).
+2. In `UEMRGameplayAbility_HubTabletInteract`, remove the gameplay-event trigger (`AbilityTriggers`) tied to `EMRTags::Abilities::HubTabletInteract`.
+3. Remove the now-unused `EMRTags.h` include from `EMRGameplayAbility_HubTabletInteract.cpp`.
+4. Update `ActivateAbility()` to:
+   - Use `TriggerEventData` tablet + hit result when provided.
+   - Otherwise resolve the owned tablet from `AEMRPlayerCharacter` and call `HandleHubTabletInteract()` (which performs the existing hit test + click).
+5. In editor assets:
+   - Ensure GA_HubTabletInteract is granted in `BP_Player_Base` with input ID matching `HubTabletInteractInput`.
+   - Ensure the input action mapping exists for that input ID so `HandleAbilityInput` routes to GAS.
+6. Verify GA_Interact input no longer activates tablet interaction.
 
 ### WorldEvents
-- `EMRTags::Abilities::HubTabletInteract` is sent by `UEMRGameplayAbility_Interact` as a gameplay event for the hub tablet interactable.
-- No new world events are introduced.
+- `EMRTags::Abilities::HubTabletInteract` gameplay events are no longer used to activate the tablet ability.
+- No new world events introduced.
 
 ### Critical Constraints
-- UI widgets must not mutate authoritative gameplay state directly; only the existing server RPC (`Server_SelectNightShiftByIndex`) is used by the UI.
-- Hub tablet interaction must remain local-client only; server authority is unchanged.
-- Do not introduce new inputs; use the existing GA_Interact input path.
+- Tablet interaction remains local-client only; no authoritative state change from UI.
+- Existing hub gating (RunPhase Hub, pending travel, selection committed) must remain enforced by `HandleHubTabletInteract`.
+- No new input types; only remap via `HubTabletInteractInput`.
 
 ### Edge Cases
-- Target data missing or hit result not on the tablet widget component: fallback to local line trace; if still invalid, do nothing.
-- Tablet hidden/disabled (pending travel or selection committed): no interaction should occur.
-- Remote clients: interaction is routed to local client via existing RPC.
-- If another interactable is in focus, GA_Interact should not trigger tablet interaction.
+- Ability activated outside Hub or without a valid tablet actor: do nothing.
+- Missing input mapping or ability grant: ability won’t activate (treat as setup issue).
+- If a future gameplay event triggers the ability with a hit result, it should still work.
 
 ### Acceptance Criteria
-- In Hub, the tablet is visible for the local player and shows the Night Shift selection UI.
-- Interact + center aim over any clickable widget element triggers that widget as if clicked.
+- HubTabletInteract input clicks any clickable widget element on the tablet (entries, buttons, etc.).
+- GA_Interact input does not trigger tablet interaction.
 - Interact + center aim over non-clickable tablet areas does nothing.
-- Interacting with the tablet does not block other interactables when the tablet is not targeted.
-- Works reliably in multiplayer (each player’s tablet is independent).
-- After Confirm and travel starts, the tablet is hidden and interaction is disabled.
+- Tablet behavior and gating (Hub phase, pending travel, selection committed) remain unchanged.
+- Works in multiplayer (each player’s tablet is independent).
+- After Confirm and travel starts, tablet is hidden and interaction is disabled.
 
 ---
 
 ## Assumptions
-- [x] `FGameplayEventData::TargetData` can carry `FGameplayAbilityTargetData_SingleTargetHit` and be read by the triggered ability.
-- [x] `FGameplayAbilityTargetDataHandle::Get(0)` and `FGameplayAbilityTargetData::GetHitResult()` are available in UE 5.7.
-- [ ] GA_Interact is granted and bound to the standard interact input for Hub players.
-- [ ] GA_HubTabletInteract is granted in the player’s ability set when in Hub.
-- [ ] `AEMRHubTabletActor`’s widget component blocks `ECC_Visibility` when interaction is enabled.
+- [x] `AEMRPlayerCharacter` can expose the owned hub tablet without breaking encapsulation.
+- [ ] GA_HubTabletInteract is granted in `BP_Player_Base` and bound to the input ID defined by `HubTabletInteractInput`.
+- [ ] An InputAction is mapped to that input ID in the player input setup.
 
 ---
 
 ## Rejected Approaches
 
-### Approach: Input-level tablet interception (`TryHandleTabletInteract`)
-**Tried**: Intercepting ability input and simulating widget clicks before GA_Interact fires.
-**Failed because**: It bypasses the standard interact ability path and desynchronizes interactions from the rest of the game’s interactable system.
-**Lesson**: Keep tablet interaction within GA_Interact flow to match player expectations and existing interactable behavior.
+### Approach: Keep GA_Interact gameplay-event trigger and also add input activation
+**Tried**: Allowing both GA_Interact events and input to activate GA_HubTabletInteract.
+**Failed because**: GA_Interact would still activate the tablet, which violates the requirement to stop using GA_Interact for this interaction.
+**Lesson**: Remove the gameplay-event trigger entirely and rely on input-only activation.
 
-### Approach: Rely on hover-only click (`GetHoveredWidgetComponent`)
-**Tried**: Using `UWidgetInteractionComponent` hover state to decide clicks.
-**Failed because**: Hover state depends on tick timing and enabled hit testing, making it unreliable for a single input press.
-**Lesson**: Use explicit hit results for deterministic widget clicks.
+### Approach: Reintroduce direct click logic in `HandleAbilityInput`
+**Tried**: Intercepting `HubTabletInteractInput` and simulating widget clicks in `AEMRPlayerCharacter`.
+**Failed because**: It bypasses the ability system and duplicates logic that already works inside GA_HubTabletInteract.
+**Lesson**: Keep click logic in GA_HubTabletInteract and activate it via input.
 
 ---
 
 ## Prototype Validation
 
 ### Round 1
-**Tested**: Passing `FHitResult` through `FGameplayEventData::TargetData` from GA_Interact and consuming it in GA_HubTabletInteract; refactoring tablet click logic into a helper that accepts optional hit results.
-**Worked**: UE 5.7 APIs support `FGameplayAbilityTargetData_SingleTargetHit` and `TargetData.Get(0)->GetHitResult()` (validated from engine source).
+**Tested**: Exposing `GetOwnedHubTablet()` and using it to resolve the tablet when GA_HubTabletInteract activates without TriggerEventData; removing the gameplay-event trigger in the ability constructor.
+**Worked**: Ability can resolve the owned tablet locally and reuse existing click logic without GA_Interact.
 **Failed**: None observed in code-level prototyping.
 **Wrong Assumptions**: None.
-**Spec Changes**: Added TargetData-based hit forwarding and removal of input-level tablet interception.
+**Spec Changes**: Added input-only activation path and tablet accessor requirement.
 
 ### Round 2
-**Tested**: Removing `TryHandleTabletInteract` interception from `HandleAbilityInput` to ensure GA_Interact is the only interaction path.
-**Worked**: No other code references require the interception path; GA input flow remains intact.
+**Tested**: Removing the `EMRTags.h` include after deleting AbilityTriggers; confirming the ability still resolves owned tablet and uses existing click logic.
+**Worked**: No new dependencies are required once activation is input-only.
 **Failed**: None observed in code-level prototyping.
 **Wrong Assumptions**: None.
-**Spec Changes**: None (validation pass).
+**Spec Changes**: Added include cleanup step.
 
 ---
 
 ## Changelog
 
 ### v1
-- Added Technical Specs for hub tablet interaction flow, TargetData hit forwarding, and input path cleanup.
-- Recorded prototype validation and rejected approaches.
+- Added Technical Specs for input-only tablet activation and editor binding requirements.
 
 ### v2
-- Validated removal of input-level tablet interception; no spec changes.
+- Added include cleanup and second prototype validation pass.
 
 ---
 

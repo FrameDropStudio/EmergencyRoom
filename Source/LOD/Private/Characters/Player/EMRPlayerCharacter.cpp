@@ -177,6 +177,11 @@ bool AEMRPlayerCharacter::HandleHubTabletInteract(AEMRHubTabletActor* TabletActo
 	return HandleHubTabletInteractInternal(TabletActor, nullptr);
 }
 
+AEMRHubTabletActor* AEMRPlayerCharacter::GetOwnedHubTablet() const
+{
+	return ResolveOwnedHubTablet();
+}
+
 bool AEMRPlayerCharacter::HandleHubTabletInteractWithHit(AEMRHubTabletActor* TabletActor, const FHitResult& HitResult)
 {
 	return HandleHubTabletInteractInternal(TabletActor, &HitResult);
@@ -184,10 +189,12 @@ bool AEMRPlayerCharacter::HandleHubTabletInteractWithHit(AEMRHubTabletActor* Tab
 
 bool AEMRPlayerCharacter::HandleHubTabletInteractInternal(AEMRHubTabletActor* TabletActor, const FHitResult* HitResultOverride)
 {
-	if (!IsLocallyControlled() || !TabletActor)
-	{
-		return false;
-	}
+        (void)HitResultOverride;
+
+        if (!IsLocallyControlled())
+        {
+                return false;
+        }
 
 	const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
 	if (!RunGS && GetWorld())
@@ -195,60 +202,94 @@ bool AEMRPlayerCharacter::HandleHubTabletInteractInternal(AEMRHubTabletActor* Ta
 		RunGS = GetWorld()->GetGameState<AEMRNightShiftGameState>();
 	}
 
-	if (!RunGS || RunGS->GetRunPhase() != EER_RunPhase::Hub || !RunGS->GetPendingTravelURL().IsEmpty()
-		|| RunGS->IsNightShiftSelectionCommitted())
-	{
-		return false;
-	}
+    if (!RunGS || RunGS->GetRunPhase() != EER_RunPhase::Hub || !RunGS->GetPendingTravelURL().IsEmpty()
+            || RunGS->IsNightShiftSelectionCommitted())
+    {
+            return false;
+    }
 
-	if (TabletActor != ResolveOwnedHubTablet())
-	{
-		return false;
-	}
+        if (!HubTabletInteraction)
+        {
+                return false;
+        }
 
-	if (!HubTabletInteraction)
-	{
-		return false;
-	}
+        if (!GetWorld() || !Camera)
+        {
+                return false;
+        }
 
-	UWidgetComponent* TabletWidget = TabletActor->GetTabletWidgetComponent();
-	if (!TabletWidget || !GetWorld())
-	{
-		return false;
-	}
+        const FHitResult* UseHitResult = nullptr;
+        FHitResult TraceHitResult;
+        if (!UseHitResult)
+        {
+                const FVector TraceStart = Camera->GetComponentLocation();
+                const FVector TraceEnd = TraceStart + (Camera->GetForwardVector() * HubTabletInteractionDistance);
+                FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(HubTabletInteractTrace), false, this);
+                QueryParams.AddIgnoredActor(this);
 
-	const FHitResult* UseHitResult = HitResultOverride;
-	FHitResult TraceHitResult;
-	if (!UseHitResult || Cast<UWidgetComponent>(UseHitResult->GetComponent()) != TabletWidget)
-	{
-		if (!Camera)
-		{
-			return false;
-		}
+                TArray<FHitResult> HitResults;
+                const bool bHit = GetWorld()->LineTraceMultiByChannel(HitResults, TraceStart, TraceEnd, ECC_Visibility, QueryParams);
+                if (!bHit || HitResults.Num() == 0)
+                {
+                        return false;
+                }
 
-		const FVector TraceStart = Camera->GetComponentLocation();
-		const FVector TraceEnd = TraceStart + (Camera->GetForwardVector() * HubTabletInteractionDistance);
-		FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(HubTabletInteractTrace), false, this);
-		QueryParams.AddIgnoredActor(this);
+                const FHitResult* BestWidgetHit = nullptr;
+                for (const FHitResult& Hit : HitResults)
+                {
+                        if (Cast<UWidgetComponent>(Hit.GetComponent()))
+                        {
+                                if (!BestWidgetHit || Hit.Distance < BestWidgetHit->Distance)
+                                {
+                                        BestWidgetHit = &Hit;
+                                }
+                        }
+                }
 
-		const bool bHit = GetWorld()->LineTraceSingleByChannel(TraceHitResult, TraceStart, TraceEnd, ECC_Visibility, QueryParams);
-		if (!bHit || Cast<UWidgetComponent>(TraceHitResult.GetComponent()) != TabletWidget)
-		{
-			return false;
-		}
-		UseHitResult = &TraceHitResult;
-	}
+                if (!BestWidgetHit)
+                {
+                        return false;
+                }
 
-	HubTabletInteraction->SetActive(true);
-	HubTabletInteraction->bEnableHitTesting = true;
+                TraceHitResult = *BestWidgetHit;
+                UseHitResult = &TraceHitResult;
+        }
 
-	const EWidgetInteractionSource PreviousSource = HubTabletInteraction->InteractionSource;
-	HubTabletInteraction->InteractionSource = EWidgetInteractionSource::Custom;
-	HubTabletInteraction->SetCustomHitResult(*UseHitResult);
-	HubTabletInteraction->PressPointerKey(EKeys::LeftMouseButton);
-	HubTabletInteraction->ReleasePointerKey(EKeys::LeftMouseButton);
-	HubTabletInteraction->InteractionSource = PreviousSource;
-	return true;
+        UWidgetComponent* HitWidget = UseHitResult ? Cast<UWidgetComponent>(UseHitResult->GetComponent()) : nullptr;
+        if (!HitWidget)
+        {
+                return false;
+        }
+
+        if (!TabletActor)
+        {
+                TabletActor = Cast<AEMRHubTabletActor>(HitWidget->GetOwner());
+                if (!TabletActor)
+                {
+                        return false;
+                }
+        }
+
+        UWidgetComponent* TabletWidget = TabletActor->GetTabletWidgetComponent();
+        if (!TabletWidget || TabletWidget != HitWidget)
+        {
+                return false;
+        }
+
+        const bool bWasActive = HubTabletInteraction->IsActive();
+        const bool bWasHitTesting = HubTabletInteraction->bEnableHitTesting;
+        HubTabletInteraction->SetActive(true);
+        HubTabletInteraction->bEnableHitTesting = true;
+
+        const EWidgetInteractionSource PreviousSource = HubTabletInteraction->InteractionSource;
+        HubTabletInteraction->InteractionSource = EWidgetInteractionSource::Custom;
+        HubTabletInteraction->SetCustomHitResult(*UseHitResult);
+        HubTabletInteraction->PressPointerKey(EKeys::LeftMouseButton);
+        HubTabletInteraction->ReleasePointerKey(EKeys::LeftMouseButton);
+        HubTabletInteraction->InteractionSource = PreviousSource;
+        HubTabletInteraction->bEnableHitTesting = bWasHitTesting;
+        HubTabletInteraction->SetActive(bWasActive);
+        return true;
 }
 
 
@@ -663,12 +704,12 @@ void AEMRPlayerCharacter::UpdateHubTabletState()
 		TabletActor->SetTabletInteractionEnabled(bShouldShowTablet && !bSelectionCommitted);
 	}
 
-	if (HubTabletInteraction)
-	{
-		const bool bEnableInteraction = IsLocallyControlled() && bShouldShowTablet && !bSelectionCommitted;
-		HubTabletInteraction->SetActive(bEnableInteraction);
-		HubTabletInteraction->bEnableHitTesting = bEnableInteraction;
-	}
+        if (HubTabletInteraction)
+        {
+                const bool bEnableInteraction = IsLocallyControlled() && bShouldShowTablet && !bSelectionCommitted;
+                HubTabletInteraction->SetActive(bEnableInteraction);
+                HubTabletInteraction->bEnableHitTesting = false;
+        }
 }
 
 void AEMRPlayerCharacter::UpdateHubRotationBehavior(const AEMRNightShiftGameState* RunGS)

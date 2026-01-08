@@ -55,6 +55,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Hub|Tablet")
     bool HandleHubTabletInteract(class AEMRHubTabletActor* TabletActor);
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Hub|Tablet")
+    AEMRHubTabletActor* GetOwnedHubTablet() const;
+
     bool HandleHubTabletInteractWithHit(class AEMRHubTabletActor* TabletActor, const FHitResult& HitResult);
 	
     UFUNCTION(BlueprintCallable, Category = "EMR|Movement")
@@ -118,7 +121,7 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Hub|Tablet")
 	TObjectPtr<UWidgetInteractionComponent> HubTabletInteraction = nullptr;
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Hub|Tablet")
+	UPROPERTY(EditAnywhere, Category = "EMR|Hub|Tablet")
 	float HubTabletInteractionDistance = 200.f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Hub|Tablet")

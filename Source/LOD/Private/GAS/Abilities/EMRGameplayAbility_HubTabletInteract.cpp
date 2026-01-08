@@ -1,7 +1,6 @@
 ﻿#include "GAS/Abilities/EMRGameplayAbility_HubTabletInteract.h"
 
 #include "Characters/Player/EMRPlayerCharacter.h"
-#include "GAS/EMRTags.h"
 #include "Interaction/EMRHubTabletActor.h"
 #include "Characters/Player/EMRPlayerController.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
@@ -10,12 +9,8 @@ UEMRGameplayAbility_HubTabletInteract::UEMRGameplayAbility_HubTabletInteract()
 {
     InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
     NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
-
-    FAbilityTriggerData TriggerData;
-    TriggerData.TriggerTag = EMRTags::Abilities::HubTabletInteract;
-    TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
-    AbilityTriggers.Add(TriggerData);
 }
+
 
 void UEMRGameplayAbility_HubTabletInteract::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
     const FGameplayAbilityActorInfo* ActorInfo,
@@ -43,6 +38,11 @@ void UEMRGameplayAbility_HubTabletInteract::ActivateAbility(const FGameplayAbili
         {
             TabletHitResult = TargetData->GetHitResult();
         }
+    }
+
+    if (PlayerCharacter && !TabletActor)
+    {
+        TabletActor = PlayerCharacter->GetOwnedHubTablet();
     }
 
     if (PlayerCharacter && TabletActor && ActorInfo && ActorInfo->IsLocallyControlled())

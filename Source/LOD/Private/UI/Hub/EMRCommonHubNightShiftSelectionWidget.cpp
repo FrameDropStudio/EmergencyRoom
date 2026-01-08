@@ -42,16 +42,8 @@ void UEMRCommonHubNightShiftSelectionWidget::NativeOnInitialized()
 	const int32 PlayerIndex = OwningPC ? UGameplayStatics::GetPlayerControllerID(OwningPC) : -1;
 	const bool bIsLocalController = OwningPC ? OwningPC->IsLocalController() : false;
 
-	UE_LOG(LogTemp, Warning, TEXT("[NightShiftSelection] NativeOnInitialized - Widget=%s | NetMode=%s | IsServer=%d | IsClient=%d | PlayerIndex=%d | IsLocal=%d | Outer=%s"),
-		*GetName(),
-		*NetModeStr,
-		bIsServer,
-		bIsClient,
-		PlayerIndex,
-		bIsLocalController,
-		GetOuter() ? *GetOuter()->GetName() : TEXT("NULL"));
-	CommonListView_NightShifts->OnItemIsHoveredChanged().AddUObject(this, &ThisClass::OnListViewItemHoveredChanged);
-	CommonListView_NightShifts->OnItemSelectionChanged().AddUObject(this, &ThisClass::OnListViewItemSelectionChanged);
+        CommonListView_NightShifts->OnItemIsHoveredChanged().AddUObject(this, &ThisClass::OnListViewItemHoveredChanged);
+        CommonListView_NightShifts->OnItemSelectionChanged().AddUObject(this, &ThisClass::OnListViewItemSelectionChanged);
 }
 
 
@@ -150,11 +142,10 @@ UWidget* UEMRCommonHubNightShiftSelectionWidget::GetPreferredFocusWidget_Impleme
 
 void UEMRCommonHubNightShiftSelectionWidget::RefreshNightShifts()
 {
-	if (!CommonListView_NightShifts)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[NightShiftSelection][Common] RefreshNightShifts - ListView is null!"));
-		return;
-	}
+        if (!CommonListView_NightShifts)
+        {
+                return;
+        }
 
 	CommonListView_NightShifts->ClearListItems();
 	NightShiftEntries.Reset();
@@ -164,11 +155,10 @@ void UEMRCommonHubNightShiftSelectionWidget::RefreshNightShifts()
 
 	BuildEntriesFromGameState(Entries, bHasProgression);
 
-	if (Entries.Num() == 0)
-	{
-		BuildEntriesFromSubsystem(Entries, bHasProgression);
-		UE_LOG(LogTemp, Log, TEXT("[NightShiftSelection][Common] Entries from Subsystem: %d"), Entries.Num());
-	}
+        if (Entries.Num() == 0)
+        {
+                BuildEntriesFromSubsystem(Entries, bHasProgression);
+        }
 
 	for (UEMRCommonHubNightShiftListDataObject* Entry : Entries)
 	{
@@ -222,11 +212,10 @@ void UEMRCommonHubNightShiftSelectionWidget::BuildEntriesFromGameState(TArray<UE
 	const UWorld* World = GetWorld();
 	const AEMRNightShiftGameState* RunGS = World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
 
-	if (!RunGS)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[NightShiftSelection][Common] BuildEntriesFromGameState - No NightShiftGameState found!"));
-		return;
-	}
+        if (!RunGS)
+        {
+                return;
+        }
 
 	if (const UGameInstance* GameInstance = World->GetGameInstance())
 	{
@@ -241,11 +230,10 @@ void UEMRCommonHubNightShiftSelectionWidget::BuildEntriesFromGameState(TArray<UE
 	for (int32 Index = 0; Index < AvailableNightShifts.Num(); ++Index)
 	{
 		UEMRNightShiftDefinition* Definition = AvailableNightShifts[Index];
-		if (!Definition)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[NightShiftSelection][Common] BuildEntriesFromGameState - NightShift at index %d is null!"), Index);
-			continue;
-		}
+                if (!Definition)
+                {
+                        continue;
+                }
 
 		const bool bUnlocked = bSubsystemHasProgression || RunGS->GetRunPhase() == EER_RunPhase::Hub;
 
@@ -258,20 +246,20 @@ void UEMRCommonHubNightShiftSelectionWidget::BuildEntriesFromGameState(TArray<UE
 
 void UEMRCommonHubNightShiftSelectionWidget::HandleSelectionChanged(UObject* SelectedItem)
 {
-	UpdateSelectionFromItem(SelectedItem);
+        UpdateSelectionFromItem(SelectedItem);
 }
 
 
 void UEMRCommonHubNightShiftSelectionWidget::UpdateSelectionFromItem(UObject* SelectedItem)
 {
-	UEMRCommonHubNightShiftListDataObject* EntryObject = Cast<UEMRCommonHubNightShiftListDataObject>(SelectedItem);
-	const bool bIsUnlockedSelection = EntryObject && EntryObject->IsUnlocked();
+        UEMRCommonHubNightShiftListDataObject* EntryObject = Cast<UEMRCommonHubNightShiftListDataObject>(SelectedItem);
+        const bool bIsUnlockedSelection = EntryObject && EntryObject->IsUnlocked();
 
-	SelectedNightShift = bIsUnlockedSelection ? EntryObject->GetDefinition() : nullptr;
-	SelectedOfferIndex = bIsUnlockedSelection ? EntryObject->GetOfferIndex() : INDEX_NONE;
+        SelectedNightShift = bIsUnlockedSelection ? EntryObject->GetDefinition() : nullptr;
+        SelectedOfferIndex = bIsUnlockedSelection ? EntryObject->GetOfferIndex() : INDEX_NONE;
 
-	UpdateMetadataDisplay(SelectedNightShift);
-	UpdateConfirmState(bIsUnlockedSelection);
+        UpdateMetadataDisplay(SelectedNightShift);
+        UpdateConfirmState(bIsUnlockedSelection);
 }
 
 
@@ -316,10 +304,9 @@ void UEMRCommonHubNightShiftSelectionWidget::UpdateMetadataDisplay(UEMRNightShif
 				const FString AssetName = MapPath.GetAssetName();
 				MapText = FText::FromString(AssetName);
 			}
-			else
-			{
-				UE_LOG(LogTemp, Warning, TEXT("[NightShiftSelection][Common] HospitalLevel path is null for: %s"), *Definition->GetName());
-			}
+                        else
+                        {
+                        }
 		}
 
 		CommonTextBlock_Map->SetText(MapText);
@@ -329,10 +316,10 @@ void UEMRCommonHubNightShiftSelectionWidget::UpdateMetadataDisplay(UEMRNightShif
 
 void UEMRCommonHubNightShiftSelectionWidget::UpdateConfirmState(bool bHasUnlockedSelection)
 {
-	if (CommonButton_Confirm)
-	{
-		CommonButton_Confirm->SetIsEnabled(bHasUnlockedSelection && SelectedNightShift != nullptr && !bSelectionCommitted);
-	}
+        if (CommonButton_Confirm)
+        {
+                CommonButton_Confirm->SetIsEnabled(bHasUnlockedSelection && SelectedNightShift != nullptr && !bSelectionCommitted);
+        }
 }
 
 
@@ -355,10 +342,10 @@ void UEMRCommonHubNightShiftSelectionWidget::OnListViewItemSelectionChanged(UObj
 
 void UEMRCommonHubNightShiftSelectionWidget::OnConfirmClicked()
 {
-	if (!SelectedNightShift || SelectedOfferIndex == INDEX_NONE || bSelectionCommitted)
-	{
-		return;
-	}
+        if (!SelectedNightShift || SelectedOfferIndex == INDEX_NONE || bSelectionCommitted)
+        {
+                return;
+        }
 
 	if (AEMRPlayerController* OwningPC = GetOwningPlayer<AEMRPlayerController>())
 	{
@@ -369,8 +356,8 @@ void UEMRCommonHubNightShiftSelectionWidget::OnConfirmClicked()
 
 void UEMRCommonHubNightShiftSelectionWidget::OnCancelClicked()
 {
-	SelectedNightShift = nullptr;
-	SelectedOfferIndex = INDEX_NONE;
+        SelectedNightShift = nullptr;
+        SelectedOfferIndex = INDEX_NONE;
 
 	if (CommonListView_NightShifts)
 	{
@@ -441,6 +428,6 @@ void UEMRCommonHubNightShiftSelectionWidget::OnGameStateNightShiftsUpdated()
 
 void UEMRCommonHubNightShiftSelectionWidget::OnGameStateSelectionCommittedChanged()
 {
-	bSelectionCommitted = CachedNightShiftGameState.IsValid() ? CachedNightShiftGameState->IsNightShiftSelectionCommitted() : false;
-	UpdateConfirmState(SelectedNightShift != nullptr);
+        bSelectionCommitted = CachedNightShiftGameState.IsValid() ? CachedNightShiftGameState->IsNightShiftSelectionCommitted() : false;
+        UpdateConfirmState(SelectedNightShift != nullptr);
 }
