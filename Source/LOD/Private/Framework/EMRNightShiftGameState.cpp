@@ -174,6 +174,7 @@ void AEMRNightShiftGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
     DOREPLIFETIME(ThisClass, CurrentNightShiftDefinition);
     DOREPLIFETIME(ThisClass, NextNightShiftsAvailable);
     DOREPLIFETIME(ThisClass, bNightShiftSelectionLocked);
+    DOREPLIFETIME(ThisClass, bNightShiftSelectionCommitted);
     DOREPLIFETIME(ThisClass, PendingTravelURL);
 
     DOREPLIFETIME(ThisClass, ReplicatedSpawnDebugInfo);
@@ -511,17 +512,17 @@ void AEMRNightShiftGameState::SetAvailableNextNightShifts(const TArray<UEMRNight
 		NextNightShiftsAvailable.Add(NightShiftDef);
 	}
 
-	SetNightShiftSelectionLocked(false);
+        SetNightShiftSelectionCommitted(false);
 
-	OnRep_NextNightShiftsAvailable();
+        OnRep_NextNightShiftsAvailable();
 }
 
 void AEMRNightShiftGameState::SetNightShiftSelectionLocked(bool bLocked)
 {
-	if (!HasAuthority())
-	{
-		return;
-	}
+        if (!HasAuthority())
+        {
+                return;
+        }
 
 	if (bNightShiftSelectionLocked == bLocked)
 	{
@@ -529,8 +530,25 @@ void AEMRNightShiftGameState::SetNightShiftSelectionLocked(bool bLocked)
 	}
 
 	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] SetNightShiftSelectionLocked %d"), bLocked);
-	bNightShiftSelectionLocked = bLocked;
-	OnRep_NightShiftSelectionLocked();
+        bNightShiftSelectionLocked = bLocked;
+        OnRep_NightShiftSelectionLocked();
+}
+
+void AEMRNightShiftGameState::SetNightShiftSelectionCommitted(bool bCommitted)
+{
+        if (!HasAuthority())
+        {
+                return;
+        }
+
+        if (bNightShiftSelectionCommitted == bCommitted)
+        {
+                return;
+        }
+
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] SetNightShiftSelectionCommitted %d"), bCommitted);
+        bNightShiftSelectionCommitted = bCommitted;
+        OnRep_NightShiftSelectionCommitted();
 }
 
 void AEMRNightShiftGameState::SetPendingTravelURL(const FString& NewURL)
@@ -605,8 +623,14 @@ void AEMRNightShiftGameState::OnRep_NextNightShiftsAvailable()
 
 void AEMRNightShiftGameState::OnRep_NightShiftSelectionLocked()
 {
-	UE_LOG(LogTemp, Log, TEXT("[NightShiftGameState] OnRep_NightShiftSelectionLocked - Locked=%s"), bNightShiftSelectionLocked ? TEXT("true") : TEXT("false"));
-	NightShiftSelectionLockedDelegate.Broadcast();
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftGameState] OnRep_NightShiftSelectionLocked - Locked=%s"), bNightShiftSelectionLocked ? TEXT("true") : TEXT("false"));
+        NightShiftSelectionLockedDelegate.Broadcast();
+}
+
+void AEMRNightShiftGameState::OnRep_NightShiftSelectionCommitted()
+{
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftGameState] OnRep_NightShiftSelectionCommitted - Committed=%s"), bNightShiftSelectionCommitted ? TEXT("true") : TEXT("false"));
+        NightShiftSelectionCommittedDelegate.Broadcast();
 }
 
 void AEMRNightShiftGameState::OnRep_PendingTravelURL()

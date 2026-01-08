@@ -20,6 +20,7 @@ class LOD_API AEMRFrontendLobbyPlayerController : public APlayerController
 public:
 	virtual void OnPossess(APawn* InPawn) override;
 	virtual void AcknowledgePossession(class APawn* P) override;
+	virtual void PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel) override;
 
 	UFUNCTION(BlueprintCallable, Category = "Lobby")
 	void ToggleLobbyReady();

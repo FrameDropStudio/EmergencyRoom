@@ -22,6 +22,7 @@ class AEMRPatient;
 
 DECLARE_MULTICAST_DELEGATE(FOnNextNightShiftsAvailableChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionLockedChanged);
+DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionCommittedChanged);
 DECLARE_MULTICAST_DELEGATE(FOnPendingTravelChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftOvertimeStarted);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnRunPhaseChanged, EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/);
@@ -140,12 +141,17 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     bool IsNightShiftSelectionLocked() const { return bNightShiftSelectionLocked; }
 
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
+    bool IsNightShiftSelectionCommitted() const { return bNightShiftSelectionCommitted; }
+
     const TArray<TSubclassOf<AEMRPatient>>& GetPatientBlueprintClasses() const { return PatientBlueprintClasses; }
 
     void SetNightShiftSelectionLocked(bool bLocked);
+    void SetNightShiftSelectionCommitted(bool bCommitted);
 
     FOnNextNightShiftsAvailableChanged& OnNextNightShiftsAvailableChanged() { return NextNightShiftsChangedDelegate; }
     FOnNightShiftSelectionLockedChanged& OnNightShiftSelectionLockedChanged() { return NightShiftSelectionLockedDelegate; }
+    FOnNightShiftSelectionCommittedChanged& OnNightShiftSelectionCommittedChanged() { return NightShiftSelectionCommittedDelegate; }
     FOnPendingTravelChanged& OnPendingTravelChanged() { return PendingTravelChangedDelegate; }
     FOnNightShiftOvertimeStarted& OnNightShiftOvertimeStarted() { return NightShiftOvertimeStartedDelegate; }
     FOnRunPhaseChanged& OnRunPhaseChanged() { return RunPhaseChangedDelegate; }
@@ -182,6 +188,9 @@ public:
 
 	UPROPERTY(ReplicatedUsing = OnRep_NightShiftSelectionLocked, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
 	bool bNightShiftSelectionLocked = false;
+
+	UPROPERTY(ReplicatedUsing = OnRep_NightShiftSelectionCommitted, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+	bool bNightShiftSelectionCommitted = false;
 
     UPROPERTY(ReplicatedUsing=OnRep_PendingTravelURL, BlueprintReadOnly, Category="EMR|Travel", meta=(AllowPrivateAccess="true"))
     FString PendingTravelURL;
@@ -259,6 +268,7 @@ private:
 
     FOnNextNightShiftsAvailableChanged NextNightShiftsChangedDelegate;
     FOnNightShiftSelectionLockedChanged NightShiftSelectionLockedDelegate;
+    FOnNightShiftSelectionCommittedChanged NightShiftSelectionCommittedDelegate;
     FOnPendingTravelChanged PendingTravelChangedDelegate;
     FOnNightShiftOvertimeStarted NightShiftOvertimeStartedDelegate;
     FOnNightShiftSummaryChanged NightShiftSummaryChangedDelegate;
@@ -285,6 +295,9 @@ private:
 public:
 	UFUNCTION()
 	void OnRep_NightShiftSelectionLocked();
+
+	UFUNCTION()
+	void OnRep_NightShiftSelectionCommitted();
 
     UFUNCTION()
     void OnRep_PendingTravelURL();

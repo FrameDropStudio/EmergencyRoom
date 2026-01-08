@@ -66,10 +66,6 @@ private:
     UPROPERTY()
     mutable TArray<FNighShiftPendingTagHandles> PendingTagEffects;
 
-    void SetNightShiftSelectionLocked(AEMRNightShiftGameState* NightShiftGameState, bool bLocked) const;
-
-    void NotifySelectionLocked(AEMRNightShiftGameState* NightShiftGameState, UEMRNightShiftDefinition* Definition) const;
-
     UPROPERTY(EditDefaultsOnly, Category="EMR|Ability|Tags")
     FGameplayTag SelectionLockedTag = EMRTags::GameMode::Hub::PendingNightShift;
 

@@ -14,6 +14,7 @@ class UEMRTeamAttributeSet;
 class UEMRCameraAimComponent;
 struct FInputActionValue;
 struct FGameplayAbilityInputBinds;
+enum class EER_RunPhase : uint8;
 
 class UEMRPatientAttributeSet;
 class UEMRAbilitySystemComponent;
@@ -23,9 +24,14 @@ class USpringArmComponent;
 class UInputAction;
 class AEMRItemBox;
 class UEMRInteractableDetectionComponent;
+class UChildActorComponent;
+class UWidgetInteractionComponent;
 class UStaticMeshComponent;
 struct FTimerHandle;
 class AActor;
+class AEMRHubTabletActor;
+class AEMRNightShiftGameState;
+struct FHitResult;
 
 
 
@@ -41,9 +47,15 @@ public:
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
     virtual void OnRep_PlayerState() override;
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UAbilitySystemComponent* GetAbilitySystemComponent() const;
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Hub|Tablet")
+    bool HandleHubTabletInteract(class AEMRHubTabletActor* TabletActor);
+
+    bool HandleHubTabletInteractWithHit(class AEMRHubTabletActor* TabletActor, const FHitResult& HitResult);
 	
     UFUNCTION(BlueprintCallable, Category = "EMR|Movement")
     void SetIsSeated(bool bInIsSeated);
@@ -89,6 +101,28 @@ private:
 	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|View")
 	TObjectPtr<UCameraComponent> Camera = nullptr;
+
+	/**********************************************************************/
+	/*                           Hub Tablet                               */
+	/**********************************************************************/
+
+	UPROPERTY(VisibleAnywhere, Category = "EMR|Hub|Tablet")
+	TObjectPtr<UChildActorComponent> HubTabletComponent = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Hub|Tablet")
+	TSubclassOf<AEMRHubTabletActor> HubTabletClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Hub|Tablet")
+	FName HubTabletSocketName = TEXT("hand_rSocket");
+
+	UPROPERTY(VisibleAnywhere, Category = "EMR|Hub|Tablet")
+	TObjectPtr<UWidgetInteractionComponent> HubTabletInteraction = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Hub|Tablet")
+	float HubTabletInteractionDistance = 200.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Hub|Tablet")
+	EAbilityInputID HubTabletInteractInput = EAbilityInputID::Confirm;
 	
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
     TObjectPtr<UStaticMeshComponent> FirstPersonCarriedItemMesh = nullptr;
@@ -118,6 +152,18 @@ private:
     void RefreshFirstPersonCarriedItem();
     AActor* FindCarriedActor() const;
 
+	void InitializeHubTabletComponent();
+	void BindToHubTabletState();
+	void UnbindFromHubTabletState();
+	void UpdateHubTabletState();
+	void HandleHubTabletRunPhaseChanged(EER_RunPhase NewPhase, EER_RunPhase PreviousPhase);
+	void HandleHubTabletPendingTravelChanged();
+	void HandleHubTabletSelectionCommittedChanged();
+	bool HandleHubTabletInteractInternal(AEMRHubTabletActor* TabletActor, const FHitResult* HitResultOverride);
+	bool TryHandleTabletInteract(EAbilityInputID AbilityInputID);
+	AEMRHubTabletActor* ResolveOwnedHubTablet() const;
+	void UpdateHubRotationBehavior(const AEMRNightShiftGameState* RunGS);
+
 	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
 	TObjectPtr<UInputMappingContext> GameplayInputMappingContext = nullptr;
@@ -139,6 +185,15 @@ private:
 
     UPROPERTY()
     TWeakObjectPtr<AActor> CachedCarriedActor;
+
+	UPROPERTY()
+	FTimerHandle HubTabletBindRetryHandle;
+
+	FDelegateHandle HubTabletRunPhaseHandle;
+	FDelegateHandle HubTabletPendingTravelHandle;
+	FDelegateHandle HubTabletSelectionCommittedHandle;
+
+	mutable TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
 
 	
 

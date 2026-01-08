@@ -6,8 +6,6 @@
 #include "Framework/EMRHubGameMode.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "GAS/EMRTags.h"
-#include "AbilitySystemGlobals.h"
-#include "GameFramework/GameplayMessageSubsystem.h"
 
 
 UEMRGameplayAbility_SelectNightShift::UEMRGameplayAbility_SelectNightShift()
@@ -85,9 +83,8 @@ void UEMRGameplayAbility_SelectNightShift::ActivateAbility(const FGameplayAbilit
 
     if (NightShiftGameState)
     {
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GA] Locking selection on GameState"));
-        SetNightShiftSelectionLocked(NightShiftGameState, true);
-        NotifySelectionLocked(NightShiftGameState, NightShiftDefinition);
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GA] Committing selection on GameState"));
+        NightShiftGameState->SetNightShiftSelectionCommitted(true);
     }
 	
 	AController* Controller = GetAvatarActorFromActorInfo()->GetInstigatorController();
@@ -212,43 +209,6 @@ void UEMRGameplayAbility_SelectNightShift::ClearAllPendingTags() const
 }
 
 
-void UEMRGameplayAbility_SelectNightShift::SetNightShiftSelectionLocked(AEMRNightShiftGameState* NightShiftGameState, bool bLocked) const
-{
-    if (!NightShiftGameState || !NightShiftGameState->HasAuthority())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][GA] Cannot set selection lock (GS invalid or no authority)"));
-        return;
-    }
-
-    if (NightShiftGameState->IsNightShiftSelectionLocked() == bLocked)
-    {
-        return;
-    }
-
-    NightShiftGameState->bNightShiftSelectionLocked = bLocked;
-    NightShiftGameState->OnRep_NightShiftSelectionLocked();
-}
-
-
-void UEMRGameplayAbility_SelectNightShift::NotifySelectionLocked(AEMRNightShiftGameState* NightShiftGameState, UEMRNightShiftDefinition* Definition) const
-{
-    if (!NightShiftGameState || !Definition)
-    {
-        return;
-    }
-
-    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][GA] Broadcasting selection locked for %s"), *Definition->GetName());
-    UGameplayMessageSubsystem& MessageSubsystem = UGameplayMessageSubsystem::Get(this);
-   
-    FEMRNightShiftSelectionMessage Message;
-    Message.MessageTag = EMRTags::GameMode::Hub::PendingNightShift;
-    Message.SelectedDefinition = Definition;
-	Message.bSelectionLocked = true;
-	
-    MessageSubsystem.BroadcastMessage(Message.MessageTag, Message);
-}
-
-
 bool UEMRGameplayAbility_SelectNightShift::ValidateSelection(const FGameplayAbilityActorInfo* ActorInfo, UEMRNightShiftDefinition* Definition) const
 {
     if (!ActorInfo || !GetAvatarActorFromActorInfo())
@@ -264,9 +224,9 @@ bool UEMRGameplayAbility_SelectNightShift::ValidateSelection(const FGameplayAbil
         return false;
     }
 
-    if (NightShiftGameState->IsNightShiftSelectionLocked())
+    if (NightShiftGameState->IsNightShiftSelectionCommitted())
     {
-        UE_LOG(LogTemp, Warning, TEXT("[GA_SelectNightShift] Selection rejected: already locked."));
+        UE_LOG(LogTemp, Warning, TEXT("[GA_SelectNightShift] Selection rejected: already committed."));
         return false;
     }
 

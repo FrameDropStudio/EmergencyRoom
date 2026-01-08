@@ -31,6 +31,17 @@ UCommonActivatableWidgetContainerBase* UEMRCommonPrimaryLayoutWidget::FindWidget
 	return RegisteredWidgetStackMap.FindRef(Intag);
 }
 
+void UEMRCommonPrimaryLayoutWidget::ClearAllWidgetStacks()
+{
+	for (const TPair<FGameplayTag, UCommonActivatableWidgetContainerBase*>& Entry : RegisteredWidgetStackMap)
+	{
+		if (Entry.Value)
+		{
+			Entry.Value->ClearWidgets();
+		}
+	}
+}
+
 
 void UEMRCommonPrimaryLayoutWidget::RegisterWidgetStack(FGameplayTag InStackTag, UCommonActivatableWidgetContainerBase* InStack)
 {

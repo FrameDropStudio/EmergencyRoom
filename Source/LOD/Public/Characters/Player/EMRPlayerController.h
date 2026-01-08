@@ -28,6 +28,8 @@ class AEMRTriageSeat;
 class UEMRCommonPrimaryLayoutWidget;
 class UEMRFrontendCommonActivatableWidgetBase;
 class UWidget;
+class UUserWidget;
+class AEMRHubTabletActor;
 
 
 UCLASS()
@@ -61,12 +63,16 @@ public:
         UFUNCTION(Server, Reliable)
         void Server_SelectNightShiftByIndex(int32 OfferIndex);
 
+        UFUNCTION(Client, Reliable)
+        void Client_HandleHubTabletInteract(AEMRHubTabletActor* TabletActor);
+
 private:
         void SpawnHUDWidgets();
         void CleanupHubUI();
         void BindToRunState();
         void UnbindFromRunState();
         void HandleRunPhaseChanged(EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/);
+		void EnsureReticleWidget();
 
 
         bool IsInHubPhase() const;
@@ -103,6 +109,15 @@ private:
 
         UPROPERTY()
         TObjectPtr<UEMREmergencyBookWidget> EmergencyBookWidget = nullptr;
+
+		UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+		TSubclassOf<UUserWidget> ReticleWidgetClass;
+
+		UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+		int32 ReticleZOrder = 100;
+
+		UPROPERTY()
+		TObjectPtr<UUserWidget> ReticleWidget = nullptr;
 	
 	
         bool bIsTraveling = false;
@@ -112,7 +127,6 @@ private:
 
         mutable TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
         FDelegateHandle RunPhaseChangedHandle;
-        FDelegateHandle NightShiftSelectionLockHandle;
 
 	
 		UPROPERTY(BlueprintReadWrite, VisibleAnywhere, Category = "EMR|UI", meta = (AllowPrivateAccess = true))
@@ -144,7 +158,6 @@ protected:
 
 private:
     void HandlePendingTravelUpdated();
-    void HandleNightShiftSelectionLockedChanged();
 
     FDelegateHandle PendingTravelDelegateHandle;
 

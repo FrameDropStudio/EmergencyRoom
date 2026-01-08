@@ -37,7 +37,7 @@ void AEMRFrontendLobbyPlayerController::OnPossess(APawn* InPawn)
 
 void AEMRFrontendLobbyPlayerController::AcknowledgePossession(class APawn* P)
 {
-        Super::AcknowledgePossession(P);
+	Super::AcknowledgePossession(P);
 
         if (IsLocalController())
         {
@@ -118,6 +118,22 @@ void AEMRFrontendLobbyPlayerController::Server_RegenerateLobbyInviteCode_Impleme
 	{
 		LobbyGameState->SetLobbyInviteCode(NewCode);
 	}
+}
+
+void AEMRFrontendLobbyPlayerController::PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel)
+{
+	if (UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(this))
+	{
+		UIManagerSubsystem->ClearPrimaryLayoutWidgets();
+	}
+
+	FInputModeGameOnly InputMode;
+	SetInputMode(InputMode);
+	bShowMouseCursor = false;
+	SetIgnoreLookInput(false);
+	SetIgnoreMoveInput(false);
+
+	Super::PreClientTravel(PendingURL, TravelType, bIsSeamlessTravel);
 }
 
 void AEMRFrontendLobbyPlayerController::Server_RequestStartGame_Implementation()

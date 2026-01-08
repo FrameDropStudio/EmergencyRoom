@@ -331,7 +331,7 @@ void UEMRCommonHubNightShiftSelectionWidget::UpdateConfirmState(bool bHasUnlocke
 {
 	if (CommonButton_Confirm)
 	{
-		CommonButton_Confirm->SetIsEnabled(bHasUnlockedSelection && SelectedNightShift != nullptr && !bSelectionLocked);
+		CommonButton_Confirm->SetIsEnabled(bHasUnlockedSelection && SelectedNightShift != nullptr && !bSelectionCommitted);
 	}
 }
 
@@ -355,7 +355,7 @@ void UEMRCommonHubNightShiftSelectionWidget::OnListViewItemSelectionChanged(UObj
 
 void UEMRCommonHubNightShiftSelectionWidget::OnConfirmClicked()
 {
-	if (!SelectedNightShift || SelectedOfferIndex == INDEX_NONE || bSelectionLocked)
+	if (!SelectedNightShift || SelectedOfferIndex == INDEX_NONE || bSelectionCommitted)
 	{
 		return;
 	}
@@ -398,9 +398,9 @@ void UEMRCommonHubNightShiftSelectionWidget::BindToGameStateUpdates()
 
 	CachedNightShiftGameState = RunGS;
 	GameStateDelegateHandle = RunGS->OnNextNightShiftsAvailableChanged().AddUObject(this, &ThisClass::OnGameStateNightShiftsUpdated);
-	RunGS->OnNightShiftSelectionLockedChanged().AddUObject(this, &ThisClass::OnGameStateSelectionLockChanged);
+	RunGS->OnNightShiftSelectionCommittedChanged().AddUObject(this, &ThisClass::OnGameStateSelectionCommittedChanged);
 
-	OnGameStateSelectionLockChanged();
+	OnGameStateSelectionCommittedChanged();
 }
 
 
@@ -418,7 +418,7 @@ void UEMRCommonHubNightShiftSelectionWidget::UnbindFromGameStateUpdates()
 			RunGS->OnNextNightShiftsAvailableChanged().Remove(GameStateDelegateHandle);
 		}
 
-		RunGS->OnNightShiftSelectionLockedChanged().RemoveAll(this);
+		RunGS->OnNightShiftSelectionCommittedChanged().RemoveAll(this);
 	}
 
 	GameStateDelegateHandle.Reset();
@@ -439,8 +439,8 @@ void UEMRCommonHubNightShiftSelectionWidget::OnGameStateNightShiftsUpdated()
 }
 
 
-void UEMRCommonHubNightShiftSelectionWidget::OnGameStateSelectionLockChanged()
+void UEMRCommonHubNightShiftSelectionWidget::OnGameStateSelectionCommittedChanged()
 {
-	bSelectionLocked = CachedNightShiftGameState.IsValid() ? CachedNightShiftGameState->IsNightShiftSelectionLocked() : false;
+	bSelectionCommitted = CachedNightShiftGameState.IsValid() ? CachedNightShiftGameState->IsNightShiftSelectionCommitted() : false;
 	UpdateConfirmState(SelectedNightShift != nullptr);
 }

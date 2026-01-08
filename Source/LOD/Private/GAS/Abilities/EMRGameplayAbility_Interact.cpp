@@ -8,6 +8,7 @@
 #include "Characters/Player/EMRPlayerController.h"
 #include "Interaction/EMRCarryableComponent.h"
 #include "DrawDebugHelpers.h"
+#include "Abilities/GameplayAbilityTargetTypes.h"
 #include "GameFramework/Character.h"
 
 
@@ -83,6 +84,10 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
         }
 
         FGameplayEventData InteractionData = Interactable->Execute_GetInteractionEventData(InteractableActor, GetAvatarActorFromActorInfo());
+        if (HitResult.bBlockingHit)
+        {
+            InteractionData.TargetData = FGameplayAbilityTargetDataHandle(new FGameplayAbilityTargetData_SingleTargetHit(HitResult));
+        }
         SendGameplayEvent(InteractionData.EventTag, InteractionData);
 
         EndAbility(Handle, ActorInfo, ActivationInfo, true, false);

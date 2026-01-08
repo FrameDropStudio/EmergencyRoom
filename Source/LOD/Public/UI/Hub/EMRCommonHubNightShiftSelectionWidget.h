@@ -58,7 +58,7 @@ private:
 	void UnbindFromGameStateUpdates();
 	AEMRNightShiftGameState* ResolveNightShiftGameState() const;
 	void OnGameStateNightShiftsUpdated();
-	void OnGameStateSelectionLockChanged();
+	void OnGameStateSelectionCommittedChanged();
 
 	//***** Bound Widgets *****//
 	UPROPERTY(meta = (BindWidget))
@@ -93,5 +93,5 @@ private:
 	FDelegateHandle GameStateDelegateHandle;
 	FTimerHandle GameStateBindingRetryHandle;
 
-	bool bSelectionLocked = false;
+	bool bSelectionCommitted = false;
 };
