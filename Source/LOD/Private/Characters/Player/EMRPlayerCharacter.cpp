@@ -57,10 +57,10 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
 	Camera->SetupAttachment(CameraBoom);
 
     HubTabletComponent = CreateDefaultSubobject<UChildActorComponent>(TEXT("HubTabletComponent"));
-    HubTabletComponent->SetupAttachment(GetMesh());
+    HubTabletComponent->SetupAttachment(GetRootComponent());
 	
 	HubTabletInteraction = CreateDefaultSubobject<UWidgetInteractionComponent>(TEXT("HubTabletInteraction"));
-	HubTabletInteraction->SetupAttachment(GetMesh());
+        HubTabletInteraction->SetupAttachment(GetRootComponent());
 	HubTabletInteraction->InteractionSource = EWidgetInteractionSource::CenterScreen;
 	HubTabletInteraction->TraceChannel = ECC_Visibility;
 	HubTabletInteraction->InteractionDistance = HubTabletInteractionDistance;
@@ -384,10 +384,16 @@ void AEMRPlayerCharacter::OnRep_IsSeated()
         HandleSeatedCameraStateChanged();
 }
 
-USkeletalMeshComponent* AEMRPlayerCharacter::ResolveSeatedCameraMesh() const
+USkeletalMeshComponent* AEMRPlayerCharacter::ResolveSeatedCameraMesh() const    
 {
         UActorComponent* Component = SeatedCameraMesh.GetComponent(const_cast<AEMRPlayerCharacter*>(this));
         return Cast<USkeletalMeshComponent>(Component);
+}
+
+USkeletalMeshComponent* AEMRPlayerCharacter::ResolvePlayerMeshComponent() const
+{
+    UActorComponent* Component = PlayerMeshComponent.GetComponent(const_cast<AEMRPlayerCharacter*>(this));
+    return Cast<USkeletalMeshComponent>(Component);
 }
 
 bool AEMRPlayerCharacter::CanUseSeatedCameraSocket(const USkeletalMeshComponent* InMesh) const
@@ -526,8 +532,7 @@ void AEMRPlayerCharacter::CacheDefaultCameraBoomTransform()
 
 USceneComponent* AEMRPlayerCharacter::ResolveLookTargetComponent() const
 {
-    UActorComponent* Component = LookTargetComponent.GetComponent(const_cast<AEMRPlayerCharacter*>(this));
-    return Cast<USceneComponent>(Component);
+    return ResolvePlayerMeshComponent();
 }
 
 void AEMRPlayerCharacter::UpdateLookTargetLocation(bool bForceReplication)
@@ -840,18 +845,23 @@ void AEMRPlayerCharacter::InitializeHubTabletComponent()
 		HubTabletComponent->SetChildActorClass(HubTabletClass);
 	}
 
-	if (USkeletalMeshComponent* MeshComponent = GetMesh())
-	{
-		if (MeshComponent->DoesSocketExist(HubTabletSocketName))
-		{
-			HubTabletComponent->AttachToComponent(MeshComponent, FAttachmentTransformRules::SnapToTargetNotIncludingScale, HubTabletSocketName);
-		}
-		else
-		{
-			HubTabletComponent->AttachToComponent(MeshComponent, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
-			UE_LOG(LogTemp, Warning, TEXT("[HubTablet] Socket %s missing on %s"), *HubTabletSocketName.ToString(), *GetNameSafe(MeshComponent));
-		}
-	}
+        if (USkeletalMeshComponent* MeshComponent = ResolvePlayerMeshComponent())
+        {
+                if (MeshComponent->DoesSocketExist(HubTabletSocketName))
+                {
+                        HubTabletComponent->AttachToComponent(MeshComponent, FAttachmentTransformRules::SnapToTargetNotIncludingScale, HubTabletSocketName);
+                }
+                else
+                {
+                        HubTabletComponent->AttachToComponent(MeshComponent, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+                        UE_LOG(LogTemp, Warning, TEXT("[HubTablet] Socket %s missing on %s"), *HubTabletSocketName.ToString(), *GetNameSafe(MeshComponent));
+                }
+
+                if (HubTabletInteraction)
+                {
+                        HubTabletInteraction->AttachToComponent(MeshComponent, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+                }
+        }
 
 	if (HubTabletInteraction)
 	{

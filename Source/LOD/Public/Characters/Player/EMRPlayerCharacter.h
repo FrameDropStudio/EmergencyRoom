@@ -122,7 +122,7 @@ private:
     TObjectPtr<UCameraComponent> Camera = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|View")
-    FComponentReference LookTargetComponent;
+    FComponentReference PlayerMeshComponent;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|View")
     FComponentReference SeatedCameraMesh;
@@ -161,6 +161,7 @@ private:
     FVector LookTargetLocation = FVector::ZeroVector;
 
     USkeletalMeshComponent* ResolveSeatedCameraMesh() const;
+    USkeletalMeshComponent* ResolvePlayerMeshComponent() const;
     bool CanUseSeatedCameraSocket(const USkeletalMeshComponent* InMesh) const;
     void HandleSeatedCameraStateChanged();
     USceneComponent* ResolveLookTargetComponent() const;
