@@ -13,6 +13,7 @@ class UEMRPlayerSystemGenerics;
 class UEMRInventoryComponent;
 class UEMRTeamAttributeSet;
 class UEMRCameraAimComponent;
+class USceneComponent;
 struct FInputActionValue;
 struct FGameplayAbilityInputBinds;
 enum class EER_RunPhase : uint8;
@@ -69,8 +70,14 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Movement")
     bool IsSeated() const { return bIsSeated; }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|View")
+    FVector GetLookTargetLocation() const { return LookTargetLocation; }
+
     UFUNCTION(Server, Reliable)
     void ServerSetIsSeated(bool bInIsSeated);
+
+    UFUNCTION(Server, Reliable)
+    void ServerSetLookTargetLocation(const FVector& InLocation);
 
     UFUNCTION()
     void OnRep_IsSeated();
@@ -108,14 +115,17 @@ private:
 
 private:
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|View")
-	TObjectPtr<USpringArmComponent> CameraBoom = nullptr;
-	
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|View")
-	TObjectPtr<UCameraComponent> Camera = nullptr;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|View")
+    TObjectPtr<USpringArmComponent> CameraBoom = nullptr;
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|View")
-	FComponentReference SeatedCameraMesh;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|View")
+    TObjectPtr<UCameraComponent> Camera = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|View")
+    FComponentReference LookTargetComponent;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|View")
+    FComponentReference SeatedCameraMesh;
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|View")
 	FName SeatedCameraSocketName = TEXT("headSocket");
@@ -141,12 +151,21 @@ private:
 	UPROPERTY()
 	bool bCameraTransitionToSeated = false;
 
-	UPROPERTY()
-	bool bCameraAttachedToSeat = false;
+    UPROPERTY()
+    bool bCameraAttachedToSeat = false;
 
-	USkeletalMeshComponent* ResolveSeatedCameraMesh() const;
-	bool CanUseSeatedCameraSocket(const USkeletalMeshComponent* InMesh) const;
-	void HandleSeatedCameraStateChanged();
+    UPROPERTY(Transient)
+    TObjectPtr<USceneComponent> CachedLookTargetComponent = nullptr;
+
+    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category = "EMR|View", meta = (AllowPrivateAccess = "true"))
+    FVector LookTargetLocation = FVector::ZeroVector;
+
+    USkeletalMeshComponent* ResolveSeatedCameraMesh() const;
+    bool CanUseSeatedCameraSocket(const USkeletalMeshComponent* InMesh) const;
+    void HandleSeatedCameraStateChanged();
+    USceneComponent* ResolveLookTargetComponent() const;
+    void UpdateLookTargetLocation(bool bForceReplication);
+    void UpdateTickState();
 	void StartCameraTransition(bool bToSeated);
 	void UpdateCameraTransition(float DeltaSeconds);
 	void FinishCameraTransition();

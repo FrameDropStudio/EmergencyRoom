@@ -14,6 +14,7 @@
 #include "Shop/EMRItemActor.h"
 #include "Shop/EMRItemData.h"
 #include "Components/ChildActorComponent.h"
+#include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/WidgetInteractionComponent.h"
@@ -32,6 +33,7 @@
 AEMRPlayerCharacter::AEMRPlayerCharacter()
 {
     PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.TickGroup = TG_PostPhysics;
     SetActorTickEnabled(false);
 
     // Character won't follow camera movement
@@ -86,6 +88,11 @@ void AEMRPlayerCharacter::Tick(float DeltaSeconds)
     {
         UpdateCameraTransition(DeltaSeconds);
     }
+
+    if (bIsSeated && IsLocallyControlled())
+    {
+        UpdateLookTargetLocation(false);
+    }
 }
 
 
@@ -107,6 +114,12 @@ void AEMRPlayerCharacter::BeginPlay()
 
     CacheDefaultCameraBoomTransform();
     HandleSeatedCameraStateChanged();
+    UpdateTickState();
+
+    if (CameraBoom)
+    {
+        AddTickPrerequisiteComponent(CameraBoom);
+    }
 
     InitializeFirstPersonCarriedItemMesh();
         InitializeHubTabletComponent();
@@ -131,6 +144,12 @@ void AEMRPlayerCharacter::PawnClientRestart()
 
     CacheDefaultCameraBoomTransform();
     HandleSeatedCameraStateChanged();
+    UpdateTickState();
+
+    if (CameraBoom)
+    {
+        AddTickPrerequisiteComponent(CameraBoom);
+    }
 
     InitializeFirstPersonCarriedItemMesh();
         InitializeHubTabletComponent();
@@ -325,22 +344,39 @@ void AEMRPlayerCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
     DOREPLIFETIME(AEMRPlayerCharacter, bIsSeated);
+    DOREPLIFETIME_CONDITION(AEMRPlayerCharacter, LookTargetLocation, COND_SkipOwner);
 }
 
 void AEMRPlayerCharacter::SetIsSeated(bool bInIsSeated)
 {
-        if (bIsSeated == bInIsSeated)
-        {
-                return;
-        }
+    if (bIsSeated == bInIsSeated)
+    {
+        return;
+    }
 
-        bIsSeated = bInIsSeated;
-        HandleSeatedCameraStateChanged();
+    bIsSeated = bInIsSeated;
+    HandleSeatedCameraStateChanged();
+    UpdateTickState();
+
+    if (bIsSeated && IsLocallyControlled())
+    {
+        UpdateLookTargetLocation(true);
+    }
 }
 
-void AEMRPlayerCharacter::ServerSetIsSeated_Implementation(bool bInIsSeated)    
+void AEMRPlayerCharacter::ServerSetIsSeated_Implementation(bool bInIsSeated)
 {
-        SetIsSeated(bInIsSeated);
+    SetIsSeated(bInIsSeated);
+}
+
+void AEMRPlayerCharacter::ServerSetLookTargetLocation_Implementation(const FVector& InLocation)
+{
+    if (!bIsSeated)
+    {
+        return;
+    }
+
+    LookTargetLocation = InLocation;
 }
 
 void AEMRPlayerCharacter::OnRep_IsSeated()
@@ -376,9 +412,9 @@ void AEMRPlayerCharacter::HandleSeatedCameraStateChanged()
 
 void AEMRPlayerCharacter::StartCameraTransition(bool bToSeated)
 {
-        if (!CameraBoom)
-        {
-                return;
+    if (!CameraBoom)
+    {
+        return;
         }
 
         if (bToSeated)
@@ -399,10 +435,10 @@ void AEMRPlayerCharacter::StartCameraTransition(bool bToSeated)
         CameraBoom->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
 
         CameraTransitionStartWorld = CameraBoom->GetComponentTransform();
-        CameraTransitionElapsed = 0.f;
-        bCameraTransitionActive = true;
-        bCameraTransitionToSeated = bToSeated;
-        SetActorTickEnabled(true);
+    CameraTransitionElapsed = 0.f;
+    bCameraTransitionActive = true;
+    bCameraTransitionToSeated = bToSeated;
+    UpdateTickState();
 
         if (SeatedCameraBlendDuration <= 0.f)
         {
@@ -439,8 +475,8 @@ void AEMRPlayerCharacter::UpdateCameraTransition(float DeltaSeconds)
 
 void AEMRPlayerCharacter::FinishCameraTransition()
 {
-        bCameraTransitionActive = false;
-        SetActorTickEnabled(false);
+    bCameraTransitionActive = false;
+    UpdateTickState();
 
         if (!CameraBoom)
         {
@@ -482,10 +518,56 @@ FTransform AEMRPlayerCharacter::GetDefaultCameraBoomWorldTransform() const
 
 void AEMRPlayerCharacter::CacheDefaultCameraBoomTransform()
 {
-        if (CameraBoom)
+    if (CameraBoom)
+    {
+        DefaultCameraBoomRelativeTransform = CameraBoom->GetRelativeTransform();
+    }
+}
+
+USceneComponent* AEMRPlayerCharacter::ResolveLookTargetComponent() const
+{
+    UActorComponent* Component = LookTargetComponent.GetComponent(const_cast<AEMRPlayerCharacter*>(this));
+    return Cast<USceneComponent>(Component);
+}
+
+void AEMRPlayerCharacter::UpdateLookTargetLocation(bool bForceReplication)
+{
+    if (!IsLocallyControlled() || !bIsSeated)
+    {
+        return;
+    }
+
+    if (!CachedLookTargetComponent)
+    {
+        CachedLookTargetComponent = ResolveLookTargetComponent();
+    }
+
+    if (!CachedLookTargetComponent)
+    {
+        return;
+    }
+
+    const FVector NewLocation = CachedLookTargetComponent->GetComponentLocation();
+    const bool bShouldReplicate = bForceReplication || !NewLocation.Equals(LookTargetLocation, 0.1f);
+    LookTargetLocation = NewLocation;
+
+    if (bShouldReplicate)
+    {
+        if (HasAuthority())
         {
-                DefaultCameraBoomRelativeTransform = CameraBoom->GetRelativeTransform();
+            LookTargetLocation = NewLocation;
         }
+        else
+        {
+            ServerSetLookTargetLocation(NewLocation);
+        }
+    }
+}
+
+void AEMRPlayerCharacter::UpdateTickState()
+{
+    const bool bShouldTick = bCameraTransitionActive || (bIsSeated && IsLocallyControlled());
+    SetActorTickEnabled(bShouldTick);
 }
 
 

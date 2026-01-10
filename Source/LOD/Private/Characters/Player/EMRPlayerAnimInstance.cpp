@@ -11,8 +11,9 @@
 
 UEMRPlayerAnimInstance::UEMRPlayerAnimInstance()
 {
-	IsMoving = false;
-	GroundSpeed = 0.f;
+    IsMoving = false;
+    GroundSpeed = 0.f;
+    LookTargetLocation = FVector::ZeroVector;
 }
 
 
@@ -45,9 +46,13 @@ void UEMRPlayerAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		IsFalling = CharacterMovementComponent->IsFalling();
 	}
 	
-	if (PlayerCharacter)
-	{
-		IsSeated = PlayerCharacter->IsSeated();
-	}
+    if (PlayerCharacter)
+    {
+        IsSeated = PlayerCharacter->IsSeated();
+        LookTargetLocation = IsSeated ? PlayerCharacter->GetLookTargetLocation() : FVector::ZeroVector;
+    }
+    else
+    {
+        LookTargetLocation = FVector::ZeroVector;
+    }
 }
-

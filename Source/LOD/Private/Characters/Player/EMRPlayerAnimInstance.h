@@ -31,9 +31,12 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Locomotion")
 	bool IsSeated;
 	
-	UPROPERTY(BlueprintReadOnly, Category = "Character")
-	AEMRPlayerCharacter* PlayerCharacter;
+        UPROPERTY(BlueprintReadOnly, Category = "Character")
+        AEMRPlayerCharacter* PlayerCharacter;
 
-	UPROPERTY(BlueprintReadOnly, Category = "Character")
-	UCharacterMovementComponent* CharacterMovementComponent;
+        UPROPERTY(BlueprintReadOnly, Category = "Character")
+        UCharacterMovementComponent* CharacterMovementComponent;
+
+        UPROPERTY(BlueprintReadOnly, Category = "Character")
+        FVector LookTargetLocation;
 };
