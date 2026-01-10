@@ -90,14 +90,20 @@ void UEMRGameplayAbility_TriageSeat::ActivateAbility(const FGameplayAbilitySpecH
 	PlayerCharacter->SetActorTransform(NewActorWorld, false, nullptr, ETeleportType::TeleportPhysics);
 	PlayerCharacter->AttachToComponent(SeatPointComponent, FAttachmentTransformRules::KeepWorldTransform);
 
-	if (UCharacterMovementComponent* MovementComponent = PlayerCharacter->GetCharacterMovement())
-	{
-		MovementComponent->DisableMovement();
-	}
+        if (UCharacterMovementComponent* MovementComponent = PlayerCharacter->GetCharacterMovement())
+        {
+                MovementComponent->DisableMovement();
+        }
 
-	AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(PlayerCharacter->GetController());
-	if (PlayerController && ActorInfo && ActorInfo->IsLocallyControlled())
-	{
+        PlayerCharacter->SetIsSeated(true);
+        if (!PlayerCharacter->HasAuthority())
+        {
+                PlayerCharacter->ServerSetIsSeated(true);
+        }
+
+        AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(PlayerCharacter->GetController());
+        if (PlayerController && ActorInfo && ActorInfo->IsLocallyControlled())
+        {
 		PlayerController->ShowTriageWidget(TriageMainWidgetClass, TriageWidgetStackTag, PlayerCharacter, SeatActor);
 	}
 

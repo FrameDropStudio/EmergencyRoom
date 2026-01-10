@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "Engine/EngineTypes.h"
 #include "GAS/EMRGASConfig.h"
 
 #include "EMRPlayerCharacter.generated.h"
@@ -21,6 +22,7 @@ class UEMRAbilitySystemComponent;
 class UInputMappingContext;
 class UCameraComponent;
 class USpringArmComponent;
+class USkeletalMeshComponent;
 class UInputAction;
 class AEMRItemBox;
 class UEMRInteractableDetectionComponent;
@@ -43,6 +45,7 @@ class AEMRPlayerCharacter : public ACharacter
 
 public:
     AEMRPlayerCharacter();
+    virtual void Tick(float DeltaSeconds) override;
     virtual void PawnClientRestart() override;
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
     virtual void OnRep_PlayerState() override;
@@ -66,6 +69,12 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Movement")
     bool IsSeated() const { return bIsSeated; }
 
+    UFUNCTION(Server, Reliable)
+    void ServerSetIsSeated(bool bInIsSeated);
+
+    UFUNCTION()
+    void OnRep_IsSeated();
+
 protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Collision")
     float FixedCapsuleRadius = 42.f;
@@ -78,7 +87,7 @@ private:
     TWeakObjectPtr<APlayerController> CachedPlayerController;
 	
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "EMR|Movement", meta = (AllowPrivateAccess = "true"))
+	UPROPERTY(ReplicatedUsing = "OnRep_IsSeated", VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Movement", meta = (AllowPrivateAccess = "true"))
 	bool bIsSeated = false;
 
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
@@ -104,6 +113,45 @@ private:
 	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|View")
 	TObjectPtr<UCameraComponent> Camera = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|View")
+	FComponentReference SeatedCameraMesh;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|View")
+	FName SeatedCameraSocketName = TEXT("headSocket");
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|View", meta = (ClampMin = "0.0", UIMin = "0.0", UIMax = "2.0"))
+	float SeatedCameraBlendDuration = 0.25f;
+
+	UPROPERTY()
+	FTransform DefaultCameraBoomRelativeTransform;
+
+	UPROPERTY()
+	FTransform CameraTransitionStartWorld;
+
+	UPROPERTY()
+	FTransform CameraTransitionTargetWorld;
+
+	UPROPERTY()
+	float CameraTransitionElapsed = 0.f;
+
+	UPROPERTY()
+	bool bCameraTransitionActive = false;
+
+	UPROPERTY()
+	bool bCameraTransitionToSeated = false;
+
+	UPROPERTY()
+	bool bCameraAttachedToSeat = false;
+
+	USkeletalMeshComponent* ResolveSeatedCameraMesh() const;
+	bool CanUseSeatedCameraSocket(const USkeletalMeshComponent* InMesh) const;
+	void HandleSeatedCameraStateChanged();
+	void StartCameraTransition(bool bToSeated);
+	void UpdateCameraTransition(float DeltaSeconds);
+	void FinishCameraTransition();
+	FTransform GetDefaultCameraBoomWorldTransform() const;
+	void CacheDefaultCameraBoomTransform();
 
 	/**********************************************************************/
 	/*                           Hub Tablet                               */

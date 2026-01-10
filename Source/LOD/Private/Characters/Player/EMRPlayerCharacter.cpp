@@ -31,6 +31,9 @@
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
 {
+    PrimaryActorTick.bCanEverTick = true;
+    SetActorTickEnabled(false);
+
     // Character won't follow camera movement
     bUseControllerRotationYaw = false;
     bUseControllerRotationPitch = false;
@@ -75,6 +78,16 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
     }
 }
 
+void AEMRPlayerCharacter::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+
+    if (bCameraTransitionActive)
+    {
+        UpdateCameraTransition(DeltaSeconds);
+    }
+}
+
 
 void AEMRPlayerCharacter::BeginPlay()
 {
@@ -92,9 +105,12 @@ void AEMRPlayerCharacter::BeginPlay()
         InteractableDetectionComponent->OnTargetChanged.AddDynamic(this, &ThisClass::HandleInteractableTargetChanged);
     }
 
+    CacheDefaultCameraBoomTransform();
+    HandleSeatedCameraStateChanged();
+
     InitializeFirstPersonCarriedItemMesh();
-	InitializeHubTabletComponent();
-	BindToHubTabletState();
+        InitializeHubTabletComponent();
+        BindToHubTabletState();
 }
 
 void AEMRPlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -113,9 +129,12 @@ void AEMRPlayerCharacter::PawnClientRestart()
 
     AddGameplayMappingContext();
 
+    CacheDefaultCameraBoomTransform();
+    HandleSeatedCameraStateChanged();
+
     InitializeFirstPersonCarriedItemMesh();
-	InitializeHubTabletComponent();
-	BindToHubTabletState();
+        InitializeHubTabletComponent();
+        BindToHubTabletState();
 }
 
 
@@ -310,7 +329,163 @@ void AEMRPlayerCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 
 void AEMRPlayerCharacter::SetIsSeated(bool bInIsSeated)
 {
-	bIsSeated = bInIsSeated;
+        if (bIsSeated == bInIsSeated)
+        {
+                return;
+        }
+
+        bIsSeated = bInIsSeated;
+        HandleSeatedCameraStateChanged();
+}
+
+void AEMRPlayerCharacter::ServerSetIsSeated_Implementation(bool bInIsSeated)    
+{
+        SetIsSeated(bInIsSeated);
+}
+
+void AEMRPlayerCharacter::OnRep_IsSeated()
+{
+        HandleSeatedCameraStateChanged();
+}
+
+USkeletalMeshComponent* AEMRPlayerCharacter::ResolveSeatedCameraMesh() const
+{
+        UActorComponent* Component = SeatedCameraMesh.GetComponent(const_cast<AEMRPlayerCharacter*>(this));
+        return Cast<USkeletalMeshComponent>(Component);
+}
+
+bool AEMRPlayerCharacter::CanUseSeatedCameraSocket(const USkeletalMeshComponent* InMesh) const
+{
+        return InMesh && InMesh->DoesSocketExist(SeatedCameraSocketName);
+}
+
+void AEMRPlayerCharacter::HandleSeatedCameraStateChanged()
+{
+        if (!IsLocallyControlled() || !CameraBoom)
+        {
+                return;
+        }
+
+        if (!bCameraTransitionActive && bIsSeated == bCameraAttachedToSeat)
+        {
+                return;
+        }
+
+        StartCameraTransition(bIsSeated);
+}
+
+void AEMRPlayerCharacter::StartCameraTransition(bool bToSeated)
+{
+        if (!CameraBoom)
+        {
+                return;
+        }
+
+        if (bToSeated)
+        {
+                USkeletalMeshComponent* TargetMesh = ResolveSeatedCameraMesh();
+                if (!CanUseSeatedCameraSocket(TargetMesh))
+                {
+                        return;
+                }
+
+                CameraTransitionTargetWorld = TargetMesh->GetSocketTransform(SeatedCameraSocketName, RTS_World);
+        }
+        else
+        {
+                CameraTransitionTargetWorld = GetDefaultCameraBoomWorldTransform();
+        }
+
+        CameraBoom->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+
+        CameraTransitionStartWorld = CameraBoom->GetComponentTransform();
+        CameraTransitionElapsed = 0.f;
+        bCameraTransitionActive = true;
+        bCameraTransitionToSeated = bToSeated;
+        SetActorTickEnabled(true);
+
+        if (SeatedCameraBlendDuration <= 0.f)
+        {
+                UpdateCameraTransition(0.f);
+        }
+}
+
+void AEMRPlayerCharacter::UpdateCameraTransition(float DeltaSeconds)
+{
+        if (!bCameraTransitionActive || !CameraBoom)
+        {
+                return;
+        }
+
+        CameraTransitionElapsed += DeltaSeconds;
+        const float Duration = FMath::Max(SeatedCameraBlendDuration, 0.f);
+        const float Alpha = Duration > 0.f ? FMath::Clamp(CameraTransitionElapsed / Duration, 0.f, 1.f) : 1.f;
+
+        const FVector StartLocation = CameraTransitionStartWorld.GetLocation();
+        const FVector TargetLocation = CameraTransitionTargetWorld.GetLocation();
+        const FVector NewLocation = FMath::Lerp(StartLocation, TargetLocation, Alpha);
+
+        const FQuat StartRotation = CameraTransitionStartWorld.GetRotation();
+        const FQuat TargetRotation = CameraTransitionTargetWorld.GetRotation();
+        const FQuat NewRotation = FQuat::Slerp(StartRotation, TargetRotation, Alpha).GetNormalized();
+
+        CameraBoom->SetWorldLocationAndRotation(NewLocation, NewRotation, false, nullptr, ETeleportType::None);
+
+        if (Alpha >= 1.f)
+        {
+                FinishCameraTransition();
+        }
+}
+
+void AEMRPlayerCharacter::FinishCameraTransition()
+{
+        bCameraTransitionActive = false;
+        SetActorTickEnabled(false);
+
+        if (!CameraBoom)
+        {
+                return;
+        }
+
+        if (bCameraTransitionToSeated)
+        {
+                USkeletalMeshComponent* TargetMesh = ResolveSeatedCameraMesh();
+                if (!CanUseSeatedCameraSocket(TargetMesh))
+                {
+                        return;
+                }
+
+                CameraBoom->AttachToComponent(TargetMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, SeatedCameraSocketName);
+                bCameraAttachedToSeat = true;
+        }
+        else
+        {
+                if (USceneComponent* RootComp = GetRootComponent())
+                {
+                        CameraBoom->AttachToComponent(RootComp, FAttachmentTransformRules::KeepWorldTransform);
+                        CameraBoom->SetRelativeTransform(DefaultCameraBoomRelativeTransform);
+                }
+
+                bCameraAttachedToSeat = false;
+        }
+} 
+
+FTransform AEMRPlayerCharacter::GetDefaultCameraBoomWorldTransform() const
+{
+        if (USceneComponent* RootComp = GetRootComponent())
+        {
+                return DefaultCameraBoomRelativeTransform * RootComp->GetComponentTransform();
+        }
+
+        return CameraBoom ? CameraBoom->GetComponentTransform() : FTransform::Identity;
+}
+
+void AEMRPlayerCharacter::CacheDefaultCameraBoomTransform()
+{
+        if (CameraBoom)
+        {
+                DefaultCameraBoomRelativeTransform = CameraBoom->GetRelativeTransform();
+        }
 }
 
 

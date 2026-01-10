@@ -28,6 +28,8 @@ public:
 	bool IsMoving;
 	UPROPERTY(BlueprintReadOnly, Category = "Locomotion")
 	bool IsFalling;
+	UPROPERTY(BlueprintReadOnly, Category = "Locomotion")
+	bool IsSeated;
 	
 	UPROPERTY(BlueprintReadOnly, Category = "Character")
 	AEMRPlayerCharacter* PlayerCharacter;

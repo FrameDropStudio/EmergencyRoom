@@ -515,6 +515,12 @@ void AEMRPlayerController::ShowTriageWidget(TSoftClassPtr<UEMRFrontendCommonActi
                         MovementComponent->SetMovementMode(MOVE_Walking);
                     }
 
+                    PlayerCharacter->SetIsSeated(false);
+                    if (!PlayerCharacter->HasAuthority())
+                    {
+                        PlayerCharacter->ServerSetIsSeated(false);
+                    }
+
                     if (AEMRTriageSeat* Seat = SeatActorPtr.Get())
                     {
                         PlayerCharacter->SetActorTransform(Seat->GetExitTransform(), false, nullptr, ETeleportType::TeleportPhysics);

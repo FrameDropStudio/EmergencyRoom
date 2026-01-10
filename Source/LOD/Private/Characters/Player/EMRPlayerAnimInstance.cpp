@@ -44,5 +44,10 @@ void UEMRPlayerAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		
 		IsFalling = CharacterMovementComponent->IsFalling();
 	}
+	
+	if (PlayerCharacter)
+	{
+		IsSeated = PlayerCharacter->IsSeated();
+	}
 }
 
