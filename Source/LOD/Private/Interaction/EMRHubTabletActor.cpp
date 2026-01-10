@@ -106,7 +106,10 @@ void AEMRHubTabletActor::InitializeWidgetComponent()
         TabletWidgetComponent->SetWidgetClass(TabletWidgetClass);
     }
 
-    TabletWidgetComponent->SetRelativeTransform(TabletWidgetRelativeTransform);
+    if (bOverrideTabletWidgetTransform)
+    {
+        TabletWidgetComponent->SetRelativeTransform(TabletWidgetRelativeTransform);
+    }
     TabletWidgetComponent->InitWidget();
 }
 

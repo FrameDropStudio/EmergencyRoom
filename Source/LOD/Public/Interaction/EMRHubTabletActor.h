@@ -52,6 +52,9 @@ protected:
     TSubclassOf<UUserWidget> TabletWidgetClass;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Hub|Tablet")
+    bool bOverrideTabletWidgetTransform = false;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Hub|Tablet")
     FTransform TabletWidgetRelativeTransform = FTransform::Identity;
 
 private:

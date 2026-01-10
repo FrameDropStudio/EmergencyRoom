@@ -55,12 +55,15 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(CameraBoom);
+	
+	LookTarget = CreateDefaultSubobject<USceneComponent>(TEXT("LookTarget"));
+	LookTarget->SetupAttachment(Camera);
 
     HubTabletComponent = CreateDefaultSubobject<UChildActorComponent>(TEXT("HubTabletComponent"));
     HubTabletComponent->SetupAttachment(GetRootComponent());
 	
 	HubTabletInteraction = CreateDefaultSubobject<UWidgetInteractionComponent>(TEXT("HubTabletInteraction"));
-        HubTabletInteraction->SetupAttachment(GetRootComponent());
+	HubTabletInteraction->SetupAttachment(GetRootComponent());
 	HubTabletInteraction->InteractionSource = EWidgetInteractionSource::CenterScreen;
 	HubTabletInteraction->TraceChannel = ECC_Visibility;
 	HubTabletInteraction->InteractionDistance = HubTabletInteractionDistance;
@@ -530,10 +533,6 @@ void AEMRPlayerCharacter::CacheDefaultCameraBoomTransform()
     }
 }
 
-USceneComponent* AEMRPlayerCharacter::ResolveLookTargetComponent() const
-{
-    return ResolvePlayerMeshComponent();
-}
 
 void AEMRPlayerCharacter::UpdateLookTargetLocation(bool bForceReplication)
 {
@@ -541,18 +540,9 @@ void AEMRPlayerCharacter::UpdateLookTargetLocation(bool bForceReplication)
     {
         return;
     }
+	
 
-    if (!CachedLookTargetComponent)
-    {
-        CachedLookTargetComponent = ResolveLookTargetComponent();
-    }
-
-    if (!CachedLookTargetComponent)
-    {
-        return;
-    }
-
-    const FVector NewLocation = CachedLookTargetComponent->GetComponentLocation();
+    const FVector NewLocation = LookTarget->GetComponentLocation();
     const bool bShouldReplicate = bForceReplication || !NewLocation.Equals(LookTargetLocation, 0.1f);
     LookTargetLocation = NewLocation;
 
