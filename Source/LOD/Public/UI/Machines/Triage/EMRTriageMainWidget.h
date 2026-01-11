@@ -14,6 +14,9 @@ class UEMRWaitingSeatComponent;
 class UUserWidget;
 class UWidget;
 class AActor;
+class UWidgetComponent;
+class UEMRTriagePatientDetailWidget;
+class AEMRReceptionMachine;
 
 DECLARE_MULTICAST_DELEGATE(FOnTriageWidgetDeactivated);
 /**
@@ -51,6 +54,9 @@ private:
 	void OnPatientCalled(AActor* PatientActor);
 
 	void HandleEntryWidgetReleased(UUserWidget& Widget);
+	void HandlePatientClicked(UObject* Item);
+	void HandlePanelCloseRequested();
+	AEMRReceptionMachine* ResolveReceptionMachine();
 
 	//***** Bound Widgets *****//
 	UPROPERTY(meta = (BindWidget))
@@ -64,5 +70,9 @@ private:
 
 	UPROPERTY()
 	TWeakObjectPtr<UEMRWaitingRoomManagerComponent> WaitingRoomManager;
+
+	TWeakObjectPtr<AEMRReceptionMachine> CachedReceptionMachine;
+	TWeakObjectPtr<UWidgetComponent> CachedPanelWidgetComponent;
+	TWeakObjectPtr<UEMRTriagePatientDetailWidget> CachedPanelWidget;
 
 };

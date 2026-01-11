@@ -14,6 +14,9 @@ class UUserWidget;
 class UWidget;
 class UEMRFrontendCommonButtonBase;
 class AActor;
+class UWidgetComponent;
+class UEMRTriagePatientDetailWidget;
+class AEMRReceptionMachine;
 
 DECLARE_MULTICAST_DELEGATE(FOnTriageWidgetDeactivated);
 DECLARE_MULTICAST_DELEGATE(FOnTriageExitRequested);
@@ -51,6 +54,9 @@ private:
 
         void HandleEntryWidgetReleased(UUserWidget& Widget);
         void HandleExitClicked();
+        void HandlePatientClicked(UObject* Item);
+        void HandlePanelCloseRequested();
+        AEMRReceptionMachine* ResolveReceptionMachine();
 
         //***** Bound Widgets *****//
         UPROPERTY(meta = (BindWidget))
@@ -60,9 +66,13 @@ private:
         TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Exit = nullptr;
         //***** Bound Widgets *****//
 
-	UPROPERTY()
-	TArray<TObjectPtr<UEMRTriagePatientCardObject>> PatientCardObjects;
+        UPROPERTY()
+        TArray<TObjectPtr<UEMRTriagePatientCardObject>> PatientCardObjects;
 
-	UPROPERTY()
-	TWeakObjectPtr<UEMRWaitingRoomManagerComponent> WaitingRoomManager;
+        UPROPERTY()
+        TWeakObjectPtr<UEMRWaitingRoomManagerComponent> WaitingRoomManager;
+
+        TWeakObjectPtr<AEMRReceptionMachine> CachedReceptionMachine;
+        TWeakObjectPtr<UWidgetComponent> CachedPanelWidgetComponent;
+        TWeakObjectPtr<UEMRTriagePatientDetailWidget> CachedPanelWidget;
 };

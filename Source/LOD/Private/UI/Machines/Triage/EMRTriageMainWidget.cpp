@@ -8,9 +8,12 @@
 #include "Environment/EMRWaitingRoomArea.h"
 #include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "Interaction/EMRReceptionMachine.h"
 #include "UI/Machines/Triage/EMRTriagePatientCardListEntry.h"
 #include "UI/Machines/Triage/EMRTriagePatientCardObject.h"
+#include "UI/Machines/Triage/EMRTriagePatientDetailWidget.h"
 #include "UI/Patient/EMRPatientUIController.h"
+#include "Components/WidgetComponent.h"
 
 
 void UEMRTriageMainWidget::NativeConstruct()
@@ -23,9 +26,31 @@ void UEMRTriageMainWidget::NativeConstruct()
 	if (CommonTileView_PatientCards)
 	{
 		CommonTileView_PatientCards->OnEntryWidgetReleased().AddUObject(this, &ThisClass::HandleEntryWidgetReleased);
+		CommonTileView_PatientCards->OnItemClicked().RemoveAll(this);
+		CommonTileView_PatientCards->OnItemClicked().AddUObject(this, &ThisClass::HandlePatientClicked);
 	}
 
 	RefreshPatientCards();
+
+	if (AEMRReceptionMachine* ReceptionMachine = ResolveReceptionMachine())
+	{
+		if (UWidgetComponent* PanelComponent = ReceptionMachine->GetTriageDetailPanelWidgetComponent())
+		{
+			PanelComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			PanelComponent->SetHiddenInGame(true);
+			PanelComponent->SetVisibility(false);
+			CachedPanelWidgetComponent = PanelComponent;
+
+			if (UEMRTriagePatientDetailWidget* PanelWidget = Cast<UEMRTriagePatientDetailWidget>(PanelComponent->GetUserWidgetObject()))
+			{
+				PanelWidget->ClearPatient();
+				PanelWidget->SetVisibility(ESlateVisibility::Collapsed);
+				PanelWidget->OnCloseRequested.RemoveAll(this);
+				PanelWidget->OnCloseRequested.AddUObject(this, &ThisClass::HandlePanelCloseRequested);
+				CachedPanelWidget = PanelWidget;
+			}
+		}
+	}
 }
 
 void UEMRTriageMainWidget::NativeDestruct()
@@ -35,6 +60,12 @@ void UEMRTriageMainWidget::NativeDestruct()
 	if (CommonTileView_PatientCards)
 	{
 		CommonTileView_PatientCards->OnEntryWidgetReleased().RemoveAll(this);
+		CommonTileView_PatientCards->OnItemClicked().RemoveAll(this);
+	}
+
+	if (CachedPanelWidget.IsValid())
+	{
+		CachedPanelWidget->OnCloseRequested.RemoveAll(this);
 	}
 
 	if (WaitingRoomManager.IsValid())
@@ -45,6 +76,9 @@ void UEMRTriageMainWidget::NativeDestruct()
 	}
 
 	WaitingRoomManager = nullptr;
+	CachedPanelWidgetComponent = nullptr;
+	CachedPanelWidget = nullptr;
+	CachedReceptionMachine = nullptr;
 
 	Super::NativeDestruct();
 }
@@ -228,6 +262,14 @@ void UEMRTriageMainWidget::OnSeatReleased(UEMRWaitingSeatComponent* Seat)
 void UEMRTriageMainWidget::OnPatientCalled(AActor* PatientActor)
 {
 	RefreshPatientCards();
+
+	if (PatientActor && CachedPanelWidget.IsValid())
+	{
+		if (CachedPanelWidget->GetActivePatient() == PatientActor)
+		{
+			HandlePanelCloseRequested();
+		}
+	}
 }
 
 void UEMRTriageMainWidget::HandleEntryWidgetReleased(UUserWidget& Widget)
@@ -236,4 +278,81 @@ void UEMRTriageMainWidget::HandleEntryWidgetReleased(UUserWidget& Widget)
 	{
 		EntryWidget->ResetEntry();
 	}
+}
+
+void UEMRTriageMainWidget::HandlePatientClicked(UObject* Item)
+{
+	UEMRTriagePatientCardObject* CardObject = Cast<UEMRTriagePatientCardObject>(Item);
+	if (!CardObject || !CardObject->GetPatient())
+	{
+		return;
+	}
+
+	AEMRReceptionMachine* ReceptionMachine = ResolveReceptionMachine();
+	if (!ReceptionMachine)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CommonTriage] No reception machine found for triage detail panel."));
+		return;
+	}
+
+	UWidgetComponent* PanelComponent = ReceptionMachine->GetTriageDetailPanelWidgetComponent();
+	if (!PanelComponent)
+	{
+		return;
+	}
+
+	if (UEMRTriagePatientDetailWidget* PanelWidget = Cast<UEMRTriagePatientDetailWidget>(PanelComponent->GetUserWidgetObject()))
+	{
+		PanelWidget->SetPatient(CardObject->GetPatient());
+		PanelWidget->SetVisibility(ESlateVisibility::Visible);
+		PanelWidget->OnCloseRequested.RemoveAll(this);
+		PanelWidget->OnCloseRequested.AddUObject(this, &ThisClass::HandlePanelCloseRequested);
+		CachedPanelWidget = PanelWidget;
+	}
+
+	PanelComponent->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	PanelComponent->SetHiddenInGame(false);
+	PanelComponent->SetVisibility(true);
+	CachedPanelWidgetComponent = PanelComponent;
+}
+
+void UEMRTriageMainWidget::HandlePanelCloseRequested()
+{
+	if (CachedPanelWidget.IsValid())
+	{
+		CachedPanelWidget->ClearPatient();
+		CachedPanelWidget->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
+	if (CachedPanelWidgetComponent.IsValid())
+	{
+		CachedPanelWidgetComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		CachedPanelWidgetComponent->SetHiddenInGame(true);
+		CachedPanelWidgetComponent->SetVisibility(false);
+	}
+}
+
+AEMRReceptionMachine* UEMRTriageMainWidget::ResolveReceptionMachine()
+{
+	if (CachedReceptionMachine.IsValid())
+	{
+		return CachedReceptionMachine.Get();
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return nullptr;
+	}
+
+	for (TActorIterator<AEMRReceptionMachine> It(World); It; ++It)
+	{
+		if (AEMRReceptionMachine* ReceptionMachine = *It)
+		{
+			CachedReceptionMachine = ReceptionMachine;
+			return ReceptionMachine;
+		}
+	}
+
+	return nullptr;
 }

@@ -38,9 +38,6 @@ private:
 
 	//***** Bound Widgets *****//
 	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UEMRTriagePatientCardCommonButton> CommonButton_EntryButton;
-	
-	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UBorder> Border_CardColor;
 	
 	UPROPERTY(meta = (BindWidget))
