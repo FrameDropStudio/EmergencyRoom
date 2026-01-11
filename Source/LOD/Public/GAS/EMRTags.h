@@ -105,7 +105,6 @@ namespace EMRTags
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(ActivateOnGiven)
 
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interact);
-        UE_DECLARE_GAMEPLAY_TAG_EXTERN(TriageComputerInteract);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(CallWaitingPatient);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(ShopPurchase);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(SelectNightShift);
