@@ -5,7 +5,6 @@
 #include "Components/WidgetComponent.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
-#include "GAS/EMRTags.h"
 #include "Interaction/EMRInteractableComponent.h"
 
 AEMRHubTabletActor::AEMRHubTabletActor()
@@ -23,7 +22,6 @@ AEMRHubTabletActor::AEMRHubTabletActor()
     if (InteractableComponent)
     {
         InteractableComponent->SetDisplayName(FText::FromString(TEXT("Hub Tablet")));
-        InteractableComponent->SetInteractionEventTag(EMRTags::Abilities::HubTabletInteract);
     }
 
     TabletWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("TabletWidget"));

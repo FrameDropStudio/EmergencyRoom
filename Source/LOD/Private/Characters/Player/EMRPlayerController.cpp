@@ -17,7 +17,6 @@
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Reference/EMREmergencyBookWidget.h"
 #include "Interaction/EMRBaseMachine.h"
-#include "Interaction/EMRHubTabletActor.h"
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
 #include "Subsystems/EMRLobbyCharacterSelectionSubsystem.h"
@@ -430,17 +429,6 @@ void AEMRPlayerController::SpawnHUDWidgets()
     {
         CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutWidgetClass.Get());
     }
-}
-
-void AEMRPlayerController::Client_HandleHubTabletInteract_Implementation(AEMRHubTabletActor* TabletActor)
-{
-    AEMRPlayerCharacter* LocalCharacter = GetPawn<AEMRPlayerCharacter>();
-    if (!LocalCharacter)
-    {
-        return;
-    }
-
-    LocalCharacter->HandleHubTabletInteract(TabletActor);
 }
 
 

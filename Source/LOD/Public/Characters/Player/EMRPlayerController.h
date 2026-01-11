@@ -28,7 +28,6 @@ class UEMRCommonPrimaryLayoutWidget;
 class UEMRFrontendCommonActivatableWidgetBase;
 class UWidget;
 class UUserWidget;
-class AEMRHubTabletActor;
 
 
 UCLASS()
@@ -60,8 +59,6 @@ public:
         UFUNCTION(Server, Reliable)
         void Server_SelectNightShiftByIndex(int32 OfferIndex);
 
-        UFUNCTION(Client, Reliable)
-        void Client_HandleHubTabletInteract(AEMRHubTabletActor* TabletActor);
 
 private:
         void SpawnHUDWidgets();

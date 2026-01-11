@@ -57,14 +57,6 @@ public:
 
 	UAbilitySystemComponent* GetAbilitySystemComponent() const;
 
-    UFUNCTION(BlueprintCallable, Category = "EMR|Hub|Tablet")
-    bool HandleHubTabletInteract(class AEMRHubTabletActor* TabletActor);
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Hub|Tablet")
-    AEMRHubTabletActor* GetOwnedHubTablet() const;
-
-	bool HandleHubTabletInteractWithHit(class AEMRHubTabletActor* TabletActor, const FHitResult& HitResult);
-	bool TryHandleWorldWidgetInteract(UWidgetComponent* TargetWidget, const FHitResult* HitResultOverride);
 	bool TryHandleHoveredWidgetInteract(UWidgetComponent* TargetWidget);
 	
     UFUNCTION(BlueprintCallable, Category = "EMR|Movement")
@@ -191,13 +183,7 @@ private:
 	FName HubTabletSocketName = TEXT("hand_rSocket");
 
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Hub|Tablet")
-	TObjectPtr<UWidgetInteractionComponent> HubTabletInteraction = nullptr;
-
-	UPROPERTY(EditAnywhere, Category = "EMR|Hub|Tablet")
-	float HubTabletInteractionDistance = 200.f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Hub|Tablet")
-	EAbilityInputID HubTabletInteractInput = EAbilityInputID::Confirm;
+	TObjectPtr<UWidgetInteractionComponent> WorldWidgetInteraction = nullptr;
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction|Widgets")
 	float WorldWidgetInteractionDistance = 900.f;
@@ -241,8 +227,6 @@ private:
 	void HandleHubTabletRunPhaseChanged(EER_RunPhase NewPhase, EER_RunPhase PreviousPhase);
 	void HandleHubTabletPendingTravelChanged();
 	void HandleHubTabletSelectionCommittedChanged();
-	bool HandleHubTabletInteractInternal(AEMRHubTabletActor* TabletActor, const FHitResult* HitResultOverride);
-	bool TryHandleTabletInteract(EAbilityInputID AbilityInputID);
 	bool TryHandleWorldWidgetClick(EAbilityInputID AbilityInputID);
 	AEMRHubTabletActor* ResolveOwnedHubTablet() const;
 	void UpdateHubRotationBehavior(const AEMRNightShiftGameState* RunGS);
