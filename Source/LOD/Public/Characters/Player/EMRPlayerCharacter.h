@@ -198,6 +198,13 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Hub|Tablet")
 	EAbilityInputID HubTabletInteractInput = EAbilityInputID::Confirm;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction|Widgets")
+	float WorldWidgetInteractionDistance = 900.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction|Widgets")
+	TEnumAsByte<ECollisionChannel> WorldWidgetInteractionTraceChannel = ECC_Visibility;
+
 	
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
     TObjectPtr<UStaticMeshComponent> FirstPersonCarriedItemMesh = nullptr;
@@ -236,6 +243,7 @@ private:
 	void HandleHubTabletSelectionCommittedChanged();
 	bool HandleHubTabletInteractInternal(AEMRHubTabletActor* TabletActor, const FHitResult* HitResultOverride);
 	bool TryHandleTabletInteract(EAbilityInputID AbilityInputID);
+	bool TryHandleWorldWidgetClick(EAbilityInputID AbilityInputID);
 	AEMRHubTabletActor* ResolveOwnedHubTablet() const;
 	void UpdateHubRotationBehavior(const AEMRNightShiftGameState* RunGS);
 

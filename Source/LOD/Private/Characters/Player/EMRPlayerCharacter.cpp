@@ -761,16 +761,26 @@ void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
 }
 
 
-void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)    
+void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
 {
     UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
     if (!ASC)
     {
         UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] HandleAbilityInput - ASC not available"));
         return;
-	}
+        }
 
-	ASC->AbilityLocalInputPressed(static_cast<int32>(AbilityInputID));
+        if (AbilityInputID == EAbilityInputID::Confirm)
+        {
+                UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] Confirm input pressed (%s)"), *GetName());
+        }
+
+        if (TryHandleWorldWidgetClick(AbilityInputID))
+        {
+                return;
+        }
+
+        ASC->AbilityLocalInputPressed(static_cast<int32>(AbilityInputID));
 }
 
 
@@ -1086,10 +1096,10 @@ void AEMRPlayerCharacter::HandleHubTabletSelectionCommittedChanged()
 
 bool AEMRPlayerCharacter::TryHandleTabletInteract(EAbilityInputID AbilityInputID)
 {
-	if (!IsLocallyControlled() || AbilityInputID != HubTabletInteractInput)
-	{
-		return false;
-	}
+        if (!IsLocallyControlled() || AbilityInputID != HubTabletInteractInput)
+        {
+                return false;
+        }
 
 	const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
 	if (!RunGS && GetWorld())
@@ -1125,8 +1135,66 @@ bool AEMRPlayerCharacter::TryHandleTabletInteract(EAbilityInputID AbilityInputID
 	}
 
 	HubTabletInteraction->PressPointerKey(EKeys::LeftMouseButton);
-	HubTabletInteraction->ReleasePointerKey(EKeys::LeftMouseButton);
-	return true;
+        HubTabletInteraction->ReleasePointerKey(EKeys::LeftMouseButton);
+        return true;
+}
+
+bool AEMRPlayerCharacter::TryHandleWorldWidgetClick(EAbilityInputID AbilityInputID)
+{
+        if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Confirm)
+        {
+                return false;
+        }
+
+        if (!GetWorld() || !Camera || !HubTabletInteraction)
+        {
+                return false;
+        }
+
+        const FVector TraceStart = Camera->GetComponentLocation();
+        const FVector TraceEnd = TraceStart + (Camera->GetForwardVector() * WorldWidgetInteractionDistance);
+        FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(WorldWidgetInteractTrace), false, this);
+        QueryParams.AddIgnoredActor(this);
+
+        TArray<FHitResult> HitResults;
+        const bool bHit = GetWorld()->LineTraceMultiByChannel(HitResults, TraceStart, TraceEnd, WorldWidgetInteractionTraceChannel, QueryParams);
+        if (!bHit || HitResults.Num() == 0)
+        {
+                return false;
+        }
+
+        const FHitResult* BestWidgetHit = nullptr;
+        for (const FHitResult& Hit : HitResults)
+        {
+                if (Cast<UWidgetComponent>(Hit.GetComponent()))
+                {
+                        if (!BestWidgetHit || Hit.Distance < BestWidgetHit->Distance)
+                        {
+                                BestWidgetHit = &Hit;
+                        }
+                }
+        }
+
+        if (!BestWidgetHit)
+        {
+                return false;
+        }
+
+        const bool bWasActive = HubTabletInteraction->IsActive();
+        const bool bWasHitTesting = HubTabletInteraction->bEnableHitTesting;
+        const EWidgetInteractionSource PreviousSource = HubTabletInteraction->InteractionSource;
+        HubTabletInteraction->SetActive(true);
+        HubTabletInteraction->bEnableHitTesting = true;
+        HubTabletInteraction->InteractionSource = EWidgetInteractionSource::Custom;
+        HubTabletInteraction->SetCustomHitResult(*BestWidgetHit);
+        HubTabletInteraction->PressPointerKey(EKeys::LeftMouseButton);
+        HubTabletInteraction->ReleasePointerKey(EKeys::LeftMouseButton);
+        HubTabletInteraction->InteractionSource = PreviousSource;
+        HubTabletInteraction->bEnableHitTesting = bWasHitTesting;
+        HubTabletInteraction->SetActive(bWasActive);
+        UE_LOG(LogTemp, Warning, TEXT("[WorldWidgetClick] Clicked widget component %s (%s)"),
+                *GetNameSafe(BestWidgetHit->GetComponent()), *GetName());
+        return true;
 }
 
 AEMRHubTabletActor* AEMRPlayerCharacter::ResolveOwnedHubTablet() const
