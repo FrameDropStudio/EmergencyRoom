@@ -29,6 +29,7 @@ class AEMRItemBox;
 class UEMRInteractableDetectionComponent;
 class UChildActorComponent;
 class UWidgetInteractionComponent;
+class UWidgetComponent;
 class UStaticMeshComponent;
 struct FTimerHandle;
 class AActor;
@@ -63,6 +64,7 @@ public:
     AEMRHubTabletActor* GetOwnedHubTablet() const;
 
     bool HandleHubTabletInteractWithHit(class AEMRHubTabletActor* TabletActor, const FHitResult& HitResult);
+    bool TryHandleWorldWidgetInteract(UWidgetComponent* TargetWidget, const FHitResult* HitResultOverride);
 	
     UFUNCTION(BlueprintCallable, Category = "EMR|Movement")
     void SetIsSeated(bool bInIsSeated);

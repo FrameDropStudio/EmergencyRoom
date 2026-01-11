@@ -12,9 +12,11 @@ class UEMRTriagePatientCardObject;
 class UEMRWaitingSeatComponent;
 class UUserWidget;
 class UWidget;
+class UEMRFrontendCommonButtonBase;
 class AActor;
 
 DECLARE_MULTICAST_DELEGATE(FOnTriageWidgetDeactivated);
+DECLARE_MULTICAST_DELEGATE(FOnTriageExitRequested);
 
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
 class LOD_API UEMRCommonTriageMainWidget : public UEMRFrontendCommonActivatableWidgetBase, public IEMRPreferredFocusWidgetInterface
@@ -28,9 +30,10 @@ public:
 	virtual void NativeOnDeactivated() override;
 
 	virtual UWidget* NativeGetDesiredFocusTarget() const override;
-	virtual UWidget* GetPreferredFocusWidget_Implementation() const override;
+        virtual UWidget* GetPreferredFocusWidget_Implementation() const override;
 
-	FOnTriageWidgetDeactivated OnTriageWidgetDeactivated;
+        FOnTriageWidgetDeactivated OnTriageWidgetDeactivated;
+        FOnTriageExitRequested OnTriageExitRequested;
 
 private:
 	void RefreshPatientCards();
@@ -46,12 +49,16 @@ private:
 	UFUNCTION()
 	void OnPatientCalled(AActor* PatientActor);
 
-	void HandleEntryWidgetReleased(UUserWidget& Widget);
+        void HandleEntryWidgetReleased(UUserWidget& Widget);
+        void HandleExitClicked();
 
-	//***** Bound Widgets *****//
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UCommonTileView> CommonTileView_PatientCards;
-	//***** Bound Widgets *****//
+        //***** Bound Widgets *****//
+        UPROPERTY(meta = (BindWidget))
+        TObjectPtr<UCommonTileView> CommonTileView_PatientCards;
+
+        UPROPERTY(meta = (BindWidgetOptional))
+        TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Exit = nullptr;
+        //***** Bound Widgets *****//
 
 	UPROPERTY()
 	TArray<TObjectPtr<UEMRTriagePatientCardObject>> PatientCardObjects;

@@ -11,6 +11,7 @@
 #include "UI/Machines/Triage/EMRTriagePatientCardListEntry.h"
 #include "UI/Machines/Triage/EMRTriagePatientCardObject.h"
 #include "UI/Patient/EMRPatientUIController.h"
+#include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
 
 
 void UEMRCommonTriageMainWidget::NativeConstruct()
@@ -23,6 +24,12 @@ void UEMRCommonTriageMainWidget::NativeConstruct()
 		CommonTileView_PatientCards->OnEntryWidgetReleased().AddUObject(this, &ThisClass::HandleEntryWidgetReleased);
 	}
 
+	if (CommonButton_Exit)
+	{
+		CommonButton_Exit->OnClicked().RemoveAll(this);
+		CommonButton_Exit->OnClicked().AddUObject(this, &ThisClass::HandleExitClicked);
+	}
+
 	RefreshPatientCards();
 }
 
@@ -33,6 +40,11 @@ void UEMRCommonTriageMainWidget::NativeDestruct()
 	if (CommonTileView_PatientCards)
 	{
 		CommonTileView_PatientCards->OnEntryWidgetReleased().RemoveAll(this);
+	}
+
+	if (CommonButton_Exit)
+	{
+		CommonButton_Exit->OnClicked().RemoveAll(this);
 	}
 
 	if (WaitingRoomManager.IsValid())
@@ -210,4 +222,9 @@ void UEMRCommonTriageMainWidget::HandleEntryWidgetReleased(UUserWidget& Widget)
 	{
 		EntryWidget->ResetEntry();
 	}
+}
+
+void UEMRCommonTriageMainWidget::HandleExitClicked()
+{
+	OnTriageExitRequested.Broadcast();
 }

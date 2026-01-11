@@ -228,6 +228,55 @@ bool AEMRPlayerCharacter::HandleHubTabletInteractWithHit(AEMRHubTabletActor* Tab
 	return HandleHubTabletInteractInternal(TabletActor, &HitResult);
 }
 
+bool AEMRPlayerCharacter::TryHandleWorldWidgetInteract(UWidgetComponent* TargetWidget, const FHitResult* HitResultOverride)
+{
+	if (!IsLocallyControlled() || !TargetWidget || !HubTabletInteraction || !Camera)
+	{
+		return false;
+	}
+
+	FHitResult LocalHitResult;
+	const FHitResult* UseHitResult = HitResultOverride;
+
+	if (!UseHitResult)
+	{
+		if (!GetWorld())
+		{
+			return false;
+		}
+
+		const FVector TraceStart = Camera->GetComponentLocation();
+		const FVector TraceEnd = TraceStart + (Camera->GetForwardVector() * HubTabletInteractionDistance);
+		FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(TriageWidgetInteractTrace), false, this);
+		if (!GetWorld()->LineTraceSingleByChannel(LocalHitResult, TraceStart, TraceEnd, ECC_Visibility, QueryParams))
+		{
+			return false;
+		}
+
+		UseHitResult = &LocalHitResult;
+	}
+
+	if (UseHitResult->GetComponent() != TargetWidget)
+	{
+		return false;
+	}
+
+	const bool bWasActive = HubTabletInteraction->IsActive();
+	const bool bWasHitTesting = HubTabletInteraction->bEnableHitTesting;
+	const EWidgetInteractionSource PreviousSource = HubTabletInteraction->InteractionSource;
+
+	HubTabletInteraction->SetActive(true);
+	HubTabletInteraction->bEnableHitTesting = true;
+	HubTabletInteraction->InteractionSource = EWidgetInteractionSource::Custom;
+	HubTabletInteraction->SetCustomHitResult(*UseHitResult);
+	HubTabletInteraction->PressPointerKey(EKeys::LeftMouseButton);
+	HubTabletInteraction->ReleasePointerKey(EKeys::LeftMouseButton);
+	HubTabletInteraction->InteractionSource = PreviousSource;
+	HubTabletInteraction->bEnableHitTesting = bWasHitTesting;
+	HubTabletInteraction->SetActive(bWasActive);
+	return true;
+}
+
 bool AEMRPlayerCharacter::HandleHubTabletInteractInternal(AEMRHubTabletActor* TabletActor, const FHitResult* HitResultOverride)
 {
         (void)HitResultOverride;
