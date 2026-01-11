@@ -1,12 +1,16 @@
 ﻿#include "GAS/Abilities/EMRGameplayAbility_TriageComputerInteract.h"
 
+#include "AbilitySystemComponent.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
+#include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
+#include "Abilities/Tasks/AbilityTask_WaitInputPress.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
 #include "Characters/Player/EMRPlayerState.h"
+#include "Components/WidgetComponent.h"
 #include "Framework/EMRNightShiftGameState.h"
+#include "GAS/EMRGASConfig.h"
 #include "GAS/EMRTags.h"
 #include "Interaction/EMRTriageComputerActor.h"
-#include "Components/WidgetComponent.h"
 
 UEMRGameplayAbility_TriageComputerInteract::UEMRGameplayAbility_TriageComputerInteract()
 {
@@ -18,6 +22,7 @@ UEMRGameplayAbility_TriageComputerInteract::UEMRGameplayAbility_TriageComputerIn
 	TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
 	AbilityTriggers.Add(TriggerData);
 }
+
 
 void UEMRGameplayAbility_TriageComputerInteract::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
@@ -55,47 +60,139 @@ void UEMRGameplayAbility_TriageComputerInteract::ActivateAbility(const FGameplay
 
 	AEMRPlayerState* LocalPlayerState = PlayerCharacter->GetPlayerState<AEMRPlayerState>();
 	AEMRPlayerState* SeatedPlayerState = ComputerActor->GetSeatedPlayerState();
-	UWidgetComponent* WidgetComponent = ComputerActor->GetTriageWidgetComponent();
-
-	const FHitResult* HitResult = nullptr;
-	if (TriggerEventData && TriggerEventData->TargetData.Num() > 0)
+	if (SeatedPlayerState && SeatedPlayerState != LocalPlayerState)
 	{
-		if (const FGameplayAbilityTargetData* TargetData = TriggerEventData->TargetData.Get(0))
-		{
-			HitResult = TargetData->GetHitResult();
-		}
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
 	}
-
-	const bool bIsLocallyControlled = ActorInfo && ActorInfo->IsLocallyControlled();
 
 	if (!SeatedPlayerState)
 	{
 		ComputerActor->Server_RequestSeat(PlayerCharacter);
-		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-		return;
 	}
 
-	if (SeatedPlayerState != LocalPlayerState)
-	{
-		if (bIsLocallyControlled && WidgetComponent)
-		{
-			PlayerCharacter->TryHandleWorldWidgetInteract(WidgetComponent, HitResult);
-		}
+	ActiveComputer = ComputerActor;
+	ActivePlayer = PlayerCharacter;
 
-		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-		return;
-	}
-
-	if (bIsLocallyControlled && WidgetComponent)
+	if (ActorInfo && ActorInfo->AbilitySystemComponent.IsValid())
 	{
-		const bool bClicked = PlayerCharacter->TryHandleWorldWidgetInteract(WidgetComponent, HitResult);
-		if (bClicked)
+		if (FGameplayAbilitySpec* Spec = ActorInfo->AbilitySystemComponent->FindAbilitySpecFromHandle(Handle))
 		{
-			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-			return;
+			CachedInputID = Spec->InputID;
+			Spec->InputID = static_cast<int32>(EAbilityInputID::Confirm);
 		}
 	}
 
-	ComputerActor->Server_RequestUnseat(PlayerCharacter);
-	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+	StartConfirmTask();
+	StartCancelTask();
+}
+
+
+void UEMRGameplayAbility_TriageComputerInteract::EndAbility(const FGameplayAbilitySpecHandle Handle,
+	const FGameplayAbilityActorInfo* ActorInfo,
+	const FGameplayAbilityActivationInfo ActivationInfo,
+	bool bReplicateEndAbility,
+	bool bWasCancelled)
+{
+	ConfirmTask = nullptr;
+	CancelTask = nullptr;
+	ActiveComputer.Reset();
+	ActivePlayer.Reset();
+
+	if (ActorInfo && ActorInfo->AbilitySystemComponent.IsValid())
+	{
+		if (FGameplayAbilitySpec* Spec = ActorInfo->AbilitySystemComponent->FindAbilitySpecFromHandle(Handle))
+		{
+			Spec->InputID = CachedInputID;
+		}
+	}
+
+	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
+}
+
+
+void UEMRGameplayAbility_TriageComputerInteract::StartConfirmTask()
+{
+	if (ConfirmTask)
+	{
+		return;
+	}
+
+	ConfirmTask = UAbilityTask_WaitInputPress::WaitInputPress(this, false);
+	if (!ConfirmTask)
+	{
+		return;
+	}
+
+	ConfirmTask->OnPress.AddDynamic(this, &ThisClass::HandleConfirmPressed);
+	ConfirmTask->ReadyForActivation();
+}
+
+
+void UEMRGameplayAbility_TriageComputerInteract::StartCancelTask()
+{
+	if (CancelTask)
+	{
+		return;
+	}
+
+	// Ignore the activation event that triggered this ability.
+	bIgnoreInitialCancelEvent = true;
+	CancelTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, EMRTags::Abilities::TriageComputerInteract, nullptr, false, true);
+	if (!CancelTask)
+	{
+		return;
+	}
+
+	CancelTask->EventReceived.AddDynamic(this, &ThisClass::HandleCancelEvent);
+	CancelTask->ReadyForActivation();
+}
+
+
+void UEMRGameplayAbility_TriageComputerInteract::HandleConfirmPressed(float TimeWaited)
+{
+	ConfirmTask = nullptr;
+
+	AEMRPlayerCharacter* PlayerCharacter = ActivePlayer.Get();
+	AEMRTriageComputerActor* ComputerActor = ActiveComputer.Get();
+	if (!PlayerCharacter || !ComputerActor)
+	{
+		EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
+		return;
+	}
+
+	AEMRPlayerState* LocalPlayerState = PlayerCharacter->GetPlayerState<AEMRPlayerState>();
+	if (!LocalPlayerState || ComputerActor->GetSeatedPlayerState() != LocalPlayerState)
+	{
+		EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
+		return;
+	}
+
+	if (UWidgetComponent* WidgetComponent = ComputerActor->GetTriageWidgetComponent())
+	{
+		PlayerCharacter->TryHandleHoveredWidgetInteract(WidgetComponent);
+	}
+
+	StartConfirmTask();
+}
+
+
+void UEMRGameplayAbility_TriageComputerInteract::HandleCancelEvent(FGameplayEventData Payload)
+{
+	if (bIgnoreInitialCancelEvent)
+	{
+		bIgnoreInitialCancelEvent = false;
+		return;
+	}
+
+	CancelTask = nullptr;
+
+	AEMRPlayerCharacter* PlayerCharacter = ActivePlayer.Get();
+	AEMRTriageComputerActor* ComputerActor = ActiveComputer.Get();
+	if (PlayerCharacter && ComputerActor)
+	{
+		ComputerActor->Server_RequestUnseat(PlayerCharacter);
+	}
+
+	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, true);
 }

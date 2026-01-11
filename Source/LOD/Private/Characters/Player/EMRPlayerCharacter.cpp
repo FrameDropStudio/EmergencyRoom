@@ -248,11 +248,31 @@ bool AEMRPlayerCharacter::TryHandleWorldWidgetInteract(UWidgetComponent* TargetW
 		const FVector TraceStart = Camera->GetComponentLocation();
 		const FVector TraceEnd = TraceStart + (Camera->GetForwardVector() * HubTabletInteractionDistance);
 		FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(TriageWidgetInteractTrace), false, this);
-		if (!GetWorld()->LineTraceSingleByChannel(LocalHitResult, TraceStart, TraceEnd, ECC_Visibility, QueryParams))
+		TArray<FHitResult> HitResults;
+		const bool bHit = GetWorld()->LineTraceMultiByChannel(HitResults, TraceStart, TraceEnd, ECC_Visibility, QueryParams);
+		if (!bHit || HitResults.Num() == 0)
 		{
 			return false;
 		}
 
+		const FHitResult* BestWidgetHit = nullptr;
+		for (const FHitResult& Hit : HitResults)
+		{
+			if (Hit.GetComponent() == TargetWidget)
+			{
+				if (!BestWidgetHit || Hit.Distance < BestWidgetHit->Distance)
+				{
+					BestWidgetHit = &Hit;
+				}
+			}
+		}
+
+		if (!BestWidgetHit)
+		{
+			return false;
+		}
+
+		LocalHitResult = *BestWidgetHit;
 		UseHitResult = &LocalHitResult;
 	}
 
@@ -277,9 +297,26 @@ bool AEMRPlayerCharacter::TryHandleWorldWidgetInteract(UWidgetComponent* TargetW
 	return true;
 }
 
+bool AEMRPlayerCharacter::TryHandleHoveredWidgetInteract(UWidgetComponent* TargetWidget)
+{
+	if (!IsLocallyControlled() || !TargetWidget || !HubTabletInteraction)
+	{
+		return false;
+	}
+
+	if (HubTabletInteraction->GetHoveredWidgetComponent() != TargetWidget)
+	{
+		return false;
+	}
+
+	HubTabletInteraction->PressPointerKey(EKeys::LeftMouseButton);
+	HubTabletInteraction->ReleasePointerKey(EKeys::LeftMouseButton);
+	return true;
+}
+
 bool AEMRPlayerCharacter::HandleHubTabletInteractInternal(AEMRHubTabletActor* TabletActor, const FHitResult* HitResultOverride)
 {
-        (void)HitResultOverride;
+	(void)HitResultOverride;
 
         if (!IsLocallyControlled())
         {

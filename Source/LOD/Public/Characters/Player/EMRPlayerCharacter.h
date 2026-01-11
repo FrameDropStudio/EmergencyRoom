@@ -63,8 +63,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Hub|Tablet")
     AEMRHubTabletActor* GetOwnedHubTablet() const;
 
-    bool HandleHubTabletInteractWithHit(class AEMRHubTabletActor* TabletActor, const FHitResult& HitResult);
-    bool TryHandleWorldWidgetInteract(UWidgetComponent* TargetWidget, const FHitResult* HitResultOverride);
+	bool HandleHubTabletInteractWithHit(class AEMRHubTabletActor* TabletActor, const FHitResult& HitResult);
+	bool TryHandleWorldWidgetInteract(UWidgetComponent* TargetWidget, const FHitResult* HitResultOverride);
+	bool TryHandleHoveredWidgetInteract(UWidgetComponent* TargetWidget);
 	
     UFUNCTION(BlueprintCallable, Category = "EMR|Movement")
     void SetIsSeated(bool bInIsSeated);
