@@ -4,24 +4,92 @@
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
 #include "UI/Patient/EMRPatientUIController.h"
 #include "Characters/Patient/EMRPatient.h"
+#include "Characters/Player/EMRPlayerController.h"
+#include "GAS/EMRTags.h"
 
 void UEMRTriagePatientDetailWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+
+	ExamButtonMap.Reset();
+	if (CommonButton_CTScan)
+	{
+		CommonButton_CTScan->OnClicked().RemoveAll(this);
+		CommonButton_CTScan->OnClicked().AddUObject(this, &ThisClass::HandleCTScanClicked);
+		ExamButtonMap.Add(EMRTags::Abilities::Exam::CTScan, CommonButton_CTScan);
+	}
+
+	if (CommonButton_XRay)
+	{
+		CommonButton_XRay->OnClicked().RemoveAll(this);
+		CommonButton_XRay->OnClicked().AddUObject(this, &ThisClass::HandleXRayClicked);
+		ExamButtonMap.Add(EMRTags::Abilities::Exam::XRay, CommonButton_XRay);
+	}
+
+	if (CommonButton_Ultrasound)
+	{
+		CommonButton_Ultrasound->OnClicked().RemoveAll(this);
+		CommonButton_Ultrasound->OnClicked().AddUObject(this, &ThisClass::HandleUltrasoundClicked);
+		ExamButtonMap.Add(EMRTags::Abilities::Exam::Ultrasound, CommonButton_Ultrasound);
+	}
+
+	if (CommonButton_LabAnalyzer)
+	{
+		CommonButton_LabAnalyzer->OnClicked().RemoveAll(this);
+		CommonButton_LabAnalyzer->OnClicked().AddUObject(this, &ThisClass::HandleLabAnalyzerClicked);
+		ExamButtonMap.Add(EMRTags::Abilities::Exam::LabAnalyzer::Root, CommonButton_LabAnalyzer);
+	}
+
+	if (CommonButton_Validate)
+	{
+		CommonButton_Validate->OnClicked().RemoveAll(this);
+		CommonButton_Validate->OnClicked().AddUObject(this, &ThisClass::HandleValidateClicked);
+	}
 
 	if (CommonButton_Close)
 	{
 		CommonButton_Close->OnClicked().RemoveAll(this);
 		CommonButton_Close->OnClicked().AddUObject(this, &ThisClass::HandleCloseClicked);
 	}
+
+	ResetExamSelection();
+	UpdateValidateButtonState();
 }
 
 void UEMRTriagePatientDetailWidget::NativeDestruct()
 {
+	if (CommonButton_Validate)
+	{
+		CommonButton_Validate->OnClicked().RemoveAll(this);
+	}
+
+	if (CommonButton_CTScan)
+	{
+		CommonButton_CTScan->OnClicked().RemoveAll(this);
+	}
+
+	if (CommonButton_XRay)
+	{
+		CommonButton_XRay->OnClicked().RemoveAll(this);
+	}
+
+	if (CommonButton_Ultrasound)
+	{
+		CommonButton_Ultrasound->OnClicked().RemoveAll(this);
+	}
+
+	if (CommonButton_LabAnalyzer)
+	{
+		CommonButton_LabAnalyzer->OnClicked().RemoveAll(this);
+	}
+
 	if (CommonButton_Close)
 	{
 		CommonButton_Close->OnClicked().RemoveAll(this);
 	}
+
+	ExamButtonMap.Reset();
+	SelectedExamTags.Reset();
 
 	ClearPatient();
 
@@ -44,6 +112,7 @@ void UEMRTriagePatientDetailWidget::SetPatient(AEMRPatient* InPatient)
 	ClearPatient();
 
 	ActivePatient = InPatient;
+	ResetExamSelection();
 	ActiveUIController = NewObject<UEMRPatientUIController>(this);
 	if (ActiveUIController)
 	{
@@ -51,6 +120,7 @@ void UEMRTriagePatientDetailWidget::SetPatient(AEMRPatient* InPatient)
 	}
 
 	Widget_TriagePatientCard->InitializeCard(InPatient, ActiveUIController);
+	UpdateValidateButtonState();
 }
 
 void UEMRTriagePatientDetailWidget::ClearPatient()
@@ -67,9 +137,105 @@ void UEMRTriagePatientDetailWidget::ClearPatient()
 
 	ActiveUIController = nullptr;
 	ActivePatient = nullptr;
+	ResetExamSelection();
+	UpdateValidateButtonState();
 }
 
 void UEMRTriagePatientDetailWidget::HandleCloseClicked()
 {
 	OnCloseRequested.Broadcast();
+}
+
+void UEMRTriagePatientDetailWidget::HandleValidateClicked()
+{
+	if (!ActivePatient.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[TriageDetail] Validate clicked without active patient."));
+		return;
+	}
+
+	if (SelectedExamTags.Num() == 0)
+	{
+		UpdateValidateButtonState();
+		return;
+	}
+
+	AEMRPlayerController* PC = Cast<AEMRPlayerController>(GetOwningPlayer());
+	if (!PC)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[TriageDetail] Owning player controller is not EMRPlayerController."));
+		return;
+	}
+
+	const TArray<FGameplayTag> ExamTags = SelectedExamTags.Array();
+	PC->Server_CompleteReceptionTask(ActivePatient.Get(), ExamTags, false);
+	OnCloseRequested.Broadcast();
+}
+
+void UEMRTriagePatientDetailWidget::HandleCTScanClicked()
+{
+	ToggleExamSelection(EMRTags::Abilities::Exam::CTScan);
+}
+
+void UEMRTriagePatientDetailWidget::HandleXRayClicked()
+{
+	ToggleExamSelection(EMRTags::Abilities::Exam::XRay);
+}
+
+void UEMRTriagePatientDetailWidget::HandleUltrasoundClicked()
+{
+	ToggleExamSelection(EMRTags::Abilities::Exam::Ultrasound);
+}
+
+void UEMRTriagePatientDetailWidget::HandleLabAnalyzerClicked()
+{
+	ToggleExamSelection(EMRTags::Abilities::Exam::LabAnalyzer::Root);
+}
+
+void UEMRTriagePatientDetailWidget::ToggleExamSelection(const FGameplayTag& ExamTag)
+{
+	if (!ActivePatient.IsValid() || !ExamTag.IsValid())
+	{
+		return;
+	}
+
+	if (SelectedExamTags.Contains(ExamTag))
+	{
+		SelectedExamTags.Remove(ExamTag);
+	}
+	else
+	{
+		SelectedExamTags.Add(ExamTag);
+	}
+
+	UpdateExamButtonSelectionState();
+	UpdateValidateButtonState();
+}
+
+void UEMRTriagePatientDetailWidget::ResetExamSelection()
+{
+	SelectedExamTags.Reset();
+	UpdateExamButtonSelectionState();
+}
+
+void UEMRTriagePatientDetailWidget::UpdateExamButtonSelectionState()
+{
+	for (const TPair<FGameplayTag, TObjectPtr<UEMRFrontendCommonButtonBase>>& Pair : ExamButtonMap)
+	{
+		if (Pair.Value)
+		{
+			const bool bIsSelected = SelectedExamTags.Contains(Pair.Key);
+			Pair.Value->SetIsSelected(bIsSelected);
+		}
+	}
+}
+
+void UEMRTriagePatientDetailWidget::UpdateValidateButtonState()
+{
+	if (CommonButton_Validate)
+	{
+		const bool bHasSelection = SelectedExamTags.Num() > 0;
+		const bool bHasPatient = ActivePatient.IsValid();
+		CommonButton_Validate->SetIsEnabled(bHasSelection && bHasPatient);
+	}
 }

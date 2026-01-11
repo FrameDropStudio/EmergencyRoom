@@ -4,7 +4,7 @@
 #include "CoreMinimal.h"
 #include "UI/Common/EMRPreferredFocusWidgetInterface.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
-#include "EMRCommonTriageMainWidget.generated.h"
+#include "DEPRECATEDEMRCommonTriageMainWidget.generated.h"
 
 class UCommonTileView;
 class UEMRWaitingRoomManagerComponent;
@@ -22,7 +22,7 @@ DECLARE_MULTICAST_DELEGATE(FOnTriageWidgetDeactivated);
 DECLARE_MULTICAST_DELEGATE(FOnTriageExitRequested);
 
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
-class LOD_API UEMRCommonTriageMainWidget : public UEMRFrontendCommonActivatableWidgetBase, public IEMRPreferredFocusWidgetInterface
+class LOD_API UDEPRECATEDEMRCommonTriageMainWidget : public UEMRFrontendCommonActivatableWidgetBase, public IEMRPreferredFocusWidgetInterface
 {
 	GENERATED_BODY()
 

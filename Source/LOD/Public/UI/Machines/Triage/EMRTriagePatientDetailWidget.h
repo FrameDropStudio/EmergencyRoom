@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "CommonUserWidget.h"
+#include "GameplayTagContainer.h"
 #include "EMRTriagePatientDetailWidget.generated.h"
 
 class UEMRTriagePatientCard;
@@ -30,10 +31,23 @@ protected:
 
 private:
 	void HandleCloseClicked();
+	void HandleValidateClicked();
+	void HandleCTScanClicked();
+	void HandleXRayClicked();
+	void HandleUltrasoundClicked();
+	void HandleLabAnalyzerClicked();
+
+	void ToggleExamSelection(const FGameplayTag& ExamTag);
+	void ResetExamSelection();
+	void UpdateExamButtonSelectionState();
+	void UpdateValidateButtonState();
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRTriagePatientCard> Widget_TriagePatientCard = nullptr;
 
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Validate = nullptr;
+	
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Close = nullptr;
 
@@ -48,6 +62,12 @@ private:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_LabAnalyzer = nullptr;
+
+	UPROPERTY()
+	TMap<FGameplayTag, TObjectPtr<UEMRFrontendCommonButtonBase>> ExamButtonMap;
+
+	UPROPERTY()
+	TSet<FGameplayTag> SelectedExamTags;
 
 	UPROPERTY()
 	TObjectPtr<UEMRPatientUIController> ActiveUIController = nullptr;
