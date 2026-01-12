@@ -8,6 +8,7 @@
 #include "Components/ListView.h"
 #include "Characters/Player/EMRPlayerController.h"
 #include "UI/Frontend/Core/EMRFrontendCommonTabListWidgetBase.h"
+#include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
 #include "Input/UIActionBindingHandle.h"
 
 const FName UEMREmergencyBookWidget::TabId_Exams(TEXT("EmergencyBook.Exams"));
@@ -157,10 +158,18 @@ void UEMREmergencyBookWidget::RegisterBookTabs()
     {
         TabListWidget_BookTabs->RequestRegisterTab(TabId_Exams, ExamsTabText);
     }
+    else if (UEMRFrontendCommonButtonBase* ExamTabButton = Cast<UEMRFrontendCommonButtonBase>(TabListWidget_BookTabs->GetTabButtonBaseByID(TabId_Exams)))
+    {
+        ExamTabButton->SetButtonText(ExamsTabText);
+    }
 
     if (TabListWidget_BookTabs->GetTabButtonBaseByID(TabId_Treatments) == nullptr)
     {
         TabListWidget_BookTabs->RequestRegisterTab(TabId_Treatments, TreatmentsTabText);
+    }
+    else if (UEMRFrontendCommonButtonBase* TreatmentsTabButton = Cast<UEMRFrontendCommonButtonBase>(TabListWidget_BookTabs->GetTabButtonBaseByID(TabId_Treatments)))
+    {
+        TreatmentsTabButton->SetButtonText(TreatmentsTabText);
     }
 }
 
@@ -283,9 +292,6 @@ void UEMREmergencyBookWidget::RebuildListView()
 
     ListView_BookEntries->RegenerateAllEntries();
 }
-
-
-
 
 
 
