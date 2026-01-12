@@ -5,19 +5,74 @@
 #include "Framework/EMRAssetManager.h"
 #include "Subsystems/EMRLocalizationSubsystem.h"
 #include "Subsystems/EMRSubsystemConfig.h"
-#include "Components/Button.h"
 #include "Components/ListView.h"
+#include "Characters/Player/EMRPlayerController.h"
+#include "UI/Frontend/Core/EMRFrontendCommonTabListWidgetBase.h"
+#include "Input/UIActionBindingHandle.h"
 
+const FName UEMREmergencyBookWidget::TabId_Exams(TEXT("EmergencyBook.Exams"));
+const FName UEMREmergencyBookWidget::TabId_Treatments(TEXT("EmergencyBook.Treatments"));
+
+UEMREmergencyBookWidget::UEMREmergencyBookWidget(const FObjectInitializer& ObjectInitializer)
+    : Super(ObjectInitializer)
+{
+    bIsBackHandler = true;
+    bIsModal = false;
+}
+
+void UEMREmergencyBookWidget::NativeOnInitialized()
+{
+    Super::NativeOnInitialized();
+
+    if (TabListWidget_BookTabs)
+    {
+        TabListWidget_BookTabs->OnTabSelected.AddUniqueDynamic(this, &ThisClass::OnBookTabSelected);
+        RegisterBookTabs();
+    }
+}
 
 void UEMREmergencyBookWidget::NativeConstruct()
 {
     Super::NativeConstruct();
-
-    BindToggleButtons();
-    RefreshBookEntries();
-	Button_ShowExams->SetBackgroundColor(FLinearColor::Green);
 }
 
+void UEMREmergencyBookWidget::NativeOnActivated()
+{
+    Super::NativeOnActivated();
+    UE_LOG(LogTemp, Log, TEXT("[EmergencyBook] Activated widget=%s owningPlayer=%s"), *GetName(), *GetNameSafe(GetOwningPlayer()));
+
+    RefreshBookEntries();
+    RegisterBookTabs();
+    SelectTabForDisplayMode();
+}
+
+void UEMREmergencyBookWidget::NativeOnDeactivated()
+{
+    UE_LOG(LogTemp, Log, TEXT("[EmergencyBook] Deactivated widget=%s owningPlayer=%s"), *GetName(), *GetNameSafe(GetOwningPlayer()));
+    Super::NativeOnDeactivated();
+
+    if (AEMRPlayerController* PlayerController = GetOwningPlayer<AEMRPlayerController>())
+    {
+        UE_LOG(LogTemp, Log, TEXT("[EmergencyBook] Deactivated -> request CloseEmergencyBook on PC=%s"), *GetNameSafe(PlayerController));
+        PlayerController->CloseEmergencyBook();
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EmergencyBook] Deactivated -> no owning player controller"));
+    }
+}
+
+bool UEMREmergencyBookWidget::NativeOnHandleBackAction()
+{
+    UE_LOG(LogTemp, Log, TEXT("[EmergencyBook] BackAction handled by CommonUI for widget=%s"), *GetName());
+    return Super::NativeOnHandleBackAction();
+}
+
+TOptional<FUIInputConfig> UEMREmergencyBookWidget::GetDesiredInputConfig() const
+{
+    // Keep gameplay input active while this widget is displayed.
+    return FUIInputConfig(ECommonInputMode::All, EMouseCaptureMode::CapturePermanently);
+}
 
 void UEMREmergencyBookWidget::RefreshBookEntries()
 {
@@ -49,8 +104,6 @@ void UEMREmergencyBookWidget::RefreshBookEntries()
 
 void UEMREmergencyBookWidget::ShowExamRequirements()
 {
-	Button_ShowTreatments->SetBackgroundColor(FLinearColor::Gray);
-	Button_ShowExams->SetBackgroundColor(FLinearColor::Green);
     CurrentDisplayMode = EEmergencyBookDisplayMode::Exams;
     RebuildListView();
 }
@@ -58,10 +111,64 @@ void UEMREmergencyBookWidget::ShowExamRequirements()
 
 void UEMREmergencyBookWidget::ShowTreatmentRequirements()
 {
-	Button_ShowExams->SetBackgroundColor(FLinearColor::Gray);
-	Button_ShowTreatments->SetBackgroundColor(FLinearColor::Green);
-	CurrentDisplayMode = EEmergencyBookDisplayMode::Treatments;
+    CurrentDisplayMode = EEmergencyBookDisplayMode::Treatments;
     RebuildListView();
+}
+
+void UEMREmergencyBookWidget::SetDisplayMode(EEmergencyBookDisplayMode InMode)
+{
+    CurrentDisplayMode = InMode;
+    if (IsActivated())
+    {
+        RebuildListView();
+        SelectTabForDisplayMode();
+    }
+}
+
+void UEMREmergencyBookWidget::OnBookTabSelected(FName TabID)
+{
+    UE_LOG(LogTemp, Log, TEXT("[EmergencyBook] TabSelected %s"), *TabID.ToString());
+    if (TabID == TabId_Exams)
+    {
+        ShowExamRequirements();
+    }
+    else if (TabID == TabId_Treatments)
+    {
+        ShowTreatmentRequirements();
+    }
+
+    if (AEMRPlayerController* PlayerController = GetOwningPlayer<AEMRPlayerController>())
+    {
+        PlayerController->SetEmergencyBookDisplayMode(CurrentDisplayMode);
+    }
+}
+
+void UEMREmergencyBookWidget::RegisterBookTabs()
+{
+    if (!TabListWidget_BookTabs)
+    {
+        return;
+    }
+
+    if (TabListWidget_BookTabs->GetTabButtonBaseByID(TabId_Exams) == nullptr)
+    {
+        TabListWidget_BookTabs->RequestRegisterTab(TabId_Exams, FText::FromString(TEXT("Exams")));
+    }
+
+    if (TabListWidget_BookTabs->GetTabButtonBaseByID(TabId_Treatments) == nullptr)
+    {
+        TabListWidget_BookTabs->RequestRegisterTab(TabId_Treatments, FText::FromString(TEXT("Treatments")));
+    }
+}
+
+void UEMREmergencyBookWidget::SelectTabForDisplayMode()
+{
+    if (!TabListWidget_BookTabs)
+    {
+        return;
+    }
+
+    TabListWidget_BookTabs->SelectTabByID(CurrentDisplayMode == EEmergencyBookDisplayMode::Exams ? TabId_Exams : TabId_Treatments);
 }
 
 
@@ -175,17 +282,7 @@ void UEMREmergencyBookWidget::RebuildListView()
 }
 
 
-void UEMREmergencyBookWidget::BindToggleButtons()
-{
-    if (Button_ShowExams)
-    {
-        Button_ShowExams->OnClicked.Clear();
-        Button_ShowExams->OnClicked.AddDynamic(this, &UEMREmergencyBookWidget::ShowExamRequirements);
-    }
 
-    if (Button_ShowTreatments)
-    {
-        Button_ShowTreatments->OnClicked.Clear();
-        Button_ShowTreatments->OnClicked.AddDynamic(this, &UEMREmergencyBookWidget::ShowTreatmentRequirements);
-    }
-}
+
+
+

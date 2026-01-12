@@ -2,12 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
-#include "Blueprint/UserWidget.h"
+#include "Input/CommonUIInputTypes.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "EMREmergencyBookWidget.generated.h"
 
 class UEMRLocalizationSubsystem;
 class UEMRSubsystemConfig;
-class UButton;
+class UEMRFrontendCommonTabListWidgetBase;
 class UListView;
 
 USTRUCT(BlueprintType)
@@ -65,12 +66,18 @@ public:
  * Reference widget showing required exams and treatments for each pathology.
  */
 UCLASS()
-class LOD_API UEMREmergencyBookWidget : public UUserWidget
+class LOD_API UEMREmergencyBookWidget : public UEMRFrontendCommonActivatableWidgetBase
 {
     GENERATED_BODY()
 
 public:
+    UEMREmergencyBookWidget(const FObjectInitializer& ObjectInitializer);
+    virtual void NativeOnInitialized() override;
     virtual void NativeConstruct() override;
+    virtual void NativeOnActivated() override;
+    virtual void NativeOnDeactivated() override;
+    virtual bool NativeOnHandleBackAction() override;
+    virtual TOptional<FUIInputConfig> GetDesiredInputConfig() const override;
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Book")
     void RefreshBookEntries();
@@ -87,30 +94,37 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Book")
     EEmergencyBookDisplayMode GetCurrentDisplayMode() const { return CurrentDisplayMode; }
 
+    UFUNCTION(BlueprintCallable, Category = "EMR|Book")
+    void SetDisplayMode(EEmergencyBookDisplayMode InMode);
+
 protected:
     UFUNCTION(BlueprintImplementableEvent, Category = "EMR|Book")
     void OnBookEntriesRefreshed();
 
 private:
+    UFUNCTION()
+    void OnBookTabSelected(FName TabID);
+
+    void RegisterBookTabs();
+    void SelectTabForDisplayMode();
     void BuildEntriesFromSubsystemConfig(const UEMRSubsystemConfig* SubsystemConfig, UEMRLocalizationSubsystem* LocalizationSubsystem);
     FText BuildListText(const FGameplayTagContainer& Tags, UEMRLocalizationSubsystem* LocalizationSubsystem) const;
 
     void RebuildListView();
 
-    void BindToggleButtons();
-
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UListView> ListView_BookEntries;
 
     UPROPERTY(meta = (BindWidget))
-    TObjectPtr<UButton> Button_ShowExams;
-
-    UPROPERTY(meta = (BindWidget))
-    TObjectPtr<UButton> Button_ShowTreatments;
+    TObjectPtr<UEMRFrontendCommonTabListWidgetBase> TabListWidget_BookTabs;
 
     UPROPERTY()
     TArray<FEmergencyBookEntry> BookEntries;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Book", meta = (AllowPrivateAccess = "true"))
     EEmergencyBookDisplayMode CurrentDisplayMode = EEmergencyBookDisplayMode::Exams;
+
+    static const FName TabId_Exams;
+    static const FName TabId_Treatments;
+
 };

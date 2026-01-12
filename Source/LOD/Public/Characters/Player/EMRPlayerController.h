@@ -7,6 +7,7 @@
 #include "Interfaces/EMRGameplayEventInterface.h"
 #include "Shop/EMRShopTypes.h"
 #include "Framework/EMRNightShiftGameState.h"
+#include "UI/Reference/EMREmergencyBookWidget.h"
 #include "EMRPlayerController.generated.h"
 
 
@@ -28,6 +29,7 @@ class UEMRCommonPrimaryLayoutWidget;
 class UEMRFrontendCommonActivatableWidgetBase;
 class UWidget;
 class UUserWidget;
+enum class EEmergencyBookDisplayMode : uint8;
 
 
 UCLASS()
@@ -48,6 +50,8 @@ public:
 	
         UFUNCTION(BlueprintCallable, Category = "EMR|UI")
         void ToggleEmergencyBook();
+
+        void SetEmergencyBookDisplayMode(EEmergencyBookDisplayMode InMode);
 	
 
         UFUNCTION(Server, Reliable)
@@ -59,6 +63,8 @@ public:
         UFUNCTION(Server, Reliable)
         void Server_SelectNightShiftByIndex(int32 OfferIndex);
 
+		void OpenEmergencyBook();
+		void CloseEmergencyBook();
 
 private:
         void SpawnHUDWidgets();
@@ -71,8 +77,7 @@ private:
 
         bool IsInHubPhase() const;
 
-        void OpenEmergencyBook();
-        void CloseEmergencyBook();
+
 
         UFUNCTION()
         virtual bool SendGameplayEvent(FGameplayTag EventTag, const FGameplayEventData& Payload) override;
@@ -99,10 +104,19 @@ private:
 
    
         UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
-        TSubclassOf<UEMREmergencyBookWidget> EmergencyBookWidgetClass;
+        TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> EmergencyBookWidgetClass;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI", meta = (Categories = "EMR.UI.WidgetStack"))
+        FGameplayTag EmergencyBookWidgetStackTag;
 
         UPROPERTY()
         TObjectPtr<UEMREmergencyBookWidget> EmergencyBookWidget = nullptr;
+
+        UPROPERTY()
+        EEmergencyBookDisplayMode LastEmergencyBookDisplayMode = EEmergencyBookDisplayMode::Exams;
+
+        bool bEmergencyBookWidgetPushPending = false;
+        bool bEmergencyBookClosePending = false;
 
 		UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
 		TSubclassOf<UUserWidget> ReticleWidgetClass;
