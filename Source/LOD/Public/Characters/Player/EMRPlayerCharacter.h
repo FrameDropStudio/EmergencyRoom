@@ -62,8 +62,14 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Movement")
     void SetIsSeated(bool bInIsSeated);
 
+    UFUNCTION(BlueprintCallable, Category = "EMR|Movement")
+    void SetSeatedRotateBodyWithCamera(bool bEnable);
+
     UFUNCTION(BlueprintPure, Category = "EMR|Movement")
     bool IsSeated() const { return bIsSeated; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|View")
+    USkeletalMeshComponent* GetPlayerMeshComponentForSeating() const;
 
     UFUNCTION(BlueprintPure, Category = "EMR|View")
     FVector GetLookTargetLocation() const { return LookTargetLocation; }
@@ -90,7 +96,11 @@ private:
 	
 
 	UPROPERTY(ReplicatedUsing = "OnRep_IsSeated", VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Movement", meta = (AllowPrivateAccess = "true"))
-	bool bIsSeated = false;
+        bool bIsSeated = false;
+
+        bool bSeatedRotateBodyWithCamera = false;
+        bool bSavedUseControllerRotationYaw = false;
+        bool bHasSavedSeatedRotation = false;
 
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
 	TObjectPtr<UEMRInteractableDetectionComponent> InteractableDetectionComponent = nullptr;

@@ -255,6 +255,8 @@ void AEMRPlayerCharacter::SetIsSeated(bool bInIsSeated)
     }
 
     bIsSeated = bInIsSeated;
+    UE_LOG(LogTemp, Log, TEXT("[ReceptionSeat] %s SetIsSeated=%d (Local=%d)"),
+        *GetName(), bIsSeated ? 1 : 0, IsLocallyControlled() ? 1 : 0);
     HandleSeatedCameraStateChanged();
     UpdateTickState();
 
@@ -262,11 +264,51 @@ void AEMRPlayerCharacter::SetIsSeated(bool bInIsSeated)
     {
         UpdateLookTargetLocation(true);
     }
+    else if (!bIsSeated && bSeatedRotateBodyWithCamera)
+    {
+        SetSeatedRotateBodyWithCamera(false);
+    }
 }
 
-void AEMRPlayerCharacter::ServerSetIsSeated_Implementation(bool bInIsSeated)
+void AEMRPlayerCharacter::ServerSetIsSeated_Implementation(bool bInIsSeated)    
 {
     SetIsSeated(bInIsSeated);
+}
+
+USkeletalMeshComponent* AEMRPlayerCharacter::GetPlayerMeshComponentForSeating() const
+{
+    return ResolvePlayerMeshComponent();
+}
+
+void AEMRPlayerCharacter::SetSeatedRotateBodyWithCamera(bool bEnable)
+{
+    if (bSeatedRotateBodyWithCamera == bEnable)
+    {
+        return;
+    }
+
+    bSeatedRotateBodyWithCamera = bEnable;
+    UE_LOG(LogTemp, Log, TEXT("[ReceptionSeat] %s SetSeatedRotateBodyWithCamera=%d (bUseControllerRotationYaw=%d)"),
+        *GetName(), bSeatedRotateBodyWithCamera ? 1 : 0, bUseControllerRotationYaw ? 1 : 0);
+
+    if (bSeatedRotateBodyWithCamera)
+    {
+        if (!bHasSavedSeatedRotation)
+        {
+            bSavedUseControllerRotationYaw = bUseControllerRotationYaw;
+            bHasSavedSeatedRotation = true;
+        }
+
+        bUseControllerRotationYaw = true;
+    }
+    else
+    {
+        if (bHasSavedSeatedRotation)
+        {
+            bUseControllerRotationYaw = bSavedUseControllerRotationYaw;
+            bHasSavedSeatedRotation = false;
+        }
+    }
 }
 
 void AEMRPlayerCharacter::ServerSetLookTargetLocation_Implementation(const FVector& InLocation)
