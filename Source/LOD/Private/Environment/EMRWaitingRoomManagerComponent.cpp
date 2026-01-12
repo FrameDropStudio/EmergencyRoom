@@ -238,6 +238,7 @@ bool UEMRWaitingRoomManagerComponent::RemovePatientFromQueue(AActor* Patient)
     if (UEMRWaitingSeatComponent* Seat = Entry->Seat.Get())
     {
         ReleaseSeat(Seat, Patient);
+        OnPatientCalled.Broadcast(Patient);
     }
     else
     {

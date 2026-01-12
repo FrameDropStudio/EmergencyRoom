@@ -167,9 +167,8 @@ void UEMRTriagePatientDetailWidget::HandleValidateClicked()
 		return;
 	}
 
-	const TArray<FGameplayTag> ExamTags = SelectedExamTags.Array();
-	PC->Server_CompleteReceptionTask(ActivePatient.Get(), ExamTags, false);
-	OnCloseRequested.Broadcast();
+    const TArray<FGameplayTag> ExamTags = SelectedExamTags.Array();
+    PC->Server_CompleteReceptionTask(ActivePatient.Get(), ExamTags, false);
 }
 
 void UEMRTriagePatientDetailWidget::HandleCTScanClicked()
