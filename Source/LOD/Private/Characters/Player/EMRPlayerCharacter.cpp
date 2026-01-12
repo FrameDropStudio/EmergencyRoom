@@ -11,6 +11,7 @@
 #include "Interfaces/EMRInteractableInterface.h"
 #include "Interaction/EMRCarryableComponent.h"
 #include "Interaction/EMRHubTabletActor.h"
+#include "Interaction/EMRReceptionMachine.h"
 #include "Shop/EMRItemActor.h"
 #include "Shop/EMRItemData.h"
 #include "Components/ChildActorComponent.h"
@@ -26,8 +27,10 @@
 #include "UI/Frontend/EMRGameUserSettings.h"
 #include "Components/CapsuleComponent.h"
 #include "Framework/EMRNightShiftGameState.h"
+#include "Interfaces/EMRGameplayEventInterface.h"
 #include "InputCoreTypes.h"
 #include "Components/WidgetComponent.h"
+#include "EngineUtils.h"
 
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
@@ -614,7 +617,7 @@ void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
 }
 
 
-void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
+void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)    
 {
     UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
     if (!ASC)
@@ -628,12 +631,85 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
                 UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] Confirm input pressed (%s)"), *GetName());
         }
 
+        if (TryHandleReceptionCancelInput(AbilityInputID))
+        {
+                return;
+        }
+
         if (TryHandleWorldWidgetClick(AbilityInputID))
         {
                 return;
         }
 
-        ASC->AbilityLocalInputPressed(static_cast<int32>(AbilityInputID));
+    ASC->AbilityLocalInputPressed(static_cast<int32>(AbilityInputID));      
+}
+
+bool AEMRPlayerCharacter::TryHandleReceptionCancelInput(EAbilityInputID AbilityInputID)
+{
+    if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Cancel || !bIsSeated)
+    {
+        return false;
+    }
+
+    AEMRReceptionMachine* ReceptionMachine = FindSeatedReceptionMachine();
+    if (!ReceptionMachine)
+    {
+        return false;
+    }
+
+    APlayerController* PlayerController = CachedPlayerController.Get();
+    if (!PlayerController)
+    {
+        PlayerController = Cast<APlayerController>(GetController());
+    }
+
+    if (!PlayerController)
+    {
+        return false;
+    }
+
+    if (!ReceptionMachine->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
+    {
+        return false;
+    }
+
+    FGameplayEventData EventData = IEMRInteractableInterface::Execute_GetInteractionEventData(ReceptionMachine, this);
+    if (!EventData.OptionalObject)
+    {
+        EventData.OptionalObject = ReceptionMachine;
+    }
+
+    if (IEMRGameplayEventInterface* GameplayEventInterface = Cast<IEMRGameplayEventInterface>(PlayerController))
+    {
+        return GameplayEventInterface->SendGameplayEvent(EventData.EventTag, EventData);
+    }
+
+    return false;
+}
+
+AEMRReceptionMachine* AEMRPlayerCharacter::FindSeatedReceptionMachine() const
+{
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return nullptr;
+    }
+
+    for (TActorIterator<AEMRReceptionMachine> It(World); It; ++It)
+    {
+        AEMRReceptionMachine* ReceptionMachine = *It;
+        if (!ReceptionMachine)
+        {
+            continue;
+        }
+
+        if (ReceptionMachine->GetSeatedPlayer() == this)
+        {
+            return ReceptionMachine;
+        }
+    }
+
+    return nullptr;
 }
 
 

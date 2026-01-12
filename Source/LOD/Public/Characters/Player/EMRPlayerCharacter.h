@@ -33,6 +33,7 @@ class UWidgetComponent;
 class UStaticMeshComponent;
 struct FTimerHandle;
 class AActor;
+class AEMRReceptionMachine;
 class AEMRHubTabletActor;
 class AEMRNightShiftGameState;
 struct FHitResult;
@@ -235,10 +236,12 @@ private:
 	void UnbindFromHubTabletState();
 	void UpdateHubTabletState();
 	void HandleHubTabletRunPhaseChanged(EER_RunPhase NewPhase, EER_RunPhase PreviousPhase);
-	void HandleHubTabletPendingTravelChanged();
-	void HandleHubTabletSelectionCommittedChanged();
-	bool TryHandleWorldWidgetClick(EAbilityInputID AbilityInputID);
-	AEMRHubTabletActor* ResolveOwnedHubTablet() const;
+    void HandleHubTabletPendingTravelChanged();
+    void HandleHubTabletSelectionCommittedChanged();
+    bool TryHandleWorldWidgetClick(EAbilityInputID AbilityInputID);
+    bool TryHandleReceptionCancelInput(EAbilityInputID AbilityInputID);
+    AEMRReceptionMachine* FindSeatedReceptionMachine() const;
+    AEMRHubTabletActor* ResolveOwnedHubTablet() const;
 	void UpdateHubRotationBehavior(const AEMRNightShiftGameState* RunGS);
 
 	
