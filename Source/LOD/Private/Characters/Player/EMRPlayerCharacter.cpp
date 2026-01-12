@@ -949,7 +949,7 @@ void AEMRPlayerCharacter::HandleHubTabletSelectionCommittedChanged()
 
 bool AEMRPlayerCharacter::TryHandleWorldWidgetClick(EAbilityInputID AbilityInputID)
 {
-        if (!IsLocallyControlled() || !IsWidgetClickPriorityInput(AbilityInputID))
+        if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Confirm)
         {
                 return false;
         }
@@ -1003,16 +1003,6 @@ bool AEMRPlayerCharacter::TryHandleWorldWidgetClick(EAbilityInputID AbilityInput
         UE_LOG(LogTemp, Warning, TEXT("[WorldWidgetClick] Clicked widget component %s (%s)"),
                 *GetNameSafe(BestWidgetHit->GetComponent()), *GetName());
         return true;
-}
-
-bool AEMRPlayerCharacter::IsWidgetClickPriorityInput(EAbilityInputID AbilityInputID) const
-{
-        if (WidgetClickPriorityInputs.IsEmpty())
-        {
-                return AbilityInputID == EAbilityInputID::Confirm;
-        }
-
-        return WidgetClickPriorityInputs.Contains(AbilityInputID);
 }
 
 AEMRHubTabletActor* AEMRPlayerCharacter::ResolveOwnedHubTablet() const
