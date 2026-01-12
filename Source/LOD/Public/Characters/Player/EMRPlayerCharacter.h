@@ -201,6 +201,9 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction|Widgets")
 	TEnumAsByte<ECollisionChannel> WorldWidgetInteractionTraceChannel = ECC_Visibility;
 
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction|Widgets")
+	TArray<EAbilityInputID> WidgetClickPriorityInputs;
+
 	
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
     TObjectPtr<UStaticMeshComponent> FirstPersonCarriedItemMesh = nullptr;
@@ -238,6 +241,7 @@ private:
 	void HandleHubTabletPendingTravelChanged();
 	void HandleHubTabletSelectionCommittedChanged();
 	bool TryHandleWorldWidgetClick(EAbilityInputID AbilityInputID);
+	bool IsWidgetClickPriorityInput(EAbilityInputID AbilityInputID) const;
 	AEMRHubTabletActor* ResolveOwnedHubTablet() const;
 	void UpdateHubRotationBehavior(const AEMRNightShiftGameState* RunGS);
 
