@@ -18,6 +18,9 @@ UEMREmergencyBookWidget::UEMREmergencyBookWidget(const FObjectInitializer& Objec
 {
     bIsBackHandler = true;
     bIsModal = false;
+
+    ExamsTabText = FText::FromString(TEXT("Exams"));
+    TreatmentsTabText = FText::FromString(TEXT("Treatments"));
 }
 
 void UEMREmergencyBookWidget::NativeOnInitialized()
@@ -152,12 +155,12 @@ void UEMREmergencyBookWidget::RegisterBookTabs()
 
     if (TabListWidget_BookTabs->GetTabButtonBaseByID(TabId_Exams) == nullptr)
     {
-        TabListWidget_BookTabs->RequestRegisterTab(TabId_Exams, FText::FromString(TEXT("Exams")));
+        TabListWidget_BookTabs->RequestRegisterTab(TabId_Exams, ExamsTabText);
     }
 
     if (TabListWidget_BookTabs->GetTabButtonBaseByID(TabId_Treatments) == nullptr)
     {
-        TabListWidget_BookTabs->RequestRegisterTab(TabId_Treatments, FText::FromString(TEXT("Treatments")));
+        TabListWidget_BookTabs->RequestRegisterTab(TabId_Treatments, TreatmentsTabText);
     }
 }
 

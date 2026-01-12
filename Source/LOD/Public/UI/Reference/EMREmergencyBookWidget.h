@@ -124,6 +124,12 @@ private:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Book", meta = (AllowPrivateAccess = "true"))
     EEmergencyBookDisplayMode CurrentDisplayMode = EEmergencyBookDisplayMode::Exams;
 
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Book", meta = (AllowPrivateAccess = "true"))
+    FText ExamsTabText;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Book", meta = (AllowPrivateAccess = "true"))
+    FText TreatmentsTabText;
+
     static const FName TabId_Exams;
     static const FName TabId_Treatments;
 
