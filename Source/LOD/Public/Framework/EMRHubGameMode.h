@@ -15,6 +15,7 @@ class UWorld;
 class UEMRLobbyCharacterCatalog;
 class AEMRHubGameState;
 class AEMRHubPlayerSlot;
+class AController;
 class APlayerState;
 
 /**
@@ -32,6 +33,7 @@ public:
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
     virtual void BeginPlay() override;
     virtual void PostLogin(APlayerController* NewPlayer) override;
+    virtual void HandleSeamlessTravelPlayer(AController*& C) override;
     virtual void Logout(AController* Exiting) override;
 
     /** Ask the GameMode to start a NightShift using the selected definition. */

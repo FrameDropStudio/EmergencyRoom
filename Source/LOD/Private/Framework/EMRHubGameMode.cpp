@@ -148,6 +148,30 @@ void AEMRHubGameMode::PostLogin(APlayerController* NewPlayer)
     }
 }
 
+void AEMRHubGameMode::HandleSeamlessTravelPlayer(AController*& C)
+{
+    Super::HandleSeamlessTravelPlayer(C);
+
+    if (!HasAuthority() || !C)
+    {
+        return;
+    }
+
+    APlayerState* PlayerState = C->PlayerState;
+    if (!PlayerState)
+    {
+        return;
+    }
+
+    if (AEMRHubGameState* HubGameState = GetHubGameState())
+    {
+        if (!HubGameState->AssignSlotToPlayer(PlayerState))
+        {
+            PendingPlayerStates.AddUnique(PlayerState);
+        }
+    }
+}
+
 void AEMRHubGameMode::Logout(AController* Exiting)
 {
     APlayerState* PlayerState = Exiting ? Exiting->PlayerState : nullptr;
