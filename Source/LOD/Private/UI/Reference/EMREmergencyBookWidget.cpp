@@ -7,6 +7,7 @@
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "Components/ListView.h"
 #include "Characters/Player/EMRPlayerController.h"
+#include "GAS/EMRTags.h"
 #include "UI/Frontend/Core/EMRFrontendCommonTabListWidgetBase.h"
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
 #include "Input/UIActionBindingHandle.h"
@@ -263,14 +264,45 @@ FText UEMREmergencyBookWidget::BuildListText(const FGameplayTagContainer& Tags, 
         return FText::GetEmpty();
     }
 
-    if (LocalizationSubsystem)
+    const FGameplayTag LabAnalyzerRoot = EMRTags::Abilities::Exam::LabAnalyzer::Root;
+    TArray<FGameplayTag> TagArray;
+    Tags.GetGameplayTagArray(TagArray);
+
+    TArray<FGameplayTag> DisplayTags;
+    DisplayTags.Reserve(TagArray.Num());
+
+    int32 LabInsertIndex = INDEX_NONE;
+    for (const FGameplayTag& Tag : TagArray)
     {
-        TArray<FGameplayTag> TagArray;
-        Tags.GetGameplayTagArray(TagArray);
-        return LocalizationSubsystem->GetLocalizedList(TagArray, true);
+        if (Tag.MatchesTag(LabAnalyzerRoot))
+        {
+            if (LabInsertIndex == INDEX_NONE)
+            {
+                LabInsertIndex = DisplayTags.Num();
+            }
+            continue;
+        }
+
+        DisplayTags.Add(Tag);
     }
 
-    return FText::FromString(Tags.ToStringSimple());
+    if (LabInsertIndex != INDEX_NONE && LabAnalyzerRoot.IsValid())
+    {
+        DisplayTags.Insert(LabAnalyzerRoot, LabInsertIndex);
+    }
+
+    if (LocalizationSubsystem)
+    {
+        return LocalizationSubsystem->GetLocalizedList(DisplayTags, true);
+    }
+
+    FGameplayTagContainer DisplayContainer;
+    for (const FGameplayTag& Tag : DisplayTags)
+    {
+        DisplayContainer.AddTag(Tag);
+    }
+
+    return FText::FromString(DisplayContainer.ToStringSimple());
 }
 
 

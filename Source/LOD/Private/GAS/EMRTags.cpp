@@ -112,7 +112,7 @@ namespace EMRTags
 			namespace Exam
 			{
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Triage, "EMR.Abilities.Exam.Triage", "Perform Triage");
-                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(None, "EMR.Abilities.Exam.None", "No exam required / direct treatment");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(None, "EMR.Abilities.Exam.None", "No exam required / direct treatment");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(CTScan, "EMR.Abilities.Exam.CTScan", "Perform CT scan");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(XRay, "EMR.Abilities.Exam.XRay", "Perform X-ray");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ultrasound, "EMR.Abilities.Exam.Ultrasound", "Perform ultrasound");
