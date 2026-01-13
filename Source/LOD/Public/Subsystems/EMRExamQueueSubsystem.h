@@ -146,6 +146,7 @@ private:
     void RemoveReturnToReceptionTag(AEMRPatient* Patient);
 
     void TransitionPatientToTreatment(AEMRPatient* Patient);
+    void ApplyMissingRequiredExamPenalty(AEMRPatient* Patient);
 
     UPROPERTY()
     TMap<AEMRPatient*, FEMRExamQueueEffectHandles> PatientQueueEffects;
@@ -158,6 +159,9 @@ private:
 
     UPROPERTY()
     TMap<AEMRPatient*, FActiveGameplayEffectHandle> PatientPhaseEffects;
+
+    UPROPERTY()
+    TSet<TWeakObjectPtr<AEMRPatient>> PenalizedPatientsWithMissingExams;
 
     void ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag PhaseTag);
 

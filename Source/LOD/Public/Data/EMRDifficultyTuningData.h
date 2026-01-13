@@ -174,6 +174,20 @@ public:
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetMissingRequiredExamMoneyPenalty(const EEMRNightShiftDifficultyTier Difficulty) const
+    {
+        return MissingRequiredExamMoneyPenalties.GetValue(Difficulty, 0.0f);
+    }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetMissingRequiredExamReputationPenalty(const EEMRNightShiftDifficultyTier Difficulty) const
+    {
+        return MissingRequiredExamReputationPenalties.GetValue(Difficulty, 0.0f);
+    }
+
+
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
     float GetPlayerCountMultiplier(const int32 PlayerCount) const
     {
         return PlayerCountMultipliers.GetValue(PlayerCount, 1.0f);
@@ -257,6 +271,16 @@ public:
     /** Difficulty -> reputation penalty when a patient leaves without treatment. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap PatientReputationPenalties;
+
+    /** Difficulty -> money penalty when a patient reaches treatment with missing required exams. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRDifficultyScalarMap MissingRequiredExamMoneyPenalties;
+
+    /** Difficulty -> reputation penalty when a patient reaches treatment with missing required exams. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRDifficultyScalarMap MissingRequiredExamReputationPenalties;
+
+
 
     /** Baseline penalty used when no difficulty-specific value is provided. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (ClampMin = "0.0"))

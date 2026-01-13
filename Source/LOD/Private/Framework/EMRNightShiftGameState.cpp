@@ -14,6 +14,7 @@
 #include "Framework/EMRNightShiftGameMode.h"
 #include "Data/EMRDifficultyTuningData.h"
 #include "Framework/EMRAssetManager.h"
+#include "GameplayEffectTypes.h"
 
 
 AEMRNightShiftGameState::AEMRNightShiftGameState()
@@ -57,11 +58,16 @@ void AEMRNightShiftGameState::BeginPlay()
     {
         return;
     }
-	
-	if (!InitTeamEffects.IsEmpty())
-	{
-		for (const TSubclassOf<UGameplayEffect>& Effect : InitTeamEffects)
-		{
+
+    TeamBudgetChangedHandle = ASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetBudgetAttribute())
+        .AddUObject(this, &ThisClass::HandleTeamBudgetChanged);
+    TeamReputationChangedHandle = ASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetReputationAttribute())
+        .AddUObject(this, &ThisClass::HandleTeamReputationChanged);
+
+        if (!InitTeamEffects.IsEmpty())
+        {
+                for (const TSubclassOf<UGameplayEffect>& Effect : InitTeamEffects)
+                {
 			FGameplayEffectContextHandle ContextHandle = ASC->MakeEffectContext();
 			FGameplayEffectSpecHandle EffectSpec = ASC->MakeOutgoingSpec(Effect, 1, ContextHandle);
 			ASC->ApplyGameplayEffectSpecToSelf(*EffectSpec.Data.Get());
@@ -532,6 +538,39 @@ void AEMRNightShiftGameState::SetNightShiftSelectionLocked(bool bLocked)
 	UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] SetNightShiftSelectionLocked %d"), bLocked);
         bNightShiftSelectionLocked = bLocked;
         OnRep_NightShiftSelectionLocked();
+}
+
+void AEMRNightShiftGameState::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+    {
+        if (TeamBudgetChangedHandle.IsValid())
+        {
+            ASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetBudgetAttribute())
+                .Remove(TeamBudgetChangedHandle);
+        }
+
+        if (TeamReputationChangedHandle.IsValid())
+        {
+            ASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetReputationAttribute())
+                .Remove(TeamReputationChangedHandle);
+        }
+    }
+
+    TeamBudgetChangedHandle.Reset();
+    TeamReputationChangedHandle.Reset();
+
+    Super::EndPlay(EndPlayReason);
+}
+
+void AEMRNightShiftGameState::HandleTeamBudgetChanged(const FOnAttributeChangeData& Data)
+{
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftGameState] Team budget changed: %.2f -> %.2f"), Data.OldValue, Data.NewValue);
+}
+
+void AEMRNightShiftGameState::HandleTeamReputationChanged(const FOnAttributeChangeData& Data)
+{
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftGameState] Team reputation changed: %.2f -> %.2f"), Data.OldValue, Data.NewValue);
 }
 
 void AEMRNightShiftGameState::SetNightShiftSelectionCommitted(bool bCommitted)

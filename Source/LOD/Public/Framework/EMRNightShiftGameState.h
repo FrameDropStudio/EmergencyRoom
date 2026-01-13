@@ -19,6 +19,7 @@ class UEMRPatientPoolSubsystem;
 class UCurveFloat;
 class UEMRDifficultyTuningData;
 class AEMRPatient;
+struct FOnAttributeChangeData;
 
 DECLARE_MULTICAST_DELEGATE(FOnNextNightShiftsAvailableChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionLockedChanged);
@@ -200,6 +201,7 @@ public:
 
 protected:
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "EMR|ASC")
@@ -208,8 +210,14 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "EMR|ASC")
 	TObjectPtr<UEMRTeamAttributeSet> TeamAttributeSet;
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|ASC")
-	TArray<TSubclassOf<UGameplayEffect>> InitTeamEffects;
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|ASC")
+        TArray<TSubclassOf<UGameplayEffect>> InitTeamEffects;
+
+        void HandleTeamBudgetChanged(const FOnAttributeChangeData& Data);
+        void HandleTeamReputationChanged(const FOnAttributeChangeData& Data);
+
+        FDelegateHandle TeamBudgetChangedHandle;
+        FDelegateHandle TeamReputationChangedHandle;
 
 	
 	/*-------------------------
