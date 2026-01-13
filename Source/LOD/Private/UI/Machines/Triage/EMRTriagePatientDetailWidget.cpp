@@ -12,6 +12,14 @@ void UEMRTriagePatientDetailWidget::NativeConstruct()
 	Super::NativeConstruct();
 
 	ExamButtonMap.Reset();
+	bNoExamNeeded = false;
+	if (CommonButton_NoExam)
+	{
+		CommonButton_NoExam->OnClicked().RemoveAll(this);
+		CommonButton_NoExam->OnClicked().AddUObject(this, &ThisClass::HandleNoExamClicked);
+		ExamButtonMap.Add(EMRTags::Abilities::Exam::None, CommonButton_NoExam);
+	}
+
 	if (CommonButton_CTScan)
 	{
 		CommonButton_CTScan->OnClicked().RemoveAll(this);
@@ -63,6 +71,11 @@ void UEMRTriagePatientDetailWidget::NativeDestruct()
 		CommonButton_Validate->OnClicked().RemoveAll(this);
 	}
 
+	if (CommonButton_NoExam)
+	{
+		CommonButton_NoExam->OnClicked().RemoveAll(this);
+	}
+
 	if (CommonButton_CTScan)
 	{
 		CommonButton_CTScan->OnClicked().RemoveAll(this);
@@ -90,6 +103,7 @@ void UEMRTriagePatientDetailWidget::NativeDestruct()
 
 	ExamButtonMap.Reset();
 	SelectedExamTags.Reset();
+	bNoExamNeeded = false;
 
 	ClearPatient();
 
@@ -154,7 +168,7 @@ void UEMRTriagePatientDetailWidget::HandleValidateClicked()
 		return;
 	}
 
-	if (SelectedExamTags.Num() == 0)
+	if (!bNoExamNeeded && SelectedExamTags.Num() == 0)
 	{
 		UpdateValidateButtonState();
 		return;
@@ -167,8 +181,22 @@ void UEMRTriagePatientDetailWidget::HandleValidateClicked()
 		return;
 	}
 
-    const TArray<FGameplayTag> ExamTags = SelectedExamTags.Array();
-    PC->Server_CompleteReceptionTask(ActivePatient.Get(), ExamTags, false);
+	const TArray<FGameplayTag> ExamTags = bNoExamNeeded
+		? TArray<FGameplayTag>{EMRTags::Abilities::Exam::None}
+		: SelectedExamTags.Array();
+	PC->Server_CompleteReceptionTask(ActivePatient.Get(), ExamTags, bNoExamNeeded);
+}
+
+void UEMRTriagePatientDetailWidget::HandleNoExamClicked()
+{
+	bNoExamNeeded = !bNoExamNeeded;
+	if (bNoExamNeeded)
+	{
+		SelectedExamTags.Reset();
+	}
+
+	UpdateExamButtonSelectionState();
+	UpdateValidateButtonState();
 }
 
 void UEMRTriagePatientDetailWidget::HandleCTScanClicked()
@@ -198,6 +226,11 @@ void UEMRTriagePatientDetailWidget::ToggleExamSelection(const FGameplayTag& Exam
 		return;
 	}
 
+	if (bNoExamNeeded)
+	{
+		return;
+	}
+
 	if (SelectedExamTags.Contains(ExamTag))
 	{
 		SelectedExamTags.Remove(ExamTag);
@@ -214,6 +247,7 @@ void UEMRTriagePatientDetailWidget::ToggleExamSelection(const FGameplayTag& Exam
 void UEMRTriagePatientDetailWidget::ResetExamSelection()
 {
 	SelectedExamTags.Reset();
+	bNoExamNeeded = false;
 	UpdateExamButtonSelectionState();
 }
 
@@ -223,8 +257,12 @@ void UEMRTriagePatientDetailWidget::UpdateExamButtonSelectionState()
 	{
 		if (Pair.Value)
 		{
-			const bool bIsSelected = SelectedExamTags.Contains(Pair.Key);
+			const bool bIsNoneTag = Pair.Key.MatchesTagExact(EMRTags::Abilities::Exam::None);
+			const bool bHasExamSelection = SelectedExamTags.Num() > 0;
+			const bool bIsSelected = bIsNoneTag ? bNoExamNeeded : SelectedExamTags.Contains(Pair.Key);
+			const bool bEnabled = bIsNoneTag ? !bHasExamSelection : !bNoExamNeeded;
 			Pair.Value->SetIsSelected(bIsSelected);
+			Pair.Value->SetIsEnabled(bEnabled);
 		}
 	}
 }
@@ -233,7 +271,7 @@ void UEMRTriagePatientDetailWidget::UpdateValidateButtonState()
 {
 	if (CommonButton_Validate)
 	{
-		const bool bHasSelection = SelectedExamTags.Num() > 0;
+		const bool bHasSelection = bNoExamNeeded || SelectedExamTags.Num() > 0;
 		const bool bHasPatient = ActivePatient.IsValid();
 		CommonButton_Validate->SetIsEnabled(bHasSelection && bHasPatient);
 	}

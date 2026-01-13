@@ -32,6 +32,7 @@ protected:
 private:
 	void HandleCloseClicked();
 	void HandleValidateClicked();
+	void HandleNoExamClicked();
 	void HandleCTScanClicked();
 	void HandleXRayClicked();
 	void HandleUltrasoundClicked();
@@ -52,6 +53,9 @@ private:
 	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Close = nullptr;
 
 	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_NoExam = nullptr;
+
+	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_CTScan = nullptr;
 
 	UPROPERTY(meta = (BindWidget))
@@ -68,6 +72,9 @@ private:
 
 	UPROPERTY()
 	TSet<FGameplayTag> SelectedExamTags;
+
+	UPROPERTY()
+	bool bNoExamNeeded = false;
 
 	UPROPERTY()
 	TObjectPtr<UEMRPatientUIController> ActiveUIController = nullptr;
