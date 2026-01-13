@@ -30,7 +30,44 @@
 #include "Interfaces/EMRGameplayEventInterface.h"
 #include "InputCoreTypes.h"
 #include "Components/WidgetComponent.h"
+#include "Components/PrimitiveComponent.h"
+#include "Components/SkinnedMeshComponent.h"
 #include "EngineUtils.h"
+
+namespace
+{
+    void GatherAttachedActors(AActor* RootActor, TArray<AActor*>& OutActors)
+    {
+        if (!RootActor)
+        {
+            return;
+        }
+
+        TArray<AActor*> Stack;
+        Stack.Add(RootActor);
+
+        while (!Stack.IsEmpty())
+        {
+            AActor* Current = Stack.Pop(EAllowShrinking::No);
+            if (!Current || OutActors.Contains(Current))
+            {
+                continue;
+            }
+
+            OutActors.Add(Current);
+
+            TArray<AActor*> Attached;
+            Current->GetAttachedActors(Attached);
+            for (AActor* Child : Attached)
+            {
+                if (Child && !OutActors.Contains(Child))
+                {
+                    Stack.Add(Child);
+                }
+            }
+        }
+    }
+}
 
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
@@ -261,7 +298,7 @@ void AEMRPlayerCharacter::SetIsSeated(bool bInIsSeated)
     bIsSeated = bInIsSeated;
     UE_LOG(LogTemp, Log, TEXT("[ReceptionSeat] %s SetIsSeated=%d (Local=%d)"),
         *GetName(), bIsSeated ? 1 : 0, IsLocallyControlled() ? 1 : 0);
-    ApplySeatedAbsoluteScale(bIsSeated);
+    RefreshSeatedRenderState();
     HandleSeatedCameraStateChanged();
     UpdateTickState();
 
@@ -343,40 +380,42 @@ void AEMRPlayerCharacter::ServerSetLookTargetLocation_Implementation(const FVect
 
 void AEMRPlayerCharacter::OnRep_IsSeated()
 {
-    ApplySeatedAbsoluteScale(bIsSeated);
+    RefreshSeatedRenderState();
     HandleSeatedCameraStateChanged();
 }
 
-void AEMRPlayerCharacter::ApplySeatedAbsoluteScale(bool bEnable)
+void AEMRPlayerCharacter::RefreshSeatedRenderState()
 {
-    USceneComponent* PlayerRoot = GetRootComponent();
-    if (!PlayerRoot)
+    TArray<AActor*> ActorHierarchy;
+    GatherAttachedActors(this, ActorHierarchy);
+    for (AActor* HierarchyActor : ActorHierarchy)
     {
-        return;
-    }
-
-    if (bEnable)
-    {
-        if (!bCachedSeatedAbsoluteScale)
+        if (!HierarchyActor)
         {
-            bSeatedOriginalAbsoluteScale = PlayerRoot->IsUsingAbsoluteScale();
-            bCachedSeatedAbsoluteScale = true;
+            continue;
         }
 
-        PlayerRoot->SetUsingAbsoluteScale(true);
-        return;
-    }
+        TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(HierarchyActor);
+        for (UPrimitiveComponent* Component : PrimitiveComponents)
+        {
+            if (!Component)
+            {
+                continue;
+            }
 
-    if (!bCachedSeatedAbsoluteScale)
-    {
-        return;
-    }
+            if (USkinnedMeshComponent* Skinned = Cast<USkinnedMeshComponent>(Component))
+            {
+                Skinned->InvalidateCachedBounds();
+            }
 
-    PlayerRoot->SetUsingAbsoluteScale(bSeatedOriginalAbsoluteScale);
-    bCachedSeatedAbsoluteScale = false;
+            Component->UpdateBounds();
+            Component->MarkRenderTransformDirty();
+            Component->MarkRenderDynamicDataDirty();
+        }
+    }
 }
 
-USkeletalMeshComponent* AEMRPlayerCharacter::ResolveSeatedCameraMesh() const    
+USkeletalMeshComponent* AEMRPlayerCharacter::ResolveSeatedCameraMesh() const
 {
         UActorComponent* Component = SeatedCameraMesh.GetComponent(const_cast<AEMRPlayerCharacter*>(this));
         return Cast<USkeletalMeshComponent>(Component);

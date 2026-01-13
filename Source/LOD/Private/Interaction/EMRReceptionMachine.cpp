@@ -134,9 +134,13 @@ void AEMRReceptionMachine::SeatPlayer(AEMRPlayerCharacter* Player)
         *SeatTransform.GetLocation().ToString(),
         *GetNameSafe(AttachComponent),
         *GetNameSafe(SeatPoint));
-    Player->SetActorTransform(SeatTransform, false, nullptr, ETeleportType::TeleportPhysics);
+    Player->SetActorLocationAndRotation(
+        SeatTransform.GetLocation(),
+        SeatTransform.GetRotation().Rotator(),
+        false,
+        nullptr,
+        ETeleportType::TeleportPhysics);
     Player->AttachToComponent(AttachComponent, FAttachmentTransformRules::KeepWorldTransform);
-    ApplySeatedPlayerAbsoluteScale(Player, true);
 
     if (AController* Controller = Player->GetController())
     {
@@ -186,9 +190,14 @@ void AEMRReceptionMachine::UnseatPlayer(AEMRPlayerCharacter* Player)
     if (ExitPoint)
     {
         UE_LOG(LogTemp, Log, TEXT("[ReceptionSeat] UnseatPlayer moving to ExitPoint %s"), *ExitPoint->GetComponentLocation().ToString());
-        Player->SetActorTransform(ExitPoint->GetComponentTransform(), false, nullptr, ETeleportType::TeleportPhysics);
+        const FTransform ExitTransform = ExitPoint->GetComponentTransform();
+        Player->SetActorLocationAndRotation(
+            ExitTransform.GetLocation(),
+            ExitTransform.GetRotation().Rotator(),
+            false,
+            nullptr,
+            ETeleportType::TeleportPhysics);
     }
-    ApplySeatedPlayerAbsoluteScale(Player, false);
 
     Player->SetIsSeated(false);
 
@@ -215,15 +224,10 @@ void AEMRReceptionMachine::OnRep_SeatedPlayer()
     if (SeatedPlayer)
     {
         AttachSeatMeshToPlayer(SeatedPlayer.Get());
-        ApplySeatedPlayerAbsoluteScale(SeatedPlayer.Get(), true);
     }
     else
     {
         DetachSeatMeshToOriginal();
-        if (CachedSeatedPlayerForScale.IsValid())
-        {
-            ApplySeatedPlayerAbsoluteScale(CachedSeatedPlayerForScale.Get(), false);
-        }
     }
 }
 
@@ -282,42 +286,6 @@ void AEMRReceptionMachine::DetachSeatMeshToOriginal()
     SetActorTickEnabled(false);
     bSeatMeshAttachCached = false;
     SeatMeshOriginalAttachParent = nullptr;
-}
-
-void AEMRReceptionMachine::ApplySeatedPlayerAbsoluteScale(AEMRPlayerCharacter* Player, bool bEnable)
-{
-    if (!Player)
-    {
-        return;
-    }
-
-    USceneComponent* PlayerRoot = Player->GetRootComponent();
-    if (!PlayerRoot)
-    {
-        return;
-    }
-
-    if (bEnable)
-    {
-        if (!bCachedSeatedPlayerAbsoluteScale || CachedSeatedPlayerForScale.Get() != Player)
-        {
-            bSeatedPlayerOriginalAbsoluteScale = PlayerRoot->IsUsingAbsoluteScale();
-            bCachedSeatedPlayerAbsoluteScale = true;
-            CachedSeatedPlayerForScale = Player;
-        }
-
-        PlayerRoot->SetUsingAbsoluteScale(true);
-        return;
-    }
-
-    if (!bCachedSeatedPlayerAbsoluteScale || CachedSeatedPlayerForScale.Get() != Player)
-    {
-        return;
-    }
-
-    PlayerRoot->SetUsingAbsoluteScale(bSeatedPlayerOriginalAbsoluteScale);
-    bCachedSeatedPlayerAbsoluteScale = false;
-    CachedSeatedPlayerForScale = nullptr;
 }
 
 void AEMRReceptionMachine::UpdateSeatMeshYawFromPlayer()

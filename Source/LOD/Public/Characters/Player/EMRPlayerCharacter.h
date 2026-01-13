@@ -106,6 +106,7 @@ protected:
     float FixedCapsuleHalfHeight = 96.f;
 
 private:
+    void RefreshSeatedRenderState();
     UPROPERTY(VisibleAnywhere, Category = "EMR|Essential Variables")
     TWeakObjectPtr<APlayerController> CachedPlayerController;
 	
@@ -120,13 +121,6 @@ private:
         bool bSavedUseControllerRotationYaw = false;
         bool bHasSavedSeatedRotation = false;
 
-        void ApplySeatedAbsoluteScale(bool bEnable);
-
-        UPROPERTY(Transient)
-        bool bCachedSeatedAbsoluteScale = false;
-
-        UPROPERTY(Transient)
-        bool bSeatedOriginalAbsoluteScale = false;
 
 
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
