@@ -3,6 +3,8 @@
 #include "Framework/EMRHubGameState.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
 #include "Characters/Player/EMRPlayerState.h"
+#include "GAS/EMRTags.h"
+#include "Interfaces/EMRSeatedAnimationInterface.h"
 #include "Components/ArrowComponent.h"
 #include "Components/SceneComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -15,6 +17,8 @@ AEMRHubPlayerSlot::AEMRHubPlayerSlot()
 {
     bReplicates = true;
     bAlwaysRelevant = true;
+
+    SeatAnimationTag = EMRTags::SeatAnimation::Hub;
 
     SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
     SetRootComponent(SceneRoot);
@@ -230,6 +234,11 @@ void AEMRHubPlayerSlot::SeatPawn(APawn* Pawn)
 
     if (AEMRPlayerCharacter* PlayerCharacter = Cast<AEMRPlayerCharacter>(Pawn))
     {
+        if (Pawn->GetClass()->ImplementsInterface(UEMRSeatedAnimationInterface::StaticClass()))
+        {
+            IEMRSeatedAnimationInterface::Execute_SetSeatedAnimationTag(Pawn, SeatAnimationTag);
+        }
+
         PlayerCharacter->SetIsSeated(true);
 
         if (UCharacterMovementComponent* MovementComponent = PlayerCharacter->GetCharacterMovement())
@@ -251,6 +260,11 @@ void AEMRHubPlayerSlot::UnseatPawn(APawn* Pawn)
     if (AEMRPlayerCharacter* PlayerCharacter = Cast<AEMRPlayerCharacter>(Pawn))
     {
         PlayerCharacter->SetIsSeated(false);
+
+        if (Pawn->GetClass()->ImplementsInterface(UEMRSeatedAnimationInterface::StaticClass()))
+        {
+            IEMRSeatedAnimationInterface::Execute_SetSeatedAnimationTag(Pawn, FGameplayTag());
+        }
 
         if (UCharacterMovementComponent* MovementComponent = PlayerCharacter->GetCharacterMovement())
         {

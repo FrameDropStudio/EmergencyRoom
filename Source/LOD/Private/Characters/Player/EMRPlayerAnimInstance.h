@@ -4,10 +4,12 @@
 
 #include "CoreMinimal.h"
 #include "Animation/AnimInstance.h"
+#include "GameplayTagContainer.h"
 #include "EMRPlayerAnimInstance.generated.h"
 
 class UCharacterMovementComponent;
 class AEMRPlayerCharacter;
+class UAnimSequenceBase;
 /**
  * 
  */
@@ -30,6 +32,20 @@ public:
 	bool IsFalling;
 	UPROPERTY(BlueprintReadOnly, Category = "Locomotion")
 	bool IsSeated;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Locomotion")
+	FGameplayTag SeatedAnimationTag;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Locomotion")
+    TObjectPtr<UAnimSequenceBase> DefaultSeatedAnimation = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Locomotion")
+	TMap<FGameplayTag, TObjectPtr<UAnimSequenceBase>> SeatedAnimationMap;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Locomotion")
+	TObjectPtr<UAnimSequenceBase> ActiveSeatedAnimation = nullptr;
+
+
 	
         UPROPERTY(BlueprintReadOnly, Category = "Character")
         AEMRPlayerCharacter* PlayerCharacter;

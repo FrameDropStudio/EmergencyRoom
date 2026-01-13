@@ -5,14 +5,18 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/WidgetComponent.h"
+#include "GAS/EMRTags.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "Interfaces/EMRSeatedAnimationInterface.h"
 #include "Net/UnrealNetwork.h"
 
 AEMRReceptionMachine::AEMRReceptionMachine()
 {
     PrimaryActorTick.bCanEverTick = true;
     SetActorTickEnabled(false);
+
+    SeatAnimationTag = EMRTags::SeatAnimation::Reception;
 
     TriageWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("TriageWidget"));
     TriageWidgetComponent->SetupAttachment(GetRootComponent());
@@ -144,6 +148,11 @@ void AEMRReceptionMachine::SeatPlayer(AEMRPlayerCharacter* Player)
         }
     }
 
+    if (Player->GetClass()->ImplementsInterface(UEMRSeatedAnimationInterface::StaticClass()))
+    {
+        IEMRSeatedAnimationInterface::Execute_SetSeatedAnimationTag(Player, SeatAnimationTag);
+    }
+
     Player->SetIsSeated(true);
     Player->SetSeatedRotateBodyWithCamera(true);
 
@@ -181,6 +190,12 @@ void AEMRReceptionMachine::UnseatPlayer(AEMRPlayerCharacter* Player)
     ApplySeatedPlayerAbsoluteScale(Player, false);
 
     Player->SetIsSeated(false);
+
+    if (Player->GetClass()->ImplementsInterface(UEMRSeatedAnimationInterface::StaticClass()))
+    {
+        IEMRSeatedAnimationInterface::Execute_SetSeatedAnimationTag(Player, FGameplayTag());
+    }
+
     Player->SetSeatedRotateBodyWithCamera(false);
 
     if (UCharacterMovementComponent* MovementComponent = Player->GetCharacterMovement())

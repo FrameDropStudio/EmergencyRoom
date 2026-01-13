@@ -6,13 +6,22 @@
 namespace EMRTags
 {
 
-        // ------------------------------------------------------------------------
-        // Components
-        // ------------------------------------------------------------------------
-        namespace Component
-        {
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(TreatmentAttachment);
-        }
+    // ------------------------------------------------------------------------
+    // Components
+    // ------------------------------------------------------------------------
+    namespace Component
+    {
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(TreatmentAttachment);
+    }
+
+    // ------------------------------------------------------------------------
+    // Seat Animation
+    // ------------------------------------------------------------------------
+    namespace SeatAnimation
+    {
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Hub);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Reception);
+    }
 
         // ------------------------------------------------------------------------
         // GameplayMessageSubsystem

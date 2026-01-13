@@ -3,7 +3,9 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Engine/EngineTypes.h"
+#include "GameplayTagContainer.h"
 #include "GAS/EMRGASConfig.h"
+#include "Interfaces/EMRSeatedAnimationInterface.h"
 
 #include "EMRPlayerCharacter.generated.h"
 
@@ -42,7 +44,7 @@ struct FHitResult;
 
 
 UCLASS()
-class AEMRPlayerCharacter : public ACharacter
+class AEMRPlayerCharacter : public ACharacter, public IEMRSeatedAnimationInterface
 {
         GENERATED_BODY()
 
@@ -68,6 +70,15 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "EMR|Movement")
     bool IsSeated() const { return bIsSeated; }
+
+    UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "EMR|Movement")
+    void SetSeatedAnimationTag(const FGameplayTag& InTag);
+
+    UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "EMR|Movement")
+    FGameplayTag GetSeatedAnimationTag() const;
+
+    virtual void SetSeatedAnimationTag_Implementation(const FGameplayTag& InTag) override;
+    virtual FGameplayTag GetSeatedAnimationTag_Implementation() const override;
 
     UFUNCTION(BlueprintPure, Category = "EMR|View")
     USkeletalMeshComponent* GetPlayerMeshComponentForSeating() const;
@@ -96,8 +107,11 @@ private:
     TWeakObjectPtr<APlayerController> CachedPlayerController;
 	
 
-	UPROPERTY(ReplicatedUsing = "OnRep_IsSeated", VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Movement", meta = (AllowPrivateAccess = "true"))
+    UPROPERTY(ReplicatedUsing = "OnRep_IsSeated", VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Movement", meta = (AllowPrivateAccess = "true"))
         bool bIsSeated = false;
+
+    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Movement", meta = (AllowPrivateAccess = "true"))
+    FGameplayTag SeatedAnimationTag;
 
         bool bSeatedRotateBodyWithCamera = false;
         bool bSavedUseControllerRotationYaw = false;

@@ -14,6 +14,7 @@ UEMRPlayerAnimInstance::UEMRPlayerAnimInstance()
     IsMoving = false;
     GroundSpeed = 0.f;
     LookTargetLocation = FVector::ZeroVector;
+    ActiveSeatedAnimation = nullptr;
 }
 
 
@@ -49,10 +50,27 @@ void UEMRPlayerAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
     if (PlayerCharacter)
     {
         IsSeated = PlayerCharacter->IsSeated();
+        SeatedAnimationTag = PlayerCharacter->GetSeatedAnimationTag();
         LookTargetLocation = IsSeated ? PlayerCharacter->GetLookTargetLocation() : FVector::ZeroVector;
     }
     else
     {
         LookTargetLocation = FVector::ZeroVector;
+    }
+
+    if (IsSeated)
+    {
+        if (const TObjectPtr<UAnimSequenceBase>* FoundSequence = SeatedAnimationMap.Find(SeatedAnimationTag))
+        {
+            ActiveSeatedAnimation = *FoundSequence;
+        }
+        else
+        {
+            ActiveSeatedAnimation = DefaultSeatedAnimation;
+        }
+    }
+    else
+    {
+        ActiveSeatedAnimation = nullptr;
     }
 }

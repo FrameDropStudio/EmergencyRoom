@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Interaction/EMRBaseMachine.h"
+#include "GameplayTagContainer.h"
 #include "EMRReceptionMachine.generated.h"
 
 class UWidgetComponent;
@@ -68,6 +69,11 @@ protected:
 
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Machine|Reception")
         TObjectPtr<USceneComponent> SeatAttachComponent = nullptr;
+
+        UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Machine|Reception")
+        FGameplayTag SeatAnimationTag;
+
+
 
         UPROPERTY(ReplicatedUsing = "OnRep_SeatedPlayer")
         TObjectPtr<AEMRPlayerCharacter> SeatedPlayer = nullptr;

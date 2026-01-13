@@ -12,6 +12,15 @@ namespace EMRTags
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(TreatmentAttachment, "EMR.Component.TreatmentAttachment", "Tag added to dynamic components attached to patients so they can be cleaned up when pooled");
     }
 
+    // ------------------------------------------------------------------------
+    // Seat Animation
+    // ------------------------------------------------------------------------
+    namespace SeatAnimation
+    {
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Hub, "EMR.SeatAnimation.Hub", "Seat animation for hub seating");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Reception, "EMR.SeatAnimation.Reception", "Seat animation for reception seating");
+    }
+
 
     // ------------------------------------------------------------------------
     // GameplayMessageSubsystem

@@ -247,6 +247,7 @@ void AEMRPlayerCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
     DOREPLIFETIME(AEMRPlayerCharacter, bIsSeated);
+    DOREPLIFETIME(AEMRPlayerCharacter, SeatedAnimationTag);
     DOREPLIFETIME_CONDITION(AEMRPlayerCharacter, LookTargetLocation, COND_SkipOwner);
 }
 
@@ -271,11 +272,26 @@ void AEMRPlayerCharacter::SetIsSeated(bool bInIsSeated)
     {
         SetSeatedRotateBodyWithCamera(false);
     }
+
+    if (!bIsSeated)
+    {
+        SeatedAnimationTag = FGameplayTag();
+    }
 }
 
 void AEMRPlayerCharacter::ServerSetIsSeated_Implementation(bool bInIsSeated)    
 {
     SetIsSeated(bInIsSeated);
+}
+
+void AEMRPlayerCharacter::SetSeatedAnimationTag_Implementation(const FGameplayTag& InTag)
+{
+    SeatedAnimationTag = InTag;
+}
+
+FGameplayTag AEMRPlayerCharacter::GetSeatedAnimationTag_Implementation() const
+{
+    return SeatedAnimationTag;
 }
 
 USkeletalMeshComponent* AEMRPlayerCharacter::GetPlayerMeshComponentForSeating() const

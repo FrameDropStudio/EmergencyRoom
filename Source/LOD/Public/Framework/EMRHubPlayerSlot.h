@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "GameplayTagContainer.h"
 #include "EMRHubPlayerSlot.generated.h"
 
 class APlayerState;
@@ -59,6 +60,11 @@ protected:
 
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "EMR|Hub")
     int32 SlotIndex = 0;
+
+    UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "EMR|Hub")
+    FGameplayTag SeatAnimationTag;
+
+
 
     UPROPERTY(ReplicatedUsing = OnRep_AssignedPlayerState)
     APlayerState* AssignedPlayerState = nullptr;
