@@ -80,6 +80,7 @@ private:
     void DetachSeatMeshToOriginal();
     void UpdateSeatMeshYawFromPlayer();
     void ApplySeatMeshYawOffset();
+    void ApplySeatedPlayerAbsoluteScale(AEMRPlayerCharacter* Player, bool bEnable);
 
     UFUNCTION()
     void OnRep_SeatMeshYawOffset();
@@ -104,5 +105,14 @@ private:
 
     UPROPERTY(ReplicatedUsing = "OnRep_SeatMeshYawOffset")
     float SeatMeshYawOffset = 0.f;
+
+    UPROPERTY(Transient)
+    bool bCachedSeatedPlayerAbsoluteScale = false;
+
+    UPROPERTY(Transient)
+    bool bSeatedPlayerOriginalAbsoluteScale = false;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRPlayerCharacter> CachedSeatedPlayerForScale;
 
 };
