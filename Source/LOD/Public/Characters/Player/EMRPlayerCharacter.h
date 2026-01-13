@@ -92,6 +92,9 @@ public:
     UFUNCTION(Server, Reliable)
     void ServerSetLookTargetLocation(const FVector& InLocation);
 
+    UFUNCTION(Server, Reliable)
+    void Server_RequestReceptionUnseat(AEMRReceptionMachine* ReceptionMachine);
+
     UFUNCTION()
     void OnRep_IsSeated();
 
@@ -116,6 +119,15 @@ private:
         bool bSeatedRotateBodyWithCamera = false;
         bool bSavedUseControllerRotationYaw = false;
         bool bHasSavedSeatedRotation = false;
+
+        void ApplySeatedAbsoluteScale(bool bEnable);
+
+        UPROPERTY(Transient)
+        bool bCachedSeatedAbsoluteScale = false;
+
+        UPROPERTY(Transient)
+        bool bSeatedOriginalAbsoluteScale = false;
+
 
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
 	TObjectPtr<UEMRInteractableDetectionComponent> InteractableDetectionComponent = nullptr;

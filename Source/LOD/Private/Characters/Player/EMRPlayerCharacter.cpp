@@ -261,6 +261,7 @@ void AEMRPlayerCharacter::SetIsSeated(bool bInIsSeated)
     bIsSeated = bInIsSeated;
     UE_LOG(LogTemp, Log, TEXT("[ReceptionSeat] %s SetIsSeated=%d (Local=%d)"),
         *GetName(), bIsSeated ? 1 : 0, IsLocallyControlled() ? 1 : 0);
+    ApplySeatedAbsoluteScale(bIsSeated);
     HandleSeatedCameraStateChanged();
     UpdateTickState();
 
@@ -342,7 +343,37 @@ void AEMRPlayerCharacter::ServerSetLookTargetLocation_Implementation(const FVect
 
 void AEMRPlayerCharacter::OnRep_IsSeated()
 {
-        HandleSeatedCameraStateChanged();
+    ApplySeatedAbsoluteScale(bIsSeated);
+    HandleSeatedCameraStateChanged();
+}
+
+void AEMRPlayerCharacter::ApplySeatedAbsoluteScale(bool bEnable)
+{
+    USceneComponent* PlayerRoot = GetRootComponent();
+    if (!PlayerRoot)
+    {
+        return;
+    }
+
+    if (bEnable)
+    {
+        if (!bCachedSeatedAbsoluteScale)
+        {
+            bSeatedOriginalAbsoluteScale = PlayerRoot->IsUsingAbsoluteScale();
+            bCachedSeatedAbsoluteScale = true;
+        }
+
+        PlayerRoot->SetUsingAbsoluteScale(true);
+        return;
+    }
+
+    if (!bCachedSeatedAbsoluteScale)
+    {
+        return;
+    }
+
+    PlayerRoot->SetUsingAbsoluteScale(bSeatedOriginalAbsoluteScale);
+    bCachedSeatedAbsoluteScale = false;
 }
 
 USkeletalMeshComponent* AEMRPlayerCharacter::ResolveSeatedCameraMesh() const    
@@ -684,6 +715,12 @@ bool AEMRPlayerCharacter::TryHandleReceptionCancelInput(EAbilityInputID AbilityI
         return false;
     }
 
+    if (!HasAuthority())
+    {
+        Server_RequestReceptionUnseat(ReceptionMachine);
+        return true;
+    }
+
     if (!ReceptionMachine->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
     {
         return false;
@@ -701,6 +738,21 @@ bool AEMRPlayerCharacter::TryHandleReceptionCancelInput(EAbilityInputID AbilityI
     }
 
     return false;
+}
+
+void AEMRPlayerCharacter::Server_RequestReceptionUnseat_Implementation(AEMRReceptionMachine* ReceptionMachine)
+{
+    if (!HasAuthority() || !ReceptionMachine)
+    {
+        return;
+    }
+
+    if (ReceptionMachine->GetSeatedPlayer() != this)
+    {
+        return;
+    }
+
+    ReceptionMachine->UnseatPlayer(this);
 }
 
 AEMRReceptionMachine* AEMRPlayerCharacter::FindSeatedReceptionMachine() const

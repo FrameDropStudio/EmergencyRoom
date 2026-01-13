@@ -15,6 +15,7 @@ AEMRReceptionMachine::AEMRReceptionMachine()
 {
     PrimaryActorTick.bCanEverTick = true;
     SetActorTickEnabled(false);
+    bReplicates = true;
 
     SeatAnimationTag = EMRTags::SeatAnimation::Reception;
 

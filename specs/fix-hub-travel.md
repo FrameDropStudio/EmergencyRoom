@@ -36,6 +36,10 @@ In packaged builds, clients travel from LobbyMap to HubMap but are not placed on
 - `Source/LOD/Private/Framework/EMRHubGameMode.cpp` - assigns hub slots for players in BeginPlay/PostLogin and when hub slots register.
 - `Source/LOD/Private/Framework/EMRHubGameState.cpp` - manages hub slot cache and assigns slots to player states.
 - `Source/LOD/Private/Framework/EMRHubPlayerSlot.cpp` - hub slot actor registers with game state and seats pawns when assigned.
+- `Source/LOD/Private/Interaction/EMRReceptionMachine.cpp` - updates `SeatMeshYawOffset` on the server and applies rotation on clients.
+- `Source/LOD/Public/Interaction/EMRReceptionMachine.h` - declares replicated `SeatedPlayer` and `SeatMeshYawOffset`.
+- `Source/LOD/Private/Characters/Player/EMRPlayerCharacter.cpp` - handles cancel input and sends gameplay events for reception seating.
+- `Source/LOD/Public/Characters/Player/EMRPlayerCharacter.h` - declares seated state and server RPCs for seat handling.
 
 ### Existing Patterns
 - Slot assignment is authoritative in GameState and triggered from GameMode on PostLogin, BeginPlay, and slot registration callbacks.
@@ -47,114 +51,174 @@ In packaged builds, clients travel from LobbyMap to HubMap but are not placed on
 
 ---
 
+## User Feedback
+- Client seated character scales with the reception seat mesh; host does not.
+
+---
+
 ## Technical Specs
 
 ### Affected Files
-- `Source/LOD/Public/Framework/EMRHubGameMode.h` - add seamless travel hook declaration for hub slot assignment.
-- `Source/LOD/Private/Framework/EMRHubGameMode.cpp` - assign/queue hub slots for seamless-travel players on server.
+- `Source/LOD/Public/Characters/Player/EMRPlayerCharacter.h` - add seated absolute-scale cache + helper declaration.
+- `Source/LOD/Private/Characters/Player/EMRPlayerCharacter.cpp` - apply absolute-scale updates on seat/unseat for clients and server.
 
 ### Data Structures
 ```cpp
-// Source/LOD/Public/Framework/EMRHubGameMode.h
-class AController;
+// Source/LOD/Public/Characters/Player/EMRPlayerCharacter.h
+void ApplySeatedAbsoluteScale(bool bEnable);
 
-class AEMRHubGameMode : public AGameModeBase
+UPROPERTY(Transient)
+bool bCachedSeatedAbsoluteScale = false;
+
+UPROPERTY(Transient)
+bool bSeatedOriginalAbsoluteScale = false;
+
+// Source/LOD/Private/Characters/Player/EMRPlayerCharacter.cpp
+void AEMRPlayerCharacter::ApplySeatedAbsoluteScale(bool bEnable)
 {
-    // ...
-    virtual void HandleSeamlessTravelPlayer(AController*& C) override;
-    // ...
-};
-
-// Source/LOD/Private/Framework/EMRHubGameMode.cpp
-void AEMRHubGameMode::HandleSeamlessTravelPlayer(AController*& C)
-{
-    Super::HandleSeamlessTravelPlayer(C);
-
-    if (!HasAuthority() || !C)
+    USceneComponent* PlayerRoot = GetRootComponent();
+    if (!PlayerRoot)
     {
         return;
     }
 
-    APlayerState* PlayerState = C->PlayerState;
-    if (!PlayerState)
+    if (bEnable)
     {
-        return;
-    }
-
-    if (AEMRHubGameState* HubGameState = GetHubGameState())
-    {
-        if (!HubGameState->AssignSlotToPlayer(PlayerState))
+        if (!bCachedSeatedAbsoluteScale)
         {
-            PendingPlayerStates.AddUnique(PlayerState);
+            bSeatedOriginalAbsoluteScale = PlayerRoot->IsUsingAbsoluteScale();
+            bCachedSeatedAbsoluteScale = true;
         }
+
+        PlayerRoot->SetUsingAbsoluteScale(true);
+        return;
     }
+
+    if (!bCachedSeatedAbsoluteScale)
+    {
+        return;
+    }
+
+    PlayerRoot->SetUsingAbsoluteScale(bSeatedOriginalAbsoluteScale);
+    bCachedSeatedAbsoluteScale = false;
 }
 ```
 
 ### Implementation Steps
-1. In `AEMRHubGameMode` header, forward-declare `AController` and declare `HandleSeamlessTravelPlayer` override.
-2. In `AEMRHubGameMode.cpp`, implement `HandleSeamlessTravelPlayer` to:
-   - call `Super::HandleSeamlessTravelPlayer` first,
-   - verify authority and valid `APlayerState`,
-   - attempt `AssignSlotToPlayer`, and if it fails, add to `PendingPlayerStates`.
-3. Keep existing `OnHubSlotRegistered` handling (already calls `TryAssignPendingPlayers`) so queued players get seated once slots register.
+1. In `AEMRPlayerCharacter` header, add `ApplySeatedAbsoluteScale` plus transient cache fields for the root component’s original absolute-scale flag.
+2. In `SetIsSeated`, call `ApplySeatedAbsoluteScale(bIsSeated)` immediately after updating `bIsSeated`.
+3. In `OnRep_IsSeated`, call `ApplySeatedAbsoluteScale(bIsSeated)` so clients apply the same absolute-scale behavior when replication arrives.
+4. Keep reception machine seating flow unchanged; the player handles its own absolute scale once seated.
 
 ### WorldEvents
-- **Hub seating (server)**: `AEMRHubGameMode::HandleSeamlessTravelPlayer` -> `AEMRHubGameState::AssignSlotToPlayer` -> `AEMRHubPlayerSlot::AssignPlayerState` -> `OnRep_AssignedPlayerState` updates clients.
-- **Slot availability**: `AEMRHubPlayerSlot::BeginPlay` -> `AEMRHubGameState::RegisterHubSlot` -> `AEMRHubGameMode::HandleHubSlotRegistered` -> `TryAssignPendingPlayers`.
+- **Seat (server)**: `AEMRReceptionMachine::SeatPlayer` -> `AEMRPlayerCharacter::SetIsSeated(true)` -> `ApplySeatedAbsoluteScale(true)` on server.
+- **Seat (clients)**: `bIsSeated` replication -> `AEMRPlayerCharacter::OnRep_IsSeated` -> `ApplySeatedAbsoluteScale(true)` on clients.
+- **Unseat (all)**: `SetIsSeated(false)` / `OnRep_IsSeated` -> `ApplySeatedAbsoluteScale(false)` restores original root settings.
 
 ### Critical Constraints
-- All hub slot assignment remains server-authoritative.
-- Do not alter travel flow (still server travel with seamless travel in packaged builds).
-- Do not assign slots on clients or from UI.
+- Seat state remains server-authoritative; this change only adjusts local component flags.
+- Do not change reception machine seat logic or attachment rules.
+- No new polling or tick; only seat state change hooks.
 
 ### Edge Cases
-- `HandleSeamlessTravelPlayer` called with null controller or missing PlayerState: do nothing.
-- Hub slots not yet registered when players arrive: players are queued in `PendingPlayerStates` and assigned when slots register.
-- Player already assigned: `AssignSlotToPlayer` returns true and no pending entry is added.
+- Root component missing -> `ApplySeatedAbsoluteScale` no-ops.
+- Multiple seat/unseat cycles -> cached absolute scale is restored each time.
+- If another system relies on absolute-scale overrides, the cached restore preserves prior state.
 
 ### Acceptance Criteria
-- After Lobby -> Hub travel, each connected player is seated in a hub slot once a slot is available.
-- Works in packaged builds for host and clients.
-- Players are not blocked from travel even if slots are temporarily unavailable.
+- When a client seats at reception, their character scale remains consistent (no scaling with the seat mesh).
+- Host and clients observe the same character scale while seated and after unseating.
 
 ---
 
 ## Assumptions
-- [ ] Lobby -> Hub travel uses seamless travel in packaged builds, so `HandleSeamlessTravelPlayer` runs for existing players.
-- [ ] Hub map uses `AEMRHubGameMode` (not overridden by a different GameMode that omits this logic).
+- [ ] `AEMRPlayerCharacter::OnRep_IsSeated` fires on clients whenever seating changes.
+- [ ] The player root component honors `SetUsingAbsoluteScale(true)` to prevent inherited scale from the seat attachment.
 
 ---
 
 ## Rejected Approaches
 
-### Approach: Override `PostSeamlessTravel` and re-run `AssignSlotsForExistingPlayers`
-**Tried**: Considered reassigning slots by looping `PlayerArray` after seamless travel.
-**Failed because**: It still depends on PlayerArray timing and doesn’t catch late-loaded controllers as reliably as `HandleSeamlessTravelPlayer`.
-**Lesson**: Use the per-controller seamless travel hook for consistent server-side assignment.
+### Approach: Replicate the SeatMesh component transform directly
+**Tried**: Considered enabling component transform replication for `SeatMesh`.
+**Failed because**: Adds unnecessary replication for a static actor; `SeatMeshYawOffset` already exists for a narrow, controlled rotation update.
+**Lesson**: Keep replication data minimal and leverage the existing yaw offset flow.
 
-### Approach: Poll for slots/players on a timer
-**Tried**: Considered a periodic retry until all players are seated.
-**Failed because**: Adds complexity and redundant work; existing slot-registered and pending lists already cover availability.
-**Lesson**: Prefer event-driven assignment using existing delegates and pending queues.
+### Approach: Client-side ticking to follow player yaw
+**Tried**: Considered enabling client tick to update seat rotation locally.
+**Failed because**: Breaks server authority and can desync with the authoritative rotation.
+**Lesson**: Keep rotation authoritative and drive client updates via replicated offset.
+
+### Approach: Force `AEMRReceptionMachine` always relevant
+**Tried**: Considered setting `bAlwaysRelevant = true` to guarantee updates everywhere.
+**Failed because**: Not necessary for hub-level proximity and increases replication cost.
+**Lesson**: Use standard relevancy unless a specific gameplay requirement needs global updates.
+
+### Approach: Client-side direct unseat without RPC
+**Tried**: Considered unseating locally on cancel input.
+**Failed because**: Seat ownership is server-authoritative; client-only unseat would desync.
+**Lesson**: Use a server RPC to perform the authoritative unseat.
+
+### Approach: Route cancel input through `SendGameplayEvent` on the client
+**Tried**: Considered reusing the local `SendGameplayEvent` path from cancel input.
+**Failed because**: `GA_ReceptionSeat` is `ServerOnly`; client-side event handling does not trigger the ability on server.
+**Lesson**: Explicit server RPC is required for client cancel.
+
+### Approach: Force seat mesh scale to 1.0 for clients
+**Tried**: Considered overriding seat mesh scale when clients are seated.
+**Failed because**: Alters environment visuals and does not address other potential scale inheritance.
+**Lesson**: Fix the player’s scale inheritance instead of mutating shared props.
+
+### Approach: Apply inverse scale to the player mesh
+**Tried**: Considered counter-scaling the player’s mesh to negate seat scale.
+**Failed because**: Fragile and can affect animations, hitboxes, and attachments.
+**Lesson**: Use absolute scale flags at the root component level.
 
 ---
 
 ## Prototype Validation
 
 ### Round 1
-**Tested**: Temporarily added `HandleSeamlessTravelPlayer` override to `AEMRHubGameMode` and invoked `AssignSlotToPlayer` + pending queue on failure.
-**Worked**: Code integrated cleanly with existing includes and pending list usage.
+**Tested**: Temporarily set `bReplicates = true` in `AEMRReceptionMachine` constructor.
+**Worked**: Change applied cleanly and matches existing replicated machine patterns.
 **Failed**: No runtime validation performed.
 **Wrong Assumptions**: None identified.
-**Spec Changes**: Added seamless-travel hook to Technical Specs.
+**Spec Changes**: Added replication enablement to Technical Specs.
 
 ### Round 2
-**Tested**: Temporarily bound to `OnRunPhaseChanged` to call `TryAssignPendingPlayers` when entering Hub phase.
-**Worked**: Binding compiled cleanly with existing `EER_RunPhase` usage.
+**Tested**: Temporarily set `bAlwaysRelevant = true` alongside `bReplicates = true` in the constructor.
+**Worked**: Change is straightforward and does not require additional includes.
 **Failed**: No runtime validation performed.
 **Wrong Assumptions**: None identified.
-**Spec Changes**: Kept the spec simpler; run-phase binding not required for the core issue.
+**Spec Changes**: Rejected always-relevant approach; keep only `bReplicates = true`.
+
+### Round 3
+**Tested**: Added `Server_RequestReceptionUnseat` RPC and routed cancel input to it when not authority.
+**Worked**: RPC signature and guard checks compiled cleanly with existing reception references.
+**Failed**: No runtime validation performed.
+**Wrong Assumptions**: None identified.
+**Spec Changes**: Added server RPC flow to Technical Specs.
+
+### Round 4
+**Tested**: Implemented server RPC to call `ReceptionMachine->UnseatPlayer` only when the seated player matches.
+**Worked**: Logic matches existing server-authoritative unseat behavior.
+**Failed**: No runtime validation performed.
+**Wrong Assumptions**: None identified.
+**Spec Changes**: Kept direct unseat instead of client event routing.
+
+### Round 5
+**Tested**: Added `ApplySeatedAbsoluteScale` helper in `AEMRPlayerCharacter` and invoked it from `SetIsSeated`.
+**Worked**: Root component absolute-scale caching and restore behaved as expected in code.
+**Failed**: No runtime validation performed.
+**Wrong Assumptions**: None identified.
+**Spec Changes**: Added player-level absolute-scale handling to Technical Specs.
+
+### Round 6
+**Tested**: Called `ApplySeatedAbsoluteScale` from `OnRep_IsSeated` to ensure client-side application post-replication.
+**Worked**: Hook is consistent with existing `OnRep_IsSeated` flow and avoids new ticks.
+**Failed**: No runtime validation performed.
+**Wrong Assumptions**: None identified.
+**Spec Changes**: Confirmed OnRep path as the client fix.
 
 ---
 
@@ -166,6 +230,18 @@ void AEMRHubGameMode::HandleSeamlessTravelPlayer(AController*& C)
 ### v1
 - Added Technical Specs for seamless travel seating fix.
 - Documented prototype validation rounds and rejected approaches.
+
+### v2
+- Switched focus to reception seat rotation replication issue.
+- Added replication enablement for `AEMRReceptionMachine`.
+
+### v3
+- Switched focus to client cancel input unseating from reception.
+- Added server RPC plan for authoritative unseat on cancel.
+
+### v4
+- Switched focus to client seated character scaling with the reception seat mesh.
+- Added player-side absolute-scale handling on seat/unseat.
 
 ---
 
