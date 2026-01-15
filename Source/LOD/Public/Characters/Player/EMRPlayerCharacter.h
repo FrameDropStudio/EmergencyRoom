@@ -36,6 +36,7 @@ class UStaticMeshComponent;
 struct FTimerHandle;
 class AActor;
 class AEMRReceptionMachine;
+class AEMRXRayMachine;
 class AEMRHubTabletActor;
 class AEMRNightShiftGameState;
 struct FHitResult;
@@ -94,6 +95,18 @@ public:
 
     UFUNCTION(Server, Reliable)
     void Server_RequestReceptionUnseat(AEMRReceptionMachine* ReceptionMachine);
+
+    UFUNCTION(Server, Reliable)
+    void Server_SetXRayMoveInput(AEMRXRayMachine* Machine, float InputX, float InputY);
+
+    UFUNCTION(Server, Reliable)
+    void Server_RequestXRayExit(AEMRXRayMachine* Machine);
+
+    UFUNCTION(Client, Reliable)
+    void Client_BeginXRayExam(AEMRXRayMachine* Machine, UInputMappingContext* ExamIMC);
+
+    UFUNCTION(Client, Reliable)
+    void Client_EndXRayExam(AEMRXRayMachine* Machine);
 
     UFUNCTION()
     void OnRep_IsSeated();
@@ -238,10 +251,20 @@ private:
 
 	
 private:
-	void AddGameplayMappingContext() const;
+void AddGameplayMappingContext() const;
     void HandleLookInput(const FInputActionValue& InputActionValue);
     void HandleMoveInput(const FInputActionValue& InputActionValue);
     void HandleAbilityInput(EAbilityInputID AbilityInputID);
+    void HandleXRayMoveLeftStarted(const FInputActionValue& InputActionValue);
+    void HandleXRayMoveLeftCompleted(const FInputActionValue& InputActionValue);
+    void HandleXRayMoveRightStarted(const FInputActionValue& InputActionValue);
+    void HandleXRayMoveRightCompleted(const FInputActionValue& InputActionValue);
+    void HandleXRayMoveForwardStarted(const FInputActionValue& InputActionValue);
+    void HandleXRayMoveForwardCompleted(const FInputActionValue& InputActionValue);
+    void HandleXRayMoveBackwardStarted(const FInputActionValue& InputActionValue);
+    void HandleXRayMoveBackwardCompleted(const FInputActionValue& InputActionValue);
+    void UpdateXRayMoveAxis();
+    void ResetXRayMoveInput();
    //void LogGrantedAbilities() const;
     void SetInputEnabled(const bool bIsEnabled);
 
@@ -260,6 +283,7 @@ private:
     void HandleHubTabletSelectionCommittedChanged();
     bool TryHandleWorldWidgetClick(EAbilityInputID AbilityInputID);
     bool TryHandleReceptionCancelInput(EAbilityInputID AbilityInputID);
+    bool TryHandleXRayCancelInput(EAbilityInputID AbilityInputID);
     AEMRReceptionMachine* FindSeatedReceptionMachine() const;
     AEMRHubTabletActor* ResolveOwnedHubTablet() const;
 	void UpdateHubRotationBehavior(const AEMRNightShiftGameState* RunGS);
@@ -278,7 +302,31 @@ private:
     TObjectPtr<UInputAction> MoveInputAction = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+    TObjectPtr<UInputAction> XRayMoveLeftInputAction = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+    TObjectPtr<UInputAction> XRayMoveRightInputAction = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+    TObjectPtr<UInputAction> XRayMoveForwardInputAction = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+    TObjectPtr<UInputAction> XRayMoveBackwardInputAction = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
     TMap<EAbilityInputID, TObjectPtr<const UInputAction>> GameplayAbilityInputActions;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRXRayMachine> ActiveXRayMachine;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UInputMappingContext> ActiveXRayInputMappingContext = nullptr;
+
+    bool bXRayMoveLeft = false;
+    bool bXRayMoveRight = false;
+    bool bXRayMoveForward = false;
+    bool bXRayMoveBackward = false;
+    FVector2D XRayMoveAxis = FVector2D::ZeroVector;
 
     UPROPERTY()
     FTimerHandle CarriedItemRefreshHandle;

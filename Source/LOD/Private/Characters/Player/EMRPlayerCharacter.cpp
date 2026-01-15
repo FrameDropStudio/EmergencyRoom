@@ -6,12 +6,14 @@
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
+#include "InputMappingContext.h"
 #include "Components/EMRInteractableDetectionComponent.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Interfaces/EMRInteractableInterface.h"
 #include "Interaction/EMRCarryableComponent.h"
 #include "Interaction/EMRHubTabletActor.h"
 #include "Interaction/EMRReceptionMachine.h"
+#include "Interaction/EMRXRayMachine.h"
 #include "Shop/EMRItemActor.h"
 #include "Shop/EMRItemData.h"
 #include "Components/ChildActorComponent.h"
@@ -224,6 +226,30 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
     EnhancedInputComponent->BindAction(JumpInputAction, ETriggerEvent::Triggered, this, &ACharacter::Jump);
     EnhancedInputComponent->BindAction(LookInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleLookInput);
     EnhancedInputComponent->BindAction(MoveInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleMoveInput);
+
+    if (XRayMoveLeftInputAction)
+    {
+        EnhancedInputComponent->BindAction(XRayMoveLeftInputAction, ETriggerEvent::Started, this, &ThisClass::HandleXRayMoveLeftStarted);
+        EnhancedInputComponent->BindAction(XRayMoveLeftInputAction, ETriggerEvent::Completed, this, &ThisClass::HandleXRayMoveLeftCompleted);
+    }
+
+    if (XRayMoveRightInputAction)
+    {
+        EnhancedInputComponent->BindAction(XRayMoveRightInputAction, ETriggerEvent::Started, this, &ThisClass::HandleXRayMoveRightStarted);
+        EnhancedInputComponent->BindAction(XRayMoveRightInputAction, ETriggerEvent::Completed, this, &ThisClass::HandleXRayMoveRightCompleted);
+    }
+
+    if (XRayMoveForwardInputAction)
+    {
+        EnhancedInputComponent->BindAction(XRayMoveForwardInputAction, ETriggerEvent::Started, this, &ThisClass::HandleXRayMoveForwardStarted);
+        EnhancedInputComponent->BindAction(XRayMoveForwardInputAction, ETriggerEvent::Completed, this, &ThisClass::HandleXRayMoveForwardCompleted);
+    }
+
+    if (XRayMoveBackwardInputAction)
+    {
+        EnhancedInputComponent->BindAction(XRayMoveBackwardInputAction, ETriggerEvent::Started, this, &ThisClass::HandleXRayMoveBackwardStarted);
+        EnhancedInputComponent->BindAction(XRayMoveBackwardInputAction, ETriggerEvent::Completed, this, &ThisClass::HandleXRayMoveBackwardCompleted);
+    }
 
     for (const TPair<EAbilityInputID, TObjectPtr<const UInputAction>>& InputActionPair : GameplayAbilityInputActions)
     {
@@ -717,6 +743,11 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
                 UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] Confirm input pressed (%s)"), *GetName());
         }
 
+        if (TryHandleXRayCancelInput(AbilityInputID))
+        {
+                return;
+        }
+
         if (TryHandleReceptionCancelInput(AbilityInputID))
         {
                 return;
@@ -779,6 +810,24 @@ bool AEMRPlayerCharacter::TryHandleReceptionCancelInput(EAbilityInputID AbilityI
     return false;
 }
 
+bool AEMRPlayerCharacter::TryHandleXRayCancelInput(EAbilityInputID AbilityInputID)
+{
+    if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Cancel)
+    {
+        return false;
+    }
+
+    if (!ActiveXRayMachine.IsValid())
+    {
+        return false;
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[XRayInput] Cancel pressed by %s"), *GetNameSafe(this));
+    ResetXRayMoveInput();
+    Server_RequestXRayExit(ActiveXRayMachine.Get());
+    return true;
+}
+
 void AEMRPlayerCharacter::Server_RequestReceptionUnseat_Implementation(AEMRReceptionMachine* ReceptionMachine)
 {
     if (!HasAuthority() || !ReceptionMachine)
@@ -792,6 +841,200 @@ void AEMRPlayerCharacter::Server_RequestReceptionUnseat_Implementation(AEMRRecep
     }
 
     ReceptionMachine->UnseatPlayer(this);
+}
+
+void AEMRPlayerCharacter::Server_SetXRayMoveInput_Implementation(AEMRXRayMachine* Machine, float InputX, float InputY)
+{
+    if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    Machine->SetMoveInput(this, InputX, InputY);
+}
+
+void AEMRPlayerCharacter::Server_RequestXRayExit_Implementation(AEMRXRayMachine* Machine)
+{
+    if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[XRayInput] Server_RequestXRayExit: %s -> %s"), *GetNameSafe(this), *GetNameSafe(Machine));
+    Machine->StopExam(this, true);
+}
+
+void AEMRPlayerCharacter::Client_BeginXRayExam_Implementation(AEMRXRayMachine* Machine, UInputMappingContext* ExamIMC)
+{
+    ActiveXRayMachine = Machine;
+    ActiveXRayInputMappingContext = ExamIMC;
+
+    ResetXRayMoveInput();
+
+    UE_LOG(LogTemp, Log, TEXT("[XRayInput] Client_BeginXRayExam: machine=%s, imc=%s"),
+        *GetNameSafe(Machine), *GetNameSafe(ExamIMC));
+
+    if (!IsLocallyControlled())
+    {
+        return;
+    }
+
+    APlayerController* PlayerController = CachedPlayerController.Get();
+    if (!PlayerController)
+    {
+        PlayerController = Cast<APlayerController>(GetController());
+    }
+
+    if (!PlayerController)
+    {
+        return;
+    }
+
+    if (ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer())
+    {
+        if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+        {
+            if (GameplayInputMappingContext)
+            {
+                InputSubsystem->RemoveMappingContext(GameplayInputMappingContext);
+            }
+
+            if (ExamIMC)
+            {
+                constexpr int32 XRayMappingPriority = 1;
+                InputSubsystem->AddMappingContext(ExamIMC, XRayMappingPriority);
+            }
+            else if (GameplayInputMappingContext)
+            {
+                InputSubsystem->AddMappingContext(GameplayInputMappingContext, 0);
+            }
+        }
+    }
+}
+
+void AEMRPlayerCharacter::Client_EndXRayExam_Implementation(AEMRXRayMachine* Machine)
+{
+    ResetXRayMoveInput();
+
+    UE_LOG(LogTemp, Log, TEXT("[XRayInput] Client_EndXRayExam: machine=%s"), *GetNameSafe(Machine));
+
+    if (IsLocallyControlled())
+    {
+        APlayerController* PlayerController = CachedPlayerController.Get();
+        if (!PlayerController)
+        {
+            PlayerController = Cast<APlayerController>(GetController());
+        }
+
+        if (PlayerController)
+        {
+            if (ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer())
+            {
+                if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+                {
+                    if (ActiveXRayInputMappingContext)
+                    {
+                        InputSubsystem->RemoveMappingContext(ActiveXRayInputMappingContext);
+                    }
+
+                    if (GameplayInputMappingContext)
+                    {
+                        InputSubsystem->AddMappingContext(GameplayInputMappingContext, 0);
+                    }
+                }
+            }
+        }
+    }
+
+    ActiveXRayMachine.Reset();
+    ActiveXRayInputMappingContext = nullptr;
+}
+
+void AEMRPlayerCharacter::HandleXRayMoveLeftStarted(const FInputActionValue& InputActionValue)
+{
+    bXRayMoveLeft = true;
+    UpdateXRayMoveAxis();
+}
+
+void AEMRPlayerCharacter::HandleXRayMoveLeftCompleted(const FInputActionValue& InputActionValue)
+{
+    bXRayMoveLeft = false;
+    UpdateXRayMoveAxis();
+}
+
+void AEMRPlayerCharacter::HandleXRayMoveRightStarted(const FInputActionValue& InputActionValue)
+{
+    bXRayMoveRight = true;
+    UpdateXRayMoveAxis();
+}
+
+void AEMRPlayerCharacter::HandleXRayMoveRightCompleted(const FInputActionValue& InputActionValue)
+{
+    bXRayMoveRight = false;
+    UpdateXRayMoveAxis();
+}
+
+void AEMRPlayerCharacter::HandleXRayMoveForwardStarted(const FInputActionValue& InputActionValue)
+{
+    bXRayMoveForward = true;
+    UpdateXRayMoveAxis();
+}
+
+void AEMRPlayerCharacter::HandleXRayMoveForwardCompleted(const FInputActionValue& InputActionValue)
+{
+    bXRayMoveForward = false;
+    UpdateXRayMoveAxis();
+}
+
+void AEMRPlayerCharacter::HandleXRayMoveBackwardStarted(const FInputActionValue& InputActionValue)
+{
+    bXRayMoveBackward = true;
+    UpdateXRayMoveAxis();
+}
+
+void AEMRPlayerCharacter::HandleXRayMoveBackwardCompleted(const FInputActionValue& InputActionValue)
+{
+    bXRayMoveBackward = false;
+    UpdateXRayMoveAxis();
+}
+
+void AEMRPlayerCharacter::UpdateXRayMoveAxis()
+{
+    if (!ActiveXRayMachine.IsValid())
+    {
+        XRayMoveAxis = FVector2D::ZeroVector;
+        return;
+    }
+
+    const float InputX = (bXRayMoveRight ? 1.0f : 0.0f) - (bXRayMoveLeft ? 1.0f : 0.0f);
+    const float InputY = (bXRayMoveForward ? 1.0f : 0.0f) - (bXRayMoveBackward ? 1.0f : 0.0f);
+    const FVector2D NewAxis(InputX, InputY);
+
+    if (!NewAxis.Equals(XRayMoveAxis, KINDA_SMALL_NUMBER))
+    {
+        XRayMoveAxis = NewAxis;
+        UE_LOG(LogTemp, Log, TEXT("[XRayInput] MoveAxis updated: X=%.2f Y=%.2f"), XRayMoveAxis.X, XRayMoveAxis.Y);
+        Server_SetXRayMoveInput(ActiveXRayMachine.Get(), XRayMoveAxis.X, XRayMoveAxis.Y);
+    }
+}
+
+void AEMRPlayerCharacter::ResetXRayMoveInput()
+{
+    bXRayMoveLeft = false;
+    bXRayMoveRight = false;
+    bXRayMoveForward = false;
+    bXRayMoveBackward = false;
+
+    if (!XRayMoveAxis.IsNearlyZero())
+    {
+        XRayMoveAxis = FVector2D::ZeroVector;
+
+        if (ActiveXRayMachine.IsValid())
+        {
+            UE_LOG(LogTemp, Log, TEXT("[XRayInput] ResetMoveAxis"));
+            Server_SetXRayMoveInput(ActiveXRayMachine.Get(), 0.0f, 0.0f);
+        }
+    }
 }
 
 AEMRReceptionMachine* AEMRPlayerCharacter::FindSeatedReceptionMachine() const
