@@ -124,7 +124,7 @@ private:
     void HandleTargetFound(const FName& SocketName, const FVector& SocketLocation);
     void HandleCueFinished();
     void TryCompleteExam();
-    void ResetExamState();
+    void ResetExamState(bool bKeepOperator);
     USkeletalMeshComponent* ResolvePatientMesh() const;
     USkeletalMeshComponent* ResolvePatientMeshFor(const AEMRPatient* Patient) const;
     void CacheAxisBaseLocations();
@@ -188,4 +188,7 @@ private:
 
     UPROPERTY(Transient)
     bool bCompletionPending = false;
+
+    UPROPERTY(Transient)
+    bool bKeepOperatorAfterCompletion = false;
 };

@@ -256,9 +256,16 @@ namespace EMRTags
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(RenalColic, "EMR.Patient.Pathology.RenalColic", "Renal colic");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Pneumonia, "EMR.Patient.Pathology.Pneumonia", "Pneumonia");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Pneumothorax, "EMR.Patient.Pathology.Pneumothorax", "Pneumothorax");
-		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(SimpleFracture, "EMR.Patient.Pathology.SimpleFracture", "Simple fracture");
-		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Dislocation, "EMR.Patient.Pathology.Dislocation", "Dislocation");
-		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(AnkleSprain, "EMR.Patient.Pathology.AnkleSprain", "Ankle sprain");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LeftArmFracture, "EMR.Patient.Pathology.LeftArmFracture", "Simple fracture");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(RightArmFracture, "EMR.Patient.Pathology.RightArmFracture", "Simple fracture");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LeftLegFracture, "EMR.Patient.Pathology.LeftLegFracture", "Simple fracture");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(RightLegFracture, "EMR.Patient.Pathology.RightLegFracture", "Simple fracture");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LeftKneeDislocation, "EMR.Patient.Pathology.LeftKneeDislocation", "LeftKneeDislocation");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(RightKneeDislocation, "EMR.Patient.Pathology.RightKneeDislocation", "RightKneeDislocation");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LeftShoulderDislocation, "EMR.Patient.Pathology.LeftShoulderDislocation", "LeftShoulderDislocation");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(RightShoulderDislocation, "EMR.Patient.Pathology.RightShoulderDislocation", "RightShoulderDislocation");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LeftAnkleSprain, "EMR.Patient.Pathology.LeftAnkleSprain", "Ankle sprain");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(RightAnkleSprain, "EMR.Patient.Pathology.RightAnkleSprain", "Ankle sprain");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Appendicitis, "EMR.Patient.Pathology.Appendicitis", "Appendicitis");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cholecystitis, "EMR.Patient.Pathology.Cholecystitis", "Cholecystitis");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(CoronarySyndrome, "EMR.Patient.Pathology.CoronarySyndrome", "Coronary syndrome");
@@ -311,7 +318,7 @@ namespace EMRTags
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Swelling, "EMR.Patient.Symptom.Swelling", "Swelling");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Deformity, "EMR.Patient.Symptom.Deformity", "Deformity");
 
-		    // Dislocation
+		    // LeftKneeDislocation
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(JointDeformity, "EMR.Patient.Symptom.JointDeformity", "Joint deformity");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(SeverePain, "EMR.Patient.Symptom.SeverePain", "Severe pain");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LimitedMotion, "EMR.Patient.Symptom.LimitedMotion", "Limited range of motion");

@@ -74,7 +74,9 @@ void AEMRXRayMachine::Tick(float DeltaSeconds)
 
     if (CachedAssignedPatient.Get() != CurrentPatient)
     {
-        ResetExamState();
+        const bool bKeepOperator = bKeepOperatorAfterCompletion;
+        ResetExamState(bKeepOperator);
+        bKeepOperatorAfterCompletion = false;
         CachedAssignedPatient = CurrentPatient;
     }
 
@@ -657,18 +659,15 @@ void AEMRXRayMachine::TryCompleteExam()
         GameplayEventInterface->SendGameplayEvent(EventData.EventTag, EventData);
     }
 
-    if (CurrentOperator)
-    {
-        StopExam(CurrentOperator, false);
-    }
+    bKeepOperatorAfterCompletion = true;
 }
 
-void AEMRXRayMachine::ResetExamState()
+void AEMRXRayMachine::ResetExamState(bool bKeepOperator)
 {
     CachedTargetMesh.Reset();
     bPatientInDetectionRadius = false;
     UE_LOG(LogTemp, Log, TEXT("[XRayMachine] ResetExamState: machine %s"), *GetNameSafe(this));
-    if (CurrentOperator)
+    if (CurrentOperator && !bKeepOperator)
     {
         StopExam(CurrentOperator, false);
     }
