@@ -147,17 +147,6 @@ private:
 
 
 protected:
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI")
-        TSubclassOf<UEMRMachineInteractionWidget> MachineInteractionWidgetClass;
-
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI", meta = (Categories = "EMR.Machine"))
-        TMap<FGameplayTag, TSubclassOf<UEMRBaseMachineTaskWidget>> MachineWidgetClassMap;
-
-private:
-        UPROPERTY()
-        TObjectPtr<UEMRBaseMachineTaskWidget> ActiveMachineWidget;
-
-protected:
     virtual void BeginPlay() override;
     virtual void OnRep_PlayerState() override;
     virtual void PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel) override;
