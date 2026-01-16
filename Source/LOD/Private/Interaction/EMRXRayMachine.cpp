@@ -10,6 +10,7 @@
 #include "Components/ArrowComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/EMRXRayTargetData.h"
@@ -18,10 +19,15 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Interfaces/EMRGameplayEventInterface.h"
 #include "Interfaces/EMRSeatedAnimationInterface.h"
+#include "Kismet/KismetRenderingLibrary.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "TimerManager.h"
 #include "Components/SphereComponent.h"
+#include "Engine/Canvas.h"
+#include "Engine/CanvasRenderTarget2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 
 AEMRXRayMachine::AEMRXRayMachine()
 {
@@ -64,6 +70,18 @@ AEMRXRayMachine::AEMRXRayMachine()
     PatientAttachComponent = CreateDefaultSubobject<USceneComponent>(TEXT("PatientAttachPoint"));
     PatientAttachComponent->SetupAttachment(GetRootComponent());
 
+    MonitorCaptureRoot = CreateDefaultSubobject<USceneComponent>(TEXT("MonitorCaptureRoot"));
+    MonitorCaptureRoot->SetupAttachment(YAxisMesh);
+    MonitorCaptureRoot->SetRelativeRotation(FRotator(-90.0f, 0.0f, 0.0f));
+
+    MonitorCapture = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("MonitorCapture"));
+    MonitorCapture->SetupAttachment(MonitorCaptureRoot);
+    MonitorCapture->bCaptureEveryFrame = true;
+    MonitorCapture->bCaptureOnMovement = false;
+
+    MonitorScreenMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MonitorScreenMesh"));
+    MonitorScreenMesh->SetupAttachment(GetRootComponent());
+
     SeatAnimationTag = EMRTags::SeatAnimation::XRay;
 }
 
@@ -87,14 +105,35 @@ void AEMRXRayMachine::BeginPlay()
         SeatMesh->SetUsingAbsoluteRotation(false);
         SeatMesh->SetUsingAbsoluteScale(false);
     }
+
+    if (MonitorCaptureRoot)
+    {
+        MonitorCaptureRoot->SetRelativeLocation(MonitorCaptureOffset);
+    }
+
+    if (GetNetMode() != NM_DedicatedServer)
+    {
+        InitializeMonitorCapture();
+        RefreshMonitorCaptureTargets();
+    }
 }
 
 void AEMRXRayMachine::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
 
+    if (GetNetMode() != NM_DedicatedServer)
+    {
+        UpdateMonitorOverlay();
+    }
+
     if (!HasAuthority())
     {
+        if (CachedAssignedPatient.Get() != CurrentPatient)
+        {
+            CachedAssignedPatient = CurrentPatient;
+            RefreshMonitorCaptureTargets();
+        }
         return;
     }
 
@@ -106,6 +145,7 @@ void AEMRXRayMachine::Tick(float DeltaSeconds)
         ResetExamState(bKeepOperator);
         bKeepOperatorAfterCompletion = false;
         CachedAssignedPatient = CurrentPatient;
+        RefreshMonitorCaptureTargets();
     }
 
     if (CurrentPatient && !bPatientOnTable)
@@ -134,6 +174,7 @@ void AEMRXRayMachine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
     DOREPLIFETIME(AEMRXRayMachine, SeatMeshYawOffset);
     DOREPLIFETIME(AEMRXRayMachine, XAxisOffset);
     DOREPLIFETIME(AEMRXRayMachine, YAxisOffset);
+    DOREPLIFETIME(AEMRXRayMachine, FoundSocketNamesReplicated);
 }
 
 void AEMRXRayMachine::TryStartExam(AEMRPlayerCharacter* Player)
@@ -175,6 +216,7 @@ void AEMRXRayMachine::TryStartExam(AEMRPlayerCharacter* Player)
     SeatOperator(Player);
     Player->Client_BeginXRayExam(this, ExamInputMappingContext);
 
+    RefreshMonitorCaptureTargets();
     TryAttachPatient();
 
     if (bCompletionPending && PendingCueCount == 0 && FoundSocketNames.Num() == RequiredSocketNames.Num())
@@ -245,13 +287,15 @@ void AEMRXRayMachine::ApplyAxisOffsets()
 
     if (XAxisMesh)
     {
-        XAxisMesh->SetRelativeLocation(XAxisBaseRelativeLocation + FVector(XAxisOffset, 0.0f, 0.0f));
+        XAxisMesh->SetWorldLocation(XAxisBaseWorldLocation + FVector(XAxisOffset, 0.0f, 0.0f));
     }
 
     if (YAxisMesh)
     {
-        YAxisMesh->SetRelativeLocation(YAxisBaseRelativeLocation + FVector(0.0f, YAxisOffset, 0.0f));
+        YAxisMesh->SetWorldLocation(YAxisBaseWorldLocation + FVector(XAxisOffset, YAxisOffset, 0.0f));
     }
+
+    UpdateMonitorCaptureTransform();
 }
 
 void AEMRXRayMachine::TryAttachPatient()
@@ -342,6 +386,7 @@ void AEMRXRayMachine::TryAttachPatient()
 
     bPatientOnTable = true;
     UE_LOG(LogTemp, Log, TEXT("[XRayMachine] Patient attached to table: %s"), *GetNameSafe(CurrentPatient));
+    RefreshMonitorCaptureTargets();
 }
 
 void AEMRXRayMachine::DetachPatient(AEMRPatient* Patient)
@@ -402,6 +447,12 @@ void AEMRXRayMachine::RefreshRequiredSockets()
     FoundSocketNames.Reset();
     PendingCueCount = 0;
     CachedTargetMesh.Reset();
+
+    if (HasAuthority())
+    {
+        FoundSocketNamesReplicated.Reset();
+        ForceNetUpdate();
+    }
 
     for (FTimerHandle& TimerHandle : ActiveCueTimers)
     {
@@ -557,6 +608,16 @@ void AEMRXRayMachine::HandleTargetFound(const FName& SocketName, const FVector& 
     UE_LOG(LogTemp, Log, TEXT("[XRayMachine] Target found: %s (%d/%d)"),
         *SocketName.ToString(), FoundSocketNames.Num(), RequiredSocketNames.Num());
 
+    if (HasAuthority())
+    {
+        FoundSocketNamesReplicated.Reset();
+        for (const FName& FoundName : FoundSocketNames)
+        {
+            FoundSocketNamesReplicated.Add(FoundName);
+        }
+        ForceNetUpdate();
+    }
+
     if (TargetFoundCueTag.IsValid())
     {
         if (UAbilitySystemComponent* ASC = CurrentPatient ? CurrentPatient->GetAbilitySystemComponent() : nullptr)
@@ -681,6 +742,12 @@ void AEMRXRayMachine::ResetExamState(bool bKeepOperator)
     bCompletionPending = false;
     bPatientOnTable = false;
 
+    if (HasAuthority())
+    {
+        FoundSocketNamesReplicated.Reset();
+        ForceNetUpdate();
+    }
+
     XAxisOffset = 0.0f;
     YAxisOffset = 0.0f;
     ApplyAxisOffsets();
@@ -790,12 +857,12 @@ void AEMRXRayMachine::CacheAxisBaseLocations()
 
     if (XAxisMesh)
     {
-        XAxisBaseRelativeLocation = XAxisMesh->GetRelativeLocation();
+        XAxisBaseWorldLocation = XAxisMesh->GetComponentLocation();
     }
 
     if (YAxisMesh)
     {
-        YAxisBaseRelativeLocation = YAxisMesh->GetRelativeLocation();
+        YAxisBaseWorldLocation = YAxisMesh->GetComponentLocation();
     }
 
     bAxisBaseCached = true;
@@ -821,6 +888,241 @@ void AEMRXRayMachine::OnRep_XAxisOffset()
 void AEMRXRayMachine::OnRep_YAxisOffset()
 {
     ApplyAxisOffsets();
+}
+
+void AEMRXRayMachine::OnRep_FoundSocketNames()
+{
+    UpdateMonitorOverlay();
+}
+
+void AEMRXRayMachine::InitializeMonitorCapture()
+{
+    if (!MonitorCapture || GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    if (MonitorCaptureRoot)
+    {
+        MonitorCaptureRoot->SetRelativeLocation(MonitorCaptureOffset);
+    }
+
+    bMonitorCaptureBaseCached = false;
+    CacheMonitorCaptureBase();
+
+    if (!MonitorRenderTarget && MonitorRenderTargetSize > 0)
+    {
+        MonitorRenderTarget = UKismetRenderingLibrary::CreateRenderTarget2D(
+            this,
+            MonitorRenderTargetSize,
+            MonitorRenderTargetSize,
+            RTF_RGBA16f);
+        if (MonitorRenderTarget)
+        {
+            MonitorRenderTarget->ClearColor = FLinearColor::Black;
+            MonitorRenderTarget->UpdateResourceImmediate(true);
+        }
+    }
+
+    if (!MonitorOverlayRenderTarget && MonitorRenderTargetSize > 0)
+    {
+        MonitorOverlayRenderTarget = UCanvasRenderTarget2D::CreateCanvasRenderTarget2D(
+            this,
+            UCanvasRenderTarget2D::StaticClass(),
+            MonitorRenderTargetSize,
+            MonitorRenderTargetSize);
+        if (MonitorOverlayRenderTarget)
+        {
+            MonitorOverlayRenderTarget->ClearColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
+            MonitorOverlayRenderTarget->UpdateResourceImmediate(true);
+        }
+    }
+
+    if (MonitorOverlayRenderTarget)
+    {
+        MonitorOverlayRenderTarget->OnCanvasRenderTargetUpdate.RemoveAll(this);
+        MonitorOverlayRenderTarget->OnCanvasRenderTargetUpdate.AddDynamic(this, &ThisClass::HandleMonitorOverlayUpdate);
+    }
+
+    if (MonitorCapture)
+    {
+        MonitorCapture->ProjectionType = ECameraProjectionMode::Orthographic;
+        MonitorCapture->OrthoWidth = MonitorOrthoWidth;
+        MonitorCapture->bCaptureEveryFrame = true;
+        MonitorCapture->bCaptureOnMovement = false;
+        MonitorCapture->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
+        MonitorCapture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_RenderScenePrimitives;
+        if (MonitorRenderTarget)
+        {
+            MonitorCapture->TextureTarget = MonitorRenderTarget;
+        }
+    }
+
+    if (!MonitorScreenMaterial || !MonitorScreenMesh)
+    {
+        if (!MonitorScreenMesh)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[XRayMachine] Monitor screen mesh not set on %s"), *GetNameSafe(this));
+        }
+        if (!MonitorScreenMaterial)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[XRayMachine] Monitor screen material not set on %s"), *GetNameSafe(this));
+        }
+        return;
+    }
+
+    if (!MonitorScreenMID)
+    {
+        MonitorScreenMID = UMaterialInstanceDynamic::Create(MonitorScreenMaterial, this);
+    }
+
+    if (MonitorScreenMID)
+    {
+        if (MonitorRenderTarget)
+        {
+            MonitorScreenMID->SetTextureParameterValue(MonitorSceneTextureParamName, MonitorRenderTarget);
+        }
+        if (MonitorOverlayRenderTarget)
+        {
+            MonitorScreenMID->SetTextureParameterValue(MonitorOverlayTextureParamName, MonitorOverlayRenderTarget);
+        }
+        MonitorScreenMesh->SetMaterial(0, MonitorScreenMID);
+    }
+}
+
+void AEMRXRayMachine::RefreshMonitorCaptureTargets()
+{
+    if (!MonitorCapture || GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    if (MonitorRenderTarget && MonitorCapture->TextureTarget != MonitorRenderTarget)
+    {
+        MonitorCapture->TextureTarget = MonitorRenderTarget;
+    }
+}
+
+void AEMRXRayMachine::UpdateMonitorOverlay()
+{
+    if (GetNetMode() == NM_DedicatedServer || !MonitorOverlayRenderTarget)
+    {
+        return;
+    }
+
+    MonitorOverlayRenderTarget->UpdateResource();
+}
+
+void AEMRXRayMachine::CacheMonitorCaptureBase()
+{
+    if (bMonitorCaptureBaseCached || !MonitorCaptureRoot)
+    {
+        return;
+    }
+
+    MonitorCaptureBaseRelativeLocation = MonitorCaptureRoot->GetRelativeLocation();
+    bMonitorCaptureBaseCached = true;
+}
+
+void AEMRXRayMachine::UpdateMonitorCaptureTransform()
+{
+    if (!MonitorCaptureRoot)
+    {
+        return;
+    }
+
+    CacheMonitorCaptureBase();
+    MonitorCaptureRoot->SetRelativeLocation(MonitorCaptureBaseRelativeLocation);
+}
+
+FVector2D AEMRXRayMachine::ComputeMonitorUV(const FVector& WorldLocation) const
+{
+    if (!MonitorCapture)
+    {
+        return FVector2D::ZeroVector;
+    }
+
+    const FTransform CaptureTransform = MonitorCapture->GetComponentTransform();
+    const FVector CaptureLocation = CaptureTransform.GetLocation();
+    const FVector Delta = WorldLocation - CaptureLocation;
+    const FVector RightAxis = CaptureTransform.GetUnitAxis(EAxis::Y);
+    const FVector UpAxis = CaptureTransform.GetUnitAxis(EAxis::Z);
+    const float ProjectedX = FVector::DotProduct(Delta, RightAxis);
+    const float ProjectedY = FVector::DotProduct(Delta, UpAxis);
+
+    UTextureRenderTarget2D* Target = MonitorCapture->TextureTarget ? MonitorCapture->TextureTarget : MonitorRenderTarget;
+    const float OrthoWidth = FMath::Max(1.0f, MonitorCapture->OrthoWidth);
+    const float Aspect = Target
+        ? (static_cast<float>(Target->SizeX) / FMath::Max(1.0f, static_cast<float>(Target->SizeY)))
+        : 1.0f;
+    const float OrthoHeight = OrthoWidth / FMath::Max(0.01f, Aspect);
+
+    const float U = 0.5f + (ProjectedX / OrthoWidth);
+    const float V = 0.5f - (ProjectedY / OrthoHeight);
+    return FVector2D(U, V);
+}
+
+void AEMRXRayMachine::DrawMonitorDot(UCanvas* Canvas, const FVector2D& UV, float Size, const FLinearColor& Color, int32 Width, int32 Height) const
+{
+    if (!Canvas || Width <= 0 || Height <= 0)
+    {
+        return;
+    }
+
+    if (UV.X < 0.f || UV.X > 1.f || UV.Y < 0.f || UV.Y > 1.f)
+    {
+        return;
+    }
+
+    const FVector2D ScreenPos(UV.X * Width, UV.Y * Height);
+    Canvas->K2_DrawTexture(
+        MonitorDotTexture,
+        ScreenPos,
+        FVector2D(Size, Size),
+        FVector2D::ZeroVector,
+        FVector2D::UnitVector,
+        Color,
+        BLEND_Translucent,
+        0.f,
+        FVector2D(0.5f, 0.5f));
+}
+
+void AEMRXRayMachine::HandleMonitorOverlayUpdate(UCanvas* Canvas, int32 Width, int32 Height)
+{
+    if (!Canvas || GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    if (!MonitorCapture)
+    {
+        return;
+    }
+
+    USkeletalMeshComponent* PatientMesh = ResolvePatientMesh();
+    if (!PatientMesh)
+    {
+        return;
+    }
+
+    if (CurrentOperator)
+    {
+        const FVector HeadLocation = YAxisMesh ? YAxisMesh->GetComponentLocation() : GetActorLocation();
+        const FVector2D AimUV = ComputeMonitorUV(HeadLocation);
+        DrawMonitorDot(Canvas, AimUV, MonitorAimDotSize, MonitorAimColor, Width, Height);
+    }
+
+    for (const FName& SocketName : FoundSocketNamesReplicated)
+    {
+        if (SocketName == NAME_None || !PatientMesh->DoesSocketExist(SocketName))
+        {
+            continue;
+        }
+
+        const FVector SocketLocation = PatientMesh->GetSocketLocation(SocketName);
+        const FVector2D FoundUV = ComputeMonitorUV(SocketLocation);
+        DrawMonitorDot(Canvas, FoundUV, MonitorFoundDotSize, MonitorFoundColor, Width, Height);
+    }
 }
 
 void AEMRXRayMachine::SeatOperator(AEMRPlayerCharacter* Player)

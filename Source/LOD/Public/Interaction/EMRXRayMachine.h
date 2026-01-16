@@ -9,6 +9,13 @@ class UInputMappingContext;
 class UAnimMontage;
 class UArrowComponent;
 class USceneComponent;
+class USceneCaptureComponent2D;
+class UTextureRenderTarget2D;
+class UCanvasRenderTarget2D;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
+class UTexture2D;
+class UCanvas;
 class UStaticMeshComponent;
 class USkeletalMeshComponent;
 class UPrimitiveComponent;
@@ -64,6 +71,54 @@ protected:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Input")
     TObjectPtr<UInputMappingContext> ExamInputMappingContext = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|XRay|Monitor")
+    TObjectPtr<USceneComponent> MonitorCaptureRoot = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|XRay|Monitor")
+    TObjectPtr<USceneCaptureComponent2D> MonitorCapture = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor")
+    TObjectPtr<UTextureRenderTarget2D> MonitorRenderTarget = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor")
+    TObjectPtr<UCanvasRenderTarget2D> MonitorOverlayRenderTarget = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor")
+    TObjectPtr<UMaterialInterface> MonitorScreenMaterial = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|XRay|Monitor")
+    TObjectPtr<UStaticMeshComponent> MonitorScreenMesh = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor")
+    FName MonitorSceneTextureParamName = TEXT("SceneTexture");
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor")
+    FName MonitorOverlayTextureParamName = TEXT("OverlayTexture");
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor", meta = (ClampMin = "1"))
+    int32 MonitorRenderTargetSize = 512;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor", meta = (ClampMin = "1.0"))
+    float MonitorOrthoWidth = 200.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor")
+    FVector MonitorCaptureOffset = FVector(0.0f, 0.0f, 200.0f);
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor", meta = (ClampMin = "0.0"))
+    float MonitorAimDotSize = 8.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor", meta = (ClampMin = "0.0"))
+    float MonitorFoundDotSize = 10.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor")
+    FLinearColor MonitorAimColor = FLinearColor::White;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor")
+    FLinearColor MonitorFoundColor = FLinearColor::Green;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor")
+    TObjectPtr<UTexture2D> MonitorDotTexture = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Movement", meta = (ClampMin = "0.0"))
     float XMoveSpeed = 80.0f;
@@ -122,6 +177,9 @@ protected:
     UPROPERTY(ReplicatedUsing = OnRep_YAxisOffset, VisibleAnywhere, Category = "EMR|XRay|State")
     float YAxisOffset = 0.0f;
 
+    UPROPERTY(ReplicatedUsing = OnRep_FoundSocketNames, VisibleAnywhere, Category = "EMR|XRay|State")
+    TArray<FName> FoundSocketNamesReplicated;
+
     UFUNCTION()
     void OnRep_CurrentOperator();
 
@@ -130,6 +188,9 @@ protected:
 
     UFUNCTION()
     void OnRep_YAxisOffset();
+
+    UFUNCTION()
+    void OnRep_FoundSocketNames();
 
 private:
     void SeatOperator(AEMRPlayerCharacter* Player);
@@ -154,6 +215,16 @@ private:
     USkeletalMeshComponent* ResolvePatientMesh() const;
     USkeletalMeshComponent* ResolvePatientMeshFor(const AEMRPatient* Patient) const;
     void CacheAxisBaseLocations();
+    void InitializeMonitorCapture();
+    void RefreshMonitorCaptureTargets();
+    void UpdateMonitorOverlay();
+    void CacheMonitorCaptureBase();
+    void UpdateMonitorCaptureTransform();
+    FVector2D ComputeMonitorUV(const FVector& WorldLocation) const;
+    void DrawMonitorDot(UCanvas* Canvas, const FVector2D& UV, float Size, const FLinearColor& Color, int32 Width, int32 Height) const;
+
+    UFUNCTION()
+    void HandleMonitorOverlayUpdate(UCanvas* Canvas, int32 Width, int32 Height);
 
     UFUNCTION()
     void OnDetectionRadiusBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
@@ -197,10 +268,10 @@ private:
     bool bHasCachedPatientTransform = false;
 
     UPROPERTY(Transient)
-    FVector XAxisBaseRelativeLocation = FVector::ZeroVector;
+    FVector XAxisBaseWorldLocation = FVector::ZeroVector;
 
     UPROPERTY(Transient)
-    FVector YAxisBaseRelativeLocation = FVector::ZeroVector;
+    FVector YAxisBaseWorldLocation = FVector::ZeroVector;
 
     UPROPERTY(Transient)
     bool bAxisBaseCached = false;
@@ -237,4 +308,13 @@ private:
 
     UPROPERTY(Transient)
     bool bKeepOperatorAfterCompletion = false;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> MonitorScreenMID = nullptr;
+
+    UPROPERTY(Transient)
+    FVector MonitorCaptureBaseRelativeLocation = FVector::ZeroVector;
+
+    UPROPERTY(Transient)
+    bool bMonitorCaptureBaseCached = false;
 };
