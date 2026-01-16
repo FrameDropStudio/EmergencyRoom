@@ -45,6 +45,14 @@ void UEMRGameplayAbility_XRayMachine::ActivateAbility(
         return;
     }
 
+    if (XRayMachine->GetCurrentOperator() == PlayerCharacter)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[XRayAbility] ActivateAbility: operator toggling off %s"), *GetNameSafe(XRayMachine));
+        XRayMachine->StopExam(PlayerCharacter, true);
+        EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+        return;
+    }
+
     UE_LOG(LogTemp, Log, TEXT("[XRayAbility] ActivateAbility: start exam on %s"), *GetNameSafe(XRayMachine));
     XRayMachine->TryStartExam(PlayerCharacter);
 

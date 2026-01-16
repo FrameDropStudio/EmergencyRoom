@@ -32,6 +32,9 @@ public:
     void StopExam(AEMRPlayerCharacter* Player, bool bFromCancel);
     void SetMoveInput(AEMRPlayerCharacter* Player, float InputX, float InputY);
 
+    UFUNCTION(BlueprintPure, Category = "EMR|XRay|State")
+    AEMRPlayerCharacter* GetCurrentOperator() const { return CurrentOperator; }
+
 protected:
     virtual void BeginPlay() override;
 
@@ -41,12 +44,23 @@ protected:
     UPROPERTY(VisibleAnywhere, Category = "EMR|XRay|Components")
     TObjectPtr<UStaticMeshComponent> YAxisMesh = nullptr;
 
+    UPROPERTY(VisibleAnywhere, Category = "EMR|XRay|Components")
+    TObjectPtr<UStaticMeshComponent> SeatMesh = nullptr;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|XRay|Components")
     TObjectPtr<UArrowComponent> OperatorLockPoint = nullptr;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|XRay|Components")
     TObjectPtr<UArrowComponent> OperatorExitPoint = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|XRay|Components")
+    TObjectPtr<UArrowComponent> SeatPoint = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|XRay|Components")
+    TObjectPtr<UArrowComponent> SeatExitPoint = nullptr;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|XRay|Components")
+    TObjectPtr<USceneComponent> SeatAttachComponent = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Input")
     TObjectPtr<UInputMappingContext> ExamInputMappingContext = nullptr;
@@ -99,6 +113,9 @@ protected:
     UPROPERTY(ReplicatedUsing = OnRep_CurrentOperator, VisibleAnywhere, Category = "EMR|XRay|State")
     TObjectPtr<AEMRPlayerCharacter> CurrentOperator = nullptr;
 
+    UPROPERTY(EditAnywhere, Category = "EMR|XRay|Seat")
+    FGameplayTag SeatAnimationTag;
+
     UPROPERTY(ReplicatedUsing = OnRep_XAxisOffset, VisibleAnywhere, Category = "EMR|XRay|State")
     float XAxisOffset = 0.0f;
 
@@ -115,6 +132,15 @@ protected:
     void OnRep_YAxisOffset();
 
 private:
+    void SeatOperator(AEMRPlayerCharacter* Player);
+    void UnseatOperator(AEMRPlayerCharacter* Player);
+    void AttachSeatMeshToPlayer(AEMRPlayerCharacter* Player);
+    void DetachSeatMeshToOriginal();
+    void UpdateSeatMeshYawFromPlayer();
+    void ApplySeatMeshYawOffset();
+    UFUNCTION()
+    void OnRep_SeatMeshYawOffset();
+
     void UpdateHeadOffsets(float DeltaSeconds);
     void ApplyAxisOffsets();
     void TryAttachPatient();
@@ -179,6 +205,26 @@ private:
     UPROPERTY(Transient)
     bool bAxisBaseCached = false;
 
+    UPROPERTY(Transient)
+    TObjectPtr<USceneComponent> SeatMeshOriginalAttachParent = nullptr;
+
+    UPROPERTY(Transient)
+    FTransform SeatMeshOriginalRelativeTransform;
+
+    UPROPERTY(Transient)
+    bool bSeatMeshAttachCached = false;
+
+    UPROPERTY(Transient)
+    bool bSeatMeshFollowYaw = false;
+
+    UPROPERTY(Transient)
+    FRotator SeatMeshBaseWorldRotation = FRotator::ZeroRotator;
+
+    UPROPERTY(Transient)
+    float SeatMeshInitialPlayerYaw = 0.f;
+
+    UPROPERTY(ReplicatedUsing = "OnRep_SeatMeshYawOffset")
+    float SeatMeshYawOffset = 0.f;
 
     UPROPERTY(Transient)
     int32 PendingCueCount = 0;

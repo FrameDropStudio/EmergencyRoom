@@ -19,6 +19,7 @@ namespace EMRTags
     {
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(Hub, "EMR.SeatAnimation.Hub", "Seat animation for hub seating");
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(Reception, "EMR.SeatAnimation.Reception", "Seat animation for reception seating");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(XRay, "EMR.SeatAnimation.XRay", "Seat animation for XRay seating");
     }
 
 

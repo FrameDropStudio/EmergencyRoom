@@ -17,6 +17,7 @@
 #include "GAS/EMRTags.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Interfaces/EMRGameplayEventInterface.h"
+#include "Interfaces/EMRSeatedAnimationInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "TimerManager.h"
@@ -35,6 +36,11 @@ AEMRXRayMachine::AEMRXRayMachine()
     YAxisMesh->SetupAttachment(XAxisMesh);
     YAxisMesh->SetMobility(EComponentMobility::Movable);
 
+    SeatMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SeatMesh"));
+    SeatMesh->SetupAttachment(GetRootComponent());
+    SeatMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SeatMesh->SetMobility(EComponentMobility::Movable);
+
     OperatorLockPoint = CreateDefaultSubobject<UArrowComponent>(TEXT("OperatorLockPoint"));
     OperatorLockPoint->SetupAttachment(GetRootComponent());
     OperatorLockPoint->SetArrowColor(FLinearColor::Blue);
@@ -45,8 +51,20 @@ AEMRXRayMachine::AEMRXRayMachine()
     OperatorExitPoint->SetArrowColor(FLinearColor::Yellow);
     OperatorExitPoint->bIsScreenSizeScaled = true;
 
+    SeatPoint = CreateDefaultSubobject<UArrowComponent>(TEXT("SeatPoint"));
+    SeatPoint->SetupAttachment(SeatMesh);
+    SeatPoint->SetArrowColor(FLinearColor::Blue);
+    SeatPoint->bIsScreenSizeScaled = true;
+
+    SeatExitPoint = CreateDefaultSubobject<UArrowComponent>(TEXT("SeatExitPoint"));
+    SeatExitPoint->SetupAttachment(GetRootComponent());
+    SeatExitPoint->SetArrowColor(FLinearColor::Yellow);
+    SeatExitPoint->bIsScreenSizeScaled = true;
+
     PatientAttachComponent = CreateDefaultSubobject<USceneComponent>(TEXT("PatientAttachPoint"));
     PatientAttachComponent->SetupAttachment(GetRootComponent());
+
+    SeatAnimationTag = EMRTags::SeatAnimation::XRay;
 }
 
 void AEMRXRayMachine::BeginPlay()
@@ -61,6 +79,14 @@ void AEMRXRayMachine::BeginPlay()
         DetectionRadius->OnComponentBeginOverlap.AddDynamic(this, &ThisClass::OnDetectionRadiusBeginOverlap);
         DetectionRadius->OnComponentEndOverlap.AddDynamic(this, &ThisClass::OnDetectionRadiusEndOverlap);
     }
+
+    if (SeatMesh)
+    {
+        SeatMesh->SetMobility(EComponentMobility::Movable);
+        SeatMesh->SetUsingAbsoluteLocation(false);
+        SeatMesh->SetUsingAbsoluteRotation(false);
+        SeatMesh->SetUsingAbsoluteScale(false);
+    }
 }
 
 void AEMRXRayMachine::Tick(float DeltaSeconds)
@@ -71,6 +97,8 @@ void AEMRXRayMachine::Tick(float DeltaSeconds)
     {
         return;
     }
+
+    UpdateSeatMeshYawFromPlayer();
 
     if (CachedAssignedPatient.Get() != CurrentPatient)
     {
@@ -103,6 +131,7 @@ void AEMRXRayMachine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
     DOREPLIFETIME(AEMRXRayMachine, CurrentOperator);
+    DOREPLIFETIME(AEMRXRayMachine, SeatMeshYawOffset);
     DOREPLIFETIME(AEMRXRayMachine, XAxisOffset);
     DOREPLIFETIME(AEMRXRayMachine, YAxisOffset);
 }
@@ -143,35 +172,7 @@ void AEMRXRayMachine::TryStartExam(AEMRPlayerCharacter* Player)
     UE_LOG(LogTemp, Log, TEXT("[XRayMachine] TryStartExam accepted: operator %s, patient %s, targets %d"),
         *GetNameSafe(Player), *GetNameSafe(CurrentPatient), RequiredSocketNames.Num());
 
-    USceneComponent* LockComponent = OperatorLockPoint ? OperatorLockPoint : GetRootComponent();
-    if (LockComponent)
-    {
-        const FTransform LockTransform = LockComponent->GetComponentTransform();
-        Player->SetActorLocationAndRotation(
-            LockTransform.GetLocation(),
-            LockTransform.GetRotation().Rotator(),
-            false,
-            nullptr,
-            ETeleportType::TeleportPhysics);
-        Player->AttachToComponent(LockComponent, FAttachmentTransformRules::KeepWorldTransform);
-
-        if (AController* Controller = Player->GetController())
-        {
-            const FRotator LockRotation = LockTransform.GetRotation().Rotator();
-            Controller->SetControlRotation(LockRotation);
-
-            if (APlayerController* PlayerController = Cast<APlayerController>(Controller))
-            {
-                PlayerController->ClientSetRotation(LockRotation, true);
-            }
-        }
-    }
-
-    if (UCharacterMovementComponent* MovementComponent = Player->GetCharacterMovement())
-    {
-        MovementComponent->DisableMovement();
-    }
-
+    SeatOperator(Player);
     Player->Client_BeginXRayExam(this, ExamInputMappingContext);
 
     TryAttachPatient();
@@ -197,24 +198,7 @@ void AEMRXRayMachine::StopExam(AEMRPlayerCharacter* Player, bool bFromCancel)
     UE_LOG(LogTemp, Log, TEXT("[XRayMachine] StopExam: operator %s, patient %s, fromCancel=%s"),
         *GetNameSafe(Player), *GetNameSafe(CurrentPatient), bFromCancel ? TEXT("true") : TEXT("false"));
 
-    Player->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-
-    if (OperatorExitPoint)
-    {
-        const FTransform ExitTransform = OperatorExitPoint->GetComponentTransform();
-        Player->SetActorLocationAndRotation(
-            ExitTransform.GetLocation(),
-            ExitTransform.GetRotation().Rotator(),
-            false,
-            nullptr,
-            ETeleportType::TeleportPhysics);
-    }
-
-    if (UCharacterMovementComponent* MovementComponent = Player->GetCharacterMovement())
-    {
-        MovementComponent->SetMovementMode(MOVE_Walking);
-    }
-
+    UnseatOperator(Player);
     Player->Client_EndXRayExam(this);
 
     CurrentOperator = nullptr;
@@ -819,6 +803,14 @@ void AEMRXRayMachine::CacheAxisBaseLocations()
 
 void AEMRXRayMachine::OnRep_CurrentOperator()
 {
+    if (CurrentOperator)
+    {
+        AttachSeatMeshToPlayer(CurrentOperator.Get());
+    }
+    else
+    {
+        DetachSeatMeshToOriginal();
+    }
 }
 
 void AEMRXRayMachine::OnRep_XAxisOffset()
@@ -829,4 +821,192 @@ void AEMRXRayMachine::OnRep_XAxisOffset()
 void AEMRXRayMachine::OnRep_YAxisOffset()
 {
     ApplyAxisOffsets();
+}
+
+void AEMRXRayMachine::SeatOperator(AEMRPlayerCharacter* Player)
+{
+    if (!HasAuthority() || !Player)
+    {
+        return;
+    }
+
+    USceneComponent* AttachComponent = SeatAttachComponent;
+    if (!AttachComponent && SeatMesh)
+    {
+        AttachComponent = SeatMesh;
+    }
+    if (!AttachComponent && OperatorLockPoint)
+    {
+        AttachComponent = OperatorLockPoint;
+    }
+    if (!AttachComponent)
+    {
+        AttachComponent = GetRootComponent();
+    }
+
+    USceneComponent* SeatTransformComponent = SeatPoint ? SeatPoint : (OperatorLockPoint ? OperatorLockPoint : AttachComponent);
+    if (!AttachComponent || !SeatTransformComponent)
+    {
+        return;
+    }
+
+    const FTransform SeatTransform = SeatTransformComponent->GetComponentTransform();
+    Player->SetActorLocationAndRotation(
+        SeatTransform.GetLocation(),
+        SeatTransform.GetRotation().Rotator(),
+        false,
+        nullptr,
+        ETeleportType::TeleportPhysics);
+    Player->AttachToComponent(AttachComponent, FAttachmentTransformRules::KeepWorldTransform);
+
+    if (AController* Controller = Player->GetController())
+    {
+        const FRotator SeatRotation = SeatTransform.GetRotation().Rotator();
+        Controller->SetControlRotation(SeatRotation);
+
+        if (APlayerController* PlayerController = Cast<APlayerController>(Controller))
+        {
+            PlayerController->ClientSetRotation(SeatRotation, true);
+        }
+    }
+
+    if (Player->GetClass()->ImplementsInterface(UEMRSeatedAnimationInterface::StaticClass()))
+    {
+        IEMRSeatedAnimationInterface::Execute_SetSeatedAnimationTag(Player, SeatAnimationTag);
+    }
+
+    Player->SetIsSeated(true);
+    Player->SetSeatedRotateBodyWithCamera(true);
+
+    if (UCharacterMovementComponent* MovementComponent = Player->GetCharacterMovement())
+    {
+        MovementComponent->DisableMovement();
+    }
+
+    AttachSeatMeshToPlayer(Player);
+}
+
+void AEMRXRayMachine::UnseatOperator(AEMRPlayerCharacter* Player)
+{
+    if (!HasAuthority() || !Player)
+    {
+        return;
+    }
+
+    Player->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+
+    UArrowComponent* ExitComponent = SeatExitPoint ? SeatExitPoint : OperatorExitPoint;
+    if (ExitComponent)
+    {
+        const FTransform ExitTransform = ExitComponent->GetComponentTransform();
+        Player->SetActorLocationAndRotation(
+            ExitTransform.GetLocation(),
+            ExitTransform.GetRotation().Rotator(),
+            false,
+            nullptr,
+            ETeleportType::TeleportPhysics);
+    }
+
+    Player->SetIsSeated(false);
+
+    if (Player->GetClass()->ImplementsInterface(UEMRSeatedAnimationInterface::StaticClass()))
+    {
+        IEMRSeatedAnimationInterface::Execute_SetSeatedAnimationTag(Player, FGameplayTag());
+    }
+
+    Player->SetSeatedRotateBodyWithCamera(false);
+
+    if (UCharacterMovementComponent* MovementComponent = Player->GetCharacterMovement())
+    {
+        MovementComponent->SetMovementMode(MOVE_Walking);
+    }
+
+    DetachSeatMeshToOriginal();
+}
+
+void AEMRXRayMachine::AttachSeatMeshToPlayer(AEMRPlayerCharacter* Player)
+{
+    if (!SeatMesh || !Player)
+    {
+        return;
+    }
+
+    SeatMesh->SetMobility(EComponentMobility::Movable);
+    SeatMesh->SetUsingAbsoluteLocation(false);
+    SeatMesh->SetUsingAbsoluteRotation(false);
+    SeatMesh->SetUsingAbsoluteScale(false);
+
+    if (!bSeatMeshAttachCached)
+    {
+        SeatMeshOriginalAttachParent = SeatMesh->GetAttachParent();
+        SeatMeshOriginalRelativeTransform = SeatMesh->GetRelativeTransform();
+        bSeatMeshAttachCached = true;
+    }
+
+    SeatMeshBaseWorldRotation = SeatMesh->GetComponentRotation();
+    SeatMeshInitialPlayerYaw = Player->GetActorRotation().Yaw;
+    bSeatMeshFollowYaw = true;
+    if (HasAuthority())
+    {
+        SeatMeshYawOffset = 0.f;
+    }
+    ApplySeatMeshYawOffset();
+}
+
+void AEMRXRayMachine::DetachSeatMeshToOriginal()
+{
+    if (!SeatMesh || !bSeatMeshAttachCached)
+    {
+        return;
+    }
+
+    USceneComponent* RestoreParent = SeatMeshOriginalAttachParent ? SeatMeshOriginalAttachParent.Get() : GetRootComponent();
+    if (RestoreParent)
+    {
+        SeatMesh->AttachToComponent(RestoreParent, FAttachmentTransformRules::KeepWorldTransform);
+        SeatMesh->SetRelativeTransform(SeatMeshOriginalRelativeTransform);
+    }
+
+    bSeatMeshFollowYaw = false;
+    if (HasAuthority())
+    {
+        SeatMeshYawOffset = 0.f;
+    }
+    bSeatMeshAttachCached = false;
+    SeatMeshOriginalAttachParent = nullptr;
+}
+
+void AEMRXRayMachine::UpdateSeatMeshYawFromPlayer()
+{
+    if (!bSeatMeshFollowYaw || !SeatMesh || !CurrentOperator)
+    {
+        return;
+    }
+
+    const float CurrentYaw = CurrentOperator->GetActorRotation().Yaw;
+    const float NewOffset = FMath::FindDeltaAngleDegrees(SeatMeshInitialPlayerYaw, CurrentYaw);
+    if (FMath::IsNearlyEqual(NewOffset, SeatMeshYawOffset, 0.1f))
+    {
+        return;
+    }
+
+    SeatMeshYawOffset = NewOffset;
+    ApplySeatMeshYawOffset();
+}
+
+void AEMRXRayMachine::ApplySeatMeshYawOffset()
+{
+    if (!SeatMesh || !bSeatMeshAttachCached)
+    {
+        return;
+    }
+
+    FRotator NewRotation = SeatMeshBaseWorldRotation;
+    NewRotation.Yaw = FMath::UnwindDegrees(SeatMeshBaseWorldRotation.Yaw + SeatMeshYawOffset);
+    SeatMesh->SetWorldRotation(NewRotation, false, nullptr, ETeleportType::None);
+}
+
+void AEMRXRayMachine::OnRep_SeatMeshYawOffset()
+{
+    ApplySeatMeshYawOffset();
 }

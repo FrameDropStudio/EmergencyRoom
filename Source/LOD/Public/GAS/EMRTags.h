@@ -21,6 +21,7 @@ namespace EMRTags
     {
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(Hub);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(Reception);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(XRay);
     }
 
         // ------------------------------------------------------------------------
