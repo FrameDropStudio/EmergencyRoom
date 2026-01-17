@@ -23,7 +23,6 @@ bool UEMRWaitingSeatComponent::ReserveSeat(AActor* InReservedFor)
     SeatState = EEMRWaitingSeatState::Reserved;
     ReservedActor = InReservedFor;
     CurrentOccupant.Reset();
-    UE_LOG(LogWaitingSeat, Log, TEXT("[Seat] Reserved for %s (Owner=%s)"), *InReservedFor->GetName(), *GetOwner()->GetName());
     return true;
 }
 

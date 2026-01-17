@@ -94,7 +94,7 @@ FText UEMRLocalizationSubsystem::GetLocalizedTag(const FGameplayTag& Tag) const
         return LocalizedText;
     }
 	
-    UE_LOG(LogTemp, Warning, TEXT("[LocalizationSubsystem] Tag not found in localization table: %s"), *Tag.ToString());
+   // UE_LOG(LogTemp, Warning, TEXT("[LocalizationSubsystem] Tag not found in localization table: %s"), *Tag.ToString());
 
     return GetFallbackTagName(Tag);
 }

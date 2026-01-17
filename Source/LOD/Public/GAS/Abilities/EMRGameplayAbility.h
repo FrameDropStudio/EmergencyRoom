@@ -19,8 +19,6 @@ public:
 protected:
 	
 	ACharacter* GetAvatarCharacter();
-
-	void SendLocalGameplayEvent(const FGameplayTag& EventTag, const FGameplayEventData& EventData);
 	
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "EMR|Debug")
 	bool bDrawDebug = false;

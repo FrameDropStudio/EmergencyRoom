@@ -123,8 +123,6 @@ void AEMRPlayerState::OnRep_AbilityActorInfoReady()
 	if (AbilitySystemComponent)
 	{
 		const TArray<FGameplayAbilitySpec>& GrantedAbilities = AbilitySystemComponent->GetActivatableAbilities();
-		UE_LOG(LogTemp, Log, TEXT("[XRayFlow] AbilityList ClientReady playerState=%s pawn=%s count=%d netmode=%s"),
-			*GetNameSafe(this), *GetNameSafe(GetPawn()), GrantedAbilities.Num(), GetNetModeLabel(GetNetMode()));
 		for (int32 i = 0; i < GrantedAbilities.Num(); ++i)
 		{
 			const FGameplayAbilitySpec& Spec = GrantedAbilities[i];

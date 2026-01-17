@@ -610,19 +610,9 @@ void AEMRXRayMachine::ValidateTargetSockets()
 
         const FVector SocketLocation = PatientMesh->GetSocketLocation(SocketName);
         const float DistSq = FVector::DistSquared2D(HeadLocation, SocketLocation);
-        UE_LOG(LogTemp, Warning, TEXT("[XRayMachine] Target check: %s Head=%s Socket=%s Dist=%.2f Tol=%.2f"),
-            *SocketName.ToString(),
-            *HeadLocation.ToString(),
-            *SocketLocation.ToString(),
-            FMath::Sqrt(DistSq),
-            TargetSocketToleranceRadius);
+        
         if (DistSq <= ToleranceSq)
         {
-            UE_LOG(LogTemp, Warning, TEXT("[XRayMachine] Target match: %s Head=%s Socket=%s Tol=%.2f"),
-                *SocketName.ToString(),
-                *HeadLocation.ToString(),
-                *SocketLocation.ToString(),
-                TargetSocketToleranceRadius);
             HandleTargetFound(SocketName, SocketLocation);
         }
     }
@@ -744,9 +734,6 @@ void AEMRXRayMachine::TryCompleteExam()
     {
         return;
     }
-
-    UE_LOG(LogTemp, Log, TEXT("[XRayFlow] TryCompleteExam start operator=%s patient=%s"),
-        *GetNameSafe(CurrentOperator.Get()), *GetNameSafe(CurrentPatient));
 
     AEMRPlayerController* PlayerController = nullptr;
     if (CurrentOperator)

@@ -1037,7 +1037,6 @@ void AEMRPlayerCharacter::UpdateXRayMoveAxis()
     if (!NewAxis.Equals(XRayMoveAxis, KINDA_SMALL_NUMBER))
     {
         XRayMoveAxis = NewAxis;
-        UE_LOG(LogTemp, Log, TEXT("[XRayInput] MoveAxis updated: X=%.2f Y=%.2f"), XRayMoveAxis.X, XRayMoveAxis.Y);
         Server_SetXRayMoveInput(ActiveXRayMachine.Get(), XRayMoveAxis.X, XRayMoveAxis.Y);
     }
 }

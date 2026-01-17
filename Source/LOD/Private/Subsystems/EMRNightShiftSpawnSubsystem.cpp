@@ -406,7 +406,6 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
     FTransform SpawnTransform = BuildSpawnTransform();
     SpawnTransform.AddToTranslation(ComputeSpawnOffset());
     Patient->SetActorTransform(SpawnTransform, false, nullptr, ETeleportType::TeleportPhysics);
-    UE_LOG(LogNightShiftSpawn, Log, TEXT("[Spawn] Patient %s set at %s (Seq=%d)"), *Patient->GetName(), *SpawnTransform.GetLocation().ToString(), Request.SequenceId);
 
     UEMRWaitingRoomManagerComponent* WaitingRoomManager = nullptr;
     for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
@@ -443,7 +442,6 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
             EventData.Target = Patient;
             EventData.OptionalObject = AssignedSeat;
             ASC->HandleGameplayEvent(EventData.EventTag, &EventData);
-            UE_LOG(LogNightShiftSpawn, Log, TEXT("[Spawn] Sent MoveToSeat event to patient %s"), *Patient->GetName());
         }
     }
     else
@@ -452,7 +450,6 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
     }
 
     ++ActivePatientCount;
-    UE_LOG(LogNightShiftSpawn, Log, TEXT("[Spawn] Spawned Seq=%d | Active=%d | Location=%s"), Request.SequenceId, ActivePatientCount, *SpawnTransform.GetLocation().ToString());
     SpawnRequestNativeDelegate.Broadcast(Request);
     OnSpawnRequestReady_BP.Broadcast(Request);
     return true;

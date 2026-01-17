@@ -93,10 +93,7 @@ void UEMRGameplayAbility_PerformXRay::ActivateAbility(const FGameplayAbilitySpec
 			{
                 if (UEMRExamQueueSubsystem* ExamQueue = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
                 {
-                    UE_LOG(LogTemp, Log, TEXT("[XRayFlow] Ability PerformXRay CompleteExam patient=%s"),
-                        *GetNameSafe(Patient));
                     ExamQueue->CompleteExamForPatient(Patient, XRayExamTag, true);
-                	ApplyEffectToPatient(SourceASC, PatientASC, ExamSuccessEffectClass);
                 }
             }
         }
@@ -127,21 +124,4 @@ void UEMRGameplayAbility_PerformXRay::EndAbility(const FGameplayAbilitySpecHandl
     }
 
     Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
-}
-
-
-void UEMRGameplayAbility_PerformXRay::ApplyEffectToPatient(UAbilitySystemComponent* SourceASC, UAbilitySystemComponent* PatientASC, const TSubclassOf<UGameplayEffect>& EffectClass) const
-{
-	if (!SourceASC || !PatientASC || !EffectClass)
-	{
-		return;
-	}
-
-	FGameplayEffectSpecHandle SpecHandle = MakeOutgoingGameplayEffectSpec(EffectClass, GetAbilityLevel());
-	if (!SpecHandle.IsValid())
-	{
-		return;
-	}
-
-	SourceASC->ApplyGameplayEffectSpecToTarget(*SpecHandle.Data.Get(), PatientASC);
 }
