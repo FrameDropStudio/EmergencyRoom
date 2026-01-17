@@ -10,6 +10,7 @@
 #include "Interaction/EMRInteractableComponent.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
+#include "GAS/EMRTags.h"
 #include "LOD/EMRCollisionChannels.h"
 #include "Net/UnrealNetwork.h"
 
@@ -146,6 +147,12 @@ void AEMRBaseMachine::OnExamCompleted(FGameplayTag ExamTag)
                 UE_LOG(LogTemp, Log, TEXT("[Machine %s] Exam type mismatch (expected %s, got %s)"),
                         *GetName(), *MachineTypeTag.ToString(), *ExamTag.ToString());
                 return;
+        }
+
+        if (ExamTag.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
+        {
+                UE_LOG(LogTemp, Log, TEXT("[XRayFlow] Machine OnExamCompleted machine=%s patient=%s"),
+                        *GetNameSafe(this), *GetNameSafe(CurrentPatient));
         }
 
         ReleasePatient();

@@ -17,7 +17,6 @@
 #include "Framework/EMRAssetManager.h"
 #include "GAS/EMRTags.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "Interfaces/EMRGameplayEventInterface.h"
 #include "Interfaces/EMRSeatedAnimationInterface.h"
 #include "Kismet/KismetRenderingLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -184,15 +183,22 @@ void AEMRXRayMachine::TryStartExam(AEMRPlayerCharacter* Player)
         return;
     }
 
+    UE_LOG(LogTemp, Log, TEXT("[XRayFlow] TryStartExam request machine=%s operator=%s patient=%s"),
+        *GetNameSafe(this), *GetNameSafe(Player), *GetNameSafe(CurrentPatient));
+
     if (CurrentOperator && CurrentOperator != Player)
     {
         UE_LOG(LogTemp, Warning, TEXT("[XRayMachine] TryStartExam rejected: already in use by %s"), *GetNameSafe(CurrentOperator));
+        UE_LOG(LogTemp, Log, TEXT("[XRayFlow] TryStartExam rejected busy operator=%s current=%s"),
+            *GetNameSafe(Player), *GetNameSafe(CurrentOperator.Get()));
         return;
     }
 
     if (!CurrentPatient)
     {
         UE_LOG(LogTemp, Warning, TEXT("[XRayMachine] TryStartExam rejected: no assigned patient"));
+        UE_LOG(LogTemp, Log, TEXT("[XRayFlow] TryStartExam rejected no patient operator=%s"),
+            *GetNameSafe(Player));
         return;
     }
 
@@ -205,12 +211,16 @@ void AEMRXRayMachine::TryStartExam(AEMRPlayerCharacter* Player)
     if (RequiredSocketNames.IsEmpty())
     {
         UE_LOG(LogTemp, Warning, TEXT("[XRayMachine] TryStartExam rejected: no target sockets configured"));
+        UE_LOG(LogTemp, Log, TEXT("[XRayFlow] TryStartExam rejected no sockets operator=%s patient=%s"),
+            *GetNameSafe(Player), *GetNameSafe(CurrentPatient));
         return;
     }
 
     CurrentOperator = Player;
     CachedOperatorController = Cast<AEMRPlayerController>(Player->GetController());
     UE_LOG(LogTemp, Log, TEXT("[XRayMachine] TryStartExam accepted: operator %s, patient %s, targets %d"),
+        *GetNameSafe(Player), *GetNameSafe(CurrentPatient), RequiredSocketNames.Num());
+    UE_LOG(LogTemp, Log, TEXT("[XRayFlow] TryStartExam accepted operator=%s patient=%s targets=%d"),
         *GetNameSafe(Player), *GetNameSafe(CurrentPatient), RequiredSocketNames.Num());
 
     SeatOperator(Player);
@@ -238,6 +248,8 @@ void AEMRXRayMachine::StopExam(AEMRPlayerCharacter* Player, bool bFromCancel)
     }
 
     UE_LOG(LogTemp, Log, TEXT("[XRayMachine] StopExam: operator %s, patient %s, fromCancel=%s"),
+        *GetNameSafe(Player), *GetNameSafe(CurrentPatient), bFromCancel ? TEXT("true") : TEXT("false"));
+    UE_LOG(LogTemp, Log, TEXT("[XRayFlow] StopExam operator=%s patient=%s cancel=%s"),
         *GetNameSafe(Player), *GetNameSafe(CurrentPatient), bFromCancel ? TEXT("true") : TEXT("false"));
 
     UnseatOperator(Player);
@@ -355,37 +367,15 @@ void AEMRXRayMachine::TryAttachPatient()
         MovementComponent->DisableMovement();
     }
 
-    if (PatientEnterTableMontage)
+    if (HasAuthority())
     {
-        USkeletalMeshComponent* TargetMesh = ResolvePatientMesh();
-        if (!TargetMesh)
-        {
-            TargetMesh = CurrentPatient->GetMesh();
-        }
-
-        if (TargetMesh)
-        {
-            if (UAnimInstance* AnimInstance = TargetMesh->GetAnimInstance())
-            {
-                AnimInstance->Montage_Play(PatientEnterTableMontage);
-                UE_LOG(LogTemp, Log, TEXT("[XRayMachine] Playing patient enter montage %s on mesh %s"),
-                    *GetNameSafe(PatientEnterTableMontage), *GetNameSafe(TargetMesh));
-            }
-            else
-            {
-                UE_LOG(LogTemp, Warning, TEXT("[XRayMachine] Patient mesh %s has no anim instance for montage %s"),
-                    *GetNameSafe(TargetMesh), *GetNameSafe(PatientEnterTableMontage));
-            }
-        }
-        else
-        {
-            UE_LOG(LogTemp, Warning, TEXT("[XRayMachine] No patient mesh available to play montage %s"),
-                *GetNameSafe(PatientEnterTableMontage));
-        }
+        Multicast_PlayPatientEnterMontage(CurrentPatient);
     }
 
     bPatientOnTable = true;
     UE_LOG(LogTemp, Log, TEXT("[XRayMachine] Patient attached to table: %s"), *GetNameSafe(CurrentPatient));
+    UE_LOG(LogTemp, Log, TEXT("[XRayFlow] Patient attached to table patient=%s machine=%s"),
+        *GetNameSafe(CurrentPatient), *GetNameSafe(this));
     RefreshMonitorCaptureTargets();
 }
 
@@ -412,24 +402,9 @@ void AEMRXRayMachine::DetachPatient(AEMRPatient* Patient)
     CachedPatientTransformOwner.Reset();
     bHasCachedPatientTransform = false;
 
-    if (PatientEnterTableMontage)
+    if (HasAuthority())
     {
-        USkeletalMeshComponent* TargetMesh = ResolvePatientMeshFor(Patient);
-        if (!TargetMesh)
-        {
-            TargetMesh = Patient->GetMesh();
-        }
-
-        if (TargetMesh)
-        {
-            if (UAnimInstance* AnimInstance = TargetMesh->GetAnimInstance())
-            {
-                constexpr float MontageBlendOutTime = 0.2f;
-                AnimInstance->Montage_Stop(MontageBlendOutTime, PatientEnterTableMontage);
-                UE_LOG(LogTemp, Log, TEXT("[XRayMachine] Stopping patient montage %s on mesh %s"),
-                    *GetNameSafe(PatientEnterTableMontage), *GetNameSafe(TargetMesh));
-            }
-        }
+        Multicast_StopPatientEnterMontage(Patient);
     }
 
     if (UCharacterMovementComponent* MovementComponent = Patient->GetCharacterMovement())
@@ -439,6 +414,67 @@ void AEMRXRayMachine::DetachPatient(AEMRPatient* Patient)
 
     bPatientOnTable = false;
     UE_LOG(LogTemp, Log, TEXT("[XRayMachine] Patient detached from table: %s"), *GetNameSafe(Patient));
+    UE_LOG(LogTemp, Log, TEXT("[XRayFlow] Patient detached from table patient=%s machine=%s"),
+        *GetNameSafe(Patient), *GetNameSafe(this));
+}
+
+void AEMRXRayMachine::PlayPatientEnterMontageFor(AEMRPatient* Patient)
+{
+    if (!Patient || !PatientEnterTableMontage || GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    USkeletalMeshComponent* TargetMesh = ResolvePatientMeshFor(Patient);
+    if (!TargetMesh)
+    {
+        TargetMesh = Patient->GetMesh();
+    }
+
+    if (TargetMesh)
+    {
+        if (UAnimInstance* AnimInstance = TargetMesh->GetAnimInstance())
+        {
+            AnimInstance->Montage_Play(PatientEnterTableMontage);
+            UE_LOG(LogTemp, Log, TEXT("[XRayMachine] Playing patient enter montage %s on mesh %s"),
+                *GetNameSafe(PatientEnterTableMontage), *GetNameSafe(TargetMesh));
+        }
+        else
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[XRayMachine] Patient mesh %s has no anim instance for montage %s"),
+                *GetNameSafe(TargetMesh), *GetNameSafe(PatientEnterTableMontage));
+        }
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[XRayMachine] No patient mesh available to play montage %s"),
+            *GetNameSafe(PatientEnterTableMontage));
+    }
+}
+
+void AEMRXRayMachine::StopPatientEnterMontageFor(AEMRPatient* Patient)
+{
+    if (!Patient || !PatientEnterTableMontage || GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    USkeletalMeshComponent* TargetMesh = ResolvePatientMeshFor(Patient);
+    if (!TargetMesh)
+    {
+        TargetMesh = Patient->GetMesh();
+    }
+
+    if (TargetMesh)
+    {
+        if (UAnimInstance* AnimInstance = TargetMesh->GetAnimInstance())
+        {
+            constexpr float MontageBlendOutTime = 0.2f;
+            AnimInstance->Montage_Stop(MontageBlendOutTime, PatientEnterTableMontage);
+            UE_LOG(LogTemp, Log, TEXT("[XRayMachine] Stopping patient montage %s on mesh %s"),
+                *GetNameSafe(PatientEnterTableMontage), *GetNameSafe(TargetMesh));
+        }
+    }
 }
 
 void AEMRXRayMachine::RefreshRequiredSockets()
@@ -607,6 +643,8 @@ void AEMRXRayMachine::HandleTargetFound(const FName& SocketName, const FVector& 
     FoundSocketNames.Add(SocketName);
     UE_LOG(LogTemp, Log, TEXT("[XRayMachine] Target found: %s (%d/%d)"),
         *SocketName.ToString(), FoundSocketNames.Num(), RequiredSocketNames.Num());
+    UE_LOG(LogTemp, Log, TEXT("[XRayFlow] Target found socket=%s progress=%d/%d patient=%s"),
+        *SocketName.ToString(), FoundSocketNames.Num(), RequiredSocketNames.Num(), *GetNameSafe(CurrentPatient));
 
     if (HasAuthority())
     {
@@ -660,12 +698,55 @@ void AEMRXRayMachine::HandleCueFinished()
     }
 }
 
+bool AEMRXRayMachine::TrySendExamGameplayEvent(AEMRPlayerCharacter* Operator, const FGameplayEventData& EventData)
+{
+    if (!Operator)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[XRayFlow] Dispatch failed: operator missing patient=%s"),
+            *GetNameSafe(CurrentPatient));
+        return false;
+    }
+
+    UAbilitySystemComponent* OperatorASC = Operator->GetAbilitySystemComponent();
+    if (!OperatorASC)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[XRayFlow] Dispatch failed: operator ASC missing operator=%s patient=%s"),
+            *GetNameSafe(Operator), *GetNameSafe(CurrentPatient));
+        return false;
+    }
+
+    FGameplayEventData EventPayload = EventData;
+    if (!IsValid(EventPayload.Instigator))
+    {
+        EventPayload.Instigator = Operator;
+    }
+
+    const int32 TriggeredAbilities = OperatorASC->HandleGameplayEvent(EventPayload.EventTag, &EventPayload);
+    UE_LOG(LogTemp, Log, TEXT("[XRayFlow] Dispatch result event=%s operator=%s patient=%s triggered=%d"),
+        *EventPayload.EventTag.ToString(), *GetNameSafe(Operator), *GetNameSafe(CurrentPatient), TriggeredAbilities);
+    if (TriggeredAbilities <= 0)
+    {
+        const FGameplayAbilityActorInfo* ActorInfo = OperatorASC->AbilityActorInfo.Get();
+        UE_LOG(LogTemp, Warning, TEXT("[XRayFlow] Dispatch debug owner=%s avatar=%s netmode=%s"),
+            ActorInfo ? *GetNameSafe(ActorInfo->OwnerActor.Get()) : TEXT("None"),
+            ActorInfo ? *GetNameSafe(ActorInfo->AvatarActor.Get()) : TEXT("None"),
+            GetNetMode() == NM_Client ? TEXT("Client")
+            : GetNetMode() == NM_ListenServer ? TEXT("ListenServer")
+            : GetNetMode() == NM_DedicatedServer ? TEXT("DedicatedServer")
+            : TEXT("Standalone"));
+    }
+    return TriggeredAbilities > 0;
+}
+
 void AEMRXRayMachine::TryCompleteExam()
 {
     if (!HasAuthority() || !CurrentPatient)
     {
         return;
     }
+
+    UE_LOG(LogTemp, Log, TEXT("[XRayFlow] TryCompleteExam start operator=%s patient=%s"),
+        *GetNameSafe(CurrentOperator.Get()), *GetNameSafe(CurrentPatient));
 
     AEMRPlayerController* PlayerController = nullptr;
     if (CurrentOperator)
@@ -681,11 +762,12 @@ void AEMRXRayMachine::TryCompleteExam()
     if (!PlayerController)
     {
         UE_LOG(LogTemp, Warning, TEXT("[XRayMachine] TryCompleteExam pending: no player controller"));
+        UE_LOG(LogTemp, Warning, TEXT("[XRayFlow] TryCompleteExam pending: controller missing operator=%s patient=%s"),
+            *GetNameSafe(CurrentOperator.Get()), *GetNameSafe(CurrentPatient));
         bCompletionPending = true;
         return;
     }
 
-    bCompletionPending = false;
     UE_LOG(LogTemp, Log, TEXT("[XRayMachine] TryCompleteExam: sending gameplay event for patient %s"), *GetNameSafe(CurrentPatient));
 
     FGameplayEventData EventData;
@@ -694,17 +776,24 @@ void AEMRXRayMachine::TryCompleteExam()
     EventData.OptionalObject = this;
     EventData.EventMagnitude = 1.0f;
 
+    if (!TrySendExamGameplayEvent(CurrentOperator.Get(), EventData))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[XRayFlow] TryCompleteExam pending: dispatch failed operator=%s patient=%s"),
+            *GetNameSafe(CurrentOperator.Get()), *GetNameSafe(CurrentPatient));
+        bCompletionPending = true;
+        return;
+    }
+
+    bCompletionPending = false;
+
     if (bPatientOnTable && CurrentPatient)
     {
         DetachPatient(CurrentPatient);
     }
 
-    if (IEMRGameplayEventInterface* GameplayEventInterface = Cast<IEMRGameplayEventInterface>(PlayerController))
-    {
-        GameplayEventInterface->SendGameplayEvent(EventData.EventTag, EventData);
-    }
-
     bKeepOperatorAfterCompletion = true;
+    UE_LOG(LogTemp, Log, TEXT("[XRayFlow] TryCompleteExam finished operator=%s patient=%s"),
+        *GetNameSafe(CurrentOperator.Get()), *GetNameSafe(CurrentPatient));
 }
 
 void AEMRXRayMachine::ResetExamState(bool bKeepOperator)
@@ -893,6 +982,16 @@ void AEMRXRayMachine::OnRep_YAxisOffset()
 void AEMRXRayMachine::OnRep_FoundSocketNames()
 {
     UpdateMonitorOverlay();
+}
+
+void AEMRXRayMachine::Multicast_PlayPatientEnterMontage_Implementation(AEMRPatient* Patient)
+{
+    PlayPatientEnterMontageFor(Patient);
+}
+
+void AEMRXRayMachine::Multicast_StopPatientEnterMontage_Implementation(AEMRPatient* Patient)
+{
+    StopPatientEnterMontageFor(Patient);
 }
 
 void AEMRXRayMachine::InitializeMonitorCapture()

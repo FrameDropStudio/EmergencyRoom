@@ -20,6 +20,7 @@ class LOD_API UEMRGameplayAbility_PerformXRay : public UGameplayAbility
 
 public:
     UEMRGameplayAbility_PerformXRay();
+    void LogAbilityTriggers(const TCHAR* Context) const;
 
 protected:
     virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;

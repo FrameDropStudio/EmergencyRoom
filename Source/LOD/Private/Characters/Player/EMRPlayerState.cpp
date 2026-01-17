@@ -1,6 +1,7 @@
 ﻿#include "Characters/Player/EMRPlayerState.h"
 
 #include "GAS/EMRAbilitySystemComponent.h"
+#include "AbilitySystemComponent.h"
 #include "Framework/EMRLobbyGameState.h"
 #include "Lobby/EMRLobbyCharacterCatalog.h"
 #include "Net/UnrealNetwork.h"
@@ -16,6 +17,24 @@ AEMRPlayerState::AEMRPlayerState()
     AbilitySystemComponent = CreateDefaultSubobject<UEMRAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
     AbilitySystemComponent->SetIsReplicated(true);
     AbilitySystemComponent->SetReplicationMode(EGameplayEffectReplicationMode::Mixed);
+}
+
+namespace
+{
+	const TCHAR* GetNetModeLabel(ENetMode NetMode)
+	{
+		switch (NetMode)
+		{
+		case NM_Client:
+			return TEXT("Client");
+		case NM_ListenServer:
+			return TEXT("ListenServer");
+		case NM_DedicatedServer:
+			return TEXT("DedicatedServer");
+		default:
+			return TEXT("Standalone");
+		}
+	}
 }
 
 
@@ -100,6 +119,25 @@ void AEMRPlayerState::OnRep_AbilityActorInfoReady()
     {
         TryInitAbilityActorInfo();
     }
+
+	if (AbilitySystemComponent)
+	{
+		const TArray<FGameplayAbilitySpec>& GrantedAbilities = AbilitySystemComponent->GetActivatableAbilities();
+		UE_LOG(LogTemp, Log, TEXT("[XRayFlow] AbilityList ClientReady playerState=%s pawn=%s count=%d netmode=%s"),
+			*GetNameSafe(this), *GetNameSafe(GetPawn()), GrantedAbilities.Num(), GetNetModeLabel(GetNetMode()));
+		for (int32 i = 0; i < GrantedAbilities.Num(); ++i)
+		{
+			const FGameplayAbilitySpec& Spec = GrantedAbilities[i];
+			if (Spec.Ability)
+			{
+				UE_LOG(LogTemp, Log, TEXT("[XRayFlow] AbilityList ClientReady [%d] %s (Handle=%ls Active=%s)"),
+					i,
+					*Spec.Ability->GetName(),
+					*Spec.Handle.ToString(),
+					Spec.IsActive() ? TEXT("YES") : TEXT("NO"));
+			}
+		}
+	}
 }
 
 

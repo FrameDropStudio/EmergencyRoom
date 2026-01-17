@@ -14,6 +14,7 @@
 #include "Interaction/EMRHubTabletActor.h"
 #include "Interaction/EMRReceptionMachine.h"
 #include "Interaction/EMRXRayMachine.h"
+#include "GAS/Abilities/EMRGameplayAbility_PerformXRay.h"
 #include "Shop/EMRItemActor.h"
 #include "Shop/EMRItemData.h"
 #include "Components/ChildActorComponent.h"
@@ -69,6 +70,21 @@ namespace
             }
         }
     }
+}
+
+static const TCHAR* GetNetModeLabel(ENetMode NetMode)
+{
+	switch (NetMode)
+	{
+	case NM_Client:
+		return TEXT("Client");
+	case NM_ListenServer:
+		return TEXT("ListenServer");
+	case NM_DedicatedServer:
+		return TEXT("DedicatedServer");
+	default:
+		return TEXT("Standalone");
+	}
 }
 
 
@@ -823,6 +839,8 @@ bool AEMRPlayerCharacter::TryHandleXRayCancelInput(EAbilityInputID AbilityInputI
     }
 
     UE_LOG(LogTemp, Log, TEXT("[XRayInput] Cancel pressed by %s"), *GetNameSafe(this));
+    UE_LOG(LogTemp, Log, TEXT("[XRayFlow] Cancel input local player=%s machine=%s"),
+        *GetNameSafe(this), *GetNameSafe(ActiveXRayMachine.Get()));
     ResetXRayMoveInput();
     Server_RequestXRayExit(ActiveXRayMachine.Get());
     return true;
@@ -861,6 +879,8 @@ void AEMRPlayerCharacter::Server_RequestXRayExit_Implementation(AEMRXRayMachine*
     }
 
     UE_LOG(LogTemp, Log, TEXT("[XRayInput] Server_RequestXRayExit: %s -> %s"), *GetNameSafe(this), *GetNameSafe(Machine));
+    UE_LOG(LogTemp, Log, TEXT("[XRayFlow] Server_RequestXRayExit operator=%s machine=%s"),
+        *GetNameSafe(this), *GetNameSafe(Machine));
     Machine->StopExam(this, true);
 }
 
@@ -873,6 +893,8 @@ void AEMRPlayerCharacter::Client_BeginXRayExam_Implementation(AEMRXRayMachine* M
 
     UE_LOG(LogTemp, Log, TEXT("[XRayInput] Client_BeginXRayExam: machine=%s, imc=%s"),
         *GetNameSafe(Machine), *GetNameSafe(ExamIMC));
+    UE_LOG(LogTemp, Log, TEXT("[XRayFlow] Client_BeginXRayExam player=%s machine=%s"),
+        *GetNameSafe(this), *GetNameSafe(Machine));
 
     if (!IsLocallyControlled())
     {
@@ -917,6 +939,8 @@ void AEMRPlayerCharacter::Client_EndXRayExam_Implementation(AEMRXRayMachine* Mac
     ResetXRayMoveInput();
 
     UE_LOG(LogTemp, Log, TEXT("[XRayInput] Client_EndXRayExam: machine=%s"), *GetNameSafe(Machine));
+    UE_LOG(LogTemp, Log, TEXT("[XRayFlow] Client_EndXRayExam player=%s machine=%s"),
+        *GetNameSafe(this), *GetNameSafe(Machine));
 
     if (IsLocallyControlled())
     {
@@ -1474,6 +1498,27 @@ void AEMRPlayerCharacter::GrantStartupAbilities()
                     this
             );
             ASC->GiveAbility(AbilitySpec);
+        }
+    }
+
+    const TArray<FGameplayAbilitySpec>& GrantedAbilities = ASC->GetActivatableAbilities();
+    UE_LOG(LogTemp, Log, TEXT("[XRayFlow] AbilityList ServerGrant player=%s count=%d netmode=%s"),
+        *GetNameSafe(this), GrantedAbilities.Num(), GetNetModeLabel(GetNetMode()));
+    for (int32 i = 0; i < GrantedAbilities.Num(); ++i)
+    {
+        const FGameplayAbilitySpec& Spec = GrantedAbilities[i];
+        if (Spec.Ability)
+        {
+            UE_LOG(LogTemp, Log, TEXT("[XRayFlow] AbilityList ServerGrant [%d] %s (Handle=%ls Active=%s)"),
+                i,
+                *Spec.Ability->GetName(),
+                *Spec.Handle.ToString(),
+                Spec.IsActive() ? TEXT("YES") : TEXT("NO"));
+
+            if (const UEMRGameplayAbility_PerformXRay* XRayAbility = Cast<UEMRGameplayAbility_PerformXRay>(Spec.Ability))
+            {
+                XRayAbility->LogAbilityTriggers(TEXT("ServerGrant"));
+            }
         }
     }
 }

@@ -61,7 +61,7 @@ void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const T
 	}
 	
 	
-	// Add Patient to Queues
+    // Add Patient to Queues
     for (const FGameplayTag& ExamTag : ExamTags)
     {
         TArray<AEMRPatient*>& Queue = ExamQueueMap.FindOrAdd(ExamTag);
@@ -71,6 +71,12 @@ void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const T
 
         const FGameplayTag MachineTag = GetMachineTagForExam(ExamTag);
         AssignExamWaitingSeat(Patient, MachineTag);
+
+        if (ExamTag.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
+        {
+            UE_LOG(LogTemp, Log, TEXT("[XRayFlow] Patient queued for XRay patient=%s queueSize=%d"),
+                *GetNameSafe(Patient), Queue.Num());
+        }
     }
 
 	// Change Patient Phase
@@ -78,7 +84,7 @@ void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const T
 	ApplyPhaseEffect(Patient, PhaseTag);
 	
 	
-	for (const FGameplayTag& ExamTag : ExamTags)
+    for (const FGameplayTag& ExamTag : ExamTags)
 	{
 		NotifyMachinesOfType(ExamTag);
 	}
@@ -215,6 +221,12 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
         return;
     }
 
+    if (ExamType.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
+    {
+        UE_LOG(LogTemp, Log, TEXT("[XRayFlow] CompleteExamForPatient start patient=%s success=%s"),
+            *GetNameSafe(Patient), bSuccess ? TEXT("true") : TEXT("false"));
+    }
+
     ApplyCompletedExamTag(Patient, ExamType);
 
     FGameplayTag QueueTag = GetQueueTagForExam(ExamType);
@@ -254,16 +266,31 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
         if (bPatientIsLeaving)
         {
             OnExamCompleted.Broadcast(ExamType);
+            if (ExamType.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
+            {
+                UE_LOG(LogTemp, Log, TEXT("[XRayFlow] CompleteExamForPatient finished patient=%s leaving=true"),
+                    *GetNameSafe(Patient));
+            }
             return;
         }
 
         if (DoesPatientSatisfyRequiredExams(Patient))
         {
             TransitionPatientToTreatment(Patient);
+            if (ExamType.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
+            {
+                UE_LOG(LogTemp, Log, TEXT("[XRayFlow] CompleteExamForPatient transition=treatment patient=%s"),
+                    *GetNameSafe(Patient));
+            }
         }
         else
         {
             SendPatientBackToReception(Patient);
+            if (ExamType.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
+            {
+                UE_LOG(LogTemp, Log, TEXT("[XRayFlow] CompleteExamForPatient transition=reception patient=%s"),
+                    *GetNameSafe(Patient));
+            }
         }
     }
     else
@@ -275,6 +302,12 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
     }
 
     OnExamCompleted.Broadcast(ExamType);
+
+    if (ExamType.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
+    {
+        UE_LOG(LogTemp, Log, TEXT("[XRayFlow] CompleteExamForPatient end patient=%s remainingQueues=%s"),
+            *GetNameSafe(Patient), HasAnyQueueTags(Patient) ? TEXT("true") : TEXT("false"));
+    }
 }
 
 

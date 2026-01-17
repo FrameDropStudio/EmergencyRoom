@@ -19,6 +19,7 @@ class UCanvas;
 class UStaticMeshComponent;
 class USkeletalMeshComponent;
 class UPrimitiveComponent;
+struct FGameplayEventData;
 struct FHitResult;
 class AEMRPlayerCharacter;
 class AEMRPlayerController;
@@ -192,6 +193,12 @@ protected:
     UFUNCTION()
     void OnRep_FoundSocketNames();
 
+    UFUNCTION(NetMulticast, Reliable)
+    void Multicast_PlayPatientEnterMontage(AEMRPatient* Patient);
+
+    UFUNCTION(NetMulticast, Reliable)
+    void Multicast_StopPatientEnterMontage(AEMRPatient* Patient);
+
 private:
     void SeatOperator(AEMRPlayerCharacter* Player);
     void UnseatOperator(AEMRPlayerCharacter* Player);
@@ -210,8 +217,11 @@ private:
     void ValidateTargetSockets();
     void HandleTargetFound(const FName& SocketName, const FVector& SocketLocation);
     void HandleCueFinished();
+    bool TrySendExamGameplayEvent(AEMRPlayerCharacter* Operator, const FGameplayEventData& EventData);
     void TryCompleteExam();
     void ResetExamState(bool bKeepOperator);
+    void PlayPatientEnterMontageFor(AEMRPatient* Patient);
+    void StopPatientEnterMontageFor(AEMRPatient* Patient);
     USkeletalMeshComponent* ResolvePatientMesh() const;
     USkeletalMeshComponent* ResolvePatientMeshFor(const AEMRPatient* Patient) const;
     void CacheAxisBaseLocations();
