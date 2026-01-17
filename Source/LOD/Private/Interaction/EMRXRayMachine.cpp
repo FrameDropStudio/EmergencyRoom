@@ -2,6 +2,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimInstance.h"
+#include "Blueprint/UserWidget.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Patient/EMRAIController.h"
 #include "Characters/Patient/EMRPatientData.h"
@@ -13,6 +14,7 @@
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/WidgetComponent.h"
 #include "Data/EMRXRayTargetData.h"
 #include "Framework/EMRAssetManager.h"
 #include "GAS/EMRTags.h"
@@ -27,6 +29,8 @@
 #include "Engine/Canvas.h"
 #include "Engine/CanvasRenderTarget2D.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "UI/Machines/Triage/EMRTriagePatientCard.h"
+#include "UI/Patient/EMRPatientUIController.h"
 
 AEMRXRayMachine::AEMRXRayMachine()
 {
@@ -81,6 +85,14 @@ AEMRXRayMachine::AEMRXRayMachine()
     MonitorScreenMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MonitorScreenMesh"));
     MonitorScreenMesh->SetupAttachment(GetRootComponent());
 
+    PatientCardWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("PatientCardWidget"));
+    PatientCardWidgetComponent->SetupAttachment(GetRootComponent());
+    PatientCardWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
+    PatientCardWidgetComponent->SetDrawAtDesiredSize(true);
+    PatientCardWidgetComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    PatientCardWidgetComponent->SetVisibility(false);
+    PatientCardWidgetComponent->SetHiddenInGame(true);
+
     SeatAnimationTag = EMRTags::SeatAnimation::XRay;
 }
 
@@ -114,6 +126,7 @@ void AEMRXRayMachine::BeginPlay()
     {
         InitializeMonitorCapture();
         RefreshMonitorCaptureTargets();
+        RefreshPatientCardWidget();
     }
 }
 
@@ -132,6 +145,7 @@ void AEMRXRayMachine::Tick(float DeltaSeconds)
         {
             CachedAssignedPatient = CurrentPatient;
             RefreshMonitorCaptureTargets();
+            RefreshPatientCardWidget();
         }
         return;
     }
@@ -145,6 +159,7 @@ void AEMRXRayMachine::Tick(float DeltaSeconds)
         bKeepOperatorAfterCompletion = false;
         CachedAssignedPatient = CurrentPatient;
         RefreshMonitorCaptureTargets();
+        RefreshPatientCardWidget();
 
         if (bKeepOperator && CurrentPatient)
         {
@@ -1235,6 +1250,109 @@ void AEMRXRayMachine::UpdateMonitorCaptureTransform()
 
     CacheMonitorCaptureBase();
     MonitorCaptureRoot->SetRelativeLocation(MonitorCaptureBaseRelativeLocation);
+}
+
+void AEMRXRayMachine::RefreshPatientCardWidget()
+{
+    if (GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    if (!PatientCardWidgetComponent)
+    {
+        return;
+    }
+
+    const bool bHasPatient = (CurrentPatient != nullptr);
+    if (!bHasPatient)
+    {
+        PatientCardWidgetComponent->SetHiddenInGame(true);
+        PatientCardWidgetComponent->SetVisibility(false);
+
+        if (PatientCardUIController)
+        {
+            PatientCardUIController->StopMonitoring();
+            PatientCardUIController = nullptr;
+        }
+
+        if (UEMRTriagePatientCard* CardWidget = ResolvePatientCardWidget())
+        {
+            CardWidget->ResetCard();
+        }
+        CachedPatientCardPatient.Reset();
+        return;
+    }
+
+    UEMRTriagePatientCard* CardWidget = ResolvePatientCardWidget();
+    if (!CardWidget)
+    {
+        PatientCardWidgetComponent->SetHiddenInGame(true);
+        PatientCardWidgetComponent->SetVisibility(false);
+        if (PatientCardUIController)
+        {
+            PatientCardUIController->StopMonitoring();
+            PatientCardUIController = nullptr;
+        }
+        CachedPatientCardPatient.Reset();
+        return;
+    }
+
+    PatientCardWidgetComponent->SetHiddenInGame(false);
+    PatientCardWidgetComponent->SetVisibility(true);
+
+    if (CachedPatientCardPatient.Get() == CurrentPatient && PatientCardUIController)
+    {
+        return;
+    }
+
+    if (PatientCardUIController)
+    {
+        PatientCardUIController->StopMonitoring();
+    }
+
+    PatientCardUIController = NewObject<UEMRPatientUIController>(this);
+    if (!PatientCardUIController)
+    {
+        return;
+    }
+
+    PatientCardUIController->BindToPatient(CurrentPatient);
+    CardWidget->InitializeCard(CurrentPatient, PatientCardUIController);
+    CachedPatientCardPatient = CurrentPatient;
+}
+
+UEMRTriagePatientCard* AEMRXRayMachine::ResolvePatientCardWidget()
+{
+    if (CachedPatientCardWidget.IsValid())
+    {
+        return CachedPatientCardWidget.Get();
+    }
+
+    if (!PatientCardWidgetComponent)
+    {
+        return nullptr;
+    }
+
+    if (!PatientCardWidgetComponent->GetUserWidgetObject())
+    {
+        PatientCardWidgetComponent->InitWidget();
+    }
+
+    UUserWidget* UserWidget = PatientCardWidgetComponent->GetUserWidgetObject();
+    if (!UserWidget)
+    {
+        return nullptr;
+    }
+
+    UEMRTriagePatientCard* CardWidget = Cast<UEMRTriagePatientCard>(UserWidget);
+    if (!CardWidget)
+    {
+        return nullptr;
+    }
+
+    CachedPatientCardWidget = CardWidget;
+    return CardWidget;
 }
 
 FVector2D AEMRXRayMachine::ComputeMonitorUV(const FVector& WorldLocation) const

@@ -20,6 +20,9 @@ class UCanvas;
 class UStaticMeshComponent;
 class USkeletalMeshComponent;
 class UPrimitiveComponent;
+class UWidgetComponent;
+class UEMRPatientUIController;
+class UEMRTriagePatientCard;
 struct FGameplayEventData;
 struct FHitResult;
 class AEMRPlayerCharacter;
@@ -92,6 +95,9 @@ protected:
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|XRay|Monitor")
     TObjectPtr<UStaticMeshComponent> MonitorScreenMesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|XRay|Components")
+    TObjectPtr<UWidgetComponent> PatientCardWidgetComponent = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor")
     FName MonitorSceneTextureParamName = TEXT("SceneTexture");
@@ -242,7 +248,8 @@ private:
     void UpdateMonitorCaptureTransform();
     FVector2D ComputeMonitorUV(const FVector& WorldLocation) const;
     void DrawMonitorDot(UCanvas* Canvas, const FVector2D& UV, float Size, const FLinearColor& Color, int32 Width, int32 Height) const;
-
+    void RefreshPatientCardWidget();
+    UEMRTriagePatientCard* ResolvePatientCardWidget();
     UFUNCTION()
     void HandleMonitorOverlayUpdate(UCanvas* Canvas, int32 Width, int32 Height);
 
@@ -343,4 +350,13 @@ private:
 
     UPROPERTY(Transient)
     FTimerHandle AttachedPatientMontageRetryTimer;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UEMRPatientUIController> PatientCardUIController = nullptr;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<UEMRTriagePatientCard> CachedPatientCardWidget;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRPatient> CachedPatientCardPatient;
 };
