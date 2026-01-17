@@ -155,7 +155,18 @@ void AEMRBaseMachine::OnExamCompleted(FGameplayTag ExamTag)
                         *GetNameSafe(this), *GetNameSafe(CurrentPatient));
         }
 
+        if (!ShouldReleasePatientOnExamCompleted(ExamTag))
+        {
+                return;
+        }
+
         ReleasePatient();
+}
+
+
+bool AEMRBaseMachine::ShouldReleasePatientOnExamCompleted(FGameplayTag ExamTag) const
+{
+        return true;
 }
 
 

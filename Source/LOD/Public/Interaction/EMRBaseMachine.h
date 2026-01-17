@@ -54,6 +54,8 @@ protected:
 	
     virtual AEMRPatient* FindNearestPatient() const;
 
+    virtual bool ShouldReleasePatientOnExamCompleted(FGameplayTag ExamTag) const;
+
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine", meta = (Categories = "EMR.Machine"))
     FGameplayTag MachineTypeTag; // EMR.Machine.Reception
 
@@ -78,7 +80,7 @@ protected:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "EMR|Machine")
 	bool bOccupied = false;
 
-private:
+protected:
 	UFUNCTION()
 	void OnPatientAddedToQueue(FGameplayTag ExamTag);
 

@@ -45,6 +45,7 @@ public:
 
 protected:
     virtual void BeginPlay() override;
+    virtual bool ShouldReleasePatientOnExamCompleted(FGameplayTag ExamTag) const override;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|XRay|Components")
     TObjectPtr<UStaticMeshComponent> XAxisMesh = nullptr;

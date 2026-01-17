@@ -176,6 +176,11 @@ void AEMRXRayMachine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
     DOREPLIFETIME(AEMRXRayMachine, FoundSocketNamesReplicated);
 }
 
+bool AEMRXRayMachine::ShouldReleasePatientOnExamCompleted(FGameplayTag ExamTag) const
+{
+    return !ExamTag.MatchesTagExact(EMRTags::Abilities::Exam::XRay);
+}
+
 void AEMRXRayMachine::TryStartExam(AEMRPlayerCharacter* Player)
 {
     if (!HasAuthority() || !Player)
@@ -735,6 +740,8 @@ void AEMRXRayMachine::TryCompleteExam()
         return;
     }
 
+    AEMRPatient* CompletedPatient = CurrentPatient;
+
     AEMRPlayerController* PlayerController = nullptr;
     if (CurrentOperator)
     {
@@ -773,14 +780,16 @@ void AEMRXRayMachine::TryCompleteExam()
 
     bCompletionPending = false;
 
-    if (bPatientOnTable && CurrentPatient)
+    bKeepOperatorAfterCompletion = true;
+
+    if (bPatientOnTable && CompletedPatient)
     {
-        DetachPatient(CurrentPatient);
+        DetachPatient(CompletedPatient);
     }
 
-    bKeepOperatorAfterCompletion = true;
+    ReleasePatient();
     UE_LOG(LogTemp, Log, TEXT("[XRayFlow] TryCompleteExam finished operator=%s patient=%s"),
-        *GetNameSafe(CurrentOperator.Get()), *GetNameSafe(CurrentPatient));
+        *GetNameSafe(CurrentOperator.Get()), *GetNameSafe(CompletedPatient));
 }
 
 void AEMRXRayMachine::ResetExamState(bool bKeepOperator)
