@@ -179,6 +179,7 @@ void AEMRXRayMachine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
     DOREPLIFETIME(AEMRXRayMachine, XAxisOffset);
     DOREPLIFETIME(AEMRXRayMachine, YAxisOffset);
     DOREPLIFETIME(AEMRXRayMachine, FoundSocketNamesReplicated);
+    DOREPLIFETIME(AEMRXRayMachine, AttachedPatient);
 }
 
 bool AEMRXRayMachine::ShouldReleasePatientOnExamCompleted(FGameplayTag ExamTag) const
@@ -390,6 +391,12 @@ void AEMRXRayMachine::TryAttachPatient()
         Multicast_PlayPatientEnterMontage(CurrentPatient);
     }
 
+    if (HasAuthority())
+    {
+        AttachedPatient = CurrentPatient;
+        ForceNetUpdate();
+    }
+
     bPatientOnTable = true;
     UE_LOG(LogTemp, Log, TEXT("[XRayMachine] Patient attached to table: %s"), *GetNameSafe(CurrentPatient));
     UE_LOG(LogTemp, Log, TEXT("[XRayFlow] Patient attached to table patient=%s machine=%s"),
@@ -423,6 +430,12 @@ void AEMRXRayMachine::DetachPatient(AEMRPatient* Patient)
     if (HasAuthority())
     {
         Multicast_StopPatientEnterMontage(Patient);
+    }
+
+    if (HasAuthority() && AttachedPatient == Patient)
+    {
+        AttachedPatient = nullptr;
+        ForceNetUpdate();
     }
 
     if (UCharacterMovementComponent* MovementComponent = Patient->GetCharacterMovement())
@@ -505,6 +518,10 @@ void AEMRXRayMachine::RefreshRequiredSockets()
     if (HasAuthority())
     {
         FoundSocketNamesReplicated.Reset();
+        if (AttachedPatient && AttachedPatient != CurrentPatient)
+        {
+            AttachedPatient = nullptr;
+        }
         ForceNetUpdate();
     }
 
@@ -903,7 +920,11 @@ USkeletalMeshComponent* AEMRXRayMachine::ResolvePatientMeshFor(const AEMRPatient
     const bool bCanCache = (Patient == CurrentPatient);
     if (bCanCache && CachedTargetMesh.IsValid())
     {
-        return CachedTargetMesh.Get();
+        if (CachedTargetMesh->GetOwner() == Patient)
+        {
+            return CachedTargetMesh.Get();
+        }
+        CachedTargetMesh.Reset();
     }
 
     if (PatientMeshComponentTag != NAME_None)
@@ -994,6 +1015,76 @@ void AEMRXRayMachine::OnRep_YAxisOffset()
 void AEMRXRayMachine::OnRep_FoundSocketNames()
 {
     UpdateMonitorOverlay();
+}
+
+void AEMRXRayMachine::OnRep_AttachedPatient()
+{
+    HandleAttachedPatientChanged();
+}
+
+void AEMRXRayMachine::HandleAttachedPatientChanged()
+{
+    if (GetWorld())
+    {
+        GetWorldTimerManager().ClearTimer(AttachedPatientMontageRetryTimer);
+    }
+
+    if (LastAttachedPatient.IsValid() && LastAttachedPatient != AttachedPatient)
+    {
+        StopPatientEnterMontageFor(LastAttachedPatient.Get());
+    }
+
+    LastAttachedPatient = AttachedPatient;
+
+    CachedTargetMesh.Reset();
+    UpdateMonitorOverlay();
+
+    if (!AttachedPatient)
+    {
+        return;
+    }
+
+    if (!TryPlayAttachedPatientMontage() && GetWorld())
+    {
+        GetWorldTimerManager().SetTimer(
+            AttachedPatientMontageRetryTimer,
+            this,
+            &ThisClass::HandleAttachedPatientChanged,
+            0.1f,
+            false);
+    }
+}
+
+bool AEMRXRayMachine::TryPlayAttachedPatientMontage()
+{
+    if (!AttachedPatient || !PatientEnterTableMontage || GetNetMode() == NM_DedicatedServer)
+    {
+        return true;
+    }
+
+    USkeletalMeshComponent* TargetMesh = ResolvePatientMeshFor(AttachedPatient);
+    if (!TargetMesh)
+    {
+        TargetMesh = AttachedPatient->GetMesh();
+    }
+
+    if (!TargetMesh)
+    {
+        return false;
+    }
+
+    UAnimInstance* AnimInstance = TargetMesh->GetAnimInstance();
+    if (!AnimInstance)
+    {
+        return false;
+    }
+
+    if (!AnimInstance->Montage_IsPlaying(PatientEnterTableMontage))
+    {
+        AnimInstance->Montage_Play(PatientEnterTableMontage);
+    }
+
+    return true;
 }
 
 void AEMRXRayMachine::Multicast_PlayPatientEnterMontage_Implementation(AEMRPatient* Patient)

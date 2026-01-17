@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
 #include "Interaction/EMRBaseMachine.h"
+#include "TimerManager.h"
 #include "EMRXRayMachine.generated.h"
 
 class UInputMappingContext;
@@ -182,6 +183,9 @@ protected:
     UPROPERTY(ReplicatedUsing = OnRep_FoundSocketNames, VisibleAnywhere, Category = "EMR|XRay|State")
     TArray<FName> FoundSocketNamesReplicated;
 
+    UPROPERTY(ReplicatedUsing = OnRep_AttachedPatient, VisibleAnywhere, Category = "EMR|XRay|State")
+    TObjectPtr<AEMRPatient> AttachedPatient = nullptr;
+
     UFUNCTION()
     void OnRep_CurrentOperator();
 
@@ -193,6 +197,9 @@ protected:
 
     UFUNCTION()
     void OnRep_FoundSocketNames();
+
+    UFUNCTION()
+    void OnRep_AttachedPatient();
 
     UFUNCTION(NetMulticast, Reliable)
     void Multicast_PlayPatientEnterMontage(AEMRPatient* Patient);
@@ -225,6 +232,8 @@ private:
     void StopPatientEnterMontageFor(AEMRPatient* Patient);
     USkeletalMeshComponent* ResolvePatientMesh() const;
     USkeletalMeshComponent* ResolvePatientMeshFor(const AEMRPatient* Patient) const;
+    void HandleAttachedPatientChanged();
+    bool TryPlayAttachedPatientMontage();
     void CacheAxisBaseLocations();
     void InitializeMonitorCapture();
     void RefreshMonitorCaptureTargets();
@@ -328,4 +337,10 @@ private:
 
     UPROPERTY(Transient)
     bool bMonitorCaptureBaseCached = false;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRPatient> LastAttachedPatient;
+
+    UPROPERTY(Transient)
+    FTimerHandle AttachedPatientMontageRetryTimer;
 };
