@@ -140,11 +140,16 @@ void AEMRXRayMachine::Tick(float DeltaSeconds)
 
     if (CachedAssignedPatient.Get() != CurrentPatient)
     {
-        const bool bKeepOperator = bKeepOperatorAfterCompletion;
+        const bool bKeepOperator = (CurrentOperator != nullptr) || bKeepOperatorAfterCompletion;
         ResetExamState(bKeepOperator);
         bKeepOperatorAfterCompletion = false;
         CachedAssignedPatient = CurrentPatient;
         RefreshMonitorCaptureTargets();
+
+        if (bKeepOperator && CurrentPatient)
+        {
+            RefreshRequiredSockets();
+        }
     }
 
     if (CurrentPatient && !bPatientOnTable)
@@ -201,9 +206,17 @@ void AEMRXRayMachine::TryStartExam(AEMRPlayerCharacter* Player)
 
     if (!CurrentPatient)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[XRayMachine] TryStartExam rejected: no assigned patient"));
-        UE_LOG(LogTemp, Log, TEXT("[XRayFlow] TryStartExam rejected no patient operator=%s"),
+        UE_LOG(LogTemp, Log, TEXT("[XRayMachine] TryStartExam: no assigned patient, entering standby"));
+        UE_LOG(LogTemp, Log, TEXT("[XRayFlow] TryStartExam standby operator=%s"),
             *GetNameSafe(Player));
+
+        CurrentOperator = Player;
+        CachedOperatorController = Cast<AEMRPlayerController>(Player->GetController());
+
+        SeatOperator(Player);
+        Player->Client_BeginXRayExam(this, ExamInputMappingContext);
+
+        RefreshMonitorCaptureTargets();
         return;
     }
 
@@ -833,8 +846,11 @@ void AEMRXRayMachine::ResetExamState(bool bKeepOperator)
         ForceNetUpdate();
     }
 
-    XAxisOffset = 0.0f;
-    YAxisOffset = 0.0f;
+    if (!bKeepOperator)
+    {
+        XAxisOffset = 0.0f;
+        YAxisOffset = 0.0f;
+    }
     ApplyAxisOffsets();
 
     MoveInputAxis = FVector2D::ZeroVector;
