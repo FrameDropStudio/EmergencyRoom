@@ -1001,11 +1001,26 @@ void AEMRPlayerCharacter::SetUltrasoundHandTarget(const FVector& WorldLocation, 
         const FTransform MeshTransform = PlayerMesh->GetComponentTransform();
         UltrasoundHandTargetLocationCS = MeshTransform.InverseTransformPosition(WorldLocation);
         UltrasoundHandTargetRotationCS = MeshTransform.InverseTransformRotation(WorldRotation.Quaternion()).Rotator();
+
+        bool bSetElbowTarget = false;
+        if (UltrasoundElbowTargetSocketName != NAME_None
+            && PlayerMesh->DoesSocketExist(UltrasoundElbowTargetSocketName))
+        {
+            const FTransform ElbowSocketCS =
+                PlayerMesh->GetSocketTransform(UltrasoundElbowTargetSocketName, RTS_Component);
+            UltrasoundElbowTargetLocationCS = ElbowSocketCS.GetLocation();
+            bSetElbowTarget = true;
+        }
+        if (!bSetElbowTarget)
+        {
+            UltrasoundElbowTargetLocationCS = FVector::ZeroVector;
+        }
     }
     else
     {
         UltrasoundHandTargetLocationCS = WorldLocation;
         UltrasoundHandTargetRotationCS = WorldRotation;
+        UltrasoundElbowTargetLocationCS = FVector::ZeroVector;
     }
 }
 
@@ -1016,6 +1031,7 @@ void AEMRPlayerCharacter::ClearUltrasoundHandTarget()
     UltrasoundHandTargetRotation = FRotator::ZeroRotator;
     UltrasoundHandTargetLocationCS = FVector::ZeroVector;
     UltrasoundHandTargetRotationCS = FRotator::ZeroRotator;
+    UltrasoundElbowTargetLocationCS = FVector::ZeroVector;
 }
 
 void AEMRPlayerCharacter::BeginUltrasoundArmPhysics()
@@ -1047,6 +1063,21 @@ void AEMRPlayerCharacter::BeginUltrasoundArmPhysics()
     if (!PlayerMesh->IsPhysicsStateCreated())
     {
         PlayerMesh->RecreatePhysicsState();
+    }
+
+    PlayerMesh->RefreshBoneTransforms();
+    PlayerMesh->FinalizeBoneTransform();
+    PlayerMesh->UpdateComponentToWorld();
+    PlayerMesh->UpdateChildTransforms();
+
+    const int32 BoneSpaceCount = PlayerMesh->GetBoneSpaceTransforms().Num();
+    const int32 ComponentSpaceCount = PlayerMesh->GetEditableComponentSpaceTransforms().Num();
+    if (BoneSpaceCount == 0 || ComponentSpaceCount == 0)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[UltrasoundPhys] Aborting physical animation: missing bone transforms (boneSpace=%d componentSpace=%d)"),
+            BoneSpaceCount,
+            ComponentSpaceCount);
+        return;
     }
 
     {

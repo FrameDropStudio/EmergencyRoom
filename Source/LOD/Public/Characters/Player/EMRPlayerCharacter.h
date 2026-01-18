@@ -145,6 +145,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
     FRotator GetUltrasoundHandTargetRotationCS() const { return UltrasoundHandTargetRotationCS; }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
+    FVector GetUltrasoundElbowTargetLocationCS() const { return UltrasoundElbowTargetLocationCS; }
+
     FName GetUltrasoundArmRootBone() const { return UltrasoundArmRootBone; }
     FName GetUltrasoundPhysicalAnimationProfile() const { return UltrasoundPhysicalAnimationProfile; }
 
@@ -412,6 +415,9 @@ void AddGameplayMappingContext() const;
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Physics")
     FName UltrasoundPhysicalAnimationProfile = TEXT("UltrasoundArm");
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|IK")
+    FName UltrasoundElbowTargetSocketName = NAME_None;
+
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Physics", meta = (ClampMin = "0.0"))
     float UltrasoundPhysicalStrength = 1.0f;
 
@@ -432,6 +438,9 @@ void AddGameplayMappingContext() const;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|State")
     FRotator UltrasoundHandTargetRotationCS = FRotator::ZeroRotator;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    FVector UltrasoundElbowTargetLocationCS = FVector::ZeroVector;
 
 
     bool bXRayMoveLeft = false;

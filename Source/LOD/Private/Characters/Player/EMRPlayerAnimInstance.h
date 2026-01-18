@@ -71,4 +71,7 @@ public:
         UPROPERTY(BlueprintReadOnly, Category = "Ultrasound")
         FRotator UltrasoundHandTargetRotationCS = FRotator::ZeroRotator;
 
+        UPROPERTY(BlueprintReadOnly, Category = "Ultrasound")
+        FVector UltrasoundElbowTargetLocationCS = FVector::ZeroVector;
+
 };
