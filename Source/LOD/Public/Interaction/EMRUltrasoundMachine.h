@@ -1,0 +1,215 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
+#include "Interaction/EMRBaseMachine.h"
+#include "EMRUltrasoundMachine.generated.h"
+
+class UInputMappingContext;
+class UArrowComponent;
+class USceneComponent;
+class UStaticMeshComponent;
+class UWidgetComponent;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
+class USkeletalMeshComponent;
+class UUserWidget;
+struct FGameplayEventData;
+class AEMRPlayerCharacter;
+class AEMRPatient;
+class UEMRUltrasoundSliderWidget;
+
+UCLASS()
+class LOD_API AEMRUltrasoundMachine : public AEMRBaseMachine
+{
+    GENERATED_BODY()
+
+public:
+    AEMRUltrasoundMachine();
+
+    virtual void Tick(float DeltaSeconds) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+    void TryStartExam(AEMRPlayerCharacter* Player);
+    void StopExam(AEMRPlayerCharacter* Player, bool bFromCancel);
+    void SetMoveInput(AEMRPlayerCharacter* Player, float InputX, float InputY);
+    void SetActiveSlider(AEMRPlayerCharacter* Player, int32 SliderIndex);
+    void SetSliderAdjustInput(AEMRPlayerCharacter* Player, float InputValue);
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound|State")
+    AEMRPlayerCharacter* GetCurrentOperator() const { return CurrentOperator; }
+
+protected:
+    virtual void BeginPlay() override;
+    virtual bool ShouldReleasePatientOnExamCompleted(FGameplayTag ExamTag) const override;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
+    TObjectPtr<UArrowComponent> OperatorLockPoint = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
+    TObjectPtr<UArrowComponent> OperatorExitPoint = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Components")
+    TObjectPtr<USceneComponent> PatientAttachComponent = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
+    TObjectPtr<UStaticMeshComponent> ProbeMesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
+    TObjectPtr<UStaticMeshComponent> MonitorScreenMesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
+    TObjectPtr<UWidgetComponent> SliderWidgetComponent = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Components")
+    TSubclassOf<UUserWidget> SliderWidgetClass;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Input")
+    TObjectPtr<UInputMappingContext> ExamInputMappingContext = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Probe")
+    FName ProbeAttachSocketName = TEXT("hand_rSocket");
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Probe")
+    FTransform ProbeAttachOffset;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Probe", meta = (ClampMin = "0.0"))
+    float ProbeMoveSpeed = 40.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Probe")
+    FVector2D ProbeLocalBounds = FVector2D(40.0f, 40.0f);
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Probe")
+    float ProbeSurfaceTraceHeight = 30.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Targets", meta = (ClampMin = "0.0"))
+    float TargetSocketToleranceRadius = 8.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Sliders")
+    float SliderMinValue = 0.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Sliders")
+    float SliderMaxValue = 1.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Sliders", meta = (ClampMin = "0.0"))
+    float SliderAdjustSpeed = 0.25f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Sliders", meta = (ClampMin = "0.0"))
+    float SliderTolerance = 0.05f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen")
+    TObjectPtr<UMaterialInterface> UltrasoundScreenMaterial = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen")
+    FName NoiseParamName = TEXT("NoiseAmount");
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen")
+    FName Slider1ParamName = TEXT("Slider1");
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen")
+    FName Slider2ParamName = TEXT("Slider2");
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen")
+    FName Slider3ParamName = TEXT("Slider3");
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Patient")
+    FName PatientAttachSocketName = NAME_None;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Patient")
+    FName PatientMeshComponentName = NAME_None;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Patient")
+    FName PatientMeshComponentTag = NAME_None;
+
+    UPROPERTY(ReplicatedUsing = OnRep_CurrentOperator, VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    TObjectPtr<AEMRPlayerCharacter> CurrentOperator = nullptr;
+
+    UPROPERTY(ReplicatedUsing = OnRep_AttachedPatient, VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    TObjectPtr<AEMRPatient> AttachedPatient = nullptr;
+
+    UPROPERTY(ReplicatedUsing = OnRep_TargetSocket, VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    FName TargetSocketName = NAME_None;
+
+    UPROPERTY(ReplicatedUsing = OnRep_ProbeLocked, VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    bool bProbeLocked = false;
+
+    UPROPERTY(ReplicatedUsing = OnRep_ProbeTransform, VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    FVector ProbeWorldLocation = FVector::ZeroVector;
+
+    UPROPERTY(ReplicatedUsing = OnRep_ProbeTransform, VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    FRotator ProbeWorldRotation = FRotator::ZeroRotator;
+
+    UPROPERTY(ReplicatedUsing = OnRep_Sliders, VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    FVector SliderTargets = FVector::ZeroVector;
+
+    UPROPERTY(ReplicatedUsing = OnRep_Sliders, VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    FVector SliderCurrents = FVector::ZeroVector;
+
+    UPROPERTY(ReplicatedUsing = OnRep_Sliders, VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    float SliderNoiseAmount = 1.0f;
+
+    UPROPERTY(ReplicatedUsing = OnRep_ActiveSlider, VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    int32 ActiveSliderIndex = 0;
+
+    UFUNCTION()
+    void OnRep_CurrentOperator();
+
+    UFUNCTION()
+    void OnRep_AttachedPatient();
+
+    UFUNCTION()
+    void OnRep_TargetSocket();
+
+    UFUNCTION()
+    void OnRep_ProbeLocked();
+
+    UFUNCTION()
+    void OnRep_ProbeTransform();
+
+    UFUNCTION()
+    void OnRep_Sliders();
+
+    UFUNCTION()
+    void OnRep_ActiveSlider();
+
+private:
+    void LockOperator(AEMRPlayerCharacter* Player);
+    void UnlockOperator(AEMRPlayerCharacter* Player);
+    void AttachProbeToOperator(AEMRPlayerCharacter* Player);
+    void DetachProbe();
+    void TryAttachPatient();
+    void DetachPatient(AEMRPatient* Patient);
+    void RefreshTargetSocket();
+    void UpdateProbePosition(float DeltaSeconds);
+    void ApplyProbeTransform();
+    void ValidateProbeTarget();
+    void UpdateSliderPhase(float DeltaSeconds);
+    void UpdateScreenMaterial();
+    void TryCompleteExam();
+    void ResetExamState(bool bKeepOperator);
+    bool TrySendExamGameplayEvent(AEMRPlayerCharacter* Operator, const FGameplayEventData& EventData);
+    USkeletalMeshComponent* ResolvePatientMesh() const;
+    UEMRUltrasoundSliderWidget* ResolveSliderWidget() const;
+    void RefreshSliderWidget();
+    void UpdateSliderWidgetOwner();
+    void InitializeScreenMaterial();
+    float GetSliderValueByIndex(const FVector& Values, int32 Index) const;
+    void SetSliderValueByIndex(FVector& Values, int32 Index, float Value) const;
+    float ComputeSliderNoise() const;
+    void UpdateOperatorHandTarget();
+
+    FVector2D ProbeInputAxis = FVector2D::ZeroVector;
+    FVector2D ProbeLocalOffset = FVector2D::ZeroVector;
+    float SliderAdjustInput = 0.0f;
+
+    bool bPatientOnTable = false;
+    bool bHasCachedPatientTransform = false;
+    bool bCompletionPending = false;
+    FTransform CachedPatientTransform;
+    TWeakObjectPtr<AEMRPatient> CachedPatientTransformOwner;
+    TWeakObjectPtr<AEMRPatient> CachedAssignedPatient;
+    TWeakObjectPtr<AEMRPlayerCharacter> CachedPreviousOperator;
+    mutable TWeakObjectPtr<USkeletalMeshComponent> CachedTargetMesh;
+    TObjectPtr<UMaterialInstanceDynamic> MonitorMaterialInstance = nullptr;
+    mutable TWeakObjectPtr<UEMRUltrasoundSliderWidget> CachedSliderWidget;
+};

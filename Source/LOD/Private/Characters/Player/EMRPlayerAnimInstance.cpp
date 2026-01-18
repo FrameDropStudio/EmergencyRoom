@@ -52,10 +52,20 @@ void UEMRPlayerAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
         IsSeated = PlayerCharacter->IsSeated();
         SeatedAnimationTag = PlayerCharacter->GetSeatedAnimationTag();
         LookTargetLocation = IsSeated ? PlayerCharacter->GetLookTargetLocation() : FVector::ZeroVector;
+        bUltrasoundExamActive = PlayerCharacter->IsUltrasoundExamActive();
+        UltrasoundHandTargetLocation = PlayerCharacter->GetUltrasoundHandTargetLocation();
+        UltrasoundHandTargetRotation = PlayerCharacter->GetUltrasoundHandTargetRotation();
+        UltrasoundHandTargetLocationCS = PlayerCharacter->GetUltrasoundHandTargetLocationCS();
+        UltrasoundHandTargetRotationCS = PlayerCharacter->GetUltrasoundHandTargetRotationCS();
     }
     else
     {
         LookTargetLocation = FVector::ZeroVector;
+        bUltrasoundExamActive = false;
+        UltrasoundHandTargetLocation = FVector::ZeroVector;
+        UltrasoundHandTargetRotation = FRotator::ZeroRotator;
+        UltrasoundHandTargetLocationCS = FVector::ZeroVector;
+        UltrasoundHandTargetRotationCS = FRotator::ZeroRotator;
     }
 
     if (IsSeated)

@@ -14,6 +14,7 @@ struct FEMRExamRequirementsForPathologyMapping;
 struct FEMRExamMachineCompletionMapping;
 struct FEMRNavigationTargetData;
 struct FEMRXRayTargetData;
+struct FEMRUltrasoundTargetData;
 
 /**
  * Centralized configuration asset listing data tables required by EMR subsystems.
@@ -50,6 +51,9 @@ public:
     UDataTable* GetXRayTargetsFromPathologyTable() const { return XRayTargetsFromPathologyTable; }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
+    UDataTable* GetUltrasoundTargetsFromPathologyTable() const { return UltrasoundTargetsFromPathologyTable; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
     UDataTable* GetNavigationIntentMappingTable() const { return NavigationIntentMappingTable; }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
@@ -77,6 +81,9 @@ private:
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRXRayTargetData"))
     TObjectPtr<UDataTable> XRayTargetsFromPathologyTable = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRUltrasoundTargetData"))
+    TObjectPtr<UDataTable> UltrasoundTargetsFromPathologyTable = nullptr;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRNavigationTargetData"))
     TObjectPtr<UDataTable> NavigationIntentMappingTable = nullptr;

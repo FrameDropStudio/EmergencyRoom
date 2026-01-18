@@ -33,10 +33,12 @@ class UChildActorComponent;
 class UWidgetInteractionComponent;
 class UWidgetComponent;
 class UStaticMeshComponent;
+class UPhysicalAnimationComponent;
 struct FTimerHandle;
 class AActor;
 class AEMRReceptionMachine;
 class AEMRXRayMachine;
+class AEMRUltrasoundMachine;
 class AEMRHubTabletActor;
 class AEMRNightShiftGameState;
 struct FHitResult;
@@ -84,6 +86,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|View")
     USkeletalMeshComponent* GetPlayerMeshComponentForSeating() const;
 
+
     UFUNCTION(BlueprintPure, Category = "EMR|View")
     FVector GetLookTargetLocation() const { return LookTargetLocation; }
 
@@ -102,11 +105,53 @@ public:
     UFUNCTION(Server, Reliable)
     void Server_RequestXRayExit(AEMRXRayMachine* Machine);
 
+    UFUNCTION(Server, Reliable)
+    void Server_SetUltrasoundMoveInput(AEMRUltrasoundMachine* Machine, float InputX, float InputY);
+
+    UFUNCTION(Server, Reliable)
+    void Server_SetUltrasoundActiveSlider(AEMRUltrasoundMachine* Machine, int32 SliderIndex);
+
+    UFUNCTION(Server, Reliable)
+    void Server_SetUltrasoundSliderAdjust(AEMRUltrasoundMachine* Machine, float InputValue);
+
+    UFUNCTION(Server, Reliable)
+    void Server_RequestUltrasoundExit(AEMRUltrasoundMachine* Machine);
+
+
     UFUNCTION(Client, Reliable)
     void Client_BeginXRayExam(AEMRXRayMachine* Machine, UInputMappingContext* ExamIMC);
 
     UFUNCTION(Client, Reliable)
     void Client_EndXRayExam(AEMRXRayMachine* Machine);
+
+    UFUNCTION(Client, Reliable)
+    void Client_BeginUltrasoundExam(AEMRUltrasoundMachine* Machine, UInputMappingContext* ExamIMC);
+
+    UFUNCTION(Client, Reliable)
+    void Client_EndUltrasoundExam(AEMRUltrasoundMachine* Machine);
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
+    bool IsUltrasoundExamActive() const { return bUltrasoundExamActive; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
+    FVector GetUltrasoundHandTargetLocation() const { return UltrasoundHandTargetLocation; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
+    FRotator GetUltrasoundHandTargetRotation() const { return UltrasoundHandTargetRotation; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
+    FVector GetUltrasoundHandTargetLocationCS() const { return UltrasoundHandTargetLocationCS; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
+    FRotator GetUltrasoundHandTargetRotationCS() const { return UltrasoundHandTargetRotationCS; }
+
+    FName GetUltrasoundArmRootBone() const { return UltrasoundArmRootBone; }
+    FName GetUltrasoundPhysicalAnimationProfile() const { return UltrasoundPhysicalAnimationProfile; }
+
+    void SetUltrasoundHandTarget(const FVector& WorldLocation, const FRotator& WorldRotation);
+    void ClearUltrasoundHandTarget();
+    void BeginUltrasoundArmPhysics();
+    void EndUltrasoundArmPhysics();
 
     UFUNCTION()
     void OnRep_IsSeated();
@@ -133,6 +178,10 @@ private:
         bool bSeatedRotateBodyWithCamera = false;
         bool bSavedUseControllerRotationYaw = false;
         bool bHasSavedSeatedRotation = false;
+
+        bool bUltrasoundPrevCollisionValid = false;
+        ECollisionEnabled::Type UltrasoundPrevCollision = ECollisionEnabled::NoCollision;
+        TWeakObjectPtr<USkeletalMeshComponent> UltrasoundPhysicsMesh;
 
 
 
@@ -265,6 +314,19 @@ void AddGameplayMappingContext() const;
     void HandleXRayMoveBackwardCompleted(const FInputActionValue& InputActionValue);
     void UpdateXRayMoveAxis();
     void ResetXRayMoveInput();
+    void HandleUltrasoundMoveLeftStarted(const FInputActionValue& InputActionValue);
+    void HandleUltrasoundMoveLeftCompleted(const FInputActionValue& InputActionValue);
+    void HandleUltrasoundMoveRightStarted(const FInputActionValue& InputActionValue);
+    void HandleUltrasoundMoveRightCompleted(const FInputActionValue& InputActionValue);
+    void HandleUltrasoundMoveForwardStarted(const FInputActionValue& InputActionValue);
+    void HandleUltrasoundMoveForwardCompleted(const FInputActionValue& InputActionValue);
+    void HandleUltrasoundMoveBackwardStarted(const FInputActionValue& InputActionValue);
+    void HandleUltrasoundMoveBackwardCompleted(const FInputActionValue& InputActionValue);
+    void UpdateUltrasoundMoveAxis();
+    void ResetUltrasoundMoveInput();
+    void HandleUltrasoundAdjustInputTriggered(const FInputActionValue& InputActionValue);
+    void HandleUltrasoundAdjustInputCompleted(const FInputActionValue& InputActionValue);
+    void ResetUltrasoundAdjustInput();
    //void LogGrantedAbilities() const;
     void SetInputEnabled(const bool bIsEnabled);
 
@@ -284,6 +346,7 @@ void AddGameplayMappingContext() const;
     bool TryHandleWorldWidgetClick(EAbilityInputID AbilityInputID);
     bool TryHandleReceptionCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleXRayCancelInput(EAbilityInputID AbilityInputID);
+    bool TryHandleUltrasoundCancelInput(EAbilityInputID AbilityInputID);
     AEMRReceptionMachine* FindSeatedReceptionMachine() const;
     AEMRHubTabletActor* ResolveOwnedHubTablet() const;
 	void UpdateHubRotationBehavior(const AEMRNightShiftGameState* RunGS);
@@ -314,6 +377,21 @@ void AddGameplayMappingContext() const;
     TObjectPtr<UInputAction> XRayMoveBackwardInputAction = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+    TObjectPtr<UInputAction> UltrasoundMoveLeftInputAction = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+    TObjectPtr<UInputAction> UltrasoundMoveRightInputAction = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+    TObjectPtr<UInputAction> UltrasoundMoveForwardInputAction = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+    TObjectPtr<UInputAction> UltrasoundMoveBackwardInputAction = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+    TObjectPtr<UInputAction> UltrasoundSliderAdjustInputAction = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
     TMap<EAbilityInputID, TObjectPtr<const UInputAction>> GameplayAbilityInputActions;
 
     UPROPERTY(Transient)
@@ -322,11 +400,53 @@ void AddGameplayMappingContext() const;
     UPROPERTY(Transient)
     TObjectPtr<UInputMappingContext> ActiveXRayInputMappingContext = nullptr;
 
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRUltrasoundMachine> ActiveUltrasoundMachine;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UInputMappingContext> ActiveUltrasoundInputMappingContext = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Physics")
+    FName UltrasoundArmRootBone = TEXT("upperarm_r");
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Physics")
+    FName UltrasoundPhysicalAnimationProfile = TEXT("UltrasoundArm");
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Physics", meta = (ClampMin = "0.0"))
+    float UltrasoundPhysicalStrength = 1.0f;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Physics")
+    TObjectPtr<UPhysicalAnimationComponent> UltrasoundPhysicalAnimationComponent = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    bool bUltrasoundExamActive = false;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    FVector UltrasoundHandTargetLocation = FVector::ZeroVector;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    FRotator UltrasoundHandTargetRotation = FRotator::ZeroRotator;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    FVector UltrasoundHandTargetLocationCS = FVector::ZeroVector;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    FRotator UltrasoundHandTargetRotationCS = FRotator::ZeroRotator;
+
+
     bool bXRayMoveLeft = false;
     bool bXRayMoveRight = false;
     bool bXRayMoveForward = false;
     bool bXRayMoveBackward = false;
     FVector2D XRayMoveAxis = FVector2D::ZeroVector;
+
+    bool bUltrasoundMoveLeft = false;
+    bool bUltrasoundMoveRight = false;
+    bool bUltrasoundMoveForward = false;
+    bool bUltrasoundMoveBackward = false;
+    FVector2D UltrasoundMoveAxis = FVector2D::ZeroVector;
+
+    float UltrasoundSliderAdjustAxis = 0.0f;
 
     UPROPERTY()
     FTimerHandle CarriedItemRefreshHandle;

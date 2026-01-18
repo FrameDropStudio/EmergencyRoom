@@ -55,4 +55,20 @@ public:
 
         UPROPERTY(BlueprintReadOnly, Category = "Character")
         FVector LookTargetLocation;
+
+        UPROPERTY(BlueprintReadOnly, Category = "Ultrasound")
+        bool bUltrasoundExamActive = false;
+
+        UPROPERTY(BlueprintReadOnly, Category = "Ultrasound")
+        FVector UltrasoundHandTargetLocation = FVector::ZeroVector;
+
+        UPROPERTY(BlueprintReadOnly, Category = "Ultrasound")
+        FRotator UltrasoundHandTargetRotation = FRotator::ZeroRotator;
+
+        UPROPERTY(BlueprintReadOnly, Category = "Ultrasound")
+        FVector UltrasoundHandTargetLocationCS = FVector::ZeroVector;
+
+        UPROPERTY(BlueprintReadOnly, Category = "Ultrasound")
+        FRotator UltrasoundHandTargetRotationCS = FRotator::ZeroRotator;
+
 };

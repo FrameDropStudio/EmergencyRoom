@@ -14,6 +14,7 @@
 #include "Interaction/EMRHubTabletActor.h"
 #include "Interaction/EMRReceptionMachine.h"
 #include "Interaction/EMRXRayMachine.h"
+#include "Interaction/EMRUltrasoundMachine.h"
 #include "GAS/Abilities/EMRGameplayAbility_PerformXRay.h"
 #include "Shop/EMRItemActor.h"
 #include "Shop/EMRItemData.h"
@@ -35,6 +36,9 @@
 #include "Components/WidgetComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkinnedMeshComponent.h"
+#include "PhysicsEngine/PhysicalAnimationComponent.h"
+#include "PhysicsEngine/PhysicsAsset.h"
+#include "PhysicsEngine/SkeletalBodySetup.h"
 #include "EngineUtils.h"
 
 namespace
@@ -127,6 +131,8 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
 	WorldWidgetInteraction->InteractionDistance = WorldWidgetInteractionDistance;
 	WorldWidgetInteraction->bEnableHitTesting = true;
 	WorldWidgetInteraction->bShowDebug = false;
+
+	UltrasoundPhysicalAnimationComponent = CreateDefaultSubobject<UPhysicalAnimationComponent>(TEXT("UltrasoundPhysicalAnimation"));
 
     FirstPersonCarriedItemMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FirstPersonCarriedItemMesh"));
     if (FirstPersonCarriedItemMesh)
@@ -267,6 +273,36 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
         EnhancedInputComponent->BindAction(XRayMoveBackwardInputAction, ETriggerEvent::Completed, this, &ThisClass::HandleXRayMoveBackwardCompleted);
     }
 
+    if (UltrasoundMoveLeftInputAction)
+    {
+        EnhancedInputComponent->BindAction(UltrasoundMoveLeftInputAction, ETriggerEvent::Started, this, &ThisClass::HandleUltrasoundMoveLeftStarted);
+        EnhancedInputComponent->BindAction(UltrasoundMoveLeftInputAction, ETriggerEvent::Completed, this, &ThisClass::HandleUltrasoundMoveLeftCompleted);
+    }
+
+    if (UltrasoundMoveRightInputAction)
+    {
+        EnhancedInputComponent->BindAction(UltrasoundMoveRightInputAction, ETriggerEvent::Started, this, &ThisClass::HandleUltrasoundMoveRightStarted);
+        EnhancedInputComponent->BindAction(UltrasoundMoveRightInputAction, ETriggerEvent::Completed, this, &ThisClass::HandleUltrasoundMoveRightCompleted);
+    }
+
+    if (UltrasoundMoveForwardInputAction)
+    {
+        EnhancedInputComponent->BindAction(UltrasoundMoveForwardInputAction, ETriggerEvent::Started, this, &ThisClass::HandleUltrasoundMoveForwardStarted);
+        EnhancedInputComponent->BindAction(UltrasoundMoveForwardInputAction, ETriggerEvent::Completed, this, &ThisClass::HandleUltrasoundMoveForwardCompleted);
+    }
+
+    if (UltrasoundMoveBackwardInputAction)
+    {
+        EnhancedInputComponent->BindAction(UltrasoundMoveBackwardInputAction, ETriggerEvent::Started, this, &ThisClass::HandleUltrasoundMoveBackwardStarted);
+        EnhancedInputComponent->BindAction(UltrasoundMoveBackwardInputAction, ETriggerEvent::Completed, this, &ThisClass::HandleUltrasoundMoveBackwardCompleted);
+    }
+
+    if (UltrasoundSliderAdjustInputAction)
+    {
+        EnhancedInputComponent->BindAction(UltrasoundSliderAdjustInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleUltrasoundAdjustInputTriggered);
+        EnhancedInputComponent->BindAction(UltrasoundSliderAdjustInputAction, ETriggerEvent::Completed, this, &ThisClass::HandleUltrasoundAdjustInputCompleted);
+    }
+
     for (const TPair<EAbilityInputID, TObjectPtr<const UInputAction>>& InputActionPair : GameplayAbilityInputActions)
     {
 		if (!InputActionPair.Value)
@@ -378,6 +414,7 @@ USkeletalMeshComponent* AEMRPlayerCharacter::GetPlayerMeshComponentForSeating() 
 {
     return ResolvePlayerMeshComponent();
 }
+
 
 void AEMRPlayerCharacter::SetSeatedRotateBodyWithCamera(bool bEnable)
 {
@@ -759,10 +796,15 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
                 UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] Confirm input pressed (%s)"), *GetName());
         }
 
-        if (TryHandleXRayCancelInput(AbilityInputID))
-        {
-                return;
-        }
+    if (TryHandleXRayCancelInput(AbilityInputID))
+    {
+        return;
+    }
+
+    if (TryHandleUltrasoundCancelInput(AbilityInputID))
+    {
+        return;
+    }
 
         if (TryHandleReceptionCancelInput(AbilityInputID))
         {
@@ -846,6 +888,24 @@ bool AEMRPlayerCharacter::TryHandleXRayCancelInput(EAbilityInputID AbilityInputI
     return true;
 }
 
+bool AEMRPlayerCharacter::TryHandleUltrasoundCancelInput(EAbilityInputID AbilityInputID)
+{
+    if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Cancel)
+    {
+        return false;
+    }
+
+    if (!ActiveUltrasoundMachine.IsValid())
+    {
+        return false;
+    }
+
+    ResetUltrasoundMoveInput();
+    ResetUltrasoundAdjustInput();
+    Server_RequestUltrasoundExit(ActiveUltrasoundMachine.Get());
+    return true;
+}
+
 void AEMRPlayerCharacter::Server_RequestReceptionUnseat_Implementation(AEMRReceptionMachine* ReceptionMachine)
 {
     if (!HasAuthority() || !ReceptionMachine)
@@ -871,6 +931,36 @@ void AEMRPlayerCharacter::Server_SetXRayMoveInput_Implementation(AEMRXRayMachine
     Machine->SetMoveInput(this, InputX, InputY);
 }
 
+void AEMRPlayerCharacter::Server_SetUltrasoundMoveInput_Implementation(AEMRUltrasoundMachine* Machine, float InputX, float InputY)
+{
+    if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    Machine->SetMoveInput(this, InputX, InputY);
+}
+
+void AEMRPlayerCharacter::Server_SetUltrasoundActiveSlider_Implementation(AEMRUltrasoundMachine* Machine, int32 SliderIndex)
+{
+    if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    Machine->SetActiveSlider(this, SliderIndex);
+}
+
+void AEMRPlayerCharacter::Server_SetUltrasoundSliderAdjust_Implementation(AEMRUltrasoundMachine* Machine, float InputValue)
+{
+    if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    Machine->SetSliderAdjustInput(this, InputValue);
+}
+
 void AEMRPlayerCharacter::Server_RequestXRayExit_Implementation(AEMRXRayMachine* Machine)
 {
     if (!HasAuthority() || !Machine)
@@ -882,6 +972,177 @@ void AEMRPlayerCharacter::Server_RequestXRayExit_Implementation(AEMRXRayMachine*
     UE_LOG(LogTemp, Log, TEXT("[XRayFlow] Server_RequestXRayExit operator=%s machine=%s"),
         *GetNameSafe(this), *GetNameSafe(Machine));
     Machine->StopExam(this, true);
+}
+
+void AEMRPlayerCharacter::Server_RequestUltrasoundExit_Implementation(AEMRUltrasoundMachine* Machine)
+{
+    if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    Machine->StopExam(this, true);
+}
+
+void AEMRPlayerCharacter::SetUltrasoundHandTarget(const FVector& WorldLocation, const FRotator& WorldRotation)
+{
+    bUltrasoundExamActive = true;
+    UltrasoundHandTargetLocation = WorldLocation;
+    UltrasoundHandTargetRotation = WorldRotation;
+
+    USkeletalMeshComponent* PlayerMesh = GetPlayerMeshComponentForSeating();
+    if (!PlayerMesh)
+    {
+        PlayerMesh = GetMesh();
+    }
+
+    if (PlayerMesh)
+    {
+        const FTransform MeshTransform = PlayerMesh->GetComponentTransform();
+        UltrasoundHandTargetLocationCS = MeshTransform.InverseTransformPosition(WorldLocation);
+        UltrasoundHandTargetRotationCS = MeshTransform.InverseTransformRotation(WorldRotation.Quaternion()).Rotator();
+    }
+    else
+    {
+        UltrasoundHandTargetLocationCS = WorldLocation;
+        UltrasoundHandTargetRotationCS = WorldRotation;
+    }
+}
+
+void AEMRPlayerCharacter::ClearUltrasoundHandTarget()
+{
+    bUltrasoundExamActive = false;
+    UltrasoundHandTargetLocation = FVector::ZeroVector;
+    UltrasoundHandTargetRotation = FRotator::ZeroRotator;
+    UltrasoundHandTargetLocationCS = FVector::ZeroVector;
+    UltrasoundHandTargetRotationCS = FRotator::ZeroRotator;
+}
+
+void AEMRPlayerCharacter::BeginUltrasoundArmPhysics()
+{
+    bUltrasoundExamActive = true;
+
+    if (!IsLocallyControlled())
+    {
+        return;
+    }
+
+    USkeletalMeshComponent* PlayerMesh = GetPlayerMeshComponentForSeating();
+    if (!PlayerMesh)
+    {
+        PlayerMesh = GetMesh();
+    }
+    if (!UltrasoundPhysicalAnimationComponent || !PlayerMesh)
+    {
+        return;
+    }
+
+    UltrasoundPhysicsMesh = PlayerMesh;
+    UltrasoundPrevCollision = PlayerMesh->GetCollisionEnabled();
+    bUltrasoundPrevCollisionValid = true;
+    if (UltrasoundPrevCollision != ECollisionEnabled::QueryAndPhysics)
+    {
+        PlayerMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    }
+    if (!PlayerMesh->IsPhysicsStateCreated())
+    {
+        PlayerMesh->RecreatePhysicsState();
+    }
+
+    {
+        const USkeletalMesh* SkeletalMesh = PlayerMesh->SkeletalMesh;
+        const UPhysicsAsset* PhysicsAsset = PlayerMesh->GetPhysicsAsset();
+        const int32 BoneIndex = PlayerMesh->GetBoneIndex(UltrasoundArmRootBone);
+        const FBodyInstance* BodyInstance = PlayerMesh->GetBodyInstance(UltrasoundArmRootBone);
+        const FString CollisionState = BodyInstance
+            ? UEnum::GetValueAsString(BodyInstance->GetCollisionEnabled())
+            : TEXT("None");
+        const bool bPhysicsStateCreated = PlayerMesh->IsPhysicsStateCreated();
+
+        bool bHasBodySetup = false;
+        FString BodySetupNames;
+        if (PhysicsAsset)
+        {
+            for (const USkeletalBodySetup* BodySetup : PhysicsAsset->SkeletalBodySetups)
+            {
+                if (!BodySetup)
+                {
+                    continue;
+                }
+                if (BodySetupNames.Len() < 900)
+                {
+                    if (!BodySetupNames.IsEmpty())
+                    {
+                        BodySetupNames += TEXT(", ");
+                    }
+                    BodySetupNames += BodySetup->BoneName.ToString();
+                }
+                if (BodySetup->BoneName == UltrasoundArmRootBone)
+                {
+                    bHasBodySetup = true;
+                }
+            }
+        }
+
+        UE_LOG(LogTemp, Log, TEXT("[UltrasoundPhys] Begin: mesh=%s skeletal=%s physAsset=%s rootBone=%s boneIndex=%d body=%s collision=%s profile=%s"),
+            *GetNameSafe(PlayerMesh),
+            *GetNameSafe(SkeletalMesh),
+            *GetNameSafe(PhysicsAsset),
+            *UltrasoundArmRootBone.ToString(),
+            BoneIndex,
+            BodyInstance ? TEXT("valid") : TEXT("missing"),
+            *CollisionState,
+            *UltrasoundPhysicalAnimationProfile.ToString());
+        UE_LOG(LogTemp, Log, TEXT("[UltrasoundPhys] PhysicsState=%s bodySetupForRoot=%s bodySetups=[%s]"),
+            bPhysicsStateCreated ? TEXT("true") : TEXT("false"),
+            bHasBodySetup ? TEXT("yes") : TEXT("no"),
+            *BodySetupNames);
+    }
+
+    UltrasoundPhysicalAnimationComponent->SetSkeletalMeshComponent(PlayerMesh);
+    UltrasoundPhysicalAnimationComponent->ApplyPhysicalAnimationProfileBelow(
+        UltrasoundArmRootBone,
+        UltrasoundPhysicalAnimationProfile,
+        true,
+        true);
+    UltrasoundPhysicalAnimationComponent->SetStrengthMultiplyer(UltrasoundPhysicalStrength);
+
+    PlayerMesh->SetAllBodiesBelowSimulatePhysics(UltrasoundArmRootBone, true, true);
+    PlayerMesh->SetAllBodiesBelowPhysicsBlendWeight(UltrasoundArmRootBone, 1.0f, false, true);
+}
+
+void AEMRPlayerCharacter::EndUltrasoundArmPhysics()
+{
+    if (IsLocallyControlled())
+    {
+        if (UltrasoundPhysicalAnimationComponent)
+        {
+            UltrasoundPhysicalAnimationComponent->SetStrengthMultiplyer(0.0f);
+        }
+
+        if (USkeletalMeshComponent* PlayerMesh = GetPlayerMeshComponentForSeating())
+        {
+            PlayerMesh->SetAllBodiesBelowPhysicsBlendWeight(UltrasoundArmRootBone, 0.0f, false, true);
+            PlayerMesh->SetAllBodiesBelowSimulatePhysics(UltrasoundArmRootBone, false, true);
+        }
+        else if (USkeletalMeshComponent* DefaultMesh = GetMesh())
+        {
+            DefaultMesh->SetAllBodiesBelowPhysicsBlendWeight(UltrasoundArmRootBone, 0.0f, false, true);
+            DefaultMesh->SetAllBodiesBelowSimulatePhysics(UltrasoundArmRootBone, false, true);
+        }
+    }
+
+    bUltrasoundExamActive = false;
+
+    if (bUltrasoundPrevCollisionValid)
+    {
+        if (USkeletalMeshComponent* PrevMesh = UltrasoundPhysicsMesh.Get())
+        {
+            PrevMesh->SetCollisionEnabled(UltrasoundPrevCollision);
+        }
+        bUltrasoundPrevCollisionValid = false;
+        UltrasoundPhysicsMesh.Reset();
+    }
 }
 
 void AEMRPlayerCharacter::Client_BeginXRayExam_Implementation(AEMRXRayMachine* Machine, UInputMappingContext* ExamIMC)
@@ -974,6 +1235,102 @@ void AEMRPlayerCharacter::Client_EndXRayExam_Implementation(AEMRXRayMachine* Mac
     ActiveXRayInputMappingContext = nullptr;
 }
 
+void AEMRPlayerCharacter::Client_BeginUltrasoundExam_Implementation(AEMRUltrasoundMachine* Machine, UInputMappingContext* ExamIMC)
+{
+    ActiveUltrasoundMachine = Machine;
+    ActiveUltrasoundInputMappingContext = ExamIMC;
+
+    ResetUltrasoundMoveInput();
+    ResetUltrasoundAdjustInput();
+
+    if (!IsLocallyControlled())
+    {
+        return;
+    }
+
+    APlayerController* PlayerController = CachedPlayerController.Get();
+    if (!PlayerController)
+    {
+        PlayerController = Cast<APlayerController>(GetController());
+    }
+
+    if (!PlayerController)
+    {
+        return;
+    }
+
+    if (ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer())
+    {
+        if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+        {
+            if (GameplayInputMappingContext)
+            {
+                InputSubsystem->RemoveMappingContext(GameplayInputMappingContext);
+            }
+
+            if (ExamIMC)
+            {
+                constexpr int32 UltrasoundMappingPriority = 1;
+                InputSubsystem->AddMappingContext(ExamIMC, UltrasoundMappingPriority);
+            }
+        }
+    }
+
+    if (WorldWidgetInteraction)
+    {
+        WorldWidgetInteraction->SetActive(true);
+        WorldWidgetInteraction->bEnableHitTesting = true;
+    }
+
+    BeginUltrasoundArmPhysics();
+}
+
+void AEMRPlayerCharacter::Client_EndUltrasoundExam_Implementation(AEMRUltrasoundMachine* Machine)
+{
+    ResetUltrasoundMoveInput();
+    ResetUltrasoundAdjustInput();
+
+    EndUltrasoundArmPhysics();
+    ClearUltrasoundHandTarget();
+
+    if (IsLocallyControlled())
+    {
+        APlayerController* PlayerController = CachedPlayerController.Get();
+        if (!PlayerController)
+        {
+            PlayerController = Cast<APlayerController>(GetController());
+        }
+
+        if (PlayerController)
+        {
+            if (ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer())
+            {
+                if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+                {
+                    if (ActiveUltrasoundInputMappingContext)
+                    {
+                        InputSubsystem->RemoveMappingContext(ActiveUltrasoundInputMappingContext);
+                    }
+
+                    if (GameplayInputMappingContext)
+                    {
+                        InputSubsystem->AddMappingContext(GameplayInputMappingContext, 0);
+                    }
+                }
+            }
+        }
+    }
+
+    if (WorldWidgetInteraction)
+    {
+        WorldWidgetInteraction->SetActive(false);
+        WorldWidgetInteraction->bEnableHitTesting = false;
+    }
+
+    ActiveUltrasoundMachine.Reset();
+    ActiveUltrasoundInputMappingContext = nullptr;
+}
+
 void AEMRPlayerCharacter::HandleXRayMoveLeftStarted(const FInputActionValue& InputActionValue)
 {
     bXRayMoveLeft = true;
@@ -1056,6 +1413,123 @@ void AEMRPlayerCharacter::ResetXRayMoveInput()
         {
             UE_LOG(LogTemp, Log, TEXT("[XRayInput] ResetMoveAxis"));
             Server_SetXRayMoveInput(ActiveXRayMachine.Get(), 0.0f, 0.0f);
+        }
+    }
+}
+
+void AEMRPlayerCharacter::HandleUltrasoundMoveLeftStarted(const FInputActionValue& InputActionValue)
+{
+    bUltrasoundMoveLeft = true;
+    UpdateUltrasoundMoveAxis();
+}
+
+void AEMRPlayerCharacter::HandleUltrasoundMoveLeftCompleted(const FInputActionValue& InputActionValue)
+{
+    bUltrasoundMoveLeft = false;
+    UpdateUltrasoundMoveAxis();
+}
+
+void AEMRPlayerCharacter::HandleUltrasoundMoveRightStarted(const FInputActionValue& InputActionValue)
+{
+    bUltrasoundMoveRight = true;
+    UpdateUltrasoundMoveAxis();
+}
+
+void AEMRPlayerCharacter::HandleUltrasoundMoveRightCompleted(const FInputActionValue& InputActionValue)
+{
+    bUltrasoundMoveRight = false;
+    UpdateUltrasoundMoveAxis();
+}
+
+void AEMRPlayerCharacter::HandleUltrasoundMoveForwardStarted(const FInputActionValue& InputActionValue)
+{
+    bUltrasoundMoveForward = true;
+    UpdateUltrasoundMoveAxis();
+}
+
+void AEMRPlayerCharacter::HandleUltrasoundMoveForwardCompleted(const FInputActionValue& InputActionValue)
+{
+    bUltrasoundMoveForward = false;
+    UpdateUltrasoundMoveAxis();
+}
+
+void AEMRPlayerCharacter::HandleUltrasoundMoveBackwardStarted(const FInputActionValue& InputActionValue)
+{
+    bUltrasoundMoveBackward = true;
+    UpdateUltrasoundMoveAxis();
+}
+
+void AEMRPlayerCharacter::HandleUltrasoundMoveBackwardCompleted(const FInputActionValue& InputActionValue)
+{
+    bUltrasoundMoveBackward = false;
+    UpdateUltrasoundMoveAxis();
+}
+
+void AEMRPlayerCharacter::UpdateUltrasoundMoveAxis()
+{
+    if (!ActiveUltrasoundMachine.IsValid())
+    {
+        UltrasoundMoveAxis = FVector2D::ZeroVector;
+        return;
+    }
+
+    const float InputX = (bUltrasoundMoveRight ? 1.0f : 0.0f) - (bUltrasoundMoveLeft ? 1.0f : 0.0f);
+    const float InputY = (bUltrasoundMoveForward ? 1.0f : 0.0f) - (bUltrasoundMoveBackward ? 1.0f : 0.0f);
+    const FVector2D NewAxis(InputX, InputY);
+
+    if (!NewAxis.Equals(UltrasoundMoveAxis, KINDA_SMALL_NUMBER))
+    {
+        UltrasoundMoveAxis = NewAxis;
+        Server_SetUltrasoundMoveInput(ActiveUltrasoundMachine.Get(), UltrasoundMoveAxis.X, UltrasoundMoveAxis.Y);
+    }
+}
+
+void AEMRPlayerCharacter::ResetUltrasoundMoveInput()
+{
+    bUltrasoundMoveLeft = false;
+    bUltrasoundMoveRight = false;
+    bUltrasoundMoveForward = false;
+    bUltrasoundMoveBackward = false;
+
+    if (!UltrasoundMoveAxis.IsNearlyZero())
+    {
+        UltrasoundMoveAxis = FVector2D::ZeroVector;
+        if (ActiveUltrasoundMachine.IsValid())
+        {
+            Server_SetUltrasoundMoveInput(ActiveUltrasoundMachine.Get(), 0.0f, 0.0f);
+        }
+    }
+}
+
+void AEMRPlayerCharacter::HandleUltrasoundAdjustInputTriggered(const FInputActionValue& InputActionValue)
+{
+    if (!ActiveUltrasoundMachine.IsValid())
+    {
+        UltrasoundSliderAdjustAxis = 0.0f;
+        return;
+    }
+
+    const float InputValue = FMath::Clamp(InputActionValue.Get<float>(), -1.0f, 1.0f);
+    if (!FMath::IsNearlyEqual(InputValue, UltrasoundSliderAdjustAxis, KINDA_SMALL_NUMBER))
+    {
+        UltrasoundSliderAdjustAxis = InputValue;
+        Server_SetUltrasoundSliderAdjust(ActiveUltrasoundMachine.Get(), UltrasoundSliderAdjustAxis);
+    }
+}
+
+void AEMRPlayerCharacter::HandleUltrasoundAdjustInputCompleted(const FInputActionValue& InputActionValue)
+{
+    ResetUltrasoundAdjustInput();
+}
+
+void AEMRPlayerCharacter::ResetUltrasoundAdjustInput()
+{
+    if (!FMath::IsNearlyZero(UltrasoundSliderAdjustAxis))
+    {
+        UltrasoundSliderAdjustAxis = 0.0f;
+        if (ActiveUltrasoundMachine.IsValid())
+        {
+            Server_SetUltrasoundSliderAdjust(ActiveUltrasoundMachine.Get(), 0.0f);
         }
     }
 }
