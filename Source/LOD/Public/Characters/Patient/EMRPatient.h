@@ -14,6 +14,8 @@ class UEMRAbilitySystemComponent;
 class UEMRInteractableComponent;
 class UEMRPatientData;
 class UEMRDifficultyTuningData;
+class UStaticMesh;
+class UStaticMeshComponent;
 
 UCLASS()
 class AEMRPatient : public ACharacter, public IAbilitySystemInterface, public IEMRInteractableInterface
@@ -60,6 +62,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "EMR|Patient")
 	void SetCanReceiveTreatment(bool CanReceiveTreatment) { bCanReceiveTreatment = CanReceiveTreatment; }
 
+    UFUNCTION(BlueprintCallable, Category = "EMR|Ultrasound")
+    UStaticMeshComponent* GetOrCreateUltrasoundSkinProxyComponent();
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
+    UStaticMeshComponent* GetUltrasoundSkinProxyComponent() const { return UltrasoundSkinProxyComponent; }
+
+
 
 protected:
     virtual void BeginPlay() override;
@@ -105,11 +114,32 @@ private:
     UPROPERTY(VisibleAnywhere, Replicated, Category = "EMR|Identity")
     FGameplayTag BloodType;
 
-	UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
-	TObjectPtr<UEMRInteractableComponent> InteractableComponent;
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
+    TObjectPtr<UEMRInteractableComponent> InteractableComponent;
 
 	UPROPERTY(Replicated)
 	bool bCanReceiveTreatment = false;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Ultrasound")
+    TObjectPtr<UStaticMesh> UltrasoundSkinProxyMesh = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound")
+    FName UltrasoundSkinProxyParentMeshTag = NAME_None;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound")
+    FName UltrasoundSkinProxyParentMeshName = NAME_None;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Ultrasound")
+    FTransform UltrasoundSkinProxyOffset = FTransform::Identity;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound")
+    bool bAutoAlignUltrasoundSkinProxy = true;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Debug")
+    bool bShowUltrasoundSkinProxy = false;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMeshComponent> UltrasoundSkinProxyComponent = nullptr;
 
 	UPROPERTY(ReplicatedUsing = OnRep_PatientDataID)
 	FPrimaryAssetId PatientDataID;

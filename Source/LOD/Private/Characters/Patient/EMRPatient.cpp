@@ -20,6 +20,7 @@
 #include "NavMesh/RecastNavMesh.h"
 #include "Net/UnrealNetwork.h"
 #include "Subsystems/EMRSubsystemConfig.h"
+#include "Components/StaticMeshComponent.h"
 
 
 AEMRPatient::AEMRPatient()
@@ -168,6 +169,111 @@ void AEMRPatient::InitializeFromPatientData(const UEMRPatientData* InPatientData
                 RefreshPatienceDrainEffect(OvertimeMultiplier);
                 ApplyPathologyTags();
         }
+}
+
+UStaticMeshComponent* AEMRPatient::GetOrCreateUltrasoundSkinProxyComponent()
+{
+    USkeletalMeshComponent* ParentMesh = nullptr;
+    if (UltrasoundSkinProxyParentMeshTag != NAME_None)
+    {
+        const TArray<UActorComponent*> TaggedComponents = GetComponentsByTag(
+            USkeletalMeshComponent::StaticClass(),
+            UltrasoundSkinProxyParentMeshTag);
+        if (TaggedComponents.Num() > 0)
+        {
+            ParentMesh = Cast<USkeletalMeshComponent>(TaggedComponents[0]);
+        }
+    }
+
+    if (!ParentMesh && UltrasoundSkinProxyParentMeshName != NAME_None)
+    {
+        TArray<USkeletalMeshComponent*> MeshComponents;
+        GetComponents<USkeletalMeshComponent>(MeshComponents);
+        for (USkeletalMeshComponent* MeshComponent : MeshComponents)
+        {
+            if (MeshComponent && MeshComponent->GetFName() == UltrasoundSkinProxyParentMeshName)
+            {
+                ParentMesh = MeshComponent;
+                break;
+            }
+        }
+    }
+
+    if (!ParentMesh)
+    {
+        ParentMesh = GetMesh();
+    }
+    if (!ParentMesh)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[UltrasoundTrace] Patient %s missing ultrasound parent mesh; cannot attach proxy."), *GetName());
+        return UltrasoundSkinProxyComponent;
+    }
+
+    const auto AlignProxyToParent = [this, ParentMesh]()
+    {
+        if (!UltrasoundSkinProxyComponent)
+        {
+            return;
+        }
+
+        const FTransform DesiredWorldTransform = UltrasoundSkinProxyOffset * ParentMesh->GetComponentTransform();
+        UltrasoundSkinProxyComponent->SetWorldTransform(DesiredWorldTransform);
+
+        if (bAutoAlignUltrasoundSkinProxy)
+        {
+            UltrasoundSkinProxyComponent->UpdateBounds();
+            ParentMesh->UpdateBounds();
+            const FVector Delta = ParentMesh->Bounds.Origin - UltrasoundSkinProxyComponent->Bounds.Origin;
+            UltrasoundSkinProxyComponent->AddWorldOffset(Delta);
+        }
+    };
+
+    if (UltrasoundSkinProxyComponent || !UltrasoundSkinProxyMesh)
+    {
+        if (!UltrasoundSkinProxyMesh)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[UltrasoundTrace] Patient %s missing UltrasoundSkinProxyMesh."), *GetName());
+        }
+
+        if (UltrasoundSkinProxyComponent)
+        {
+            AlignProxyToParent();
+            UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Patient %s updated proxy transform parent=%s world=%s rel=%s"),
+                *GetName(),
+                *GetNameSafe(ParentMesh),
+                *UltrasoundSkinProxyComponent->GetComponentLocation().ToCompactString(),
+                *UltrasoundSkinProxyComponent->GetRelativeLocation().ToCompactString());
+        }
+
+        return UltrasoundSkinProxyComponent;
+    }
+
+    UltrasoundSkinProxyComponent = NewObject<UStaticMeshComponent>(this, TEXT("UltrasoundSkinProxy"));
+    UltrasoundSkinProxyComponent->SetStaticMesh(UltrasoundSkinProxyMesh);
+    UltrasoundSkinProxyComponent->SetupAttachment(ParentMesh);
+    UltrasoundSkinProxyComponent->SetRelativeTransform(UltrasoundSkinProxyOffset);
+    UltrasoundSkinProxyComponent->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    UltrasoundSkinProxyComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
+    UltrasoundSkinProxyComponent->SetHiddenInGame(!bShowUltrasoundSkinProxy);
+    UltrasoundSkinProxyComponent->SetVisibility(bShowUltrasoundSkinProxy, true);
+    UltrasoundSkinProxyComponent->SetMobility(EComponentMobility::Movable);
+    UltrasoundSkinProxyComponent->SetGenerateOverlapEvents(false);
+    UltrasoundSkinProxyComponent->RegisterComponent();
+    AlignProxyToParent();
+    UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Patient %s created UltrasoundSkinProxyComponent %s mesh=%s parent=%s world=%s rel=%s visible=%d hidden=%d"),
+        *GetName(),
+        *GetNameSafe(UltrasoundSkinProxyComponent),
+        *GetNameSafe(UltrasoundSkinProxyMesh),
+        *GetNameSafe(ParentMesh),
+        *UltrasoundSkinProxyComponent->GetComponentLocation().ToCompactString(),
+        *UltrasoundSkinProxyComponent->GetRelativeLocation().ToCompactString(),
+        UltrasoundSkinProxyComponent->IsVisible(),
+        UltrasoundSkinProxyComponent->bHiddenInGame);
+    UE_LOG(LogTemp, Warning, TEXT("[UltrasoundTrace] Patient %s proxy/world=%s body/world=%s"),
+        *GetName(),
+        *UltrasoundSkinProxyComponent->GetComponentLocation().ToCompactString(),
+        *ParentMesh->GetComponentLocation().ToCompactString());
+    return UltrasoundSkinProxyComponent;
 }
 
 

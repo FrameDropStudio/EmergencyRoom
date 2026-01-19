@@ -12,6 +12,7 @@ class UStaticMeshComponent;
 class UWidgetComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
+class UAnimMontage;
 class USkeletalMeshComponent;
 class UUserWidget;
 struct FGameplayEventData;
@@ -82,6 +83,30 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Probe")
     float ProbeSurfaceTraceHeight = 30.0f;
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Probe", meta = (ClampMin = "0.0"))
+    float ProbeSurfaceOffset = 1.5f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Probe", meta = (ClampMin = "0.0"))
+    float ProbeSurfaceTraceDistance = 80.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Probe", meta = (ClampMin = "0.0"))
+    float ProbeSurfaceSweepRadius = 2.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Probe")
+    TEnumAsByte<EAxis::Type> ProbeSurfaceNormalAxis = EAxis::X;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Probe")
+    TEnumAsByte<EAxis::Type> ProbeSurfaceTangentAxis = EAxis::Y;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Probe")
+    FRotator ProbeSurfaceRotationOffset = FRotator::ZeroRotator;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Probe")
+    bool bClampProbeToLocalBounds = false;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Debug")
+    bool bUltrasoundTraceDebug = false;
+
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Targets", meta = (ClampMin = "0.0"))
     float TargetSocketToleranceRadius = 8.0f;
 
@@ -121,6 +146,9 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Patient")
     FName PatientMeshComponentTag = NAME_None;
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Patient")
+    TObjectPtr<UAnimMontage> PatientEnterTableMontage = nullptr;
+
     UPROPERTY(ReplicatedUsing = OnRep_CurrentOperator, VisibleAnywhere, Category = "EMR|Ultrasound|State")
     TObjectPtr<AEMRPlayerCharacter> CurrentOperator = nullptr;
 
@@ -157,6 +185,12 @@ protected:
     UFUNCTION()
     void OnRep_AttachedPatient();
 
+    UFUNCTION(NetMulticast, Reliable)
+    void Multicast_PlayPatientEnterMontage(AEMRPatient* Patient);
+
+    UFUNCTION(NetMulticast, Reliable)
+    void Multicast_StopPatientEnterMontage(AEMRPatient* Patient);
+
     UFUNCTION()
     void OnRep_TargetSocket();
 
@@ -180,6 +214,9 @@ private:
     void TryAttachPatient();
     void DetachPatient(AEMRPatient* Patient);
     void RefreshTargetSocket();
+    UStaticMeshComponent* ResolveSkinProxyComponent();
+    bool TraceProbeSurface(const FTransform& AnchorTransform, const FVector& DesiredPlanePoint, FHitResult& OutHit) const;
+    FRotator MakeProbeSurfaceRotation(const FTransform& AnchorTransform, const FVector& SurfaceNormal) const;
     void UpdateProbePosition(float DeltaSeconds);
     void ApplyProbeTransform();
     void ValidateProbeTarget();
@@ -189,6 +226,7 @@ private:
     void ResetExamState(bool bKeepOperator);
     bool TrySendExamGameplayEvent(AEMRPlayerCharacter* Operator, const FGameplayEventData& EventData);
     USkeletalMeshComponent* ResolvePatientMesh() const;
+    USkeletalMeshComponent* ResolvePatientMeshFor(const AEMRPatient* Patient) const;
     UEMRUltrasoundSliderWidget* ResolveSliderWidget() const;
     void RefreshSliderWidget();
     void UpdateSliderWidgetOwner();
@@ -197,10 +235,19 @@ private:
     void SetSliderValueByIndex(FVector& Values, int32 Index, float Value) const;
     float ComputeSliderNoise() const;
     void UpdateOperatorHandTarget();
+    void PlayPatientEnterMontageFor(AEMRPatient* Patient);
+    void StopPatientEnterMontageFor(AEMRPatient* Patient);
+    void HandleAttachedPatientChanged();
+    bool TryPlayAttachedPatientMontage();
 
     FVector2D ProbeInputAxis = FVector2D::ZeroVector;
     FVector2D ProbeLocalOffset = FVector2D::ZeroVector;
     float SliderAdjustInput = 0.0f;
+    TWeakObjectPtr<UStaticMeshComponent> CachedSkinProxyComponent;
+    FVector LastProbeContactPoint = FVector::ZeroVector;
+    FVector LastProbeSurfaceNormal = FVector::UpVector;
+    bool bHasProbeSurfaceHit = false;
+    bool bHasWarnedMissingProxy = false;
 
     bool bPatientOnTable = false;
     bool bHasCachedPatientTransform = false;
@@ -212,4 +259,9 @@ private:
     mutable TWeakObjectPtr<USkeletalMeshComponent> CachedTargetMesh;
     TObjectPtr<UMaterialInstanceDynamic> MonitorMaterialInstance = nullptr;
     mutable TWeakObjectPtr<UEMRUltrasoundSliderWidget> CachedSliderWidget;
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRPatient> LastAttachedPatient;
+
+    UPROPERTY(Transient)
+    FTimerHandle AttachedPatientMontageRetryTimer;
 };

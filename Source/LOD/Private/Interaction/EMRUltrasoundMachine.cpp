@@ -1,6 +1,8 @@
 #include "Interaction/EMRUltrasoundMachine.h"
 
 #include "AbilitySystemComponent.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Characters/Patient/EMRAIController.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Patient/EMRPatientData.h"
@@ -71,28 +73,34 @@ void AEMRUltrasoundMachine::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
 
+    if (!HasAuthority())
+    {
+        if (CachedAssignedPatient.Get() != CurrentPatient)
+        {
+            CachedAssignedPatient = CurrentPatient;
+        }
+        return;
+    }
+
     if (CachedAssignedPatient.Get() != CurrentPatient)
     {
         const bool bKeepOperator = (CurrentOperator != nullptr);
         ResetExamState(bKeepOperator);
         CachedAssignedPatient = CurrentPatient;
 
-        if (HasAuthority())
+        RefreshTargetSocket();
+        SliderTargets = FVector::ZeroVector;
+        SliderCurrents = FVector(SliderMinValue, SliderMinValue, SliderMinValue);
+        if (CurrentPatient)
         {
-            RefreshTargetSocket();
-            SliderTargets = FVector::ZeroVector;
-            SliderCurrents = FVector(SliderMinValue, SliderMinValue, SliderMinValue);
-            if (CurrentPatient)
-            {
-                SliderTargets = FVector(
-                    FMath::FRandRange(SliderMinValue, SliderMaxValue),
-                    FMath::FRandRange(SliderMinValue, SliderMaxValue),
-                    FMath::FRandRange(SliderMinValue, SliderMaxValue));
-            }
-            SliderNoiseAmount = ComputeSliderNoise();
-            ActiveSliderIndex = 0;
-            ForceNetUpdate();
+            SliderTargets = FVector(
+                FMath::FRandRange(SliderMinValue, SliderMaxValue),
+                FMath::FRandRange(SliderMinValue, SliderMaxValue),
+                FMath::FRandRange(SliderMinValue, SliderMaxValue));
         }
+        SliderNoiseAmount = ComputeSliderNoise();
+        ActiveSliderIndex = 0;
+        ForceNetUpdate();
     }
 
     if (CurrentPatient && !bPatientOnTable)
@@ -143,6 +151,12 @@ void AEMRUltrasoundMachine::TryStartExam(AEMRPlayerCharacter* Player)
     if (!HasAuthority() || !Player)
     {
         return;
+    }
+
+    if (bUltrasoundTraceDebug)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] TryStartExam machine=%s operator=%s patient=%s"),
+            *GetNameSafe(this), *GetNameSafe(Player), *GetNameSafe(CurrentPatient));
     }
 
     {
@@ -289,7 +303,7 @@ void AEMRUltrasoundMachine::OnRep_CurrentOperator()
 
 void AEMRUltrasoundMachine::OnRep_AttachedPatient()
 {
-    // Client-side visuals can update here if needed.
+    HandleAttachedPatientChanged();
 }
 
 void AEMRUltrasoundMachine::OnRep_TargetSocket()
@@ -471,6 +485,7 @@ void AEMRUltrasoundMachine::TryAttachPatient()
 
     if (HasAuthority())
     {
+        Multicast_PlayPatientEnterMontage(CurrentPatient);
         AttachedPatient = CurrentPatient;
         ForceNetUpdate();
     }
@@ -502,6 +517,7 @@ void AEMRUltrasoundMachine::DetachPatient(AEMRPatient* Patient)
 
     if (HasAuthority() && AttachedPatient == Patient)
     {
+        Multicast_StopPatientEnterMontage(Patient);
         AttachedPatient = nullptr;
         ForceNetUpdate();
     }
@@ -512,6 +528,137 @@ void AEMRUltrasoundMachine::DetachPatient(AEMRPatient* Patient)
     }
 
     bPatientOnTable = false;
+}
+
+void AEMRUltrasoundMachine::PlayPatientEnterMontageFor(AEMRPatient* Patient)
+{
+    if (!Patient || !PatientEnterTableMontage || GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    USkeletalMeshComponent* TargetMesh = ResolvePatientMeshFor(Patient);
+    if (!TargetMesh)
+    {
+        TargetMesh = Patient->GetMesh();
+    }
+
+    if (TargetMesh)
+    {
+        if (UAnimInstance* AnimInstance = TargetMesh->GetAnimInstance())
+        {
+            AnimInstance->Montage_Play(PatientEnterTableMontage);
+            UE_LOG(LogTemp, Log, TEXT("[UltrasoundMachine] Playing patient enter montage %s on mesh %s"),
+                *GetNameSafe(PatientEnterTableMontage), *GetNameSafe(TargetMesh));
+        }
+        else
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[UltrasoundMachine] Patient mesh %s has no anim instance for montage %s"),
+                *GetNameSafe(TargetMesh), *GetNameSafe(PatientEnterTableMontage));
+        }
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[UltrasoundMachine] No patient mesh available to play montage %s"),
+            *GetNameSafe(PatientEnterTableMontage));
+    }
+}
+
+void AEMRUltrasoundMachine::StopPatientEnterMontageFor(AEMRPatient* Patient)
+{
+    if (!Patient || !PatientEnterTableMontage || GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    USkeletalMeshComponent* TargetMesh = ResolvePatientMeshFor(Patient);
+    if (!TargetMesh)
+    {
+        TargetMesh = Patient->GetMesh();
+    }
+
+    if (TargetMesh)
+    {
+        if (UAnimInstance* AnimInstance = TargetMesh->GetAnimInstance())
+        {
+            constexpr float MontageBlendOutTime = 0.2f;
+            AnimInstance->Montage_Stop(MontageBlendOutTime, PatientEnterTableMontage);
+            UE_LOG(LogTemp, Log, TEXT("[UltrasoundMachine] Stopping patient montage %s on mesh %s"),
+                *GetNameSafe(PatientEnterTableMontage), *GetNameSafe(TargetMesh));
+        }
+    }
+}
+
+void AEMRUltrasoundMachine::HandleAttachedPatientChanged()
+{
+    if (GetWorld())
+    {
+        GetWorldTimerManager().ClearTimer(AttachedPatientMontageRetryTimer);
+    }
+
+    if (LastAttachedPatient.IsValid() && LastAttachedPatient != AttachedPatient)
+    {
+        StopPatientEnterMontageFor(LastAttachedPatient.Get());
+    }
+
+    LastAttachedPatient = AttachedPatient;
+
+    if (!AttachedPatient)
+    {
+        return;
+    }
+
+    if (!TryPlayAttachedPatientMontage() && GetWorld())
+    {
+        GetWorldTimerManager().SetTimer(
+            AttachedPatientMontageRetryTimer,
+            this,
+            &ThisClass::HandleAttachedPatientChanged,
+            0.1f,
+            false);
+    }
+}
+
+bool AEMRUltrasoundMachine::TryPlayAttachedPatientMontage()
+{
+    if (!AttachedPatient || !PatientEnterTableMontage || GetNetMode() == NM_DedicatedServer)
+    {
+        return true;
+    }
+
+    USkeletalMeshComponent* TargetMesh = ResolvePatientMeshFor(AttachedPatient);
+    if (!TargetMesh)
+    {
+        TargetMesh = AttachedPatient->GetMesh();
+    }
+
+    if (!TargetMesh)
+    {
+        return false;
+    }
+
+    UAnimInstance* AnimInstance = TargetMesh->GetAnimInstance();
+    if (!AnimInstance)
+    {
+        return false;
+    }
+
+    if (!AnimInstance->Montage_IsPlaying(PatientEnterTableMontage))
+    {
+        AnimInstance->Montage_Play(PatientEnterTableMontage);
+    }
+
+    return true;
+}
+
+void AEMRUltrasoundMachine::Multicast_PlayPatientEnterMontage_Implementation(AEMRPatient* Patient)
+{
+    PlayPatientEnterMontageFor(Patient);
+}
+
+void AEMRUltrasoundMachine::Multicast_StopPatientEnterMontage_Implementation(AEMRPatient* Patient)
+{
+    StopPatientEnterMontageFor(Patient);
 }
 
 void AEMRUltrasoundMachine::RefreshTargetSocket()
@@ -605,6 +752,130 @@ void AEMRUltrasoundMachine::RefreshTargetSocket()
     ForceNetUpdate();
 }
 
+UStaticMeshComponent* AEMRUltrasoundMachine::ResolveSkinProxyComponent()
+{
+    if (!CurrentPatient)
+    {
+        return nullptr;
+    }
+
+    if (CachedSkinProxyComponent.IsValid())
+    {
+        if (CachedSkinProxyComponent->GetOwner() == CurrentPatient)
+        {
+            return CachedSkinProxyComponent.Get();
+        }
+        CachedSkinProxyComponent.Reset();
+    }
+
+    UStaticMeshComponent* Proxy = CurrentPatient->GetOrCreateUltrasoundSkinProxyComponent();
+    if (Proxy)
+    {
+        if (bUltrasoundTraceDebug)
+        {
+            const FBoxSphereBounds Bounds = Proxy->Bounds;
+            UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Resolved proxy component %s for patient %s mesh=%s loc=%s boundsOrigin=%s boundsExtent=%s collision=%s"),
+                *GetNameSafe(Proxy),
+                *GetNameSafe(CurrentPatient),
+                *GetNameSafe(Proxy->GetStaticMesh()),
+                *Proxy->GetComponentLocation().ToCompactString(),
+                *Bounds.Origin.ToCompactString(),
+                *Bounds.BoxExtent.ToCompactString(),
+                *UEnum::GetValueAsString(Proxy->GetCollisionEnabled()));
+        }
+        CachedSkinProxyComponent = Proxy;
+        return Proxy;
+    }
+
+    if (bUltrasoundTraceDebug)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[UltrasoundTrace] Failed to resolve proxy component for patient %s."),
+            *GetNameSafe(CurrentPatient));
+    }
+    return nullptr;
+}
+
+bool AEMRUltrasoundMachine::TraceProbeSurface(const FTransform& AnchorTransform, const FVector& DesiredPlanePoint, FHitResult& OutHit) const
+{
+    UStaticMeshComponent* Proxy = CachedSkinProxyComponent.Get();
+    if (!Proxy)
+    {
+        return false;
+    }
+
+    const FVector NormalAxis = AnchorTransform.GetUnitAxis(ProbeSurfaceNormalAxis);
+    const FVector TraceStart = DesiredPlanePoint + NormalAxis * ProbeSurfaceTraceDistance;
+    const FVector TraceEnd = DesiredPlanePoint - NormalAxis * ProbeSurfaceTraceDistance;
+
+    if (ProbeSurfaceSweepRadius > KINDA_SMALL_NUMBER)
+    {
+        const bool bHit = Proxy->SweepComponent(
+            OutHit,
+            TraceStart,
+            TraceEnd,
+            FQuat::Identity,
+            FCollisionShape::MakeSphere(ProbeSurfaceSweepRadius),
+            true);
+        if (bUltrasoundTraceDebug)
+        {
+            UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Sweep hit=%d start=%s end=%s impact=%s normal=%s"),
+                bHit,
+                *TraceStart.ToCompactString(),
+                *TraceEnd.ToCompactString(),
+                *OutHit.ImpactPoint.ToCompactString(),
+                *OutHit.ImpactNormal.ToCompactString());
+        }
+        if (bHit)
+        {
+            return true;
+        }
+    }
+
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(UltrasoundProbeSurfaceTrace), true);
+    Params.bTraceComplex = true;
+    const bool bHit = Proxy->LineTraceComponent(OutHit, TraceStart, TraceEnd, Params);
+    if (bUltrasoundTraceDebug)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Line hit=%d start=%s end=%s impact=%s normal=%s"),
+            bHit,
+            *TraceStart.ToCompactString(),
+            *TraceEnd.ToCompactString(),
+            *OutHit.ImpactPoint.ToCompactString(),
+            *OutHit.ImpactNormal.ToCompactString());
+    }
+    return bHit;
+}
+
+FRotator AEMRUltrasoundMachine::MakeProbeSurfaceRotation(const FTransform& AnchorTransform, const FVector& SurfaceNormal) const
+{
+    const FVector Normal = SurfaceNormal.GetSafeNormal();
+    FVector Tangent = AnchorTransform.GetUnitAxis(ProbeSurfaceTangentAxis);
+    Tangent -= FVector::DotProduct(Tangent, Normal) * Normal;
+
+    if (Tangent.SizeSquared() < KINDA_SMALL_NUMBER)
+    {
+        const EAxis::Type AlternateAxis =
+            (ProbeSurfaceTangentAxis == EAxis::X) ? EAxis::Y
+            : (ProbeSurfaceTangentAxis == EAxis::Y) ? EAxis::Z
+            : EAxis::X;
+        Tangent = AnchorTransform.GetUnitAxis(AlternateAxis);
+        Tangent -= FVector::DotProduct(Tangent, Normal) * Normal;
+    }
+
+    if (Tangent.SizeSquared() < KINDA_SMALL_NUMBER)
+    {
+        FVector FallbackTangent;
+        FVector FallbackBinormal;
+        Normal.FindBestAxisVectors(FallbackTangent, FallbackBinormal);
+        Tangent = FallbackTangent;
+    }
+
+    Tangent.Normalize();
+    const FQuat SurfaceQuat = FRotationMatrix::MakeFromXY(Normal, Tangent).ToQuat();
+    const FQuat OffsetQuat = ProbeSurfaceRotationOffset.Quaternion();
+    return (SurfaceQuat * OffsetQuat).Rotator();
+}
+
 void AEMRUltrasoundMachine::UpdateProbePosition(float DeltaSeconds)
 {
     if (!CurrentPatient)
@@ -614,41 +885,105 @@ void AEMRUltrasoundMachine::UpdateProbePosition(float DeltaSeconds)
 
     if (!ProbeInputAxis.IsNearlyZero())
     {
-        ProbeLocalOffset.X = FMath::Clamp(
-            ProbeLocalOffset.X - ProbeInputAxis.X * ProbeMoveSpeed * DeltaSeconds,
-            -ProbeLocalBounds.X,
-            ProbeLocalBounds.X);
-        ProbeLocalOffset.Y = FMath::Clamp(
-            ProbeLocalOffset.Y + ProbeInputAxis.Y * ProbeMoveSpeed * DeltaSeconds,
-            -ProbeLocalBounds.Y,
-            ProbeLocalBounds.Y);
+        ProbeLocalOffset.X -= ProbeInputAxis.X * ProbeMoveSpeed * DeltaSeconds;
+        ProbeLocalOffset.Y += ProbeInputAxis.Y * ProbeMoveSpeed * DeltaSeconds;
+
+        if (bClampProbeToLocalBounds)
+        {
+            ProbeLocalOffset.X = FMath::Clamp(ProbeLocalOffset.X, -ProbeLocalBounds.X, ProbeLocalBounds.X);
+            ProbeLocalOffset.Y = FMath::Clamp(ProbeLocalOffset.Y, -ProbeLocalBounds.Y, ProbeLocalBounds.Y);
+        }
     }
 
     const FTransform AnchorTransform = PatientAttachComponent
         ? PatientAttachComponent->GetComponentTransform()
         : GetActorTransform();
 
-    const FVector Desired = AnchorTransform.GetLocation()
+    const FVector DesiredPlanePoint = AnchorTransform.GetLocation()
         + AnchorTransform.GetUnitAxis(EAxis::Y) * ProbeLocalOffset.X
         + AnchorTransform.GetUnitAxis(EAxis::Z) * ProbeLocalOffset.Y
         + AnchorTransform.GetUnitAxis(EAxis::X) * ProbeSurfaceTraceHeight;
 
-    FVector ClosestPoint = Desired;
-    if (USkeletalMeshComponent* PatientMesh = ResolvePatientMesh())
+    UStaticMeshComponent* Proxy = ResolveSkinProxyComponent();
+    if (!Proxy && !bHasWarnedMissingProxy)
     {
-        const float Distance = PatientMesh->GetClosestPointOnCollision(Desired, ClosestPoint);
-        if (Distance <= KINDA_SMALL_NUMBER)
+        UE_LOG(LogTemp, Warning, TEXT("[UltrasoundMachine] Missing ultrasound skin proxy mesh for patient %s."), *GetNameSafe(CurrentPatient));
+        bHasWarnedMissingProxy = true;
+    }
+
+    if (bUltrasoundTraceDebug)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] UpdateProbePosition offset=%s desired=%s"),
+            *ProbeLocalOffset.ToString(),
+            *DesiredPlanePoint.ToCompactString());
+    }
+
+    FHitResult SurfaceHit;
+    bool bHitSurface = false;
+    if (Proxy)
+    {
+        bHitSurface = TraceProbeSurface(AnchorTransform, DesiredPlanePoint, SurfaceHit);
+    }
+    else if (USkeletalMeshComponent* PatientMesh = ResolvePatientMesh())
+    {
+        FVector ClosestPoint = FVector::ZeroVector;
+        const float Distance = PatientMesh->GetClosestPointOnCollision(DesiredPlanePoint, ClosestPoint);
+        if (Distance > KINDA_SMALL_NUMBER)
         {
-            ClosestPoint = Desired;
+            SurfaceHit.ImpactPoint = ClosestPoint;
+            SurfaceHit.ImpactNormal = (DesiredPlanePoint - ClosestPoint).GetSafeNormal();
+            bHitSurface = !SurfaceHit.ImpactNormal.IsNearlyZero();
+        }
+        if (bUltrasoundTraceDebug)
+        {
+            UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Fallback closest-point hit=%d point=%s normal=%s dist=%.3f"),
+                bHitSurface,
+                *SurfaceHit.ImpactPoint.ToCompactString(),
+                *SurfaceHit.ImpactNormal.ToCompactString(),
+                Distance);
         }
     }
 
-    if (!ClosestPoint.Equals(ProbeWorldLocation, KINDA_SMALL_NUMBER))
+    if (!bHitSurface)
     {
-        ProbeWorldLocation = ClosestPoint;
-        ProbeWorldRotation = AnchorTransform.GetRotation().Rotator();
+        if (bUltrasoundTraceDebug)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[UltrasoundTrace] No surface hit for patient %s."), *GetNameSafe(CurrentPatient));
+        }
+        return;
+    }
+
+    FVector SurfaceNormal = SurfaceHit.ImpactNormal;
+    if (SurfaceNormal.IsNearlyZero())
+    {
+        SurfaceNormal = SurfaceHit.Normal;
+    }
+    if (SurfaceNormal.IsNearlyZero())
+    {
+        SurfaceNormal = AnchorTransform.GetUnitAxis(ProbeSurfaceNormalAxis);
+    }
+
+    LastProbeContactPoint = SurfaceHit.ImpactPoint;
+    LastProbeSurfaceNormal = SurfaceNormal.GetSafeNormal();
+    bHasProbeSurfaceHit = true;
+
+    const FVector NewLocation = LastProbeContactPoint + LastProbeSurfaceNormal * ProbeSurfaceOffset;
+    const FRotator NewRotation = MakeProbeSurfaceRotation(AnchorTransform, LastProbeSurfaceNormal);
+    if (!NewLocation.Equals(ProbeWorldLocation, KINDA_SMALL_NUMBER)
+        || !NewRotation.Equals(ProbeWorldRotation, KINDA_SMALL_NUMBER))
+    {
+        ProbeWorldLocation = NewLocation;
+        ProbeWorldRotation = NewRotation;
         ApplyProbeTransform();
         UpdateOperatorHandTarget();
+    }
+
+    if (bUltrasoundTraceDebug)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Probe loc=%s rot=%s normal=%s"),
+            *ProbeWorldLocation.ToCompactString(),
+            *ProbeWorldRotation.ToCompactString(),
+            *LastProbeSurfaceNormal.ToCompactString());
     }
 }
 
@@ -683,7 +1018,7 @@ void AEMRUltrasoundMachine::ApplyProbeTransform()
 
 void AEMRUltrasoundMachine::ValidateProbeTarget()
 {
-    if (bProbeLocked || !CurrentPatient || TargetSocketName == NAME_None)
+    if (bProbeLocked || !CurrentPatient || TargetSocketName == NAME_None || !bHasProbeSurfaceHit)
     {
         return;
     }
@@ -695,15 +1030,36 @@ void AEMRUltrasoundMachine::ValidateProbeTarget()
     }
 
     const FVector SocketLocation = PatientMesh->GetSocketLocation(TargetSocketName);
-    const float DistSq = FVector::DistSquared(SocketLocation, ProbeWorldLocation);
+    const float DistSq = FVector::DistSquared(SocketLocation, LastProbeContactPoint);
+    if (bUltrasoundTraceDebug)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Target check socket=%s dist=%.3f tol=%.3f"),
+            *SocketLocation.ToCompactString(),
+            FMath::Sqrt(DistSq),
+            TargetSocketToleranceRadius);
+    }
     if (DistSq <= FMath::Square(TargetSocketToleranceRadius))
     {
+        const FTransform AnchorTransform = PatientAttachComponent
+            ? PatientAttachComponent->GetComponentTransform()
+            : GetActorTransform();
+
+        FVector SurfaceNormal = LastProbeSurfaceNormal;
+        if (SurfaceNormal.IsNearlyZero())
+        {
+            SurfaceNormal = AnchorTransform.GetUnitAxis(ProbeSurfaceNormalAxis);
+        }
+
         bProbeLocked = true;
-        ProbeWorldLocation = SocketLocation;
-        ProbeWorldRotation = PatientMesh->GetSocketRotation(TargetSocketName);
+        ProbeWorldLocation = LastProbeContactPoint + SurfaceNormal.GetSafeNormal() * ProbeSurfaceOffset;
+        ProbeWorldRotation = MakeProbeSurfaceRotation(AnchorTransform, SurfaceNormal);
         ApplyProbeTransform();
         UpdateOperatorHandTarget();
         ForceNetUpdate();
+        if (bUltrasoundTraceDebug)
+        {
+            UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Probe locked at %s"), *ProbeWorldLocation.ToCompactString());
+        }
     }
 }
 
@@ -808,6 +1164,11 @@ void AEMRUltrasoundMachine::TryCompleteExam()
 void AEMRUltrasoundMachine::ResetExamState(bool bKeepOperator)
 {
     CachedTargetMesh.Reset();
+    CachedSkinProxyComponent.Reset();
+    LastProbeContactPoint = FVector::ZeroVector;
+    LastProbeSurfaceNormal = FVector::UpVector;
+    bHasProbeSurfaceHit = false;
+    bHasWarnedMissingProxy = false;
 
     if (CurrentOperator && !bKeepOperator)
     {
@@ -863,15 +1224,20 @@ bool AEMRUltrasoundMachine::TrySendExamGameplayEvent(AEMRPlayerCharacter* Operat
 
 USkeletalMeshComponent* AEMRUltrasoundMachine::ResolvePatientMesh() const
 {
-    if (!CurrentPatient)
+    return ResolvePatientMeshFor(CurrentPatient);
+}
+
+USkeletalMeshComponent* AEMRUltrasoundMachine::ResolvePatientMeshFor(const AEMRPatient* Patient) const
+{
+    if (!Patient)
     {
         return nullptr;
     }
 
-    const bool bCanCache = (CurrentPatient != nullptr);
+    const bool bCanCache = (Patient == CurrentPatient);
     if (bCanCache && CachedTargetMesh.IsValid())
     {
-        if (CachedTargetMesh->GetOwner() == CurrentPatient)
+        if (CachedTargetMesh->GetOwner() == Patient)
         {
             return CachedTargetMesh.Get();
         }
@@ -880,7 +1246,7 @@ USkeletalMeshComponent* AEMRUltrasoundMachine::ResolvePatientMesh() const
 
     if (PatientMeshComponentTag != NAME_None)
     {
-        const TArray<UActorComponent*> TaggedComponents = CurrentPatient->GetComponentsByTag(
+        const TArray<UActorComponent*> TaggedComponents = Patient->GetComponentsByTag(
             USkeletalMeshComponent::StaticClass(),
             PatientMeshComponentTag);
         if (TaggedComponents.Num() > 0)
@@ -899,7 +1265,7 @@ USkeletalMeshComponent* AEMRUltrasoundMachine::ResolvePatientMesh() const
     if (PatientMeshComponentName != NAME_None)
     {
         TArray<USkeletalMeshComponent*> MeshComponents;
-        CurrentPatient->GetComponents<USkeletalMeshComponent>(MeshComponents);
+        Patient->GetComponents<USkeletalMeshComponent>(MeshComponents);
         for (USkeletalMeshComponent* MeshComponent : MeshComponents)
         {
             if (MeshComponent && MeshComponent->GetFName() == PatientMeshComponentName)
@@ -913,7 +1279,7 @@ USkeletalMeshComponent* AEMRUltrasoundMachine::ResolvePatientMesh() const
         }
     }
 
-    USkeletalMeshComponent* DefaultMesh = CurrentPatient->GetMesh();
+    USkeletalMeshComponent* DefaultMesh = Patient->GetMesh();
     if (bCanCache && DefaultMesh)
     {
         CachedTargetMesh = DefaultMesh;
