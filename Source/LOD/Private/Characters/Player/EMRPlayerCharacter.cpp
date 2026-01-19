@@ -1313,7 +1313,6 @@ void AEMRPlayerCharacter::Client_BeginUltrasoundExam_Implementation(AEMRUltrasou
         WorldWidgetInteraction->bEnableHitTesting = true;
     }
 
-    BeginUltrasoundArmPhysics();
 }
 
 void AEMRPlayerCharacter::Client_EndUltrasoundExam_Implementation(AEMRUltrasoundMachine* Machine)
@@ -1321,7 +1320,6 @@ void AEMRPlayerCharacter::Client_EndUltrasoundExam_Implementation(AEMRUltrasound
     ResetUltrasoundMoveInput();
     ResetUltrasoundAdjustInput();
 
-    EndUltrasoundArmPhysics();
     ClearUltrasoundHandTarget();
 
     if (IsLocallyControlled())

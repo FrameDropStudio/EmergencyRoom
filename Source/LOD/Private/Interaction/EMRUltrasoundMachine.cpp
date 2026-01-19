@@ -215,7 +215,6 @@ void AEMRUltrasoundMachine::TryStartExam(AEMRPlayerCharacter* Player)
     LockOperator(Player);
     Player->Client_BeginUltrasoundExam(this, ExamInputMappingContext);
 
-    AttachProbeToOperator(Player);
     RefreshSliderWidget();
     UpdateSliderWidgetOwner();
 
@@ -290,8 +289,7 @@ void AEMRUltrasoundMachine::OnRep_CurrentOperator()
 
     if (CurrentOperator)
     {
-        AttachProbeToOperator(CurrentOperator);
-        UpdateOperatorHandTarget();
+        // Probe stays detached; no arm IK/physics linkage.
     }
     else
     {
@@ -318,7 +316,6 @@ void AEMRUltrasoundMachine::OnRep_ProbeLocked()
 void AEMRUltrasoundMachine::OnRep_ProbeTransform()
 {
     ApplyProbeTransform();
-    UpdateOperatorHandTarget();
 }
 
 void AEMRUltrasoundMachine::OnRep_Sliders()
@@ -424,7 +421,17 @@ void AEMRUltrasoundMachine::DetachProbe()
         return;
     }
 
-    ProbeMesh->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+    USceneComponent* AttachParent = ProbeMesh->GetAttachParent();
+    if (!AttachParent)
+    {
+        return;
+    }
+
+    const AActor* ParentOwner = AttachParent->GetOwner();
+    if (ParentOwner && ParentOwner->IsA<AEMRPlayerCharacter>())
+    {
+        ProbeMesh->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+    }
 }
 
 void AEMRUltrasoundMachine::TryAttachPatient()
@@ -975,7 +982,6 @@ void AEMRUltrasoundMachine::UpdateProbePosition(float DeltaSeconds)
         ProbeWorldLocation = NewLocation;
         ProbeWorldRotation = NewRotation;
         ApplyProbeTransform();
-        UpdateOperatorHandTarget();
     }
 
     if (bUltrasoundTraceDebug)
@@ -1054,7 +1060,6 @@ void AEMRUltrasoundMachine::ValidateProbeTarget()
         ProbeWorldLocation = LastProbeContactPoint + SurfaceNormal.GetSafeNormal() * ProbeSurfaceOffset;
         ProbeWorldRotation = MakeProbeSurfaceRotation(AnchorTransform, SurfaceNormal);
         ApplyProbeTransform();
-        UpdateOperatorHandTarget();
         ForceNetUpdate();
         if (bUltrasoundTraceDebug)
         {
@@ -1065,10 +1070,7 @@ void AEMRUltrasoundMachine::ValidateProbeTarget()
 
 void AEMRUltrasoundMachine::UpdateOperatorHandTarget()
 {
-    if (CurrentOperator)
-    {
-        CurrentOperator->SetUltrasoundHandTarget(ProbeWorldLocation, ProbeWorldRotation);
-    }
+    // No-op: arm IK/physics is disabled for ultrasound.
 }
 
 void AEMRUltrasoundMachine::UpdateSliderPhase(float DeltaSeconds)
