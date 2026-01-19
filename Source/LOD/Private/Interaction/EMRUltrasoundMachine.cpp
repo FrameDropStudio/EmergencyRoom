@@ -1061,6 +1061,17 @@ void AEMRUltrasoundMachine::ValidateProbeTarget()
         ProbeWorldRotation = MakeProbeSurfaceRotation(AnchorTransform, SurfaceNormal);
         ApplyProbeTransform();
         ForceNetUpdate();
+        if (TargetFoundCueTag.IsValid())
+        {
+            if (UAbilitySystemComponent* ASC = CurrentPatient ? CurrentPatient->GetAbilitySystemComponent() : nullptr)
+            {
+                FGameplayCueParameters CueParams;
+                CueParams.Location = GetActorLocation();
+                CueParams.SourceObject = this;
+                CueParams.EffectCauser = this;
+                ASC->ExecuteGameplayCue(TargetFoundCueTag, CueParams);
+            }
+        }
         if (bUltrasoundTraceDebug)
         {
             UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Probe locked at %s"), *ProbeWorldLocation.ToCompactString());

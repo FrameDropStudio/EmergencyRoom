@@ -149,6 +149,9 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Patient")
     TObjectPtr<UAnimMontage> PatientEnterTableMontage = nullptr;
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag TargetFoundCueTag;
+
     UPROPERTY(ReplicatedUsing = OnRep_CurrentOperator, VisibleAnywhere, Category = "EMR|Ultrasound|State")
     TObjectPtr<AEMRPlayerCharacter> CurrentOperator = nullptr;
 

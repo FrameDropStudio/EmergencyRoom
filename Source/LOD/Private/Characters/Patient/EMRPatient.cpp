@@ -219,13 +219,6 @@ UStaticMeshComponent* AEMRPatient::GetOrCreateUltrasoundSkinProxyComponent()
         const FTransform DesiredWorldTransform = UltrasoundSkinProxyOffset * ParentMesh->GetComponentTransform();
         UltrasoundSkinProxyComponent->SetWorldTransform(DesiredWorldTransform);
 
-        if (bAutoAlignUltrasoundSkinProxy)
-        {
-            UltrasoundSkinProxyComponent->UpdateBounds();
-            ParentMesh->UpdateBounds();
-            const FVector Delta = ParentMesh->Bounds.Origin - UltrasoundSkinProxyComponent->Bounds.Origin;
-            UltrasoundSkinProxyComponent->AddWorldOffset(Delta);
-        }
     };
 
     if (UltrasoundSkinProxyComponent || !UltrasoundSkinProxyMesh)

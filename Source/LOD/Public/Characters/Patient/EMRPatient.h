@@ -132,9 +132,6 @@ private:
     UPROPERTY(EditAnywhere, Category = "EMR|Ultrasound")
     FTransform UltrasoundSkinProxyOffset = FTransform::Identity;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound")
-    bool bAutoAlignUltrasoundSkinProxy = true;
-
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Debug")
     bool bShowUltrasoundSkinProxy = false;
 
