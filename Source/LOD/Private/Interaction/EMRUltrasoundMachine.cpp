@@ -22,6 +22,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "PhysicsEngine/PhysicsAsset.h"
+#include "Engine/Texture2D.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "UI/Machines/Ultrasound/EMRUltrasoundSliderWidget.h"
 
@@ -89,7 +90,11 @@ void AEMRUltrasoundMachine::Tick(float DeltaSeconds)
         ResetExamState(bKeepOperator);
         CachedAssignedPatient = CurrentPatient;
 
-        RefreshTargetSocket();
+        ActivePathologyTag = FGameplayTag::EmptyTag;
+        ActiveFlipbookTexture = nullptr;
+        RemainingUltrasoundPathologies.Reset();
+        BuildRemainingUltrasoundPathologies();
+        RefreshTargetSocketForActivePathology();
         SliderTargets = FVector::ZeroVector;
         SliderCurrents = FVector(SliderMinValue, SliderMinValue, SliderMinValue);
         if (CurrentPatient)
@@ -140,6 +145,8 @@ void AEMRUltrasoundMachine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>
     DOREPLIFETIME(AEMRUltrasoundMachine, SliderCurrents);
     DOREPLIFETIME(AEMRUltrasoundMachine, SliderNoiseAmount);
     DOREPLIFETIME(AEMRUltrasoundMachine, ActiveSliderIndex);
+    DOREPLIFETIME(AEMRUltrasoundMachine, ActivePathologyTag);
+    DOREPLIFETIME(AEMRUltrasoundMachine, ActiveFlipbookTexture);
     DOREPLIFETIME(AEMRUltrasoundMachine, bCompletionCueActive);
 }
 
@@ -206,11 +213,24 @@ void AEMRUltrasoundMachine::TryStartExam(AEMRPlayerCharacter* Player)
 
     if (CurrentPatient)
     {
-        RefreshTargetSocket();
+        if (!ActivePathologyTag.IsValid())
+        {
+            if (!SelectActivePathology(false))
+            {
+                return;
+            }
+        }
+        RefreshTargetSocketForActivePathology();
         if (TargetSocketName == NAME_None)
         {
             return;
         }
+    }
+
+    if (!ActiveFlipbookTexture)
+    {
+        ActiveFlipbookTexture = SelectRandomFlipbook();
+        ForceNetUpdate();
     }
 
     CurrentOperator = Player;
@@ -330,6 +350,15 @@ void AEMRUltrasoundMachine::OnRep_ActiveSlider()
 {
     UpdateScreenMaterial();
     UpdateSliderWidgetState();
+}
+
+void AEMRUltrasoundMachine::OnRep_ActivePathology()
+{
+}
+
+void AEMRUltrasoundMachine::OnRep_ActiveFlipbook()
+{
+    UpdateScreenMaterial();
 }
 
 void AEMRUltrasoundMachine::LockOperator(AEMRPlayerCharacter* Player)
@@ -674,93 +703,7 @@ void AEMRUltrasoundMachine::Multicast_StopPatientEnterMontage_Implementation(AEM
 
 void AEMRUltrasoundMachine::RefreshTargetSocket()
 {
-    if (!HasAuthority())
-    {
-        return;
-    }
-
-    TargetSocketName = NAME_None;
-    bProbeLocked = false;
-    CachedTargetMesh.Reset();
-
-    if (!CurrentPatient)
-    {
-        return;
-    }
-
-    const UEMRPatientData* PatientData = CurrentPatient->GetPatientData();
-    if (!PatientData)
-    {
-        return;
-    }
-
-    const FGameplayTagContainer Pathologies = PatientData->GetPathologies();
-    if (Pathologies.IsEmpty())
-    {
-        return;
-    }
-
-    TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
-    UEMRAssetManager::Get().CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
-    if (LoadedSubsystemConfig.IsEmpty())
-    {
-        return;
-    }
-
-    const UDataTable* UltrasoundTargetsTable = LoadedSubsystemConfig[0]->GetUltrasoundTargetsFromPathologyTable();
-    if (!UltrasoundTargetsTable)
-    {
-        return;
-    }
-
-    TSet<FName> UniqueSockets;
-    TArray<FEMRUltrasoundTargetData*> Rows;
-    UltrasoundTargetsTable->GetAllRows(TEXT("UltrasoundTargets"), Rows);
-    for (const FEMRUltrasoundTargetData* Row : Rows)
-    {
-        if (!Row || !Row->PathologyTag.IsValid())
-        {
-            continue;
-        }
-
-        if (!Pathologies.HasTagExact(Row->PathologyTag))
-        {
-            continue;
-        }
-
-        for (const FName& SocketName : Row->SocketNames)
-        {
-            if (SocketName != NAME_None)
-            {
-                UniqueSockets.Add(SocketName);
-            }
-        }
-    }
-
-    USkeletalMeshComponent* PatientMesh = ResolvePatientMesh();
-    if (!PatientMesh)
-    {
-        return;
-    }
-
-    TArray<FName> ValidSockets;
-    ValidSockets.Reserve(UniqueSockets.Num());
-    for (const FName& SocketName : UniqueSockets)
-    {
-        if (PatientMesh->DoesSocketExist(SocketName))
-        {
-            ValidSockets.Add(SocketName);
-        }
-    }
-
-    if (ValidSockets.IsEmpty())
-    {
-        return;
-    }
-
-    const int32 Index = FMath::RandRange(0, ValidSockets.Num() - 1);
-    TargetSocketName = ValidSockets[Index];
-    ForceNetUpdate();
+    RefreshTargetSocketForActivePathology();
 }
 
 UStaticMeshComponent* AEMRUltrasoundMachine::ResolveSkinProxyComponent()
@@ -1145,6 +1088,14 @@ void AEMRUltrasoundMachine::UpdateScreenMaterial()
         return;
     }
 
+    if (ActiveFlipbookTexture)
+    {
+        MonitorMaterialInstance->SetTextureParameterValue(FlipbookTextureParamName, ActiveFlipbookTexture);
+    }
+    else if (DefaultUltrasoundScreenTexture)
+    {
+        MonitorMaterialInstance->SetTextureParameterValue(FlipbookTextureParamName, DefaultUltrasoundScreenTexture);
+    }
     MonitorMaterialInstance->SetScalarParameterValue(NoiseParamName, SliderNoiseAmount);
     MonitorMaterialInstance->SetScalarParameterValue(Slider1ParamName, SliderCurrents.X);
     MonitorMaterialInstance->SetScalarParameterValue(Slider2ParamName, SliderCurrents.Y);
@@ -1173,6 +1124,27 @@ void AEMRUltrasoundMachine::TryCompleteExam()
         return;
     }
 
+    const bool bHasMorePathologies = ActivePathologyTag.IsValid()
+        ? RemainingUltrasoundPathologies.Num() > 1
+        : false;
+
+    if (bHasMorePathologies)
+    {
+        if (CompletionCueTag.IsValid() && CurrentOperator)
+        {
+            if (BeginCompletionCue(CurrentOperator))
+            {
+                return;
+            }
+        }
+
+        if (!TryAdvanceToNextPathology())
+        {
+            return;
+        }
+        return;
+    }
+
     FGameplayEventData EventData;
     EventData.EventTag = EMRTags::Abilities::Exam::Ultrasound;
     EventData.Target = CurrentPatient;
@@ -1195,17 +1167,20 @@ void AEMRUltrasoundMachine::TryCompleteExam()
         }
     }
 
-    AEMRPatient* CompletedPatient = CurrentPatient;
-    if (bPatientOnTable && CompletedPatient)
+    if (!TryAdvanceToNextPathology())
     {
-        DetachPatient(CompletedPatient);
-    }
+        AEMRPatient* CompletedPatient = CurrentPatient;
+        if (bPatientOnTable && CompletedPatient)
+        {
+            DetachPatient(CompletedPatient);
+        }
 
-    ReleasePatient();
+        ReleasePatient();
 
-    if (CurrentOperator)
-    {
-        StopExam(CurrentOperator, false);
+        if (CurrentOperator)
+        {
+            StopExam(CurrentOperator, false);
+        }
     }
 }
 
@@ -1267,17 +1242,20 @@ void AEMRUltrasoundMachine::HandleCompletionCueFinished(AEMRPlayerCharacter* Ope
     CompletionCueOperator.Reset();
     bCompletionPending = false;
 
-    AEMRPatient* CompletedPatient = CurrentPatient;
-    if (bPatientOnTable && CompletedPatient)
+    if (!TryAdvanceToNextPathology())
     {
-        DetachPatient(CompletedPatient);
-    }
+        AEMRPatient* CompletedPatient = CurrentPatient;
+        if (bPatientOnTable && CompletedPatient)
+        {
+            DetachPatient(CompletedPatient);
+        }
 
-    ReleasePatient();
+        ReleasePatient();
 
-    if (CurrentOperator)
-    {
-        StopExam(CurrentOperator, bCanceled);
+        if (CurrentOperator)
+        {
+            StopExam(CurrentOperator, bCanceled);
+        }
     }
 }
 
@@ -1319,6 +1297,8 @@ void AEMRUltrasoundMachine::ResetExamState(bool bKeepOperator)
     TargetSocketName = NAME_None;
     bProbeLocked = false;
     bCompletionPending = false;
+    ActivePathologyTag = FGameplayTag::EmptyTag;
+    ActiveFlipbookTexture = nullptr;
     ProbeInputAxis = FVector2D::ZeroVector;
     ProbeLocalOffset = FVector2D::ZeroVector;
     SliderAdjustInput = 0.0f;
@@ -1333,6 +1313,245 @@ void AEMRUltrasoundMachine::ResetExamState(bool bKeepOperator)
     }
 
     RefreshSliderWidget();
+}
+
+void AEMRUltrasoundMachine::BuildRemainingUltrasoundPathologies()
+{
+    RemainingUltrasoundPathologies.Reset();
+    if (!CurrentPatient)
+    {
+        return;
+    }
+
+    const UEMRPatientData* PatientData = CurrentPatient->GetPatientData();
+    if (!PatientData)
+    {
+        return;
+    }
+
+    const FGameplayTagContainer Pathologies = PatientData->GetPathologies();
+    if (Pathologies.IsEmpty())
+    {
+        return;
+    }
+
+    TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
+    UEMRAssetManager::Get().CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
+    if (LoadedSubsystemConfig.IsEmpty())
+    {
+        return;
+    }
+
+    const UDataTable* UltrasoundTargetsTable = LoadedSubsystemConfig[0]->GetUltrasoundTargetsFromPathologyTable();
+    if (!UltrasoundTargetsTable)
+    {
+        return;
+    }
+
+    TSet<FGameplayTag> UniquePathologies;
+    TArray<FEMRUltrasoundTargetData*> Rows;
+    UltrasoundTargetsTable->GetAllRows(TEXT("UltrasoundTargets"), Rows);
+    for (const FEMRUltrasoundTargetData* Row : Rows)
+    {
+        if (!Row || !Row->PathologyTag.IsValid())
+        {
+            continue;
+        }
+
+        if (!Pathologies.HasTagExact(Row->PathologyTag))
+        {
+            continue;
+        }
+
+        UniquePathologies.Add(Row->PathologyTag);
+    }
+
+    for (const FGameplayTag& Tag : UniquePathologies)
+    {
+        RemainingUltrasoundPathologies.Add(Tag);
+    }
+}
+
+bool AEMRUltrasoundMachine::SelectActivePathology(bool bForceNew)
+{
+    if (!HasAuthority())
+    {
+        return false;
+    }
+
+    if (!bForceNew && ActivePathologyTag.IsValid())
+    {
+        return true;
+    }
+
+    if (RemainingUltrasoundPathologies.IsEmpty())
+    {
+        ActivePathologyTag = FGameplayTag::EmptyTag;
+        return false;
+    }
+
+    const int32 Index = FMath::RandRange(0, RemainingUltrasoundPathologies.Num() - 1);
+    ActivePathologyTag = RemainingUltrasoundPathologies[Index];
+    RefreshTargetSocketForActivePathology();
+    ForceNetUpdate();
+    return true;
+}
+
+void AEMRUltrasoundMachine::RefreshTargetSocketForActivePathology()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    TargetSocketName = NAME_None;
+    bProbeLocked = false;
+    CachedTargetMesh.Reset();
+
+    if (!CurrentPatient || !ActivePathologyTag.IsValid())
+    {
+        return;
+    }
+
+    TArray<const UEMRSubsystemConfig*> LoadedSubsystemConfig;
+    UEMRAssetManager::Get().CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
+    if (LoadedSubsystemConfig.IsEmpty())
+    {
+        return;
+    }
+
+    const UDataTable* UltrasoundTargetsTable = LoadedSubsystemConfig[0]->GetUltrasoundTargetsFromPathologyTable();
+    if (!UltrasoundTargetsTable)
+    {
+        return;
+    }
+
+    TSet<FName> UniqueSockets;
+    TArray<FEMRUltrasoundTargetData*> Rows;
+    UltrasoundTargetsTable->GetAllRows(TEXT("UltrasoundTargets"), Rows);
+    for (const FEMRUltrasoundTargetData* Row : Rows)
+    {
+        if (!Row || !Row->PathologyTag.IsValid())
+        {
+            continue;
+        }
+
+        if (!ActivePathologyTag.MatchesTagExact(Row->PathologyTag))
+        {
+            continue;
+        }
+
+        for (const FName& SocketName : Row->SocketNames)
+        {
+            if (SocketName != NAME_None)
+            {
+                UniqueSockets.Add(SocketName);
+            }
+        }
+    }
+
+    USkeletalMeshComponent* PatientMesh = ResolvePatientMesh();
+    if (!PatientMesh)
+    {
+        return;
+    }
+
+    TArray<FName> ValidSockets;
+    ValidSockets.Reserve(UniqueSockets.Num());
+    for (const FName& SocketName : UniqueSockets)
+    {
+        if (PatientMesh->DoesSocketExist(SocketName))
+        {
+            ValidSockets.Add(SocketName);
+        }
+    }
+
+    if (ValidSockets.IsEmpty())
+    {
+        return;
+    }
+
+    const int32 Index = FMath::RandRange(0, ValidSockets.Num() - 1);
+    TargetSocketName = ValidSockets[Index];
+    ForceNetUpdate();
+}
+
+UTexture2D* AEMRUltrasoundMachine::SelectRandomFlipbook() const
+{
+    TArray<UTexture2D*> Valid;
+    for (UTexture2D* Texture : UltrasoundFlipbooks)
+    {
+        if (Texture)
+        {
+            Valid.Add(Texture);
+        }
+    }
+
+    if (Valid.IsEmpty())
+    {
+        return DefaultUltrasoundScreenTexture;
+    }
+
+    const int32 Index = FMath::RandRange(0, Valid.Num() - 1);
+    return Valid[Index];
+}
+
+void AEMRUltrasoundMachine::ResetExamForNextPathology()
+{
+    CachedTargetMesh.Reset();
+    CachedSkinProxyComponent.Reset();
+    LastProbeContactPoint = FVector::ZeroVector;
+    LastProbeSurfaceNormal = FVector::UpVector;
+    bHasProbeSurfaceHit = false;
+    bHasWarnedMissingProxy = false;
+
+    TargetSocketName = NAME_None;
+    bProbeLocked = false;
+    bCompletionPending = false;
+    ProbeInputAxis = FVector2D::ZeroVector;
+    ProbeLocalOffset = FVector2D::ZeroVector;
+    SliderAdjustInput = 0.0f;
+    SliderTargets = FVector::ZeroVector;
+    SliderCurrents = FVector(SliderMinValue, SliderMinValue, SliderMinValue);
+    if (CurrentPatient)
+    {
+        SliderTargets = FVector(
+            FMath::FRandRange(SliderMinValue, SliderMaxValue),
+            FMath::FRandRange(SliderMinValue, SliderMaxValue),
+            FMath::FRandRange(SliderMinValue, SliderMaxValue));
+    }
+    SliderNoiseAmount = ComputeSliderNoise();
+    ActiveSliderIndex = 0;
+    ActiveFlipbookTexture = SelectRandomFlipbook();
+
+    RefreshTargetSocketForActivePathology();
+    RefreshSliderWidget();
+    UpdateScreenMaterial();
+    ForceNetUpdate();
+}
+
+bool AEMRUltrasoundMachine::TryAdvanceToNextPathology()
+{
+    if (!HasAuthority() || !CurrentPatient)
+    {
+        return false;
+    }
+
+    if (ActivePathologyTag.IsValid())
+    {
+        RemainingUltrasoundPathologies.Remove(ActivePathologyTag);
+    }
+
+    ActivePathologyTag = FGameplayTag::EmptyTag;
+
+    if (RemainingUltrasoundPathologies.IsEmpty())
+    {
+        return false;
+    }
+
+    SelectActivePathology(true);
+    ResetExamForNextPathology();
+    return true;
 }
 
 bool AEMRUltrasoundMachine::TrySendExamGameplayEvent(AEMRPlayerCharacter* Operator, const FGameplayEventData& EventData)

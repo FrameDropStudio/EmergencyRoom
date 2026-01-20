@@ -15,6 +15,7 @@ class UMaterialInterface;
 class UAnimMontage;
 class USkeletalMeshComponent;
 class UUserWidget;
+class UTexture2D;
 struct FGameplayEventData;
 class AEMRPlayerCharacter;
 class AEMRPatient;
@@ -145,6 +146,15 @@ protected:
     TObjectPtr<UMaterialInterface> UltrasoundScreenMaterial = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen")
+    FName FlipbookTextureParamName = TEXT("UltrasoundFlipbook");
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen")
+    TObjectPtr<UTexture2D> DefaultUltrasoundScreenTexture = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen")
+    TArray<TObjectPtr<UTexture2D>> UltrasoundFlipbooks;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen")
     FName NoiseParamName = TEXT("NoiseAmount");
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen")
@@ -210,6 +220,12 @@ protected:
     UPROPERTY(ReplicatedUsing = OnRep_ActiveSlider, VisibleAnywhere, Category = "EMR|Ultrasound|State")
     int32 ActiveSliderIndex = 0;
 
+    UPROPERTY(ReplicatedUsing = OnRep_ActivePathology, VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    FGameplayTag ActivePathologyTag;
+
+    UPROPERTY(ReplicatedUsing = OnRep_ActiveFlipbook, VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    TObjectPtr<UTexture2D> ActiveFlipbookTexture = nullptr;
+
     UFUNCTION()
     void OnRep_CurrentOperator();
 
@@ -236,6 +252,12 @@ protected:
 
     UFUNCTION()
     void OnRep_ActiveSlider();
+
+    UFUNCTION()
+    void OnRep_ActivePathology();
+
+    UFUNCTION()
+    void OnRep_ActiveFlipbook();
 
 private:
     bool BeginCompletionCue(AEMRPlayerCharacter* Operator);
@@ -273,6 +295,12 @@ private:
     void StopPatientEnterMontageFor(AEMRPatient* Patient);
     void HandleAttachedPatientChanged();
     bool TryPlayAttachedPatientMontage();
+    void BuildRemainingUltrasoundPathologies();
+    bool SelectActivePathology(bool bForceNew);
+    void RefreshTargetSocketForActivePathology();
+    UTexture2D* SelectRandomFlipbook() const;
+    void ResetExamForNextPathology();
+    bool TryAdvanceToNextPathology();
 
     FVector2D ProbeInputAxis = FVector2D::ZeroVector;
     FVector2D ProbeLocalOffset = FVector2D::ZeroVector;
@@ -297,6 +325,7 @@ private:
     mutable TWeakObjectPtr<USkeletalMeshComponent> CachedTargetMesh;
     TObjectPtr<UMaterialInstanceDynamic> MonitorMaterialInstance = nullptr;
     mutable TWeakObjectPtr<UEMRUltrasoundSliderWidget> CachedSliderWidget;
+    TArray<FGameplayTag> RemainingUltrasoundPathologies;
     UPROPERTY(Transient)
     TWeakObjectPtr<AEMRPatient> LastAttachedPatient;
 
