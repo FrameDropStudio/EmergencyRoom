@@ -112,6 +112,12 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Probe", meta = (ClampMin = "0.0"))
     float ProbeSurfaceSweepRadius = 2.0f;
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Probe", meta = (ClampMin = "0.0"))
+    float ProbeSurfacePositionInterpSpeed = 14.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Probe", meta = (ClampMin = "0.0"))
+    float ProbeSurfaceNormalInterpSpeed = 12.0f;
+
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Probe")
     TEnumAsByte<EAxis::Type> ProbeSurfaceNormalAxis = EAxis::X;
 
@@ -319,6 +325,8 @@ private:
     FVector SliderStartValues = FVector::ZeroVector;
     FVector SliderInitialDeltas = FVector::ZeroVector;
     TWeakObjectPtr<UStaticMeshComponent> CachedSkinProxyComponent;
+    FVector SmoothedProbeContactPoint = FVector::ZeroVector;
+    FVector SmoothedProbeSurfaceNormal = FVector::UpVector;
     FVector LastProbeContactPoint = FVector::ZeroVector;
     FVector LastProbeSurfaceNormal = FVector::UpVector;
     bool bHasProbeSurfaceHit = false;

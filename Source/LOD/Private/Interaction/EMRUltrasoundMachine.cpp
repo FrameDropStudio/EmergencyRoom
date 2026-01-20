@@ -759,30 +759,6 @@ bool AEMRUltrasoundMachine::TraceProbeSurface(const FTransform& AnchorTransform,
     const FVector TraceStart = DesiredPlanePoint + NormalAxis * ProbeSurfaceTraceDistance;
     const FVector TraceEnd = DesiredPlanePoint - NormalAxis * ProbeSurfaceTraceDistance;
 
-    if (ProbeSurfaceSweepRadius > KINDA_SMALL_NUMBER)
-    {
-        const bool bHit = Proxy->SweepComponent(
-            OutHit,
-            TraceStart,
-            TraceEnd,
-            FQuat::Identity,
-            FCollisionShape::MakeSphere(ProbeSurfaceSweepRadius),
-            true);
-        if (bUltrasoundTraceDebug)
-        {
-            UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Sweep hit=%d start=%s end=%s impact=%s normal=%s"),
-                bHit,
-                *TraceStart.ToCompactString(),
-                *TraceEnd.ToCompactString(),
-                *OutHit.ImpactPoint.ToCompactString(),
-                *OutHit.ImpactNormal.ToCompactString());
-        }
-        if (bHit)
-        {
-            return true;
-        }
-    }
-
     FCollisionQueryParams Params(SCENE_QUERY_STAT(UltrasoundProbeSurfaceTrace), true);
     Params.bTraceComplex = true;
     const bool bHit = Proxy->LineTraceComponent(OutHit, TraceStart, TraceEnd, Params);
@@ -795,7 +771,36 @@ bool AEMRUltrasoundMachine::TraceProbeSurface(const FTransform& AnchorTransform,
             *OutHit.ImpactPoint.ToCompactString(),
             *OutHit.ImpactNormal.ToCompactString());
     }
-    return bHit;
+    if (bHit)
+    {
+        return true;
+    }
+
+    if (ProbeSurfaceSweepRadius > KINDA_SMALL_NUMBER)
+    {
+        const bool bSweepHit = Proxy->SweepComponent(
+            OutHit,
+            TraceStart,
+            TraceEnd,
+            FQuat::Identity,
+            FCollisionShape::MakeSphere(ProbeSurfaceSweepRadius),
+            true);
+        if (bUltrasoundTraceDebug)
+        {
+            UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Sweep hit=%d start=%s end=%s impact=%s normal=%s"),
+                bSweepHit,
+                *TraceStart.ToCompactString(),
+                *TraceEnd.ToCompactString(),
+                *OutHit.ImpactPoint.ToCompactString(),
+                *OutHit.ImpactNormal.ToCompactString());
+        }
+        if (bSweepHit)
+        {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 FRotator AEMRUltrasoundMachine::MakeProbeSurfaceRotation(const FTransform& AnchorTransform, const FVector& SurfaceNormal) const
@@ -915,12 +920,52 @@ void AEMRUltrasoundMachine::UpdateProbePosition(float DeltaSeconds)
         SurfaceNormal = AnchorTransform.GetUnitAxis(ProbeSurfaceNormalAxis);
     }
 
-    LastProbeContactPoint = SurfaceHit.ImpactPoint;
-    LastProbeSurfaceNormal = SurfaceNormal.GetSafeNormal();
+    const FVector RawContactPoint = SurfaceHit.ImpactPoint;
+    const FVector RawSurfaceNormal = SurfaceNormal.GetSafeNormal();
+
+    LastProbeContactPoint = RawContactPoint;
+    LastProbeSurfaceNormal = RawSurfaceNormal;
+    if (!bHasProbeSurfaceHit)
+    {
+        SmoothedProbeContactPoint = RawContactPoint;
+        SmoothedProbeSurfaceNormal = RawSurfaceNormal;
+    }
+    else
+    {
+        if (ProbeSurfacePositionInterpSpeed > 0.0f)
+        {
+            SmoothedProbeContactPoint = FMath::VInterpTo(
+                SmoothedProbeContactPoint,
+                RawContactPoint,
+                DeltaSeconds,
+                ProbeSurfacePositionInterpSpeed);
+        }
+        else
+        {
+            SmoothedProbeContactPoint = RawContactPoint;
+        }
+
+        if (ProbeSurfaceNormalInterpSpeed > 0.0f)
+        {
+            SmoothedProbeSurfaceNormal = FMath::VInterpTo(
+                SmoothedProbeSurfaceNormal,
+                RawSurfaceNormal,
+                DeltaSeconds,
+                ProbeSurfaceNormalInterpSpeed).GetSafeNormal();
+        }
+        else
+        {
+            SmoothedProbeSurfaceNormal = RawSurfaceNormal;
+        }
+    }
     bHasProbeSurfaceHit = true;
 
-    const FVector NewLocation = LastProbeContactPoint + LastProbeSurfaceNormal * ProbeSurfaceOffset;
-    const FRotator NewRotation = MakeProbeSurfaceRotation(AnchorTransform, LastProbeSurfaceNormal);
+    const FVector UsedContactPoint = SmoothedProbeContactPoint;
+    const FVector UsedNormal = SmoothedProbeSurfaceNormal.IsNearlyZero()
+        ? RawSurfaceNormal
+        : SmoothedProbeSurfaceNormal;
+    const FVector NewLocation = UsedContactPoint + UsedNormal * ProbeSurfaceOffset;
+    const FRotator NewRotation = MakeProbeSurfaceRotation(AnchorTransform, UsedNormal);
     if (!NewLocation.Equals(ProbeWorldLocation, KINDA_SMALL_NUMBER)
         || !NewRotation.Equals(ProbeWorldRotation, KINDA_SMALL_NUMBER))
     {
@@ -931,10 +976,11 @@ void AEMRUltrasoundMachine::UpdateProbePosition(float DeltaSeconds)
 
     if (bUltrasoundTraceDebug)
     {
-        UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Probe loc=%s rot=%s normal=%s"),
+        UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Probe loc=%s rot=%s normal=%s raw=%s"),
             *ProbeWorldLocation.ToCompactString(),
             *ProbeWorldRotation.ToCompactString(),
-            *LastProbeSurfaceNormal.ToCompactString());
+            *UsedNormal.ToCompactString(),
+            *RawSurfaceNormal.ToCompactString());
     }
 }
 
@@ -1275,6 +1321,8 @@ void AEMRUltrasoundMachine::ResetExamState(bool bKeepOperator)
 {
     CachedTargetMesh.Reset();
     CachedSkinProxyComponent.Reset();
+    SmoothedProbeContactPoint = FVector::ZeroVector;
+    SmoothedProbeSurfaceNormal = FVector::UpVector;
     LastProbeContactPoint = FVector::ZeroVector;
     LastProbeSurfaceNormal = FVector::UpVector;
     bHasProbeSurfaceHit = false;
@@ -1515,6 +1563,8 @@ void AEMRUltrasoundMachine::ResetExamForNextPathology()
 {
     CachedTargetMesh.Reset();
     CachedSkinProxyComponent.Reset();
+    SmoothedProbeContactPoint = FVector::ZeroVector;
+    SmoothedProbeSurfaceNormal = FVector::UpVector;
     LastProbeContactPoint = FVector::ZeroVector;
     LastProbeSurfaceNormal = FVector::UpVector;
     bHasProbeSurfaceHit = false;
