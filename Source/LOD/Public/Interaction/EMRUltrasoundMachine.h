@@ -142,6 +142,9 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Sliders", meta = (ClampMin = "0.0"))
     float SliderTolerance = 0.05f;
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Sliders", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+    float SliderTargetMinDistanceFactor = 0.2f;
+
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen")
     TObjectPtr<UMaterialInterface> UltrasoundScreenMaterial = nullptr;
 
@@ -306,10 +309,15 @@ private:
     UTexture2D* SelectRandomFlipbook() const;
     void ResetExamForNextPathology();
     bool TryAdvanceToNextPathology();
+    void RandomizeSliderValues();
+    float GetMinSliderTargetDistance() const;
+    float PickRandomSliderTarget(float StartValue) const;
 
     FVector2D ProbeInputAxis = FVector2D::ZeroVector;
     FVector2D ProbeLocalOffset = FVector2D::ZeroVector;
     float SliderAdjustInput = 0.0f;
+    FVector SliderStartValues = FVector::ZeroVector;
+    FVector SliderInitialDeltas = FVector::ZeroVector;
     TWeakObjectPtr<UStaticMeshComponent> CachedSkinProxyComponent;
     FVector LastProbeContactPoint = FVector::ZeroVector;
     FVector LastProbeSurfaceNormal = FVector::UpVector;

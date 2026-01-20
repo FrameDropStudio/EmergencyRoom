@@ -100,17 +100,7 @@ void AEMRUltrasoundMachine::Tick(float DeltaSeconds)
             ActiveFlipbookTexture = SelectRandomFlipbook();
         }
         RefreshTargetSocketForActivePathology();
-        SliderTargets = FVector::ZeroVector;
-        SliderCurrents = FVector(SliderMinValue, SliderMinValue, SliderMinValue);
-        if (CurrentPatient)
-        {
-            SliderTargets = FVector(
-                FMath::FRandRange(SliderMinValue, SliderMaxValue),
-                FMath::FRandRange(SliderMinValue, SliderMaxValue),
-                FMath::FRandRange(SliderMinValue, SliderMaxValue));
-        }
-        SliderNoiseAmount = 1.0f;
-        bSliderNoiseSmoothingActive = false;
+        RandomizeSliderValues();
         UpdateScreenMaterial();
         UpdateSliderWidgetState();
         ActiveSliderIndex = 0;
@@ -1326,6 +1316,8 @@ void AEMRUltrasoundMachine::ResetExamState(bool bKeepOperator)
     SliderAdjustInput = 0.0f;
     SliderTargets = FVector::ZeroVector;
     SliderCurrents = FVector(SliderMinValue, SliderMinValue, SliderMinValue);
+    SliderStartValues = SliderCurrents;
+    SliderInitialDeltas = FVector::ZeroVector;
     SliderNoiseAmount = ComputeSliderNoise();
     bSliderNoiseSmoothingActive = false;
     ActiveSliderIndex = 0;
@@ -1534,16 +1526,7 @@ void AEMRUltrasoundMachine::ResetExamForNextPathology()
     ProbeInputAxis = FVector2D::ZeroVector;
     ProbeLocalOffset = FVector2D::ZeroVector;
     SliderAdjustInput = 0.0f;
-    SliderTargets = FVector::ZeroVector;
-    SliderCurrents = FVector(SliderMinValue, SliderMinValue, SliderMinValue);
-    if (CurrentPatient)
-    {
-        SliderTargets = FVector(
-            FMath::FRandRange(SliderMinValue, SliderMaxValue),
-            FMath::FRandRange(SliderMinValue, SliderMaxValue),
-            FMath::FRandRange(SliderMinValue, SliderMaxValue));
-    }
-    SliderNoiseAmount = ComputeSliderNoise();
+    RandomizeSliderValues();
     ActiveSliderIndex = 0;
     ActiveFlipbookTexture = SelectRandomFlipbook();
 
@@ -1751,6 +1734,90 @@ void AEMRUltrasoundMachine::InitializeScreenMaterial()
     UpdateScreenMaterial();
 }
 
+void AEMRUltrasoundMachine::RandomizeSliderValues()
+{
+    if (!CurrentPatient)
+    {
+        SliderTargets = FVector::ZeroVector;
+        SliderCurrents = FVector(SliderMinValue, SliderMinValue, SliderMinValue);
+        SliderStartValues = SliderCurrents;
+        SliderInitialDeltas = FVector::ZeroVector;
+        SliderNoiseAmount = ComputeSliderNoise();
+        bSliderNoiseSmoothingActive = false;
+        return;
+    }
+
+    SliderStartValues = FVector(
+        FMath::FRandRange(SliderMinValue, SliderMaxValue),
+        FMath::FRandRange(SliderMinValue, SliderMaxValue),
+        FMath::FRandRange(SliderMinValue, SliderMaxValue));
+    SliderCurrents = SliderStartValues;
+    SliderTargets = FVector(
+        PickRandomSliderTarget(SliderStartValues.X),
+        PickRandomSliderTarget(SliderStartValues.Y),
+        PickRandomSliderTarget(SliderStartValues.Z));
+
+    SliderInitialDeltas = FVector(
+        FMath::Abs(SliderTargets.X - SliderStartValues.X),
+        FMath::Abs(SliderTargets.Y - SliderStartValues.Y),
+        FMath::Abs(SliderTargets.Z - SliderStartValues.Z));
+    SliderInitialDeltas.X = FMath::Max(SliderInitialDeltas.X, KINDA_SMALL_NUMBER);
+    SliderInitialDeltas.Y = FMath::Max(SliderInitialDeltas.Y, KINDA_SMALL_NUMBER);
+    SliderInitialDeltas.Z = FMath::Max(SliderInitialDeltas.Z, KINDA_SMALL_NUMBER);
+
+    SliderNoiseAmount = 1.0f;
+    bSliderNoiseSmoothingActive = false;
+}
+
+float AEMRUltrasoundMachine::GetMinSliderTargetDistance() const
+{
+    const float Range = FMath::Max(0.0f, SliderMaxValue - SliderMinValue);
+    const float Factor = FMath::Clamp(SliderTargetMinDistanceFactor, 0.0f, 1.0f);
+    return Factor * Range;
+}
+
+float AEMRUltrasoundMachine::PickRandomSliderTarget(float StartValue) const
+{
+    const float MinDistance = GetMinSliderTargetDistance();
+    const float MinValue = SliderMinValue;
+    const float MaxValue = SliderMaxValue;
+    const float LowerMax = StartValue - MinDistance;
+    const float UpperMin = StartValue + MinDistance;
+    const bool bHasLower = LowerMax >= MinValue;
+    const bool bHasUpper = UpperMin <= MaxValue;
+
+    if (bHasLower && bHasUpper)
+    {
+        const float LowerLen = LowerMax - MinValue;
+        const float UpperLen = MaxValue - UpperMin;
+        const float Total = LowerLen + UpperLen;
+        if (Total <= KINDA_SMALL_NUMBER)
+        {
+            return FMath::Clamp(StartValue + MinDistance, MinValue, MaxValue);
+        }
+
+        const float Pick = FMath::FRandRange(0.0f, Total);
+        if (Pick <= LowerLen)
+        {
+            return FMath::FRandRange(MinValue, LowerMax);
+        }
+
+        return FMath::FRandRange(UpperMin, MaxValue);
+    }
+
+    if (bHasLower)
+    {
+        return FMath::FRandRange(MinValue, LowerMax);
+    }
+
+    if (bHasUpper)
+    {
+        return FMath::FRandRange(UpperMin, MaxValue);
+    }
+
+    return FMath::Clamp(StartValue + MinDistance, MinValue, MaxValue);
+}
+
 float AEMRUltrasoundMachine::GetSliderValueByIndex(const FVector& Values, int32 Index) const
 {
     switch (Index)
@@ -1802,9 +1869,13 @@ void AEMRUltrasoundMachine::UpdateSliderWidgetState()
 
 float AEMRUltrasoundMachine::ComputeSliderNoise() const
 {
-    const float Range = FMath::Max(KINDA_SMALL_NUMBER, SliderMaxValue - SliderMinValue);
-    const float Error = (FMath::Abs(SliderCurrents.X - SliderTargets.X)
-        + FMath::Abs(SliderCurrents.Y - SliderTargets.Y)
-        + FMath::Abs(SliderCurrents.Z - SliderTargets.Z)) / (3.0f * Range);
-    return FMath::Clamp(Error, 0.0f, 1.0f);
+    const float DeltaX = FMath::Max(KINDA_SMALL_NUMBER, SliderInitialDeltas.X);
+    const float DeltaY = FMath::Max(KINDA_SMALL_NUMBER, SliderInitialDeltas.Y);
+    const float DeltaZ = FMath::Max(KINDA_SMALL_NUMBER, SliderInitialDeltas.Z);
+
+    const float ErrorX = FMath::Clamp(FMath::Abs(SliderCurrents.X - SliderTargets.X) / DeltaX, 0.0f, 1.0f);
+    const float ErrorY = FMath::Clamp(FMath::Abs(SliderCurrents.Y - SliderTargets.Y) / DeltaY, 0.0f, 1.0f);
+    const float ErrorZ = FMath::Clamp(FMath::Abs(SliderCurrents.Z - SliderTargets.Z) / DeltaZ, 0.0f, 1.0f);
+
+    return (ErrorX + ErrorY + ErrorZ) / 3.0f;
 }
