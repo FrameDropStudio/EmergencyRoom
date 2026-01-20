@@ -82,6 +82,15 @@ protected:
     UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
     TObjectPtr<UWidgetComponent> SliderWidgetComponent = nullptr;
 
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
+    TObjectPtr<UStaticMeshComponent> SliderKnob1Mesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
+    TObjectPtr<UStaticMeshComponent> SliderKnob2Mesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
+    TObjectPtr<UStaticMeshComponent> SliderKnob3Mesh = nullptr;
+
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Components")
     TSubclassOf<UUserWidget> SliderWidgetClass;
 
@@ -150,6 +159,18 @@ protected:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Sliders", meta = (ClampMin = "0.0", ClampMax = "1.0"))
     float SliderTargetMinDistanceFactor = 0.2f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Knobs", meta = (ClampMin = "0.0", ClampMax = "360.0"))
+    float KnobRotationMaxDegrees = 300.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Knobs")
+    FRotator SliderKnob1BaseRotation = FRotator::ZeroRotator;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Knobs")
+    FRotator SliderKnob2BaseRotation = FRotator::ZeroRotator;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Knobs")
+    FRotator SliderKnob3BaseRotation = FRotator::ZeroRotator;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen")
     TObjectPtr<UMaterialInterface> UltrasoundScreenMaterial = nullptr;
@@ -303,6 +324,9 @@ private:
     void SetSliderValueByIndex(FVector& Values, int32 Index, float Value) const;
     bool IsSliderLocked(int32 Index) const;
     void UpdateSliderWidgetState();
+    void UpdateKnobRotations();
+    UStaticMeshComponent* GetKnobComponentByIndex(int32 Index) const;
+    FRotator GetKnobBaseRotationByIndex(int32 Index) const;
     float ComputeSliderNoise() const;
     void UpdateOperatorHandTarget();
     void PlayPatientEnterMontageFor(AEMRPatient* Patient);

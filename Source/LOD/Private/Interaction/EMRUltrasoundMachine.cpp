@@ -61,6 +61,22 @@ AEMRUltrasoundMachine::AEMRUltrasoundMachine()
     SliderWidgetComponent->SetCollisionResponseToChannel(ECC_GameTraceChannel3, ECR_Block);
     SliderWidgetComponent->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
     SliderWidgetComponent->SetGenerateOverlapEvents(false);
+
+    SliderKnob1Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SliderKnob1Mesh"));
+    SliderKnob1Mesh->SetupAttachment(GetRootComponent());
+    SliderKnob1Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SliderKnob1Mesh->SetMobility(EComponentMobility::Movable);
+
+    SliderKnob2Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SliderKnob2Mesh"));
+    SliderKnob2Mesh->SetupAttachment(GetRootComponent());
+    SliderKnob2Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SliderKnob2Mesh->SetMobility(EComponentMobility::Movable);
+
+    SliderKnob3Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SliderKnob3Mesh"));
+    SliderKnob3Mesh->SetupAttachment(GetRootComponent());
+    SliderKnob3Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SliderKnob3Mesh->SetMobility(EComponentMobility::Movable);
+
 }
 
 void AEMRUltrasoundMachine::BeginPlay()
@@ -1911,9 +1927,71 @@ bool AEMRUltrasoundMachine::IsSliderLocked(int32 Index) const
 
 void AEMRUltrasoundMachine::UpdateSliderWidgetState()
 {
+    UpdateKnobRotations();
     if (UEMRUltrasoundSliderWidget* SliderWidget = ResolveSliderWidget())
     {
         SliderWidget->UpdateFromMachine();
+    }
+}
+
+void AEMRUltrasoundMachine::UpdateKnobRotations()
+{
+    const float Range = SliderMaxValue - SliderMinValue;
+    if (Range <= KINDA_SMALL_NUMBER)
+    {
+        for (int32 Index = 0; Index < 3; ++Index)
+        {
+            if (UStaticMeshComponent* Knob = GetKnobComponentByIndex(Index))
+            {
+                Knob->SetRelativeRotation(GetKnobBaseRotationByIndex(Index));
+            }
+        }
+        return;
+    }
+
+    for (int32 Index = 0; Index < 3; ++Index)
+    {
+        UStaticMeshComponent* Knob = GetKnobComponentByIndex(Index);
+        if (!Knob)
+        {
+            continue;
+        }
+
+        const float Value = GetSliderValueByIndex(SliderCurrents, Index);
+        const float Alpha = FMath::Clamp((Value - SliderMinValue) / Range, 0.0f, 1.0f);
+        const float Degrees = Alpha * KnobRotationMaxDegrees;
+        const FRotator BaseRotation = GetKnobBaseRotationByIndex(Index);
+        Knob->SetRelativeRotation(BaseRotation + FRotator(0.0f, Degrees, 0.0f));
+    }
+}
+
+UStaticMeshComponent* AEMRUltrasoundMachine::GetKnobComponentByIndex(int32 Index) const
+{
+    switch (Index)
+    {
+    case 0:
+        return SliderKnob1Mesh;
+    case 1:
+        return SliderKnob2Mesh;
+    case 2:
+        return SliderKnob3Mesh;
+    default:
+        return SliderKnob1Mesh;
+    }
+}
+
+FRotator AEMRUltrasoundMachine::GetKnobBaseRotationByIndex(int32 Index) const
+{
+    switch (Index)
+    {
+    case 0:
+        return SliderKnob1BaseRotation;
+    case 1:
+        return SliderKnob2BaseRotation;
+    case 2:
+        return SliderKnob3BaseRotation;
+    default:
+        return SliderKnob1BaseRotation;
     }
 }
 
