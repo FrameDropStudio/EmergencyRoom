@@ -157,6 +157,9 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen")
     FName NoiseParamName = TEXT("NoiseAmount");
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen", meta = (ClampMin = "0.0"))
+    float SliderNoiseInterpSpeed = 6.0f;
+
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen")
     FName Slider1ParamName = TEXT("Slider1");
 
@@ -216,6 +219,8 @@ protected:
 
     UPROPERTY(ReplicatedUsing = OnRep_Sliders, VisibleAnywhere, Category = "EMR|Ultrasound|State")
     float SliderNoiseAmount = 1.0f;
+
+    bool bSliderNoiseSmoothingActive = false;
 
     UPROPERTY(ReplicatedUsing = OnRep_ActiveSlider, VisibleAnywhere, Category = "EMR|Ultrasound|State")
     int32 ActiveSliderIndex = 0;

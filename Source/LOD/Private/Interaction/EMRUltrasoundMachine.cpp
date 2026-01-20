@@ -94,6 +94,11 @@ void AEMRUltrasoundMachine::Tick(float DeltaSeconds)
         ActiveFlipbookTexture = nullptr;
         RemainingUltrasoundPathologies.Reset();
         BuildRemainingUltrasoundPathologies();
+        if (CurrentOperator && CurrentPatient)
+        {
+            SelectActivePathology(false);
+            ActiveFlipbookTexture = SelectRandomFlipbook();
+        }
         RefreshTargetSocketForActivePathology();
         SliderTargets = FVector::ZeroVector;
         SliderCurrents = FVector(SliderMinValue, SliderMinValue, SliderMinValue);
@@ -104,7 +109,10 @@ void AEMRUltrasoundMachine::Tick(float DeltaSeconds)
                 FMath::FRandRange(SliderMinValue, SliderMaxValue),
                 FMath::FRandRange(SliderMinValue, SliderMaxValue));
         }
-        SliderNoiseAmount = ComputeSliderNoise();
+        SliderNoiseAmount = 1.0f;
+        bSliderNoiseSmoothingActive = false;
+        UpdateScreenMaterial();
+        UpdateSliderWidgetState();
         ActiveSliderIndex = 0;
         ForceNetUpdate();
     }
@@ -1038,7 +1046,7 @@ void AEMRUltrasoundMachine::UpdateSliderPhase(float DeltaSeconds)
         return;
     }
 
-    bool bSliderChanged = false;
+    bool bStateChanged = false;
     const bool bActiveLocked = IsSliderLocked(ActiveSliderIndex);
 
     if (!bActiveLocked && !FMath::IsNearlyZero(SliderAdjustInput))
@@ -1049,7 +1057,7 @@ void AEMRUltrasoundMachine::UpdateSliderPhase(float DeltaSeconds)
         if (!FMath::IsNearlyEqual(CurrentValue, NewValue))
         {
             SetSliderValueByIndex(SliderCurrents, ActiveSliderIndex, NewValue);
-            bSliderChanged = true;
+            bStateChanged = true;
         }
     }
 
@@ -1059,12 +1067,32 @@ void AEMRUltrasoundMachine::UpdateSliderPhase(float DeltaSeconds)
         && !FMath::IsNearlyEqual(ActiveCurrent, ActiveTarget))
     {
         SetSliderValueByIndex(SliderCurrents, ActiveSliderIndex, ActiveTarget);
-        bSliderChanged = true;
+        bStateChanged = true;
     }
 
-    if (bSliderChanged)
+    const float TargetNoise = ComputeSliderNoise();
+    if (!bSliderNoiseSmoothingActive)
     {
-        SliderNoiseAmount = ComputeSliderNoise();
+        bSliderNoiseSmoothingActive = bStateChanged || !FMath::IsNearlyZero(SliderAdjustInput);
+    }
+
+    if (bSliderNoiseSmoothingActive)
+    {
+        const float NewNoise = FMath::FInterpTo(SliderNoiseAmount, TargetNoise, DeltaSeconds, SliderNoiseInterpSpeed);
+        if (!FMath::IsNearlyEqual(NewNoise, SliderNoiseAmount))
+        {
+            SliderNoiseAmount = NewNoise;
+            bStateChanged = true;
+        }
+
+        if (FMath::IsNearlyEqual(SliderNoiseAmount, TargetNoise, KINDA_SMALL_NUMBER))
+        {
+            bSliderNoiseSmoothingActive = false;
+        }
+    }
+
+    if (bStateChanged)
+    {
         UpdateScreenMaterial();
         UpdateSliderWidgetState();
         ForceNetUpdate();
@@ -1177,10 +1205,7 @@ void AEMRUltrasoundMachine::TryCompleteExam()
 
         ReleasePatient();
 
-        if (CurrentOperator)
-        {
-            StopExam(CurrentOperator, false);
-        }
+        // Operator exits only via cancel input.
     }
 }
 
@@ -1252,10 +1277,7 @@ void AEMRUltrasoundMachine::HandleCompletionCueFinished(AEMRPlayerCharacter* Ope
 
         ReleasePatient();
 
-        if (CurrentOperator)
-        {
-            StopExam(CurrentOperator, bCanceled);
-        }
+        // Operator exits only via cancel input.
     }
 }
 
@@ -1305,6 +1327,7 @@ void AEMRUltrasoundMachine::ResetExamState(bool bKeepOperator)
     SliderTargets = FVector::ZeroVector;
     SliderCurrents = FVector(SliderMinValue, SliderMinValue, SliderMinValue);
     SliderNoiseAmount = ComputeSliderNoise();
+    bSliderNoiseSmoothingActive = false;
     ActiveSliderIndex = 0;
 
     if (HasAuthority())

@@ -909,13 +909,6 @@ bool AEMRPlayerCharacter::TryHandleUltrasoundCancelInput(EAbilityInputID Ability
         return false;
     }
 
-    if (ActiveUltrasoundMachine->IsCompletionCueActive()
-        && ActiveUltrasoundMachine->GetCurrentOperator() == this)
-    {
-        Server_NotifyUltrasoundCompletionCueFinished(ActiveUltrasoundMachine.Get(), true);
-        return true;
-    }
-
     ResetUltrasoundMoveInput();
     ResetUltrasoundAdjustInput();
     Server_RequestUltrasoundExit(ActiveUltrasoundMachine.Get());
