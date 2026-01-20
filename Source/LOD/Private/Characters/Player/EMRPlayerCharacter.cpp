@@ -791,10 +791,17 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
         return;
         }
 
-        if (AbilityInputID == EAbilityInputID::Confirm)
+    if (AbilityInputID == EAbilityInputID::Confirm)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] Confirm input pressed (%s) ultrasound=%d"),
+            *GetName(),
+            bUltrasoundExamActive ? 1 : 0);
+        if (bUltrasoundExamActive)
         {
-                UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] Confirm input pressed (%s)"), *GetName());
+            TryHandleWorldWidgetClick(EAbilityInputID::Confirm);
+            return;
         }
+    }
 
     if (TryHandleXRayCancelInput(AbilityInputID))
     {
@@ -806,15 +813,17 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
         return;
     }
 
-        if (TryHandleReceptionCancelInput(AbilityInputID))
-        {
-                return;
-        }
+    if (TryHandleReceptionCancelInput(AbilityInputID))
+    {
+        return;
+    }
 
-        if (TryHandleWorldWidgetClick(AbilityInputID))
-        {
-                return;
-        }
+    if (TryHandleWorldWidgetClick(AbilityInputID))
+    {
+        UE_LOG(LogTemp, Log, TEXT("[PlayerCharacter] Confirm consumed by world widget click player=%s"),
+            *GetNameSafe(this));
+        return;
+    }
 
     ASC->AbilityLocalInputPressed(static_cast<int32>(AbilityInputID));      
 }
@@ -900,6 +909,13 @@ bool AEMRPlayerCharacter::TryHandleUltrasoundCancelInput(EAbilityInputID Ability
         return false;
     }
 
+    if (ActiveUltrasoundMachine->IsCompletionCueActive()
+        && ActiveUltrasoundMachine->GetCurrentOperator() == this)
+    {
+        Server_NotifyUltrasoundCompletionCueFinished(ActiveUltrasoundMachine.Get(), true);
+        return true;
+    }
+
     ResetUltrasoundMoveInput();
     ResetUltrasoundAdjustInput();
     Server_RequestUltrasoundExit(ActiveUltrasoundMachine.Get());
@@ -983,6 +999,17 @@ void AEMRPlayerCharacter::Server_RequestUltrasoundExit_Implementation(AEMRUltras
 
     Machine->StopExam(this, true);
 }
+
+void AEMRPlayerCharacter::Server_NotifyUltrasoundCompletionCueFinished_Implementation(AEMRUltrasoundMachine* Machine, bool bCanceled)
+{
+    if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    Machine->HandleCompletionCueFinished(this, bCanceled);
+}
+
 
 void AEMRPlayerCharacter::SetUltrasoundHandTarget(const FVector& WorldLocation, const FRotator& WorldRotation)
 {
@@ -1204,6 +1231,12 @@ void AEMRPlayerCharacter::Client_BeginXRayExam_Implementation(AEMRXRayMachine* M
         return;
     }
 
+    {
+        FInputModeGameOnly InputMode;
+        PlayerController->SetInputMode(InputMode);
+        PlayerController->bShowMouseCursor = false;
+    }
+
     if (ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer())
     {
         if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
@@ -1244,6 +1277,10 @@ void AEMRPlayerCharacter::Client_EndXRayExam_Implementation(AEMRXRayMachine* Mac
 
         if (PlayerController)
         {
+            FInputModeGameOnly InputMode;
+            PlayerController->SetInputMode(InputMode);
+            PlayerController->bShowMouseCursor = false;
+
             if (ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer())
             {
                 if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
@@ -1304,6 +1341,11 @@ void AEMRPlayerCharacter::Client_BeginUltrasoundExam_Implementation(AEMRUltrasou
                 constexpr int32 UltrasoundMappingPriority = 1;
                 InputSubsystem->AddMappingContext(ExamIMC, UltrasoundMappingPriority);
             }
+
+            UE_LOG(LogTemp, Log, TEXT("[UltrasoundIMC] Begin exam player=%s examIMC=%s gameplayIMC=%s"),
+                *GetNameSafe(this),
+                *GetNameSafe(ExamIMC),
+                *GetNameSafe(GameplayInputMappingContext));
         }
     }
 
@@ -1345,6 +1387,11 @@ void AEMRPlayerCharacter::Client_EndUltrasoundExam_Implementation(AEMRUltrasound
                     {
                         InputSubsystem->AddMappingContext(GameplayInputMappingContext, 0);
                     }
+
+                    UE_LOG(LogTemp, Log, TEXT("[UltrasoundIMC] End exam player=%s examIMC=%s gameplayIMC=%s"),
+                        *GetNameSafe(this),
+                        *GetNameSafe(ActiveUltrasoundInputMappingContext),
+                        *GetNameSafe(GameplayInputMappingContext));
                 }
             }
         }
@@ -1901,26 +1948,72 @@ void AEMRPlayerCharacter::HandleHubTabletSelectionCommittedChanged()
 
 bool AEMRPlayerCharacter::TryHandleWorldWidgetClick(EAbilityInputID AbilityInputID)
 {
+        const UEnum* ChannelEnum = StaticEnum<ECollisionChannel>();
+        const FString ChannelName = ChannelEnum
+                ? ChannelEnum->GetNameStringByValue(static_cast<int64>(WorldWidgetInteractionTraceChannel))
+                : FString::Printf(TEXT("%d"), static_cast<int32>(WorldWidgetInteractionTraceChannel));
+        UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] Enter player=%s local=%d input=%d channel=%s distance=%.1f"),
+                *GetNameSafe(this),
+                IsLocallyControlled(),
+                static_cast<int32>(AbilityInputID),
+                *ChannelName,
+                WorldWidgetInteractionDistance);
         if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Confirm)
         {
+                UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] Early-out: local=%d input=%d"),
+                        IsLocallyControlled(), static_cast<int32>(AbilityInputID));
                 return false;
         }
 
         if (!GetWorld() || !Camera || !WorldWidgetInteraction)
         {
+                UE_LOG(LogTemp, Warning, TEXT("[WorldWidgetClick] Early-out: world=%s camera=%s widgetInteraction=%s"),
+                        GetWorld() ? TEXT("ok") : TEXT("null"),
+                        *GetNameSafe(Camera),
+                        *GetNameSafe(WorldWidgetInteraction));
                 return false;
         }
 
         const FVector TraceStart = Camera->GetComponentLocation();
         const FVector TraceEnd = TraceStart + (Camera->GetForwardVector() * WorldWidgetInteractionDistance);
+        UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] Trace start=%s end=%s"),
+                *TraceStart.ToCompactString(), *TraceEnd.ToCompactString());
         FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(WorldWidgetInteractTrace), false, this);
         QueryParams.AddIgnoredActor(this);
 
         TArray<FHitResult> HitResults;
         const bool bHit = GetWorld()->LineTraceMultiByChannel(HitResults, TraceStart, TraceEnd, WorldWidgetInteractionTraceChannel, QueryParams);
+        UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] Trace result hit=%d count=%d"),
+                bHit, HitResults.Num());
         if (!bHit || HitResults.Num() == 0)
         {
+                UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] Trace miss"));
                 return false;
+        }
+
+        for (const FHitResult& Hit : HitResults)
+        {
+                UPrimitiveComponent* HitComponent = Hit.GetComponent();
+                const UWidgetComponent* HitWidget = Cast<UWidgetComponent>(HitComponent);
+                const ECollisionEnabled::Type CollisionEnabled = HitComponent ? HitComponent->GetCollisionEnabled() : ECollisionEnabled::NoCollision;
+                const ECollisionResponse Response = HitComponent
+                        ? HitComponent->GetCollisionResponseToChannel(WorldWidgetInteractionTraceChannel)
+                        : ECR_Ignore;
+                UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] Hit component=%s actor=%s dist=%.1f widget=%d collision=%d response=%d visible=%d hidden=%d"),
+                        *GetNameSafe(HitComponent),
+                        *GetNameSafe(Hit.GetActor()),
+                        Hit.Distance,
+                        HitWidget != nullptr,
+                        static_cast<int32>(CollisionEnabled),
+                        static_cast<int32>(Response),
+                        HitComponent ? HitComponent->IsVisible() : 0,
+                        HitComponent ? HitComponent->bHiddenInGame : 0);
+                if (HitWidget)
+                {
+                        UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] Widget class=%s owner=%s"),
+                                *GetNameSafe(HitWidget->GetWidgetClass()),
+                                *GetNameSafe(HitWidget->GetOwner()));
+                }
         }
 
         const FHitResult* BestWidgetHit = nullptr;
@@ -1937,8 +2030,12 @@ bool AEMRPlayerCharacter::TryHandleWorldWidgetClick(EAbilityInputID AbilityInput
 
         if (!BestWidgetHit)
         {
+                UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] No widget component found in hits"));
                 return false;
         }
+
+        UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] Best widget hit component=%s dist=%.1f"),
+                *GetNameSafe(BestWidgetHit->GetComponent()), BestWidgetHit->Distance);
 
         const bool bWasActive = WorldWidgetInteraction->IsActive();
         const bool bWasHitTesting = WorldWidgetInteraction->bEnableHitTesting;

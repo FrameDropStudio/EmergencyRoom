@@ -57,6 +57,7 @@ AEMRUltrasoundMachine::AEMRUltrasoundMachine()
     SliderWidgetComponent->SetDrawAtDesiredSize(true);
     SliderWidgetComponent->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     SliderWidgetComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
+    SliderWidgetComponent->SetCollisionResponseToChannel(ECC_GameTraceChannel3, ECR_Block);
     SliderWidgetComponent->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
     SliderWidgetComponent->SetGenerateOverlapEvents(false);
 }
@@ -139,6 +140,7 @@ void AEMRUltrasoundMachine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>
     DOREPLIFETIME(AEMRUltrasoundMachine, SliderCurrents);
     DOREPLIFETIME(AEMRUltrasoundMachine, SliderNoiseAmount);
     DOREPLIFETIME(AEMRUltrasoundMachine, ActiveSliderIndex);
+    DOREPLIFETIME(AEMRUltrasoundMachine, bCompletionCueActive);
 }
 
 bool AEMRUltrasoundMachine::ShouldReleasePatientOnExamCompleted(FGameplayTag ExamTag) const
@@ -321,11 +323,13 @@ void AEMRUltrasoundMachine::OnRep_ProbeTransform()
 void AEMRUltrasoundMachine::OnRep_Sliders()
 {
     UpdateScreenMaterial();
+    UpdateSliderWidgetState();
 }
 
 void AEMRUltrasoundMachine::OnRep_ActiveSlider()
 {
     UpdateScreenMaterial();
+    UpdateSliderWidgetState();
 }
 
 void AEMRUltrasoundMachine::LockOperator(AEMRPlayerCharacter* Player)
@@ -1091,7 +1095,10 @@ void AEMRUltrasoundMachine::UpdateSliderPhase(float DeltaSeconds)
         return;
     }
 
-    if (!FMath::IsNearlyZero(SliderAdjustInput))
+    bool bSliderChanged = false;
+    const bool bActiveLocked = IsSliderLocked(ActiveSliderIndex);
+
+    if (!bActiveLocked && !FMath::IsNearlyZero(SliderAdjustInput))
     {
         const float Delta = SliderAdjustInput * SliderAdjustSpeed * DeltaSeconds;
         float CurrentValue = GetSliderValueByIndex(SliderCurrents, ActiveSliderIndex);
@@ -1099,10 +1106,25 @@ void AEMRUltrasoundMachine::UpdateSliderPhase(float DeltaSeconds)
         if (!FMath::IsNearlyEqual(CurrentValue, NewValue))
         {
             SetSliderValueByIndex(SliderCurrents, ActiveSliderIndex, NewValue);
-            SliderNoiseAmount = ComputeSliderNoise();
-            UpdateScreenMaterial();
-            ForceNetUpdate();
+            bSliderChanged = true;
         }
+    }
+
+    const float ActiveTarget = GetSliderValueByIndex(SliderTargets, ActiveSliderIndex);
+    const float ActiveCurrent = GetSliderValueByIndex(SliderCurrents, ActiveSliderIndex);
+    if (FMath::Abs(ActiveCurrent - ActiveTarget) <= SliderTolerance
+        && !FMath::IsNearlyEqual(ActiveCurrent, ActiveTarget))
+    {
+        SetSliderValueByIndex(SliderCurrents, ActiveSliderIndex, ActiveTarget);
+        bSliderChanged = true;
+    }
+
+    if (bSliderChanged)
+    {
+        SliderNoiseAmount = ComputeSliderNoise();
+        UpdateScreenMaterial();
+        UpdateSliderWidgetState();
+        ForceNetUpdate();
     }
 
     if (HasAuthority())
@@ -1136,6 +1158,11 @@ void AEMRUltrasoundMachine::TryCompleteExam()
         return;
     }
 
+    if (bCompletionCueActive)
+    {
+        return;
+    }
+
     const bool bSolved =
         FMath::Abs(SliderCurrents.X - SliderTargets.X) <= SliderTolerance
         && FMath::Abs(SliderCurrents.Y - SliderTargets.Y) <= SliderTolerance
@@ -1160,6 +1187,14 @@ void AEMRUltrasoundMachine::TryCompleteExam()
 
     bCompletionPending = false;
 
+    if (CompletionCueTag.IsValid() && CurrentOperator)
+    {
+        if (BeginCompletionCue(CurrentOperator))
+        {
+            return;
+        }
+    }
+
     AEMRPatient* CompletedPatient = CurrentPatient;
     if (bPatientOnTable && CompletedPatient)
     {
@@ -1174,6 +1209,78 @@ void AEMRUltrasoundMachine::TryCompleteExam()
     }
 }
 
+bool AEMRUltrasoundMachine::BeginCompletionCue(AEMRPlayerCharacter* Operator)
+{
+    if (!HasAuthority() || !Operator || bCompletionCueActive)
+    {
+        return false;
+    }
+
+    UAbilitySystemComponent* PatientASC = CurrentPatient ? CurrentPatient->GetAbilitySystemComponent() : nullptr;
+    if (!PatientASC || !CompletionCueTag.IsValid())
+    {
+        return false;
+    }
+
+    bCompletionCueActive = true;
+    CompletionCueOperator = Operator;
+
+    FGameplayCueParameters CueParams;
+    CueParams.Location = CurrentPatient ? CurrentPatient->GetActorLocation() : GetActorLocation();
+    CueParams.SourceObject = this;
+    CueParams.EffectCauser = this;
+    PatientASC->AddGameplayCue(CompletionCueTag, CueParams);
+
+    if (CompletionCueDuration <= KINDA_SMALL_NUMBER)
+    {
+        HandleCompletionCueFinished(Operator, false);
+        return true;
+    }
+
+    GetWorldTimerManager().ClearTimer(CompletionCueTimer);
+    GetWorldTimerManager().SetTimer(
+        CompletionCueTimer,
+        FTimerDelegate::CreateUObject(this, &ThisClass::HandleCompletionCueFinished, Operator, false),
+        CompletionCueDuration,
+        false);
+    return true;
+}
+
+void AEMRUltrasoundMachine::HandleCompletionCueFinished(AEMRPlayerCharacter* Operator, bool bCanceled)
+{
+    if (!HasAuthority() || !bCompletionCueActive || CompletionCueOperator.Get() != Operator)
+    {
+        return;
+    }
+
+    GetWorldTimerManager().ClearTimer(CompletionCueTimer);
+
+    if (CompletionCueTag.IsValid())
+    {
+        if (UAbilitySystemComponent* PatientASC = CurrentPatient ? CurrentPatient->GetAbilitySystemComponent() : nullptr)
+        {
+            PatientASC->RemoveGameplayCue(CompletionCueTag);
+        }
+    }
+
+    bCompletionCueActive = false;
+    CompletionCueOperator.Reset();
+    bCompletionPending = false;
+
+    AEMRPatient* CompletedPatient = CurrentPatient;
+    if (bPatientOnTable && CompletedPatient)
+    {
+        DetachPatient(CompletedPatient);
+    }
+
+    ReleasePatient();
+
+    if (CurrentOperator)
+    {
+        StopExam(CurrentOperator, bCanceled);
+    }
+}
+
 void AEMRUltrasoundMachine::ResetExamState(bool bKeepOperator)
 {
     CachedTargetMesh.Reset();
@@ -1182,6 +1289,22 @@ void AEMRUltrasoundMachine::ResetExamState(bool bKeepOperator)
     LastProbeSurfaceNormal = FVector::UpVector;
     bHasProbeSurfaceHit = false;
     bHasWarnedMissingProxy = false;
+
+    if (bCompletionCueActive)
+    {
+        GetWorldTimerManager().ClearTimer(CompletionCueTimer);
+        if (CompletionCueTag.IsValid())
+        {
+            if (UAbilitySystemComponent* PatientASC = CachedAssignedPatient.IsValid()
+                ? CachedAssignedPatient->GetAbilitySystemComponent()
+                : nullptr)
+            {
+                PatientASC->RemoveGameplayCue(CompletionCueTag);
+            }
+        }
+        bCompletionCueActive = false;
+        CompletionCueOperator.Reset();
+    }
 
     if (CurrentOperator && !bKeepOperator)
     {
@@ -1338,11 +1461,16 @@ void AEMRUltrasoundMachine::RefreshSliderWidget()
 SliderWidgetComponent->InitWidget();
 SliderWidgetComponent->SetHiddenInGame(false);
 SliderWidgetComponent->SetVisibility(true);
-SliderWidgetComponent->SetCollisionEnabled(bProbeLocked ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+SliderWidgetComponent->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+UE_LOG(LogTemp, Log, TEXT("[UltrasoundWidget] SliderWidget collision enabled=%d response InteractableWidgets=%d response Visibility=%d"),
+    static_cast<int32>(SliderWidgetComponent->GetCollisionEnabled()),
+    static_cast<int32>(SliderWidgetComponent->GetCollisionResponseToChannel(ECC_GameTraceChannel3)),
+    static_cast<int32>(SliderWidgetComponent->GetCollisionResponseToChannel(ECC_Visibility)));
 
 if (UEMRUltrasoundSliderWidget* SliderWidget = ResolveSliderWidget())
 {
     SliderWidget->InitializeForMachine(this);
+    UpdateSliderWidgetState();
 }
 }
 
@@ -1361,6 +1489,13 @@ void AEMRUltrasoundMachine::UpdateSliderWidgetOwner()
 
     SliderWidgetComponent->SetOwnerPlayer(PlayerController->GetLocalPlayer());
     SliderWidgetComponent->InitWidget();
+
+    if (UEMRUltrasoundSliderWidget* SliderWidget = ResolveSliderWidget())
+    {
+        SliderWidget->InitializeForMachine(this);
+    }
+
+    UpdateSliderWidgetState();
 }
 
 void AEMRUltrasoundMachine::InitializeScreenMaterial()
@@ -1405,6 +1540,21 @@ void AEMRUltrasoundMachine::SetSliderValueByIndex(FVector& Values, int32 Index, 
     default:
         Values.X = Value;
         break;
+    }
+}
+
+bool AEMRUltrasoundMachine::IsSliderLocked(int32 Index) const
+{
+    const float Current = GetSliderValueByIndex(SliderCurrents, Index);
+    const float Target = GetSliderValueByIndex(SliderTargets, Index);
+    return FMath::Abs(Current - Target) <= SliderTolerance;
+}
+
+void AEMRUltrasoundMachine::UpdateSliderWidgetState()
+{
+    if (UEMRUltrasoundSliderWidget* SliderWidget = ResolveSliderWidget())
+    {
+        SliderWidget->UpdateFromMachine();
     }
 }
 

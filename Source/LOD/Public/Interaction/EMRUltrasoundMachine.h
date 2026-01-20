@@ -36,9 +36,28 @@ public:
     void SetMoveInput(AEMRPlayerCharacter* Player, float InputX, float InputY);
     void SetActiveSlider(AEMRPlayerCharacter* Player, int32 SliderIndex);
     void SetSliderAdjustInput(AEMRPlayerCharacter* Player, float InputValue);
+    void HandleCompletionCueFinished(AEMRPlayerCharacter* Operator, bool bCanceled);
 
     UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound|State")
     AEMRPlayerCharacter* GetCurrentOperator() const { return CurrentOperator; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound|State")
+    FVector GetSliderCurrents() const { return SliderCurrents; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound|State")
+    FVector GetSliderTargets() const { return SliderTargets; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound|State")
+    float GetSliderMinValue() const { return SliderMinValue; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound|State")
+    float GetSliderMaxValue() const { return SliderMaxValue; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound|State")
+    int32 GetActiveSliderIndex() const { return ActiveSliderIndex; }
+	
+	UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound|Cue")
+	bool IsCompletionCueActive() const { return bCompletionCueActive; }
 
 protected:
     virtual void BeginPlay() override;
@@ -152,6 +171,15 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Cue", meta = (Categories = "GameplayCue"))
     FGameplayTag TargetFoundCueTag;
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag CompletionCueTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Cue", meta = (ClampMin = "0.0"))
+    float CompletionCueDuration = 1.5f;
+
+
+
+
     UPROPERTY(ReplicatedUsing = OnRep_CurrentOperator, VisibleAnywhere, Category = "EMR|Ultrasound|State")
     TObjectPtr<AEMRPlayerCharacter> CurrentOperator = nullptr;
 
@@ -210,6 +238,7 @@ protected:
     void OnRep_ActiveSlider();
 
 private:
+    bool BeginCompletionCue(AEMRPlayerCharacter* Operator);
     void LockOperator(AEMRPlayerCharacter* Player);
     void UnlockOperator(AEMRPlayerCharacter* Player);
     void AttachProbeToOperator(AEMRPlayerCharacter* Player);
@@ -236,6 +265,8 @@ private:
     void InitializeScreenMaterial();
     float GetSliderValueByIndex(const FVector& Values, int32 Index) const;
     void SetSliderValueByIndex(FVector& Values, int32 Index, float Value) const;
+    bool IsSliderLocked(int32 Index) const;
+    void UpdateSliderWidgetState();
     float ComputeSliderNoise() const;
     void UpdateOperatorHandTarget();
     void PlayPatientEnterMontageFor(AEMRPatient* Patient);
@@ -255,6 +286,10 @@ private:
     bool bPatientOnTable = false;
     bool bHasCachedPatientTransform = false;
     bool bCompletionPending = false;
+    UPROPERTY(Replicated, VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    bool bCompletionCueActive = false;
+    TWeakObjectPtr<AEMRPlayerCharacter> CompletionCueOperator;
+    FTimerHandle CompletionCueTimer;
     FTransform CachedPatientTransform;
     TWeakObjectPtr<AEMRPatient> CachedPatientTransformOwner;
     TWeakObjectPtr<AEMRPatient> CachedAssignedPatient;

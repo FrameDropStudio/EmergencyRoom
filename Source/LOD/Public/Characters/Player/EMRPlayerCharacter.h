@@ -117,6 +117,10 @@ public:
     UFUNCTION(Server, Reliable)
     void Server_RequestUltrasoundExit(AEMRUltrasoundMachine* Machine);
 
+    UFUNCTION(Server, Reliable)
+    void Server_NotifyUltrasoundCompletionCueFinished(AEMRUltrasoundMachine* Machine, bool bCanceled);
+
+
 
     UFUNCTION(Client, Reliable)
     void Client_BeginXRayExam(AEMRXRayMachine* Machine, UInputMappingContext* ExamIMC);
@@ -129,6 +133,8 @@ public:
 
     UFUNCTION(Client, Reliable)
     void Client_EndUltrasoundExam(AEMRUltrasoundMachine* Machine);
+
+
 
     UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
     bool IsUltrasoundExamActive() const { return bUltrasoundExamActive; }
@@ -408,6 +414,8 @@ void AddGameplayMappingContext() const;
 
     UPROPERTY(Transient)
     TObjectPtr<UInputMappingContext> ActiveUltrasoundInputMappingContext = nullptr;
+
+
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Physics")
     FName UltrasoundArmRootBone = TEXT("upperarm_r");

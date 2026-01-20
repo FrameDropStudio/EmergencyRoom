@@ -1,19 +1,21 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "EMRUltrasoundSliderWidget.generated.h"
 
-class UButton;
+class UEMRFrontendCommonButtonBase;
 class AEMRUltrasoundMachine;
+class UAnalogSlider;
 
 UCLASS()
-class LOD_API UEMRUltrasoundSliderWidget : public UUserWidget
+class LOD_API UEMRUltrasoundSliderWidget : public UEMRFrontendCommonActivatableWidgetBase
 {
     GENERATED_BODY()
 
 public:
     void InitializeForMachine(AEMRUltrasoundMachine* InMachine);
+    void UpdateFromMachine();
 
 protected:
     virtual void NativeConstruct() override;
@@ -32,12 +34,21 @@ private:
 
     TWeakObjectPtr<AEMRUltrasoundMachine> OwningMachine;
 
-    UPROPERTY(meta = (BindWidgetOptional))
-    TObjectPtr<UButton> Button_Slider1 = nullptr;
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Slider1 = nullptr;
 
-    UPROPERTY(meta = (BindWidgetOptional))
-    TObjectPtr<UButton> Button_Slider2 = nullptr;
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Slider2 = nullptr;
 
-    UPROPERTY(meta = (BindWidgetOptional))
-    TObjectPtr<UButton> Button_Slider3 = nullptr;
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Slider3 = nullptr;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UAnalogSlider> AnalogSlider_Slider1 = nullptr;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UAnalogSlider> AnalogSlider_Slider2 = nullptr;
+
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UAnalogSlider> AnalogSlider_Slider3 = nullptr;
 };

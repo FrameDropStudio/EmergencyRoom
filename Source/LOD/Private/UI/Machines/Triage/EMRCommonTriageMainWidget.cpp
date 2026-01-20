@@ -1,6 +1,6 @@
 ﻿
 
-#include "UI/Machines/Triage/DEPRECATEDEMRCommonTriageMainWidget.h"
+#include "UI/Machines/Triage/EMRCommonTriageMainWidget.h"
 
 #include "CommonTileView.h"
 #include "Blueprint/UserWidget.h"
@@ -18,7 +18,7 @@
 #include "UI/Frontend/Utils/DebugHelper.h"
 
 
-void UDEPRECATEDEMRCommonTriageMainWidget::NativeConstruct()
+void UEMRCommonTriageMainWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
@@ -59,7 +59,7 @@ void UDEPRECATEDEMRCommonTriageMainWidget::NativeConstruct()
 	}
 }
 
-void UDEPRECATEDEMRCommonTriageMainWidget::NativeDestruct()
+void UEMRCommonTriageMainWidget::NativeDestruct()
 {
 	ClearPatientCards();
 
@@ -94,7 +94,7 @@ void UDEPRECATEDEMRCommonTriageMainWidget::NativeDestruct()
 	Super::NativeDestruct();
 }
 
-void UDEPRECATEDEMRCommonTriageMainWidget::NativeOnActivated()
+void UEMRCommonTriageMainWidget::NativeOnActivated()
 {
 	Super::NativeOnActivated();
 
@@ -104,19 +104,19 @@ void UDEPRECATEDEMRCommonTriageMainWidget::NativeOnActivated()
 	}
 }
 
-void UDEPRECATEDEMRCommonTriageMainWidget::NativeOnDeactivated()
+void UEMRCommonTriageMainWidget::NativeOnDeactivated()
 {
 	OnTriageWidgetDeactivated.Broadcast();
 
 	Super::NativeOnDeactivated();
 }
 
-UWidget* UDEPRECATEDEMRCommonTriageMainWidget::NativeGetDesiredFocusTarget() const
+UWidget* UEMRCommonTriageMainWidget::NativeGetDesiredFocusTarget() const
 {
 	return GetPreferredFocusWidget_Implementation();
 }
 
-UWidget* UDEPRECATEDEMRCommonTriageMainWidget::GetPreferredFocusWidget_Implementation() const
+UWidget* UEMRCommonTriageMainWidget::GetPreferredFocusWidget_Implementation() const
 {
 	if (!CommonTileView_PatientCards)
 	{
@@ -137,7 +137,7 @@ UWidget* UDEPRECATEDEMRCommonTriageMainWidget::GetPreferredFocusWidget_Implement
 	return CommonTileView_PatientCards;
 }
 
-void UDEPRECATEDEMRCommonTriageMainWidget::RefreshPatientCards()
+void UEMRCommonTriageMainWidget::RefreshPatientCards()
 {
 	ClearPatientCards();
 
@@ -187,7 +187,7 @@ void UDEPRECATEDEMRCommonTriageMainWidget::RefreshPatientCards()
 	}
 }
 
-void UDEPRECATEDEMRCommonTriageMainWidget::ClearPatientCards()
+void UEMRCommonTriageMainWidget::ClearPatientCards()
 {
 	for (UObject* ItemObject : PatientCardObjects)
 	{
@@ -205,7 +205,7 @@ void UDEPRECATEDEMRCommonTriageMainWidget::ClearPatientCards()
 	}
 }
 
-UEMRWaitingRoomManagerComponent* UDEPRECATEDEMRCommonTriageMainWidget::ResolveWaitingRoomManager()
+UEMRWaitingRoomManagerComponent* UEMRCommonTriageMainWidget::ResolveWaitingRoomManager()
 {
 	if (WaitingRoomManager.IsValid())
 	{
@@ -236,17 +236,17 @@ UEMRWaitingRoomManagerComponent* UDEPRECATEDEMRCommonTriageMainWidget::ResolveWa
 	return nullptr;
 }
 
-void UDEPRECATEDEMRCommonTriageMainWidget::OnSeatAssigned(UEMRWaitingSeatComponent* Seat, AActor* PatientActor)
+void UEMRCommonTriageMainWidget::OnSeatAssigned(UEMRWaitingSeatComponent* Seat, AActor* PatientActor)
 {
 	RefreshPatientCards();
 }
 
-void UDEPRECATEDEMRCommonTriageMainWidget::OnSeatReleased(UEMRWaitingSeatComponent* Seat)
+void UEMRCommonTriageMainWidget::OnSeatReleased(UEMRWaitingSeatComponent* Seat)
 {
 	RefreshPatientCards();
 }
 
-void UDEPRECATEDEMRCommonTriageMainWidget::OnPatientCalled(AActor* PatientActor)
+void UEMRCommonTriageMainWidget::OnPatientCalled(AActor* PatientActor)
 {
 	RefreshPatientCards();
 
@@ -259,7 +259,7 @@ void UDEPRECATEDEMRCommonTriageMainWidget::OnPatientCalled(AActor* PatientActor)
 	}
 }
 
-void UDEPRECATEDEMRCommonTriageMainWidget::HandleEntryWidgetReleased(UUserWidget& Widget)
+void UEMRCommonTriageMainWidget::HandleEntryWidgetReleased(UUserWidget& Widget)
 {
 	if (UEMRTriagePatientCardListEntry* EntryWidget = Cast<UEMRTriagePatientCardListEntry>(&Widget))
 	{
@@ -267,12 +267,12 @@ void UDEPRECATEDEMRCommonTriageMainWidget::HandleEntryWidgetReleased(UUserWidget
 	}
 }
 
-void UDEPRECATEDEMRCommonTriageMainWidget::HandleExitClicked()
+void UEMRCommonTriageMainWidget::HandleExitClicked()
 {
 	OnTriageExitRequested.Broadcast();
 }
 
-void UDEPRECATEDEMRCommonTriageMainWidget::HandlePatientClicked(UObject* Item)
+void UEMRCommonTriageMainWidget::HandlePatientClicked(UObject* Item)
 {
 	Debug::Print(TEXT("Test"));
 	UEMRTriagePatientCardObject* CardObject = Cast<UEMRTriagePatientCardObject>(Item);
@@ -309,7 +309,7 @@ void UDEPRECATEDEMRCommonTriageMainWidget::HandlePatientClicked(UObject* Item)
 	CachedPanelWidgetComponent = PanelComponent;
 }
 
-void UDEPRECATEDEMRCommonTriageMainWidget::HandlePanelCloseRequested()
+void UEMRCommonTriageMainWidget::HandlePanelCloseRequested()
 {
 	if (CachedPanelWidget.IsValid())
 	{
@@ -325,7 +325,7 @@ void UDEPRECATEDEMRCommonTriageMainWidget::HandlePanelCloseRequested()
 	}
 }
 
-AEMRReceptionMachine* UDEPRECATEDEMRCommonTriageMainWidget::ResolveReceptionMachine()
+AEMRReceptionMachine* UEMRCommonTriageMainWidget::ResolveReceptionMachine()
 {
 	if (CachedReceptionMachine.IsValid())
 	{
