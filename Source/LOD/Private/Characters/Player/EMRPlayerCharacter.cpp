@@ -15,6 +15,7 @@
 #include "Interaction/EMRReceptionMachine.h"
 #include "Interaction/EMRXRayMachine.h"
 #include "Interaction/EMRUltrasoundMachine.h"
+#include "Interaction/EMRCTScanMachine.h"
 #include "GAS/Abilities/EMRGameplayAbility_PerformXRay.h"
 #include "Shop/EMRItemActor.h"
 #include "Shop/EMRItemData.h"
@@ -801,6 +802,17 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
             TryHandleWorldWidgetClick(EAbilityInputID::Confirm);
             return;
         }
+
+        if (ActiveCTScanMachine.IsValid())
+        {
+            if (TryHandleCTScanButtonSelect(EAbilityInputID::Confirm))
+            {
+                return;
+            }
+
+            TryHandleWorldWidgetClick(EAbilityInputID::Confirm);
+            return;
+        }
     }
 
     if (TryHandleXRayCancelInput(AbilityInputID))
@@ -809,6 +821,11 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
     }
 
     if (TryHandleUltrasoundCancelInput(AbilityInputID))
+    {
+        return;
+    }
+
+    if (TryHandleCTScanCancelInput(AbilityInputID))
     {
         return;
     }
@@ -915,6 +932,23 @@ bool AEMRPlayerCharacter::TryHandleUltrasoundCancelInput(EAbilityInputID Ability
     return true;
 }
 
+bool AEMRPlayerCharacter::TryHandleCTScanCancelInput(EAbilityInputID AbilityInputID)
+{
+    if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Cancel)
+    {
+        return false;
+    }
+
+    if (!ActiveCTScanMachine.IsValid())
+    {
+        return false;
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[CTScanInput] Cancel pressed by %s"), *GetNameSafe(this));
+    Server_RequestCTScanExit(ActiveCTScanMachine.Get());
+    return true;
+}
+
 void AEMRPlayerCharacter::Server_RequestReceptionUnseat_Implementation(AEMRReceptionMachine* ReceptionMachine)
 {
     if (!HasAuthority() || !ReceptionMachine)
@@ -991,6 +1025,35 @@ void AEMRPlayerCharacter::Server_RequestUltrasoundExit_Implementation(AEMRUltras
     }
 
     Machine->StopExam(this, true);
+}
+
+void AEMRPlayerCharacter::Server_RequestCTScanExit_Implementation(AEMRCTScanMachine* Machine)
+{
+    if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    Machine->StopExam(this, true);
+}
+
+void AEMRPlayerCharacter::Server_HandleCTScanButtonPressed_Implementation(AEMRCTScanMachine* Machine, int32 ButtonIndex)
+{
+    if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    if (ButtonIndex == 0)
+    {
+        Machine->HandleStartButtonPressed(this);
+        return;
+    }
+
+    if (ButtonIndex == 1)
+    {
+        Machine->HandleValidateButtonPressed(this);
+    }
 }
 
 void AEMRPlayerCharacter::Server_NotifyUltrasoundCompletionCueFinished_Implementation(AEMRUltrasoundMachine* Machine, bool bCanceled)
@@ -1256,6 +1319,93 @@ void AEMRPlayerCharacter::Client_EndUltrasoundExam_Implementation(AEMRUltrasound
 
     ActiveUltrasoundMachine.Reset();
     ActiveUltrasoundInputMappingContext = nullptr;
+}
+
+void AEMRPlayerCharacter::Client_BeginCTScanExam_Implementation(AEMRCTScanMachine* Machine, UInputMappingContext* ExamIMC)
+{
+    ActiveCTScanMachine = Machine;
+    ActiveCTScanInputMappingContext = ExamIMC;
+
+    if (!IsLocallyControlled())
+    {
+        return;
+    }
+
+    APlayerController* PlayerController = CachedPlayerController.Get();
+    if (!PlayerController)
+    {
+        PlayerController = Cast<APlayerController>(GetController());
+    }
+
+    if (!PlayerController)
+    {
+        return;
+    }
+
+    {
+        FInputModeGameOnly InputMode;
+        PlayerController->SetInputMode(InputMode);
+        PlayerController->bShowMouseCursor = false;
+    }
+
+    if (ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer())
+    {
+        if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+        {
+            if (GameplayInputMappingContext)
+            {
+                InputSubsystem->RemoveMappingContext(GameplayInputMappingContext);
+            }
+
+            if (ExamIMC)
+            {
+                constexpr int32 CTScanMappingPriority = 1;
+                InputSubsystem->AddMappingContext(ExamIMC, CTScanMappingPriority);
+            }
+            else if (GameplayInputMappingContext)
+            {
+                InputSubsystem->AddMappingContext(GameplayInputMappingContext, 0);
+            }
+        }
+    }
+}
+
+void AEMRPlayerCharacter::Client_EndCTScanExam_Implementation(AEMRCTScanMachine* Machine)
+{
+    if (IsLocallyControlled())
+    {
+        APlayerController* PlayerController = CachedPlayerController.Get();
+        if (!PlayerController)
+        {
+            PlayerController = Cast<APlayerController>(GetController());
+        }
+
+        if (PlayerController)
+        {
+            FInputModeGameOnly InputMode;
+            PlayerController->SetInputMode(InputMode);
+            PlayerController->bShowMouseCursor = false;
+
+            if (ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer())
+            {
+                if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+                {
+                    if (ActiveCTScanInputMappingContext)
+                    {
+                        InputSubsystem->RemoveMappingContext(ActiveCTScanInputMappingContext);
+                    }
+
+                    if (GameplayInputMappingContext)
+                    {
+                        InputSubsystem->AddMappingContext(GameplayInputMappingContext, 0);
+                    }
+                }
+            }
+        }
+    }
+
+    ActiveCTScanMachine.Reset();
+    ActiveCTScanInputMappingContext = nullptr;
 }
 
 void AEMRPlayerCharacter::HandleXRayMoveLeftStarted(const FInputActionValue& InputActionValue)
@@ -1843,6 +1993,50 @@ bool AEMRPlayerCharacter::TryHandleUltrasoundSliderSelect(EAbilityInputID Abilit
                 *GetNameSafe(Machine),
                 SliderIndex);
             Server_SetUltrasoundActiveSlider(Machine, SliderIndex);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool AEMRPlayerCharacter::TryHandleCTScanButtonSelect(EAbilityInputID AbilityInputID)
+{
+    if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Confirm)
+    {
+        return false;
+    }
+
+    if (!GetWorld() || !Camera)
+    {
+        return false;
+    }
+
+    AEMRCTScanMachine* Machine = ActiveCTScanMachine.Get();
+    if (!Machine)
+    {
+        return false;
+    }
+
+    const FVector TraceStart = Camera->GetComponentLocation();
+    const FVector TraceEnd = TraceStart + (Camera->GetForwardVector() * WorldWidgetInteractionDistance);
+    FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(CTScanButtonSelectTrace), false, this);
+    QueryParams.AddIgnoredActor(this);
+
+    TArray<FHitResult> HitResults;
+    const bool bHit = GetWorld()->LineTraceMultiByChannel(HitResults, TraceStart, TraceEnd, WorldWidgetInteractionTraceChannel, QueryParams);
+    if (!bHit || HitResults.IsEmpty())
+    {
+        return false;
+    }
+
+    for (const FHitResult& Hit : HitResults)
+    {
+        const UPrimitiveComponent* HitComponent = Hit.GetComponent();
+        const int32 ButtonIndex = Machine->GetButtonIndexForComponent(HitComponent);
+        if (ButtonIndex != INDEX_NONE)
+        {
+            Server_HandleCTScanButtonPressed(Machine, ButtonIndex);
             return true;
         }
     }

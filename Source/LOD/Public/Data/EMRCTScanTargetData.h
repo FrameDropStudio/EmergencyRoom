@@ -18,6 +18,10 @@ struct FEMRCTScanTargetData : public FTableRowBase
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CTScan", meta = (Categories = "EMR.Patient.Pathology"))
     FGameplayTag PathologyTag;
 
+    /** Socket name on the patient skeletal mesh to target. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CTScan")
+    FName SocketName = NAME_None;
+
     /** Normalized target points on the body silhouette. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "CTScan")
     TArray<FVector2D> TargetPoints;

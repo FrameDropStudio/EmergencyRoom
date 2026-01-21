@@ -38,6 +38,7 @@ class AActor;
 class AEMRReceptionMachine;
 class AEMRXRayMachine;
 class AEMRUltrasoundMachine;
+class AEMRCTScanMachine;
 class AEMRHubTabletActor;
 class AEMRNightShiftGameState;
 struct FHitResult;
@@ -119,6 +120,12 @@ public:
     UFUNCTION(Server, Reliable)
     void Server_NotifyUltrasoundCompletionCueFinished(AEMRUltrasoundMachine* Machine, bool bCanceled);
 
+    UFUNCTION(Server, Reliable)
+    void Server_RequestCTScanExit(AEMRCTScanMachine* Machine);
+
+    UFUNCTION(Server, Reliable)
+    void Server_HandleCTScanButtonPressed(AEMRCTScanMachine* Machine, int32 ButtonIndex);
+
 
 
     UFUNCTION(Client, Reliable)
@@ -132,6 +139,12 @@ public:
 
     UFUNCTION(Client, Reliable)
     void Client_EndUltrasoundExam(AEMRUltrasoundMachine* Machine);
+
+    UFUNCTION(Client, Reliable)
+    void Client_BeginCTScanExam(AEMRCTScanMachine* Machine, UInputMappingContext* ExamIMC);
+
+    UFUNCTION(Client, Reliable)
+    void Client_EndCTScanExam(AEMRCTScanMachine* Machine);
 
 
 
@@ -346,7 +359,9 @@ void AddGameplayMappingContext() const;
     bool TryHandleReceptionCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleXRayCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleUltrasoundCancelInput(EAbilityInputID AbilityInputID);
+    bool TryHandleCTScanCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleUltrasoundSliderSelect(EAbilityInputID AbilityInputID);
+    bool TryHandleCTScanButtonSelect(EAbilityInputID AbilityInputID);
     AEMRReceptionMachine* FindSeatedReceptionMachine() const;
     AEMRHubTabletActor* ResolveOwnedHubTablet() const;
 	void UpdateHubRotationBehavior(const AEMRNightShiftGameState* RunGS);
@@ -405,6 +420,12 @@ void AddGameplayMappingContext() const;
 
     UPROPERTY(Transient)
     TObjectPtr<UInputMappingContext> ActiveUltrasoundInputMappingContext = nullptr;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRCTScanMachine> ActiveCTScanMachine;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UInputMappingContext> ActiveCTScanInputMappingContext = nullptr;
 
 
 

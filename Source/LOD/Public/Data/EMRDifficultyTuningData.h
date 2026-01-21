@@ -230,19 +230,6 @@ public:
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
-    float GetCTScanBarSpeedMultiplier(const EEMRNightShiftDifficultyTier Difficulty) const
-    {
-        return CTScanBarSpeedMultipliers.GetValue(Difficulty, 1.0f);
-    }
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
-    float GetCTScanToleranceScalar(const EEMRNightShiftDifficultyTier Difficulty) const
-    {
-        return CTScanToleranceScalars.GetValue(Difficulty, 1.0f);
-    }
-
-	
-    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
     const UCurveFloat* GetOvertimeDifficultyCurve() const { return OvertimeDifficultyCurve; }
 
     /** Difficulty -> spawn rate multiplier (applied on top of curves). */
@@ -311,14 +298,6 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (ClampMin = "0.0"))
     float DefaultPatientInitialPatience = 0.0f;
 
-    /** NightShift difficulty -> CT scan bar speed multiplier. */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|CTScan")
-    FEMRDifficultyScalarMap CTScanBarSpeedMultipliers;
-
-    /** NightShift difficulty -> CT scan hit tolerance scalar (1 = base tolerance). */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|CTScan")
-    FEMRDifficultyScalarMap CTScanToleranceScalars;
-	
     /** Curve defining how overtime intensity scales over time. Value is multiplied by the per-feature scalars. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     TObjectPtr<UCurveFloat> OvertimeDifficultyCurve = nullptr;
