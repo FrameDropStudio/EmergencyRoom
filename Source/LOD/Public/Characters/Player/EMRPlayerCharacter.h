@@ -356,6 +356,7 @@ void AddGameplayMappingContext() const;
     bool TryHandleReceptionCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleXRayCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleUltrasoundCancelInput(EAbilityInputID AbilityInputID);
+    bool TryHandleUltrasoundSliderSelect(EAbilityInputID AbilityInputID);
     AEMRReceptionMachine* FindSeatedReceptionMachine() const;
     AEMRHubTabletActor* ResolveOwnedHubTablet() const;
 	void UpdateHubRotationBehavior(const AEMRNightShiftGameState* RunGS);

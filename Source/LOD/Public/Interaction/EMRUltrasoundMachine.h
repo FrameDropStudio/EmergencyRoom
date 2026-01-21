@@ -9,17 +9,16 @@ class UInputMappingContext;
 class UArrowComponent;
 class USceneComponent;
 class UStaticMeshComponent;
-class UWidgetComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UAnimMontage;
 class USkeletalMeshComponent;
-class UUserWidget;
 class UTexture2D;
+class UPrimitiveComponent;
+class USoundBase;
 struct FGameplayEventData;
 class AEMRPlayerCharacter;
 class AEMRPatient;
-class UEMRUltrasoundSliderWidget;
 
 UCLASS()
 class LOD_API AEMRUltrasoundMachine : public AEMRBaseMachine
@@ -56,9 +55,11 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound|State")
     int32 GetActiveSliderIndex() const { return ActiveSliderIndex; }
-	
-	UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound|Cue")
-	bool IsCompletionCueActive() const { return bCompletionCueActive; }
+
+    int32 GetSliderKnobIndexForComponent(const UPrimitiveComponent* Component) const;
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound|Cue")
+    bool IsCompletionCueActive() const { return bCompletionCueActive; }
 
 protected:
     virtual void BeginPlay() override;
@@ -80,9 +81,6 @@ protected:
     TObjectPtr<UStaticMeshComponent> MonitorScreenMesh = nullptr;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
-    TObjectPtr<UWidgetComponent> SliderWidgetComponent = nullptr;
-
-    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
     TObjectPtr<UStaticMeshComponent> SliderKnob1Mesh = nullptr;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
@@ -99,9 +97,6 @@ protected:
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
     TObjectPtr<UStaticMeshComponent> SliderIndicator3Mesh = nullptr;
-
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Components")
-    TSubclassOf<UUserWidget> SliderWidgetClass;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Input")
     TObjectPtr<UInputMappingContext> ExamInputMappingContext = nullptr;
@@ -192,6 +187,12 @@ protected:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Indicators")
     FLinearColor SliderIndicatorDoneColor = FLinearColor(0.0f, 1.0f, 0.0f, 1.0f);
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Audio")
+    TObjectPtr<USoundBase> SliderSelectedSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Audio")
+    TObjectPtr<USoundBase> SliderTargetReachedSound = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen")
     TObjectPtr<UMaterialInterface> UltrasoundScreenMaterial = nullptr;
@@ -337,9 +338,6 @@ private:
     bool TrySendExamGameplayEvent(AEMRPlayerCharacter* Operator, const FGameplayEventData& EventData);
     USkeletalMeshComponent* ResolvePatientMesh() const;
     USkeletalMeshComponent* ResolvePatientMeshFor(const AEMRPatient* Patient) const;
-    UEMRUltrasoundSliderWidget* ResolveSliderWidget() const;
-    void RefreshSliderWidget();
-    void UpdateSliderWidgetOwner();
     void InitializeScreenMaterial();
     float GetSliderValueByIndex(const FVector& Values, int32 Index) const;
     void SetSliderValueByIndex(FVector& Values, int32 Index, float Value) const;
@@ -352,6 +350,10 @@ private:
     UStaticMeshComponent* GetSliderIndicatorComponentByIndex(int32 Index) const;
     FRotator GetKnobBaseRotationByIndex(int32 Index) const;
     float ComputeSliderNoise() const;
+    void ResetSliderTargetReachedState();
+    void HandleLocalSliderTargetReachedSounds();
+    void PlayLocalSliderSelectSound() const;
+    void PlayLocalSliderTargetReachedSound() const;
     void UpdateOperatorHandTarget();
     void PlayPatientEnterMontageFor(AEMRPatient* Patient);
     void StopPatientEnterMontageFor(AEMRPatient* Patient);
@@ -395,7 +397,8 @@ private:
     TObjectPtr<UMaterialInstanceDynamic> MonitorMaterialInstance = nullptr;
     UPROPERTY(Transient)
     TArray<TObjectPtr<UMaterialInstanceDynamic>> SliderIndicatorMIDs;
-    mutable TWeakObjectPtr<UEMRUltrasoundSliderWidget> CachedSliderWidget;
+    UPROPERTY(Transient)
+    TArray<bool> SliderTargetReachedPlayed;
     TArray<FGameplayTag> RemainingUltrasoundPathologies;
     UPROPERTY(Transient)
     TWeakObjectPtr<AEMRPatient> LastAttachedPatient;

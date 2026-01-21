@@ -12,19 +12,18 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Components/WidgetComponent.h"
 #include "Data/EMRUltrasoundTargetData.h"
 #include "Engine/DataTable.h"
 #include "Framework/EMRAssetManager.h"
 #include "GAS/EMRTags.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "Engine/Texture2D.h"
 #include "Subsystems/EMRSubsystemConfig.h"
-#include "UI/Machines/Ultrasound/EMRUltrasoundSliderWidget.h"
 
 AEMRUltrasoundMachine::AEMRUltrasoundMachine()
 {
@@ -52,29 +51,28 @@ AEMRUltrasoundMachine::AEMRUltrasoundMachine()
     MonitorScreenMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MonitorScreenMesh"));
     MonitorScreenMesh->SetupAttachment(GetRootComponent());
 
-    SliderWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("SliderWidget"));
-    SliderWidgetComponent->SetupAttachment(GetRootComponent());
-    SliderWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
-    SliderWidgetComponent->SetDrawAtDesiredSize(true);
-    SliderWidgetComponent->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-    SliderWidgetComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
-    SliderWidgetComponent->SetCollisionResponseToChannel(ECC_GameTraceChannel3, ECR_Block);
-    SliderWidgetComponent->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
-    SliderWidgetComponent->SetGenerateOverlapEvents(false);
-
     SliderKnob1Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SliderKnob1Mesh"));
     SliderKnob1Mesh->SetupAttachment(GetRootComponent());
-    SliderKnob1Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SliderKnob1Mesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    SliderKnob1Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+    SliderKnob1Mesh->SetCollisionResponseToChannel(ECC_GameTraceChannel3, ECR_Block);
+    SliderKnob1Mesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
     SliderKnob1Mesh->SetMobility(EComponentMobility::Movable);
 
     SliderKnob2Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SliderKnob2Mesh"));
     SliderKnob2Mesh->SetupAttachment(GetRootComponent());
-    SliderKnob2Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SliderKnob2Mesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    SliderKnob2Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+    SliderKnob2Mesh->SetCollisionResponseToChannel(ECC_GameTraceChannel3, ECR_Block);
+    SliderKnob2Mesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
     SliderKnob2Mesh->SetMobility(EComponentMobility::Movable);
 
     SliderKnob3Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SliderKnob3Mesh"));
     SliderKnob3Mesh->SetupAttachment(GetRootComponent());
-    SliderKnob3Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SliderKnob3Mesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    SliderKnob3Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+    SliderKnob3Mesh->SetCollisionResponseToChannel(ECC_GameTraceChannel3, ECR_Block);
+    SliderKnob3Mesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
     SliderKnob3Mesh->SetMobility(EComponentMobility::Movable);
 
     SliderIndicator1Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SliderIndicator1Mesh"));
@@ -98,10 +96,10 @@ void AEMRUltrasoundMachine::BeginPlay()
 {
     Super::BeginPlay();
 
-    RefreshSliderWidget();
     InitializeScreenMaterial();
     InitializeSliderIndicatorMaterials();
     UpdateSliderIndicatorState();
+    ResetSliderTargetReachedState();
 }
 
 void AEMRUltrasoundMachine::Tick(float DeltaSeconds)
@@ -268,9 +266,6 @@ void AEMRUltrasoundMachine::TryStartExam(AEMRPlayerCharacter* Player)
     LockOperator(Player);
     Player->Client_BeginUltrasoundExam(this, ExamInputMappingContext);
 
-    RefreshSliderWidget();
-    UpdateSliderWidgetOwner();
-
     if (CurrentPatient)
     {
         TryAttachPatient();
@@ -313,10 +308,35 @@ void AEMRUltrasoundMachine::SetActiveSlider(AEMRPlayerCharacter* Player, int32 S
 {
     if (!HasAuthority() || !Player || CurrentOperator != Player || !bProbeLocked)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[UltrasoundSliderSelect] Reject select machine=%s player=%s auth=%d currentOp=%s probeLocked=%d reqIndex=%d"),
+            *GetNameSafe(this),
+            *GetNameSafe(Player),
+            HasAuthority() ? 1 : 0,
+            *GetNameSafe(CurrentOperator),
+            bProbeLocked ? 1 : 0,
+            SliderIndex);
         return;
     }
 
-    ActiveSliderIndex = FMath::Clamp(SliderIndex, 0, 2);
+    const int32 NewIndex = FMath::Clamp(SliderIndex, 0, 2);
+    if (ActiveSliderIndex == NewIndex)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[UltrasoundSliderSelect] Slider already active machine=%s player=%s index=%d"),
+            *GetNameSafe(this),
+            *GetNameSafe(Player),
+            NewIndex);
+        return;
+    }
+
+    ActiveSliderIndex = NewIndex;
+    if (Player->IsLocallyControlled())
+    {
+        PlayLocalSliderSelectSound();
+    }
+    UE_LOG(LogTemp, Log, TEXT("[UltrasoundSliderSelect] Activated slider machine=%s player=%s index=%d"),
+        *GetNameSafe(this),
+        *GetNameSafe(Player),
+        ActiveSliderIndex);
     ForceNetUpdate();
 }
 
@@ -332,9 +352,6 @@ void AEMRUltrasoundMachine::SetSliderAdjustInput(AEMRPlayerCharacter* Player, fl
 
 void AEMRUltrasoundMachine::OnRep_CurrentOperator()
 {
-    RefreshSliderWidget();
-    UpdateSliderWidgetOwner();
-
     if (CachedPreviousOperator.IsValid() && CachedPreviousOperator.Get() != CurrentOperator)
     {
         CachedPreviousOperator->ClearUltrasoundHandTarget();
@@ -363,7 +380,6 @@ void AEMRUltrasoundMachine::OnRep_TargetSocket()
 
 void AEMRUltrasoundMachine::OnRep_ProbeLocked()
 {
-    RefreshSliderWidget();
 }
 
 void AEMRUltrasoundMachine::OnRep_ProbeTransform()
@@ -375,17 +391,23 @@ void AEMRUltrasoundMachine::OnRep_Sliders()
 {
     UpdateScreenMaterial();
     UpdateSliderWidgetState();
+    HandleLocalSliderTargetReachedSounds();
 }
 
 void AEMRUltrasoundMachine::OnRep_ActiveSlider()
 {
     UpdateScreenMaterial();
     UpdateSliderWidgetState();
+    if (bProbeLocked && CurrentOperator && CurrentOperator->IsLocallyControlled())
+    {
+        PlayLocalSliderSelectSound();
+    }
 }
 
 void AEMRUltrasoundMachine::OnRep_ActivePathology()
 {
     UpdateSliderIndicatorState();
+    ResetSliderTargetReachedState();
 }
 
 void AEMRUltrasoundMachine::OnRep_ActiveFlipbook()
@@ -1165,6 +1187,7 @@ void AEMRUltrasoundMachine::UpdateSliderPhase(float DeltaSeconds)
     {
         UpdateScreenMaterial();
         UpdateSliderWidgetState();
+        HandleLocalSliderTargetReachedSounds();
         ForceNetUpdate();
     }
 
@@ -1403,13 +1426,12 @@ void AEMRUltrasoundMachine::ResetExamState(bool bKeepOperator)
     SliderNoiseAmount = ComputeSliderNoise();
     bSliderNoiseSmoothingActive = false;
     ActiveSliderIndex = 0;
+    ResetSliderTargetReachedState();
 
     if (HasAuthority())
     {
         ForceNetUpdate();
     }
-
-    RefreshSliderWidget();
 }
 
 void AEMRUltrasoundMachine::BuildRemainingUltrasoundPathologies()
@@ -1484,11 +1506,13 @@ bool AEMRUltrasoundMachine::SelectActivePathology(bool bForceNew)
     if (RemainingUltrasoundPathologies.IsEmpty())
     {
         ActivePathologyTag = FGameplayTag::EmptyTag;
+        ResetSliderTargetReachedState();
         return false;
     }
 
     const int32 Index = FMath::RandRange(0, RemainingUltrasoundPathologies.Num() - 1);
     ActivePathologyTag = RemainingUltrasoundPathologies[Index];
+    ResetSliderTargetReachedState();
     RefreshTargetSocketForActivePathology();
     ForceNetUpdate();
     return true;
@@ -1615,9 +1639,9 @@ void AEMRUltrasoundMachine::ResetExamForNextPathology()
     ActiveFlipbookTexture = SelectRandomFlipbook();
 
     RefreshTargetSocketForActivePathology();
-    RefreshSliderWidget();
     UpdateSliderWidgetState();
     UpdateScreenMaterial();
+    ResetSliderTargetReachedState();
     ForceNetUpdate();
 }
 
@@ -1733,81 +1757,6 @@ USkeletalMeshComponent* AEMRUltrasoundMachine::ResolvePatientMeshFor(const AEMRP
     return DefaultMesh;
 }
 
-UEMRUltrasoundSliderWidget* AEMRUltrasoundMachine::ResolveSliderWidget() const
-{
-    if (CachedSliderWidget.IsValid())
-    {
-        return CachedSliderWidget.Get();
-    }
-
-    if (!SliderWidgetComponent)
-    {
-        return nullptr;
-    }
-
-    if (!SliderWidgetComponent->GetUserWidgetObject())
-    {
-        SliderWidgetComponent->InitWidget();
-    }
-
-    UUserWidget* UserWidget = SliderWidgetComponent->GetUserWidgetObject();
-    UEMRUltrasoundSliderWidget* SliderWidget = Cast<UEMRUltrasoundSliderWidget>(UserWidget);
-    CachedSliderWidget = SliderWidget;
-    return SliderWidget;
-}
-
-void AEMRUltrasoundMachine::RefreshSliderWidget()
-{
-    if (!SliderWidgetComponent)
-    {
-        return;
-    }
-
-    if (SliderWidgetClass)
-    {
-    SliderWidgetComponent->SetWidgetClass(SliderWidgetClass);
-}
-
-SliderWidgetComponent->InitWidget();
-SliderWidgetComponent->SetHiddenInGame(false);
-SliderWidgetComponent->SetVisibility(true);
-SliderWidgetComponent->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-UE_LOG(LogTemp, Log, TEXT("[UltrasoundWidget] SliderWidget collision enabled=%d response InteractableWidgets=%d response Visibility=%d"),
-    static_cast<int32>(SliderWidgetComponent->GetCollisionEnabled()),
-    static_cast<int32>(SliderWidgetComponent->GetCollisionResponseToChannel(ECC_GameTraceChannel3)),
-    static_cast<int32>(SliderWidgetComponent->GetCollisionResponseToChannel(ECC_Visibility)));
-
-if (UEMRUltrasoundSliderWidget* SliderWidget = ResolveSliderWidget())
-{
-    SliderWidget->InitializeForMachine(this);
-    UpdateSliderWidgetState();
-}
-}
-
-void AEMRUltrasoundMachine::UpdateSliderWidgetOwner()
-{
-    if (!SliderWidgetComponent || !CurrentOperator)
-    {
-        return;
-    }
-
-    APlayerController* PlayerController = Cast<APlayerController>(CurrentOperator->GetController());
-    if (!PlayerController || !PlayerController->IsLocalController())
-    {
-        return;
-    }
-
-    SliderWidgetComponent->SetOwnerPlayer(PlayerController->GetLocalPlayer());
-    SliderWidgetComponent->InitWidget();
-
-    if (UEMRUltrasoundSliderWidget* SliderWidget = ResolveSliderWidget())
-    {
-        SliderWidget->InitializeForMachine(this);
-    }
-
-    UpdateSliderWidgetState();
-}
-
 void AEMRUltrasoundMachine::InitializeScreenMaterial()
 {
     if (!MonitorScreenMesh || !UltrasoundScreenMaterial)
@@ -1821,6 +1770,8 @@ void AEMRUltrasoundMachine::InitializeScreenMaterial()
 
 void AEMRUltrasoundMachine::RandomizeSliderValues()
 {
+    ResetSliderTargetReachedState();
+
     if (!CurrentPatient)
     {
         SliderTargets = FVector::ZeroVector;
@@ -1947,11 +1898,32 @@ bool AEMRUltrasoundMachine::IsSliderLocked(int32 Index) const
 void AEMRUltrasoundMachine::UpdateSliderWidgetState()
 {
     UpdateKnobRotations();
-    if (UEMRUltrasoundSliderWidget* SliderWidget = ResolveSliderWidget())
-    {
-        SliderWidget->UpdateFromMachine();
-    }
     UpdateSliderIndicatorState();
+}
+
+int32 AEMRUltrasoundMachine::GetSliderKnobIndexForComponent(const UPrimitiveComponent* Component) const
+{
+    if (!Component)
+    {
+        return INDEX_NONE;
+    }
+
+    if (Component == SliderKnob1Mesh)
+    {
+        return 0;
+    }
+
+    if (Component == SliderKnob2Mesh)
+    {
+        return 1;
+    }
+
+    if (Component == SliderKnob3Mesh)
+    {
+        return 2;
+    }
+
+    return INDEX_NONE;
 }
 
 void AEMRUltrasoundMachine::InitializeSliderIndicatorMaterials()
@@ -1993,6 +1965,68 @@ void AEMRUltrasoundMachine::UpdateSliderIndicatorState()
         const FLinearColor TargetColor = bLocked ? SliderIndicatorDoneColor : SliderIndicatorOffColor;
         MID->SetVectorParameterValue(SliderIndicatorEmissiveParamName, TargetColor);
     }
+}
+
+void AEMRUltrasoundMachine::ResetSliderTargetReachedState()
+{
+    SliderTargetReachedPlayed.Reset();
+    SliderTargetReachedPlayed.SetNum(3);
+    for (int32 Index = 0; Index < SliderTargetReachedPlayed.Num(); ++Index)
+    {
+        SliderTargetReachedPlayed[Index] = false;
+    }
+}
+
+void AEMRUltrasoundMachine::HandleLocalSliderTargetReachedSounds()
+{
+    if (!CurrentOperator || !CurrentOperator->IsLocallyControlled())
+    {
+        return;
+    }
+
+    if (!bProbeLocked || !ActivePathologyTag.IsValid())
+    {
+        return;
+    }
+
+    if (SliderTargetReachedPlayed.Num() != 3)
+    {
+        ResetSliderTargetReachedState();
+    }
+
+    for (int32 Index = 0; Index < 3; ++Index)
+    {
+        if (SliderTargetReachedPlayed.IsValidIndex(Index) && SliderTargetReachedPlayed[Index])
+        {
+            continue;
+        }
+
+        if (IsSliderLocked(Index))
+        {
+            SliderTargetReachedPlayed[Index] = true;
+            PlayLocalSliderTargetReachedSound();
+        }
+    }
+}
+
+void AEMRUltrasoundMachine::PlayLocalSliderSelectSound() const
+{
+    if (!SliderSelectedSound)
+    {
+        return;
+    }
+
+    UGameplayStatics::PlaySoundAtLocation(this, SliderSelectedSound, GetActorLocation());
+}
+
+void AEMRUltrasoundMachine::PlayLocalSliderTargetReachedSound() const
+{
+    if (!SliderTargetReachedSound)
+    {
+        return;
+    }
+
+    UGameplayStatics::PlaySoundAtLocation(this, SliderTargetReachedSound, GetActorLocation());
 }
 
 void AEMRUltrasoundMachine::UpdateKnobRotations()

@@ -796,8 +796,13 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
         UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] Confirm input pressed (%s) ultrasound=%d"),
             *GetName(),
             bUltrasoundExamActive ? 1 : 0);
-        if (bUltrasoundExamActive)
+        if (ActiveUltrasoundMachine.IsValid())
         {
+            if (TryHandleUltrasoundSliderSelect(EAbilityInputID::Confirm))
+            {
+                return;
+            }
+
             TryHandleWorldWidgetClick(EAbilityInputID::Confirm);
             return;
         }
@@ -1936,7 +1941,60 @@ void AEMRPlayerCharacter::HandleHubTabletPendingTravelChanged()
 
 void AEMRPlayerCharacter::HandleHubTabletSelectionCommittedChanged()
 {
-	UpdateHubTabletState();
+    UpdateHubTabletState();
+}
+
+bool AEMRPlayerCharacter::TryHandleUltrasoundSliderSelect(EAbilityInputID AbilityInputID)
+{
+    if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Confirm)
+    {
+        return false;
+    }
+
+    if (!GetWorld() || !Camera)
+    {
+        return false;
+    }
+
+    AEMRUltrasoundMachine* Machine = ActiveUltrasoundMachine.Get();
+    if (!Machine)
+    {
+        return false;
+    }
+
+    const FVector TraceStart = Camera->GetComponentLocation();
+    const FVector TraceEnd = TraceStart + (Camera->GetForwardVector() * WorldWidgetInteractionDistance);
+    FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(UltrasoundSliderSelectTrace), false, this);
+    QueryParams.AddIgnoredActor(this);
+
+    TArray<FHitResult> HitResults;
+    const bool bHit = GetWorld()->LineTraceMultiByChannel(HitResults, TraceStart, TraceEnd, WorldWidgetInteractionTraceChannel, QueryParams);
+    if (!bHit || HitResults.IsEmpty())
+    {
+        return false;
+    }
+
+    for (const FHitResult& Hit : HitResults)
+    {
+        const UPrimitiveComponent* HitComponent = Hit.GetComponent();
+        const int32 SliderIndex = Machine->GetSliderKnobIndexForComponent(HitComponent);
+        UE_LOG(LogTemp, Log, TEXT("[UltrasoundSliderSelect] Hit component=%s actor=%s sliderIndex=%d dist=%.1f"),
+            *GetNameSafe(HitComponent),
+            *GetNameSafe(Hit.GetActor()),
+            SliderIndex,
+            Hit.Distance);
+        if (SliderIndex != INDEX_NONE)
+        {
+            UE_LOG(LogTemp, Log, TEXT("[UltrasoundSliderSelect] Sending slider select to server player=%s machine=%s sliderIndex=%d"),
+                *GetNameSafe(this),
+                *GetNameSafe(Machine),
+                SliderIndex);
+            Server_SetUltrasoundActiveSlider(Machine, SliderIndex);
+            return true;
+        }
+    }
+
+    return false;
 }
 
 bool AEMRPlayerCharacter::TryHandleWorldWidgetClick(EAbilityInputID AbilityInputID)
