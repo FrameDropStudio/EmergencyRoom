@@ -3,6 +3,7 @@
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
+#include "Blueprint/UserWidget.h"
 #include "Characters/Patient/EMRAIController.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Patient/EMRPatientData.h"
@@ -12,6 +13,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/WidgetComponent.h"
 #include "Data/EMRUltrasoundTargetData.h"
 #include "Engine/DataTable.h"
 #include "Framework/EMRAssetManager.h"
@@ -23,6 +25,8 @@
 #include "Net/UnrealNetwork.h"
 #include "Engine/Texture2D.h"
 #include "Subsystems/EMRSubsystemConfig.h"
+#include "UI/Machines/Triage/EMRTriagePatientCard.h"
+#include "UI/Patient/EMRPatientUIController.h"
 
 AEMRUltrasoundMachine::AEMRUltrasoundMachine()
 {
@@ -49,6 +53,14 @@ AEMRUltrasoundMachine::AEMRUltrasoundMachine()
 
     MonitorScreenMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MonitorScreenMesh"));
     MonitorScreenMesh->SetupAttachment(GetRootComponent());
+
+    PatientCardWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("PatientCardWidget"));
+    PatientCardWidgetComponent->SetupAttachment(GetRootComponent());
+    PatientCardWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
+    PatientCardWidgetComponent->SetDrawAtDesiredSize(true);
+    PatientCardWidgetComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    PatientCardWidgetComponent->SetVisibility(false);
+    PatientCardWidgetComponent->SetHiddenInGame(true);
 
     SliderKnob1Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SliderKnob1Mesh"));
     SliderKnob1Mesh->SetupAttachment(GetRootComponent());
@@ -99,6 +111,10 @@ void AEMRUltrasoundMachine::BeginPlay()
     InitializeSliderIndicatorMaterials();
     UpdateSliderIndicatorState();
     ResetSliderTargetReachedState();
+    if (GetNetMode() != NM_DedicatedServer)
+    {
+        RefreshPatientCardWidget();
+    }
 }
 
 void AEMRUltrasoundMachine::Tick(float DeltaSeconds)
@@ -110,6 +126,7 @@ void AEMRUltrasoundMachine::Tick(float DeltaSeconds)
         if (CachedAssignedPatient.Get() != CurrentPatient)
         {
             CachedAssignedPatient = CurrentPatient;
+            RefreshPatientCardWidget();
         }
         return;
     }
@@ -135,6 +152,7 @@ void AEMRUltrasoundMachine::Tick(float DeltaSeconds)
         UpdateSliderWidgetState();
         ActiveSliderIndex = 0;
         ForceNetUpdate();
+        RefreshPatientCardWidget();
     }
 
     if (CurrentPatient && !bPatientOnTable)
@@ -1861,6 +1879,111 @@ void AEMRUltrasoundMachine::UpdateSliderWidgetState()
     UpdateKnobRotations();
     UpdateSliderIndicatorState();
 }
+
+void AEMRUltrasoundMachine::RefreshPatientCardWidget()
+{
+    if (GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    if (!PatientCardWidgetComponent)
+    {
+        return;
+    }
+
+    const bool bHasPatient = (CurrentPatient != nullptr);
+    if (!bHasPatient)
+    {
+        PatientCardWidgetComponent->SetHiddenInGame(true);
+        PatientCardWidgetComponent->SetVisibility(false);
+
+        if (PatientCardUIController)
+        {
+            PatientCardUIController->StopMonitoring();
+            PatientCardUIController = nullptr;
+        }
+
+        if (UEMRTriagePatientCard* CardWidget = ResolvePatientCardWidget())
+        {
+            CardWidget->ResetCard();
+        }
+        CachedPatientCardPatient.Reset();
+        return;
+    }
+
+    UEMRTriagePatientCard* CardWidget = ResolvePatientCardWidget();
+    if (!CardWidget)
+    {
+        PatientCardWidgetComponent->SetHiddenInGame(true);
+        PatientCardWidgetComponent->SetVisibility(false);
+        if (PatientCardUIController)
+        {
+            PatientCardUIController->StopMonitoring();
+            PatientCardUIController = nullptr;
+        }
+        CachedPatientCardPatient.Reset();
+        return;
+    }
+
+    PatientCardWidgetComponent->SetHiddenInGame(false);
+    PatientCardWidgetComponent->SetVisibility(true);
+
+    if (CachedPatientCardPatient.Get() == CurrentPatient && PatientCardUIController)
+    {
+        return;
+    }
+
+    if (PatientCardUIController)
+    {
+        PatientCardUIController->StopMonitoring();
+    }
+
+    PatientCardUIController = NewObject<UEMRPatientUIController>(this);
+    if (!PatientCardUIController)
+    {
+        return;
+    }
+
+    PatientCardUIController->BindToPatient(CurrentPatient);
+    CardWidget->InitializeCard(CurrentPatient, PatientCardUIController);
+    CachedPatientCardPatient = CurrentPatient;
+}
+
+UEMRTriagePatientCard* AEMRUltrasoundMachine::ResolvePatientCardWidget()
+{
+    if (CachedPatientCardWidget.IsValid())
+    {
+        return CachedPatientCardWidget.Get();
+    }
+
+    if (!PatientCardWidgetComponent)
+    {
+        return nullptr;
+    }
+
+    if (!PatientCardWidgetComponent->GetUserWidgetObject())
+    {
+        PatientCardWidgetComponent->InitWidget();
+    }
+
+    UUserWidget* UserWidget = PatientCardWidgetComponent->GetUserWidgetObject();
+    if (!UserWidget)
+    {
+        return nullptr;
+    }
+
+    UEMRTriagePatientCard* CardWidget = Cast<UEMRTriagePatientCard>(UserWidget);
+    if (!CardWidget)
+    {
+        return nullptr;
+    }
+
+    CachedPatientCardWidget = CardWidget;
+    return CardWidget;
+}
+
+
 
 int32 AEMRUltrasoundMachine::GetSliderKnobIndexForComponent(const UPrimitiveComponent* Component) const
 {

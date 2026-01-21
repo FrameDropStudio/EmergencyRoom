@@ -16,6 +16,9 @@ class USkeletalMeshComponent;
 class UTexture2D;
 class UPrimitiveComponent;
 class USoundBase;
+class UWidgetComponent;
+class UEMRPatientUIController;
+class UEMRTriagePatientCard;
 struct FGameplayEventData;
 class AEMRPlayerCharacter;
 class AEMRPatient;
@@ -79,6 +82,9 @@ protected:
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
     TObjectPtr<UStaticMeshComponent> MonitorScreenMesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
+    TObjectPtr<UWidgetComponent> PatientCardWidgetComponent = nullptr;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
     TObjectPtr<UStaticMeshComponent> SliderKnob1Mesh = nullptr;
@@ -368,6 +374,8 @@ private:
     void RandomizeSliderValues();
     float GetMinSliderTargetDistance() const;
     float PickRandomSliderTarget(float StartValue) const;
+    void RefreshPatientCardWidget();
+    UEMRTriagePatientCard* ResolvePatientCardWidget();
 
     FVector2D ProbeInputAxis = FVector2D::ZeroVector;
     FVector2D ProbeLocalOffset = FVector2D::ZeroVector;
@@ -392,6 +400,12 @@ private:
     FTransform CachedPatientTransform;
     TWeakObjectPtr<AEMRPatient> CachedPatientTransformOwner;
     TWeakObjectPtr<AEMRPatient> CachedAssignedPatient;
+    UPROPERTY(Transient)
+    TObjectPtr<UEMRPatientUIController> PatientCardUIController = nullptr;
+    UPROPERTY(Transient)
+    TWeakObjectPtr<UEMRTriagePatientCard> CachedPatientCardWidget;
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRPatient> CachedPatientCardPatient;
     TWeakObjectPtr<AEMRPlayerCharacter> CachedPreviousOperator;
     mutable TWeakObjectPtr<USkeletalMeshComponent> CachedTargetMesh;
     TObjectPtr<UMaterialInstanceDynamic> MonitorMaterialInstance = nullptr;
