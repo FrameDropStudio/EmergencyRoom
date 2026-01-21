@@ -33,7 +33,6 @@ class UChildActorComponent;
 class UWidgetInteractionComponent;
 class UWidgetComponent;
 class UStaticMeshComponent;
-class UPhysicalAnimationComponent;
 struct FTimerHandle;
 class AActor;
 class AEMRReceptionMachine;
@@ -154,13 +153,8 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
     FVector GetUltrasoundElbowTargetLocationCS() const { return UltrasoundElbowTargetLocationCS; }
 
-    FName GetUltrasoundArmRootBone() const { return UltrasoundArmRootBone; }
-    FName GetUltrasoundPhysicalAnimationProfile() const { return UltrasoundPhysicalAnimationProfile; }
-
     void SetUltrasoundHandTarget(const FVector& WorldLocation, const FRotator& WorldRotation);
     void ClearUltrasoundHandTarget();
-    void BeginUltrasoundArmPhysics();
-    void EndUltrasoundArmPhysics();
 
     UFUNCTION()
     void OnRep_IsSeated();
@@ -187,10 +181,6 @@ private:
         bool bSeatedRotateBodyWithCamera = false;
         bool bSavedUseControllerRotationYaw = false;
         bool bHasSavedSeatedRotation = false;
-
-        bool bUltrasoundPrevCollisionValid = false;
-        ECollisionEnabled::Type UltrasoundPrevCollision = ECollisionEnabled::NoCollision;
-        TWeakObjectPtr<USkeletalMeshComponent> UltrasoundPhysicsMesh;
 
 
 
@@ -418,20 +408,8 @@ void AddGameplayMappingContext() const;
 
 
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Physics")
-    FName UltrasoundArmRootBone = TEXT("upperarm_r");
-
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Physics")
-    FName UltrasoundPhysicalAnimationProfile = TEXT("UltrasoundArm");
-
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|IK")
     FName UltrasoundElbowTargetSocketName = NAME_None;
-
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Physics", meta = (ClampMin = "0.0"))
-    float UltrasoundPhysicalStrength = 1.0f;
-
-    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Physics")
-    TObjectPtr<UPhysicalAnimationComponent> UltrasoundPhysicalAnimationComponent = nullptr;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|State")
     bool bUltrasoundExamActive = false;

@@ -21,7 +21,6 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
-#include "PhysicsEngine/PhysicsAsset.h"
 #include "Engine/Texture2D.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 
@@ -195,44 +194,6 @@ void AEMRUltrasoundMachine::TryStartExam(AEMRPlayerCharacter* Player)
     {
         UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] TryStartExam machine=%s operator=%s patient=%s"),
             *GetNameSafe(this), *GetNameSafe(Player), *GetNameSafe(CurrentPatient));
-    }
-
-    {
-        USkeletalMeshComponent* PlayerMesh = Player->GetPlayerMeshComponentForSeating();
-        if (!PlayerMesh)
-        {
-            PlayerMesh = Player->GetMesh();
-        }
-        const FName ArmRootBone = Player->GetUltrasoundArmRootBone();
-        if (!PlayerMesh || ArmRootBone.IsNone() || PlayerMesh->GetBoneIndex(ArmRootBone) == INDEX_NONE)
-        {
-            UE_LOG(LogTemp, Warning, TEXT("[UltrasoundMachine] Missing arm bone '%s' on player %s."),
-                *ArmRootBone.ToString(), *GetNameSafe(Player));
-            return;
-        }
-
-        const FName ProfileName = Player->GetUltrasoundPhysicalAnimationProfile();
-        if (ProfileName.IsNone())
-        {
-            UE_LOG(LogTemp, Warning, TEXT("[UltrasoundMachine] Missing physical animation profile name on player %s."),
-                *GetNameSafe(Player));
-            return;
-        }
-        if (UPhysicsAsset* PhysicsAsset = PlayerMesh->GetPhysicsAsset())
-        {
-            const TArray<FName>& Profiles = PhysicsAsset->GetPhysicalAnimationProfileNames();
-            if (!Profiles.Contains(ProfileName))
-            {
-                UE_LOG(LogTemp, Warning, TEXT("[UltrasoundMachine] Missing physical animation profile '%s' on physics asset for %s."),
-                    *ProfileName.ToString(), *GetNameSafe(Player));
-                return;
-            }
-        }
-        else
-        {
-            UE_LOG(LogTemp, Warning, TEXT("[UltrasoundMachine] Missing physics asset on player %s."), *GetNameSafe(Player));
-            return;
-        }
     }
 
     if (CurrentOperator && CurrentOperator != Player)

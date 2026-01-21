@@ -36,9 +36,6 @@
 #include "Components/WidgetComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkinnedMeshComponent.h"
-#include "PhysicsEngine/PhysicalAnimationComponent.h"
-#include "PhysicsEngine/PhysicsAsset.h"
-#include "PhysicsEngine/SkeletalBodySetup.h"
 #include "EngineUtils.h"
 
 namespace
@@ -131,8 +128,6 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
 	WorldWidgetInteraction->InteractionDistance = WorldWidgetInteractionDistance;
 	WorldWidgetInteraction->bEnableHitTesting = true;
 	WorldWidgetInteraction->bShowDebug = false;
-
-	UltrasoundPhysicalAnimationComponent = CreateDefaultSubobject<UPhysicalAnimationComponent>(TEXT("UltrasoundPhysicalAnimation"));
 
     FirstPersonCarriedItemMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FirstPersonCarriedItemMesh"));
     if (FirstPersonCarriedItemMesh)
@@ -1057,148 +1052,6 @@ void AEMRPlayerCharacter::ClearUltrasoundHandTarget()
     UltrasoundHandTargetLocationCS = FVector::ZeroVector;
     UltrasoundHandTargetRotationCS = FRotator::ZeroRotator;
     UltrasoundElbowTargetLocationCS = FVector::ZeroVector;
-}
-
-void AEMRPlayerCharacter::BeginUltrasoundArmPhysics()
-{
-    bUltrasoundExamActive = true;
-
-    if (!IsLocallyControlled())
-    {
-        return;
-    }
-
-    USkeletalMeshComponent* PlayerMesh = GetPlayerMeshComponentForSeating();
-    if (!PlayerMesh)
-    {
-        PlayerMesh = GetMesh();
-    }
-    if (!UltrasoundPhysicalAnimationComponent || !PlayerMesh)
-    {
-        return;
-    }
-
-    UltrasoundPhysicsMesh = PlayerMesh;
-    UltrasoundPrevCollision = PlayerMesh->GetCollisionEnabled();
-    bUltrasoundPrevCollisionValid = true;
-    if (UltrasoundPrevCollision != ECollisionEnabled::QueryAndPhysics)
-    {
-        PlayerMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-    }
-    if (!PlayerMesh->IsPhysicsStateCreated())
-    {
-        PlayerMesh->RecreatePhysicsState();
-    }
-
-    PlayerMesh->RefreshBoneTransforms();
-    PlayerMesh->FinalizeBoneTransform();
-    PlayerMesh->UpdateComponentToWorld();
-    PlayerMesh->UpdateChildTransforms();
-
-    const int32 BoneSpaceCount = PlayerMesh->GetBoneSpaceTransforms().Num();
-    const int32 ComponentSpaceCount = PlayerMesh->GetEditableComponentSpaceTransforms().Num();
-    if (BoneSpaceCount == 0 || ComponentSpaceCount == 0)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[UltrasoundPhys] Aborting physical animation: missing bone transforms (boneSpace=%d componentSpace=%d)"),
-            BoneSpaceCount,
-            ComponentSpaceCount);
-        return;
-    }
-
-    {
-        const USkeletalMesh* SkeletalMesh = PlayerMesh->SkeletalMesh;
-        const UPhysicsAsset* PhysicsAsset = PlayerMesh->GetPhysicsAsset();
-        const int32 BoneIndex = PlayerMesh->GetBoneIndex(UltrasoundArmRootBone);
-        const FBodyInstance* BodyInstance = PlayerMesh->GetBodyInstance(UltrasoundArmRootBone);
-        const FString CollisionState = BodyInstance
-            ? UEnum::GetValueAsString(BodyInstance->GetCollisionEnabled())
-            : TEXT("None");
-        const bool bPhysicsStateCreated = PlayerMesh->IsPhysicsStateCreated();
-
-        bool bHasBodySetup = false;
-        FString BodySetupNames;
-        if (PhysicsAsset)
-        {
-            for (const USkeletalBodySetup* BodySetup : PhysicsAsset->SkeletalBodySetups)
-            {
-                if (!BodySetup)
-                {
-                    continue;
-                }
-                if (BodySetupNames.Len() < 900)
-                {
-                    if (!BodySetupNames.IsEmpty())
-                    {
-                        BodySetupNames += TEXT(", ");
-                    }
-                    BodySetupNames += BodySetup->BoneName.ToString();
-                }
-                if (BodySetup->BoneName == UltrasoundArmRootBone)
-                {
-                    bHasBodySetup = true;
-                }
-            }
-        }
-
-        UE_LOG(LogTemp, Log, TEXT("[UltrasoundPhys] Begin: mesh=%s skeletal=%s physAsset=%s rootBone=%s boneIndex=%d body=%s collision=%s profile=%s"),
-            *GetNameSafe(PlayerMesh),
-            *GetNameSafe(SkeletalMesh),
-            *GetNameSafe(PhysicsAsset),
-            *UltrasoundArmRootBone.ToString(),
-            BoneIndex,
-            BodyInstance ? TEXT("valid") : TEXT("missing"),
-            *CollisionState,
-            *UltrasoundPhysicalAnimationProfile.ToString());
-        UE_LOG(LogTemp, Log, TEXT("[UltrasoundPhys] PhysicsState=%s bodySetupForRoot=%s bodySetups=[%s]"),
-            bPhysicsStateCreated ? TEXT("true") : TEXT("false"),
-            bHasBodySetup ? TEXT("yes") : TEXT("no"),
-            *BodySetupNames);
-    }
-
-    UltrasoundPhysicalAnimationComponent->SetSkeletalMeshComponent(PlayerMesh);
-    UltrasoundPhysicalAnimationComponent->ApplyPhysicalAnimationProfileBelow(
-        UltrasoundArmRootBone,
-        UltrasoundPhysicalAnimationProfile,
-        true,
-        true);
-    UltrasoundPhysicalAnimationComponent->SetStrengthMultiplyer(UltrasoundPhysicalStrength);
-
-    PlayerMesh->SetAllBodiesBelowSimulatePhysics(UltrasoundArmRootBone, true, true);
-    PlayerMesh->SetAllBodiesBelowPhysicsBlendWeight(UltrasoundArmRootBone, 1.0f, false, true);
-}
-
-void AEMRPlayerCharacter::EndUltrasoundArmPhysics()
-{
-    if (IsLocallyControlled())
-    {
-        if (UltrasoundPhysicalAnimationComponent)
-        {
-            UltrasoundPhysicalAnimationComponent->SetStrengthMultiplyer(0.0f);
-        }
-
-        if (USkeletalMeshComponent* PlayerMesh = GetPlayerMeshComponentForSeating())
-        {
-            PlayerMesh->SetAllBodiesBelowPhysicsBlendWeight(UltrasoundArmRootBone, 0.0f, false, true);
-            PlayerMesh->SetAllBodiesBelowSimulatePhysics(UltrasoundArmRootBone, false, true);
-        }
-        else if (USkeletalMeshComponent* DefaultMesh = GetMesh())
-        {
-            DefaultMesh->SetAllBodiesBelowPhysicsBlendWeight(UltrasoundArmRootBone, 0.0f, false, true);
-            DefaultMesh->SetAllBodiesBelowSimulatePhysics(UltrasoundArmRootBone, false, true);
-        }
-    }
-
-    bUltrasoundExamActive = false;
-
-    if (bUltrasoundPrevCollisionValid)
-    {
-        if (USkeletalMeshComponent* PrevMesh = UltrasoundPhysicsMesh.Get())
-        {
-            PrevMesh->SetCollisionEnabled(UltrasoundPrevCollision);
-        }
-        bUltrasoundPrevCollisionValid = false;
-        UltrasoundPhysicsMesh.Reset();
-    }
 }
 
 void AEMRPlayerCharacter::Client_BeginXRayExam_Implementation(AEMRXRayMachine* Machine, UInputMappingContext* ExamIMC)
