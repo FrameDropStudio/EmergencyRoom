@@ -91,6 +91,15 @@ protected:
     UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
     TObjectPtr<UStaticMeshComponent> SliderKnob3Mesh = nullptr;
 
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
+    TObjectPtr<UStaticMeshComponent> SliderIndicator1Mesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
+    TObjectPtr<UStaticMeshComponent> SliderIndicator2Mesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Components")
+    TObjectPtr<UStaticMeshComponent> SliderIndicator3Mesh = nullptr;
+
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Components")
     TSubclassOf<UUserWidget> SliderWidgetClass;
 
@@ -171,6 +180,18 @@ protected:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Knobs")
     FRotator SliderKnob3BaseRotation = FRotator::ZeroRotator;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Indicators")
+    TObjectPtr<UMaterialInterface> SliderIndicatorMaterial = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Indicators")
+    FName SliderIndicatorEmissiveParamName = TEXT("EmissiveColor");
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Indicators")
+    FLinearColor SliderIndicatorOffColor = FLinearColor(0.1f, 0.1f, 0.1f, 1.0f);
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Indicators")
+    FLinearColor SliderIndicatorDoneColor = FLinearColor(0.0f, 1.0f, 0.0f, 1.0f);
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen")
     TObjectPtr<UMaterialInterface> UltrasoundScreenMaterial = nullptr;
@@ -324,8 +345,11 @@ private:
     void SetSliderValueByIndex(FVector& Values, int32 Index, float Value) const;
     bool IsSliderLocked(int32 Index) const;
     void UpdateSliderWidgetState();
+    void InitializeSliderIndicatorMaterials();
+    void UpdateSliderIndicatorState();
     void UpdateKnobRotations();
     UStaticMeshComponent* GetKnobComponentByIndex(int32 Index) const;
+    UStaticMeshComponent* GetSliderIndicatorComponentByIndex(int32 Index) const;
     FRotator GetKnobBaseRotationByIndex(int32 Index) const;
     float ComputeSliderNoise() const;
     void UpdateOperatorHandTarget();
@@ -369,6 +393,8 @@ private:
     TWeakObjectPtr<AEMRPlayerCharacter> CachedPreviousOperator;
     mutable TWeakObjectPtr<USkeletalMeshComponent> CachedTargetMesh;
     TObjectPtr<UMaterialInstanceDynamic> MonitorMaterialInstance = nullptr;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UMaterialInstanceDynamic>> SliderIndicatorMIDs;
     mutable TWeakObjectPtr<UEMRUltrasoundSliderWidget> CachedSliderWidget;
     TArray<FGameplayTag> RemainingUltrasoundPathologies;
     UPROPERTY(Transient)

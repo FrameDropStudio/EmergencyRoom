@@ -77,6 +77,21 @@ AEMRUltrasoundMachine::AEMRUltrasoundMachine()
     SliderKnob3Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     SliderKnob3Mesh->SetMobility(EComponentMobility::Movable);
 
+    SliderIndicator1Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SliderIndicator1Mesh"));
+    SliderIndicator1Mesh->SetupAttachment(SliderKnob1Mesh);
+    SliderIndicator1Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SliderIndicator1Mesh->SetMobility(EComponentMobility::Movable);
+
+    SliderIndicator2Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SliderIndicator2Mesh"));
+    SliderIndicator2Mesh->SetupAttachment(SliderKnob2Mesh);
+    SliderIndicator2Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SliderIndicator2Mesh->SetMobility(EComponentMobility::Movable);
+
+    SliderIndicator3Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SliderIndicator3Mesh"));
+    SliderIndicator3Mesh->SetupAttachment(SliderKnob3Mesh);
+    SliderIndicator3Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SliderIndicator3Mesh->SetMobility(EComponentMobility::Movable);
+
 }
 
 void AEMRUltrasoundMachine::BeginPlay()
@@ -85,6 +100,8 @@ void AEMRUltrasoundMachine::BeginPlay()
 
     RefreshSliderWidget();
     InitializeScreenMaterial();
+    InitializeSliderIndicatorMaterials();
+    UpdateSliderIndicatorState();
 }
 
 void AEMRUltrasoundMachine::Tick(float DeltaSeconds)
@@ -368,6 +385,7 @@ void AEMRUltrasoundMachine::OnRep_ActiveSlider()
 
 void AEMRUltrasoundMachine::OnRep_ActivePathology()
 {
+    UpdateSliderIndicatorState();
 }
 
 void AEMRUltrasoundMachine::OnRep_ActiveFlipbook()
@@ -1598,6 +1616,7 @@ void AEMRUltrasoundMachine::ResetExamForNextPathology()
 
     RefreshTargetSocketForActivePathology();
     RefreshSliderWidget();
+    UpdateSliderWidgetState();
     UpdateScreenMaterial();
     ForceNetUpdate();
 }
@@ -1932,6 +1951,48 @@ void AEMRUltrasoundMachine::UpdateSliderWidgetState()
     {
         SliderWidget->UpdateFromMachine();
     }
+    UpdateSliderIndicatorState();
+}
+
+void AEMRUltrasoundMachine::InitializeSliderIndicatorMaterials()
+{
+    SliderIndicatorMIDs.Reset();
+    SliderIndicatorMIDs.SetNum(3);
+
+    for (int32 Index = 0; Index < 3; ++Index)
+    {
+        UStaticMeshComponent* Indicator = GetSliderIndicatorComponentByIndex(Index);
+        if (!Indicator)
+        {
+            continue;
+        }
+
+        UMaterialInterface* BaseMaterial = SliderIndicatorMaterial;
+        if (!BaseMaterial)
+        {
+            continue;
+        }
+
+        UMaterialInstanceDynamic* MID = Indicator->CreateDynamicMaterialInstance(0, BaseMaterial);
+        SliderIndicatorMIDs[Index] = MID;
+    }
+}
+
+void AEMRUltrasoundMachine::UpdateSliderIndicatorState()
+{
+    const bool bHasActivePathology = CurrentPatient && ActivePathologyTag.IsValid();
+    for (int32 Index = 0; Index < 3; ++Index)
+    {
+        UMaterialInstanceDynamic* MID = SliderIndicatorMIDs.IsValidIndex(Index) ? SliderIndicatorMIDs[Index] : nullptr;
+        if (!MID)
+        {
+            continue;
+        }
+
+        const bool bLocked = bHasActivePathology && IsSliderLocked(Index);
+        const FLinearColor TargetColor = bLocked ? SliderIndicatorDoneColor : SliderIndicatorOffColor;
+        MID->SetVectorParameterValue(SliderIndicatorEmissiveParamName, TargetColor);
+    }
 }
 
 void AEMRUltrasoundMachine::UpdateKnobRotations()
@@ -1977,6 +2038,21 @@ UStaticMeshComponent* AEMRUltrasoundMachine::GetKnobComponentByIndex(int32 Index
         return SliderKnob3Mesh;
     default:
         return SliderKnob1Mesh;
+    }
+}
+
+UStaticMeshComponent* AEMRUltrasoundMachine::GetSliderIndicatorComponentByIndex(int32 Index) const
+{
+    switch (Index)
+    {
+    case 0:
+        return SliderIndicator1Mesh;
+    case 1:
+        return SliderIndicator2Mesh;
+    case 2:
+        return SliderIndicator3Mesh;
+    default:
+        return SliderIndicator1Mesh;
     }
 }
 
