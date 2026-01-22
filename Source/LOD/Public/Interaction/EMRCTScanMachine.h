@@ -14,6 +14,9 @@ class UAnimMontage;
 class UPrimitiveComponent;
 class AEMRPlayerCharacter;
 class AEMRPatient;
+class UWidgetComponent;
+class UEMRPatientUIController;
+class UEMRTriagePatientCard;
 struct FGameplayEventData;
 
 UCLASS()
@@ -60,6 +63,9 @@ protected:
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|CTScan|Components")
     TObjectPtr<UArrowComponent> OperatorExitPoint = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|CTScan|Components")
+    TObjectPtr<UWidgetComponent> PatientCardWidgetComponent = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|Input")
     TObjectPtr<UInputMappingContext> ExamInputMappingContext = nullptr;
@@ -154,6 +160,8 @@ private:
     bool TrySendExamGameplayEvent(AEMRPlayerCharacter* Operator, const FGameplayEventData& EventData);
     void PlayPatientEnterMontageFor(AEMRPatient* Patient);
     void StopPatientEnterMontageFor(AEMRPatient* Patient);
+    void RefreshPatientCardWidget();
+    UEMRTriagePatientCard* ResolvePatientCardWidget();
 
     int32 TableDirection = 1;
     bool bHasCachedBaseLocation = false;
@@ -168,4 +176,11 @@ private:
     TWeakObjectPtr<AEMRPatient> CachedPatientTransformOwner;
     FTransform CachedPatientTransform;
     bool bHasCachedPatientTransform = false;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UEMRPatientUIController> PatientCardUIController = nullptr;
+    UPROPERTY(Transient)
+    TWeakObjectPtr<UEMRTriagePatientCard> CachedPatientCardWidget;
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRPatient> CachedPatientCardPatient;
 };
