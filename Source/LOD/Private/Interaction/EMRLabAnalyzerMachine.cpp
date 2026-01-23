@@ -13,6 +13,7 @@
 #include "Interaction/EMRLabAnalyzerTube.h"
 #include "Interaction/EMRLabAnalyzerTubeSpawnPoint.h"
 #include "LOD/EMRCollisionChannels.h"
+#include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
 
@@ -66,7 +67,8 @@ void AEMRLabAnalyzerMachine::BeginPlay()
 
     EMR_LAB_LOG(Log, "Machine BeginPlay %s", *GetNameSafe(this));
     ApplyLidRotation();
-    SetActorTickEnabled(bIsSpinning);
+    ApplyTestButtonColors();
+    UpdateTickEnabled();
 
     if (InteractableComponent)
     {
@@ -101,6 +103,12 @@ void AEMRLabAnalyzerMachine::BeginPlay()
 
     CacheSpawnPoint();
     SpawnBalanceTube();
+}
+
+void AEMRLabAnalyzerMachine::OnConstruction(const FTransform& Transform)
+{
+    Super::OnConstruction(Transform);
+    ApplyTestButtonColors();
 }
 
 void AEMRLabAnalyzerMachine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -383,19 +391,22 @@ void AEMRLabAnalyzerMachine::OnRep_LidState()
 void AEMRLabAnalyzerMachine::OnRep_SpinState()
 {
     HandleSpinStateChanged(bIsSpinning);
-    SetActorTickEnabled(bIsSpinning);
+    UpdateTickEnabled();
 }
 
 void AEMRLabAnalyzerMachine::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
 
-    if (!bIsSpinning)
+    if (bIsLidAnimating)
     {
-        return;
+        UpdateLidRotation(DeltaSeconds);
     }
 
-    RotateRotor(DeltaSeconds);
+    if (bIsSpinning)
+    {
+        RotateRotor(DeltaSeconds);
+    }
 }
 
 void AEMRLabAnalyzerMachine::OnRep_SelectedTests()
@@ -759,6 +770,39 @@ void AEMRLabAnalyzerMachine::PlayCue(AEMRPlayerCharacter* Player, const FGamepla
     }
 }
 
+void AEMRLabAnalyzerMachine::ApplyTestButtonColors()
+{
+    if (TestButtons.IsEmpty())
+    {
+        return;
+    }
+
+    for (const FEMRLabAnalyzerTestButtonDef& ButtonDef : TestButtons)
+    {
+        UPrimitiveComponent* ButtonComponent = Cast<UPrimitiveComponent>(ButtonDef.ButtonMesh.GetComponent(this));
+        if (!ButtonComponent)
+        {
+            continue;
+        }
+
+        if (TestButtonMaterial)
+        {
+            ButtonComponent->SetMaterial(0, TestButtonMaterial);
+        }
+
+        if (TestButtonColorParameterName.IsNone())
+        {
+            continue;
+        }
+
+        UMaterialInstanceDynamic* MID = ButtonComponent->CreateDynamicMaterialInstance(0);
+        if (MID)
+        {
+            MID->SetVectorParameterValue(TestButtonColorParameterName, ButtonDef.ButtonColor);
+        }
+    }
+}
+
 void AEMRLabAnalyzerMachine::ApplyLidRotation()
 {
     if (!LidMesh)
@@ -766,8 +810,38 @@ void AEMRLabAnalyzerMachine::ApplyLidRotation()
         return;
     }
 
-    const FRotator TargetRotation = bLidClosed ? LidClosedRotation : LidOpenRotation;
-    LidMesh->SetRelativeRotation(TargetRotation, false, nullptr, ETeleportType::None);
+    TargetLidRotation = bLidClosed ? LidClosedRotation : LidOpenRotation;
+    if (LidInterpSpeed <= 0.0f || LidMesh->GetRelativeRotation().Equals(TargetLidRotation, 0.1f))
+    {
+        LidMesh->SetRelativeRotation(TargetLidRotation, false, nullptr, ETeleportType::None);
+        bIsLidAnimating = false;
+        UpdateTickEnabled();
+        return;
+    }
+
+    bIsLidAnimating = true;
+    UpdateTickEnabled();
+}
+
+void AEMRLabAnalyzerMachine::UpdateLidRotation(float DeltaSeconds)
+{
+    if (!LidMesh)
+    {
+        bIsLidAnimating = false;
+        UpdateTickEnabled();
+        return;
+    }
+
+    const FRotator CurrentRotation = LidMesh->GetRelativeRotation();
+    const FRotator NewRotation = FMath::RInterpTo(CurrentRotation, TargetLidRotation, DeltaSeconds, LidInterpSpeed);
+    LidMesh->SetRelativeRotation(NewRotation, false, nullptr, ETeleportType::None);
+
+    if (NewRotation.Equals(TargetLidRotation, 0.1f))
+    {
+        LidMesh->SetRelativeRotation(TargetLidRotation, false, nullptr, ETeleportType::None);
+        bIsLidAnimating = false;
+        UpdateTickEnabled();
+    }
 }
 
 void AEMRLabAnalyzerMachine::RotateRotor(float DeltaSeconds)
@@ -780,6 +854,11 @@ void AEMRLabAnalyzerMachine::RotateRotor(float DeltaSeconds)
     const float DeltaYaw = RotorDegreesPerSecond * DeltaSeconds;
     const FRotator DeltaRotation(0.0f, DeltaYaw, 0.0f);
     CentrifugeRotorMesh->AddRelativeRotation(DeltaRotation, false, nullptr, ETeleportType::None);
+}
+
+void AEMRLabAnalyzerMachine::UpdateTickEnabled()
+{
+    SetActorTickEnabled(bIsSpinning || bIsLidAnimating);
 }
 
 void AEMRLabAnalyzerMachine::PlayCueForNearbyPlayers(const FGameplayTag& CueTag)

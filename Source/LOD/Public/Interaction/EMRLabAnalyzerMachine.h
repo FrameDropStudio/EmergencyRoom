@@ -12,6 +12,7 @@ class UStaticMeshComponent;
 class USceneComponent;
 class UPrimitiveComponent;
 class UEMRInteractableComponent;
+class UMaterialInterface;
 class AEMRPlayerCharacter;
 class AEMRPatient;
 class AEMRLabAnalyzerTube;
@@ -23,7 +24,7 @@ struct FEMRLabAnalyzerTestButtonDef
     GENERATED_BODY()
 
     UPROPERTY(EditAnywhere, Category = "EMR", meta = (UseComponentPicker, AllowedClasses = "/Script/Engine.PrimitiveComponent"))
-    FComponentReference ButtonMesh;
+FComponentReference ButtonMesh;
 
     UPROPERTY(EditAnywhere, Category = "EMR", meta = (Categories = "EMR.Abilities.Exam"))
     FGameplayTag TestTag;
@@ -75,6 +76,7 @@ public:
 
 protected:
     virtual void BeginPlay() override;
+    virtual void OnConstruction(const FTransform& Transform) override;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|LabAnalyzer|Components")
     TObjectPtr<UStaticMeshComponent> MachineMesh = nullptr;
@@ -90,6 +92,12 @@ protected:
 
     UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Components")
     TArray<FEMRLabAnalyzerTestButtonDef> TestButtons;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Components")
+    TObjectPtr<UMaterialInterface> TestButtonMaterial = nullptr;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Components")
+    FName TestButtonColorParameterName = TEXT("Color");
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "EMR|LabAnalyzer|Components", meta = (UseComponentPicker, AllowedClasses = "/Script/Engine.SceneComponent"))
     TArray<FComponentReference> TubeSlotAnchors;
@@ -123,6 +131,9 @@ protected:
 
     UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Lid")
     FRotator LidClosedRotation = FRotator::ZeroRotator;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Lid", meta = (ClampMin = "0.0"))
+    float LidInterpSpeed = 6.0f;
 
     UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Spin", meta = (ClampMin = "0.0"))
     float RotorDegreesPerSecond = 720.0f;
@@ -197,10 +208,13 @@ private:
     void AssignTubeToSlot(AEMRLabAnalyzerTube* Tube, int32 SlotIndex);
     void RemoveTubeFromSlot(AEMRLabAnalyzerTube* Tube);
     void PlayCue(AEMRPlayerCharacter* Player, const FGameplayTag& CueTag);
+    void ApplyTestButtonColors();
     void ApplyLidRotation();
+    void UpdateLidRotation(float DeltaSeconds);
     void RotateRotor(float DeltaSeconds);
     void PlayCueForNearbyPlayers(const FGameplayTag& CueTag);
     FGameplayTagContainer GetLabTestsForPatient(AEMRPatient* Patient, const FGameplayTag& ExamTag) const;
+    void UpdateTickEnabled();
 
     TWeakObjectPtr<AEMRPlayerCharacter> CurrentOperator;
     TWeakObjectPtr<AEMRLabAnalyzerTubeSpawnPoint> CachedSpawnPoint;
@@ -219,4 +233,6 @@ private:
     TMap<TWeakObjectPtr<AEMRPatient>, TObjectPtr<AEMRLabAnalyzerTube>> SpawnedTubesByPatient;
 
     FTimerHandle SpinTimerHandle;
+    FRotator TargetLidRotation = FRotator::ZeroRotator;
+    bool bIsLidAnimating = false;
 };
