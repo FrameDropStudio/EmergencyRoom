@@ -41,6 +41,7 @@ public:
     AEMRLabAnalyzerMachine();
 
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+    virtual void Tick(float DeltaSeconds) override;
     virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
     virtual FText GetInteractableDisplayName_Implementation() const override;
     virtual bool IsInteractableEnabled_Implementation() const override;
@@ -117,6 +118,39 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Timing", meta = (ClampMin = "0.1"))
     float SpinDuration = 3.0f;
 
+    UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Lid")
+    FRotator LidOpenRotation = FRotator::ZeroRotator;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Lid")
+    FRotator LidClosedRotation = FRotator::ZeroRotator;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Spin", meta = (ClampMin = "0.0"))
+    float RotorDegreesPerSecond = 720.0f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Cue", meta = (ClampMin = "0.0"))
+    float CueRadius = 2000.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag LidOpenCueTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag LidCloseCueTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag TubeInsertedCueTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag TestButtonCueTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag StartAcceptedCueTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag StartRejectedCueTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag RunningCueTag;
+
     UPROPERTY(ReplicatedUsing = OnRep_LidState, VisibleAnywhere, Category = "EMR|LabAnalyzer|State")
     bool bLidClosed = false;
 
@@ -163,6 +197,9 @@ private:
     void AssignTubeToSlot(AEMRLabAnalyzerTube* Tube, int32 SlotIndex);
     void RemoveTubeFromSlot(AEMRLabAnalyzerTube* Tube);
     void PlayCue(AEMRPlayerCharacter* Player, const FGameplayTag& CueTag);
+    void ApplyLidRotation();
+    void RotateRotor(float DeltaSeconds);
+    void PlayCueForNearbyPlayers(const FGameplayTag& CueTag);
     FGameplayTagContainer GetLabTestsForPatient(AEMRPatient* Patient, const FGameplayTag& ExamTag) const;
 
     TWeakObjectPtr<AEMRPlayerCharacter> CurrentOperator;

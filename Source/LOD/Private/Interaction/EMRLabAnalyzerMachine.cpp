@@ -18,7 +18,8 @@
 
 AEMRLabAnalyzerMachine::AEMRLabAnalyzerMachine()
 {
-    PrimaryActorTick.bCanEverTick = false;
+    PrimaryActorTick.bCanEverTick = true;
+    SetActorTickEnabled(false);
     bReplicates = true;
 
     MachineMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MachineMesh"));
@@ -64,6 +65,8 @@ void AEMRLabAnalyzerMachine::BeginPlay()
     Super::BeginPlay();
 
     EMR_LAB_LOG(Log, "Machine BeginPlay %s", *GetNameSafe(this));
+    ApplyLidRotation();
+    SetActorTickEnabled(bIsSpinning);
 
     if (InteractableComponent)
     {
@@ -171,7 +174,7 @@ void AEMRLabAnalyzerMachine::StopExam(AEMRPlayerCharacter* Player, bool bFromCan
 
 void AEMRLabAnalyzerMachine::HandleStartButtonPressed(AEMRPlayerCharacter* Player)
 {
-    if (!HasAuthority() || !Player || CurrentOperator.Get() != Player)
+    if (!HasAuthority() || !Player)
     {
         return;
     }
@@ -179,6 +182,7 @@ void AEMRLabAnalyzerMachine::HandleStartButtonPressed(AEMRPlayerCharacter* Playe
     if (bIsSpinning || !bLidClosed)
     {
         EMR_LAB_LOG(Log, "StartButton ignored: spinning=%s lidClosed=%s", bIsSpinning ? TEXT("true") : TEXT("false"), bLidClosed ? TEXT("true") : TEXT("false"));
+        PlayCueForNearbyPlayers(StartRejectedCueTag);
         return;
     }
 
@@ -190,15 +194,19 @@ void AEMRLabAnalyzerMachine::HandleStartButtonPressed(AEMRPlayerCharacter* Playe
             bBalanced ? TEXT("true") : TEXT("false"),
             bHasPatientTube ? TEXT("true") : TEXT("false"),
             InsertedTubes.Num());
-        PlayCue(Player, UnbalancedCueTag);
+        PlayCueForNearbyPlayers(StartRejectedCueTag);
+        PlayCueForNearbyPlayers(UnbalancedCueTag);
         return;
     }
 
     EMR_LAB_LOG(Log, "StartButton accepted: tests=%s", *SelectedTests.ToStringSimple());
+    CurrentOperator = Player;
     bIsSpinning = true;
     OnRep_SpinState();
     UpdateTubeInteractionLocks();
     ForceNetUpdate();
+    PlayCueForNearbyPlayers(StartAcceptedCueTag);
+    PlayCueForNearbyPlayers(RunningCueTag);
 
     if (UWorld* World = GetWorld())
     {
@@ -208,7 +216,7 @@ void AEMRLabAnalyzerMachine::HandleStartButtonPressed(AEMRPlayerCharacter* Playe
 
 void AEMRLabAnalyzerMachine::HandleLidTogglePressed(AEMRPlayerCharacter* Player)
 {
-    if (!HasAuthority() || !Player || CurrentOperator.Get() != Player)
+    if (!HasAuthority() || !Player)
     {
         return;
     }
@@ -222,13 +230,14 @@ void AEMRLabAnalyzerMachine::HandleLidTogglePressed(AEMRPlayerCharacter* Player)
     bLidClosed = !bLidClosed;
     EMR_LAB_LOG(Log, "LidToggle nowClosed=%s", bLidClosed ? TEXT("true") : TEXT("false"));
     OnRep_LidState();
+    PlayCueForNearbyPlayers(bLidClosed ? LidCloseCueTag : LidOpenCueTag);
     UpdateTubeInteractionLocks();
     ForceNetUpdate();
 }
 
 void AEMRLabAnalyzerMachine::HandleTestButtonPressed(AEMRPlayerCharacter* Player, const FGameplayTag& TestTag)
 {
-    if (!HasAuthority() || !Player || CurrentOperator.Get() != Player)
+    if (!HasAuthority() || !Player)
     {
         return;
     }
@@ -256,6 +265,7 @@ void AEMRLabAnalyzerMachine::HandleTestButtonPressed(AEMRPlayerCharacter* Player
     }
 
     OnRep_SelectedTests();
+    PlayCueForNearbyPlayers(TestButtonCueTag);
     ForceNetUpdate();
 }
 
@@ -299,6 +309,7 @@ bool AEMRLabAnalyzerMachine::TryInsertTube(AEMRLabAnalyzerTube* Tube)
 
     AssignTubeToSlot(Tube, SlotIndex);
     EMR_LAB_LOG(Log, "InsertTube ok: tube=%s slot=%d", *GetNameSafe(Tube), SlotIndex);
+    PlayCueForNearbyPlayers(TubeInsertedCueTag);
     return true;
 }
 
@@ -366,11 +377,25 @@ void AEMRLabAnalyzerMachine::HandleTubePickedUp(AEMRLabAnalyzerTube* Tube)
 void AEMRLabAnalyzerMachine::OnRep_LidState()
 {
     HandleLidStateChanged(bLidClosed);
+    ApplyLidRotation();
 }
 
 void AEMRLabAnalyzerMachine::OnRep_SpinState()
 {
     HandleSpinStateChanged(bIsSpinning);
+    SetActorTickEnabled(bIsSpinning);
+}
+
+void AEMRLabAnalyzerMachine::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+
+    if (!bIsSpinning)
+    {
+        return;
+    }
+
+    RotateRotor(DeltaSeconds);
 }
 
 void AEMRLabAnalyzerMachine::OnRep_SelectedTests()
@@ -591,7 +616,8 @@ void AEMRLabAnalyzerMachine::HandleSpinCompleted()
 
     SelectedTests.Reset();
     OnRep_SelectedTests();
-    PlayCue(CurrentOperator.Get(), CompletedCueTag);
+    PlayCueForNearbyPlayers(CompletedCueTag);
+    CurrentOperator = nullptr;
     UpdateTubeInteractionLocks();
     ForceNetUpdate();
 }
@@ -730,6 +756,70 @@ void AEMRLabAnalyzerMachine::PlayCue(AEMRPlayerCharacter* Player, const FGamepla
         CueParams.SourceObject = this;
         CueParams.EffectCauser = this;
         ASC->ExecuteGameplayCue(CueTag, CueParams);
+    }
+}
+
+void AEMRLabAnalyzerMachine::ApplyLidRotation()
+{
+    if (!LidMesh)
+    {
+        return;
+    }
+
+    const FRotator TargetRotation = bLidClosed ? LidClosedRotation : LidOpenRotation;
+    LidMesh->SetRelativeRotation(TargetRotation, false, nullptr, ETeleportType::None);
+}
+
+void AEMRLabAnalyzerMachine::RotateRotor(float DeltaSeconds)
+{
+    if (!CentrifugeRotorMesh || RotorDegreesPerSecond <= 0.0f)
+    {
+        return;
+    }
+
+    const float DeltaYaw = RotorDegreesPerSecond * DeltaSeconds;
+    const FRotator DeltaRotation(0.0f, DeltaYaw, 0.0f);
+    CentrifugeRotorMesh->AddRelativeRotation(DeltaRotation, false, nullptr, ETeleportType::None);
+}
+
+void AEMRLabAnalyzerMachine::PlayCueForNearbyPlayers(const FGameplayTag& CueTag)
+{
+    if (!HasAuthority() || !CueTag.IsValid())
+    {
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    const FVector Origin = GetActorLocation();
+    const float Radius = FMath::Max(0.0f, CueRadius);
+    const float RadiusSq = Radius * Radius;
+
+    for (TActorIterator<AEMRPlayerCharacter> It(World); It; ++It)
+    {
+        AEMRPlayerCharacter* Player = *It;
+        if (!Player)
+        {
+            continue;
+        }
+
+        if (FVector::DistSquared(Player->GetActorLocation(), Origin) > RadiusSq)
+        {
+            continue;
+        }
+
+        if (UAbilitySystemComponent* ASC = Player->GetAbilitySystemComponent())
+        {
+            FGameplayCueParameters CueParams;
+            CueParams.Location = Origin;
+            CueParams.SourceObject = this;
+            CueParams.EffectCauser = this;
+            ASC->ExecuteGameplayCue(CueTag, CueParams);
+        }
     }
 }
 

@@ -74,6 +74,11 @@ namespace
             }
         }
     }
+
+    AEMRLabAnalyzerMachine* ResolveLabAnalyzerFromHit(const UPrimitiveComponent* HitComponent)
+    {
+        return HitComponent ? Cast<AEMRLabAnalyzerMachine>(HitComponent->GetOwner()) : nullptr;
+    }
 }
 
 static const TCHAR* GetNetModeLabel(ENetMode NetMode)
@@ -816,16 +821,13 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
             return;
         }
 
-        if (ActiveLabAnalyzerMachine.IsValid())
+        if (TryHandleLabAnalyzerButtonSelect(EAbilityInputID::Confirm))
         {
-            if (TryHandleLabAnalyzerButtonSelect(EAbilityInputID::Confirm))
-            {
-                return;
-            }
-
-            TryHandleWorldWidgetClick(EAbilityInputID::Confirm);
             return;
         }
+
+        TryHandleWorldWidgetClick(EAbilityInputID::Confirm);
+        return;
     }
 
     if (TryHandleXRayCancelInput(AbilityInputID))
@@ -2224,12 +2226,6 @@ bool AEMRPlayerCharacter::TryHandleLabAnalyzerButtonSelect(EAbilityInputID Abili
         return false;
     }
 
-    AEMRLabAnalyzerMachine* Machine = ActiveLabAnalyzerMachine.Get();
-    if (!Machine)
-    {
-        return false;
-    }
-
     EMR_LAB_LOG(Log, "LabAnalyzer confirm input trace");
     const FVector TraceStart = Camera->GetComponentLocation();
     const FVector TraceEnd = TraceStart + (Camera->GetForwardVector() * WorldWidgetInteractionDistance);
@@ -2248,6 +2244,12 @@ bool AEMRPlayerCharacter::TryHandleLabAnalyzerButtonSelect(EAbilityInputID Abili
     {
         const UPrimitiveComponent* HitComponent = Hit.GetComponent();
         if (!HitComponent)
+        {
+            continue;
+        }
+
+        AEMRLabAnalyzerMachine* Machine = ResolveLabAnalyzerFromHit(HitComponent);
+        if (!Machine)
         {
             continue;
         }
