@@ -54,13 +54,35 @@ void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const T
 
     RemoveReturnToReceptionTag(Patient);
 
-	if (ExamTags.Num() == 0)
-	{
-		UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem] No exam tags provided"));
-		return;
-	}
-	
-	
+    if (ExamTags.Num() == 0)
+    {
+        UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem] No exam tags provided"));
+        return;
+    }
+
+    bool bLabAnalyzerOnly = true;
+    for (const FGameplayTag& ExamTag : ExamTags)
+    {
+        if (!ExamTag.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root))
+        {
+            bLabAnalyzerOnly = false;
+            break;
+        }
+    }
+
+    bool bAssignedLabBed = false;
+    if (bLabAnalyzerOnly)
+    {
+        if (UEMRTreatmentSubsystem* TreatmentSubsystem = GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>())
+        {
+            if (TreatmentSubsystem->HasAvailableBed())
+            {
+                bAssignedLabBed = TreatmentSubsystem->TryAssignPatientToBedForExam(Patient);
+            }
+        }
+    }
+
+    
     // Add Patient to Queues
     for (const FGameplayTag& ExamTag : ExamTags)
     {
@@ -70,7 +92,12 @@ void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const T
         ApplyQueueTagToPatient(Patient, ExamTag);
 
         const FGameplayTag MachineTag = GetMachineTagForExam(ExamTag);
-        AssignExamWaitingSeat(Patient, MachineTag);
+        if (!bAssignedLabBed || !ExamTag.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root))
+        {
+            AssignExamWaitingSeat(Patient, MachineTag);
+        }
+
+        OnPatientQueuedForExam.Broadcast(Patient, ExamTag);
 
         if (ExamTag.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
         {
@@ -297,6 +324,34 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
     {
         if (!bPatientIsLeaving)
         {
+            bool bLabOnlyRemaining = true;
+            const FGameplayTagContainer MissingExams = GetMissingRequiredExamsForPatient(Patient);
+            if (!MissingExams.IsEmpty())
+            {
+                for (const FGameplayTag& MissingTag : MissingExams)
+                {
+                    if (!MissingTag.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root))
+                    {
+                        bLabOnlyRemaining = false;
+                        break;
+                    }
+                }
+            }
+
+            if (bLabOnlyRemaining)
+            {
+                if (UEMRTreatmentSubsystem* TreatmentSubsystem = GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>())
+                {
+                    if (TreatmentSubsystem->HasAvailableBed())
+                    {
+                        if (TreatmentSubsystem->TryAssignPatientToBedForExam(Patient))
+                        {
+                            ReleaseExamWaitingSeat(Patient, EMRTags::Machine::LabAnalyzer);
+                        }
+                    }
+                }
+            }
+
             ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingExam);
         }
     }
@@ -956,8 +1011,15 @@ void UEMRExamQueueSubsystem::TransitionPatientToTreatment(AEMRPatient* Patient)
     UEMRTreatmentSubsystem* TreatmentSubsystem = GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>();
     if (TreatmentSubsystem)
     {
-                TreatmentSubsystem->AddPatientToTreatmentQueue(Patient);
-        Patient->SetCanReceiveTreatment(true);
+        if (TreatmentSubsystem->IsPatientAssignedToBed(Patient))
+        {
+            TreatmentSubsystem->PromoteExamWaitingPatientToTreatment(Patient);
+        }
+        else
+        {
+            TreatmentSubsystem->AddPatientToTreatmentQueue(Patient);
+            Patient->SetCanReceiveTreatment(true);
+        }
 	
     	
     	UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();

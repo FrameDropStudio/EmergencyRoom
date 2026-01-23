@@ -16,6 +16,8 @@
 #include "Interaction/EMRXRayMachine.h"
 #include "Interaction/EMRUltrasoundMachine.h"
 #include "Interaction/EMRCTScanMachine.h"
+#include "Interaction/EMRLabAnalyzerMachine.h"
+#include "EMRLabAnalyzerLog.h"
 #include "GAS/Abilities/EMRGameplayAbility_PerformXRay.h"
 #include "Shop/EMRItemActor.h"
 #include "Shop/EMRItemData.h"
@@ -813,6 +815,17 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
             TryHandleWorldWidgetClick(EAbilityInputID::Confirm);
             return;
         }
+
+        if (ActiveLabAnalyzerMachine.IsValid())
+        {
+            if (TryHandleLabAnalyzerButtonSelect(EAbilityInputID::Confirm))
+            {
+                return;
+            }
+
+            TryHandleWorldWidgetClick(EAbilityInputID::Confirm);
+            return;
+        }
     }
 
     if (TryHandleXRayCancelInput(AbilityInputID))
@@ -826,6 +839,11 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
     }
 
     if (TryHandleCTScanCancelInput(AbilityInputID))
+    {
+        return;
+    }
+
+    if (TryHandleLabAnalyzerCancelInput(AbilityInputID))
     {
         return;
     }
@@ -949,6 +967,23 @@ bool AEMRPlayerCharacter::TryHandleCTScanCancelInput(EAbilityInputID AbilityInpu
     return true;
 }
 
+bool AEMRPlayerCharacter::TryHandleLabAnalyzerCancelInput(EAbilityInputID AbilityInputID)
+{
+    if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Cancel)
+    {
+        return false;
+    }
+
+    if (!ActiveLabAnalyzerMachine.IsValid())
+    {
+        return false;
+    }
+
+    EMR_LAB_LOG(Log, "Player cancel lab exam player=%s", *GetNameSafe(this));
+    Server_RequestLabAnalyzerExit(ActiveLabAnalyzerMachine.Get());
+    return true;
+}
+
 void AEMRPlayerCharacter::Server_RequestReceptionUnseat_Implementation(AEMRReceptionMachine* ReceptionMachine)
 {
     if (!HasAuthority() || !ReceptionMachine)
@@ -1054,6 +1089,50 @@ void AEMRPlayerCharacter::Server_HandleCTScanButtonPressed_Implementation(AEMRCT
     {
         Machine->HandleValidateButtonPressed(this);
     }
+}
+
+void AEMRPlayerCharacter::Server_RequestLabAnalyzerExit_Implementation(AEMRLabAnalyzerMachine* Machine)
+{
+    if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    EMR_LAB_LOG(Log, "Server_RequestLabAnalyzerExit player=%s machine=%s", *GetNameSafe(this), *GetNameSafe(Machine));
+    Machine->StopExam(this, true);
+}
+
+void AEMRPlayerCharacter::Server_HandleLabAnalyzerStartPressed_Implementation(AEMRLabAnalyzerMachine* Machine)
+{
+    if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    EMR_LAB_LOG(Log, "Server_StartPressed player=%s machine=%s", *GetNameSafe(this), *GetNameSafe(Machine));
+    Machine->HandleStartButtonPressed(this);
+}
+
+void AEMRPlayerCharacter::Server_HandleLabAnalyzerLidPressed_Implementation(AEMRLabAnalyzerMachine* Machine)
+{
+    if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    EMR_LAB_LOG(Log, "Server_LidPressed player=%s machine=%s", *GetNameSafe(this), *GetNameSafe(Machine));
+    Machine->HandleLidTogglePressed(this);
+}
+
+void AEMRPlayerCharacter::Server_HandleLabAnalyzerTestButtonPressed_Implementation(AEMRLabAnalyzerMachine* Machine, FGameplayTag TestTag)
+{
+    if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    EMR_LAB_LOG(Log, "Server_TestButtonPressed player=%s machine=%s tag=%s", *GetNameSafe(this), *GetNameSafe(Machine), *TestTag.ToString());
+    Machine->HandleTestButtonPressed(this, TestTag);
 }
 
 void AEMRPlayerCharacter::Server_NotifyUltrasoundCompletionCueFinished_Implementation(AEMRUltrasoundMachine* Machine, bool bCanceled)
@@ -1406,6 +1485,95 @@ void AEMRPlayerCharacter::Client_EndCTScanExam_Implementation(AEMRCTScanMachine*
 
     ActiveCTScanMachine.Reset();
     ActiveCTScanInputMappingContext = nullptr;
+}
+
+void AEMRPlayerCharacter::Client_BeginLabAnalyzerExam_Implementation(AEMRLabAnalyzerMachine* Machine, UInputMappingContext* ExamIMC)
+{
+    ActiveLabAnalyzerMachine = Machine;
+    ActiveLabAnalyzerInputMappingContext = ExamIMC;
+
+    EMR_LAB_LOG(Log, "Client_BeginLabAnalyzerExam player=%s machine=%s", *GetNameSafe(this), *GetNameSafe(Machine));
+    if (!IsLocallyControlled())
+    {
+        return;
+    }
+
+    APlayerController* PlayerController = CachedPlayerController.Get();
+    if (!PlayerController)
+    {
+        PlayerController = Cast<APlayerController>(GetController());
+    }
+
+    if (!PlayerController)
+    {
+        return;
+    }
+
+    {
+        FInputModeGameOnly InputMode;
+        PlayerController->SetInputMode(InputMode);
+        PlayerController->bShowMouseCursor = false;
+    }
+
+    if (ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer())
+    {
+        if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+        {
+            if (GameplayInputMappingContext)
+            {
+                InputSubsystem->RemoveMappingContext(GameplayInputMappingContext);
+            }
+
+            if (ExamIMC)
+            {
+                constexpr int32 LabAnalyzerMappingPriority = 1;
+                InputSubsystem->AddMappingContext(ExamIMC, LabAnalyzerMappingPriority);
+            }
+            else if (GameplayInputMappingContext)
+            {
+                InputSubsystem->AddMappingContext(GameplayInputMappingContext, 0);
+            }
+        }
+    }
+}
+
+void AEMRPlayerCharacter::Client_EndLabAnalyzerExam_Implementation(AEMRLabAnalyzerMachine* Machine)
+{
+    EMR_LAB_LOG(Log, "Client_EndLabAnalyzerExam player=%s machine=%s", *GetNameSafe(this), *GetNameSafe(Machine));
+    if (IsLocallyControlled())
+    {
+        APlayerController* PlayerController = CachedPlayerController.Get();
+        if (!PlayerController)
+        {
+            PlayerController = Cast<APlayerController>(GetController());
+        }
+
+        if (PlayerController)
+        {
+            FInputModeGameOnly InputMode;
+            PlayerController->SetInputMode(InputMode);
+            PlayerController->bShowMouseCursor = false;
+
+            if (ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer())
+            {
+                if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+                {
+                    if (ActiveLabAnalyzerInputMappingContext)
+                    {
+                        InputSubsystem->RemoveMappingContext(ActiveLabAnalyzerInputMappingContext);
+                    }
+
+                    if (GameplayInputMappingContext)
+                    {
+                        InputSubsystem->AddMappingContext(GameplayInputMappingContext, 0);
+                    }
+                }
+            }
+        }
+    }
+
+    ActiveLabAnalyzerMachine.Reset();
+    ActiveLabAnalyzerInputMappingContext = nullptr;
 }
 
 void AEMRPlayerCharacter::HandleXRayMoveLeftStarted(const FInputActionValue& InputActionValue)
@@ -2037,6 +2205,71 @@ bool AEMRPlayerCharacter::TryHandleCTScanButtonSelect(EAbilityInputID AbilityInp
         if (ButtonIndex != INDEX_NONE)
         {
             Server_HandleCTScanButtonPressed(Machine, ButtonIndex);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool AEMRPlayerCharacter::TryHandleLabAnalyzerButtonSelect(EAbilityInputID AbilityInputID)
+{
+    if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Confirm)
+    {
+        return false;
+    }
+
+    if (!GetWorld() || !Camera)
+    {
+        return false;
+    }
+
+    AEMRLabAnalyzerMachine* Machine = ActiveLabAnalyzerMachine.Get();
+    if (!Machine)
+    {
+        return false;
+    }
+
+    EMR_LAB_LOG(Log, "LabAnalyzer confirm input trace");
+    const FVector TraceStart = Camera->GetComponentLocation();
+    const FVector TraceEnd = TraceStart + (Camera->GetForwardVector() * WorldWidgetInteractionDistance);
+    FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(LabAnalyzerButtonSelectTrace), false, this);
+    QueryParams.AddIgnoredActor(this);
+
+    TArray<FHitResult> HitResults;
+    const bool bHit = GetWorld()->LineTraceMultiByChannel(HitResults, TraceStart, TraceEnd, WorldWidgetInteractionTraceChannel, QueryParams);
+    if (!bHit || HitResults.IsEmpty())
+    {
+        EMR_LAB_LOG(Log, "LabAnalyzer trace miss");
+        return false;
+    }
+
+    for (const FHitResult& Hit : HitResults)
+    {
+        const UPrimitiveComponent* HitComponent = Hit.GetComponent();
+        if (!HitComponent)
+        {
+            continue;
+        }
+
+        EMR_LAB_LOG(Log, "LabAnalyzer trace hit %s", *GetNameSafe(HitComponent));
+
+        if (Machine->IsStartButtonComponent(HitComponent))
+        {
+            Server_HandleLabAnalyzerStartPressed(Machine);
+            return true;
+        }
+
+        if (Machine->IsLidComponent(HitComponent))
+        {
+            Server_HandleLabAnalyzerLidPressed(Machine);
+            return true;
+        }
+
+        FGameplayTag TestTag;
+        if (Machine->GetTestTagForComponent(HitComponent, TestTag))
+        {
+            Server_HandleLabAnalyzerTestButtonPressed(Machine, TestTag);
             return true;
         }
     }

@@ -51,6 +51,7 @@ struct FEMRExamRequirementCacheEntry
 
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientAddedToExamQueue, FGameplayTag, ExamTag);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnPatientQueuedForExam, AEMRPatient*, Patient, FGameplayTag, ExamTag);
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnExamCompleted, FGameplayTag, ExamTag);
 
@@ -73,6 +74,9 @@ public:
 
     UPROPERTY(BlueprintAssignable, Category = "EMR|ExamQueue")
     FOnPatientAddedToExamQueue OnPatientAddedToExamQueue;
+
+    UPROPERTY(BlueprintAssignable, Category = "EMR|ExamQueue")
+    FOnPatientQueuedForExam OnPatientQueuedForExam;
 
 	UPROPERTY(BlueprintAssignable, Category = "EMR|ExamQueue")
 	FOnExamCompleted OnExamCompleted;

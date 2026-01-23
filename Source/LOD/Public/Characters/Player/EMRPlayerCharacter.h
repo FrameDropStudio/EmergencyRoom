@@ -39,6 +39,7 @@ class AEMRReceptionMachine;
 class AEMRXRayMachine;
 class AEMRUltrasoundMachine;
 class AEMRCTScanMachine;
+class AEMRLabAnalyzerMachine;
 class AEMRHubTabletActor;
 class AEMRNightShiftGameState;
 struct FHitResult;
@@ -126,6 +127,17 @@ public:
     UFUNCTION(Server, Reliable)
     void Server_HandleCTScanButtonPressed(AEMRCTScanMachine* Machine, int32 ButtonIndex);
 
+    UFUNCTION(Server, Reliable)
+    void Server_RequestLabAnalyzerExit(AEMRLabAnalyzerMachine* Machine);
+
+    UFUNCTION(Server, Reliable)
+    void Server_HandleLabAnalyzerStartPressed(AEMRLabAnalyzerMachine* Machine);
+
+    UFUNCTION(Server, Reliable)
+    void Server_HandleLabAnalyzerLidPressed(AEMRLabAnalyzerMachine* Machine);
+
+    UFUNCTION(Server, Reliable)
+    void Server_HandleLabAnalyzerTestButtonPressed(AEMRLabAnalyzerMachine* Machine, FGameplayTag TestTag);
 
 
     UFUNCTION(Client, Reliable)
@@ -146,6 +158,11 @@ public:
     UFUNCTION(Client, Reliable)
     void Client_EndCTScanExam(AEMRCTScanMachine* Machine);
 
+    UFUNCTION(Client, Reliable)
+    void Client_BeginLabAnalyzerExam(AEMRLabAnalyzerMachine* Machine, UInputMappingContext* ExamIMC);
+
+    UFUNCTION(Client, Reliable)
+    void Client_EndLabAnalyzerExam(AEMRLabAnalyzerMachine* Machine);
 
 
     UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
@@ -360,8 +377,10 @@ void AddGameplayMappingContext() const;
     bool TryHandleXRayCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleUltrasoundCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleCTScanCancelInput(EAbilityInputID AbilityInputID);
+    bool TryHandleLabAnalyzerCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleUltrasoundSliderSelect(EAbilityInputID AbilityInputID);
     bool TryHandleCTScanButtonSelect(EAbilityInputID AbilityInputID);
+    bool TryHandleLabAnalyzerButtonSelect(EAbilityInputID AbilityInputID);
     AEMRReceptionMachine* FindSeatedReceptionMachine() const;
     AEMRHubTabletActor* ResolveOwnedHubTablet() const;
 	void UpdateHubRotationBehavior(const AEMRNightShiftGameState* RunGS);
@@ -426,6 +445,12 @@ void AddGameplayMappingContext() const;
 
     UPROPERTY(Transient)
     TObjectPtr<UInputMappingContext> ActiveCTScanInputMappingContext = nullptr;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRLabAnalyzerMachine> ActiveLabAnalyzerMachine;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UInputMappingContext> ActiveLabAnalyzerInputMappingContext = nullptr;
 
 
 

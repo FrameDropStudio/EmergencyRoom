@@ -75,6 +75,10 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Place, "EMR.Event.ItemBox.Place", "Request to place a carried item box");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Use, "EMR.Event.ItemBox.Use", "Request to Use an item box");
 		}
+		namespace LabAnalyzer
+		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(UseTube, "EMR.Event.LabAnalyzer.UseTube", "Request to use a LabAnalyzer tube");
+		}
 	}
 
 	// ------------------------------------------------------------------------
@@ -398,6 +402,19 @@ namespace EMRTags
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ultrasound, "EMR.Patient.ExamCompleted.Ultrasound", "Patient has completed an ultrasound");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrocardiogram, "EMR.Patient.ExamCompleted.Electrocardiogram", "Patient has completed an ECG");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(LabAnalyzer, "EMR.Patient.ExamCompleted.LabAnalyzer", "Patient has completed a laboratory analysis");
+
+			namespace LabAnalyzerTests
+			{
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(CBC, "EMR.Patient.ExamCompleted.LabAnalyzer.CBC", "Patient has completed CBC lab test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrolytes, "EMR.Patient.ExamCompleted.LabAnalyzer.Electrolytes", "Patient has completed Electrolytes lab test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Lactate, "EMR.Patient.ExamCompleted.LabAnalyzer.Lactate", "Patient has completed Lactate lab test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(CRP, "EMR.Patient.ExamCompleted.LabAnalyzer.CRP", "Patient has completed CRP lab test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ddimer, "EMR.Patient.ExamCompleted.LabAnalyzer.Ddimer", "Patient has completed Ddimer lab test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Toxicology, "EMR.Patient.ExamCompleted.LabAnalyzer.Toxicology", "Patient has completed Toxicology lab test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Troponin, "EMR.Patient.ExamCompleted.LabAnalyzer.Troponin", "Patient has completed Troponin lab test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Glucose, "EMR.Patient.ExamCompleted.LabAnalyzer.Glucose", "Patient has completed Glucose lab test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(UrineDipstick, "EMR.Patient.ExamCompleted.LabAnalyzer.UrineDipstick", "Patient has completed Urine dipstick lab test");
+			}
         }
 
         namespace Severity

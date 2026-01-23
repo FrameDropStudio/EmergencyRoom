@@ -1,0 +1,185 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/EngineTypes.h"
+#include "GameplayTagContainer.h"
+#include "GameFramework/Actor.h"
+#include "Interfaces/EMRInteractableInterface.h"
+#include "EMRLabAnalyzerMachine.generated.h"
+
+class UInputMappingContext;
+class UStaticMeshComponent;
+class USceneComponent;
+class UPrimitiveComponent;
+class UEMRInteractableComponent;
+class AEMRPlayerCharacter;
+class AEMRPatient;
+class AEMRLabAnalyzerTube;
+class AEMRLabAnalyzerTubeSpawnPoint;
+
+USTRUCT(BlueprintType)
+struct FEMRLabAnalyzerTestButtonDef
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, Category = "EMR", meta = (UseComponentPicker, AllowedClasses = "/Script/Engine.PrimitiveComponent"))
+    FComponentReference ButtonMesh;
+
+    UPROPERTY(EditAnywhere, Category = "EMR", meta = (Categories = "EMR.Abilities.Exam"))
+    FGameplayTag TestTag;
+
+    UPROPERTY(EditAnywhere, Category = "EMR")
+    FLinearColor ButtonColor = FLinearColor::White;
+};
+
+UCLASS()
+class LOD_API AEMRLabAnalyzerMachine : public AActor, public IEMRInteractableInterface
+{
+    GENERATED_BODY()
+
+public:
+    AEMRLabAnalyzerMachine();
+
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+    virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
+    virtual FText GetInteractableDisplayName_Implementation() const override;
+    virtual bool IsInteractableEnabled_Implementation() const override;
+
+    void TryStartExam(AEMRPlayerCharacter* Player);
+    void StopExam(AEMRPlayerCharacter* Player, bool bFromCancel);
+    void HandleStartButtonPressed(AEMRPlayerCharacter* Player);
+    void HandleLidTogglePressed(AEMRPlayerCharacter* Player);
+    void HandleTestButtonPressed(AEMRPlayerCharacter* Player, const FGameplayTag& TestTag);
+
+    bool TryInsertTube(AEMRLabAnalyzerTube* Tube);
+    bool TryTrashTube(AEMRLabAnalyzerTube* Tube, AEMRPlayerCharacter* Player);
+
+    bool IsStartButtonComponent(const UPrimitiveComponent* Component) const;
+    bool IsLidComponent(const UPrimitiveComponent* Component) const;
+    bool GetTestTagForComponent(const UPrimitiveComponent* Component, FGameplayTag& OutTag) const;
+
+    UFUNCTION(BlueprintPure, Category = "EMR|LabAnalyzer|State")
+    bool IsSpinning() const { return bIsSpinning; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|LabAnalyzer|State")
+    bool IsLidClosed() const { return bLidClosed; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|LabAnalyzer|State")
+    const FGameplayTagContainer& GetSelectedTests() const { return SelectedTests; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|LabAnalyzer|State")
+    AEMRPlayerCharacter* GetCurrentOperator() const { return CurrentOperator.Get(); }
+
+    void HandleTubePickedUp(AEMRLabAnalyzerTube* Tube);
+
+protected:
+    virtual void BeginPlay() override;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|LabAnalyzer|Components")
+    TObjectPtr<UStaticMeshComponent> MachineMesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|LabAnalyzer|Components")
+    TObjectPtr<UStaticMeshComponent> CentrifugeRotorMesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|LabAnalyzer|Components")
+    TObjectPtr<UStaticMeshComponent> LidMesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|LabAnalyzer|Components")
+    TObjectPtr<UStaticMeshComponent> StartButtonMesh = nullptr;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Components")
+    TArray<FEMRLabAnalyzerTestButtonDef> TestButtons;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "EMR|LabAnalyzer|Components", meta = (UseComponentPicker, AllowedClasses = "/Script/Engine.SceneComponent"))
+    TArray<FComponentReference> TubeSlotAnchors;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|LabAnalyzer|Components")
+    TObjectPtr<USceneComponent> BalanceTubeSpawnPoint = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|LabAnalyzer|Components")
+    TObjectPtr<UEMRInteractableComponent> InteractableComponent = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Input")
+    TObjectPtr<UInputMappingContext> ExamInputMappingContext = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Tube")
+    TSubclassOf<AEMRLabAnalyzerTube> PatientTubeClass;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Tube")
+    TSubclassOf<AEMRLabAnalyzerTube> BalanceTubeClass;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag UnbalancedCueTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag CompletedCueTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Timing", meta = (ClampMin = "0.1"))
+    float SpinDuration = 3.0f;
+
+    UPROPERTY(ReplicatedUsing = OnRep_LidState, VisibleAnywhere, Category = "EMR|LabAnalyzer|State")
+    bool bLidClosed = false;
+
+    UPROPERTY(ReplicatedUsing = OnRep_SpinState, VisibleAnywhere, Category = "EMR|LabAnalyzer|State")
+    bool bIsSpinning = false;
+
+    UPROPERTY(ReplicatedUsing = OnRep_SelectedTests, VisibleAnywhere, Category = "EMR|LabAnalyzer|State")
+    FGameplayTagContainer SelectedTests;
+
+    UFUNCTION()
+    void OnRep_LidState();
+
+    UFUNCTION()
+    void OnRep_SpinState();
+
+    UFUNCTION()
+    void OnRep_SelectedTests();
+
+    UFUNCTION(BlueprintImplementableEvent, Category = "EMR|LabAnalyzer")
+    void HandleLidStateChanged(bool bNowClosed);
+
+    UFUNCTION(BlueprintImplementableEvent, Category = "EMR|LabAnalyzer")
+    void HandleSpinStateChanged(bool bNowSpinning);
+
+    UFUNCTION(BlueprintImplementableEvent, Category = "EMR|LabAnalyzer")
+    void HandleSelectedTestsChanged();
+
+private:
+    UFUNCTION()
+    void HandlePatientQueuedForExam(AEMRPatient* Patient, FGameplayTag ExamTag);
+
+    UFUNCTION()
+    void HandleSpawnedTubeDestroyed(AActor* DestroyedActor);
+
+    void CacheSpawnPoint();
+    void CacheTubeSlotAnchors();
+    USceneComponent* GetTubeSlotAnchor(int32 Index) const;
+    FTransform GetSpawnPointTransform() const;
+    void SpawnBalanceTube();
+    void HandleSpinCompleted();
+    void UpdateTubeInteractionLocks();
+    bool IsCentrifugeBalanced(bool& bHasPatientTube) const;
+    int32 FindAvailableSlotIndex() const;
+    void AssignTubeToSlot(AEMRLabAnalyzerTube* Tube, int32 SlotIndex);
+    void RemoveTubeFromSlot(AEMRLabAnalyzerTube* Tube);
+    void PlayCue(AEMRPlayerCharacter* Player, const FGameplayTag& CueTag);
+    FGameplayTagContainer GetLabTestsForPatient(AEMRPatient* Patient, const FGameplayTag& ExamTag) const;
+
+    TWeakObjectPtr<AEMRPlayerCharacter> CurrentOperator;
+    TWeakObjectPtr<AEMRLabAnalyzerTubeSpawnPoint> CachedSpawnPoint;
+    TWeakObjectPtr<AEMRLabAnalyzerTube> BalanceTube;
+
+    UPROPERTY(Transient)
+    TArray<TWeakObjectPtr<USceneComponent>> CachedTubeSlotAnchors;
+
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<AEMRLabAnalyzerTube>> TubeSlots;
+
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<AEMRLabAnalyzerTube>> InsertedTubes;
+
+    UPROPERTY(Transient)
+    TMap<TWeakObjectPtr<AEMRPatient>, TObjectPtr<AEMRLabAnalyzerTube>> SpawnedTubesByPatient;
+
+    FTimerHandle SpinTimerHandle;
+};

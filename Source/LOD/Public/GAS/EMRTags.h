@@ -63,24 +63,28 @@ namespace EMRTags
 	}
 
 	
-    // ------------------------------------------------------------------------
-    // Events
-    // ------------------------------------------------------------------------
-    namespace Event
-    {
-        namespace Item
-        {
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pick);
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Place);
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Use);
-        }
-        namespace ItemBox
-        {
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pick);
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Place);
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Use);
-        }
-    }
+	// ------------------------------------------------------------------------
+	// Events
+	// ------------------------------------------------------------------------
+	namespace Event
+	{
+		namespace Item
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pick);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Place);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Use);
+		}
+		namespace ItemBox
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pick);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Place);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Use);
+		}
+		namespace LabAnalyzer
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(UseTube);
+		}
+	}
 	
 	// ------------------------------------------------------------------------
 	// Attributes
@@ -346,6 +350,19 @@ namespace EMRTags
             UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ultrasound);
             UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrocardiogram);
             UE_DECLARE_GAMEPLAY_TAG_EXTERN(LabAnalyzer);
+
+			namespace LabAnalyzerTests
+			{
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(CBC);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrolytes);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Lactate);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(CRP);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ddimer);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Toxicology);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Troponin);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Glucose);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(UrineDipstick);
+			}
         }
 
 		namespace Severity

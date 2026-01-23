@@ -314,6 +314,79 @@ int32 UEMRTreatmentSubsystem::GetWaitingQueueSize() const
 }
 
 
+bool UEMRTreatmentSubsystem::TryAssignPatientToBedForExam(AEMRPatient* Patient)
+{
+    if (!Patient)
+    {
+        return false;
+    }
+
+    AEMRTreatmentBed* FreeBed = nullptr;
+    for (const auto& Pair : BedAssignmentsMap)
+    {
+        if (Pair.Value == nullptr)
+        {
+            FreeBed = Pair.Key;
+            break;
+        }
+    }
+
+    if (!FreeBed)
+    {
+        return false;
+    }
+
+    if (FindBedAssignedToPatient(Patient))
+    {
+        return true;
+    }
+
+    const AEMRPatient* ExistingPatient = BedAssignmentsMap.FindRef(FreeBed);
+    if (ExistingPatient || FreeBed->IsOccupied())
+    {
+        return false;
+    }
+
+    FreeBed->AssignPatient(Patient);
+    if (FreeBed->GetCurrentPatient() != Patient)
+    {
+        return false;
+    }
+
+    BedAssignmentsMap.Add(FreeBed, Patient);
+
+    if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+    {
+        const FVector PatientWaitPointLocation = FreeBed->GetPatientWaitPointLocation();
+        const FRotator PatientWaitPointRotation = FreeBed->GetPatientWaitPointRotation();
+        NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToBed, FreeBed, PatientWaitPointLocation, PatientWaitPointRotation);
+    }
+
+    return true;
+}
+
+bool UEMRTreatmentSubsystem::IsPatientAssignedToBed(AEMRPatient* Patient) const
+{
+    return FindBedAssignedToPatient(Patient) != nullptr;
+}
+
+void UEMRTreatmentSubsystem::PromoteExamWaitingPatientToTreatment(AEMRPatient* Patient)
+{
+    if (!Patient)
+    {
+        return;
+    }
+
+    ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingTreatment);
+    Patient->SetCanReceiveTreatment(true);
+
+    FGameplayTagContainer TreatmentsTags = GetTreatmentsFromPatient(Patient);
+    for (const FGameplayTag& Tag : TreatmentsTags)
+    {
+        ApplyQueueTagToPatient(Patient, Tag);
+    }
+}
+
 void UEMRTreatmentSubsystem::TryAssignPatientToBed()
 {
     if (WaitingQueue.Num() == 0)

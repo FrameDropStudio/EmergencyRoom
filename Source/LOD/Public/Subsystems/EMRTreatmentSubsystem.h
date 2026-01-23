@@ -73,6 +73,11 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Treatment")
     int32 GetWaitingQueueSize() const;
 
+    bool TryAssignPatientToBedForExam(AEMRPatient* Patient);
+    bool IsPatientAssignedToBed(AEMRPatient* Patient) const;
+    void PromoteExamWaitingPatientToTreatment(AEMRPatient* Patient);
+
+
 
     //Called when a bed becomes free (patient healed/left)
     UFUNCTION(BlueprintCallable, Category = "EMR|Treatment")
