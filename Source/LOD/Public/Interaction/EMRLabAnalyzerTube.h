@@ -46,6 +46,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|LabAnalyzer")
     AEMRPatient* GetOwningPatient() const { return OwningPatient.Get(); }
 
+    void GetTestDecalComponents(TArray<UDecalComponent*>& OutDecals) const;
+    void UpdateDecalMarkersForComponents(const TArray<UDecalComponent*>& Decals, TArray<TObjectPtr<UMaterialInstanceDynamic>>& InOutMIDs);
+
     void SetBalanceTube(bool bInBalance);
     void SetInteractionLocked(bool bLocked);
     void SetInsertedInMachine(AEMRLabAnalyzerMachine* Machine);

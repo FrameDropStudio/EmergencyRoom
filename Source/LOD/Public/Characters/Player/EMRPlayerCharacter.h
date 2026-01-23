@@ -36,6 +36,7 @@ class UWidgetComponent;
 class UStaticMeshComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
+class UDecalComponent;
 class UEMRItemPlacementComponent;
 struct FTimerHandle;
 class AActor;
@@ -44,6 +45,7 @@ class AEMRXRayMachine;
 class AEMRUltrasoundMachine;
 class AEMRCTScanMachine;
 class AEMRLabAnalyzerMachine;
+class AEMRLabAnalyzerTube;
 class AEMRHubTabletActor;
 class AEMRNightShiftGameState;
 struct FHitResult;
@@ -389,6 +391,9 @@ void AddGameplayMappingContext() const;
     void StartCarriedItemRefreshTimer();
     void StopCarriedItemRefreshTimer();
     void RefreshFirstPersonCarriedItem();
+    void RefreshFirstPersonTubeDecals(AEMRLabAnalyzerTube* Tube);
+    void BuildFirstPersonTubeDecals(AEMRLabAnalyzerTube* Tube);
+    void ClearFirstPersonTubeDecals();
 	void UpdatePlacementPreview();
 	void SetPlacementPreviewVisible(bool bVisible);
     AActor* FindCarriedActor() const;
@@ -527,6 +532,15 @@ void AddGameplayMappingContext() const;
 
     UPROPERTY()
     TWeakObjectPtr<AActor> CachedCarriedActor;
+
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UDecalComponent>> FirstPersonTubeDecals;
+
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UMaterialInstanceDynamic>> FirstPersonTubeDecalMIDs;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRLabAnalyzerTube> CachedPreviewTube;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> PlacementPreviewMID = nullptr;

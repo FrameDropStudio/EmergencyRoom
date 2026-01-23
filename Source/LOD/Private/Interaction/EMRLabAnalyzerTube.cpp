@@ -179,8 +179,6 @@ void AEMRLabAnalyzerTube::MarkAbandoned()
     }
 
     bIsAbandoned = true;
-    RequiredTests.Reset();
-    CompletedTests.Reset();
     OwningPatient = nullptr;
 
     EMR_LAB_LOG(Log, "Tube MarkAbandoned %s", *GetNameSafe(this));
@@ -313,6 +311,22 @@ void AEMRLabAnalyzerTube::CacheTestDecals()
     EMR_LAB_LOG(Log, "Tube cached decals=%d tag=%s", CachedTestDecals.Num(), *TestDecalTag.ToString());
 }
 
+void AEMRLabAnalyzerTube::GetTestDecalComponents(TArray<UDecalComponent*>& OutDecals) const
+{
+    OutDecals.Reset();
+
+    if (CachedTestDecals.IsEmpty())
+    {
+        const_cast<AEMRLabAnalyzerTube*>(this)->CacheTestDecals();
+    }
+
+    OutDecals.Reserve(CachedTestDecals.Num());
+    for (UDecalComponent* Decal : CachedTestDecals)
+    {
+        OutDecals.Add(Decal);
+    }
+}
+
 int32 AEMRLabAnalyzerTube::GetSortOrderForTag(const FGameplayTag& TestTag) const
 {
     if (const FEMRLabAnalyzerTestDefinition* Found = CachedTestDefinitions.Find(TestTag))
@@ -335,14 +349,19 @@ FLinearColor AEMRLabAnalyzerTube::GetColorForTag(const FGameplayTag& TestTag) co
 
 void AEMRLabAnalyzerTube::UpdateDecalMarkers()
 {
-    if (CachedTestDecals.IsEmpty())
+    UpdateDecalMarkersForComponents(CachedTestDecals, DecalMIDs);
+}
+
+void AEMRLabAnalyzerTube::UpdateDecalMarkersForComponents(const TArray<UDecalComponent*>& Decals, TArray<TObjectPtr<UMaterialInstanceDynamic>>& InOutMIDs)
+{
+    if (Decals.IsEmpty())
     {
         return;
     }
 
-    if (bIsBalanceTube || bIsAbandoned)
+    if (bIsBalanceTube)
     {
-        for (UDecalComponent* Decal : CachedTestDecals)
+        for (UDecalComponent* Decal : Decals)
         {
             if (Decal)
             {
@@ -379,20 +398,20 @@ void AEMRLabAnalyzerTube::UpdateDecalMarkers()
         return A.GetTagName().LexicalLess(B.GetTagName());
     });
 
-    if (PendingTests.Num() > CachedTestDecals.Num())
+    if (PendingTests.Num() > Decals.Num())
     {
         UE_LOG(LogTemp, Warning, TEXT("[LabAnalyzer] Tube has more pending tests (%d) than decals (%d) on %s"),
-            PendingTests.Num(), CachedTestDecals.Num(), *GetNameSafe(this));
+            PendingTests.Num(), Decals.Num(), *GetNameSafe(this));
     }
 
-    if (DecalMIDs.Num() != CachedTestDecals.Num())
+    if (InOutMIDs.Num() != Decals.Num())
     {
-        DecalMIDs.SetNum(CachedTestDecals.Num());
+        InOutMIDs.SetNum(Decals.Num());
     }
 
-    for (int32 Index = 0; Index < CachedTestDecals.Num(); ++Index)
+    for (int32 Index = 0; Index < Decals.Num(); ++Index)
     {
-        UDecalComponent* Decal = CachedTestDecals[Index];
+        UDecalComponent* Decal = Decals[Index];
         if (!Decal)
         {
             continue;
@@ -402,15 +421,15 @@ void AEMRLabAnalyzerTube::UpdateDecalMarkers()
         {
             if (DecalColorParameterName != NAME_None)
             {
-                if (!DecalMIDs[Index])
+                if (!InOutMIDs[Index])
                 {
-                    DecalMIDs[Index] = Decal->CreateDynamicMaterialInstance();
+                    InOutMIDs[Index] = Decal->CreateDynamicMaterialInstance();
                 }
 
-                if (DecalMIDs[Index])
+                if (InOutMIDs[Index])
                 {
                     const FLinearColor Color = GetColorForTag(PendingTests[Index]);
-                    DecalMIDs[Index]->SetVectorParameterValue(DecalColorParameterName, Color);
+                    InOutMIDs[Index]->SetVectorParameterValue(DecalColorParameterName, Color);
                 }
             }
 

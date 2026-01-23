@@ -19,6 +19,7 @@
 #include "Interaction/EMRUltrasoundMachine.h"
 #include "Interaction/EMRCTScanMachine.h"
 #include "Interaction/EMRLabAnalyzerMachine.h"
+#include "Interaction/EMRLabAnalyzerTube.h"
 #include "EMRLabAnalyzerLog.h"
 #include "GAS/Abilities/EMRGameplayAbility_PerformXRay.h"
 #include "Shop/EMRItemActor.h"
@@ -27,6 +28,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/DecalComponent.h"
 #include "Components/WidgetInteractionComponent.h"
 #include "Camera/CameraComponent.h"
 #include "TimerManager.h"
@@ -2085,6 +2087,116 @@ void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
     FirstPersonCarriedItemMesh->SetRelativeScale3D(RelativeScale);
     const bool bShouldShowMesh = CarriedMesh != nullptr && CarriedActor != nullptr;
     FirstPersonCarriedItemMesh->SetHiddenInGame(!bShouldShowMesh);
+
+    if (AEMRLabAnalyzerTube* Tube = Cast<AEMRLabAnalyzerTube>(CarriedActor))
+    {
+        RefreshFirstPersonTubeDecals(Tube);
+    }
+    else
+    {
+        ClearFirstPersonTubeDecals();
+    }
+}
+
+void AEMRPlayerCharacter::RefreshFirstPersonTubeDecals(AEMRLabAnalyzerTube* Tube)
+{
+    if (!Tube || !FirstPersonCarriedItemMesh)
+    {
+        ClearFirstPersonTubeDecals();
+        return;
+    }
+
+    if (!FirstPersonCarriedItemMesh->GetStaticMesh())
+    {
+        ClearFirstPersonTubeDecals();
+        return;
+    }
+
+    TArray<UDecalComponent*> TubeDecals;
+    Tube->GetTestDecalComponents(TubeDecals);
+    if (TubeDecals.IsEmpty())
+    {
+        ClearFirstPersonTubeDecals();
+        return;
+    }
+
+    if (CachedPreviewTube.Get() != Tube || FirstPersonTubeDecals.Num() != TubeDecals.Num())
+    {
+        BuildFirstPersonTubeDecals(Tube);
+    }
+
+    Tube->UpdateDecalMarkersForComponents(FirstPersonTubeDecals, FirstPersonTubeDecalMIDs);
+}
+
+void AEMRPlayerCharacter::BuildFirstPersonTubeDecals(AEMRLabAnalyzerTube* Tube)
+{
+    ClearFirstPersonTubeDecals();
+
+    if (!Tube || !FirstPersonCarriedItemMesh)
+    {
+        return;
+    }
+
+    TArray<UDecalComponent*> TubeDecals;
+    Tube->GetTestDecalComponents(TubeDecals);
+    if (TubeDecals.IsEmpty())
+    {
+        return;
+    }
+
+    const UStaticMeshComponent* TubeMesh = Tube->FindComponentByClass<UStaticMeshComponent>();
+    const FTransform TubeMeshTransform = TubeMesh ? TubeMesh->GetComponentTransform() : Tube->GetActorTransform();
+
+    FirstPersonTubeDecals.Reserve(TubeDecals.Num());
+    FirstPersonTubeDecalMIDs.SetNumZeroed(TubeDecals.Num());
+
+    for (UDecalComponent* SourceDecal : TubeDecals)
+    {
+        if (!SourceDecal)
+        {
+            FirstPersonTubeDecals.Add(nullptr);
+            continue;
+        }
+
+        UDecalComponent* PreviewDecal = NewObject<UDecalComponent>(this);
+        if (!PreviewDecal)
+        {
+            FirstPersonTubeDecals.Add(nullptr);
+            continue;
+        }
+
+        PreviewDecal->RegisterComponent();
+        PreviewDecal->AttachToComponent(FirstPersonCarriedItemMesh, FAttachmentTransformRules::KeepRelativeTransform);
+        PreviewDecal->DecalSize = SourceDecal->DecalSize;
+        PreviewDecal->FadeScreenSize = SourceDecal->FadeScreenSize;
+        PreviewDecal->SortOrder = SourceDecal->SortOrder;
+        PreviewDecal->SetDecalMaterial(SourceDecal->GetDecalMaterial());
+
+        const FTransform RelativeTransform = SourceDecal->GetComponentTransform().GetRelativeTransform(TubeMeshTransform);
+        PreviewDecal->SetRelativeTransform(RelativeTransform);
+
+        PreviewDecal->SetHiddenInGame(true);
+        PreviewDecal->SetVisibility(false);
+
+        FirstPersonTubeDecals.Add(PreviewDecal);
+    }
+
+    CachedPreviewTube = Tube;
+}
+
+void AEMRPlayerCharacter::ClearFirstPersonTubeDecals()
+{
+    for (UDecalComponent* Decal : FirstPersonTubeDecals)
+    {
+        if (Decal)
+        {
+            Decal->DestroyComponent();
+        }
+    }
+
+    FirstPersonTubeDecals.Reset();
+    FirstPersonTubeDecalMIDs.Reset();
+    CachedPreviewTube = nullptr;
 }
 
 void AEMRPlayerCharacter::UpdatePlacementPreview()
