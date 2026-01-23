@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Engine/EngineTypes.h"
+#include "Engine/NetSerialization.h"
 #include "GameplayTagContainer.h"
 #include "GAS/EMRGASConfig.h"
 #include "Interfaces/EMRSeatedAnimationInterface.h"
@@ -138,6 +139,10 @@ public:
 
     UFUNCTION(Server, Reliable)
     void Server_HandleLabAnalyzerTestButtonPressed(AEMRLabAnalyzerMachine* Machine, FGameplayTag TestTag);
+
+    UFUNCTION(Server, Reliable)
+    void Server_HandleConfirmInteraction(const FVector_NetQuantize& ViewLocation,
+                                         const FVector_NetQuantizeNormal& ViewDirection);
 
 
     UFUNCTION(Client, Reliable)
@@ -373,6 +378,7 @@ void AddGameplayMappingContext() const;
     void HandleHubTabletPendingTravelChanged();
     void HandleHubTabletSelectionCommittedChanged();
     bool TryHandleWorldWidgetClick(EAbilityInputID AbilityInputID);
+    bool HasWorldWidgetUnderCrosshair(FHitResult& OutHit) const;
     bool TryHandleReceptionCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleXRayCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleUltrasoundCancelInput(EAbilityInputID AbilityInputID);
@@ -381,6 +387,9 @@ void AddGameplayMappingContext() const;
     bool TryHandleUltrasoundSliderSelect(EAbilityInputID AbilityInputID);
     bool TryHandleCTScanButtonSelect(EAbilityInputID AbilityInputID);
     bool TryHandleLabAnalyzerButtonSelect(EAbilityInputID AbilityInputID);
+    bool FindBestItemHit(const FVector& ViewLocation, const FVector& ViewDirection, FHitResult& OutBestHit) const;
+    bool FindBestUsableTargetHit(const FVector& ViewLocation, const FVector& ViewDirection, const AActor* CarriedActor, FHitResult& OutBestHit) const;
+    bool IsItemActor(const AActor* Actor) const;
     AEMRReceptionMachine* FindSeatedReceptionMachine() const;
     AEMRHubTabletActor* ResolveOwnedHubTablet() const;
 	void UpdateHubRotationBehavior(const AEMRNightShiftGameState* RunGS);

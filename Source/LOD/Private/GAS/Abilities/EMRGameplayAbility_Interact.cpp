@@ -6,11 +6,18 @@
 
 #include "Interfaces/EMRInteractableInterface.h"
 #include "Characters/Player/EMRPlayerController.h"
-#include "Interaction/EMRCarryableComponent.h"
+#include "GAS/EMRTags.h"
 #include "DrawDebugHelpers.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "GameFramework/Character.h"
 
+namespace
+{
+    bool IsExamMachineEventTag(const FGameplayTag& EventTag)
+    {
+        return EventTag.IsValid() && EventTag.MatchesTag(EMRTags::Machine::Any);
+    }
+}
 
 UEMRGameplayAbility_Interact::UEMRGameplayAbility_Interact()
 {
@@ -53,30 +60,6 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
         AActor* InteractableActor = HitResult.GetActor();
         IEMRInteractableInterface* Interactable = InteractableActor ? Cast<IEMRInteractableInterface>(InteractableActor) : nullptr;
 
-        if (UEMRCarryableComponent* Carryable = GetCarriedComponent(*Character))
-        {
-            // Use carried object if we have a valid interactable in focus, otherwise try to place it.
-            if (Interactable)
-            {
-                FGameplayEventData UseEvent;
-                if (Carryable->BuildUseObjectEventData(Character, UseEvent, InteractableActor))
-                {
-                    SendGameplayEvent(UseEvent.EventTag, UseEvent);
-                }
-            }
-            else
-            {
-                FGameplayEventData PlacementEvent;
-                if (Carryable->BuildPlaceObjectEventData(Character, PlacementEvent))
-                {
-                    SendGameplayEvent(PlacementEvent.EventTag, PlacementEvent);
-                }
-            }
-
-            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-            return;
-        }
-
         if (!Interactable)
         {
             EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
@@ -84,6 +67,11 @@ void UEMRGameplayAbility_Interact::ActivateAbility(const FGameplayAbilitySpecHan
         }
 
         FGameplayEventData InteractionData = Interactable->Execute_GetInteractionEventData(InteractableActor, GetAvatarActorFromActorInfo());
+        if (!IsExamMachineEventTag(InteractionData.EventTag))
+        {
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+        }
         if (HitResult.bBlockingHit)
         {
             InteractionData.TargetData = FGameplayAbilityTargetDataHandle(new FGameplayAbilityTargetData_SingleTargetHit(HitResult));
@@ -178,31 +166,3 @@ FHitResult UEMRGameplayAbility_Interact::GetHitResultFromSphereTrace(APlayerCont
 }
 
 
-UEMRCarryableComponent* UEMRGameplayAbility_Interact::GetCarriedComponent(const ACharacter& Character) const
-{
-    TArray<AActor*> AttachedActors;
-    Character.GetAttachedActors(AttachedActors);
-
-    for (AActor* AttachedActor : AttachedActors)
-    {
-        if (!AttachedActor)
-        {
-            continue;
-        }
-
-        UEMRCarryableComponent* Carryable = AttachedActor->FindComponentByClass<UEMRCarryableComponent>();
-        if (!Carryable || !Carryable->IsCarried())
-        {
-            continue;
-        }
-
-        if (AttachedActor->GetAttachParentActor() != &Character)
-        {
-            continue;
-        }
-
-        return Carryable;
-    }
-
-    return nullptr;
-}

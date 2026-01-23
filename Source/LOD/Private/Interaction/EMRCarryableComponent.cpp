@@ -204,18 +204,25 @@ void UEMRCarryableComponent::UpdateCollisionResponses() const
         return;
     }
 
-    if (bIsCarried || bLockedInPlace)
+    if (bIsCarried)
     {
         SimulatedComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         SimulatedComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
+        return;
     }
-    else
+
+    if (bLockedInPlace)
     {
-        SimulatedComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-        SimulatedComponent->SetCollisionResponseToAllChannels(ECR_Block);
-        SimulatedComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+        SimulatedComponent->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        SimulatedComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
         SimulatedComponent->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+        return;
     }
+
+    SimulatedComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    SimulatedComponent->SetCollisionResponseToAllChannels(ECR_Block);
+    SimulatedComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+    SimulatedComponent->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 }
 
 

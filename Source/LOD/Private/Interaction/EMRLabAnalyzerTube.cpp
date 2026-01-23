@@ -30,6 +30,7 @@ void AEMRLabAnalyzerTube::BeginPlay()
     if (UEMRCarryableComponent* Carryable = GetCarryableComponent())
     {
         Carryable->SetUseObjectEventTag(EMRTags::Event::LabAnalyzer::UseTube);
+        Carryable->SetPlaceObjectEventTag(EMRTags::Event::Item::Place);
     }
 
     if (UEMRInteractableComponent* Interactable = FindComponentByClass<UEMRInteractableComponent>())

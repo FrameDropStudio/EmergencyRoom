@@ -7,6 +7,7 @@
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
+#include "Abilities/GameplayAbilityTargetTypes.h"
 #include "Components/EMRInteractableDetectionComponent.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Interfaces/EMRInteractableInterface.h"
@@ -799,6 +800,34 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
         UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] Confirm input pressed (%s) ultrasound=%d"),
             *GetName(),
             bUltrasoundExamActive ? 1 : 0);
+        if (!IsLocallyControlled())
+        {
+            return;
+        }
+
+        const bool bHasCarriedItem = FindCarriedActor() != nullptr;
+        const FVector ViewLocation = Camera ? Camera->GetComponentLocation() : GetPawnViewLocation();
+        const FVector ViewDirection = Camera ? Camera->GetForwardVector() : GetViewRotation().Vector();
+
+        if (bHasCarriedItem)
+        {
+            FHitResult WidgetHit;
+            if (HasWorldWidgetUnderCrosshair(WidgetHit))
+            {
+                return;
+            }
+
+            Server_HandleConfirmInteraction(ViewLocation, ViewDirection);
+            return;
+        }
+
+        FHitResult ItemHit;
+        if (FindBestItemHit(ViewLocation, ViewDirection, ItemHit))
+        {
+            Server_HandleConfirmInteraction(ViewLocation, ViewDirection);
+            return;
+        }
+
         if (ActiveUltrasoundMachine.IsValid())
         {
             if (TryHandleUltrasoundSliderSelect(EAbilityInputID::Confirm))
@@ -1135,6 +1164,91 @@ void AEMRPlayerCharacter::Server_HandleLabAnalyzerTestButtonPressed_Implementati
 
     EMR_LAB_LOG(Log, "Server_TestButtonPressed player=%s machine=%s tag=%s", *GetNameSafe(this), *GetNameSafe(Machine), *TestTag.ToString());
     Machine->HandleTestButtonPressed(this, TestTag);
+}
+
+void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const FVector_NetQuantize& ViewLocation, const FVector_NetQuantizeNormal& ViewDirection)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    const FVector SafeViewDirection = ViewDirection.GetSafeNormal();
+    if (SafeViewDirection.IsNearlyZero())
+    {
+        return;
+    }
+
+    APlayerController* PlayerController = Cast<APlayerController>(GetController());
+    IEMRGameplayEventInterface* GameplayEventInterface = Cast<IEMRGameplayEventInterface>(PlayerController);
+    if (!GameplayEventInterface)
+    {
+        return;
+    }
+
+    AActor* CarriedActor = FindCarriedActor();
+    if (CarriedActor)
+    {
+        UEMRCarryableComponent* Carryable = CarriedActor->FindComponentByClass<UEMRCarryableComponent>();
+        if (!Carryable || !Carryable->IsCarried())
+        {
+            return;
+        }
+
+        FHitResult TargetHit;
+        if (FindBestUsableTargetHit(ViewLocation, SafeViewDirection, CarriedActor, TargetHit))
+        {
+            FGameplayEventData UseEvent;
+            if (Carryable->BuildUseObjectEventData(this, UseEvent, TargetHit.GetActor()))
+            {
+                if (TargetHit.bBlockingHit)
+                {
+                    UseEvent.TargetData = FGameplayAbilityTargetDataHandle(new FGameplayAbilityTargetData_SingleTargetHit(TargetHit));
+                }
+                GameplayEventInterface->SendGameplayEvent(UseEvent.EventTag, UseEvent);
+            }
+
+            return;
+        }
+
+        FGameplayEventData PlaceEvent;
+        if (Carryable->BuildPlaceObjectEventData(this, PlaceEvent))
+        {
+            GameplayEventInterface->SendGameplayEvent(PlaceEvent.EventTag, PlaceEvent);
+        }
+
+        return;
+    }
+
+    FHitResult ItemHit;
+    if (!FindBestItemHit(ViewLocation, SafeViewDirection, ItemHit))
+    {
+        return;
+    }
+
+    AActor* ItemActor = ItemHit.GetActor();
+    if (!ItemActor || !ItemActor->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
+    {
+        return;
+    }
+
+    if (!IEMRInteractableInterface::Execute_IsInteractableEnabled(ItemActor))
+    {
+        return;
+    }
+
+    FGameplayEventData InteractionData = IEMRInteractableInterface::Execute_GetInteractionEventData(ItemActor, this);
+    if (ItemHit.bBlockingHit)
+    {
+        InteractionData.TargetData = FGameplayAbilityTargetDataHandle(new FGameplayAbilityTargetData_SingleTargetHit(ItemHit));
+    }
+
+    if (!InteractionData.OptionalObject)
+    {
+        InteractionData.OptionalObject = ItemActor;
+    }
+
+    GameplayEventInterface->SendGameplayEvent(InteractionData.EventTag, InteractionData);
 }
 
 void AEMRPlayerCharacter::Server_NotifyUltrasoundCompletionCueFinished_Implementation(AEMRUltrasoundMachine* Machine, bool bCanceled)
@@ -2385,6 +2499,221 @@ bool AEMRPlayerCharacter::TryHandleWorldWidgetClick(EAbilityInputID AbilityInput
         UE_LOG(LogTemp, Warning, TEXT("[WorldWidgetClick] Clicked widget component %s (%s)"),
                 *GetNameSafe(BestWidgetHit->GetComponent()), *GetName());
         return true;
+}
+
+bool AEMRPlayerCharacter::HasWorldWidgetUnderCrosshair(FHitResult& OutHit) const
+{
+    OutHit = FHitResult();
+
+    if (!IsLocallyControlled() || !GetWorld() || !Camera || !WorldWidgetInteraction)
+    {
+        return false;
+    }
+
+    const FVector TraceStart = Camera->GetComponentLocation();
+    const FVector TraceEnd = TraceStart + (Camera->GetForwardVector() * WorldWidgetInteractionDistance);
+    FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(WorldWidgetDetectTrace), false, this);
+    QueryParams.AddIgnoredActor(this);
+
+    TArray<FHitResult> HitResults;
+    const bool bHit = GetWorld()->LineTraceMultiByChannel(HitResults, TraceStart, TraceEnd, WorldWidgetInteractionTraceChannel, QueryParams);
+    if (!bHit || HitResults.IsEmpty())
+    {
+        return false;
+    }
+
+    const FHitResult* BestWidgetHit = nullptr;
+    for (const FHitResult& Hit : HitResults)
+    {
+        if (Cast<UWidgetComponent>(Hit.GetComponent()))
+        {
+            if (!BestWidgetHit || Hit.Distance < BestWidgetHit->Distance)
+            {
+                BestWidgetHit = &Hit;
+            }
+        }
+    }
+
+    if (!BestWidgetHit)
+    {
+        return false;
+    }
+
+    OutHit = *BestWidgetHit;
+    return true;
+}
+
+bool AEMRPlayerCharacter::FindBestItemHit(const FVector& ViewLocation, const FVector& ViewDirection, FHitResult& OutBestHit) const
+{
+    OutBestHit = FHitResult();
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return false;
+    }
+
+    float TraceRadius = 30.f;
+    float TraceDistance = 900.f;
+    float MaxInteractAngle = 25.f;
+    if (InteractableDetectionComponent)
+    {
+        TraceRadius = InteractableDetectionComponent->TraceRadius;
+        TraceDistance = InteractableDetectionComponent->TraceDistance;
+        MaxInteractAngle = InteractableDetectionComponent->MaxInteractAngle;
+    }
+
+    const FVector SafeViewDirection = ViewDirection.GetSafeNormal();
+    if (SafeViewDirection.IsNearlyZero())
+    {
+        return false;
+    }
+
+    const FVector TraceEnd = ViewLocation + (SafeViewDirection * TraceDistance);
+    FCollisionShape SphereShape = FCollisionShape::MakeSphere(TraceRadius);
+    FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ConfirmItemTrace), false, this);
+    QueryParams.AddIgnoredActor(this);
+
+    TArray<FHitResult> HitResults;
+    const bool bHit = World->SweepMultiByChannel(HitResults, ViewLocation, TraceEnd, FQuat::Identity, ECC_Visibility, SphereShape, QueryParams);
+    if (!bHit)
+    {
+        return false;
+    }
+
+    float BestScore = -1.f;
+    for (const FHitResult& Hit : HitResults)
+    {
+        AActor* HitActor = Hit.GetActor();
+        if (!HitActor || !IsItemActor(HitActor))
+        {
+            continue;
+        }
+
+        UEMRCarryableComponent* Carryable = HitActor->FindComponentByClass<UEMRCarryableComponent>();
+        if (!Carryable || Carryable->IsCarried())
+        {
+            continue;
+        }
+
+        if (!HitActor->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
+        {
+            continue;
+        }
+
+        if (!IEMRInteractableInterface::Execute_IsInteractableEnabled(HitActor))
+        {
+            continue;
+        }
+
+        const FVector DirectionToHit = (Hit.ImpactPoint - ViewLocation).GetSafeNormal();
+        const float Dot = FVector::DotProduct(DirectionToHit, SafeViewDirection);
+        const float ClampedDot = FMath::Clamp(Dot, -1.f, 1.f);
+        const float AngleDegrees = FMath::RadiansToDegrees(FMath::Acos(ClampedDot));
+
+        if (AngleDegrees > MaxInteractAngle)
+        {
+            continue;
+        }
+
+        const float Distance = Hit.Distance;
+        const float Score = (1.f - (AngleDegrees / MaxInteractAngle)) + (TraceDistance - Distance);
+        if (Score > BestScore)
+        {
+            BestScore = Score;
+            OutBestHit = Hit;
+        }
+    }
+
+    return BestScore >= 0.f;
+}
+
+bool AEMRPlayerCharacter::FindBestUsableTargetHit(const FVector& ViewLocation, const FVector& ViewDirection, const AActor* CarriedActor, FHitResult& OutBestHit) const
+{
+    OutBestHit = FHitResult();
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return false;
+    }
+
+    float TraceRadius = 30.f;
+    float TraceDistance = 900.f;
+    float MaxInteractAngle = 25.f;
+    if (InteractableDetectionComponent)
+    {
+        TraceRadius = InteractableDetectionComponent->TraceRadius;
+        TraceDistance = InteractableDetectionComponent->TraceDistance;
+        MaxInteractAngle = InteractableDetectionComponent->MaxInteractAngle;
+    }
+
+    const FVector SafeViewDirection = ViewDirection.GetSafeNormal();
+    if (SafeViewDirection.IsNearlyZero())
+    {
+        return false;
+    }
+
+    const FVector TraceEnd = ViewLocation + (SafeViewDirection * TraceDistance);
+    FCollisionShape SphereShape = FCollisionShape::MakeSphere(TraceRadius);
+    FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ConfirmUseTargetTrace), false, this);
+    QueryParams.AddIgnoredActor(this);
+    if (CarriedActor)
+    {
+        QueryParams.AddIgnoredActor(CarriedActor);
+    }
+
+    TArray<FHitResult> HitResults;
+    const bool bHit = World->SweepMultiByChannel(HitResults, ViewLocation, TraceEnd, FQuat::Identity, ECC_Visibility, SphereShape, QueryParams);
+    if (!bHit)
+    {
+        return false;
+    }
+
+    float BestScore = -1.f;
+    for (const FHitResult& Hit : HitResults)
+    {
+        AActor* HitActor = Hit.GetActor();
+        if (!HitActor || IsItemActor(HitActor))
+        {
+            continue;
+        }
+
+        if (!HitActor->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
+        {
+            continue;
+        }
+
+        if (!IEMRInteractableInterface::Execute_IsInteractableEnabled(HitActor))
+        {
+            continue;
+        }
+
+        const FVector DirectionToHit = (Hit.ImpactPoint - ViewLocation).GetSafeNormal();
+        const float Dot = FVector::DotProduct(DirectionToHit, SafeViewDirection);
+        const float ClampedDot = FMath::Clamp(Dot, -1.f, 1.f);
+        const float AngleDegrees = FMath::RadiansToDegrees(FMath::Acos(ClampedDot));
+
+        if (AngleDegrees > MaxInteractAngle)
+        {
+            continue;
+        }
+
+        const float Distance = Hit.Distance;
+        const float Score = (1.f - (AngleDegrees / MaxInteractAngle)) + (TraceDistance - Distance);
+        if (Score > BestScore)
+        {
+            BestScore = Score;
+            OutBestHit = Hit;
+        }
+    }
+
+    return BestScore >= 0.f;
+}
+
+bool AEMRPlayerCharacter::IsItemActor(const AActor* Actor) const
+{
+    return Actor && Actor->FindComponentByClass<UEMRCarryableComponent>() != nullptr;
 }
 
 AEMRHubTabletActor* AEMRPlayerCharacter::ResolveOwnedHubTablet() const

@@ -8,7 +8,6 @@
 
 class APlayerController;
 class ACharacter;
-class UEMRCarryableComponent;
 /**
  *
  */
@@ -35,5 +34,4 @@ private:
         float MaxInteractAngle = 25.f;
 
         FHitResult GetHitResultFromSphereTrace(APlayerController* InPlayerController) const;
-    UEMRCarryableComponent* GetCarriedComponent(const ACharacter& Character) const;
 };
