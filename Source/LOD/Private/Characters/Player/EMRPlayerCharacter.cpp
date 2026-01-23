@@ -12,6 +12,7 @@
 #include "Interaction/EMRInteractableComponent.h"
 #include "Interfaces/EMRInteractableInterface.h"
 #include "Interaction/EMRCarryableComponent.h"
+#include "Interaction/EMRItemPlacementComponent.h"
 #include "Interaction/EMRHubTabletActor.h"
 #include "Interaction/EMRReceptionMachine.h"
 #include "Interaction/EMRXRayMachine.h"
@@ -40,6 +41,7 @@
 #include "Components/WidgetComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkinnedMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "EngineUtils.h"
 
 namespace
@@ -149,6 +151,20 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
         FirstPersonCarriedItemMesh->SetCastShadow(false);
         FirstPersonCarriedItemMesh->bCastDynamicShadow = false;
     }
+
+	ItemPlacementComponent = CreateDefaultSubobject<UEMRItemPlacementComponent>(TEXT("ItemPlacementComponent"));
+
+	PlacementPreviewMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlacementPreviewMesh"));
+	if (PlacementPreviewMesh)
+	{
+		PlacementPreviewMesh->SetupAttachment(GetRootComponent());
+		PlacementPreviewMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		PlacementPreviewMesh->SetGenerateOverlapEvents(false);
+		PlacementPreviewMesh->SetHiddenInGame(true);
+		PlacementPreviewMesh->SetOnlyOwnerSee(true);
+		PlacementPreviewMesh->SetCastShadow(false);
+		PlacementPreviewMesh->bCastDynamicShadow = false;
+	}
 }
 
 void AEMRPlayerCharacter::Tick(float DeltaSeconds)
@@ -164,6 +180,11 @@ void AEMRPlayerCharacter::Tick(float DeltaSeconds)
     {
         UpdateLookTargetLocation(false);
     }
+
+	if (bPlacementPreviewActive && IsLocallyControlled())
+	{
+		UpdatePlacementPreview();
+	}
 }
 
 
@@ -672,7 +693,7 @@ void AEMRPlayerCharacter::UpdateLookTargetLocation(bool bForceReplication)
 
 void AEMRPlayerCharacter::UpdateTickState()
 {
-    const bool bShouldTick = bCameraTransitionActive || (bIsSeated && IsLocallyControlled());
+    const bool bShouldTick = bCameraTransitionActive || (bIsSeated && IsLocallyControlled()) || (bPlacementPreviewActive && IsLocallyControlled());
     SetActorTickEnabled(bShouldTick);
 }
 
@@ -806,8 +827,13 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
         }
 
         const bool bHasCarriedItem = FindCarriedActor() != nullptr;
-        const FVector ViewLocation = Camera ? Camera->GetComponentLocation() : GetPawnViewLocation();
-        const FVector ViewDirection = Camera ? Camera->GetForwardVector() : GetViewRotation().Vector();
+        FVector ViewLocation = Camera ? Camera->GetComponentLocation() : GetPawnViewLocation();
+        FRotator ViewRotation = Camera ? Camera->GetComponentRotation() : GetViewRotation();
+        if (APlayerController* PlayerController = CachedPlayerController.Get())
+        {
+            PlayerController->GetPlayerViewPoint(ViewLocation, ViewRotation);
+        }
+        const FVector ViewDirection = ViewRotation.Vector();
 
         if (bHasCarriedItem)
         {
@@ -1214,6 +1240,19 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
         FGameplayEventData PlaceEvent;
         if (Carryable->BuildPlaceObjectEventData(this, PlaceEvent))
         {
+			if (AEMRItemActor* CarriedItem = Cast<AEMRItemActor>(CarriedActor))
+			{
+				if (ItemPlacementComponent)
+				{
+					FEMRItemPlacementResult PlacementResult;
+					const bool bQuerySucceeded = ItemPlacementComponent->QueryPlacement(*this, *CarriedItem, ViewLocation, SafeViewDirection, PlacementResult);
+					if (bQuerySucceeded && PlacementResult.bHasHit)
+					{
+						PlaceEvent.TargetData = FGameplayAbilityTargetDataHandle(new FGameplayAbilityTargetData_SingleTargetHit(PlacementResult.SurfaceHit));
+					}
+				}
+			}
+
             GameplayEventInterface->SendGameplayEvent(PlaceEvent.EventTag, PlaceEvent);
         }
 
@@ -1988,6 +2027,8 @@ void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
         FirstPersonCarriedItemMesh->SetStaticMesh(nullptr);
         FirstPersonCarriedItemMesh->SetHiddenInGame(true);
         CachedCarriedActor = nullptr;
+		bPlacementPreviewActive = false;
+		SetPlacementPreviewVisible(false);
         StopCarriedItemRefreshTimer();
         return;
     }
@@ -1995,6 +2036,21 @@ void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
 
     AActor* CarriedActor = FindCarriedActor();
     CachedCarriedActor = CarriedActor;
+
+	const bool bWantsPlacementPreview = IsLocallyControlled() && Cast<AEMRItemActor>(CarriedActor) != nullptr;
+	if (bPlacementPreviewActive != bWantsPlacementPreview)
+	{
+		bPlacementPreviewActive = bWantsPlacementPreview;
+		UpdateTickState();
+		if (!bPlacementPreviewActive)
+		{
+			SetPlacementPreviewVisible(false);
+		}
+		else
+		{
+			UpdatePlacementPreview();
+		}
+	}
 
     UStaticMesh* CarriedMesh = nullptr;
     FVector RelativeLocation = FVector::ZeroVector;
@@ -2029,6 +2085,123 @@ void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
     FirstPersonCarriedItemMesh->SetRelativeScale3D(RelativeScale);
     const bool bShouldShowMesh = CarriedMesh != nullptr && CarriedActor != nullptr;
     FirstPersonCarriedItemMesh->SetHiddenInGame(!bShouldShowMesh);
+}
+
+void AEMRPlayerCharacter::UpdatePlacementPreview()
+{
+	if (!PlacementPreviewMesh || !ItemPlacementComponent)
+	{
+		SetPlacementPreviewVisible(false);
+		return;
+	}
+
+	AActor* CarriedActor = CachedCarriedActor.Get();
+	if (!CarriedActor)
+	{
+		CarriedActor = FindCarriedActor();
+	}
+
+	AEMRItemActor* CarriedItem = Cast<AEMRItemActor>(CarriedActor);
+	if (!CarriedItem)
+	{
+		SetPlacementPreviewVisible(false);
+		return;
+	}
+
+	FVector ViewLocation = Camera ? Camera->GetComponentLocation() : GetPawnViewLocation();
+	FRotator ViewRotation = Camera ? Camera->GetComponentRotation() : GetViewRotation();
+	if (APlayerController* PlayerController = CachedPlayerController.Get())
+	{
+		PlayerController->GetPlayerViewPoint(ViewLocation, ViewRotation);
+	}
+	const FVector ViewDirection = ViewRotation.Vector();
+
+	FHitResult UsableTargetHit;
+	if (FindBestUsableTargetHit(ViewLocation, ViewDirection, CarriedActor, UsableTargetHit))
+	{
+		SetPlacementPreviewVisible(false);
+		return;
+	}
+
+	FEMRItemPlacementResult PlacementResult;
+	const bool bQuerySucceeded = ItemPlacementComponent->QueryPlacement(*this, *CarriedItem, ViewLocation, ViewDirection, PlacementResult);
+	if (!bQuerySucceeded || !PlacementResult.bHasHit)
+	{
+		SetPlacementPreviewVisible(false);
+		return;
+	}
+
+	UStaticMesh* DesiredMesh = nullptr;
+	const UStaticMeshComponent* SourceMeshComponent = nullptr;
+	if (const UEMRItemData* ItemData = CarriedItem->GetItemData())
+	{
+		DesiredMesh = ItemData->GetWorldItemMesh();
+	}
+	if (!DesiredMesh)
+	{
+		if (const UStaticMeshComponent* StaticMeshComponent = CarriedItem->FindComponentByClass<UStaticMeshComponent>())
+		{
+			SourceMeshComponent = StaticMeshComponent;
+			DesiredMesh = StaticMeshComponent->GetStaticMesh();
+		}
+	}
+	else
+	{
+		SourceMeshComponent = CarriedItem->FindComponentByClass<UStaticMeshComponent>();
+	}
+
+	if (!DesiredMesh)
+	{
+		SetPlacementPreviewVisible(false);
+		return;
+	}
+
+	if (PlacementPreviewMesh->GetStaticMesh() != DesiredMesh)
+	{
+		PlacementPreviewMesh->SetStaticMesh(DesiredMesh);
+		PlacementPreviewMID = nullptr;
+	}
+
+	if (PlacementPreviewMaterial && !PlacementPreviewMID)
+	{
+		PlacementPreviewMID = UMaterialInstanceDynamic::Create(PlacementPreviewMaterial, this);
+		if (PlacementPreviewMID)
+		{
+			const int32 MaterialCount = PlacementPreviewMesh->GetNumMaterials();
+			for (int32 MaterialIndex = 0; MaterialIndex < MaterialCount; ++MaterialIndex)
+			{
+				PlacementPreviewMesh->SetMaterial(MaterialIndex, PlacementPreviewMID);
+			}
+		}
+	}
+
+	if (PlacementPreviewMID)
+	{
+		const FLinearColor TargetColor = PlacementResult.bIsValid ? PlacementPreviewValidColor : PlacementPreviewInvalidColor;
+		PlacementPreviewMID->SetVectorParameterValue(PlacementPreviewColorParam, TargetColor);
+	}
+
+	FTransform PreviewTransform = PlacementResult.Transform;
+	if (SourceMeshComponent)
+	{
+		const FTransform MeshRelative = SourceMeshComponent->GetRelativeTransform();
+		PreviewTransform = MeshRelative * PlacementResult.Transform;
+	}
+	else
+	{
+		PreviewTransform.SetScale3D(CarriedItem->GetActorScale3D());
+	}
+
+	PlacementPreviewMesh->SetWorldTransform(PreviewTransform);
+	SetPlacementPreviewVisible(true);
+}
+
+void AEMRPlayerCharacter::SetPlacementPreviewVisible(bool bVisible)
+{
+	if (PlacementPreviewMesh)
+	{
+		PlacementPreviewMesh->SetHiddenInGame(!bVisible);
+	}
 }
 
 

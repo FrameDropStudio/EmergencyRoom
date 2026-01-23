@@ -6,7 +6,6 @@
 
 class AEMRItemBox;
 class AEMRItemActor;
-class UPrimitiveComponent;
 
 UCLASS()
 class UEMRGameplayAbility_PlaceItem : public UEMRGameplayAbility
@@ -23,33 +22,4 @@ public:
 private:
     bool TryGetCarriedItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRItemActor*& OutItem) const;
 	bool TryGetCarriedItemBox(const FGameplayAbilityActorInfo* ActorInfo, AEMRItemBox*& OutItemBox) const;
-    bool TryBuildPlacementTransform(ACharacter& Character, const AEMRItemActor& Item, FTransform& OutTransform) const;
-    bool ValidatePlacementHit(const ACharacter& Character, const FHitResult& HitResult, FTransform& OutTransform) const;
-    bool HasClearanceForPlacement(
-            const UWorld& World,
-            const FTransform& DesiredTransform,
-            const AEMRItemActor& ClinicItem,
-            const FVector& HalfExtent,
-            const AActor* ActorToIgnore,
-            const AActor* SurfaceActorToIgnore,
-            const UPrimitiveComponent* SurfaceComponentToIgnore) const;
-    FVector GetClinicItemHalfExtent(const AEMRItemActor& ClinicItem) const;
-
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")
-    float MaxPlacementDistance = 5000.f;
-
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")
-    float MaxSurfaceAngleDegrees = 60.f;
-
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")
-    float PlacementTraceLength = 4000.f;
-
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")
-    FVector MinimumHalfExtent = FVector(20.f);
-
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")
-    float PlacementClearancePadding = 10.f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|ClinicItem")
-	float DebugDrawDuration = 5.f;
 };

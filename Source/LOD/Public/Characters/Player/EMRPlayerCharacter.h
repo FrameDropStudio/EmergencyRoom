@@ -34,6 +34,9 @@ class UChildActorComponent;
 class UWidgetInteractionComponent;
 class UWidgetComponent;
 class UStaticMeshComponent;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
+class UEMRItemPlacementComponent;
 struct FTimerHandle;
 class AActor;
 class AEMRReceptionMachine;
@@ -322,6 +325,24 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
     TObjectPtr<UStaticMeshComponent> FirstPersonCarriedItemMesh = nullptr;
 
+	UPROPERTY(VisibleAnywhere, Category = "EMR|Placement")
+	TObjectPtr<UEMRItemPlacementComponent> ItemPlacementComponent = nullptr;
+
+	UPROPERTY(VisibleAnywhere, Category = "EMR|Placement|Preview")
+	TObjectPtr<UStaticMeshComponent> PlacementPreviewMesh = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Placement|Preview")
+	TObjectPtr<UMaterialInterface> PlacementPreviewMaterial = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Placement|Preview")
+	FName PlacementPreviewColorParam = TEXT("TintColor");
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Placement|Preview")
+	FLinearColor PlacementPreviewValidColor = FLinearColor(0.f, 1.f, 0.f, 0.35f);
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Placement|Preview")
+	FLinearColor PlacementPreviewInvalidColor = FLinearColor(1.f, 0.f, 0.f, 0.35f);
+
     UPROPERTY(EditAnywhere, Category="Camera", meta=(ClampMin="0.1", ClampMax="5.0", UIMin="0.1", UIMax="5.0"))
     float LookSensitivity = 1.0f;
 
@@ -368,6 +389,8 @@ void AddGameplayMappingContext() const;
     void StartCarriedItemRefreshTimer();
     void StopCarriedItemRefreshTimer();
     void RefreshFirstPersonCarriedItem();
+	void UpdatePlacementPreview();
+	void SetPlacementPreviewVisible(bool bVisible);
     AActor* FindCarriedActor() const;
 
 	void InitializeHubTabletComponent();
@@ -504,6 +527,11 @@ void AddGameplayMappingContext() const;
 
     UPROPERTY()
     TWeakObjectPtr<AActor> CachedCarriedActor;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> PlacementPreviewMID = nullptr;
+
+	bool bPlacementPreviewActive = false;
 
 	UPROPERTY()
 	FTimerHandle HubTabletBindRetryHandle;
