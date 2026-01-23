@@ -140,6 +140,18 @@ void UEMRCarryableComponent::DropAtLocation(const FVector& TargetLocation)
     OwnerActor->ForceNetUpdate();
 }
 
+void UEMRCarryableComponent::SetLockedInPlace(bool bLocked)
+{
+    if (bLockedInPlace == bLocked)
+    {
+        return;
+    }
+
+    bLockedInPlace = bLocked;
+    ApplyCarryState();
+    UpdateCollisionResponses();
+}
+
 
 bool UEMRCarryableComponent::BuildPlaceObjectEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData) const
 {
@@ -179,8 +191,9 @@ void UEMRCarryableComponent::ApplyCarryState()
 {
     if (SimulatedComponent)
     {
-	     SimulatedComponent->SetSimulatePhysics(!bIsCarried);
-	     SimulatedComponent->SetEnableGravity(!bIsCarried);
+	     const bool bShouldSimulate = !bIsCarried && !bLockedInPlace;
+	     SimulatedComponent->SetSimulatePhysics(bShouldSimulate);
+	     SimulatedComponent->SetEnableGravity(bShouldSimulate);
     }
 }
 
@@ -191,7 +204,7 @@ void UEMRCarryableComponent::UpdateCollisionResponses() const
         return;
     }
 
-    if (bIsCarried)
+    if (bIsCarried || bLockedInPlace)
     {
         SimulatedComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         SimulatedComponent->SetCollisionResponseToAllChannels(ECR_Ignore);

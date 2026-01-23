@@ -36,6 +36,10 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
     void DropAtLocation(const FVector& TargetLocation);
 
+    /** Lock the carryable in place (disable physics/collision) while attached to a non-carrier anchor. */
+    UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
+    void SetLockedInPlace(bool bLocked);
+
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
     bool BuildPlaceObjectEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData) const;
 
@@ -85,4 +89,6 @@ private:
 
     UPROPERTY(Replicated)
     FName CurrentCarrierSocketName = NAME_None;
+
+    bool bLockedInPlace = false;
 };

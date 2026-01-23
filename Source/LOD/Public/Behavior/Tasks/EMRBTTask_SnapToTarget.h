@@ -24,6 +24,10 @@ protected:
     UPROPERTY(EditAnywhere, Category = "Snap", meta = (ClampMin = "0.0"))
     float SnapLerpDuration = 0.25f;
 
+    /** If non-zero, prevents snapping when the target is farther than this distance (cm). */
+    UPROPERTY(EditAnywhere, Category = "EMR", meta = (ClampMin = "0.0"))
+    float MaxSnapDistance = 200.0f;
+
     struct FSnapToTargetMemory
     {
         FVector StartLocation = FVector::ZeroVector;

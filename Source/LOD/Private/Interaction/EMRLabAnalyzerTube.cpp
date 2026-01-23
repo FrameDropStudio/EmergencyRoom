@@ -85,6 +85,7 @@ void AEMRLabAnalyzerTube::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
     DOREPLIFETIME(AEMRLabAnalyzerTube, bIsAbandoned);
     DOREPLIFETIME(AEMRLabAnalyzerTube, bIsBalanceTube);
     DOREPLIFETIME(AEMRLabAnalyzerTube, bInteractionLocked);
+    DOREPLIFETIME(AEMRLabAnalyzerTube, bInsertedInMachine);
     DOREPLIFETIME(AEMRLabAnalyzerTube, OwningPatient);
 }
 
@@ -227,6 +228,9 @@ void AEMRLabAnalyzerTube::SetInsertedInMachine(AEMRLabAnalyzerMachine* Machine)
     bWasCarried = false;
 
     EMR_LAB_LOG(Log, "Tube SetInsertedInMachine %s machine=%s", *GetNameSafe(this), *GetNameSafe(Machine));
+    ApplyInsertionState();
+    OnRep_TubeState();
+    ForceNetUpdate();
 }
 
 bool AEMRLabAnalyzerTube::IsInteractableEnabled_Implementation() const
@@ -248,6 +252,7 @@ void AEMRLabAnalyzerTube::OnRep_TubeState()
 
     CacheTestDecals();
     UpdateDecalMarkers();
+    ApplyInsertionState();
     HandleTubeStateChanged();
 }
 
@@ -419,6 +424,13 @@ void AEMRLabAnalyzerTube::UpdateDecalMarkers()
     }
 }
 
+void AEMRLabAnalyzerTube::ApplyInsertionState()
+{
+    if (UEMRCarryableComponent* Carryable = GetCarryableComponent())
+    {
+        Carryable->SetLockedInPlace(bInsertedInMachine);
+    }
+}
 void AEMRLabAnalyzerTube::BindToPatient(AEMRPatient* Patient)
 {
     UnbindFromPatient();

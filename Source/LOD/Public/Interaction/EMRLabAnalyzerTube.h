@@ -83,6 +83,9 @@ protected:
     UPROPERTY(ReplicatedUsing = OnRep_TubeState, BlueprintReadOnly, Category = "EMR|LabAnalyzer")
     bool bInteractionLocked = false;
 
+    UPROPERTY(ReplicatedUsing = OnRep_TubeState, BlueprintReadOnly, Category = "EMR|LabAnalyzer")
+    bool bInsertedInMachine = false;
+
     UPROPERTY(Replicated)
     TWeakObjectPtr<AEMRPatient> OwningPatient;
 
@@ -98,6 +101,7 @@ private:
     int32 GetSortOrderForTag(const FGameplayTag& TestTag) const;
     FLinearColor GetColorForTag(const FGameplayTag& TestTag) const;
     void UpdateDecalMarkers();
+    void ApplyInsertionState();
 
     void BindToPatient(AEMRPatient* Patient);
     void UnbindFromPatient();
@@ -106,7 +110,6 @@ private:
     void UpdateCarryState();
 
     TWeakObjectPtr<AEMRLabAnalyzerMachine> CurrentMachine;
-    bool bInsertedInMachine = false;
     bool bWasCarried = false;
     bool bWasCarriedAny = false;
     FDelegateHandle PatientLeavingHandle;
