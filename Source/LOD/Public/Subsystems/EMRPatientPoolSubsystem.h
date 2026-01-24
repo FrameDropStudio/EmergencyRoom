@@ -50,8 +50,11 @@ public:
     /** Spawn or resize the pool so that at least Size patients are available for reuse. */
     void InitializePool(int32 Size);
 
-    /** Acquire (or spawn) a patient actor ready for use. */
-    AEMRPatient* AcquirePatient();
+    /** Acquire (or spawn) a patient actor. Activation is optional for seat-gated spawns. */
+    AEMRPatient* AcquirePatient(bool bActivate = true);
+
+    /** Activate a pooled patient for use in the world. */
+    void ActivatePatient(AEMRPatient& Patient, const FTransform& SpawnTransform);
 
     /** Return a patient actor to the pool. */
     void ReleasePatient(AEMRPatient* Patient);
@@ -68,6 +71,7 @@ public:
     FEMRPatientPoolDebugInfo GetDebugInfo() const;
 
 private:
+    void UpdateStorageLocationFromGameState();
     void DestroyPooledPatients();
     void RefreshPatientDataCache();
     void LoadDifficultyTuning();

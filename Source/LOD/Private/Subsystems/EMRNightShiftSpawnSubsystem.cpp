@@ -137,6 +137,8 @@ bool UEMRNightShiftSpawnSubsystem::StartNightShiftSpawning(const UEMRNightShiftD
         *Definition->GetName(), *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(Definition->DifficultyTier), ActiveProfile.MaxConcurrentPatients);
 
     ResetRuntimeState();
+    CachedWaitingRoomManager.Reset();
+    CachedEntryPoint.Reset();
 
     UE_LOG(LogNightShiftSpawn, Log, TEXT("[Start] BaseRate=%.2f/s | PlayerCountMult=%.2f | DifficultySpawnMult=%.2f"),
         BaseSpawnRatePerSecond,
@@ -158,6 +160,11 @@ bool UEMRNightShiftSpawnSubsystem::StartNightShiftSpawning(const UEMRNightShiftD
     }
 
     bSpawningEnabled = true;
+    if (UEMRWaitingRoomManagerComponent* Manager = GetWaitingRoomManager())
+    {
+        Manager->OnSeatReleased.RemoveDynamic(this, &ThisClass::HandleSeatReleased);
+        Manager->OnSeatReleased.AddDynamic(this, &ThisClass::HandleSeatReleased);
+    }
     PumpQueue();
     return true;
 }
@@ -176,6 +183,12 @@ void UEMRNightShiftSpawnSubsystem::StopNightShiftSpawning()
     ModifierStates.Reset();
     PendingSpawnRequests.Reset();
     BaseSpawnRatePerSecond = 0.f;
+    if (UEMRWaitingRoomManagerComponent* Manager = CachedWaitingRoomManager.Get())
+    {
+        Manager->OnSeatReleased.RemoveDynamic(this, &ThisClass::HandleSeatReleased);
+    }
+    CachedWaitingRoomManager.Reset();
+    CachedEntryPoint.Reset();
 }
 
 
@@ -396,7 +409,19 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
         return false;
     }
 
-    AEMRPatient* Patient = PoolSubsystem->AcquirePatient();
+    UEMRWaitingRoomManagerComponent* WaitingRoomManager = GetWaitingRoomManager();
+    UEMRWaitingSeatComponent* AssignedSeat = nullptr;
+    if (WaitingRoomManager)
+    {
+        AssignedSeat = FindAvailableSeat(*WaitingRoomManager);
+        if (!AssignedSeat)
+        {
+            UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Spawn] No free seats available for Seq=%d"), Request.SequenceId);
+            return false;
+        }
+    }
+
+    AEMRPatient* Patient = PoolSubsystem->AcquirePatient(false);
     if (!Patient)
     {
         UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn] AcquirePatient returned null for Seq=%d"), Request.SequenceId);
@@ -405,35 +430,23 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
 
     FTransform SpawnTransform = BuildSpawnTransform();
     SpawnTransform.AddToTranslation(ComputeSpawnOffset());
-    Patient->SetActorTransform(SpawnTransform, false, nullptr, ETeleportType::TeleportPhysics);
-
-    UEMRWaitingRoomManagerComponent* WaitingRoomManager = nullptr;
-    for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
-    {
-        if (AEMRWaitingRoomArea* WaitingArea = *It)
-        {
-            WaitingRoomManager = WaitingArea->GetManagerComponent();
-            if (WaitingRoomManager)
-            {
-                UE_LOG(LogNightShiftSpawn, Log, TEXT("[Spawn] Found WaitingRoomManager on %s"), *WaitingArea->GetName());
-                break;
-            }
-        }
-    }
 
     if (WaitingRoomManager)
     {
-        UEMRWaitingSeatComponent* AssignedSeat = nullptr;
-        WaitingRoomManager->RequestSeatForPatient(Patient, AssignedSeat);
+        if (!AssignedSeat || !WaitingRoomManager->AssignSpecificSeatToPatient(AssignedSeat, Patient))
+        {
+            UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn] Seat reservation failed for patient %s (Seq=%d)"), *Patient->GetName(), Request.SequenceId);
+            PoolSubsystem->ReleasePatient(Patient);
+            return false;
+        }
 
-        if (AssignedSeat)
-        {
-            UE_LOG(LogNightShiftSpawn, Log, TEXT("[Spawn] Manager returned seat %s for patient %s"), *AssignedSeat->GetName(), *Patient->GetName());
-        }
-        else
-        {
-            UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn] No seat immediately available for patient %s (Seq=%d)"), *Patient->GetName(), Request.SequenceId);
-        }
+        UE_LOG(LogNightShiftSpawn, Log, TEXT("[Spawn] Seat %s reserved for patient %s"), *AssignedSeat->GetName(), *Patient->GetName());
+    }
+
+    PoolSubsystem->ActivatePatient(*Patient, SpawnTransform);
+
+    if (WaitingRoomManager)
+    {
 
         if (UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent())
         {
@@ -463,11 +476,20 @@ FTransform UEMRNightShiftSpawnSubsystem::BuildSpawnTransform() const
 
     if (const UWorld* World = GetWorld())
     {
+        if (CachedEntryPoint.IsValid())
+        {
+            const FTransform EntryTransform = CachedEntryPoint->GetSpawnTransform();
+            SpawnLocation = EntryTransform.GetLocation();
+            SpawnRotation = EntryTransform.GetRotation().Rotator();
+            return FTransform(SpawnRotation, SpawnLocation);
+        }
+
         bool bFoundEntryPoint = false;
         for (TActorIterator<AEMRPatientEntryPoint> It(World); It; ++It)
         {
             if (AEMRPatientEntryPoint* EntryPoint = *It)
             {
+                CachedEntryPoint = EntryPoint;
                 const FTransform EntryTransform = EntryPoint->GetSpawnTransform();
                 SpawnLocation = EntryTransform.GetLocation();
                 SpawnRotation = EntryTransform.GetRotation().Rotator();
@@ -523,6 +545,52 @@ AEMRNightShiftGameState* UEMRNightShiftSpawnSubsystem::GetNightShiftGameState() 
         return World->GetGameState<AEMRNightShiftGameState>();
     }
     return nullptr;
+}
+
+UEMRWaitingRoomManagerComponent* UEMRNightShiftSpawnSubsystem::GetWaitingRoomManager() const
+{
+    if (CachedWaitingRoomManager.IsValid())
+    {
+        return CachedWaitingRoomManager.Get();
+    }
+
+    if (const UWorld* World = GetWorld())
+    {
+        for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
+        {
+            if (AEMRWaitingRoomArea* WaitingArea = *It)
+            {
+                if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
+                {
+                    UE_LOG(LogNightShiftSpawn, Log, TEXT("[Spawn] Found WaitingRoomManager on %s"), *WaitingArea->GetName());
+                    CachedWaitingRoomManager = Manager;
+                    return Manager;
+                }
+            }
+        }
+    }
+
+    return nullptr;
+}
+
+UEMRWaitingSeatComponent* UEMRNightShiftSpawnSubsystem::FindAvailableSeat(UEMRWaitingRoomManagerComponent& Manager) const
+{
+    if (!Manager.HasFreeSeat())
+    {
+        return nullptr;
+    }
+
+    return Manager.FindFirstFreeSeat();
+}
+
+void UEMRNightShiftSpawnSubsystem::HandleSeatReleased(UEMRWaitingSeatComponent* Seat)
+{
+    if (!bSpawningEnabled || !Seat)
+    {
+        return;
+    }
+
+    PumpQueue();
 }
 
 int32 UEMRNightShiftSpawnSubsystem::GetMaxPendingRequestCount() const

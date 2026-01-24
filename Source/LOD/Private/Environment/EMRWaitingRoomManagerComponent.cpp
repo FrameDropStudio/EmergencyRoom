@@ -278,6 +278,32 @@ TArray<FEMRWaitingPatientEntry> UEMRWaitingRoomManagerComponent::GetNextCallable
     return SortedEntries;
 }
 
+bool UEMRWaitingRoomManagerComponent::HasFreeSeat() const
+{
+    for (UEMRWaitingSeatComponent* Seat : RegisteredSeats)
+    {
+        if (Seat && Seat->IsFree())
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+UEMRWaitingSeatComponent* UEMRWaitingRoomManagerComponent::FindFirstFreeSeat() const
+{
+    for (UEMRWaitingSeatComponent* Seat : RegisteredSeats)
+    {
+        if (Seat && Seat->IsFree())
+        {
+            return Seat;
+        }
+    }
+
+    return nullptr;
+}
+
 void UEMRWaitingRoomManagerComponent::AutoRegisterSeats()
 {
     TArray<UEMRWaitingSeatComponent*> SeatComponents;

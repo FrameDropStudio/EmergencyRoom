@@ -6,6 +6,9 @@
 class AEMRNightShiftGameState;
 class UCurveFloat;
 class UEMRDifficultyTuningData;
+class AEMRPatientEntryPoint;
+class UEMRWaitingRoomManagerComponent;
+class UEMRWaitingSeatComponent;
 
 
 USTRUCT(BlueprintType)
@@ -158,6 +161,10 @@ private:
     void EnqueueSpawnRequest(const FGameplayTagContainer& SourceTags);
     void EnqueueImmediateRequest(const FGameplayTagContainer& SourceTags);
     AEMRNightShiftGameState* GetNightShiftGameState() const;
+    UEMRWaitingRoomManagerComponent* GetWaitingRoomManager() const;
+    UEMRWaitingSeatComponent* FindAvailableSeat(UEMRWaitingRoomManagerComponent& Manager) const;
+    UFUNCTION()
+    void HandleSeatReleased(UEMRWaitingSeatComponent* Seat);
 
     FVector ComputeSpawnOffset() const;
 
@@ -192,4 +199,11 @@ private:
     int32 SpawnOffsetColumns = 3;
 
     mutable int32 SpawnOffsetCounter = 0;
+
+    UPROPERTY()
+    mutable TWeakObjectPtr<UEMRWaitingRoomManagerComponent> CachedWaitingRoomManager;
+
+    UPROPERTY()
+    mutable TWeakObjectPtr<AEMRPatientEntryPoint> CachedEntryPoint;
+
 };

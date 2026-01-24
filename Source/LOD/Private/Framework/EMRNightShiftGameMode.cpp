@@ -294,6 +294,10 @@ void AEMRNightShiftGameMode::HandleNightShiftFinished()
     {
         SpawnSubsystem->StopNightShiftSpawning();
     }
+    if (UEMRPatientPoolSubsystem* PoolSubsystem = GetWorld()->GetSubsystem<UEMRPatientPoolSubsystem>())
+    {
+        PoolSubsystem->InitializePool(0);
+    }
 
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] HandleNightShiftFinished"));
 

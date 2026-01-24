@@ -12,6 +12,7 @@
 #include "Characters/Player/EMRPlayerController.h"
 #include "Subsystems/EMRRunProgressionSubsystem.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
+#include "Subsystems/EMRPatientPoolSubsystem.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
@@ -67,6 +68,11 @@ void AEMRHubGameMode::BeginPlay()
     if (!HasAuthority())
     {
         return;
+    }
+
+    if (UEMRPatientPoolSubsystem* PoolSubsystem = GetWorld()->GetSubsystem<UEMRPatientPoolSubsystem>())
+    {
+        PoolSubsystem->InitializePool(0);
     }
 
     if (AEMRHubGameState* HubGameState = GetHubGameState())

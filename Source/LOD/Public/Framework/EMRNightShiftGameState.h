@@ -323,6 +323,9 @@ public:
     bool HasReplicatedPatientPoolDebugInfo() const { return bHasReplicatedPatientPoolDebugInfo; }
     const FEMRPatientPoolDebugInfo& GetReplicatedPatientPoolDebugInfo() const { return ReplicatedPatientPoolDebugInfo; }
 
+    UFUNCTION(BlueprintPure, Category="EMR|Spawn")
+    FVector GetPatientPoolLocation() const { return PatientPoolLocation; }
+
 	const UEMRDifficultyTuningData* GetDifficultyTuning() const;
 
 private:
@@ -344,6 +347,9 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category="EMR|Patients")
     TArray<TSubclassOf<AEMRPatient>> PatientBlueprintClasses;
+
+    UPROPERTY(EditDefaultsOnly, Category="EMR|Spawn")
+    FVector PatientPoolLocation = FVector(-20000.f, -20000.f, -20000.f);
 
     UPROPERTY(EditDefaultsOnly, Category="EMR|Debug")
     float DebugSnapshotInterval = 0.5f;

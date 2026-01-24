@@ -81,6 +81,12 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|WaitingRoom")
     TArray<FEMRWaitingPatientEntry> GetNextCallablePatients() const;
 
+    UFUNCTION(BlueprintPure, Category = "EMR|WaitingRoom")
+    bool HasFreeSeat() const;
+
+    UFUNCTION(BlueprintPure, Category = "EMR|WaitingRoom")
+    UEMRWaitingSeatComponent* FindFirstFreeSeat() const;
+
 public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|WaitingRoom")
     bool bAutoRegisterSeats = true;

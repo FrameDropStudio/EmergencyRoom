@@ -524,6 +524,13 @@ void AEMRPatient::ResetForPooling()
 
                 const FGameplayEffectQuery RemoveAllEffects = FGameplayEffectQuery::MakeQuery_MatchAllEffectTags(FGameplayTagContainer());
             ASC->RemoveActiveEffects(RemoveAllEffects);
+
+            FGameplayTagContainer OwnedTags;
+            ASC->GetOwnedGameplayTags(OwnedTags);
+            for (const FGameplayTag& Tag : OwnedTags)
+            {
+                ASC->RemoveLooseGameplayTag(Tag);
+            }
             ASC->ForceReplication();
     }
 

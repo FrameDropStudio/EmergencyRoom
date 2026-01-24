@@ -1,23 +1,23 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "Characters/Patient/EMRPatientSpawnerTest.h"
+#include "Characters/Patient/DEPRECATEDEMRPatientSpawnerTest.h"
 
 #include "Characters/Patient/EMRPatient.h"
 #include "Framework/EMRAssetManager.h"
 
 
-void AEMRPatientSpawnerTest::BeginPlay()
+void ADEPRECATEDEMRPatientSpawnerTest::BeginPlay()
 {
     Super::BeginPlay();
 
    /* UEMRAssetManager::Get().LoadPatients(
-        FStreamableDelegate::CreateUObject(this, &AEMRPatientSpawnerTest::OnPatientsDataLoaded)
+        FStreamableDelegate::CreateUObject(this, &ADEPRECATEDEMRPatientSpawnerTest::OnPatientsDataLoaded)
     );*/
 }
 
 
-void AEMRPatientSpawnerTest::OnPatientsDataLoaded()
+void ADEPRECATEDEMRPatientSpawnerTest::OnPatientsDataLoaded()
 {
 	if (!HasAuthority()) return;
 
@@ -25,7 +25,7 @@ void AEMRPatientSpawnerTest::OnPatientsDataLoaded()
 }
 
 
-void AEMRPatientSpawnerTest::CreatePatientPool(int32 InPoolSize)
+void ADEPRECATEDEMRPatientSpawnerTest::CreatePatientPool(int32 InPoolSize)
 {
     const FVector StorageLocation(-10000.f, -10000.f, -10000.f);
 
@@ -52,7 +52,7 @@ void AEMRPatientSpawnerTest::CreatePatientPool(int32 InPoolSize)
 }
 
 
-AEMRPatient* AEMRPatientSpawnerTest::SpawnRandomPatient(const FVector& Location)
+AEMRPatient* ADEPRECATEDEMRPatientSpawnerTest::SpawnRandomPatient(const FVector& Location)
 {
 	if (!HasAuthority()) return nullptr;
 	
@@ -73,7 +73,7 @@ AEMRPatient* AEMRPatientSpawnerTest::SpawnRandomPatient(const FVector& Location)
 }
 
 
-AEMRPatient* AEMRPatientSpawnerTest::GetPatientFromPool()
+AEMRPatient* ADEPRECATEDEMRPatientSpawnerTest::GetPatientFromPool()
 {
     if (AvailablePatients.Num() == 0)
     {
@@ -87,7 +87,7 @@ AEMRPatient* AEMRPatientSpawnerTest::GetPatientFromPool()
 }
 
 
-void AEMRPatientSpawnerTest::ActivatePatient(AEMRPatient* Patient, const UEMRPatientData* Data, const FVector& Location)
+void ADEPRECATEDEMRPatientSpawnerTest::ActivatePatient(AEMRPatient* Patient, const UEMRPatientData* Data, const FVector& Location)
 {
     Patient->SetActorLocation(Location);
     Patient->SetActorHiddenInGame(false);
@@ -98,7 +98,7 @@ void AEMRPatientSpawnerTest::ActivatePatient(AEMRPatient* Patient, const UEMRPat
 }
 
 
-void AEMRPatientSpawnerTest::ReturnPatientToPool(AEMRPatient* Patient)
+void ADEPRECATEDEMRPatientSpawnerTest::ReturnPatientToPool(AEMRPatient* Patient)
 {
     if (!Patient || !PatientPool.Contains(Patient))
     {

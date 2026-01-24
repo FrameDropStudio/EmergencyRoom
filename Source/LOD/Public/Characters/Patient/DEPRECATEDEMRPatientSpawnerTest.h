@@ -4,14 +4,14 @@
 #include "GameplayTagContainer.h"
 #include "GameFramework/Actor.h"
 
-#include "EMRPatientSpawnerTest.generated.h"
+#include "DEPRECATEDEMRPatientSpawnerTest.generated.h"
 
 
 class UEMRPatientData;
 class AEMRPatient;
 
 UCLASS()
-class AEMRPatientSpawnerTest : public AActor
+class ADEPRECATEDEMRPatientSpawnerTest : public AActor
 {
 	GENERATED_BODY()
 

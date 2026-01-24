@@ -9,6 +9,10 @@
 #include "Data/EMRNightShiftDefinition.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "GameFramework/Actor.h"
+#include "Environment/EMRWaitingRoomArea.h"
+#include "Environment/EMRWaitingRoomManagerComponent.h"
+#include "Framework/EMRNightShiftGameState.h"
+#include "EngineUtils.h"
 
 
 namespace
@@ -25,6 +29,7 @@ bool UEMRPatientPoolSubsystem::DoesSupportWorldType(const EWorldType::Type World
 
 void UEMRPatientPoolSubsystem::InitializePool(int32 Size)
 {
+    UpdateStorageLocationFromGameState();
     TargetPoolSize = FMath::Max(Size, 0);
 
     InactivePatients.RemoveAllSwap([](const TWeakObjectPtr<AEMRPatient>& Patient)
@@ -63,7 +68,7 @@ void UEMRPatientPoolSubsystem::InitializePool(int32 Size)
     }
 }
 
-AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient()
+AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient(bool bActivate)
 {
     RefreshPatientDataCache();
 
@@ -100,10 +105,11 @@ AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient()
                 }
             }
 
-            Patient->SetActorHiddenInGame(false);
-            Patient->SetActorEnableCollision(true);
-            Patient->ForceNetUpdate();
-            Patient->FlushNetDormancy();
+            if (bActivate)
+            {
+                ActivatePatient(*Patient, Patient->GetActorTransform());
+            }
+
             return Patient;
         }
     }
@@ -126,14 +132,38 @@ AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient()
             }
         }
 
-        Patient->SetActorHiddenInGame(false);
-        Patient->SetActorEnableCollision(true);
-        Patient->ForceNetUpdate();
-        Patient->FlushNetDormancy();
+        if (bActivate)
+        {
+            ActivatePatient(*Patient, Patient->GetActorTransform());
+        }
+        else
+        {
+            DeactivatePatient(*Patient);
+        }
         return Patient;
     }
 
     return nullptr;
+}
+
+void UEMRPatientPoolSubsystem::UpdateStorageLocationFromGameState()
+{
+    if (const UWorld* World = GetWorld())
+    {
+        if (const AEMRNightShiftGameState* NightShiftGameState = World->GetGameState<AEMRNightShiftGameState>())
+        {
+            StorageLocation = NightShiftGameState->GetPatientPoolLocation();
+        }
+    }
+}
+
+void UEMRPatientPoolSubsystem::ActivatePatient(AEMRPatient& Patient, const FTransform& SpawnTransform)
+{
+    Patient.SetActorTransform(SpawnTransform, false, nullptr, ETeleportType::TeleportPhysics);
+    Patient.SetActorHiddenInGame(false);
+    Patient.SetActorEnableCollision(true);
+    Patient.ForceNetUpdate();
+    Patient.FlushNetDormancy();
 }
 
 
@@ -142,6 +172,21 @@ void UEMRPatientPoolSubsystem::ReleasePatient(AEMRPatient* Patient)
     if (!Patient)
     {
         return;
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
+        {
+            if (AEMRWaitingRoomArea* WaitingArea = *It)
+            {
+                if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
+                {
+                    Manager->RemovePatientFromQueue(Patient);
+                    break;
+                }
+            }
+        }
     }
 
     if (AEMRAIController* PatientController = Patient->GetController<AEMRAIController>())
