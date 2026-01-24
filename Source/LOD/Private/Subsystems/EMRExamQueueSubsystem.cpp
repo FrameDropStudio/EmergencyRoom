@@ -256,14 +256,30 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
 
     ApplyCompletedExamTag(Patient, ExamType);
 
-    FGameplayTag QueueTag = GetQueueTagForExam(ExamType);
+    const FEMRExamQueueMapping* Mapping = GetExamQueueMapping(ExamType);
+    if ((!Mapping || !Mapping->ExamTag.IsValid()) && ExamType.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root))
+    {
+        Mapping = GetExamQueueMapping(EMRTags::Abilities::Exam::LabAnalyzer::Root);
+    }
+
+    if (!Mapping || !Mapping->ExamTag.IsValid())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] No queue tag found for exam: %s"), *ExamType.ToString());
+        return;
+    }
+
+    const FGameplayTag QueueTag = Mapping->QueueTag;
     if (!QueueTag.IsValid())
     {
         UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] No queue tag found for exam: %s"), *ExamType.ToString());
         return;
     }
 
-    TArray<AEMRPatient*>* Queue = ExamQueueMap.Find(ExamType);
+    const FGameplayTag MatchRootTag = ExamType.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root)
+        ? EMRTags::Abilities::Exam::LabAnalyzer::Root
+        : FGameplayTag::EmptyTag;
+    const FGameplayTag QueueExamTag = ResolveQueuedExamTagForPatient(Patient, ExamType, QueueTag, Mapping->ExamTag, MatchRootTag);
+    TArray<AEMRPatient*>* Queue = QueueExamTag.IsValid() ? ExamQueueMap.Find(QueueExamTag) : nullptr;
     if (!Queue)
     {
         UE_LOG(LogTemp, Error, TEXT("[ExamQueue] ❌ ExamQueue not found for exam type: %s"), *ExamType.ToString());
@@ -282,10 +298,10 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
     if (Queue->Contains(Patient))
     {
         Queue->Remove(Patient);
-        RemoveQueueTagFromPatient(Patient, ExamType);
+        RemoveQueueTagFromPatient(Patient, QueueExamTag);
     }
 
-    ReleaseExamWaitingSeat(Patient, GetMachineTagForExam(ExamType));
+    ReleaseExamWaitingSeat(Patient, Mapping->MachineTypeTag);
 
 
     if (!HasAnyQueueTags(Patient))
@@ -543,6 +559,73 @@ FGameplayTag UEMRExamQueueSubsystem::GetQueueTagForExam(FGameplayTag ExamTag) co
     }
 
     UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] No queue tag found for exam: %s"), *ExamTag.ToString());
+    return FGameplayTag::EmptyTag;
+}
+
+FGameplayTag UEMRExamQueueSubsystem::ResolveQueuedExamTagForPatient(
+    AEMRPatient* Patient,
+    const FGameplayTag& ExamType,
+    const FGameplayTag& QueueTag,
+    const FGameplayTag& PreferredExamTag,
+    const FGameplayTag& MatchRootTag)
+{
+    if (!Patient || !QueueTag.IsValid())
+    {
+        return FGameplayTag::EmptyTag;
+    }
+
+    if (PreferredExamTag.IsValid())
+    {
+        if (TArray<AEMRPatient*>* PreferredQueue = ExamQueueMap.Find(PreferredExamTag))
+        {
+            if (PreferredQueue->Contains(Patient))
+            {
+                return PreferredExamTag;
+            }
+        }
+    }
+
+    if (const FEMRExamQueueEffectHandles* PatientEffects = PatientQueueEffects.Find(Patient))
+    {
+        for (const auto& EffectPair : PatientEffects->EffectHandles)
+        {
+            const FGameplayTag EffectExamTag = EffectPair.Key;
+            if (!EffectExamTag.IsValid())
+            {
+                continue;
+            }
+
+            if (MatchRootTag.IsValid() && !EffectExamTag.MatchesTag(MatchRootTag))
+            {
+                continue;
+            }
+
+            if (GetQueueTagForExam(EffectExamTag) == QueueTag)
+            {
+                return EffectExamTag;
+            }
+        }
+    }
+
+    for (const auto& Pair : ExamQueueMap)
+    {
+        if (!Pair.Key.IsValid() || !Pair.Value.Contains(Patient))
+        {
+            continue;
+        }
+
+        if (MatchRootTag.IsValid() && !Pair.Key.MatchesTag(MatchRootTag))
+        {
+            continue;
+        }
+
+        if (GetQueueTagForExam(Pair.Key) == QueueTag)
+        {
+            return Pair.Key;
+        }
+    }
+
+    UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] Could not resolve queue tag for exam: %s"), *ExamType.ToString());
     return FGameplayTag::EmptyTag;
 }
 

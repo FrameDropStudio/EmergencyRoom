@@ -101,11 +101,22 @@ void AEMRLabAnalyzerTube::InitializeTube(AEMRPatient* Patient, const FGameplayTa
     RequiredTests = InRequiredTests;
     CompletedTests.Reset();
     bIsAbandoned = false;
+    bExamCompletionTriggered = false;
 
     EMR_LAB_LOG(Log, "Tube Initialize patient=%s tests=%s", *GetNameSafe(Patient), *RequiredTests.ToStringSimple());
     BindToPatient(Patient);
     OnRep_TubeState();
     ForceNetUpdate();
+}
+
+void AEMRLabAnalyzerTube::MarkExamCompletionTriggered()
+{
+    if (!HasAuthority() || bExamCompletionTriggered)
+    {
+        return;
+    }
+
+    bExamCompletionTriggered = true;
 }
 
 void AEMRLabAnalyzerTube::MarkTestsCompleted(const FGameplayTagContainer& TestsToComplete)

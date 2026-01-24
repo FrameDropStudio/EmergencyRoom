@@ -79,26 +79,6 @@ void UEMRGameplayAbility_UseLabAnalyzerTube::ActivateAbility(
         if (!Patient || Tube->IsAbandoned())
         {
             EMR_LAB_LOG(Log, "UseTube -> Trash abandoned or no patient tube=%s", *GetNameSafe(Tube));
-            Tube->Destroy();
-            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-            return;
-        }
-
-        const FGameplayTagContainer& RequiredTests = Tube->GetRequiredTests();
-        EMR_LAB_LOG(Log, "UseTube -> Trash trigger tests=%s patient=%s", *RequiredTests.ToStringSimple(), *GetNameSafe(Patient));
-        for (const FGameplayTag& TestTag : RequiredTests)
-        {
-            if (!TestTag.IsValid())
-            {
-                continue;
-            }
-
-            FGameplayEventData EventData;
-            EventData.EventTag = TestTag;
-            EventData.Instigator = Player;
-            EventData.Target = Patient;
-            EventData.OptionalObject = Tube;
-            SendGameplayEvent(TestTag, EventData);
         }
 
         Tube->Destroy();

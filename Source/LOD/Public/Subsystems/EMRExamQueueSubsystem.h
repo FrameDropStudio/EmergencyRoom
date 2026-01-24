@@ -188,6 +188,13 @@ private:
 
     void StoreCompletedExamEffectHandle(AEMRPatient* Patient, FGameplayTag CompletedTag, FActiveGameplayEffectHandle Handle);
 
+    FGameplayTag ResolveQueuedExamTagForPatient(
+        AEMRPatient* Patient,
+        const FGameplayTag& ExamType,
+        const FGameplayTag& QueueTag,
+        const FGameplayTag& PreferredExamTag,
+        const FGameplayTag& MatchRootTag);
+
     FGameplayTag ConvertExamTagToCompletionTag(const FGameplayTag& ExamTag) const;
 
     FGameplayTag ConvertCompletionTagToExamTag(const FGameplayTag& CompletedTag) const;

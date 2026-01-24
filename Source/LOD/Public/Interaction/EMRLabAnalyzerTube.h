@@ -46,6 +46,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|LabAnalyzer")
     AEMRPatient* GetOwningPatient() const { return OwningPatient.Get(); }
 
+    bool HasTriggeredExamCompletion() const { return bExamCompletionTriggered; }
+    void MarkExamCompletionTriggered();
+
     void GetTestDecalComponents(TArray<UDecalComponent*>& OutDecals) const;
     void UpdateDecalMarkersForComponents(const TArray<UDecalComponent*>& Decals, TArray<TObjectPtr<UMaterialInstanceDynamic>>& InOutMIDs);
 
@@ -113,6 +116,7 @@ private:
     void UpdateCarryState();
 
     TWeakObjectPtr<AEMRLabAnalyzerMachine> CurrentMachine;
+    bool bExamCompletionTriggered = false;
     bool bWasCarried = false;
     bool bWasCarriedAny = false;
     FDelegateHandle PatientLeavingHandle;

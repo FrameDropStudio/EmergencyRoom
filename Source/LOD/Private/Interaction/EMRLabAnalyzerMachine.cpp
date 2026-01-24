@@ -614,6 +614,15 @@ void AEMRLabAnalyzerMachine::HandleSpinCompleted()
     bIsSpinning = false;
     OnRep_SpinState();
 
+    UEMRExamQueueSubsystem* QueueSubsystem = nullptr;
+    if (UWorld* World = GetWorld())
+    {
+        if (UGameInstance* GameInstance = World->GetGameInstance())
+        {
+            QueueSubsystem = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>();
+        }
+    }
+
     EMR_LAB_LOG(Log, "SpinCompleted tests=%s tubes=%d", *SelectedTests.ToStringSimple(), InsertedTubes.Num());
     for (AEMRLabAnalyzerTube* Tube : InsertedTubes)
     {
@@ -623,6 +632,35 @@ void AEMRLabAnalyzerMachine::HandleSpinCompleted()
         }
 
         Tube->MarkTestsCompleted(SelectedTests);
+
+        if (!QueueSubsystem || Tube->HasTriggeredExamCompletion() || Tube->IsAbandoned())
+        {
+            continue;
+        }
+
+        if (!Tube->AreAllTestsCompleted())
+        {
+            continue;
+        }
+
+        AEMRPatient* Patient = Tube->GetOwningPatient();
+        if (!Patient)
+        {
+            continue;
+        }
+
+        const FGameplayTagContainer& RequiredTests = Tube->GetRequiredTests();
+        for (const FGameplayTag& TestTag : RequiredTests)
+        {
+            if (!TestTag.IsValid())
+            {
+                continue;
+            }
+
+            QueueSubsystem->CompleteExamForPatient(Patient, TestTag, true);
+        }
+
+        Tube->MarkExamCompletionTriggered();
     }
 
     SelectedTests.Reset();
