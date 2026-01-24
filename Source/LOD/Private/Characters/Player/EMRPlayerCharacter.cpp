@@ -31,6 +31,7 @@
 #include "Components/DecalComponent.h"
 #include "Components/WidgetInteractionComponent.h"
 #include "Camera/CameraComponent.h"
+#include "EngineUtils.h"
 #include "TimerManager.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "CommonInputSubsystem.h"
@@ -2946,6 +2947,14 @@ bool AEMRPlayerCharacter::FindBestUsableTargetHit(const FVector& ViewLocation, c
     if (CarriedActor)
     {
         QueryParams.AddIgnoredActor(CarriedActor);
+    }
+    if (Cast<AEMRLabAnalyzerTube>(CarriedActor))
+    {
+        // When carrying a lab tube, ignore other tubes so we can hit the machine behind them.
+        for (TActorIterator<AEMRLabAnalyzerTube> It(World); It; ++It)
+        {
+            QueryParams.AddIgnoredActor(*It);
+        }
     }
 
     TArray<FHitResult> HitResults;

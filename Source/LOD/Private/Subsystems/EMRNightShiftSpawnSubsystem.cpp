@@ -236,6 +236,7 @@ void UEMRNightShiftSpawnSubsystem::ResetRuntimeState()
     PendingSpawnRequests.Reset();
     SpawnSequenceCounter = 0;
     ActivePatientCount = 0;
+    SpawnOffsetCounter = 0;
 }
 
 bool UEMRNightShiftSpawnSubsystem::EnsureServerContext() const
@@ -605,7 +606,8 @@ FVector UEMRNightShiftSpawnSubsystem::ComputeSpawnOffset() const
         return FVector::ZeroVector;
     }
 
-    const int32 Index = SpawnOffsetCounter++;
+    const int32 MaxSlots = FMath::Max(SpawnOffsetColumns * SpawnOffsetColumns, 1);
+    const int32 Index = SpawnOffsetCounter++ % MaxSlots;
     const int32 Column = Index % SpawnOffsetColumns;
     const int32 Row = Index / SpawnOffsetColumns;
 
