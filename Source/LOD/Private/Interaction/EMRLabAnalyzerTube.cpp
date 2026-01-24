@@ -466,8 +466,14 @@ void AEMRLabAnalyzerTube::BindToPatient(AEMRPatient* Patient)
 {
     UnbindFromPatient();
 
-    if (!Patient)
+    if (!IsValid(Patient))
     {
+        return;
+    }
+
+    if (Patient->IsActorBeingDestroyed())
+    {
+        MarkAbandoned();
         return;
     }
 

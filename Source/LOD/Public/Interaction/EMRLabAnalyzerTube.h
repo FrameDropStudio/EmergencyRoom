@@ -112,6 +112,7 @@ private:
     void BindToPatient(AEMRPatient* Patient);
     void UnbindFromPatient();
     void HandlePatientLeaving(const FGameplayTag CallbackTag, int32 NewCount);
+    UFUNCTION()
     void HandlePatientDestroyed(AActor* DestroyedActor);
     void UpdateCarryState();
 
