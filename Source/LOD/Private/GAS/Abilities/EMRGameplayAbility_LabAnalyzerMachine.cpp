@@ -30,7 +30,26 @@ void UEMRGameplayAbility_LabAnalyzerMachine::ActivateAbility(
         return;
     }
 
-    EMR_LAB_LOG(Log, "LabAnalyzerMachine ability ignored: interaction no longer required");
+    AEMRPlayerCharacter* PlayerCharacter = ActorInfo ? Cast<AEMRPlayerCharacter>(ActorInfo->AvatarActor.Get()) : nullptr;
+    AEMRLabAnalyzerMachine* Machine = TriggerEventData
+        ? const_cast<AEMRLabAnalyzerMachine*>(Cast<AEMRLabAnalyzerMachine>(TriggerEventData->OptionalObject))
+        : nullptr;
+
+    if (!PlayerCharacter || !Machine)
+    {
+        EMR_LAB_LOG(Log, "LabAnalyzerMachine ability missing player or machine");
+        EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+        return;
+    }
+
+    if (Machine->GetCurrentOperator() == PlayerCharacter)
+    {
+        Machine->StopExam(PlayerCharacter, true);
+        EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+        return;
+    }
+
+    Machine->TryStartExam(PlayerCharacter);
     EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
     return;
 }

@@ -2621,6 +2621,11 @@ bool AEMRPlayerCharacter::TryHandleLabAnalyzerButtonSelect(EAbilityInputID Abili
         return false;
     }
 
+    if (!ActiveLabAnalyzerMachine.IsValid())
+    {
+        return false;
+    }
+
     if (!GetWorld() || !Camera)
     {
         return false;
@@ -2650,6 +2655,11 @@ bool AEMRPlayerCharacter::TryHandleLabAnalyzerButtonSelect(EAbilityInputID Abili
 
         AEMRLabAnalyzerMachine* Machine = ResolveLabAnalyzerFromHit(HitComponent);
         if (!Machine)
+        {
+            continue;
+        }
+
+        if (Machine != ActiveLabAnalyzerMachine.Get())
         {
             continue;
         }

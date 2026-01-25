@@ -3,6 +3,7 @@
 #include "AbilitySystemComponent.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
+#include "Components/ArrowComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
@@ -12,10 +13,13 @@
 #include "Interaction/EMRInteractableComponent.h"
 #include "Interaction/EMRLabAnalyzerTube.h"
 #include "Interaction/EMRLabAnalyzerTubeSpawnPoint.h"
+#include "Interfaces/EMRSeatedAnimationInterface.h"
 #include "LOD/EMRCollisionChannels.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 
 AEMRLabAnalyzerMachine::AEMRLabAnalyzerMachine()
 {
@@ -50,6 +54,31 @@ AEMRLabAnalyzerMachine::AEMRLabAnalyzerMachine()
     StartButtonMesh->SetCollisionResponseToChannel(ECC_GameTraceChannel3, ECR_Block);
     StartButtonMesh->SetMobility(EComponentMobility::Movable);
 
+    SeatMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SeatMesh"));
+    SeatMesh->SetupAttachment(GetRootComponent());
+    SeatMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SeatMesh->SetMobility(EComponentMobility::Movable);
+
+    OperatorLockPoint = CreateDefaultSubobject<UArrowComponent>(TEXT("OperatorLockPoint"));
+    OperatorLockPoint->SetupAttachment(GetRootComponent());
+    OperatorLockPoint->SetArrowColor(FLinearColor::Blue);
+    OperatorLockPoint->bIsScreenSizeScaled = true;
+
+    OperatorExitPoint = CreateDefaultSubobject<UArrowComponent>(TEXT("OperatorExitPoint"));
+    OperatorExitPoint->SetupAttachment(GetRootComponent());
+    OperatorExitPoint->SetArrowColor(FLinearColor::Yellow);
+    OperatorExitPoint->bIsScreenSizeScaled = true;
+
+    SeatPoint = CreateDefaultSubobject<UArrowComponent>(TEXT("SeatPoint"));
+    SeatPoint->SetupAttachment(SeatMesh);
+    SeatPoint->SetArrowColor(FLinearColor::Blue);
+    SeatPoint->bIsScreenSizeScaled = true;
+
+    SeatExitPoint = CreateDefaultSubobject<UArrowComponent>(TEXT("SeatExitPoint"));
+    SeatExitPoint->SetupAttachment(GetRootComponent());
+    SeatExitPoint->SetArrowColor(FLinearColor::Yellow);
+    SeatExitPoint->bIsScreenSizeScaled = true;
+
     BalanceTubeSpawnPoint = CreateDefaultSubobject<USceneComponent>(TEXT("BalanceTubeSpawnPoint"));
     BalanceTubeSpawnPoint->SetupAttachment(GetRootComponent());
 
@@ -75,6 +104,14 @@ void AEMRLabAnalyzerMachine::BeginPlay()
         InteractableComponent->SetInteractionEventTag(EMRTags::Machine::LabAnalyzer);
     }
 
+    if (SeatMesh)
+    {
+        SeatMesh->SetMobility(EComponentMobility::Movable);
+        SeatMesh->SetUsingAbsoluteLocation(false);
+        SeatMesh->SetUsingAbsoluteRotation(false);
+        SeatMesh->SetUsingAbsoluteScale(false);
+    }
+
     for (const FEMRLabAnalyzerTestButtonDef& ButtonDef : TestButtons)
     {
         UPrimitiveComponent* ButtonComponent = Cast<UPrimitiveComponent>(ButtonDef.ButtonMesh.GetComponent(this));
@@ -95,6 +132,8 @@ void AEMRLabAnalyzerMachine::BeginPlay()
     }
 
     EMR_LAB_LOG(Log, "Machine slot anchors cached=%d slots=%d", CachedTubeSlotAnchors.Num(), TubeSlots.Num());
+
+    CacheTubeSpawnAnchors();
 
     if (UEMRExamQueueSubsystem* QueueSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>())
     {
@@ -118,6 +157,8 @@ void AEMRLabAnalyzerMachine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
     DOREPLIFETIME(AEMRLabAnalyzerMachine, bLidClosed);
     DOREPLIFETIME(AEMRLabAnalyzerMachine, bIsSpinning);
     DOREPLIFETIME(AEMRLabAnalyzerMachine, SelectedTests);
+    DOREPLIFETIME(AEMRLabAnalyzerMachine, CurrentOperator);
+    DOREPLIFETIME(AEMRLabAnalyzerMachine, SeatMeshYawOffset);
 }
 
 FGameplayEventData AEMRLabAnalyzerMachine::GetInteractionEventData_Implementation(AActor* InterActor) const
@@ -152,14 +193,16 @@ void AEMRLabAnalyzerMachine::TryStartExam(AEMRPlayerCharacter* Player)
         return;
     }
 
-    if (CurrentOperator.IsValid() && CurrentOperator.Get() != Player)
+    if (CurrentOperator && CurrentOperator != Player)
     {
-        EMR_LAB_LOG(Log, "StartExam rejected: operator already %s", *GetNameSafe(CurrentOperator.Get()));
+        EMR_LAB_LOG(Log, "StartExam rejected: operator already %s", *GetNameSafe(CurrentOperator));
         return;
     }
 
     CurrentOperator = Player;
     EMR_LAB_LOG(Log, "StartExam operator=%s machine=%s", *GetNameSafe(Player), *GetNameSafe(this));
+    SeatOperator(Player);
+    UpdateTubeInteractionLocks();
     Player->Client_BeginLabAnalyzerExam(this, ExamInputMappingContext);
 }
 
@@ -170,19 +213,26 @@ void AEMRLabAnalyzerMachine::StopExam(AEMRPlayerCharacter* Player, bool bFromCan
         return;
     }
 
-    if (CurrentOperator.Get() != Player)
+    if (CurrentOperator != Player)
     {
         return;
     }
 
     EMR_LAB_LOG(Log, "StopExam operator=%s cancel=%s", *GetNameSafe(Player), bFromCancel ? TEXT("true") : TEXT("false"));
     Player->Client_EndLabAnalyzerExam(this);
+    UnseatOperator(Player);
     CurrentOperator = nullptr;
+    UpdateTubeInteractionLocks();
 }
 
 void AEMRLabAnalyzerMachine::HandleStartButtonPressed(AEMRPlayerCharacter* Player)
 {
     if (!HasAuthority() || !Player)
+    {
+        return;
+    }
+
+    if (CurrentOperator != Player)
     {
         return;
     }
@@ -229,6 +279,11 @@ void AEMRLabAnalyzerMachine::HandleLidTogglePressed(AEMRPlayerCharacter* Player)
         return;
     }
 
+    if (CurrentOperator != Player)
+    {
+        return;
+    }
+
     if (bIsSpinning)
     {
         EMR_LAB_LOG(Log, "LidToggle ignored: spinning");
@@ -246,6 +301,11 @@ void AEMRLabAnalyzerMachine::HandleLidTogglePressed(AEMRPlayerCharacter* Player)
 void AEMRLabAnalyzerMachine::HandleTestButtonPressed(AEMRPlayerCharacter* Player, const FGameplayTag& TestTag)
 {
     if (!HasAuthority() || !Player)
+    {
+        return;
+    }
+
+    if (CurrentOperator != Player)
     {
         return;
     }
@@ -392,11 +452,21 @@ void AEMRLabAnalyzerMachine::OnRep_SpinState()
 {
     HandleSpinStateChanged(bIsSpinning);
     UpdateTickEnabled();
+
+    EMR_LAB_LOG(Log, "[LabTubeRotate] SpinState changed spinning=%s rotor=%s anchors=%d",
+        bIsSpinning ? TEXT("true") : TEXT("false"),
+        *GetNameSafe(CentrifugeRotorMesh),
+        CachedTubeSlotAnchors.Num());
 }
 
 void AEMRLabAnalyzerMachine::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+
+    if (HasAuthority())
+    {
+        UpdateSeatMeshYawFromPlayer();
+    }
 
     if (bIsLidAnimating)
     {
@@ -412,6 +482,23 @@ void AEMRLabAnalyzerMachine::Tick(float DeltaSeconds)
 void AEMRLabAnalyzerMachine::OnRep_SelectedTests()
 {
     HandleSelectedTestsChanged();
+}
+
+void AEMRLabAnalyzerMachine::OnRep_CurrentOperator()
+{
+    if (CurrentOperator)
+    {
+        AttachSeatMeshToPlayer(CurrentOperator);
+    }
+    else
+    {
+        DetachSeatMeshToOriginal();
+    }
+}
+
+void AEMRLabAnalyzerMachine::OnRep_SeatMeshYawOffset()
+{
+    ApplySeatMeshYawOffset();
 }
 
 void AEMRLabAnalyzerMachine::HandlePatientQueuedForExam(AEMRPatient* Patient, FGameplayTag ExamTag)
@@ -462,6 +549,7 @@ void AEMRLabAnalyzerMachine::HandlePatientQueuedForExam(AEMRPatient* Patient, FG
     }
 
     Tube->InitializeTube(Patient, RequiredTests);
+    Tube->SetInteractionLocked(bLidClosed || bIsSpinning || !CurrentOperator);
     EMR_LAB_LOG(Log, "Tube spawned=%s patient=%s tests=%s", *GetNameSafe(Tube), *GetNameSafe(Patient), *RequiredTests.ToStringSimple());
     Tube->OnDestroyed.AddDynamic(this, &ThisClass::HandleSpawnedTubeDestroyed);
     SpawnedTubesByPatient.Add(Patient, Tube);
@@ -530,6 +618,30 @@ void AEMRLabAnalyzerMachine::CacheSpawnPoint()
     }
 }
 
+void AEMRLabAnalyzerMachine::CacheTubeSpawnAnchors()
+{
+    CachedTubeSpawnAnchors.Reset();
+
+    for (const FComponentReference& AnchorRef : TubeSpawnAnchors)
+    {
+        UActorComponent* Component = AnchorRef.GetComponent(this);
+        USceneComponent* SceneComponent = Cast<USceneComponent>(Component);
+        if (SceneComponent)
+        {
+            CachedTubeSpawnAnchors.Add(SceneComponent);
+        }
+    }
+
+    EMR_LAB_LOG(Log, "Cached %d tube spawn anchors", CachedTubeSpawnAnchors.Num());
+    for (int32 Index = 0; Index < CachedTubeSpawnAnchors.Num(); ++Index)
+    {
+        if (USceneComponent* Anchor = CachedTubeSpawnAnchors[Index].Get())
+        {
+            EMR_LAB_LOG(Log, "SpawnAnchor[%d]=%s loc=%s", Index, *GetNameSafe(Anchor), *Anchor->GetComponentLocation().ToString());
+        }
+    }
+}
+
 void AEMRLabAnalyzerMachine::CacheTubeSlotAnchors()
 {
     CachedTubeSlotAnchors.Reset();
@@ -540,6 +652,14 @@ void AEMRLabAnalyzerMachine::CacheTubeSlotAnchors()
         USceneComponent* SceneComponent = Cast<USceneComponent>(Component);
         if (SceneComponent)
         {
+            if (CentrifugeRotorMesh && SceneComponent->GetAttachParent() != CentrifugeRotorMesh)
+            {
+                const bool bAttached = SceneComponent->AttachToComponent(CentrifugeRotorMesh, FAttachmentTransformRules::KeepWorldTransform);
+                EMR_LAB_LOG(Log, "[LabTubeRotate] Anchor attach request anchor=%s rotor=%s result=%s",
+                    *GetNameSafe(SceneComponent),
+                    *GetNameSafe(CentrifugeRotorMesh),
+                    bAttached ? TEXT("true") : TEXT("false"));
+            }
             CachedTubeSlotAnchors.Add(SceneComponent);
         }
     }
@@ -549,7 +669,16 @@ void AEMRLabAnalyzerMachine::CacheTubeSlotAnchors()
     {
         if (USceneComponent* Anchor = CachedTubeSlotAnchors[Index].Get())
         {
-            EMR_LAB_LOG(Log, "SlotAnchor[%d]=%s loc=%s", Index, *GetNameSafe(Anchor), *Anchor->GetComponentLocation().ToString());
+            EMR_LAB_LOG(Log, "[LabTubeRotate] SlotAnchor[%d]=%s parent=%s loc=%s",
+                Index,
+                *GetNameSafe(Anchor),
+                *GetNameSafe(Anchor->GetAttachParent()),
+                *Anchor->GetComponentLocation().ToString());
+            EMR_LAB_LOG(Log, "[LabTubeRotate] SlotAnchor[%d] absLoc=%d absRot=%d absScale=%d",
+                Index,
+                Anchor->IsUsingAbsoluteLocation() ? 1 : 0,
+                Anchor->IsUsingAbsoluteRotation() ? 1 : 0,
+                Anchor->IsUsingAbsoluteScale() ? 1 : 0);
         }
     }
 }
@@ -566,6 +695,57 @@ USceneComponent* AEMRLabAnalyzerMachine::GetTubeSlotAnchor(int32 Index) const
 
 FTransform AEMRLabAnalyzerMachine::GetSpawnPointTransform() const
 {
+    if (CachedTubeSpawnAnchors.IsEmpty() && TubeSpawnAnchors.Num() > 0)
+    {
+        const_cast<AEMRLabAnalyzerMachine*>(this)->CacheTubeSpawnAnchors();
+    }
+
+    if (!CachedTubeSpawnAnchors.IsEmpty())
+    {
+        UWorld* World = GetWorld();
+        const float RadiusSq = FMath::Square(FMath::Max(0.0f, TubeSpawnOccupancyRadius));
+        for (const TWeakObjectPtr<USceneComponent>& AnchorPtr : CachedTubeSpawnAnchors)
+        {
+            USceneComponent* Anchor = AnchorPtr.Get();
+            if (!Anchor)
+            {
+                continue;
+            }
+
+            bool bOccupied = false;
+            if (World && RadiusSq > 0.0f)
+            {
+                for (TActorIterator<AEMRLabAnalyzerTube> It(World); It; ++It)
+                {
+                    const AEMRLabAnalyzerTube* Tube = *It;
+                    if (!Tube)
+                    {
+                        continue;
+                    }
+
+                    if (FVector::DistSquared(Tube->GetActorLocation(), Anchor->GetComponentLocation()) <= RadiusSq)
+                    {
+                        bOccupied = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!bOccupied)
+            {
+                return Anchor->GetComponentTransform();
+            }
+        }
+
+        const FTransform MachineTransform = GetActorTransform();
+        const FVector Offset = (MachineTransform.GetRotation().GetForwardVector() * TubeSpawnFallbackOffset.X)
+            + (MachineTransform.GetRotation().GetRightVector() * TubeSpawnFallbackOffset.Y)
+            + (MachineTransform.GetRotation().GetUpVector() * TubeSpawnFallbackOffset.Z);
+        FTransform Fallback = MachineTransform;
+        Fallback.AddToTranslation(Offset);
+        return Fallback;
+    }
+
     if (CachedSpawnPoint.IsValid())
     {
         return CachedSpawnPoint->GetActorTransform();
@@ -600,6 +780,7 @@ void AEMRLabAnalyzerMachine::SpawnBalanceTube()
     }
 
     Tube->SetBalanceTube(true);
+    Tube->SetInteractionLocked(bLidClosed || bIsSpinning || !CurrentOperator);
     BalanceTube = Tube;
     EMR_LAB_LOG(Log, "Balance tube spawned: %s", *GetNameSafe(Tube));
 }
@@ -666,21 +847,33 @@ void AEMRLabAnalyzerMachine::HandleSpinCompleted()
     SelectedTests.Reset();
     OnRep_SelectedTests();
     PlayCueForNearbyPlayers(CompletedCueTag);
-    CurrentOperator = nullptr;
     UpdateTubeInteractionLocks();
     ForceNetUpdate();
 }
 
 void AEMRLabAnalyzerMachine::UpdateTubeInteractionLocks()
 {
-    const bool bShouldLock = bLidClosed || bIsSpinning;
-    for (AEMRLabAnalyzerTube* Tube : InsertedTubes)
+    const bool bShouldLock = bLidClosed || bIsSpinning || !CurrentOperator;
+
+    auto SetLockIfValid = [bShouldLock](AEMRLabAnalyzerTube* Tube)
     {
         if (Tube)
         {
             Tube->SetInteractionLocked(bShouldLock);
         }
+    };
+
+    for (AEMRLabAnalyzerTube* Tube : InsertedTubes)
+    {
+        SetLockIfValid(Tube);
     }
+
+    for (const auto& Pair : SpawnedTubesByPatient)
+    {
+        SetLockIfValid(Pair.Value);
+    }
+
+    SetLockIfValid(BalanceTube.Get());
 }
 
 bool AEMRLabAnalyzerMachine::IsCentrifugeBalanced(bool& bHasPatientTube) const
@@ -740,10 +933,52 @@ void AEMRLabAnalyzerMachine::AssignTubeToSlot(AEMRLabAnalyzerTube* Tube, int32 S
     if (UEMRCarryableComponent* Carryable = Tube->GetCarryableComponent())
     {
         Carryable->DropAtLocation(Anchor->GetComponentLocation());
+        Carryable->SetLockedInPlace(true);
     }
 
-    Tube->AttachToComponent(Anchor, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+    USceneComponent* TubeRoot = Tube->GetRootComponent();
+    if (!TubeRoot)
+    {
+        EMR_LAB_LOG(Log, "[LabTubeRotate] Tube attach failed: no root tube=%s", *GetNameSafe(Tube));
+        return;
+    }
+
+    if (UPrimitiveComponent* TubePrimitive = Cast<UPrimitiveComponent>(TubeRoot))
+    {
+        TubePrimitive->SetSimulatePhysics(false);
+    }
+
+    TubeRoot->SetMobility(EComponentMobility::Movable);
+    TubeRoot->SetUsingAbsoluteLocation(false);
+    TubeRoot->SetUsingAbsoluteRotation(false);
+    TubeRoot->SetUsingAbsoluteScale(false);
+    EMR_LAB_LOG(Log, "[LabTubeRotate] Tube root flags tube=%s absLoc=%d absRot=%d absScale=%d mobility=%d",
+        *GetNameSafe(Tube),
+        TubeRoot->IsUsingAbsoluteLocation() ? 1 : 0,
+        TubeRoot->IsUsingAbsoluteRotation() ? 1 : 0,
+        TubeRoot->IsUsingAbsoluteScale() ? 1 : 0,
+        static_cast<int32>(TubeRoot->Mobility));
+
+    if (!TubeRoot->IsRegistered())
+    {
+        TubeRoot->RegisterComponent();
+    }
+    if (!Anchor->IsRegistered())
+    {
+        Anchor->RegisterComponent();
+    }
+
+    const bool bAttached = TubeRoot->AttachToComponent(Anchor, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
     Tube->SetActorTransform(Anchor->GetComponentTransform());
+    Tube->SetReplicateMovement(false);
+    EMR_LAB_LOG(Log, "[LabTubeRotate] Tube attached tube=%s anchor=%s anchorParent=%s",
+        *GetNameSafe(Tube),
+        *GetNameSafe(Anchor),
+        *GetNameSafe(Anchor->GetAttachParent()));
+    EMR_LAB_LOG(Log, "[LabTubeRotate] Tube attach result=%s parentActor=%s parentComp=%s",
+        bAttached ? TEXT("true") : TEXT("false"),
+        *GetNameSafe(Tube->GetAttachParentActor()),
+        *GetNameSafe(TubeRoot->GetAttachParent()));
     EMR_LAB_LOG(Log, "AssignTubeToSlot attached tube=%s slot=%d anchor=%s loc=%s",
         *GetNameSafe(Tube),
         SlotIndex,
@@ -892,11 +1127,235 @@ void AEMRLabAnalyzerMachine::RotateRotor(float DeltaSeconds)
     const float DeltaYaw = RotorDegreesPerSecond * DeltaSeconds;
     const FRotator DeltaRotation(0.0f, DeltaYaw, 0.0f);
     CentrifugeRotorMesh->AddRelativeRotation(DeltaRotation, false, nullptr, ETeleportType::None);
+
+    RotorDebugAccumulator += DeltaSeconds;
+    if (RotorDebugAccumulator >= 1.0f)
+    {
+        RotorDebugAccumulator = 0.0f;
+        const FString NetMode = HasAuthority() ? TEXT("Server") : TEXT("Client");
+        const FRotator RotorWorld = CentrifugeRotorMesh->GetComponentRotation();
+        const bool bAbsRot = CentrifugeRotorMesh->IsUsingAbsoluteRotation();
+        EMR_LAB_LOG(Log, "[LabTubeRotate] %s rotor world=%s absRot=%d mobility=%d",
+            *NetMode,
+            *RotorWorld.ToCompactString(),
+            bAbsRot ? 1 : 0,
+            static_cast<int32>(CentrifugeRotorMesh->Mobility));
+
+        if (CachedTubeSlotAnchors.Num() > 0)
+        {
+            if (USceneComponent* Anchor = CachedTubeSlotAnchors[0].Get())
+            {
+                const FRotator AnchorWorld = Anchor->GetComponentRotation();
+                const bool bAnchorAbsRot = Anchor->IsUsingAbsoluteRotation();
+                EMR_LAB_LOG(Log, "[LabTubeRotate] %s anchor0 world=%s absRot=%d parent=%s",
+                    *NetMode,
+                    *AnchorWorld.ToCompactString(),
+                    bAnchorAbsRot ? 1 : 0,
+                    *GetNameSafe(Anchor->GetAttachParent()));
+            }
+        }
+
+        if (TubeSlots.Num() > 0 && TubeSlots[0])
+        {
+            const FRotator TubeWorld = TubeSlots[0]->GetActorRotation();
+            EMR_LAB_LOG(Log, "[LabTubeRotate] %s tube0 world=%s parent=%s",
+                *NetMode,
+                *TubeWorld.ToCompactString(),
+                *GetNameSafe(TubeSlots[0]->GetAttachParentActor()));
+        }
+    }
 }
 
 void AEMRLabAnalyzerMachine::UpdateTickEnabled()
 {
-    SetActorTickEnabled(bIsSpinning || bIsLidAnimating);
+    SetActorTickEnabled(bIsSpinning || bIsLidAnimating || bSeatMeshFollowYaw);
+}
+
+void AEMRLabAnalyzerMachine::SeatOperator(AEMRPlayerCharacter* Player)
+{
+    if (!HasAuthority() || !Player)
+    {
+        return;
+    }
+
+    USceneComponent* AttachComponent = SeatAttachComponent;
+    if (!AttachComponent && SeatMesh)
+    {
+        AttachComponent = SeatMesh;
+    }
+    if (!AttachComponent && OperatorLockPoint)
+    {
+        AttachComponent = OperatorLockPoint;
+    }
+    if (!AttachComponent)
+    {
+        AttachComponent = GetRootComponent();
+    }
+
+    USceneComponent* SeatTransformComponent = SeatPoint ? SeatPoint : (OperatorLockPoint ? OperatorLockPoint : AttachComponent);
+    if (!AttachComponent || !SeatTransformComponent)
+    {
+        return;
+    }
+
+    const FTransform SeatTransform = SeatTransformComponent->GetComponentTransform();
+    Player->SetActorLocationAndRotation(
+        SeatTransform.GetLocation(),
+        SeatTransform.GetRotation().Rotator(),
+        false,
+        nullptr,
+        ETeleportType::TeleportPhysics);
+    Player->AttachToComponent(AttachComponent, FAttachmentTransformRules::KeepWorldTransform);
+
+    if (AController* Controller = Player->GetController())
+    {
+        const FRotator SeatRotation = SeatTransform.GetRotation().Rotator();
+        Controller->SetControlRotation(SeatRotation);
+
+        if (APlayerController* PlayerController = Cast<APlayerController>(Controller))
+        {
+            PlayerController->ClientSetRotation(SeatRotation, true);
+        }
+    }
+
+    if (Player->GetClass()->ImplementsInterface(UEMRSeatedAnimationInterface::StaticClass()))
+    {
+        IEMRSeatedAnimationInterface::Execute_SetSeatedAnimationTag(Player, SeatAnimationTag);
+    }
+
+    Player->SetIsSeated(true);
+    Player->SetSeatedRotateBodyWithCamera(true);
+
+    if (UCharacterMovementComponent* MovementComponent = Player->GetCharacterMovement())
+    {
+        MovementComponent->DisableMovement();
+    }
+
+    AttachSeatMeshToPlayer(Player);
+}
+
+void AEMRLabAnalyzerMachine::UnseatOperator(AEMRPlayerCharacter* Player)
+{
+    if (!HasAuthority() || !Player)
+    {
+        return;
+    }
+
+    Player->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+
+    UArrowComponent* ExitComponent = SeatExitPoint ? SeatExitPoint : OperatorExitPoint;
+    if (ExitComponent)
+    {
+        const FTransform ExitTransform = ExitComponent->GetComponentTransform();
+        Player->SetActorLocationAndRotation(
+            ExitTransform.GetLocation(),
+            ExitTransform.GetRotation().Rotator(),
+            false,
+            nullptr,
+            ETeleportType::TeleportPhysics);
+    }
+
+    Player->SetIsSeated(false);
+
+    if (Player->GetClass()->ImplementsInterface(UEMRSeatedAnimationInterface::StaticClass()))
+    {
+        IEMRSeatedAnimationInterface::Execute_SetSeatedAnimationTag(Player, FGameplayTag());
+    }
+
+    Player->SetSeatedRotateBodyWithCamera(false);
+
+    if (UCharacterMovementComponent* MovementComponent = Player->GetCharacterMovement())
+    {
+        MovementComponent->SetMovementMode(MOVE_Walking);
+    }
+
+    DetachSeatMeshToOriginal();
+}
+
+void AEMRLabAnalyzerMachine::AttachSeatMeshToPlayer(AEMRPlayerCharacter* Player)
+{
+    if (!SeatMesh || !Player)
+    {
+        return;
+    }
+
+    SeatMesh->SetMobility(EComponentMobility::Movable);
+    SeatMesh->SetUsingAbsoluteLocation(false);
+    SeatMesh->SetUsingAbsoluteRotation(false);
+    SeatMesh->SetUsingAbsoluteScale(false);
+
+    if (!bSeatMeshAttachCached)
+    {
+        SeatMeshOriginalAttachParent = SeatMesh->GetAttachParent();
+        SeatMeshOriginalRelativeTransform = SeatMesh->GetRelativeTransform();
+        bSeatMeshAttachCached = true;
+    }
+
+    SeatMeshBaseWorldRotation = SeatMesh->GetComponentRotation();
+    SeatMeshInitialPlayerYaw = Player->GetActorRotation().Yaw;
+    bSeatMeshFollowYaw = true;
+    if (HasAuthority())
+    {
+        SeatMeshYawOffset = 0.f;
+    }
+    ApplySeatMeshYawOffset();
+    UpdateTickEnabled();
+}
+
+void AEMRLabAnalyzerMachine::DetachSeatMeshToOriginal()
+{
+    if (!SeatMesh || !bSeatMeshAttachCached)
+    {
+        return;
+    }
+
+    USceneComponent* RestoreParent = SeatMeshOriginalAttachParent.IsValid()
+        ? SeatMeshOriginalAttachParent.Get()
+        : GetRootComponent();
+    if (RestoreParent)
+    {
+        SeatMesh->AttachToComponent(RestoreParent, FAttachmentTransformRules::KeepWorldTransform);
+        SeatMesh->SetRelativeTransform(SeatMeshOriginalRelativeTransform);
+    }
+
+    bSeatMeshFollowYaw = false;
+    if (HasAuthority())
+    {
+        SeatMeshYawOffset = 0.f;
+    }
+    bSeatMeshAttachCached = false;
+    SeatMeshOriginalAttachParent = nullptr;
+    UpdateTickEnabled();
+}
+
+void AEMRLabAnalyzerMachine::UpdateSeatMeshYawFromPlayer()
+{
+    if (!bSeatMeshFollowYaw || !SeatMesh || !CurrentOperator)
+    {
+        return;
+    }
+
+    const float CurrentYaw = CurrentOperator->GetActorRotation().Yaw;
+    const float NewOffset = FMath::FindDeltaAngleDegrees(SeatMeshInitialPlayerYaw, CurrentYaw);
+    if (FMath::IsNearlyEqual(NewOffset, SeatMeshYawOffset, 0.1f))
+    {
+        return;
+    }
+
+    SeatMeshYawOffset = NewOffset;
+    ApplySeatMeshYawOffset();
+}
+
+void AEMRLabAnalyzerMachine::ApplySeatMeshYawOffset()
+{
+    if (!SeatMesh || !bSeatMeshAttachCached)
+    {
+        return;
+    }
+
+    FRotator NewRotation = SeatMeshBaseWorldRotation;
+    NewRotation.Yaw = FMath::UnwindDegrees(SeatMeshBaseWorldRotation.Yaw + SeatMeshYawOffset);
+    SeatMesh->SetWorldRotation(NewRotation, false, nullptr, ETeleportType::None);
 }
 
 void AEMRLabAnalyzerMachine::PlayCueForNearbyPlayers(const FGameplayTag& CueTag)

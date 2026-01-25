@@ -8,6 +8,7 @@
 #include "Interaction/EMRLabAnalyzerMachine.h"
 #include "Interaction/EMRLabAnalyzerTrash.h"
 #include "Interaction/EMRLabAnalyzerTube.h"
+#include "EngineUtils.h"
 
 UEMRGameplayAbility_UseLabAnalyzerTube::UEMRGameplayAbility_UseLabAnalyzerTube()
 {
@@ -54,9 +55,51 @@ void UEMRGameplayAbility_UseLabAnalyzerTube::ActivateAbility(
         return;
     }
 
+    AEMRLabAnalyzerMachine* OperatorMachine = nullptr;
+    auto IsLabAnalyzerOperator = [&OperatorMachine](AEMRPlayerCharacter* InPlayer) -> bool
+    {
+        OperatorMachine = nullptr;
+        if (!InPlayer)
+        {
+            return false;
+        }
+
+        UWorld* World = InPlayer->GetWorld();
+        if (!World)
+        {
+            return false;
+        }
+
+        for (TActorIterator<AEMRLabAnalyzerMachine> It(World); It; ++It)
+        {
+            if (It->GetCurrentOperator() == InPlayer)
+            {
+                OperatorMachine = *It;
+                return true;
+            }
+        }
+
+        return false;
+    };
+
+    if (!IsLabAnalyzerOperator(Player))
+    {
+        EMR_LAB_LOG(Log, "UseTube rejected: player not seated at LabAnalyzer");
+        EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+        return;
+    }
+
     AActor* TargetActor = const_cast<AActor*>(Cast<AActor>(TriggerEventData->Target));
     if (AEMRLabAnalyzerMachine* Machine = Cast<AEMRLabAnalyzerMachine>(TargetActor))
     {
+        if (Machine != OperatorMachine)
+        {
+            EMR_LAB_LOG(Log, "UseTube rejected: machine mismatch operator=%s target=%s",
+                *GetNameSafe(OperatorMachine), *GetNameSafe(Machine));
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+        }
+
         const bool bInserted = Machine->TryInsertTube(Tube);
         EMR_LAB_LOG(Log, "UseTube -> Machine insert=%s tube=%s machine=%s",
             bInserted ? TEXT("true") : TEXT("false"),

@@ -11,6 +11,7 @@ class UInputMappingContext;
 class UStaticMeshComponent;
 class USceneComponent;
 class UPrimitiveComponent;
+class UArrowComponent;
 class UEMRInteractableComponent;
 class UMaterialInterface;
 class AEMRPlayerCharacter;
@@ -70,7 +71,7 @@ public:
     const FGameplayTagContainer& GetSelectedTests() const { return SelectedTests; }
 
     UFUNCTION(BlueprintPure, Category = "EMR|LabAnalyzer|State")
-    AEMRPlayerCharacter* GetCurrentOperator() const { return CurrentOperator.Get(); }
+    AEMRPlayerCharacter* GetCurrentOperator() const { return CurrentOperator; }
 
     void HandleTubePickedUp(AEMRLabAnalyzerTube* Tube);
 
@@ -90,6 +91,27 @@ protected:
     UPROPERTY(VisibleAnywhere, Category = "EMR|LabAnalyzer|Components")
     TObjectPtr<UStaticMeshComponent> StartButtonMesh = nullptr;
 
+    UPROPERTY(VisibleAnywhere, Category = "EMR|LabAnalyzer|Components")
+    TObjectPtr<UStaticMeshComponent> SeatMesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|LabAnalyzer|Components")
+    TObjectPtr<UArrowComponent> OperatorLockPoint = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|LabAnalyzer|Components")
+    TObjectPtr<UArrowComponent> OperatorExitPoint = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|LabAnalyzer|Components")
+    TObjectPtr<UArrowComponent> SeatPoint = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|LabAnalyzer|Components")
+    TObjectPtr<UArrowComponent> SeatExitPoint = nullptr;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Seat")
+    TObjectPtr<USceneComponent> SeatAttachComponent = nullptr;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Seat")
+    FGameplayTag SeatAnimationTag;
+
     UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Components")
     TArray<FEMRLabAnalyzerTestButtonDef> TestButtons;
 
@@ -101,6 +123,9 @@ protected:
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "EMR|LabAnalyzer|Components", meta = (UseComponentPicker, AllowedClasses = "/Script/Engine.SceneComponent"))
     TArray<FComponentReference> TubeSlotAnchors;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "EMR|LabAnalyzer|Components", meta = (UseComponentPicker, AllowedClasses = "/Script/Engine.SceneComponent"))
+    TArray<FComponentReference> TubeSpawnAnchors;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|LabAnalyzer|Components")
     TObjectPtr<USceneComponent> BalanceTubeSpawnPoint = nullptr;
@@ -116,6 +141,12 @@ protected:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Tube")
     TSubclassOf<AEMRLabAnalyzerTube> BalanceTubeClass;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Tube", meta = (ClampMin = "0.0"))
+    float TubeSpawnOccupancyRadius = 20.0f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Tube")
+    FVector TubeSpawnFallbackOffset = FVector(60.0f, 0.0f, 0.0f);
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
     FGameplayTag UnbalancedCueTag;
@@ -171,6 +202,9 @@ protected:
     UPROPERTY(ReplicatedUsing = OnRep_SelectedTests, VisibleAnywhere, Category = "EMR|LabAnalyzer|State")
     FGameplayTagContainer SelectedTests;
 
+    UPROPERTY(ReplicatedUsing = OnRep_SeatMeshYawOffset, VisibleAnywhere, Category = "EMR|LabAnalyzer|State")
+    float SeatMeshYawOffset = 0.0f;
+
     UFUNCTION()
     void OnRep_LidState();
 
@@ -179,6 +213,12 @@ protected:
 
     UFUNCTION()
     void OnRep_SelectedTests();
+
+    UFUNCTION()
+    void OnRep_CurrentOperator();
+
+    UFUNCTION()
+    void OnRep_SeatMeshYawOffset();
 
     UFUNCTION(BlueprintImplementableEvent, Category = "EMR|LabAnalyzer")
     void HandleLidStateChanged(bool bNowClosed);
@@ -197,6 +237,7 @@ private:
     void HandleSpawnedTubeDestroyed(AActor* DestroyedActor);
 
     void CacheSpawnPoint();
+    void CacheTubeSpawnAnchors();
     void CacheTubeSlotAnchors();
     USceneComponent* GetTubeSlotAnchor(int32 Index) const;
     FTransform GetSpawnPointTransform() const;
@@ -212,16 +253,26 @@ private:
     void ApplyLidRotation();
     void UpdateLidRotation(float DeltaSeconds);
     void RotateRotor(float DeltaSeconds);
+    void SeatOperator(AEMRPlayerCharacter* Player);
+    void UnseatOperator(AEMRPlayerCharacter* Player);
+    void AttachSeatMeshToPlayer(AEMRPlayerCharacter* Player);
+    void DetachSeatMeshToOriginal();
+    void UpdateSeatMeshYawFromPlayer();
+    void ApplySeatMeshYawOffset();
     void PlayCueForNearbyPlayers(const FGameplayTag& CueTag);
     FGameplayTagContainer GetLabTestsForPatient(AEMRPatient* Patient, const FGameplayTag& ExamTag) const;
     void UpdateTickEnabled();
 
-    TWeakObjectPtr<AEMRPlayerCharacter> CurrentOperator;
+    UPROPERTY(ReplicatedUsing = OnRep_CurrentOperator, VisibleAnywhere, Category = "EMR|LabAnalyzer|State")
+    TObjectPtr<AEMRPlayerCharacter> CurrentOperator = nullptr;
     TWeakObjectPtr<AEMRLabAnalyzerTubeSpawnPoint> CachedSpawnPoint;
     TWeakObjectPtr<AEMRLabAnalyzerTube> BalanceTube;
 
     UPROPERTY(Transient)
     TArray<TWeakObjectPtr<USceneComponent>> CachedTubeSlotAnchors;
+
+    UPROPERTY(Transient)
+    TArray<TWeakObjectPtr<USceneComponent>> CachedTubeSpawnAnchors;
 
     UPROPERTY(Transient)
     TArray<TObjectPtr<AEMRLabAnalyzerTube>> TubeSlots;
@@ -235,4 +286,12 @@ private:
     FTimerHandle SpinTimerHandle;
     FRotator TargetLidRotation = FRotator::ZeroRotator;
     bool bIsLidAnimating = false;
+    float RotorDebugAccumulator = 0.0f;
+
+    TWeakObjectPtr<USceneComponent> SeatMeshOriginalAttachParent;
+    FTransform SeatMeshOriginalRelativeTransform = FTransform::Identity;
+    FRotator SeatMeshBaseWorldRotation = FRotator::ZeroRotator;
+    float SeatMeshInitialPlayerYaw = 0.0f;
+    bool bSeatMeshAttachCached = false;
+    bool bSeatMeshFollowYaw = false;
 };

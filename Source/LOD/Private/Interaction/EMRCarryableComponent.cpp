@@ -234,8 +234,11 @@ void UEMRCarryableComponent::OnRep_Carried()
     {
         if (AActor* OwnerActor = GetOwner())
         {
-            OwnerActor->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-            OwnerActor->SetReplicateMovement(true);
+            if (!bLockedInPlace)
+            {
+                OwnerActor->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+                OwnerActor->SetReplicateMovement(true);
+            }
         }
         CurrentCarrierActor = nullptr;
         CurrentCarrierSocketName = NAME_None;
