@@ -20,6 +20,7 @@
 #include "Interaction/EMRCTScanMachine.h"
 #include "Interaction/EMRLabAnalyzerMachine.h"
 #include "Interaction/EMRLabAnalyzerTube.h"
+#include "Interaction/EMRLabAnalyzerTrash.h"
 #include "EMRLabAnalyzerLog.h"
 #include "GAS/Abilities/EMRGameplayAbility_PerformXRay.h"
 #include "Shop/EMRItemActor.h"
@@ -84,6 +85,32 @@ namespace
     AEMRLabAnalyzerMachine* ResolveLabAnalyzerFromHit(const UPrimitiveComponent* HitComponent)
     {
         return HitComponent ? Cast<AEMRLabAnalyzerMachine>(HitComponent->GetOwner()) : nullptr;
+    }
+
+    bool IsLabAnalyzerOperator(const AEMRPlayerCharacter* Player, AEMRLabAnalyzerMachine*& OutMachine)
+    {
+        OutMachine = nullptr;
+        if (!Player)
+        {
+            return false;
+        }
+
+        UWorld* World = Player->GetWorld();
+        if (!World)
+        {
+            return false;
+        }
+
+        for (TActorIterator<AEMRLabAnalyzerMachine> It(World); It; ++It)
+        {
+            if (It->GetCurrentOperator() == Player)
+            {
+                OutMachine = *It;
+                return true;
+            }
+        }
+
+        return false;
     }
 }
 
@@ -1227,6 +1254,19 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
         FHitResult TargetHit;
         if (FindBestUsableTargetHit(ViewLocation, SafeViewDirection, CarriedActor, TargetHit))
         {
+            if (AEMRLabAnalyzerTube* LabTube = Cast<AEMRLabAnalyzerTube>(CarriedActor))
+            {
+                if (Cast<AEMRLabAnalyzerTrash>(TargetHit.GetActor()))
+                {
+                    AEMRLabAnalyzerMachine* OperatorMachine = nullptr;
+                    const bool bIsOperator = IsLabAnalyzerOperator(this, OperatorMachine);
+                    if (!bIsOperator || !LabTube->CanBeTrashed())
+                    {
+                        return;
+                    }
+                }
+            }
+
             FGameplayEventData UseEvent;
             if (Carryable->BuildUseObjectEventData(this, UseEvent, TargetHit.GetActor()))
             {
@@ -1240,21 +1280,52 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
             return;
         }
 
+        FEMRItemPlacementResult PlacementResult;
+        bool bHasPlacementHit = false;
+        if (AEMRItemActor* CarriedItem = Cast<AEMRItemActor>(CarriedActor))
+        {
+            if (ItemPlacementComponent)
+            {
+                const bool bQuerySucceeded = ItemPlacementComponent->QueryPlacement(*this, *CarriedItem, ViewLocation, SafeViewDirection, PlacementResult);
+                if (bQuerySucceeded && PlacementResult.bHasHit)
+                {
+                    bHasPlacementHit = true;
+                }
+            }
+        }
+
+        if (AEMRLabAnalyzerTube* LabTube = Cast<AEMRLabAnalyzerTube>(CarriedActor))
+        {
+            if (bHasPlacementHit)
+            {
+                if (AEMRLabAnalyzerTrash* Trash = Cast<AEMRLabAnalyzerTrash>(PlacementResult.SurfaceHit.GetActor()))
+                {
+                    AEMRLabAnalyzerMachine* OperatorMachine = nullptr;
+                    const bool bIsOperator = IsLabAnalyzerOperator(this, OperatorMachine);
+                    if (!bIsOperator || !LabTube->CanBeTrashed())
+                    {
+                        return;
+                    }
+
+                    FGameplayEventData UseEvent;
+                    if (Carryable->BuildUseObjectEventData(this, UseEvent, Trash))
+                    {
+                        UseEvent.TargetData = FGameplayAbilityTargetDataHandle(new FGameplayAbilityTargetData_SingleTargetHit(PlacementResult.SurfaceHit));
+                        GameplayEventInterface->SendGameplayEvent(UseEvent.EventTag, UseEvent);
+                    }
+
+                    return;
+                }
+            }
+        }
+
         FGameplayEventData PlaceEvent;
         if (Carryable->BuildPlaceObjectEventData(this, PlaceEvent))
         {
-			if (AEMRItemActor* CarriedItem = Cast<AEMRItemActor>(CarriedActor))
-			{
-				if (ItemPlacementComponent)
-				{
-					FEMRItemPlacementResult PlacementResult;
-					const bool bQuerySucceeded = ItemPlacementComponent->QueryPlacement(*this, *CarriedItem, ViewLocation, SafeViewDirection, PlacementResult);
-					if (bQuerySucceeded && PlacementResult.bHasHit)
-					{
-						PlaceEvent.TargetData = FGameplayAbilityTargetDataHandle(new FGameplayAbilityTargetData_SingleTargetHit(PlacementResult.SurfaceHit));
-					}
-				}
-			}
+            if (bHasPlacementHit)
+            {
+                PlaceEvent.TargetData = FGameplayAbilityTargetDataHandle(new FGameplayAbilityTargetData_SingleTargetHit(PlacementResult.SurfaceHit));
+            }
 
             GameplayEventInterface->SendGameplayEvent(PlaceEvent.EventTag, PlaceEvent);
         }
