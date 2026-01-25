@@ -240,7 +240,7 @@ private:
     void CacheTubeSpawnAnchors();
     void CacheTubeSlotAnchors();
     USceneComponent* GetTubeSlotAnchor(int32 Index) const;
-    FTransform GetSpawnPointTransform() const;
+    FTransform GetSpawnPointTransform(USceneComponent*& OutAnchor) const;
     void SpawnBalanceTube();
     void HandleSpinCompleted();
     void UpdateTubeInteractionLocks();

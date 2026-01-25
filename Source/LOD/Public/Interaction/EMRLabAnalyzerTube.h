@@ -11,6 +11,7 @@ class AEMRLabAnalyzerMachine;
 class UDecalComponent;
 class UDataTable;
 class UMaterialInstanceDynamic;
+class USceneComponent;
 
 UCLASS()
 class LOD_API AEMRLabAnalyzerTube : public AEMRItemActor
@@ -55,8 +56,12 @@ public:
     void SetBalanceTube(bool bInBalance);
     void SetInteractionLocked(bool bLocked);
     void SetInsertedInMachine(AEMRLabAnalyzerMachine* Machine);
+    void SetStoredInRack(bool bInStored, USceneComponent* AttachAnchor = nullptr);
 
     virtual bool IsInteractableEnabled_Implementation() const override;
+
+    UFUNCTION(BlueprintPure, Category = "EMR|LabAnalyzer")
+    bool IsStoredInRack() const { return bStoredInRack; }
 
 protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Tube")
@@ -91,6 +96,9 @@ protected:
 
     UPROPERTY(ReplicatedUsing = OnRep_TubeState, BlueprintReadOnly, Category = "EMR|LabAnalyzer")
     bool bInsertedInMachine = false;
+
+    UPROPERTY(ReplicatedUsing = OnRep_TubeState, BlueprintReadOnly, Category = "EMR|LabAnalyzer")
+    bool bStoredInRack = false;
 
     UPROPERTY(Replicated)
     TWeakObjectPtr<AEMRPatient> OwningPatient;

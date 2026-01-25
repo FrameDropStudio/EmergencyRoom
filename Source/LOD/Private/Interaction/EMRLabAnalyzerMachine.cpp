@@ -537,7 +537,8 @@ void AEMRLabAnalyzerMachine::HandlePatientQueuedForExam(AEMRPatient* Patient, FG
         return;
     }
 
-    const FTransform SpawnTransform = GetSpawnPointTransform();
+    USceneComponent* SpawnAnchor = nullptr;
+    const FTransform SpawnTransform = GetSpawnPointTransform(SpawnAnchor);
     FActorSpawnParameters SpawnParams;
     SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
@@ -550,6 +551,10 @@ void AEMRLabAnalyzerMachine::HandlePatientQueuedForExam(AEMRPatient* Patient, FG
 
     Tube->InitializeTube(Patient, RequiredTests);
     Tube->SetInteractionLocked(bLidClosed || bIsSpinning || !CurrentOperator);
+    if (SpawnAnchor)
+    {
+        Tube->SetStoredInRack(true, SpawnAnchor);
+    }
     EMR_LAB_LOG(Log, "Tube spawned=%s patient=%s tests=%s", *GetNameSafe(Tube), *GetNameSafe(Patient), *RequiredTests.ToStringSimple());
     Tube->OnDestroyed.AddDynamic(this, &ThisClass::HandleSpawnedTubeDestroyed);
     SpawnedTubesByPatient.Add(Patient, Tube);
@@ -693,8 +698,10 @@ USceneComponent* AEMRLabAnalyzerMachine::GetTubeSlotAnchor(int32 Index) const
     return nullptr;
 }
 
-FTransform AEMRLabAnalyzerMachine::GetSpawnPointTransform() const
+FTransform AEMRLabAnalyzerMachine::GetSpawnPointTransform(USceneComponent*& OutAnchor) const
 {
+    OutAnchor = nullptr;
+
     if (CachedTubeSpawnAnchors.IsEmpty() && TubeSpawnAnchors.Num() > 0)
     {
         const_cast<AEMRLabAnalyzerMachine*>(this)->CacheTubeSpawnAnchors();
@@ -723,7 +730,16 @@ FTransform AEMRLabAnalyzerMachine::GetSpawnPointTransform() const
                         continue;
                     }
 
-                    if (FVector::DistSquared(Tube->GetActorLocation(), Anchor->GetComponentLocation()) <= RadiusSq)
+                    if (Tube->IsStoredInRack())
+                    {
+                        const USceneComponent* TubeRoot = Tube->GetRootComponent();
+                        if (TubeRoot && TubeRoot->GetAttachParent() == Anchor)
+                        {
+                            bOccupied = true;
+                            break;
+                        }
+                    }
+                    else if (FVector::DistSquared(Tube->GetActorLocation(), Anchor->GetComponentLocation()) <= RadiusSq)
                     {
                         bOccupied = true;
                         break;
@@ -733,6 +749,7 @@ FTransform AEMRLabAnalyzerMachine::GetSpawnPointTransform() const
 
             if (!bOccupied)
             {
+                OutAnchor = Anchor;
                 return Anchor->GetComponentTransform();
             }
         }

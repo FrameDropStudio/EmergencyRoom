@@ -3,6 +3,7 @@
 #include "AbilitySystemComponent.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Components/DecalComponent.h"
+#include "Components/SceneComponent.h"
 #include "EMRLabAnalyzerLog.h"
 #include "GAS/EMRTags.h"
 #include "Interaction/EMRCarryableComponent.h"
@@ -87,6 +88,7 @@ void AEMRLabAnalyzerTube::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
     DOREPLIFETIME(AEMRLabAnalyzerTube, bIsBalanceTube);
     DOREPLIFETIME(AEMRLabAnalyzerTube, bInteractionLocked);
     DOREPLIFETIME(AEMRLabAnalyzerTube, bInsertedInMachine);
+    DOREPLIFETIME(AEMRLabAnalyzerTube, bStoredInRack);
     DOREPLIFETIME(AEMRLabAnalyzerTube, OwningPatient);
 }
 
@@ -236,8 +238,38 @@ void AEMRLabAnalyzerTube::SetInsertedInMachine(AEMRLabAnalyzerMachine* Machine)
     CurrentMachine = Machine;
     bInsertedInMachine = (Machine != nullptr);
     bWasCarried = false;
+    if (bInsertedInMachine)
+    {
+        bStoredInRack = false;
+    }
 
     EMR_LAB_LOG(Log, "Tube SetInsertedInMachine %s machine=%s", *GetNameSafe(this), *GetNameSafe(Machine));
+    ApplyInsertionState();
+    OnRep_TubeState();
+    ForceNetUpdate();
+}
+
+void AEMRLabAnalyzerTube::SetStoredInRack(bool bInStored, USceneComponent* AttachAnchor)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    bStoredInRack = bInStored;
+
+    if (bStoredInRack && AttachAnchor)
+    {
+        if (UPrimitiveComponent* TubePrimitive = Cast<UPrimitiveComponent>(GetRootComponent()))
+        {
+            TubePrimitive->SetSimulatePhysics(false);
+        }
+
+        AttachToComponent(AttachAnchor, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+        SetActorTransform(AttachAnchor->GetComponentTransform());
+        SetReplicateMovement(false);
+    }
+
     ApplyInsertionState();
     OnRep_TubeState();
     ForceNetUpdate();
@@ -370,7 +402,7 @@ void AEMRLabAnalyzerTube::UpdateDecalMarkersForComponents(const TArray<UDecalCom
         return;
     }
 
-    if (bIsBalanceTube)
+    if (bIsBalanceTube || bIsAbandoned)
     {
         for (UDecalComponent* Decal : Decals)
         {
@@ -459,7 +491,7 @@ void AEMRLabAnalyzerTube::ApplyInsertionState()
 {
     if (UEMRCarryableComponent* Carryable = GetCarryableComponent())
     {
-        Carryable->SetLockedInPlace(bInsertedInMachine);
+        Carryable->SetLockedInPlace(bInsertedInMachine || bStoredInRack);
     }
 }
 void AEMRLabAnalyzerTube::BindToPatient(AEMRPatient* Patient)
@@ -533,19 +565,26 @@ void AEMRLabAnalyzerTube::HandlePatientDestroyed(AActor* DestroyedActor)
 
 void AEMRLabAnalyzerTube::UpdateCarryState()
 {
-    if (!bInsertedInMachine)
-    {
-        return;
-    }
-
     if (!CurrentMachine.IsValid())
     {
         bInsertedInMachine = false;
-        return;
+        ApplyInsertionState();
     }
 
     UEMRCarryableComponent* Carryable = GetCarryableComponent();
     const bool bIsCarriedNow = Carryable && Carryable->IsCarried();
+
+    if (bStoredInRack && bIsCarriedNow)
+    {
+        bStoredInRack = false;
+        ApplyInsertionState();
+        ForceNetUpdate();
+    }
+
+    if (!bInsertedInMachine)
+    {
+        return;
+    }
 
     if (bIsCarriedNow && !bWasCarried)
     {
