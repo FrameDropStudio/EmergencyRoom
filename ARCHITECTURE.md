@@ -117,6 +117,7 @@ Located in `Source/LOD/Public/Characters/`:
     - `AEMRPatient` – AI‑driven patient actor, implements interaction and GAS interfaces.
     - `AEMRAIController` – patient AI controller.
     - `EMRPatientData` – patient identity/definition data assets.
+    - MetaHuman patients use multiple skeletal meshes; `GetMesh()` may not be the animated body. Use an editable mesh name/tag on gameplay actors (e.g., treatment bed/CTScan) to resolve the correct mesh component.
 
 ## 8. Interaction & Treatment
 

@@ -7,6 +7,7 @@
 #include "GameFramework/Character.h"
 #include "Shop/EMRItemActor.h"
 #include "Interaction/EMRCarryableComponent.h"
+#include "Interaction/EMRFixedPlacementComponent.h"
 #include "Interaction/EMRItemPlacementComponent.h"
 #include "Shop/EMRItemBox.h"
 
@@ -82,6 +83,27 @@ void UEMRGameplayAbility_PlaceItem::ActivateAbility(const FGameplayAbilitySpecHa
 			UE_LOG(LogTemp, Warning, TEXT("ActivateAbility: No carried clinic item found, aborting."));
 			EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
 			return;
+		}
+
+		if (UEMRFixedPlacementComponent* FixedPlacement = CarriedItem->FindComponentByClass<UEMRFixedPlacementComponent>())
+		{
+			if (FixedPlacement->HasAnchor())
+			{
+				if (HasAuthority(&ActivationInfo))
+				{
+					const FTransform AnchorTransform = FixedPlacement->GetAnchorTransform();
+					CarriedItem->DropAtLocation(AnchorTransform.GetLocation());
+					CarriedItem->SetActorRotation(AnchorTransform.GetRotation());
+
+					if (UEMRCarryableComponent* Carryable = CarriedItem->GetCarryableComponent())
+					{
+						Carryable->SetLockedInPlace(true);
+					}
+				}
+
+				EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+				return;
+			}
 		}
 
 		

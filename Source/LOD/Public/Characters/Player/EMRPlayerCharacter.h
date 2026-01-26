@@ -327,6 +327,10 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
     TObjectPtr<UStaticMeshComponent> FirstPersonCarriedItemMesh = nullptr;
 
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
+	TObjectPtr<UWidgetComponent> FirstPersonCarriedItemWidget = nullptr;
+
+
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Placement")
 	TObjectPtr<UEMRItemPlacementComponent> ItemPlacementComponent = nullptr;
 
@@ -391,6 +395,7 @@ void AddGameplayMappingContext() const;
     void StartCarriedItemRefreshTimer();
     void StopCarriedItemRefreshTimer();
     void RefreshFirstPersonCarriedItem();
+	void RefreshFirstPersonCarriedItemWidget(AActor* CarriedActor);
     void RefreshFirstPersonTubeDecals(AEMRLabAnalyzerTube* Tube);
     void BuildFirstPersonTubeDecals(AEMRLabAnalyzerTube* Tube);
     void ClearFirstPersonTubeDecals();
@@ -532,6 +537,10 @@ void AddGameplayMappingContext() const;
 
     UPROPERTY()
     TWeakObjectPtr<AActor> CachedCarriedActor;
+
+	UPROPERTY()
+	TWeakObjectPtr<AActor> CachedFirstPersonWidgetActor;
+
 
     UPROPERTY(Transient)
     TArray<TObjectPtr<UDecalComponent>> FirstPersonTubeDecals;

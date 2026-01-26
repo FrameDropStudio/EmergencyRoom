@@ -364,6 +364,14 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
                         {
                             ReleaseExamWaitingSeat(Patient, EMRTags::Machine::LabAnalyzer);
                         }
+                        else
+                        {
+                            AssignExamWaitingSeat(Patient, EMRTags::Machine::LabAnalyzer);
+                        }
+                    }
+                    else
+                    {
+                        AssignExamWaitingSeat(Patient, EMRTags::Machine::LabAnalyzer);
                     }
                 }
             }
@@ -666,6 +674,73 @@ void UEMRExamQueueSubsystem::ReleaseExamWaitingSeat(AEMRPatient* Patient, const 
     {
         Manager->ReleaseSeatForPatient(Patient);
     }
+}
+
+bool UEMRExamQueueSubsystem::TryAssignLabAnalyzerWaitingPatientToBed()
+{
+    UEMRTreatmentSubsystem* TreatmentSubsystem = GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>();
+    if (!TreatmentSubsystem || !TreatmentSubsystem->HasAvailableBed())
+    {
+        UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignLabAnalyzerWaitingPatientToBed skipped. HasTreatmentSubsystem=%s HasAvailableBed=%s"),
+            TreatmentSubsystem ? TEXT("true") : TEXT("false"),
+            (TreatmentSubsystem && TreatmentSubsystem->HasAvailableBed()) ? TEXT("true") : TEXT("false"));
+        return false;
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignLabAnalyzerWaitingPatientToBed start."));
+
+    AEMRPatient* Candidate = nullptr;
+    for (const TPair<FGameplayTag, TArray<AEMRPatient*>>& Pair : ExamQueueMap)
+    {
+        if (!Pair.Key.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root))
+        {
+            continue;
+        }
+
+        for (AEMRPatient* Patient : Pair.Value)
+        {
+            if (!Patient)
+            {
+                continue;
+            }
+
+            if (const UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent())
+            {
+                if (ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving))
+                {
+                    continue;
+                }
+            }
+
+            Candidate = Patient;
+            break;
+        }
+
+        if (Candidate)
+        {
+            break;
+        }
+    }
+
+    if (!Candidate)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignLabAnalyzerWaitingPatientToBed no candidate."));
+        return false;
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignLabAnalyzerWaitingPatientToBed candidate=%s"), *GetNameSafe(Candidate));
+
+    if (TreatmentSubsystem->TryAssignPatientToBedForExam(Candidate))
+    {
+        ReleaseExamWaitingSeat(Candidate, EMRTags::Machine::LabAnalyzer);
+        UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignLabAnalyzerWaitingPatientToBed assigned and released seat. Patient=%s"),
+            *GetNameSafe(Candidate));
+        return true;
+    }
+
+    UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] TryAssignLabAnalyzerWaitingPatientToBed failed to assign. Patient=%s"),
+        *GetNameSafe(Candidate));
+    return false;
 }
 
 UEMRExamWaitingManagerComponent* UEMRExamQueueSubsystem::FindExamWaitingManager(const FGameplayTag& MachineTag) const

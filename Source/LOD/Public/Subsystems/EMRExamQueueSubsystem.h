@@ -124,6 +124,8 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|ExamQueue")
     void ReleaseExamWaitingSeat(AEMRPatient* Patient, const FGameplayTag& MachineTag);
 
+    bool TryAssignLabAnalyzerWaitingPatientToBed();
+
 private:
     TMap<FGameplayTag, TArray<AEMRPatient*>> ExamQueueMap;
 

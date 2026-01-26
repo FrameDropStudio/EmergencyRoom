@@ -21,10 +21,12 @@
 #include "Interaction/EMRLabAnalyzerMachine.h"
 #include "Interaction/EMRLabAnalyzerTube.h"
 #include "Interaction/EMRLabAnalyzerTrash.h"
+#include "Interfaces/EMRFirstPersonCarryViewInterface.h"
 #include "EMRLabAnalyzerLog.h"
 #include "GAS/Abilities/EMRGameplayAbility_PerformXRay.h"
 #include "Shop/EMRItemActor.h"
 #include "Shop/EMRItemData.h"
+#include "Blueprint/UserWidget.h"
 #include "Components/ChildActorComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -181,6 +183,22 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
         FirstPersonCarriedItemMesh->SetCastShadow(false);
         FirstPersonCarriedItemMesh->bCastDynamicShadow = false;
     }
+
+	FirstPersonCarriedItemWidget = CreateDefaultSubobject<UWidgetComponent>(TEXT("FirstPersonCarriedItemWidget"));
+	if (FirstPersonCarriedItemWidget)
+	{
+		FirstPersonCarriedItemWidget->SetupAttachment(FirstPersonCarriedItemMesh);
+		FirstPersonCarriedItemWidget->SetWidgetSpace(EWidgetSpace::World);
+		FirstPersonCarriedItemWidget->SetDrawAtDesiredSize(true);
+		FirstPersonCarriedItemWidget->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		FirstPersonCarriedItemWidget->SetGenerateOverlapEvents(false);
+		FirstPersonCarriedItemWidget->SetHiddenInGame(true);
+		FirstPersonCarriedItemWidget->SetOnlyOwnerSee(true);
+		FirstPersonCarriedItemWidget->SetCastShadow(false);
+		FirstPersonCarriedItemWidget->bCastDynamicShadow = false;
+		FirstPersonCarriedItemWidget->SetWindowFocusable(false);
+	}
+
 
 	ItemPlacementComponent = CreateDefaultSubobject<UEMRItemPlacementComponent>(TEXT("ItemPlacementComponent"));
 
@@ -500,6 +518,7 @@ void AEMRPlayerCharacter::SetSeatedRotateBodyWithCamera(bool bEnable)
             bHasSavedSeatedRotation = false;
         }
     }
+
 }
 
 void AEMRPlayerCharacter::ServerSetLookTargetLocation_Implementation(const FVector& InLocation)
@@ -2057,6 +2076,12 @@ void AEMRPlayerCharacter::InitializeFirstPersonCarriedItemMesh()
         FirstPersonCarriedItemMesh->SetHiddenInGame(true);
     }
 
+	if (FirstPersonCarriedItemWidget)
+	{
+		FirstPersonCarriedItemWidget->SetHiddenInGame(true);
+		FirstPersonCarriedItemWidget->SetVisibility(false);
+	}
+
     if (IsLocallyControlled())
     {
         StartCarriedItemRefreshTimer();
@@ -2100,7 +2125,13 @@ void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
     {
         FirstPersonCarriedItemMesh->SetStaticMesh(nullptr);
         FirstPersonCarriedItemMesh->SetHiddenInGame(true);
+		if (FirstPersonCarriedItemWidget)
+		{
+			FirstPersonCarriedItemWidget->SetHiddenInGame(true);
+			FirstPersonCarriedItemWidget->SetVisibility(false);
+		}
         CachedCarriedActor = nullptr;
+		CachedFirstPersonWidgetActor = nullptr;
 		bPlacementPreviewActive = false;
 		SetPlacementPreviewVisible(false);
         StopCarriedItemRefreshTimer();
@@ -2157,8 +2188,11 @@ void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
     FirstPersonCarriedItemMesh->SetRelativeLocation(RelativeLocation);
     FirstPersonCarriedItemMesh->SetRelativeRotation(RelativeRotation);
     FirstPersonCarriedItemMesh->SetRelativeScale3D(RelativeScale);
+
     const bool bShouldShowMesh = CarriedMesh != nullptr && CarriedActor != nullptr;
     FirstPersonCarriedItemMesh->SetHiddenInGame(!bShouldShowMesh);
+
+	RefreshFirstPersonCarriedItemWidget(CarriedActor);
 
     if (AEMRLabAnalyzerTube* Tube = Cast<AEMRLabAnalyzerTube>(CarriedActor))
     {
@@ -2168,6 +2202,60 @@ void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
     {
         ClearFirstPersonTubeDecals();
     }
+}
+
+void AEMRPlayerCharacter::RefreshFirstPersonCarriedItemWidget(AActor* CarriedActor)
+{
+	if (!FirstPersonCarriedItemWidget)
+	{
+		return;
+	}
+
+	AActor* PreviousActor = CachedFirstPersonWidgetActor.Get();
+	if (PreviousActor && PreviousActor != CarriedActor && PreviousActor->GetClass()->ImplementsInterface(UEMRFirstPersonCarryViewInterface::StaticClass()))
+	{
+		UUserWidget* PrevWidget = FirstPersonCarriedItemWidget->GetUserWidgetObject();
+		IEMRFirstPersonCarryViewInterface::Execute_ResetFirstPersonCarryWidget(PreviousActor, PrevWidget);
+	}
+
+	CachedFirstPersonWidgetActor = CarriedActor;
+
+	if (!CarriedActor || !CarriedActor->GetClass()->ImplementsInterface(UEMRFirstPersonCarryViewInterface::StaticClass()))
+	{
+		FirstPersonCarriedItemWidget->SetHiddenInGame(true);
+		FirstPersonCarriedItemWidget->SetVisibility(false);
+		return;
+	}
+
+	FEMRFirstPersonCarryWidgetSettings Settings;
+	if (!IEMRFirstPersonCarryViewInterface::Execute_GetFirstPersonCarryWidgetSettings(CarriedActor, Settings) || !Settings.WidgetClass)
+	{
+		FirstPersonCarriedItemWidget->SetHiddenInGame(true);
+		FirstPersonCarriedItemWidget->SetVisibility(false);
+		return;
+	}
+
+	if (FirstPersonCarriedItemWidget->GetWidgetClass() != Settings.WidgetClass)
+	{
+		FirstPersonCarriedItemWidget->SetWidgetClass(Settings.WidgetClass);
+		FirstPersonCarriedItemWidget->InitWidget();
+	}
+	else if (!FirstPersonCarriedItemWidget->GetUserWidgetObject())
+	{
+		FirstPersonCarriedItemWidget->InitWidget();
+	}
+
+	FirstPersonCarriedItemWidget->SetDrawAtDesiredSize(Settings.bDrawAtDesiredSize);
+	FirstPersonCarriedItemWidget->SetRelativeTransform(Settings.RelativeTransform);
+
+	const bool bShouldShow = Settings.bShouldShow;
+	FirstPersonCarriedItemWidget->SetHiddenInGame(!bShouldShow);
+	FirstPersonCarriedItemWidget->SetVisibility(bShouldShow);
+
+	if (UUserWidget* Widget = FirstPersonCarriedItemWidget->GetUserWidgetObject())
+	{
+		IEMRFirstPersonCarryViewInterface::Execute_UpdateFirstPersonCarryWidget(CarriedActor, Widget);
+	}
 }
 
 void AEMRPlayerCharacter::RefreshFirstPersonTubeDecals(AEMRLabAnalyzerTube* Tube)

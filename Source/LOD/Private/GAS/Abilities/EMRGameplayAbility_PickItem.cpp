@@ -6,6 +6,7 @@
 #include "GAS/EMRTags.h"
 #include "GameFramework/Character.h"
 #include "Interaction/EMRCarryableComponent.h"
+#include "Interaction/EMRFixedPlacementComponent.h"
 #include "Shop/EMRItemActor.h"
 
 
@@ -74,11 +75,31 @@ void UEMRGameplayAbility_PickItem::HandleClinicItem(AEMRItemActor& Item, ACharac
 	{
 		if (Item.GetAttachParentActor() == &Character)
 		{
+			if (UEMRFixedPlacementComponent* FixedPlacement = Item.FindComponentByClass<UEMRFixedPlacementComponent>())
+			{
+				if (FixedPlacement->HasAnchor())
+				{
+					const FTransform AnchorTransform = FixedPlacement->GetAnchorTransform();
+					Item.DropAtLocation(AnchorTransform.GetLocation());
+					Item.SetActorRotation(AnchorTransform.GetRotation());
+					ItemCarryableComp->SetLockedInPlace(true);
+					return;
+				}
+			}
+
 			Item.DropAtLocation(ComputeDropLocation(Character));
 		}
 	}
         else
         {
+                if (UEMRFixedPlacementComponent* FixedPlacement = Item.FindComponentByClass<UEMRFixedPlacementComponent>())
+                {
+                        if (FixedPlacement->HasAnchor())
+                        {
+                                ItemCarryableComp->SetLockedInPlace(false);
+                        }
+                }
+
                 if (USkeletalMeshComponent* HandMesh = UEMRCarryableComponent::FindCarrierMesh(Character, Item.GetHandSocketName()))
                 {
                         Item.Pickup(HandMesh);

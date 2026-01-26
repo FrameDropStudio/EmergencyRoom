@@ -84,29 +84,75 @@ void UEMRTreatmentSubsystem::HandlePatientAbandonment(AEMRPatient* Patient)
 {
     if (!Patient)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] TreatmentAbandonment ignored. Patient=null"));
         return;
     }
 
     UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
-    if (ASC && ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving))
-    {
-        return;
-    }
+    const bool bAlreadyLeaving = ASC && ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving);
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TreatmentAbandonment start. Patient=%s AlreadyLeaving=%s"),
+        *GetNameSafe(Patient),
+        bAlreadyLeaving ? TEXT("true") : TEXT("false"));
 
     WaitingQueue.Remove(Patient);
 
     ReleaseTreatmentWaitingSeat(Patient);
 
+    bool bReleasedFromBed = false;
     for (TPair<AEMRTreatmentBed*, AEMRPatient*>& Pair : BedAssignmentsMap)
     {
         if (Pair.Value == Patient)
         {
             if (Pair.Key)
             {
+                UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] Releasing bed for patient. Patient=%s Bed=%s"),
+                    *GetNameSafe(Patient),
+                    *GetNameSafe(Pair.Key));
                 Pair.Key->ReleasePatient();
             }
 
             Pair.Value = nullptr;
+            bReleasedFromBed = true;
+        }
+    }
+
+    if (!bReleasedFromBed)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] No bed assignment found in map. Patient=%s"), *GetNameSafe(Patient));
+
+        if (AActor* AttachParent = Patient->GetAttachParentActor())
+        {
+            if (AEMRTreatmentBed* ParentBed = Cast<AEMRTreatmentBed>(AttachParent))
+            {
+                UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] Releasing bed via attach parent. Patient=%s Bed=%s"),
+                    *GetNameSafe(Patient),
+                    *GetNameSafe(ParentBed));
+                ParentBed->ReleasePatient();
+                bReleasedFromBed = true;
+            }
+            else
+            {
+                UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] Patient attached to non-bed actor. Patient=%s Parent=%s"),
+                    *GetNameSafe(Patient),
+                    *GetNameSafe(AttachParent));
+            }
+        }
+
+        if (UWorld* World = GetWorld())
+        {
+            for (TActorIterator<AEMRTreatmentBed> It(World); It; ++It)
+            {
+                AEMRTreatmentBed* Bed = *It;
+                if (Bed && Bed->GetCurrentPatient() == Patient)
+                {
+                    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] Releasing bed via world scan. Patient=%s Bed=%s"),
+                        *GetNameSafe(Patient),
+                        *GetNameSafe(Bed));
+                    Bed->ReleasePatient();
+                    bReleasedFromBed = true;
+                    break;
+                }
+            }
         }
     }
 
@@ -121,7 +167,7 @@ void UEMRTreatmentSubsystem::HandlePatientAbandonment(AEMRPatient* Patient)
 
     LockedPatients.Remove(Patient);
 
-    if (ASC)
+    if (ASC && !bAlreadyLeaving)
     {
         if (FEMRTreatmentQueueEffectHandles* PatientEffects = PatientQueueEffects.Find(Patient))
         {
@@ -139,7 +185,9 @@ void UEMRTreatmentSubsystem::HandlePatientAbandonment(AEMRPatient* Patient)
         ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::Leaving);
     }
 
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] Sending patient to exit. Patient=%s"), *GetNameSafe(Patient));
     SendPatientToExit(Patient);
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TreatmentAbandonment end. Patient=%s"), *GetNameSafe(Patient));
 }
 
 
@@ -286,12 +334,40 @@ void UEMRTreatmentSubsystem::OnBedFreed(AEMRTreatmentBed* Bed)
 {
     if (!Bed)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] BedFreed ignored. Bed=null"));
         return;
     }
+
+    const AEMRPatient* PreviousAssigned = BedAssignmentsMap.FindRef(Bed);
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] BedFreed start. Bed=%s AssignedPatient=%s Occupied=%s"),
+        *GetNameSafe(Bed),
+        *GetNameSafe(PreviousAssigned),
+        Bed->IsOccupied() ? TEXT("true") : TEXT("false"));
 
     BedAssignmentsMap.Add(Bed, nullptr);
 	
     TryAssignPatientToBed();
+
+    const AEMRPatient* AssignedAfter = BedAssignmentsMap.FindRef(Bed);
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] BedFreed after treatment queue. Bed=%s AssignedPatient=%s Occupied=%s"),
+        *GetNameSafe(Bed),
+        *GetNameSafe(AssignedAfter),
+        Bed->IsOccupied() ? TEXT("true") : TEXT("false"));
+
+    if (AssignedAfter == nullptr)
+    {
+        if (UEMRExamQueueSubsystem* ExamQueueSubsystem = GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>())
+        {
+            const bool bAssignedLab = ExamQueueSubsystem->TryAssignLabAnalyzerWaitingPatientToBed();
+            UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] BedFreed TryAssignLabAnalyzerWaitingPatientToBed=%s"),
+                bAssignedLab ? TEXT("true") : TEXT("false"));
+        }
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] BedFreed end. Bed=%s AssignedPatient=%s Occupied=%s"),
+        *GetNameSafe(Bed),
+        *GetNameSafe(BedAssignmentsMap.FindRef(Bed)),
+        Bed->IsOccupied() ? TEXT("true") : TEXT("false"));
 }
 
 
@@ -318,8 +394,11 @@ bool UEMRTreatmentSubsystem::TryAssignPatientToBedForExam(AEMRPatient* Patient)
 {
     if (!Patient)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] TryAssignPatientToBedForExam ignored. Patient=null"));
         return false;
     }
+
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignPatientToBedForExam start. Patient=%s"), *GetNameSafe(Patient));
 
     AEMRTreatmentBed* FreeBed = nullptr;
     for (const auto& Pair : BedAssignmentsMap)
@@ -333,27 +412,43 @@ bool UEMRTreatmentSubsystem::TryAssignPatientToBedForExam(AEMRPatient* Patient)
 
     if (!FreeBed)
     {
+        UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignPatientToBedForExam no free bed. Patient=%s"),
+            *GetNameSafe(Patient));
         return false;
     }
 
     if (FindBedAssignedToPatient(Patient))
     {
+        UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignPatientToBedForExam already assigned. Patient=%s"),
+            *GetNameSafe(Patient));
         return true;
     }
 
     const AEMRPatient* ExistingPatient = BedAssignmentsMap.FindRef(FreeBed);
     if (ExistingPatient || FreeBed->IsOccupied())
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] TryAssignPatientToBedForExam bed not available. Patient=%s Bed=%s AssignedPatient=%s Occupied=%s"),
+            *GetNameSafe(Patient),
+            *GetNameSafe(FreeBed),
+            *GetNameSafe(ExistingPatient),
+            FreeBed->IsOccupied() ? TEXT("true") : TEXT("false"));
         return false;
     }
 
     FreeBed->AssignPatient(Patient);
     if (FreeBed->GetCurrentPatient() != Patient)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] TryAssignPatientToBedForExam bed rejected patient. Patient=%s Bed=%s CurrentPatient=%s"),
+            *GetNameSafe(Patient),
+            *GetNameSafe(FreeBed),
+            *GetNameSafe(FreeBed->GetCurrentPatient()));
         return false;
     }
 
     BedAssignmentsMap.Add(FreeBed, Patient);
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignPatientToBedForExam assigned. Patient=%s Bed=%s"),
+        *GetNameSafe(Patient),
+        *GetNameSafe(FreeBed));
 
     if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
@@ -831,6 +926,7 @@ void UEMRTreatmentSubsystem::SendPatientToExit(AEMRPatient* Patient)
 {
     if (!Patient)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] SendToExit ignored. Patient=null"));
         return;
     }
 
@@ -847,7 +943,17 @@ void UEMRTreatmentSubsystem::SendPatientToExit(AEMRPatient* Patient)
 
     if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
+        UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] Broadcast MoveToExit. Patient=%s Exit=%s Location=%s Rotation=%s"),
+            *GetNameSafe(Patient),
+            *GetNameSafe(ExitActor),
+            *ExitLocation.ToCompactString(),
+            *ExitRotation.ToCompactString());
         NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToExit, ExitActor, ExitLocation, ExitRotation);
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] Navigation subsystem missing for MoveToExit. Patient=%s"),
+            *GetNameSafe(Patient));
     }
 }
 

@@ -536,27 +536,35 @@ void AEMRNightShiftGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
 {
     if (!Patient || !HasAuthority())
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] OutOfPatience ignored. Patient=%s HasAuthority=%s"),
+            *GetNameSafe(Patient),
+            HasAuthority() ? TEXT("true") : TEXT("false"));
         return;
     }
 
     UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
-    if (ASC && ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving))
-    {
-        return;
-    }
+    const bool bAlreadyLeaving = ASC && ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving);
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] OutOfPatience start. Patient=%s AlreadyLeaving=%s"),
+        *GetNameSafe(Patient),
+        bAlreadyLeaving ? TEXT("true") : TEXT("false"));
 
     UGameInstance* GameInstance = GetGameInstance();
     if (!GameInstance)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] OutOfPatience aborted. Patient=%s Missing GameInstance"),
+            *GetNameSafe(Patient));
         return;
     }
 
-    if (AEMRNightShiftGameState* NightShiftGameState = GetNightShiftGameState())
+    if (!bAlreadyLeaving)
     {
-        NightShiftGameState->RegisterPatientLeftWithoutPay();
-    }
+        if (AEMRNightShiftGameState* NightShiftGameState = GetNightShiftGameState())
+        {
+            NightShiftGameState->RegisterPatientLeftWithoutPay();
+        }
 
-    ApplyReputationPenaltyForPatientLeaving(Patient);
+        ApplyReputationPenaltyForPatientLeaving(Patient);
+    }
 
     if (UWorld* World = GetWorld())
     {
@@ -568,6 +576,9 @@ void AEMRNightShiftGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
                 {
                     if (WaitingRoomManager->RemovePatientFromQueue(Patient))
                     {
+                        UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] Removed from waiting room queue. Patient=%s Area=%s"),
+                            *GetNameSafe(Patient),
+                            *GetNameSafe(WaitingArea));
                         break;
                     }
                 }
@@ -577,11 +588,15 @@ void AEMRNightShiftGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
 
     if (UEMRExamQueueSubsystem* ExamQueueSubsystem = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
     {
+        UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] Removing patient from exam queues. Patient=%s"),
+            *GetNameSafe(Patient));
         ExamQueueSubsystem->RemovePatientFromAllQueues(Patient);
     }
 
     if (UEMRTreatmentSubsystem* TreatmentSubsystem = GameInstance->GetSubsystem<UEMRTreatmentSubsystem>())
     {
+        UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] Requesting treatment abandonment. Patient=%s"),
+            *GetNameSafe(Patient));
         TreatmentSubsystem->HandlePatientAbandonment(Patient);
     }
 
@@ -594,10 +609,15 @@ void AEMRNightShiftGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
                 if (Machine->GetAssignedPatient() == Patient)
                 {
                     Machine->ClearOccupiedPatient(Patient);
+                    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] Cleared patient from machine. Patient=%s Machine=%s"),
+                        *GetNameSafe(Patient),
+                        *GetNameSafe(Machine));
                 }
             }
         }
     }
+
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] OutOfPatience end. Patient=%s"), *GetNameSafe(Patient));
 }
 
 
