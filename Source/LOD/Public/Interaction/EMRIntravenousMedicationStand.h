@@ -10,6 +10,7 @@ class UArrowComponent;
 class UDecalComponent;
 class UInputMappingContext;
 class UEMRInteractableComponent;
+class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
 class AEMRPatient;
 class AEMRPlayerCharacter;
@@ -85,6 +86,15 @@ protected:
     UPROPERTY(EditAnywhere, Category = "EMR|IV|Decal")
     FVector DecalLocationOffset = FVector::ZeroVector;
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Decal")
+    FName DecalColorParameterName = TEXT("TintColor");
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Decal")
+    FLinearColor DecalReadyColor = FLinearColor(0.0f, 1.0f, 0.0f, 1.0f);
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Decal")
+    FLinearColor DecalNormalColor = FLinearColor(1.0f, 0.0f, 0.0f, 1.0f);
+
     UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Cue", meta = (Categories = "GameplayCue"))
     FGameplayTag SuccessCueTag;
 
@@ -129,8 +139,10 @@ private:
     void UpdateDecalMovement(float DeltaSeconds);
     void ApplyDecalOffset(const FVector& Offset);
     void UpdateDecalVisibility();
+    void UpdateDecalColor(bool bInRange);
     void PickNewDecalTarget();
     bool IsDecalWithinTolerance() const;
+    bool IsOffsetWithinTolerance(const FVector& Offset) const;
 
     bool DoesPatientNeedTreatment(const AEMRPatient* Patient) const;
     bool IsPatientLeaving(const AEMRPatient* Patient) const;
@@ -149,6 +161,9 @@ private:
     float DecalNetUpdateAccumulator = 0.0f;
     bool bHasDecalTarget = false;
     mutable bool bLoggedMissingSocket = false;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> NeedleDecalMID = nullptr;
 
     mutable TWeakObjectPtr<USkeletalMeshComponent> CachedPatientMesh;
     mutable TWeakObjectPtr<const AEMRPatient> CachedPatientMeshOwner;

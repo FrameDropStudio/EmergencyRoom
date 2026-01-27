@@ -18,6 +18,7 @@
 #include "GameplayEffectTypes.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Interaction/EMRTreatmentBed.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "NavigationSystem.h"
 #include "Subsystems/EMRTreatmentSubsystem.h"
@@ -197,6 +198,7 @@ void AEMRIntravenousMedicationStand::TryStartTreatment(AEMRPlayerCharacter* Play
     bDecalActive = true;
     bHasDecalTarget = false;
     UpdateDecalVisibility();
+    UpdateDecalColor(IsDecalWithinTolerance());
     ForceNetUpdate();
 }
 
@@ -225,6 +227,7 @@ void AEMRIntravenousMedicationStand::StopTreatment(AEMRPlayerCharacter* Player, 
     DecalNetUpdateAccumulator = 0.0f;
     bDecalActive = false;
     UpdateDecalVisibility();
+    UpdateDecalColor(false);
     ForceNetUpdate();
 }
 
@@ -277,6 +280,7 @@ void AEMRIntravenousMedicationStand::OnRep_CurrentPatient()
 {
     ApplyDecalOffset(DecalOffset);
     UpdateDecalVisibility();
+    UpdateDecalColor(IsOffsetWithinTolerance(DecalOffset));
 }
 
 void AEMRIntravenousMedicationStand::OnRep_CurrentOperator()
@@ -286,11 +290,13 @@ void AEMRIntravenousMedicationStand::OnRep_CurrentOperator()
 void AEMRIntravenousMedicationStand::OnRep_DecalOffset()
 {
     ApplyDecalOffset(DecalOffset);
+    UpdateDecalColor(IsOffsetWithinTolerance(DecalOffset));
 }
 
 void AEMRIntravenousMedicationStand::OnRep_DecalActive()
 {
     UpdateDecalVisibility();
+    UpdateDecalColor(IsOffsetWithinTolerance(DecalOffset));
 }
 
 void AEMRIntravenousMedicationStand::UpdateCurrentPatient()
@@ -312,6 +318,7 @@ void AEMRIntravenousMedicationStand::UpdateCurrentPatient()
         bHasDecalTarget = false;
         bLoggedMissingSocket = false;
         UpdateDecalVisibility();
+        UpdateDecalColor(false);
         ForceNetUpdate();
     }
 }
@@ -350,6 +357,7 @@ void AEMRIntravenousMedicationStand::UpdateDecalMovement(float DeltaSeconds)
     }
 
     ApplyDecalOffset(ServerDecalOffset);
+    UpdateDecalColor(IsDecalWithinTolerance());
 
     DecalNetUpdateAccumulator += DeltaSeconds;
     if (DecalNetUpdateAccumulator >= DecalNetUpdateInterval)
@@ -404,6 +412,27 @@ void AEMRIntravenousMedicationStand::UpdateDecalVisibility()
     NeedleDecal->SetHiddenInGame(!bVisible);
 }
 
+void AEMRIntravenousMedicationStand::UpdateDecalColor(bool bInRange)
+{
+    if (!NeedleDecal)
+    {
+        return;
+    }
+
+    if (!NeedleDecalMID)
+    {
+        NeedleDecalMID = NeedleDecal->CreateDynamicMaterialInstance();
+    }
+
+    if (!NeedleDecalMID || DecalColorParameterName == NAME_None)
+    {
+        return;
+    }
+
+    const FLinearColor TargetColor = bInRange ? DecalReadyColor : DecalNormalColor;
+    NeedleDecalMID->SetVectorParameterValue(DecalColorParameterName, TargetColor);
+}
+
 void AEMRIntravenousMedicationStand::PickNewDecalTarget()
 {
     DecalTargetOffset = FVector(
@@ -415,7 +444,12 @@ void AEMRIntravenousMedicationStand::PickNewDecalTarget()
 
 bool AEMRIntravenousMedicationStand::IsDecalWithinTolerance() const
 {
-    const FVector2D Offset2D(ServerDecalOffset.X, ServerDecalOffset.Y);
+    return IsOffsetWithinTolerance(ServerDecalOffset);
+}
+
+bool AEMRIntravenousMedicationStand::IsOffsetWithinTolerance(const FVector& Offset) const
+{
+    const FVector2D Offset2D(Offset.X, Offset.Y);
     return Offset2D.SizeSquared() <= FMath::Square(TargetToleranceRadius);
 }
 
