@@ -93,6 +93,7 @@ AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient(bool bActivate)
             Patient->InitializeFromPatientData(PatientData);
             PatientDataByPatient.Add(Patient, PatientData);
             bHasWarnedMissingPatientData = false;
+            ApplyPatienceDrainMultiplierToPatient(*Patient);
         }
 
         if (Patient)
@@ -122,6 +123,7 @@ AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient(bool bActivate)
         {
             Patient->InitializeFromPatientData(PatientData);
             PatientDataByPatient.Add(Patient, PatientData);
+            ApplyPatienceDrainMultiplierToPatient(*Patient);
         }
 
         if (AAIController* AIController = Cast<AAIController>(Patient->GetController()))
@@ -416,6 +418,18 @@ void UEMRPatientPoolSubsystem::DeactivatePatient(AEMRPatient& Patient) const
     Patient.DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
     Patient.ForceNetUpdate();
 }
+
+void UEMRPatientPoolSubsystem::ApplyPatienceDrainMultiplierToPatient(AEMRPatient& Patient)
+{
+    if (!GetWorld() || GetWorld()->GetNetMode() == NM_Client)
+    {
+        return;
+    }
+
+    Patient.RefreshPatienceDrainEffect(CurrentPatienceDrainMultiplier);
+}
+
+
 
 
 void UEMRPatientPoolSubsystem::SetPatientClasses(const TArray<TSubclassOf<AEMRPatient>>& InClasses)

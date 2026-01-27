@@ -80,6 +80,7 @@ private:
     TSubclassOf<AEMRPatient> SelectPatientClass() const;
     AEMRPatient* SpawnPatient() const;
     void DeactivatePatient(AEMRPatient& Patient) const;
+    void ApplyPatienceDrainMultiplierToPatient(AEMRPatient& Patient);
 
 	
 

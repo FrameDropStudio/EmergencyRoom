@@ -60,6 +60,7 @@ namespace EMRTags
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(GrantMoney);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(RemoveReputation);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(GrantReputation);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(PatienceDrain);
 	}
 
 	

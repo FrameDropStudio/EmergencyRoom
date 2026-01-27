@@ -56,6 +56,7 @@ namespace EMRTags
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(GrantMoney, "EMR.SetByCaller.GrantMoney", "SetByCallerTag for GE_Grant_Money");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(RemoveReputation, "EMR.SetByCaller.RemoveReputation", "SetByCallerTag for GE_Remove_Reputation");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(GrantReputation, "EMR.SetByCaller.GrantReputation", "SetByCallerTag for GE_Grant_Reputation");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(PatienceDrain, "EMR.SetByCaller.PatienceDrain", "SetByCallerTag for GE_PatienceDrain");
 	}
 
 	// ------------------------------------------------------------------------

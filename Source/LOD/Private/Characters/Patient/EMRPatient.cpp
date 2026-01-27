@@ -1,5 +1,10 @@
 #include "Characters/Patient/EMRPatient.h"
 
+namespace
+{
+    static constexpr float BasePatienceDrainPerSecond = 1.0f;
+}
+
 #include "GAS/EMRAbilitySystemComponent.h"
 #include "GAS/EMRTags.h"
 #include "Data/EMRAttributeToTagMapping.h"
@@ -509,6 +514,7 @@ void AEMRPatient::RefreshPatienceDrainEffect(float OvertimeMultiplier)
         FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(PatienceDrainEffect, OvertimeMultiplier, EffectContext);
         if (SpecHandle.IsValid())
         {
+                SpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::PatienceDrain, -BasePatienceDrainPerSecond * OvertimeMultiplier);
                 ActivePatienceDrainEffectHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
         }
 }
