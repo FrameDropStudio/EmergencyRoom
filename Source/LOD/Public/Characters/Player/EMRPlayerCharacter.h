@@ -44,6 +44,7 @@ class AEMRReceptionMachine;
 class AEMRXRayMachine;
 class AEMRUltrasoundMachine;
 class AEMRCTScanMachine;
+class AEMRIntravenousMedicationStand;
 class AEMRLabAnalyzerMachine;
 class AEMRLabAnalyzerTube;
 class AEMRHubTabletActor;
@@ -134,6 +135,12 @@ public:
     void Server_HandleCTScanButtonPressed(AEMRCTScanMachine* Machine, int32 ButtonIndex);
 
     UFUNCTION(Server, Reliable)
+    void Server_RequestIVStandExit(AEMRIntravenousMedicationStand* Stand);
+
+    UFUNCTION(Server, Reliable)
+    void Server_HandleIVStandConfirm(AEMRIntravenousMedicationStand* Stand);
+
+    UFUNCTION(Server, Reliable)
     void Server_RequestLabAnalyzerExit(AEMRLabAnalyzerMachine* Machine);
 
     UFUNCTION(Server, Reliable)
@@ -167,6 +174,12 @@ public:
 
     UFUNCTION(Client, Reliable)
     void Client_EndCTScanExam(AEMRCTScanMachine* Machine);
+
+    UFUNCTION(Client, Reliable)
+    void Client_BeginIVTreatment(AEMRIntravenousMedicationStand* Stand, UInputMappingContext* ExamIMC);
+
+    UFUNCTION(Client, Reliable)
+    void Client_EndIVTreatment(AEMRIntravenousMedicationStand* Stand);
 
     UFUNCTION(Client, Reliable)
     void Client_BeginLabAnalyzerExam(AEMRLabAnalyzerMachine* Machine, UInputMappingContext* ExamIMC);
@@ -416,9 +429,11 @@ void AddGameplayMappingContext() const;
     bool TryHandleXRayCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleUltrasoundCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleCTScanCancelInput(EAbilityInputID AbilityInputID);
+    bool TryHandleIVStandCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleLabAnalyzerCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleUltrasoundSliderSelect(EAbilityInputID AbilityInputID);
     bool TryHandleCTScanButtonSelect(EAbilityInputID AbilityInputID);
+    bool TryHandleIVStandConfirm(EAbilityInputID AbilityInputID);
     bool TryHandleLabAnalyzerButtonSelect(EAbilityInputID AbilityInputID);
     bool FindBestItemHit(const FVector& ViewLocation, const FVector& ViewDirection, FHitResult& OutBestHit) const;
     bool FindBestUsableTargetHit(const FVector& ViewLocation, const FVector& ViewDirection, const AActor* CarriedActor, FHitResult& OutBestHit) const;
@@ -487,6 +502,12 @@ void AddGameplayMappingContext() const;
 
     UPROPERTY(Transient)
     TObjectPtr<UInputMappingContext> ActiveCTScanInputMappingContext = nullptr;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRIntravenousMedicationStand> ActiveIVStand;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UInputMappingContext> ActiveIVInputMappingContext = nullptr;
 
     UPROPERTY(Transient)
     TWeakObjectPtr<AEMRLabAnalyzerMachine> ActiveLabAnalyzerMachine;

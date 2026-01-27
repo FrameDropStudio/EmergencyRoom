@@ -185,6 +185,17 @@ public:
         return MissingRequiredExamReputationPenalties.GetValue(Difficulty, 0.0f);
     }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetIntravenousMedicationFailurePatiencePenalty(const EEMRNightShiftDifficultyTier Difficulty) const
+    {
+        return IntravenousMedicationFailurePatiencePenalty.GetValue(Difficulty, 0.0f);
+    }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetIntravenousMedicationCompletionDelay(const EEMRNightShiftDifficultyTier Difficulty) const
+    {
+        return IntravenousMedicationCompletionDelaySeconds.GetValue(Difficulty, 0.0f);
+    }
 
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
@@ -255,6 +266,14 @@ public:
     /** Difficulty -> reputation penalty when a patient reaches treatment with missing required exams. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap MissingRequiredExamReputationPenalties;
+
+    /** Difficulty -> patience penalty applied when IV treatment fails. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRDifficultyScalarMap IntravenousMedicationFailurePatiencePenalty;
+
+    /** Difficulty -> delay before IV treatment completion after success. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRDifficultyScalarMap IntravenousMedicationCompletionDelaySeconds;
 
 
 

@@ -18,6 +18,7 @@
 #include "Interaction/EMRXRayMachine.h"
 #include "Interaction/EMRUltrasoundMachine.h"
 #include "Interaction/EMRCTScanMachine.h"
+#include "Interaction/EMRIntravenousMedicationStand.h"
 #include "Interaction/EMRLabAnalyzerMachine.h"
 #include "Interaction/EMRLabAnalyzerTube.h"
 #include "Interaction/EMRLabAnalyzerTrash.h"
@@ -925,6 +926,16 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
             return;
         }
 
+        if (ActiveIVStand.IsValid())
+        {
+            if (TryHandleIVStandConfirm(EAbilityInputID::Confirm))
+            {
+                return;
+            }
+
+            return;
+        }
+
         if (TryHandleLabAnalyzerButtonSelect(EAbilityInputID::Confirm))
         {
             return;
@@ -945,6 +956,11 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
     }
 
     if (TryHandleCTScanCancelInput(AbilityInputID))
+    {
+        return;
+    }
+
+    if (TryHandleIVStandCancelInput(AbilityInputID))
     {
         return;
     }
@@ -1073,6 +1089,22 @@ bool AEMRPlayerCharacter::TryHandleCTScanCancelInput(EAbilityInputID AbilityInpu
     return true;
 }
 
+bool AEMRPlayerCharacter::TryHandleIVStandCancelInput(EAbilityInputID AbilityInputID)
+{
+    if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Cancel)
+    {
+        return false;
+    }
+
+    if (!ActiveIVStand.IsValid())
+    {
+        return false;
+    }
+
+    Server_RequestIVStandExit(ActiveIVStand.Get());
+    return true;
+}
+
 bool AEMRPlayerCharacter::TryHandleLabAnalyzerCancelInput(EAbilityInputID AbilityInputID)
 {
     if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Cancel)
@@ -1178,6 +1210,21 @@ void AEMRPlayerCharacter::Server_RequestCTScanExit_Implementation(AEMRCTScanMach
     Machine->StopExam(this, true);
 }
 
+void AEMRPlayerCharacter::Server_RequestIVStandExit_Implementation(AEMRIntravenousMedicationStand* Stand)
+{
+    if (!HasAuthority() || !Stand)
+    {
+        return;
+    }
+
+    if (Stand->GetCurrentOperator() != this)
+    {
+        return;
+    }
+
+    Stand->StopTreatment(this, true);
+}
+
 void AEMRPlayerCharacter::Server_HandleCTScanButtonPressed_Implementation(AEMRCTScanMachine* Machine, int32 ButtonIndex)
 {
     if (!HasAuthority() || !Machine)
@@ -1195,6 +1242,21 @@ void AEMRPlayerCharacter::Server_HandleCTScanButtonPressed_Implementation(AEMRCT
     {
         Machine->HandleValidateButtonPressed(this);
     }
+}
+
+void AEMRPlayerCharacter::Server_HandleIVStandConfirm_Implementation(AEMRIntravenousMedicationStand* Stand)
+{
+    if (!HasAuthority() || !Stand)
+    {
+        return;
+    }
+
+    if (Stand->GetCurrentOperator() != this)
+    {
+        return;
+    }
+
+    Stand->HandleConfirmPressed(this);
 }
 
 void AEMRPlayerCharacter::Server_RequestLabAnalyzerExit_Implementation(AEMRLabAnalyzerMachine* Machine)
@@ -1733,6 +1795,93 @@ void AEMRPlayerCharacter::Client_EndCTScanExam_Implementation(AEMRCTScanMachine*
 
     ActiveCTScanMachine.Reset();
     ActiveCTScanInputMappingContext = nullptr;
+}
+
+void AEMRPlayerCharacter::Client_BeginIVTreatment_Implementation(AEMRIntravenousMedicationStand* Stand, UInputMappingContext* ExamIMC)
+{
+    ActiveIVStand = Stand;
+    ActiveIVInputMappingContext = ExamIMC;
+
+    if (!IsLocallyControlled())
+    {
+        return;
+    }
+
+    APlayerController* PlayerController = CachedPlayerController.Get();
+    if (!PlayerController)
+    {
+        PlayerController = Cast<APlayerController>(GetController());
+    }
+
+    if (!PlayerController)
+    {
+        return;
+    }
+
+    {
+        FInputModeGameOnly InputMode;
+        PlayerController->SetInputMode(InputMode);
+        PlayerController->bShowMouseCursor = false;
+    }
+
+    if (ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer())
+    {
+        if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+        {
+            if (GameplayInputMappingContext)
+            {
+                InputSubsystem->RemoveMappingContext(GameplayInputMappingContext);
+            }
+
+            if (ExamIMC)
+            {
+                constexpr int32 IVStandMappingPriority = 1;
+                InputSubsystem->AddMappingContext(ExamIMC, IVStandMappingPriority);
+            }
+            else if (GameplayInputMappingContext)
+            {
+                InputSubsystem->AddMappingContext(GameplayInputMappingContext, 0);
+            }
+        }
+    }
+}
+
+void AEMRPlayerCharacter::Client_EndIVTreatment_Implementation(AEMRIntravenousMedicationStand* Stand)
+{
+    if (IsLocallyControlled())
+    {
+        APlayerController* PlayerController = CachedPlayerController.Get();
+        if (!PlayerController)
+        {
+            PlayerController = Cast<APlayerController>(GetController());
+        }
+
+        if (PlayerController)
+        {
+            FInputModeGameOnly InputMode;
+            PlayerController->SetInputMode(InputMode);
+            PlayerController->bShowMouseCursor = false;
+
+            if (ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer())
+            {
+                if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+                {
+                    if (ActiveIVInputMappingContext)
+                    {
+                        InputSubsystem->RemoveMappingContext(ActiveIVInputMappingContext);
+                    }
+
+                    if (GameplayInputMappingContext)
+                    {
+                        InputSubsystem->AddMappingContext(GameplayInputMappingContext, 0);
+                    }
+                }
+            }
+        }
+    }
+
+    ActiveIVStand.Reset();
+    ActiveIVInputMappingContext = nullptr;
 }
 
 void AEMRPlayerCharacter::Client_BeginLabAnalyzerExam_Implementation(AEMRLabAnalyzerMachine* Machine, UInputMappingContext* ExamIMC)
@@ -2771,6 +2920,22 @@ bool AEMRPlayerCharacter::TryHandleCTScanButtonSelect(EAbilityInputID AbilityInp
     }
 
     return false;
+}
+
+bool AEMRPlayerCharacter::TryHandleIVStandConfirm(EAbilityInputID AbilityInputID)
+{
+    if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Confirm)
+    {
+        return false;
+    }
+
+    if (!ActiveIVStand.IsValid())
+    {
+        return false;
+    }
+
+    Server_HandleIVStandConfirm(ActiveIVStand.Get());
+    return true;
 }
 
 bool AEMRPlayerCharacter::TryHandleLabAnalyzerButtonSelect(EAbilityInputID AbilityInputID)

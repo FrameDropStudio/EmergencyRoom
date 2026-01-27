@@ -425,6 +425,7 @@ namespace EMRTags
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ultrasound);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrocardiogram);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(LabAnalyzer);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(IntravenousMedication);
 	}
 	
 	// ------------------------------------------------------------------------

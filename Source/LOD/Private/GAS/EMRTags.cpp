@@ -478,6 +478,7 @@ namespace EMRTags
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ultrasound, "EMR.Machine.Ultrasound", "Any machine event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrocardiogram, "EMR.Machine.Electrocardiogram", "Any machine event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(LabAnalyzer, "EMR.Machine.LabAnalyzer", "Any machine event");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(IntravenousMedication, "EMR.Machine.IntravenousMedication", "Intravenous medication stand");
 	}
 	
 	// ------------------------------------------------------------------------
