@@ -9,6 +9,7 @@
 #include "InputMappingContext.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "Components/EMRInteractableDetectionComponent.h"
+#include "Characters/Patient/EMRPatient.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Interfaces/EMRInteractableInterface.h"
 #include "Interaction/EMRCarryableComponent.h"
@@ -50,6 +51,7 @@
 #include "Components/SkinnedMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "EngineUtils.h"
+#include "LOD/EMRCollisionChannels.h"
 
 namespace
 {
@@ -3216,15 +3218,19 @@ bool AEMRPlayerCharacter::FindBestItemHit(const FVector& ViewLocation, const FVe
             continue;
         }
 
-        if (!HitActor->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
-        {
-            continue;
-        }
+          const bool bIsPatient = HitActor->IsA(AEMRPatient::StaticClass());
+          if (!bIsPatient)
+          {
+              if (!HitActor->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
+              {
+                  continue;
+              }
 
-        if (!IEMRInteractableInterface::Execute_IsInteractableEnabled(HitActor))
-        {
-            continue;
-        }
+              if (!IEMRInteractableInterface::Execute_IsInteractableEnabled(HitActor))
+              {
+                  continue;
+              }
+          }
 
         const FVector DirectionToHit = (Hit.ImpactPoint - ViewLocation).GetSafeNormal();
         const float Dot = FVector::DotProduct(DirectionToHit, SafeViewDirection);
@@ -3272,6 +3278,37 @@ bool AEMRPlayerCharacter::FindBestUsableTargetHit(const FVector& ViewLocation, c
     if (SafeViewDirection.IsNearlyZero())
     {
         return false;
+    }
+
+    FHitResult PatientHit;
+    bool bHasPatientHit = false;
+    {
+        const FVector TraceStart = ViewLocation;
+        const FVector TraceEnd = TraceStart + (SafeViewDirection * TraceDistance);
+        FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ConfirmUseTargetTracePatient), false, this);
+        QueryParams.AddIgnoredActor(this);
+        if (CarriedActor)
+        {
+            QueryParams.AddIgnoredActor(CarriedActor);
+        }
+
+        if (World->LineTraceSingleByChannel(PatientHit, TraceStart, TraceEnd, ECC_Patient, QueryParams))
+        {
+            if (AActor* HitActor = PatientHit.GetActor())
+            {
+                if (HitActor->IsA(AEMRPatient::StaticClass()))
+                {
+                    const FVector DirectionToHit = (PatientHit.ImpactPoint - ViewLocation).GetSafeNormal();
+                    const float Dot = FVector::DotProduct(DirectionToHit, SafeViewDirection);
+                    const float ClampedDot = FMath::Clamp(Dot, -1.f, 1.f);
+                    const float AngleDegrees = FMath::RadiansToDegrees(FMath::Acos(ClampedDot));
+                    if (AngleDegrees <= MaxInteractAngle)
+                    {
+                        bHasPatientHit = true;
+                    }
+                }
+            }
+        }
     }
 
     const FVector TraceEnd = ViewLocation + (SafeViewDirection * TraceDistance);
@@ -3329,14 +3366,23 @@ bool AEMRPlayerCharacter::FindBestUsableTargetHit(const FVector& ViewLocation, c
 
         const float Distance = Hit.Distance;
         const float Score = (1.f - (AngleDegrees / MaxInteractAngle)) + (TraceDistance - Distance);
-        if (Score > BestScore)
-        {
-            BestScore = Score;
-            OutBestHit = Hit;
-        }
+      if (Score > BestScore)
+      {
+          BestScore = Score;
+          OutBestHit = Hit;
+      }
     }
 
-    return BestScore >= 0.f;
+      if (bHasPatientHit)
+      {
+          if (BestScore < 0.f || PatientHit.Distance <= OutBestHit.Distance)
+          {
+              OutBestHit = PatientHit;
+              return true;
+          }
+      }
+
+      return BestScore >= 0.f;
 }
 
 bool AEMRPlayerCharacter::IsItemActor(const AActor* Actor) const

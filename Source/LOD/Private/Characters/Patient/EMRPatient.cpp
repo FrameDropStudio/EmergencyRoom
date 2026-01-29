@@ -102,7 +102,7 @@ FText AEMRPatient::GetInteractableDisplayName_Implementation() const
 
 bool AEMRPatient::IsInteractableEnabled_Implementation() const
 {
-        return bCanReceiveTreatment && (InteractableComponent ? InteractableComponent->IsEnabled() : true);
+        return false;
 }
 
 
