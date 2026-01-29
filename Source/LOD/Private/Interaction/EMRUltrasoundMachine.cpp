@@ -28,6 +28,33 @@
 #include "UI/Machines/Triage/EMRTriagePatientCard.h"
 #include "UI/Patient/EMRPatientUIController.h"
 
+namespace
+{
+    bool AppendFallbackUltrasoundPathologyFromRow(const TArray<FEMRUltrasoundTargetData*>& Rows, TSet<FGameplayTag>& OutPathologies)
+    {
+        if (Rows.IsEmpty())
+        {
+            return false;
+        }
+
+        const int32 StartIndex = FMath::RandRange(0, Rows.Num() - 1);
+        for (int32 Offset = 0; Offset < Rows.Num(); ++Offset)
+        {
+            const int32 RowIndex = (StartIndex + Offset) % Rows.Num();
+            const FEMRUltrasoundTargetData* Row = Rows.IsValidIndex(RowIndex) ? Rows[RowIndex] : nullptr;
+            if (!Row || !Row->PathologyTag.IsValid())
+            {
+                continue;
+            }
+
+            OutPathologies.Add(Row->PathologyTag);
+            return true;
+        }
+
+        return false;
+    }
+}
+
 AEMRUltrasoundMachine::AEMRUltrasoundMachine()
 {
     PrimaryActorTick.bCanEverTick = true;
@@ -1462,6 +1489,15 @@ void AEMRUltrasoundMachine::BuildRemainingUltrasoundPathologies()
         }
 
         UniquePathologies.Add(Row->PathologyTag);
+    }
+
+    if (UniquePathologies.IsEmpty())
+    {
+        if (AppendFallbackUltrasoundPathologyFromRow(Rows, UniquePathologies))
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[UltrasoundMachine] BuildRemainingUltrasoundPathologies: using fallback pathology for optional exam (patient=%s)"),
+                *GetNameSafe(CurrentPatient));
+        }
     }
 
     for (const FGameplayTag& Tag : UniquePathologies)

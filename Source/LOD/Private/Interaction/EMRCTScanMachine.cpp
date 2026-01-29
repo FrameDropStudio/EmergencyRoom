@@ -27,6 +27,36 @@
 #include "UI/Machines/Triage/EMRTriagePatientCard.h"
 #include "UI/Patient/EMRPatientUIController.h"
 
+namespace
+{
+    bool AppendFallbackCTScanSocketFromRow(const TArray<FEMRCTScanTargetData*>& Rows, USkeletalMeshComponent* PatientMesh, TArray<FName>& OutSockets)
+    {
+        if (Rows.IsEmpty() || !PatientMesh)
+        {
+            return false;
+        }
+
+        const int32 StartIndex = FMath::RandRange(0, Rows.Num() - 1);
+        for (int32 Offset = 0; Offset < Rows.Num(); ++Offset)
+        {
+            const int32 RowIndex = (StartIndex + Offset) % Rows.Num();
+            const FEMRCTScanTargetData* Row = Rows.IsValidIndex(RowIndex) ? Rows[RowIndex] : nullptr;
+            if (!Row || Row->SocketName == NAME_None)
+            {
+                continue;
+            }
+
+            if (PatientMesh->DoesSocketExist(Row->SocketName))
+            {
+                OutSockets.Add(Row->SocketName);
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
 AEMRCTScanMachine::AEMRCTScanMachine()
 {
     PrimaryActorTick.bCanEverTick = true;
@@ -641,6 +671,15 @@ void AEMRCTScanMachine::RefreshTargetSocket()
         if (PatientMesh->DoesSocketExist(Row->SocketName))
         {
             ValidSockets.Add(Row->SocketName);
+        }
+    }
+
+    if (ValidSockets.IsEmpty())
+    {
+        if (AppendFallbackCTScanSocketFromRow(Rows, PatientMesh, ValidSockets))
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[CTScanMachine] RefreshTargetSocket: using fallback target for optional exam (patient=%s)"),
+                *GetNameSafe(CurrentPatient));
         }
     }
 

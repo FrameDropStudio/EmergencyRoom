@@ -5,7 +5,6 @@
 #include "Characters/Player/EMRPlayerCharacter.h"
 #include "Components/ArrowComponent.h"
 #include "Components/CapsuleComponent.h"
-#include "Components/DecalComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/EMRDifficultyTuningData.h"
@@ -35,10 +34,12 @@ AEMRIntravenousMedicationStand::AEMRIntravenousMedicationStand()
     StandMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
     StandMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 
-    NeedleDecal = CreateDefaultSubobject<UDecalComponent>(TEXT("NeedleDecal"));
-    NeedleDecal->SetupAttachment(GetRootComponent());
-    NeedleDecal->SetVisibility(bDecalActive, true);
-    NeedleDecal->SetHiddenInGame(!bDecalActive);
+    CannulaMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CannulaMesh"));
+    CannulaMesh->SetupAttachment(GetRootComponent());
+    CannulaMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    CannulaMesh->SetMobility(EComponentMobility::Movable);
+    CannulaMesh->SetVisibility(bCannulaActive, true);
+    CannulaMesh->SetHiddenInGame(!bCannulaActive);
 
     OperatorLockPoint = CreateDefaultSubobject<UArrowComponent>(TEXT("OperatorLockPoint"));
     OperatorLockPoint->SetupAttachment(GetRootComponent());
@@ -93,9 +94,9 @@ void AEMRIntravenousMedicationStand::Tick(float DeltaSeconds)
         ForceNetUpdate();
     }
 
-    if (bDecalActive && CurrentPatient && !bCompletionPending)
+    if (bCannulaActive && CurrentPatient && !bCompletionPending && !bCannulaMovementPaused)
     {
-        UpdateDecalMovement(DeltaSeconds);
+        UpdateCannulaMovement(DeltaSeconds);
     }
 }
 
@@ -105,8 +106,9 @@ void AEMRIntravenousMedicationStand::GetLifetimeReplicatedProps(TArray<FLifetime
 
     DOREPLIFETIME(AEMRIntravenousMedicationStand, CurrentPatient);
     DOREPLIFETIME(AEMRIntravenousMedicationStand, CurrentOperator);
-    DOREPLIFETIME(AEMRIntravenousMedicationStand, DecalOffset);
-    DOREPLIFETIME(AEMRIntravenousMedicationStand, bDecalActive);
+    DOREPLIFETIME(AEMRIntravenousMedicationStand, CannulaOffset);
+    DOREPLIFETIME(AEMRIntravenousMedicationStand, bCannulaActive);
+    DOREPLIFETIME(AEMRIntravenousMedicationStand, bCannulaAttached);
     DOREPLIFETIME(AEMRIntravenousMedicationStand, bCompletionPending);
 }
 
@@ -191,21 +193,23 @@ void AEMRIntravenousMedicationStand::TryStartTreatment(AEMRPlayerCharacter* Play
     LockOperator(Player);
     Player->Client_BeginIVTreatment(this, TreatmentInputMappingContext);
 
-    ServerDecalOffset = DecalOffset;
-    ServerDecalOffset.Z = 0.0f;
-    DecalOffset = ServerDecalOffset;
-    DecalNetUpdateAccumulator = 0.0f;
-    bDecalActive = true;
-    bHasDecalTarget = false;
-    UpdateDecalVisibility();
-    UpdateDecalColor(IsDecalWithinTolerance());
+    bCannulaAttached = false;
+    DetachCannulaFromPatient();
+    bCannulaMovementPaused = false;
+    GetWorldTimerManager().ClearTimer(MissPauseTimer);
+    ServerCannulaOffset = CannulaOffset;
+    ServerCannulaOffset.Z = 0.0f;
+    CannulaOffset = ServerCannulaOffset;
+    CannulaNetUpdateAccumulator = 0.0f;
+    bCannulaActive = true;
+    bHasCannulaTarget = false;
+    UpdateCannulaVisibility();
+    UpdateCannulaOpacity(IsCannulaWithinTolerance());
     ForceNetUpdate();
 }
 
 void AEMRIntravenousMedicationStand::StopTreatment(AEMRPlayerCharacter* Player, bool bFromCancel)
 {
-    static_cast<void>(bFromCancel);
-
     if (!HasAuthority())
     {
         return;
@@ -223,11 +227,25 @@ void AEMRIntravenousMedicationStand::StopTreatment(AEMRPlayerCharacter* Player, 
     }
 
     CurrentOperator = nullptr;
-    DecalOffset = ServerDecalOffset;
-    DecalNetUpdateAccumulator = 0.0f;
-    bDecalActive = false;
-    UpdateDecalVisibility();
-    UpdateDecalColor(false);
+    bCannulaActive = false;
+    bCannulaMovementPaused = false;
+    GetWorldTimerManager().ClearTimer(MissPauseTimer);
+
+    const bool bShouldDetach = bFromCancel || !bCannulaAttached;
+    if (bShouldDetach)
+    {
+        DetachCannulaFromPatient();
+        bCannulaAttached = false;
+        ServerCannulaOffset = FVector::ZeroVector;
+        ServerCannulaOffset.Z = 0.0f;
+        CannulaOffset = ServerCannulaOffset;
+        CannulaTargetOffset = FVector::ZeroVector;
+        CannulaNetUpdateAccumulator = 0.0f;
+        bHasCannulaTarget = false;
+    }
+
+    UpdateCannulaVisibility();
+    UpdateCannulaOpacity(bCannulaAttached ? true : IsOffsetWithinTolerance(CannulaOffset));
     ForceNetUpdate();
 }
 
@@ -238,16 +256,23 @@ void AEMRIntravenousMedicationStand::HandleConfirmPressed(AEMRPlayerCharacter* P
         return;
     }
 
-    if (!bDecalActive || bCompletionPending || !CurrentPatient)
+    if (!bCannulaActive || bCompletionPending || !CurrentPatient || bCannulaMovementPaused)
     {
         return;
     }
 
-    const bool bSuccess = IsDecalWithinTolerance();
+    const bool bSuccess = IsCannulaWithinTolerance();
     TriggerResultCue(bSuccess);
 
     if (bSuccess)
     {
+        bCannulaAttached = true;
+        bCannulaActive = false;
+        bCannulaMovementPaused = false;
+        GetWorldTimerManager().ClearTimer(MissPauseTimer);
+        AttachCannulaToPatient();
+        UpdateCannulaVisibility();
+        UpdateCannulaOpacity(true);
         bCompletionPending = true;
         StartCompletionTimer();
         StopTreatment(Player, false);
@@ -273,30 +298,49 @@ void AEMRIntravenousMedicationStand::HandleConfirmPressed(AEMRPlayerCharacter* P
         }
     }
 
-    bHasDecalTarget = false;
+    bHasCannulaTarget = false;
+    StartMissPause();
 }
 
 void AEMRIntravenousMedicationStand::OnRep_CurrentPatient()
 {
-    ApplyDecalOffset(DecalOffset);
-    UpdateDecalVisibility();
-    UpdateDecalColor(IsOffsetWithinTolerance(DecalOffset));
+    ApplyCannulaOffset(CannulaOffset);
+    UpdateCannulaVisibility();
+    UpdateCannulaOpacity(IsOffsetWithinTolerance(CannulaOffset));
+    if (bCannulaAttached)
+    {
+        AttachCannulaToPatient();
+    }
 }
 
 void AEMRIntravenousMedicationStand::OnRep_CurrentOperator()
 {
 }
 
-void AEMRIntravenousMedicationStand::OnRep_DecalOffset()
+void AEMRIntravenousMedicationStand::OnRep_CannulaOffset()
 {
-    ApplyDecalOffset(DecalOffset);
-    UpdateDecalColor(IsOffsetWithinTolerance(DecalOffset));
+    ApplyCannulaOffset(CannulaOffset);
+    UpdateCannulaOpacity(IsOffsetWithinTolerance(CannulaOffset));
 }
 
-void AEMRIntravenousMedicationStand::OnRep_DecalActive()
+void AEMRIntravenousMedicationStand::OnRep_CannulaActive()
 {
-    UpdateDecalVisibility();
-    UpdateDecalColor(IsOffsetWithinTolerance(DecalOffset));
+    UpdateCannulaVisibility();
+    UpdateCannulaOpacity(IsOffsetWithinTolerance(CannulaOffset));
+}
+
+void AEMRIntravenousMedicationStand::OnRep_CannulaAttached()
+{
+    if (bCannulaAttached)
+    {
+        AttachCannulaToPatient();
+    }
+    else
+    {
+        DetachCannulaFromPatient();
+    }
+    UpdateCannulaVisibility();
+    UpdateCannulaOpacity(bCannulaAttached ? true : IsOffsetWithinTolerance(CannulaOffset));
 }
 
 void AEMRIntravenousMedicationStand::UpdateCurrentPatient()
@@ -311,19 +355,25 @@ void AEMRIntravenousMedicationStand::UpdateCurrentPatient()
 
         CurrentPatient = BedPatient;
         ClearCompletionTimer();
-        ServerDecalOffset = FVector::ZeroVector;
-        ServerDecalOffset.Z = 0.0f;
-        DecalOffset = ServerDecalOffset;
-        DecalTargetOffset = FVector::ZeroVector;
-        bHasDecalTarget = false;
+        bCannulaMovementPaused = false;
+        GetWorldTimerManager().ClearTimer(MissPauseTimer);
+        DetachCannulaFromPatient();
+        bCannulaAttached = false;
+        ServerCannulaOffset = FVector::ZeroVector;
+        ServerCannulaOffset.Z = 0.0f;
+        CannulaOffset = ServerCannulaOffset;
+        CannulaTargetOffset = FVector::ZeroVector;
+        CannulaNetUpdateAccumulator = 0.0f;
+        bHasCannulaTarget = false;
+        bCannulaActive = false;
         bLoggedMissingSocket = false;
-        UpdateDecalVisibility();
-        UpdateDecalColor(false);
+        UpdateCannulaVisibility();
+        UpdateCannulaOpacity(false);
         ForceNetUpdate();
     }
 }
 
-void AEMRIntravenousMedicationStand::UpdateDecalMovement(float DeltaSeconds)
+void AEMRIntravenousMedicationStand::UpdateCannulaMovement(float DeltaSeconds)
 {
     if (!CurrentPatient)
     {
@@ -335,122 +385,194 @@ void AEMRIntravenousMedicationStand::UpdateDecalMovement(float DeltaSeconds)
         return;
     }
 
-    if (!bHasDecalTarget)
+    if (!bHasCannulaTarget)
     {
-        PickNewDecalTarget();
+        PickNewCannulaTarget();
     }
 
-    const FVector Direction = (DecalTargetOffset - ServerDecalOffset);
+    const FVector Direction = (CannulaTargetOffset - ServerCannulaOffset);
     const FVector Direction2D(Direction.X, Direction.Y, 0.0f);
     const float Distance = Direction.Size();
-    const float Step = DecalMoveSpeed * DeltaSeconds;
+    const float Step = CannulaMoveSpeed * DeltaSeconds;
 
     if (Distance <= Step || Distance <= KINDA_SMALL_NUMBER)
     {
-        ServerDecalOffset = DecalTargetOffset;
-        bHasDecalTarget = false;
+        ServerCannulaOffset = CannulaTargetOffset;
+        bHasCannulaTarget = false;
     }
     else
     {
-        ServerDecalOffset += Direction2D.GetSafeNormal() * Step;
-        ServerDecalOffset.Z = 0.0f;
+        ServerCannulaOffset += Direction2D.GetSafeNormal() * Step;
+        ServerCannulaOffset.Z = 0.0f;
     }
 
-    ApplyDecalOffset(ServerDecalOffset);
-    UpdateDecalColor(IsDecalWithinTolerance());
+    ApplyCannulaOffset(ServerCannulaOffset);
+    UpdateCannulaOpacity(IsCannulaWithinTolerance());
 
-    DecalNetUpdateAccumulator += DeltaSeconds;
-    if (DecalNetUpdateAccumulator >= DecalNetUpdateInterval)
+    CannulaNetUpdateAccumulator += DeltaSeconds;
+    if (CannulaNetUpdateAccumulator >= CannulaNetUpdateInterval)
     {
-        DecalOffset = ServerDecalOffset;
-        DecalNetUpdateAccumulator = 0.0f;
+        CannulaOffset = ServerCannulaOffset;
+        CannulaNetUpdateAccumulator = 0.0f;
         ForceNetUpdate();
     }
 }
 
-void AEMRIntravenousMedicationStand::ApplyDecalOffset(const FVector& Offset)
+void AEMRIntravenousMedicationStand::ApplyCannulaOffset(const FVector& Offset)
 {
-    if (!NeedleDecal)
+    if (!CannulaMesh)
     {
         return;
     }
 
     if (!CurrentPatient)
     {
-        NeedleDecal->SetVisibility(false, true);
-        NeedleDecal->SetHiddenInGame(true);
+        CannulaMesh->SetVisibility(false, true);
+        CannulaMesh->SetHiddenInGame(true);
         return;
     }
 
     USkeletalMeshComponent* PatientMesh = ResolvePatientMeshFor(CurrentPatient);
     if (!PatientMesh || !PatientMesh->DoesSocketExist(TargetSocketName))
     {
-        NeedleDecal->SetVisibility(false, true);
-        NeedleDecal->SetHiddenInGame(true);
+        CannulaMesh->SetVisibility(false, true);
+        CannulaMesh->SetHiddenInGame(true);
         return;
     }
 
     const FTransform SocketWorld = PatientMesh->GetSocketTransform(TargetSocketName);
-    const FQuat CombinedRotation = SocketWorld.GetRotation() * DecalRotationOffset.Quaternion();
+    const FQuat CombinedRotation = SocketWorld.GetRotation() * CannulaRotationOffset.Quaternion();
     const FVector WorldOffset(Offset.X, Offset.Y, 0.0f);
     const FVector WorldLocation = SocketWorld.GetLocation()
-        + CombinedRotation.RotateVector(DecalLocationOffset)
+        + CombinedRotation.RotateVector(CannulaLocationOffset)
         + WorldOffset;
-    NeedleDecal->SetWorldLocation(WorldLocation);
-    NeedleDecal->SetWorldRotation(CombinedRotation);
+    CannulaMesh->SetWorldLocationAndRotation(WorldLocation, CombinedRotation, false, nullptr, ETeleportType::TeleportPhysics);
 }
 
-void AEMRIntravenousMedicationStand::UpdateDecalVisibility()
+void AEMRIntravenousMedicationStand::UpdateCannulaVisibility()
 {
-    if (!NeedleDecal)
+    if (!CannulaMesh)
     {
         return;
     }
 
-    const bool bVisible = bDecalActive && CurrentPatient != nullptr;
-    NeedleDecal->SetVisibility(bVisible, true);
-    NeedleDecal->SetHiddenInGame(!bVisible);
+    const bool bVisible = (bCannulaActive || bCannulaAttached) && CurrentPatient != nullptr;
+    CannulaMesh->SetVisibility(bVisible, true);
+    CannulaMesh->SetHiddenInGame(!bVisible);
 }
 
-void AEMRIntravenousMedicationStand::UpdateDecalColor(bool bInRange)
+void AEMRIntravenousMedicationStand::UpdateCannulaOpacity(bool bInRange)
 {
-    if (!NeedleDecal)
+    if (!CannulaMesh)
     {
         return;
     }
 
-    if (!NeedleDecalMID)
+    if (!CannulaMID)
     {
-        NeedleDecalMID = NeedleDecal->CreateDynamicMaterialInstance();
+        CannulaMID = CannulaMesh->CreateDynamicMaterialInstance(0);
     }
 
-    if (!NeedleDecalMID || DecalColorParameterName == NAME_None)
+    if (!CannulaMID || CannulaOpacityParameterName == NAME_None)
     {
         return;
     }
 
-    const FLinearColor TargetColor = bInRange ? DecalReadyColor : DecalNormalColor;
-    NeedleDecalMID->SetVectorParameterValue(DecalColorParameterName, TargetColor);
+    const float TargetOpacity = bInRange ? CannulaReadyOpacity : CannulaDimOpacity;
+    CannulaMID->SetScalarParameterValue(CannulaOpacityParameterName, TargetOpacity);
 }
 
-void AEMRIntravenousMedicationStand::PickNewDecalTarget()
+void AEMRIntravenousMedicationStand::PickNewCannulaTarget()
 {
-    DecalTargetOffset = FVector(
-        FMath::FRandRange(-DecalBounds.X, DecalBounds.X),
-        FMath::FRandRange(-DecalBounds.Y, DecalBounds.Y),
+    CannulaTargetOffset = FVector(
+        FMath::FRandRange(-CannulaBounds.X, CannulaBounds.X),
+        FMath::FRandRange(-CannulaBounds.Y, CannulaBounds.Y),
         0.0f);
-    bHasDecalTarget = true;
+    bHasCannulaTarget = true;
 }
 
-bool AEMRIntravenousMedicationStand::IsDecalWithinTolerance() const
+bool AEMRIntravenousMedicationStand::IsCannulaWithinTolerance() const
 {
-    return IsOffsetWithinTolerance(ServerDecalOffset);
+    return IsOffsetWithinTolerance(ServerCannulaOffset);
 }
 
 bool AEMRIntravenousMedicationStand::IsOffsetWithinTolerance(const FVector& Offset) const
 {
     const FVector2D Offset2D(Offset.X, Offset.Y);
     return Offset2D.SizeSquared() <= FMath::Square(TargetToleranceRadius);
+}
+
+void AEMRIntravenousMedicationStand::StartMissPause()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (MissPauseDuration <= 0.0f)
+    {
+        bCannulaMovementPaused = false;
+        return;
+    }
+
+    bCannulaMovementPaused = true;
+    GetWorldTimerManager().ClearTimer(MissPauseTimer);
+    GetWorldTimerManager().SetTimer(
+        MissPauseTimer,
+        this,
+        &ThisClass::HandleMissPauseTimer,
+        MissPauseDuration,
+        false);
+}
+
+void AEMRIntravenousMedicationStand::HandleMissPauseTimer()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    bCannulaMovementPaused = false;
+    bHasCannulaTarget = false;
+}
+
+
+void AEMRIntravenousMedicationStand::AttachCannulaToPatient()
+{
+    if (!CannulaMesh || !CurrentPatient)
+    {
+        return;
+    }
+
+    USkeletalMeshComponent* PatientMesh = ResolvePatientMeshFor(CurrentPatient);
+    if (!PatientMesh)
+    {
+        return;
+    }
+
+    CannulaMesh->AttachToComponent(PatientMesh, FAttachmentTransformRules::KeepWorldTransform);
+}
+
+void AEMRIntravenousMedicationStand::DetachCannulaFromPatient()
+{
+    if (!CannulaMesh)
+    {
+        return;
+    }
+
+    USceneComponent* AttachParent = CannulaMesh->GetAttachParent();
+    if (!AttachParent)
+    {
+        return;
+    }
+
+    if (const AActor* ParentOwner = AttachParent->GetOwner())
+    {
+        if (ParentOwner->IsA<AEMRPatient>())
+        {
+            CannulaMesh->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+        }
+    }
 }
 
 bool AEMRIntravenousMedicationStand::DoesPatientNeedTreatment(const AEMRPatient* Patient) const

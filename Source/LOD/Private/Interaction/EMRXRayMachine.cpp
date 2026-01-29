@@ -32,6 +32,45 @@
 #include "UI/Machines/Triage/EMRTriagePatientCard.h"
 #include "UI/Patient/EMRPatientUIController.h"
 
+namespace
+{
+    bool AppendFallbackXRaySocketsFromRow(const TArray<FEMRXRayTargetData*>& Rows, TSet<FName>& OutSockets)
+    {
+        if (Rows.IsEmpty())
+        {
+            return false;
+        }
+
+        const int32 StartIndex = FMath::RandRange(0, Rows.Num() - 1);
+        for (int32 Offset = 0; Offset < Rows.Num(); ++Offset)
+        {
+            const int32 RowIndex = (StartIndex + Offset) % Rows.Num();
+            const FEMRXRayTargetData* Row = Rows.IsValidIndex(RowIndex) ? Rows[RowIndex] : nullptr;
+            if (!Row)
+            {
+                continue;
+            }
+
+            bool bAdded = false;
+            for (const FName& SocketName : Row->SocketNames)
+            {
+                if (SocketName != NAME_None)
+                {
+                    OutSockets.Add(SocketName);
+                    bAdded = true;
+                }
+            }
+
+            if (bAdded)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
 AEMRXRayMachine::AEMRXRayMachine()
 {
     PrimaryActorTick.bCanEverTick = true;
@@ -602,6 +641,15 @@ void AEMRXRayMachine::RefreshRequiredSockets()
             {
                 UniqueSockets.Add(SocketName);
             }
+        }
+    }
+
+    if (UniqueSockets.IsEmpty())
+    {
+        if (AppendFallbackXRaySocketsFromRow(Rows, UniqueSockets))
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[XRayMachine] RefreshRequiredSockets: using fallback targets for optional exam (patient=%s)"),
+                *GetNameSafe(CurrentPatient));
         }
     }
 

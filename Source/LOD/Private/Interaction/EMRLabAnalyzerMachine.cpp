@@ -21,6 +21,25 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 
+namespace
+{
+    bool AddFallbackLabTest(const TArray<FEMRLabAnalyzerTestButtonDef>& Buttons, FGameplayTagContainer& OutTests)
+    {
+        for (const FEMRLabAnalyzerTestButtonDef& ButtonDef : Buttons)
+        {
+            if (ButtonDef.TestTag.IsValid()
+                && ButtonDef.TestTag.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root)
+                && !ButtonDef.TestTag.MatchesTagExact(EMRTags::Abilities::Exam::LabAnalyzer::Root))
+            {
+                OutTests.AddTag(ButtonDef.TestTag);
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
 AEMRLabAnalyzerMachine::AEMRLabAnalyzerMachine()
 {
     PrimaryActorTick.bCanEverTick = true;
@@ -1440,9 +1459,20 @@ FGameplayTagContainer AEMRLabAnalyzerMachine::GetLabTestsForPatient(AEMRPatient*
         }
     }
 
-    if (Result.IsEmpty() && ExamTag.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root))
+    const bool bExamIsSpecificLabTest = ExamTag.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root)
+        && !ExamTag.MatchesTagExact(EMRTags::Abilities::Exam::LabAnalyzer::Root);
+    if (bExamIsSpecificLabTest)
     {
         Result.AddTag(ExamTag);
+        return Result;
+    }
+
+    if (Result.IsEmpty() && ExamTag.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root))
+    {
+        if (!AddFallbackLabTest(TestButtons, Result))
+        {
+            EMR_LAB_LOG(Warning, "GetLabTestsForPatient: no fallback lab test available (patient=%s)", *GetNameSafe(Patient));
+        }
     }
 
     return Result;

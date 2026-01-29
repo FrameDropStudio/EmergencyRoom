@@ -7,7 +7,6 @@
 #include "EMRIntravenousMedicationStand.generated.h"
 
 class UArrowComponent;
-class UDecalComponent;
 class UInputMappingContext;
 class UEMRInteractableComponent;
 class UMaterialInstanceDynamic;
@@ -45,7 +44,7 @@ protected:
     TObjectPtr<UStaticMeshComponent> StandMesh = nullptr;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|IV|Components")
-    TObjectPtr<UDecalComponent> NeedleDecal = nullptr;
+    TObjectPtr<UStaticMeshComponent> CannulaMesh = nullptr;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|IV|Components")
     TObjectPtr<UArrowComponent> OperatorLockPoint = nullptr;
@@ -71,29 +70,32 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Patient")
     FName TargetSocketName = TEXT("iv_socket");
 
-    UPROPERTY(EditAnywhere, Category = "EMR|IV|Decal")
-    FVector DecalBounds = FVector(15.0f, 15.0f, 0.0f);
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Cannula")
+    FVector CannulaBounds = FVector(15.0f, 15.0f, 0.0f);
 
-    UPROPERTY(EditAnywhere, Category = "EMR|IV|Decal", meta = (ClampMin = "0.0"))
-    float DecalMoveSpeed = 15.0f;
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Cannula", meta = (ClampMin = "0.0"))
+    float CannulaMoveSpeed = 15.0f;
 
-    UPROPERTY(EditAnywhere, Category = "EMR|IV|Decal", meta = (ClampMin = "0.0"))
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Cannula", meta = (ClampMin = "0.0"))
     float TargetToleranceRadius = 8.0f;
 
-    UPROPERTY(EditAnywhere, Category = "EMR|IV|Decal")
-    FRotator DecalRotationOffset = FRotator::ZeroRotator;
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Cannula")
+    FRotator CannulaRotationOffset = FRotator::ZeroRotator;
 
-    UPROPERTY(EditAnywhere, Category = "EMR|IV|Decal")
-    FVector DecalLocationOffset = FVector::ZeroVector;
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Cannula")
+    FVector CannulaLocationOffset = FVector::ZeroVector;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Decal")
-    FName DecalColorParameterName = TEXT("TintColor");
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Cannula", meta = (ClampMin = "0.0"))
+    float MissPauseDuration = 1.0f;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Decal")
-    FLinearColor DecalReadyColor = FLinearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Cannula")
+    FName CannulaOpacityParameterName = TEXT("Opacity");
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Decal")
-    FLinearColor DecalNormalColor = FLinearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Cannula", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+    float CannulaReadyOpacity = 1.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Cannula", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+    float CannulaDimOpacity = 0.35f;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Cue", meta = (Categories = "GameplayCue"))
     FGameplayTag SuccessCueTag;
@@ -107,20 +109,29 @@ protected:
     UPROPERTY(ReplicatedUsing = OnRep_CurrentOperator)
     TObjectPtr<AEMRPlayerCharacter> CurrentOperator = nullptr;
 
-    UPROPERTY(ReplicatedUsing = OnRep_DecalOffset)
-    FVector DecalOffset = FVector::ZeroVector;
+    UPROPERTY(ReplicatedUsing = OnRep_CannulaOffset)
+    FVector CannulaOffset = FVector::ZeroVector;
 
-    UPROPERTY(ReplicatedUsing = OnRep_DecalActive)
-    bool bDecalActive = false;
+    UPROPERTY(ReplicatedUsing = OnRep_CannulaActive)
+    bool bCannulaActive = false;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Decal", meta = (ClampMin = "0.01"))
-    float DecalNetUpdateInterval = 0.1f;
+    UPROPERTY(ReplicatedUsing = OnRep_CannulaAttached)
+    bool bCannulaAttached = false;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Cannula", meta = (ClampMin = "0.01"))
+    float CannulaNetUpdateInterval = 0.1f;
 
     UPROPERTY(Replicated)
     bool bCompletionPending = false;
 
     UPROPERTY()
     FTimerHandle CompletionTimer;
+
+    UPROPERTY()
+    FTimerHandle MissPauseTimer;
+
+    UPROPERTY()
+    bool bCannulaMovementPaused = false;
 
     UFUNCTION()
     void OnRep_CurrentPatient();
@@ -129,19 +140,22 @@ protected:
     void OnRep_CurrentOperator();
 
     UFUNCTION()
-    void OnRep_DecalOffset();
+    void OnRep_CannulaOffset();
 
     UFUNCTION()
-    void OnRep_DecalActive();
+    void OnRep_CannulaActive();
+
+    UFUNCTION()
+    void OnRep_CannulaAttached();
 
 private:
     void UpdateCurrentPatient();
-    void UpdateDecalMovement(float DeltaSeconds);
-    void ApplyDecalOffset(const FVector& Offset);
-    void UpdateDecalVisibility();
-    void UpdateDecalColor(bool bInRange);
-    void PickNewDecalTarget();
-    bool IsDecalWithinTolerance() const;
+    void UpdateCannulaMovement(float DeltaSeconds);
+    void ApplyCannulaOffset(const FVector& Offset);
+    void UpdateCannulaVisibility();
+    void UpdateCannulaOpacity(bool bInRange);
+    void PickNewCannulaTarget();
+    bool IsCannulaWithinTolerance() const;
     bool IsOffsetWithinTolerance(const FVector& Offset) const;
 
     bool DoesPatientNeedTreatment(const AEMRPatient* Patient) const;
@@ -156,14 +170,19 @@ private:
     void ClearCompletionTimer();
     void TriggerResultCue(bool bSuccess);
 
-    FVector ServerDecalOffset = FVector::ZeroVector;
-    FVector DecalTargetOffset = FVector::ZeroVector;
-    float DecalNetUpdateAccumulator = 0.0f;
-    bool bHasDecalTarget = false;
+    void StartMissPause();
+    void HandleMissPauseTimer();
+    void AttachCannulaToPatient();
+    void DetachCannulaFromPatient();
+
+    FVector ServerCannulaOffset = FVector::ZeroVector;
+    FVector CannulaTargetOffset = FVector::ZeroVector;
+    float CannulaNetUpdateAccumulator = 0.0f;
+    bool bHasCannulaTarget = false;
     mutable bool bLoggedMissingSocket = false;
 
     UPROPERTY(Transient)
-    TObjectPtr<UMaterialInstanceDynamic> NeedleDecalMID = nullptr;
+    TObjectPtr<UMaterialInstanceDynamic> CannulaMID = nullptr;
 
     mutable TWeakObjectPtr<USkeletalMeshComponent> CachedPatientMesh;
     mutable TWeakObjectPtr<const AEMRPatient> CachedPatientMeshOwner;
