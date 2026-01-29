@@ -70,12 +70,6 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Place, "EMR.Event.Item.Place", "Request to place a carried clinic item");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Use, "EMR.Event.Item.Use", "Request to Use a carried clinic item");
 		}
-		namespace ItemBox
-		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Pick, "EMR.Event.ItemBox.Pick", "Request to Pick an item box");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Place, "EMR.Event.ItemBox.Place", "Request to place a carried item box");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Use, "EMR.Event.ItemBox.Use", "Request to Use an item box");
-		}
 		namespace LabAnalyzer
 		{
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(UseTube, "EMR.Event.LabAnalyzer.UseTube", "Request to use a LabAnalyzer tube");
@@ -116,7 +110,6 @@ namespace EMRTags
 
     UE_DEFINE_GAMEPLAY_TAG_COMMENT(Interact, "EMR.Abilities.Interact", "Interact with interactable actor");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(CallWaitingPatient, "EMR.Abilities.CallWaitingPatient", "Server gameplay event used to call a seated patient toward reception");
-            UE_DEFINE_GAMEPLAY_TAG_COMMENT(ShopPurchase, "EMR.Abilities.ShopPurchase", "Try to purchase in shop");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(SelectNightShift, "EMR.Abilities.SelectNightShift", "Client gameplay event to pick a night shift from the hub");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(StopNightShift, "EMR.Abilities.StopNightShift", "Request to end the current NightShift once overtime is active");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(ToggleEmergencyBook, "EMR.Abilities.ToggleEmergencyBook", "Open or close the emergency reference book");

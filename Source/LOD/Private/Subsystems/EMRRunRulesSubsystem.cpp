@@ -14,7 +14,6 @@ void UEMRRunRulesSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
     UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
     AssetManager.LoadPatients(FStreamableDelegate());
-    AssetManager.LoadShopItems(FStreamableDelegate());
     AssetManager.LoadEconomySystemGenerics(FStreamableDelegate());
     AssetManager.LoadSubsystemConfig(FStreamableDelegate());
 

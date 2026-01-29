@@ -28,7 +28,6 @@ class UCameraComponent;
 class USpringArmComponent;
 class USkeletalMeshComponent;
 class UInputAction;
-class AEMRItemBox;
 class UEMRInteractableDetectionComponent;
 class UChildActorComponent;
 class UWidgetInteractionComponent;

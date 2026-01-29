@@ -75,12 +75,6 @@ namespace EMRTags
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Place);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Use);
 		}
-		namespace ItemBox
-		{
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pick);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Place);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Use);
-		}
 		namespace LabAnalyzer
 		{
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(UseTube);
@@ -121,7 +115,6 @@ namespace EMRTags
 
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interact);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(CallWaitingPatient);
-        UE_DECLARE_GAMEPLAY_TAG_EXTERN(ShopPurchase);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(SelectNightShift);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(StopNightShift);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(ToggleEmergencyBook);

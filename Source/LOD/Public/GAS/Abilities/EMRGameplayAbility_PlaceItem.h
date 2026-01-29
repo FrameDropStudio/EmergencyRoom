@@ -4,7 +4,6 @@
 #include "GAS/Abilities/EMRGameplayAbility.h"
 #include "EMRGameplayAbility_PlaceItem.generated.h"
 
-class AEMRItemBox;
 class AEMRItemActor;
 
 UCLASS()
@@ -21,5 +20,4 @@ public:
 
 private:
     bool TryGetCarriedItem(const FGameplayAbilityActorInfo* ActorInfo, AEMRItemActor*& OutItem) const;
-	bool TryGetCarriedItemBox(const FGameplayAbilityActorInfo* ActorInfo, AEMRItemBox*& OutItemBox) const;
 };

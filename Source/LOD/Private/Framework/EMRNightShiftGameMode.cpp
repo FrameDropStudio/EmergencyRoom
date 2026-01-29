@@ -73,7 +73,6 @@ void AEMRNightShiftGameMode::BeginPlay()
 
     UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
     AssetManager.LoadPatients(FStreamableDelegate());
-    AssetManager.LoadShopItems(FStreamableDelegate());
     AssetManager.LoadEconomySystemGenerics(FStreamableDelegate());
     AssetManager.LoadSubsystemConfig(FStreamableDelegate());
 

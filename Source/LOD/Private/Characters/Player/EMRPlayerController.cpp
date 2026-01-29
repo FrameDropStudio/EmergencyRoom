@@ -12,7 +12,6 @@
 #include "Environment/EMRWaitingRoomArea.h"
 #include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "EngineUtils.h"
-#include "Shop/EMRShopTypes.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "Framework/EMRNightShiftGameState.h"
@@ -369,27 +368,6 @@ void AEMRPlayerController::Server_CallWaitingPatient_Implementation(AEMRPatient*
     {
         UE_LOG(LogTemp, Warning, TEXT("[PlayerController] Failed to trigger CallWaitingPatient gameplay event."));
     }
-}
-
-
-void AEMRPlayerController::Server_RequestShopPurchase_Implementation(const TArray<FShoppingCartEntry>& CartEntries, int32 ClientReportedCost)
-{
-    if (CartEntries.IsEmpty())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] ShopPurchase request rejected: empty cart."));
-        return;
-    }
-
-    UEMRShoppingCartPayload* CartPayload = NewObject<UEMRShoppingCartPayload>(this);
-    CartPayload->SetEntries(CartEntries);
-
-    FGameplayEventData Payload;
-    Payload.Instigator   = GetPawn();
-    Payload.EventTag     = EMRTags::Abilities::ShopPurchase;
-    Payload.EventMagnitude = ClientReportedCost;
-    Payload.OptionalObject = CartPayload;
-
-    SendGameplayEvent(EMRTags::Abilities::ShopPurchase, Payload);
 }
 
 

@@ -5,7 +5,6 @@
 #include "GameplayTagContainer.h"
 #include "GenericTeamAgentInterface.h"
 #include "Interfaces/EMRGameplayEventInterface.h"
-#include "Shop/EMRShopTypes.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "UI/Reference/EMREmergencyBookWidget.h"
 #include "EMRPlayerController.generated.h"
@@ -14,13 +13,11 @@
 class UEMRMachineInteractionWidget;
 class UEMRBaseMachineTaskWidget;
 class AEMRPatient;
-struct FShoppingCartEntry;
 class UInputAction;
 class UInputMappingContext;
 class UEMREmergencyBookWidget;
 class AEMRPlayerCharacter;
 class UEMRNightShiftDefinition;
-class UEMRShopWidget;
 class UEMRNightShiftStatusWidget;
 class UEMRCommonHubNightShiftSelectionWidget;
 class UDEPRECATEDEMRNightShiftSummaryWidget;
@@ -56,9 +53,6 @@ public:
 
         UFUNCTION(Server, Reliable)
         void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded);
-
-        UFUNCTION(Server, Reliable)
-        void Server_RequestShopPurchase(const TArray<FShoppingCartEntry>& CartEntries, int32 ClientReportedCost);
 
         UFUNCTION(Server, Reliable)
         void Server_SelectNightShiftByIndex(int32 OfferIndex);

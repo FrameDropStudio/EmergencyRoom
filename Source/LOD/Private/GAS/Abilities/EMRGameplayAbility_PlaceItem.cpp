@@ -9,7 +9,6 @@
 #include "Interaction/EMRCarryableComponent.h"
 #include "Interaction/EMRFixedPlacementComponent.h"
 #include "Interaction/EMRItemPlacementComponent.h"
-#include "Shop/EMRItemBox.h"
 
 
 UEMRGameplayAbility_PlaceItem::UEMRGameplayAbility_PlaceItem()
@@ -30,19 +29,7 @@ bool UEMRGameplayAbility_PlaceItem::CanActivateAbility(const FGameplayAbilitySpe
 	Super::CanActivateAbility(Handle, ActorInfo, SourceTags, TargetTags, OptionalRelevantTags);
 
 	AEMRItemActor* CarriedItem = nullptr;
-	const bool bHasItem = TryGetCarriedItem(ActorInfo, CarriedItem);
-
-	if (bHasItem)
-	{
-		return true;
-	}
-
-	AEMRItemBox* CarriedItemBox = nullptr;
-	const bool bHasCarriedBox   = TryGetCarriedItemBox(ActorInfo, CarriedItemBox);
-	const bool bHasStock        = bHasCarriedBox && CarriedItemBox && CarriedItemBox->GetContainedCount() > 0;
-	UE_LOG(LogTemp, Warning, TEXT("CanActivateAbility: CarriedItemBox=%s, Stock=%d"), bHasCarriedBox ? *GetNameSafe(CarriedItemBox) : TEXT("None"), bHasStock);
-
-	return bHasStock;
+	return TryGetCarriedItem(ActorInfo, CarriedItem);
 }
 
 
@@ -194,37 +181,3 @@ bool UEMRGameplayAbility_PlaceItem::TryGetCarriedItem(const FGameplayAbilityActo
 }
 
 
-bool UEMRGameplayAbility_PlaceItem::TryGetCarriedItemBox(const FGameplayAbilityActorInfo* ActorInfo, AEMRItemBox*& OutItemBox) const
-{
-	OutItemBox = nullptr;
-	ACharacter* Character = ActorInfo ? Cast<ACharacter>(ActorInfo->AvatarActor.Get()) : nullptr;
-	if (!Character)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("TryGetCarriedItemBox: No avatar character."));
-		return false;
-	}
-
-	TArray<AActor*> AttachedActors;
-	Character->GetAttachedActors(AttachedActors);
-
-	for (AActor* AttachedActor : AttachedActors)
-	{
-		AEMRItemBox* ItemBox = Cast<AEMRItemBox>(AttachedActor);
-		if (!ItemBox)
-		{
-			continue;
-		}
-
-		if (UEMRCarryableComponent* Carryable = ItemBox->FindComponentByClass<UEMRCarryableComponent>())
-		{
-			if (Carryable->IsCarried() && ItemBox->GetAttachParentActor() == Character)
-			{
-				OutItemBox = ItemBox;
-				return true;
-			}
-		}
-	}
-
-	UE_LOG(LogTemp, Warning, TEXT("TryGetCarriedItemBox: No carried item box found."));
-	return false;
-}
