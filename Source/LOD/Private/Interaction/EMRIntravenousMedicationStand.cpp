@@ -12,7 +12,6 @@
 #include "Framework/EMRNightShiftGameState.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
-#include "GAS/Attributes/EMRPatientAttributeSet.h"
 #include "GAS/EMRTags.h"
 #include "GameplayEffectTypes.h"
 #include "Interaction/EMRInteractableComponent.h"
@@ -277,25 +276,6 @@ void AEMRIntravenousMedicationStand::HandleConfirmPressed(AEMRPlayerCharacter* P
         StartCompletionTimer();
         StopTreatment(Player, false);
         return;
-    }
-
-    if (UAbilitySystemComponent* ASC = CurrentPatient->GetAbilitySystemComponent())
-    {
-        float PenaltyAmount = 0.0f;
-        if (const AEMRNightShiftGameState* NightShiftState = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
-        {
-            if (const UEMRDifficultyTuningData* Tuning = NightShiftState->GetDifficultyTuning())
-            {
-                const UEMRNightShiftDefinition* Definition = NightShiftState->GetCurrentNightShiftDefinition();
-                const EEMRNightShiftDifficultyTier Difficulty = Definition ? Definition->DifficultyTier : EEMRNightShiftDifficultyTier::Calm;
-                PenaltyAmount = Tuning->GetIntravenousMedicationFailurePatiencePenalty(Difficulty);
-            }
-        }
-
-        if (PenaltyAmount > 0.0f)
-        {
-            ASC->ApplyModToAttribute(UEMRPatientAttributeSet::GetPatienceAttribute(), EGameplayModOp::Additive, -PenaltyAmount);
-        }
     }
 
     bHasCannulaTarget = false;

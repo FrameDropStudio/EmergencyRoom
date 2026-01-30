@@ -1,0 +1,839 @@
+﻿#include "Interaction/EMRItemDispenser.h"
+
+#include "AbilitySystemComponent.h"
+#include "Characters/Player/EMRPlayerCharacter.h"
+#include "Components/SceneComponent.h"
+#include "Components/PrimitiveComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/WidgetComponent.h"
+#include "Data/EMREconomySystemGenerics.h"
+#include "Framework/EMRAssetManager.h"
+#include "Framework/EMRNightShiftGameState.h"
+#include "GAS/EMRTags.h"
+#include "GAS/Attributes/EMRTeamAttributeSet.h"
+#include "Interaction/EMRInteractableComponent.h"
+#include "LOD/EMRCollisionChannels.h"
+#include "Net/UnrealNetwork.h"
+#include "Shop/EMRItemActor.h"
+#include "Shop/EMRItemData.h"
+#include "UI/Interaction/EMRItemDispenserSlotWidget.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
+
+namespace
+{
+    int32 BuildCodeValue(const TArray<int32>& Digits)
+    {
+        int32 CodeValue = 0;
+        for (int32 Digit : Digits)
+        {
+            CodeValue = (CodeValue * 10) + FMath::Clamp(Digit, 0, 9);
+        }
+        return CodeValue;
+    }
+
+    int32 BuildRandomNonZeroCode()
+    {
+        TArray<int32> Digits;
+        Digits.Reserve(9);
+        for (int32 Digit = 1; Digit <= 9; ++Digit)
+        {
+            Digits.Add(Digit);
+        }
+
+        for (int32 Index = 0; Index < Digits.Num() - 1; ++Index)
+        {
+            const int32 SwapIndex = FMath::RandRange(Index, Digits.Num() - 1);
+            Digits.Swap(Index, SwapIndex);
+        }
+
+        int32 CodeValue = 0;
+        for (int32 DigitIndex = 0; DigitIndex < 4; ++DigitIndex)
+        {
+            CodeValue = (CodeValue * 10) + Digits[DigitIndex];
+        }
+        return CodeValue;
+    }
+}
+
+AEMRItemDispenser::AEMRItemDispenser()
+{
+    bReplicates = true;
+    PrimaryActorTick.bCanEverTick = false;
+
+    MachineMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MachineMesh"));
+    SetRootComponent(MachineMesh);
+
+    TrayMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TrayMesh"));
+    TrayMesh->SetupAttachment(MachineMesh);
+
+    TrayItemAnchor = CreateDefaultSubobject<USceneComponent>(TEXT("TrayItemAnchor"));
+    TrayItemAnchor->SetupAttachment(TrayMesh);
+
+    InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
+    InteractableComponent->SetDisplayName(FText::FromString(TEXT("Item Dispenser")));
+    InteractableComponent->SetInteractionEventTag(EMRTags::Machine::ItemDispenser);
+
+    SuccessCueTag = EMRTags::GameplayCue::ItemDispenser::Success;
+    FailureCueTag = EMRTags::GameplayCue::ItemDispenser::Failure;
+}
+
+void AEMRItemDispenser::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+    DOREPLIFETIME(ThisClass, SlotCodes);
+    DOREPLIFETIME(ThisClass, PressedDigitsMask);
+    DOREPLIFETIME(ThisClass, OrderState);
+    DOREPLIFETIME(ThisClass, SelectedSlotIndex);
+    DOREPLIFETIME(ThisClass, SelectedQuantity);
+}
+
+void AEMRItemDispenser::BeginPlay()
+{
+    Super::BeginPlay();
+
+    CacheButtonTransforms();
+
+    if (HasAuthority())
+    {
+        GenerateSlotCodes();
+        OnRep_SlotCodes();
+    }
+}
+
+void AEMRItemDispenser::OnConstruction(const FTransform& Transform)
+{
+    Super::OnConstruction(Transform);
+
+    CacheButtonTransforms();
+    UpdateSlotWidgets();
+
+    for (const FEMRItemDispenserDigitButtonDef& ButtonDef : DigitButtons)
+    {
+        if (UPrimitiveComponent* ButtonComponent = Cast<UPrimitiveComponent>(ButtonDef.ButtonMesh.GetComponent(this)))
+        {
+            ConfigureButtonCollision(ButtonComponent);
+        }
+    }
+
+    if (UPrimitiveComponent* ConfirmComponent = Cast<UPrimitiveComponent>(ConfirmButtonMesh.GetComponent(this)))
+    {
+        ConfigureButtonCollision(ConfirmComponent);
+    }
+
+    if (UPrimitiveComponent* ResetComponent = Cast<UPrimitiveComponent>(ResetButtonMesh.GetComponent(this)))
+    {
+        ConfigureButtonCollision(ResetComponent);
+    }
+
+    if (UPrimitiveComponent* IncreaseComponent = Cast<UPrimitiveComponent>(IncreaseButtonMesh.GetComponent(this)))
+    {
+        ConfigureButtonCollision(IncreaseComponent);
+    }
+
+    if (UPrimitiveComponent* DecreaseComponent = Cast<UPrimitiveComponent>(DecreaseButtonMesh.GetComponent(this)))
+    {
+        ConfigureButtonCollision(DecreaseComponent);
+    }
+}
+
+FGameplayEventData AEMRItemDispenser::GetInteractionEventData_Implementation(AActor* InterActor) const
+{
+    if (!InteractableComponent)
+    {
+        return FGameplayEventData();
+    }
+
+    return InteractableComponent->BuildInteractionEventData(InterActor);
+}
+
+FText AEMRItemDispenser::GetInteractableDisplayName_Implementation() const
+{
+    return InteractableComponent ? InteractableComponent->GetDisplayName() : FText::FromString(GetName());
+}
+
+bool AEMRItemDispenser::IsInteractableEnabled_Implementation() const
+{
+    return InteractableComponent ? InteractableComponent->IsEnabled() : true;
+}
+
+void AEMRItemDispenser::HandleDigitPressed(int32 Digit, AEMRPlayerCharacter* InInstigator)
+{
+    UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Digit pressed=%d instigator=%s state=%d"),
+        *GetNameSafe(this),
+        Digit,
+        *GetNameSafe(InInstigator),
+        static_cast<int32>(OrderState));
+
+    if (!HasAuthority() || OrderState != EEMRItemDispenserOrderState::Idle)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Digit ignored (authority=%d, state=%d)"),
+            *GetNameSafe(this),
+            HasAuthority() ? 1 : 0,
+            static_cast<int32>(OrderState));
+        return;
+    }
+
+    if (Digit < 0 || Digit > 9)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Digit out of range: %d"), *GetNameSafe(this), Digit);
+        return;
+    }
+
+    const uint16 DigitMask = static_cast<uint16>(1 << Digit);
+    if ((PressedDigitsMask & DigitMask) != 0)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Digit already pressed: %d"), *GetNameSafe(this), Digit);
+        return;
+    }
+
+    PressedDigitsMask |= DigitMask;
+    CurrentInputDigits.Add(Digit);
+    ApplyDigitButtonState(Digit, true);
+}
+
+void AEMRItemDispenser::HandleConfirmPressed(AEMRPlayerCharacter* InInstigator)
+{
+    UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Confirm pressed instigator=%s state=%d"),
+        *GetNameSafe(this),
+        *GetNameSafe(InInstigator),
+        static_cast<int32>(OrderState));
+
+    if (!HasAuthority())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Confirm ignored (no authority)"), *GetNameSafe(this));
+        return;
+    }
+
+    if (OrderState == EEMRItemDispenserOrderState::Dispensing)
+    {
+        return;
+    }
+
+    int32 SlotIndex = INDEX_NONE;
+    if (!TryResolveSlotFromInput(SlotIndex) || !Slots.IsValidIndex(SlotIndex))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Confirm failed: invalid code (resolved=%d)"),
+            *GetNameSafe(this),
+            SlotIndex);
+        PlayResultCue(false, InInstigator);
+        return;
+    }
+
+    const UEMRItemData* ItemData = Slots[SlotIndex].ItemData;
+    if (!ItemData || !ItemData->GetWorldItemClass())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Confirm failed: missing item data/class for slot %d"),
+            *GetNameSafe(this),
+            SlotIndex);
+        PlayResultCue(false, InInstigator);
+        return;
+    }
+
+    BeginOrderSelection(SlotIndex);
+    UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Order selected slot=%d quantity=%d"),
+        *GetNameSafe(this),
+        SlotIndex,
+        SelectedQuantity);
+    BeginDispensingOrder(InInstigator);
+}
+
+void AEMRItemDispenser::HandleResetPressed(AEMRPlayerCharacter* InInstigator)
+{
+    UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Reset pressed instigator=%s state=%d"),
+        *GetNameSafe(this),
+        *GetNameSafe(InInstigator),
+        static_cast<int32>(OrderState));
+
+    if (!HasAuthority())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Reset ignored (no authority)"), *GetNameSafe(this));
+        return;
+    }
+
+    if (OrderState == EEMRItemDispenserOrderState::Dispensing)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Reset ignored (dispensing)"), *GetNameSafe(this));
+        return;
+    }
+
+    if (OrderState == EEMRItemDispenserOrderState::Selected)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Order cancelled"), *GetNameSafe(this));
+        CancelOrderSelection();
+        return;
+    }
+
+    PressedDigitsMask = 0;
+    CurrentInputDigits.Reset();
+    ResetAllDigitButtons();
+}
+
+void AEMRItemDispenser::HandleIncreasePressed()
+{
+    UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Increase pressed state=%d quantity=%d"),
+        *GetNameSafe(this),
+        static_cast<int32>(OrderState),
+        SelectedQuantity);
+
+    if (!HasAuthority() || OrderState == EEMRItemDispenserOrderState::Dispensing)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Increase ignored (authority=%d, state=%d)"),
+            *GetNameSafe(this),
+            HasAuthority() ? 1 : 0,
+            static_cast<int32>(OrderState));
+        return;
+    }
+
+    SelectedQuantity = FMath::Clamp(SelectedQuantity + 1, 1, MaxOrderQuantity);
+    UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Quantity increased to %d"), *GetNameSafe(this), SelectedQuantity);
+}
+
+void AEMRItemDispenser::HandleDecreasePressed()
+{
+    UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Decrease pressed state=%d quantity=%d"),
+        *GetNameSafe(this),
+        static_cast<int32>(OrderState),
+        SelectedQuantity);
+
+    if (!HasAuthority() || OrderState == EEMRItemDispenserOrderState::Dispensing)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Decrease ignored (authority=%d, state=%d)"),
+            *GetNameSafe(this),
+            HasAuthority() ? 1 : 0,
+            static_cast<int32>(OrderState));
+        return;
+    }
+
+    SelectedQuantity = FMath::Clamp(SelectedQuantity - 1, 1, MaxOrderQuantity);
+    UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Quantity decreased to %d"), *GetNameSafe(this), SelectedQuantity);
+}
+
+bool AEMRItemDispenser::GetDigitForComponent(const UPrimitiveComponent* Component, int32& OutDigit) const
+{
+    if (!Component)
+    {
+        return false;
+    }
+
+    for (const FEMRItemDispenserDigitButtonDef& ButtonDef : DigitButtons)
+    {
+        UPrimitiveComponent* ButtonComponent = Cast<UPrimitiveComponent>(ButtonDef.ButtonMesh.GetComponent(const_cast<AEMRItemDispenser*>(this)));
+        if (ButtonComponent && Component == ButtonComponent)
+        {
+            OutDigit = ButtonDef.Digit;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool AEMRItemDispenser::IsConfirmButtonComponent(const UPrimitiveComponent* Component) const
+{
+    if (!Component)
+    {
+        return false;
+    }
+
+    UPrimitiveComponent* ConfirmComponent = Cast<UPrimitiveComponent>(ConfirmButtonMesh.GetComponent(const_cast<AEMRItemDispenser*>(this)));
+    return ConfirmComponent && Component == ConfirmComponent;
+}
+
+bool AEMRItemDispenser::IsResetButtonComponent(const UPrimitiveComponent* Component) const
+{
+    if (!Component)
+    {
+        return false;
+    }
+
+    UPrimitiveComponent* ResetComponent = Cast<UPrimitiveComponent>(ResetButtonMesh.GetComponent(const_cast<AEMRItemDispenser*>(this)));
+    return ResetComponent && Component == ResetComponent;
+}
+
+bool AEMRItemDispenser::IsIncreaseButtonComponent(const UPrimitiveComponent* Component) const
+{
+    if (!Component)
+    {
+        return false;
+    }
+
+    UPrimitiveComponent* IncreaseComponent = Cast<UPrimitiveComponent>(IncreaseButtonMesh.GetComponent(const_cast<AEMRItemDispenser*>(this)));
+    return IncreaseComponent && Component == IncreaseComponent;
+}
+
+bool AEMRItemDispenser::IsDecreaseButtonComponent(const UPrimitiveComponent* Component) const
+{
+    if (!Component)
+    {
+        return false;
+    }
+
+    UPrimitiveComponent* DecreaseComponent = Cast<UPrimitiveComponent>(DecreaseButtonMesh.GetComponent(const_cast<AEMRItemDispenser*>(this)));
+    return DecreaseComponent && Component == DecreaseComponent;
+}
+
+void AEMRItemDispenser::OnRep_SlotCodes()
+{
+    UpdateSlotWidgets();
+}
+
+void AEMRItemDispenser::OnRep_PressedDigitsMask()
+{
+    if (DigitButtonStartTransforms.IsEmpty())
+    {
+        CacheButtonTransforms();
+    }
+
+    for (const FEMRItemDispenserDigitButtonDef& ButtonDef : DigitButtons)
+    {
+        const int32 Digit = ButtonDef.Digit;
+        const uint16 DigitMask = static_cast<uint16>(1 << Digit);
+        const bool bPressed = (PressedDigitsMask & DigitMask) != 0;
+        ApplyDigitButtonState(Digit, bPressed);
+    }
+}
+
+void AEMRItemDispenser::OnRep_OrderState()
+{
+}
+
+void AEMRItemDispenser::OnRep_SelectedSlotIndex()
+{
+}
+
+void AEMRItemDispenser::OnRep_SelectedQuantity()
+{
+}
+
+void AEMRItemDispenser::CacheButtonTransforms()
+{
+    DigitButtonStartTransforms.Reset();
+
+    for (const FEMRItemDispenserDigitButtonDef& ButtonDef : DigitButtons)
+    {
+        if (UPrimitiveComponent* ButtonComponent = Cast<UPrimitiveComponent>(ButtonDef.ButtonMesh.GetComponent(this)))
+        {
+            DigitButtonStartTransforms.FindOrAdd(ButtonDef.Digit) = ButtonComponent->GetRelativeTransform();
+        }
+    }
+}
+
+void AEMRItemDispenser::ApplyDigitButtonState(int32 Digit, bool bPressed)
+{
+    const FEMRItemDispenserDigitButtonDef* ButtonDef = DigitButtons.FindByPredicate([Digit](const FEMRItemDispenserDigitButtonDef& Def)
+    {
+        return Def.Digit == Digit;
+    });
+
+    if (!ButtonDef)
+    {
+        return;
+    }
+
+    UPrimitiveComponent* ButtonComponent = Cast<UPrimitiveComponent>(ButtonDef->ButtonMesh.GetComponent(this));
+    if (!ButtonComponent)
+    {
+        return;
+    }
+
+    const FTransform* StartTransform = DigitButtonStartTransforms.Find(Digit);
+    if (!StartTransform)
+    {
+        return;
+    }
+
+    if (bPressed)
+    {
+        FTransform PressedTransform = *StartTransform;
+        PressedTransform.AddToTranslation(DigitButtonPressOffset);
+        ButtonComponent->SetRelativeTransform(PressedTransform);
+    }
+    else
+    {
+        ButtonComponent->SetRelativeTransform(*StartTransform);
+    }
+}
+
+void AEMRItemDispenser::ResetAllDigitButtons()
+{
+    for (const FEMRItemDispenserDigitButtonDef& ButtonDef : DigitButtons)
+    {
+        ApplyDigitButtonState(ButtonDef.Digit, false);
+    }
+}
+
+void AEMRItemDispenser::ConfigureButtonCollision(UPrimitiveComponent* Component) const
+{
+    if (!Component)
+    {
+        return;
+    }
+
+    Component->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Component->SetCollisionResponseToAllChannels(ECR_Ignore);
+    Component->SetCollisionResponseToChannel(ECC_InteractableWidgets, ECR_Block);
+    Component->SetGenerateOverlapEvents(false);
+}
+
+void AEMRItemDispenser::GenerateSlotCodes()
+{
+    const int32 SlotCount = Slots.Num();
+    SlotCodes.SetNum(SlotCount);
+
+    TSet<int32> UsedCodes;
+    for (int32 SlotIndex = 0; SlotIndex < SlotCount; ++SlotIndex)
+    {
+        int32 CodeValue = 0;
+        bool bAssigned = false;
+        for (int32 Attempt = 0; Attempt < 100; ++Attempt)
+        {
+            CodeValue = BuildRandomNonZeroCode();
+            if (!UsedCodes.Contains(CodeValue))
+            {
+                bAssigned = true;
+                break;
+            }
+        }
+
+        if (!bAssigned)
+        {
+            CodeValue = BuildRandomNonZeroCode();
+        }
+
+        UsedCodes.Add(CodeValue);
+        SlotCodes[SlotIndex] = CodeValue;
+    }
+}
+
+void AEMRItemDispenser::UpdateSlotWidgets()
+{
+    for (int32 SlotIndex = 0; SlotIndex < Slots.Num(); ++SlotIndex)
+    {
+        const FEMRItemDispenserSlotDef& SlotDef = Slots[SlotIndex];
+        if (UStaticMeshComponent* DisplayComponent = Cast<UStaticMeshComponent>(SlotDef.DisplayMesh.GetComponent(const_cast<AEMRItemDispenser*>(this))))
+        {
+            if (SlotDef.ItemData)
+            {
+                if (UStaticMesh* ItemMesh = SlotDef.ItemData->GetWorldItemMesh())
+                {
+                    DisplayComponent->SetStaticMesh(ItemMesh);
+                }
+            }
+        }
+
+        UWidgetComponent* SlotWidgetComponent = Cast<UWidgetComponent>(SlotDef.SlotWidget.GetComponent(const_cast<AEMRItemDispenser*>(this)));
+        if (!SlotWidgetComponent)
+        {
+            continue;
+        }
+
+        if (!SlotWidgetComponent->GetWidget())
+        {
+            SlotWidgetComponent->InitWidget();
+        }
+
+        UEMRItemDispenserSlotWidget* SlotWidget = Cast<UEMRItemDispenserSlotWidget>(SlotWidgetComponent->GetUserWidgetObject());
+        if (!SlotWidget)
+        {
+            continue;
+        }
+
+        const int32 CodeValue = SlotCodes.IsValidIndex(SlotIndex) ? SlotCodes[SlotIndex] : 0;
+        const FString CodeString = FString::Printf(TEXT("%04d"), CodeValue);
+        SlotWidget->SetProductCodeText(FText::FromString(CodeString));
+
+        const int32 CostValue = SlotDef.ItemData ? SlotDef.ItemData->GetItemPrice() : 0;
+        SlotWidget->SetCostText(FText::AsNumber(CostValue));
+    }
+}
+
+bool AEMRItemDispenser::TryResolveSlotFromInput(int32& OutSlotIndex) const
+{
+    OutSlotIndex = INDEX_NONE;
+
+    if (CurrentInputDigits.Num() != 4)
+    {
+        return false;
+    }
+
+    const int32 CodeValue = BuildCodeValue(CurrentInputDigits);
+    for (int32 SlotIndex = 0; SlotIndex < SlotCodes.Num(); ++SlotIndex)
+    {
+        if (SlotCodes[SlotIndex] == CodeValue)
+        {
+            OutSlotIndex = SlotIndex;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool AEMRItemDispenser::TrySpendMoney(float Cost, UObject* SourceObject) const
+{
+    if (Cost <= 0.f)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[ItemDispenser] Spend skipped (cost=%.2f) dispenser=%s"), Cost, *GetNameSafe(this));
+        return true;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] Spend failed: no World dispenser=%s"), *GetNameSafe(this));
+        return false;
+    }
+
+    AEMRNightShiftGameState* GameState = World->GetGameState<AEMRNightShiftGameState>();
+    if (!GameState)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] Spend failed: no GameState dispenser=%s"), *GetNameSafe(this));
+        return false;
+    }
+
+    UAbilitySystemComponent* TeamASC = GameState->GetAbilitySystemComponent();
+    if (!TeamASC)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] Spend failed: no TeamASC dispenser=%s"), *GetNameSafe(this));
+        return false;
+    }
+
+    TArray<const UEMREconomySystemGenerics*> LoadedEconomy;
+    if (!UEMRAssetManager::Get().CollectLoadedEconomySystemGenerics(LoadedEconomy) || LoadedEconomy.IsEmpty())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] Spend failed: EconomySystemGenerics not loaded dispenser=%s"), *GetNameSafe(this));
+        return false;
+    }
+
+    const UEMREconomySystemGenerics* EconomyConfig = LoadedEconomy[0];
+    if (!EconomyConfig || !EconomyConfig->GetSpendMoneyEffect())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] Spend failed: SpendMoneyEffect missing dispenser=%s"), *GetNameSafe(this));
+        return false;
+    }
+
+    const float PreRevenue = TeamASC->GetNumericAttribute(UEMRTeamAttributeSet::GetTotalRevenueAttribute());
+
+    FGameplayEffectContextHandle EffectContext = TeamASC->MakeEffectContext();
+    EffectContext.AddSourceObject(SourceObject);
+
+    FGameplayEffectSpecHandle SpecHandle = TeamASC->MakeOutgoingSpec(EconomyConfig->GetSpendMoneyEffect(), 1.0f, EffectContext);
+    if (!SpecHandle.IsValid())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] Spend failed: GE spec invalid dispenser=%s"), *GetNameSafe(this));
+        return false;
+    }
+
+    SpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::SpendMoney, -Cost);
+    TeamASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+
+    const float PostRevenue = TeamASC->GetNumericAttribute(UEMRTeamAttributeSet::GetTotalRevenueAttribute());
+    UE_LOG(LogTemp, Log, TEXT("[ItemDispenser] Spend applied cost=%.2f revenue %.2f -> %.2f dispenser=%s"),
+        Cost, PreRevenue, PostRevenue, *GetNameSafe(this));
+    return true;
+}
+
+void AEMRItemDispenser::SpawnDispensedItem(const UEMRItemData* ItemData)
+{
+    if (!ItemData)
+    {
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    const TSubclassOf<AActor> ItemClass = ItemData->GetWorldItemClass();
+    if (!ItemClass)
+    {
+        return;
+    }
+
+    FTransform SpawnTransform = GetActorTransform();
+    if (ItemSpawnPoint)
+    {
+        SpawnTransform = ItemSpawnPoint->GetActorTransform();
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s missing ItemSpawnPoint, spawning at dispenser."), *GetName());
+    }
+
+    FActorSpawnParameters SpawnParams;
+    SpawnParams.Owner = this;
+    SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+    AActor* SpawnedActor = World->SpawnActor<AActor>(ItemClass, SpawnTransform, SpawnParams);
+    if (!SpawnedActor)
+    {
+        return;
+    }
+
+    if (AEMRItemActor* ItemActor = Cast<AEMRItemActor>(SpawnedActor))
+    {
+        ItemActor->SetItemData(ItemData);
+        ItemActor->SetQuantity(1);
+    }
+
+    TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(SpawnedActor);
+    for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
+    {
+        if (PrimitiveComponent)
+        {
+            PrimitiveComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+        }
+    }
+}
+
+void AEMRItemDispenser::BeginOrderSelection(int32 SlotIndex)
+{
+    if (!Slots.IsValidIndex(SlotIndex))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s BeginOrderSelection invalid slot=%d"), *GetNameSafe(this), SlotIndex);
+        return;
+    }
+
+    ActiveItemData = Slots[SlotIndex].ItemData;
+    SelectedSlotIndex = SlotIndex;
+    SelectedQuantity = FMath::Clamp(SelectedQuantity, 1, MaxOrderQuantity);
+    OrderState = EEMRItemDispenserOrderState::Selected;
+    UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s OrderState=Selected slot=%d"), *GetNameSafe(this), SlotIndex);
+}
+
+void AEMRItemDispenser::CancelOrderSelection()
+{
+    OrderState = EEMRItemDispenserOrderState::Idle;
+    SelectedSlotIndex = INDEX_NONE;
+    SelectedQuantity = 1;
+    ActiveItemData.Reset();
+    UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s OrderState=Idle (cancel)"), *GetNameSafe(this));
+
+    PressedDigitsMask = 0;
+    CurrentInputDigits.Reset();
+    ResetAllDigitButtons();
+}
+
+void AEMRItemDispenser::BeginDispensingOrder(AEMRPlayerCharacter* InInstigator)
+{
+    if (!HasAuthority() || OrderState != EEMRItemDispenserOrderState::Selected)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s BeginDispensing ignored (authority=%d, state=%d)"),
+            *GetNameSafe(this),
+            HasAuthority() ? 1 : 0,
+            static_cast<int32>(OrderState));
+        return;
+    }
+
+    const UEMRItemData* ItemData = ActiveItemData.Get();
+    if (!ItemData || !ItemData->GetWorldItemClass())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Dispense failed: missing item data/class"), *GetNameSafe(this));
+        PlayResultCue(false, InInstigator);
+        return;
+    }
+
+    const float Cost = static_cast<float>(ItemData->GetItemPrice()) * static_cast<float>(SelectedQuantity);
+    if (!TrySpendMoney(Cost, this))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Dispense failed: spend money cost=%.2f"), *GetNameSafe(this), Cost);
+        PlayResultCue(false, InInstigator);
+        return;
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(DispenseTimerHandle);
+    }
+
+    OrderState = EEMRItemDispenserOrderState::Dispensing;
+    RemainingSpawnCount = FMath::Max(SelectedQuantity, 0);
+    UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s OrderState=Dispensing remaining=%d"), *GetNameSafe(this), RemainingSpawnCount);
+
+    PlayResultCue(true, InInstigator);
+    HandleDispenseTick();
+}
+
+void AEMRItemDispenser::HandleDispenseTick()
+{
+    if (!HasAuthority() || OrderState != EEMRItemDispenserOrderState::Dispensing)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Dispense tick ignored (authority=%d, state=%d)"),
+            *GetNameSafe(this),
+            HasAuthority() ? 1 : 0,
+            static_cast<int32>(OrderState));
+        return;
+    }
+
+    if (RemainingSpawnCount <= 0)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Dispense finished (no remaining)"), *GetNameSafe(this));
+        FinishOrder();
+        return;
+    }
+
+    SpawnDispensedItem(ActiveItemData.Get());
+    --RemainingSpawnCount;
+    UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Spawned item, remaining=%d"), *GetNameSafe(this), RemainingSpawnCount);
+
+    if (RemainingSpawnCount > 0)
+    {
+        if (UWorld* World = GetWorld())
+        {
+            World->GetTimerManager().SetTimer(DispenseTimerHandle, this, &ThisClass::HandleDispenseTick, SpawnInterval, false);
+        }
+        return;
+    }
+
+    FinishOrder();
+}
+
+void AEMRItemDispenser::FinishOrder()
+{
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(DispenseTimerHandle);
+    }
+
+    OrderState = EEMRItemDispenserOrderState::Idle;
+    SelectedSlotIndex = INDEX_NONE;
+    SelectedQuantity = 1;
+    RemainingSpawnCount = 0;
+    ActiveItemData.Reset();
+    UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s OrderState=Idle (finish)"), *GetNameSafe(this));
+
+    PressedDigitsMask = 0;
+    CurrentInputDigits.Reset();
+    ResetAllDigitButtons();
+}
+
+void AEMRItemDispenser::PlayResultCue(bool bSuccess, AEMRPlayerCharacter* InInstigator)
+{
+    if (!InInstigator)
+    {
+        return;
+    }
+
+    UAbilitySystemComponent* ASC = InInstigator->GetAbilitySystemComponent();
+    if (!ASC)
+    {
+        return;
+    }
+
+    const FGameplayTag CueTag = bSuccess ? SuccessCueTag : FailureCueTag;
+    if (!CueTag.IsValid())
+    {
+        return;
+    }
+
+    FGameplayCueParameters CueParams;
+    CueParams.Instigator = InInstigator;
+    CueParams.SourceObject = this;
+    CueParams.EffectCauser = this;
+    CueParams.Location = GetActorLocation();
+    ASC->ExecuteGameplayCue(CueTag, CueParams);
+}

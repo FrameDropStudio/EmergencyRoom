@@ -1,0 +1,201 @@
+﻿#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "GameplayTagContainer.h"
+#include "Engine/EngineTypes.h"
+#include "Interfaces/EMRInteractableInterface.h"
+#include "EMRItemDispenser.generated.h"
+
+class UStaticMeshComponent;
+class UPrimitiveComponent;
+class USceneComponent;
+class UWidgetComponent;
+class UEMRInteractableComponent;
+class AEMRPlayerCharacter;
+class UEMRItemData;
+class UEMRItemDispenserSlotWidget;
+struct FTimerHandle;
+
+USTRUCT(BlueprintType)
+struct FEMRItemDispenserDigitButtonDef
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser", meta = (UseComponentPicker, AllowedClasses = "/Script/Engine.PrimitiveComponent"))
+    FComponentReference ButtonMesh;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser", meta = (ClampMin = "0", ClampMax = "9"))
+    int32 Digit = 0;
+};
+
+USTRUCT(BlueprintType)
+struct FEMRItemDispenserSlotDef
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser", meta = (UseComponentPicker, AllowedClasses = "/Script/Engine.StaticMeshComponent"))
+    FComponentReference DisplayMesh;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser", meta = (UseComponentPicker, AllowedClasses = "/Script/UMG.WidgetComponent"))
+    FComponentReference SlotWidget;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser")
+    TObjectPtr<const UEMRItemData> ItemData = nullptr;
+};
+
+UENUM()
+enum class EEMRItemDispenserButtonType : uint8
+{
+    Digit,
+    Confirm,
+    Reset,
+    Increase,
+    Decrease
+};
+
+UENUM()
+enum class EEMRItemDispenserOrderState : uint8
+{
+    Idle,
+    Selected,
+    Dispensing
+};
+
+UCLASS()
+class LOD_API AEMRItemDispenser : public AActor, public IEMRInteractableInterface
+{
+    GENERATED_BODY()
+
+public:
+    AEMRItemDispenser();
+
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+    virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
+    virtual FText GetInteractableDisplayName_Implementation() const override;
+    virtual bool IsInteractableEnabled_Implementation() const override;
+
+    void HandleDigitPressed(int32 Digit, AEMRPlayerCharacter* InInstigator);
+    void HandleConfirmPressed(AEMRPlayerCharacter* InInstigator);
+    void HandleResetPressed(AEMRPlayerCharacter* InInstigator);
+    void HandleIncreasePressed();
+    void HandleDecreasePressed();
+
+    bool GetDigitForComponent(const UPrimitiveComponent* Component, int32& OutDigit) const;
+    bool IsConfirmButtonComponent(const UPrimitiveComponent* Component) const;
+    bool IsResetButtonComponent(const UPrimitiveComponent* Component) const;
+    bool IsIncreaseButtonComponent(const UPrimitiveComponent* Component) const;
+    bool IsDecreaseButtonComponent(const UPrimitiveComponent* Component) const;
+
+protected:
+    virtual void BeginPlay() override;
+    virtual void OnConstruction(const FTransform& Transform) override;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Dispenser|Components")
+    TObjectPtr<UStaticMeshComponent> MachineMesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Dispenser|Components")
+    TObjectPtr<UStaticMeshComponent> TrayMesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Dispenser|Components")
+    TObjectPtr<USceneComponent> TrayItemAnchor = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Dispenser|Components")
+    TObjectPtr<UEMRInteractableComponent> InteractableComponent = nullptr;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Slots")
+    TArray<FEMRItemDispenserSlotDef> Slots;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Keypad")
+    TArray<FEMRItemDispenserDigitButtonDef> DigitButtons;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Keypad", meta = (UseComponentPicker, AllowedClasses = "/Script/Engine.PrimitiveComponent"))
+    FComponentReference ConfirmButtonMesh;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Keypad", meta = (UseComponentPicker, AllowedClasses = "/Script/Engine.PrimitiveComponent"))
+    FComponentReference ResetButtonMesh;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Keypad", meta = (UseComponentPicker, AllowedClasses = "/Script/Engine.PrimitiveComponent"))
+    FComponentReference IncreaseButtonMesh;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Keypad", meta = (UseComponentPicker, AllowedClasses = "/Script/Engine.PrimitiveComponent"))
+    FComponentReference DecreaseButtonMesh;
+
+    UPROPERTY(EditInstanceOnly, Category = "EMR|Dispenser|Spawn", meta = (AllowedClasses = "/Script/Engine.TargetPoint"))
+    TObjectPtr<AActor> ItemSpawnPoint = nullptr;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Spawn", meta = (ClampMin = "0.05"))
+    float SpawnInterval = 0.15f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Order", meta = (ClampMin = "1", ClampMax = "20"))
+    int32 MaxOrderQuantity = 20;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Dispenser|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag SuccessCueTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Dispenser|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag FailureCueTag;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Tray")
+    FVector TrayLiftOffset = FVector(0.f, 0.f, 25.f);
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Tray", meta = (ClampMin = "0.05"))
+    float TrayLiftDuration = 0.5f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Keypad")
+    FVector DigitButtonPressOffset = FVector(0.f, 0.f, -2.f);
+
+    UPROPERTY(ReplicatedUsing = OnRep_SlotCodes)
+    TArray<int32> SlotCodes;
+
+    UPROPERTY(ReplicatedUsing = OnRep_PressedDigitsMask)
+    uint16 PressedDigitsMask = 0;
+
+    UPROPERTY(ReplicatedUsing = OnRep_OrderState)
+    EEMRItemDispenserOrderState OrderState = EEMRItemDispenserOrderState::Idle;
+
+    UPROPERTY(ReplicatedUsing = OnRep_SelectedSlotIndex)
+    int32 SelectedSlotIndex = INDEX_NONE;
+
+    UPROPERTY(ReplicatedUsing = OnRep_SelectedQuantity)
+    int32 SelectedQuantity = 1;
+
+    UFUNCTION()
+    void OnRep_SlotCodes();
+
+    UFUNCTION()
+    void OnRep_PressedDigitsMask();
+
+    UFUNCTION()
+    void OnRep_OrderState();
+
+    UFUNCTION()
+    void OnRep_SelectedSlotIndex();
+
+    UFUNCTION()
+    void OnRep_SelectedQuantity();
+
+private:
+    TArray<int32> CurrentInputDigits;
+    TMap<int32, FTransform> DigitButtonStartTransforms;
+    FTimerHandle DispenseTimerHandle;
+    int32 RemainingSpawnCount = 0;
+    TWeakObjectPtr<const UEMRItemData> ActiveItemData;
+
+    void CacheButtonTransforms();
+    void ApplyDigitButtonState(int32 Digit, bool bPressed);
+    void ResetAllDigitButtons();
+    void ConfigureButtonCollision(UPrimitiveComponent* Component) const;
+
+    void GenerateSlotCodes();
+    void UpdateSlotWidgets();
+    bool TryResolveSlotFromInput(int32& OutSlotIndex) const;
+    bool TrySpendMoney(float Cost, UObject* SourceObject) const;
+    void SpawnDispensedItem(const UEMRItemData* ItemData);
+    void BeginOrderSelection(int32 SlotIndex);
+    void CancelOrderSelection();
+    void BeginDispensingOrder(AEMRPlayerCharacter* InInstigator);
+    void HandleDispenseTick();
+    void FinishOrder();
+    void PlayResultCue(bool bSuccess, AEMRPlayerCharacter* InInstigator);
+};

@@ -77,6 +77,18 @@ namespace EMRTags
 	}
 
 	// ------------------------------------------------------------------------
+	// Gameplay Cues
+	// ------------------------------------------------------------------------
+	namespace GameplayCue
+	{
+		namespace ItemDispenser
+		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Success, "GameplayCue.EMR.ItemDispenser.Success", "Item dispenser success cue");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failure, "GameplayCue.EMR.ItemDispenser.Failure", "Item dispenser failure cue");
+		}
+	}
+
+	// ------------------------------------------------------------------------
 	// Attributes
 	// ------------------------------------------------------------------------
 	namespace Attributes
@@ -473,6 +485,7 @@ namespace EMRTags
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrocardiogram, "EMR.Machine.Electrocardiogram", "Any machine event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(LabAnalyzer, "EMR.Machine.LabAnalyzer", "Any machine event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(IntravenousMedication, "EMR.Machine.IntravenousMedication", "Intravenous medication stand");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(ItemDispenser, "EMR.Machine.ItemDispenser", "Item dispenser");
 	}
 	
 	// ------------------------------------------------------------------------

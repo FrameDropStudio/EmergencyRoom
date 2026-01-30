@@ -29,7 +29,6 @@ void UEMRRunProgressionSubsystem::CacheFromGameState(const AEMRNightShiftGameSta
     CachedState.CurrentCycleQuota = NightShiftGameState->GetCurrentCycleQuota();
     CachedState.CurrentCycleStartRevenue = NightShiftGameState->GetCurrentCycleStartRevenue();
     CachedState.CachedTotalRevenue = NightShiftGameState->GetTotalRevenue();
-    CachedState.CachedBudget = NightShiftGameState->GetBudget();
     CachedState.CachedReputation = NightShiftGameState->GetReputation();
     CachedState.RemainingTimeInNightShift = NightShiftGameState->GetRemainingTimeInNightShift();
     CachedState.bIsInNightShiftOvertime = NightShiftGameState->IsInNightShiftOvertime();
@@ -73,7 +72,6 @@ bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRNightShiftGameState* Nigh
     NightShiftGameState->SetCurrentCycleInfo(CachedState.CurrentCycleIndex, CachedState.CurrentCycleQuota, CachedState.CurrentCycleStartRevenue);
     NightShiftGameState->SetNightShiftIndexInCycle(CachedState.NightShiftIndexInCycle);
     NightShiftGameState->SetTotalRevenue(CachedState.CachedTotalRevenue);
-    NightShiftGameState->SetBudget(CachedState.CachedBudget);
     NightShiftGameState->SetRemainingTimeInNightShift(CachedState.RemainingTimeInNightShift);
     NightShiftGameState->SetNightShiftOvertimeActive(CachedState.bIsInNightShiftOvertime);
 
@@ -151,7 +149,6 @@ void UEMRRunProgressionSubsystem::CommitCycleSetup(AEMRNightShiftGameState* Nigh
 
     CacheFromGameState(NightShiftGameState);
     CachedState.NightShiftStartTotalRevenue = NightShiftGameState->GetTotalRevenue();
-    CachedState.NightShiftStartBudget = NightShiftGameState->GetBudget();
 
     LogAuthoritativeState(TEXT("CommitCycleSetup"), NightShiftGameState);
 }
@@ -167,13 +164,12 @@ void UEMRRunProgressionSubsystem::LogAuthoritativeState(const TCHAR* Context, co
     UE_LOG(
         LogEMRRunProgression,
         Log,
-        TEXT("[%s] Phase=%d Cycle=%d NightShift=%d Revenue=%.2f Budget=%.2f StartRevenue=%.2f Quota=%.2f"),
+        TEXT("[%s] Phase=%d Cycle=%d NightShift=%d Revenue=%.2f StartRevenue=%.2f Quota=%.2f"),
         Context ? Context : TEXT("RunProgression"),
         static_cast<int32>(NightShiftGameState->GetRunPhase()),
         NightShiftGameState->GetCurrentCycleIndex(),
         NightShiftGameState->GetNightShiftIndexInCycle(),
         NightShiftGameState->GetTotalRevenue(),
-        NightShiftGameState->GetBudget(),
         NightShiftGameState->GetCurrentCycleStartRevenue(),
         NightShiftGameState->GetCurrentCycleQuota());
 }
@@ -187,7 +183,6 @@ void UEMRRunProgressionSubsystem::StoreNightShiftStartSnapshot(const AEMRNightSh
     }
 
     CachedState.NightShiftStartTotalRevenue = NightShiftGameState->GetTotalRevenue();
-    CachedState.NightShiftStartBudget = NightShiftGameState->GetBudget();
 }
 
 
@@ -199,7 +194,6 @@ void UEMRRunProgressionSubsystem::RestoreNightShiftStartEconomy(AEMRNightShiftGa
     }
 
     NightShiftGameState->SetTotalRevenue(CachedState.NightShiftStartTotalRevenue);
-    NightShiftGameState->SetBudget(CachedState.NightShiftStartBudget);
 
     CacheFromGameState(NightShiftGameState);
 }

@@ -7,6 +7,7 @@
 #include "GameplayTagContainer.h"
 #include "GAS/EMRGASConfig.h"
 #include "Interfaces/EMRSeatedAnimationInterface.h"
+#include "LOD/EMRCollisionChannels.h"
 
 #include "EMRPlayerCharacter.generated.h"
 
@@ -46,9 +47,11 @@ class AEMRCTScanMachine;
 class AEMRIntravenousMedicationStand;
 class AEMRLabAnalyzerMachine;
 class AEMRLabAnalyzerTube;
+class AEMRItemDispenser;
 class AEMRHubTabletActor;
 class AEMRNightShiftGameState;
 struct FHitResult;
+enum class EEMRItemDispenserButtonType : uint8;
 
 
 
@@ -150,6 +153,9 @@ public:
 
     UFUNCTION(Server, Reliable)
     void Server_HandleLabAnalyzerTestButtonPressed(AEMRLabAnalyzerMachine* Machine, FGameplayTag TestTag);
+
+    UFUNCTION(Server, Reliable)
+    void Server_HandleItemDispenserButtonPressed(AEMRItemDispenser* Dispenser, EEMRItemDispenserButtonType ButtonType, int32 Digit);
 
     UFUNCTION(Server, Reliable)
     void Server_HandleConfirmInteraction(const FVector_NetQuantize& ViewLocation,
@@ -329,11 +335,11 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Hub|Tablet")
 	TObjectPtr<UWidgetInteractionComponent> WorldWidgetInteraction = nullptr;
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction|Widgets")
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction|Widgets")
 	float WorldWidgetInteractionDistance = 900.f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Interaction|Widgets")
-	TEnumAsByte<ECollisionChannel> WorldWidgetInteractionTraceChannel = ECC_Visibility;
+	TEnumAsByte<ECollisionChannel> WorldWidgetInteractionTraceChannel = ECC_InteractableWidgets;
 
 	
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
@@ -433,6 +439,7 @@ void AddGameplayMappingContext() const;
     bool TryHandleUltrasoundSliderSelect(EAbilityInputID AbilityInputID);
     bool TryHandleCTScanButtonSelect(EAbilityInputID AbilityInputID);
     bool TryHandleIVStandConfirm(EAbilityInputID AbilityInputID);
+    bool TryHandleItemDispenserButtonSelect(EAbilityInputID AbilityInputID);
     bool TryHandleLabAnalyzerButtonSelect(EAbilityInputID AbilityInputID);
     bool FindBestItemHit(const FVector& ViewLocation, const FVector& ViewDirection, FHitResult& OutBestHit) const;
     bool FindBestUsableTargetHit(const FVector& ViewLocation, const FVector& ViewDirection, const AActor* CarriedActor, FHitResult& OutBestHit) const;

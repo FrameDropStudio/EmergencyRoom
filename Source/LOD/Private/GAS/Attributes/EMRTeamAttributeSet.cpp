@@ -11,7 +11,6 @@ void UEMRTeamAttributeSet::GetLifetimeReplicatedProps(TArray<class FLifetimeProp
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, Budget, COND_None, REPNOTIFY_Always)
 	DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, TotalRevenue, COND_None, REPNOTIFY_Always)
 	DOREPLIFETIME_CONDITION_NOTIFY(ThisClass, Reputation, COND_None, REPNOTIFY_Always)
 }
@@ -37,12 +36,6 @@ void UEMRTeamAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCal
 		const float ClampedValue = FMath::Clamp(GetReputation(), 0.f, 100.f);
 		SetReputation(ClampedValue);
 	}
-}
-
-
-void UEMRTeamAttributeSet::OnRep_Budget(const FGameplayAttributeData& OldValue)
-{
-	GAMEPLAYATTRIBUTE_REPNOTIFY(ThisClass, Budget, OldValue)
 }
 
 

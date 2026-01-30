@@ -17,9 +17,10 @@
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "Data/EMRNightShiftDefinition.h"
-#include "Data/EMRDifficultyTuningData.h"
 #include "Data/EMREconomySystemGenerics.h"
 #include "EngineUtils.h"
+#include "GAS/Attributes/EMRTeamAttributeSet.h"
+#include "Data/EMRDifficultyTuningData.h"
 
 
 void UEMRExamQueueSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -38,7 +39,6 @@ void UEMRExamQueueSubsystem::Deinitialize()
         CachedRequiredCompletionsByPathology.Reset();
     PatientCompletedExamEffects.Empty();
     PatientReturnToReceptionEffects.Empty();
-    PenalizedPatientsWithMissingExams.Empty();
     CachedExamCompletionMappings.Reset();
     Super::Deinitialize();
 }
@@ -248,6 +248,13 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
         return;
     }
 
+    if (bSuccess && !ExamType.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root))
+    {
+        ApplyExamCostForPatient(Patient, ExamType);
+    }
+
+
+
     if (ExamType.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
     {
         UE_LOG(LogTemp, Log, TEXT("[XRayFlow] CompleteExamForPatient start patient=%s success=%s"),
@@ -387,6 +394,93 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
         UE_LOG(LogTemp, Log, TEXT("[XRayFlow] CompleteExamForPatient end patient=%s remainingQueues=%s"),
             *GetNameSafe(Patient), HasAnyQueueTags(Patient) ? TEXT("true") : TEXT("false"));
     }
+}
+
+bool UEMRExamQueueSubsystem::ApplyExamCostForPatient(AEMRPatient* Patient, const FGameplayTag& ExamTag)
+{
+    if (!Patient || !ExamTag.IsValid())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ExamCost] ApplyExamCostForPatient invalid args patient=%s exam=%s"),
+            *GetNameSafe(Patient), *ExamTag.ToString());
+        return false;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ExamCost] No World for exam=%s patient=%s"),
+            *ExamTag.ToString(), *GetNameSafe(Patient));
+        return false;
+    }
+
+    AEMRNightShiftGameState* GameState = World->GetGameState<AEMRNightShiftGameState>();
+    if (!GameState)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ExamCost] No GameState for exam=%s patient=%s"),
+            *ExamTag.ToString(), *GetNameSafe(Patient));
+        return false;
+    }
+
+    const UEMRDifficultyTuningData* DifficultyTuning = GameState->GetDifficultyTuning();
+    if (!DifficultyTuning)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ExamCost] DifficultyTuning missing for exam=%s patient=%s"),
+            *ExamTag.ToString(), *GetNameSafe(Patient));
+        return false;
+    }
+
+    const float ExamCost = DifficultyTuning->GetExamMoneyCost(ExamTag);
+    if (ExamCost <= 0.f)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[ExamCost] No spend applied (cost=%.2f) exam=%s patient=%s"),
+            ExamCost, *ExamTag.ToString(), *GetNameSafe(Patient));
+        return true;
+    }
+
+    UAbilitySystemComponent* TeamASC = GameState->GetAbilitySystemComponent();
+    if (!TeamASC)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ExamCost] TeamASC missing for exam=%s patient=%s"),
+            *ExamTag.ToString(), *GetNameSafe(Patient));
+        return false;
+    }
+
+    TArray<const UEMREconomySystemGenerics*> LoadedEconomy;
+    if (!UEMRAssetManager::Get().CollectLoadedEconomySystemGenerics(LoadedEconomy) || LoadedEconomy.IsEmpty())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ExamCost] EconomySystemGenerics missing for exam=%s patient=%s"),
+            *ExamTag.ToString(), *GetNameSafe(Patient));
+        return false;
+    }
+
+    const UEMREconomySystemGenerics* EconomyConfig = LoadedEconomy[0];
+    if (!EconomyConfig || !EconomyConfig->GetSpendMoneyEffect())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ExamCost] SpendMoneyEffect missing for exam=%s patient=%s"),
+            *ExamTag.ToString(), *GetNameSafe(Patient));
+        return false;
+    }
+
+    const float PreRevenue = TeamASC->GetNumericAttribute(UEMRTeamAttributeSet::GetTotalRevenueAttribute());
+
+    FGameplayEffectContextHandle EffectContext = TeamASC->MakeEffectContext();
+    EffectContext.AddSourceObject(this);
+
+    FGameplayEffectSpecHandle SpecHandle = TeamASC->MakeOutgoingSpec(EconomyConfig->GetSpendMoneyEffect(), 1.0f, EffectContext);
+    if (!SpecHandle.IsValid())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ExamCost] Failed to build GE spec exam=%s patient=%s"),
+            *ExamTag.ToString(), *GetNameSafe(Patient));
+        return false;
+    }
+
+    SpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::SpendMoney, -ExamCost);
+    TeamASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+
+    const float PostRevenue = TeamASC->GetNumericAttribute(UEMRTeamAttributeSet::GetTotalRevenueAttribute());
+    UE_LOG(LogTemp, Log, TEXT("[ExamCost] Applied spend exam=%s patient=%s cost=%.2f revenue %.2f -> %.2f"),
+        *ExamTag.ToString(), *GetNameSafe(Patient), ExamCost, PreRevenue, PostRevenue);
+    return true;
 }
 
 
@@ -1025,127 +1119,6 @@ void UEMRExamQueueSubsystem::RemoveReturnToReceptionTag(AEMRPatient* Patient)
 }
 
 
-void UEMRExamQueueSubsystem::ApplyMissingRequiredExamPenalty(AEMRPatient* Patient)
-{
-    if (!Patient)
-    {
-        return;
-    }
-
-    UWorld* World = GetWorld();
-    if (!World || World->GetNetMode() == NM_Client)
-    {
-        return;
-    }
-
-    for (auto It = PenalizedPatientsWithMissingExams.CreateIterator(); It; ++It)
-    {
-        if (!It->IsValid())
-        {
-            It.RemoveCurrent();
-        }
-    }
-
-    const TWeakObjectPtr<AEMRPatient> PatientWeak(Patient);
-    if (PenalizedPatientsWithMissingExams.Contains(PatientWeak))
-    {
-        return;
-    }
-
-    if (DoesPatientSatisfyRequiredExams(Patient))
-    {
-        return;
-    }
-
-    AEMRNightShiftGameState* NightShiftGameState = World->GetGameState<AEMRNightShiftGameState>();
-    if (!NightShiftGameState)
-    {
-        return;
-    }
-
-    UAbilitySystemComponent* TeamASC = NightShiftGameState->GetAbilitySystemComponent();
-    if (!TeamASC)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] Team ASC not available for missing exam penalty"));
-        return;
-    }
-
-    const UEMRNightShiftDefinition* Definition = NightShiftGameState->GetCurrentNightShiftDefinition();
-    const EEMRNightShiftDifficultyTier DifficultyTier = Definition
-        ? Definition->DifficultyTier
-        : EEMRNightShiftDifficultyTier::Calm;
-
-    const UEMRDifficultyTuningData* DifficultyTuning = NightShiftGameState->GetDifficultyTuning();
-    const float MoneyPenalty = DifficultyTuning
-        ? DifficultyTuning->GetMissingRequiredExamMoneyPenalty(DifficultyTier)
-        : 0.0f;
-    const float ReputationPenalty = DifficultyTuning
-        ? DifficultyTuning->GetMissingRequiredExamReputationPenalty(DifficultyTier)
-        : 0.0f;
-
-    if (MoneyPenalty <= 0.f && ReputationPenalty <= 0.f)
-    {
-        return;
-    }
-
-    TArray<const UEMREconomySystemGenerics*> LoadedEconomy;
-    if (!UEMRAssetManager::Get().CollectLoadedEconomySystemGenerics(LoadedEconomy) || LoadedEconomy.Num() <= 0)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] EconomySystemGenerics not loaded for missing exam penalty"));
-        return;
-    }
-
-    const UEMREconomySystemGenerics* EconomyConfig = LoadedEconomy[0];
-    if (!EconomyConfig)
-    {
-        return;
-    }
-
-    if (MoneyPenalty > 0.f)
-    {
-        const TSubclassOf<UGameplayEffect> SpendMoneyEffect = EconomyConfig->GetSpendMoneyEffect();
-        if (!SpendMoneyEffect)
-        {
-            UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] Missing SpendMoney config for missing exam penalty"));
-        }
-        else
-        {
-            FGameplayEffectContextHandle MoneyEffectContext = TeamASC->MakeEffectContext();
-            MoneyEffectContext.AddSourceObject(Patient);
-
-            FGameplayEffectSpecHandle MoneySpecHandle = TeamASC->MakeOutgoingSpec(SpendMoneyEffect, 1.0f, MoneyEffectContext);
-            if (MoneySpecHandle.IsValid())
-            {
-                MoneySpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::SpendMoney, -MoneyPenalty);
-                TeamASC->ApplyGameplayEffectSpecToSelf(*MoneySpecHandle.Data.Get());
-            }
-        }
-    }
-
-    if (ReputationPenalty > 0.f)
-    {
-        const TSubclassOf<UGameplayEffect> RemoveReputationEffect = EconomyConfig->GetRemoveReputationEffect();
-        if (!RemoveReputationEffect)
-        {
-            UE_LOG(LogTemp, Warning, TEXT("[ExamQueueSubsystem] Missing RemoveReputation config for missing exam penalty"));
-        }
-        else
-        {
-            FGameplayEffectContextHandle ReputationEffectContext = TeamASC->MakeEffectContext();
-            ReputationEffectContext.AddSourceObject(Patient);
-
-            FGameplayEffectSpecHandle ReputationSpecHandle = TeamASC->MakeOutgoingSpec(RemoveReputationEffect, 1.0f, ReputationEffectContext);
-            if (ReputationSpecHandle.IsValid())
-            {
-                ReputationSpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::RemoveReputation, -ReputationPenalty);
-                TeamASC->ApplyGameplayEffectSpecToSelf(*ReputationSpecHandle.Data.Get());
-            }
-        }
-    }
-
-    PenalizedPatientsWithMissingExams.Add(PatientWeak);
-}
-
 void UEMRExamQueueSubsystem::TransitionPatientToTreatment(AEMRPatient* Patient) 
 {
     if (!Patient)
@@ -1153,7 +1126,6 @@ void UEMRExamQueueSubsystem::TransitionPatientToTreatment(AEMRPatient* Patient)
         return;
     }
 
-    ApplyMissingRequiredExamPenalty(Patient);
     RemoveExamCompletedTagsFromPatient(Patient);
 
     if (const UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent())

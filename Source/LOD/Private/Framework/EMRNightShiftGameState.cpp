@@ -59,8 +59,6 @@ void AEMRNightShiftGameState::BeginPlay()
         return;
     }
 
-    TeamBudgetChangedHandle = ASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetBudgetAttribute())
-        .AddUObject(this, &ThisClass::HandleTeamBudgetChanged);
     TeamReputationChangedHandle = ASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetReputationAttribute())
         .AddUObject(this, &ThisClass::HandleTeamReputationChanged);
 
@@ -121,6 +119,10 @@ void AEMRNightShiftGameState::Tick(float DeltaSeconds)
                 }
             }
         }
+
+        const float TotalRevenue = GetTotalRevenue();
+        const float TeamReputation = GetReputation();
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftTick] Team money/reputation: TotalRevenue=%.2f Reputation=%.2f"), TotalRevenue, TeamReputation);
 
         DebugSnapshotAccumulator += DeltaSeconds;
         if (DebugSnapshotAccumulator >= DebugSnapshotInterval)
@@ -202,12 +204,6 @@ float AEMRNightShiftGameState::GetTotalRevenue() const
         return TeamAttributeSet ? TeamAttributeSet->GetTotalRevenue() : 0.0f;
 }
 
-
-float AEMRNightShiftGameState::GetBudget() const
-{
-        return TeamAttributeSet ? TeamAttributeSet->GetBudget() : 0.0f;
-}
-
 void AEMRNightShiftGameState::SetTotalRevenue(float NewTotalRevenue)
 {
     if (!HasAuthority() || !TeamAttributeSet)
@@ -216,16 +212,6 @@ void AEMRNightShiftGameState::SetTotalRevenue(float NewTotalRevenue)
     }
 
     TeamAttributeSet->SetTotalRevenue(NewTotalRevenue);
-}
-
-void AEMRNightShiftGameState::SetBudget(float NewBudget)
-{
-    if (!HasAuthority() || !TeamAttributeSet)
-    {
-        return;
-    }
-
-    TeamAttributeSet->SetBudget(NewBudget);
 }
 
 
@@ -544,12 +530,6 @@ void AEMRNightShiftGameState::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
     {
-        if (TeamBudgetChangedHandle.IsValid())
-        {
-            ASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetBudgetAttribute())
-                .Remove(TeamBudgetChangedHandle);
-        }
-
         if (TeamReputationChangedHandle.IsValid())
         {
             ASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetReputationAttribute())
@@ -557,15 +537,9 @@ void AEMRNightShiftGameState::EndPlay(const EEndPlayReason::Type EndPlayReason)
         }
     }
 
-    TeamBudgetChangedHandle.Reset();
     TeamReputationChangedHandle.Reset();
 
     Super::EndPlay(EndPlayReason);
-}
-
-void AEMRNightShiftGameState::HandleTeamBudgetChanged(const FOnAttributeChangeData& Data)
-{
-    UE_LOG(LogTemp, Log, TEXT("[NightShiftGameState] Team budget changed: %.2f -> %.2f"), Data.OldValue, Data.NewValue);
 }
 
 void AEMRNightShiftGameState::HandleTeamReputationChanged(const FOnAttributeChangeData& Data)

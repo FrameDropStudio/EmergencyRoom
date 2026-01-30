@@ -127,6 +127,7 @@ Interaction and treatment logic is split between components, interaction actors,
 - `Components/` – reusable gameplay components (carryables, interaction helpers).
 - `Subsystems/EMRTreatmentSubsystem` – governs patient treatment transitions.
 - GAS abilities used for interact, pick up, place, and treatment actions.
+- World interaction button traces (e.g., machine keypads) use the `ECC_InteractableWidgets` trace channel (GameTraceChannel3). Any mesh/button you want hit by confirm input must block this channel.
 
 ## 9. UI Architecture
 

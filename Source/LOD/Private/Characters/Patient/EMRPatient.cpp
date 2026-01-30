@@ -156,6 +156,7 @@ void AEMRPatient::InitializeFromPatientData(const UEMRPatientData* InPatientData
         {
                 PatientDataID = InPatientData->GetPrimaryAssetId();
                 GenerateIdentityFromData();
+                CacheRewardValues();
 
                 ApplyPatientAttributes();
                 RegisterPatienceChangeDelegate();
@@ -558,6 +559,9 @@ void AEMRPatient::ResetForPooling()
         FullName = FText();
         Age = 0;
         BloodType = FGameplayTag::EmptyTag;
+        bHasCachedRewards = false;
+        CachedMoneyReward = 0.0f;
+        CachedReputationReward = 0.0f;
         ActivePatienceDrainEffectHandle.Invalidate();
         CachedDifficultyTuning.Reset();
 }
@@ -716,6 +720,29 @@ const UEMRDifficultyTuningData* AEMRPatient::GetDifficultyTuning() const
         }
 
         return CachedDifficultyTuning.Get();
+}
+
+void AEMRPatient::CacheRewardValues()
+{
+        bHasCachedRewards = false;
+        CachedMoneyReward = 0.0f;
+        CachedReputationReward = 0.0f;
+
+        if (!PatientData)
+        {
+                return;
+        }
+
+        const UEMRDifficultyTuningData* DifficultyTuning = GetDifficultyTuning();
+        if (!DifficultyTuning)
+        {
+                return;
+        }
+
+        const FGameplayTag Severity = PatientData->GetSeverity();
+        CachedMoneyReward = FMath::Max(0.0f, DifficultyTuning->GetPatientMoneyReward(Severity));
+        CachedReputationReward = FMath::Max(0.0f, DifficultyTuning->GetPatientReputationReward(Severity));
+        bHasCachedRewards = true;
 }
 
 

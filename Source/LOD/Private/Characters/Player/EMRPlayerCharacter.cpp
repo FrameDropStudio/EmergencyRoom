@@ -22,6 +22,7 @@
 #include "Interaction/EMRIntravenousMedicationStand.h"
 #include "Interaction/EMRLabAnalyzerMachine.h"
 #include "Interaction/EMRLabAnalyzerTube.h"
+#include "Interaction/EMRItemDispenser.h"
 #include "Interaction/EMRLabAnalyzerTrash.h"
 #include "Interfaces/EMRFirstPersonCarryViewInterface.h"
 #include "EMRLabAnalyzerLog.h"
@@ -938,6 +939,11 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
             return;
         }
 
+        if (TryHandleItemDispenserButtonSelect(EAbilityInputID::Confirm))
+        {
+            return;
+        }
+
         if (TryHandleLabAnalyzerButtonSelect(EAbilityInputID::Confirm))
         {
             return;
@@ -1303,6 +1309,45 @@ void AEMRPlayerCharacter::Server_HandleLabAnalyzerTestButtonPressed_Implementati
 
     EMR_LAB_LOG(Log, "Server_TestButtonPressed player=%s machine=%s tag=%s", *GetNameSafe(this), *GetNameSafe(Machine), *TestTag.ToString());
     Machine->HandleTestButtonPressed(this, TestTag);
+}
+
+void AEMRPlayerCharacter::Server_HandleItemDispenserButtonPressed_Implementation(AEMRItemDispenser* Dispenser, EEMRItemDispenserButtonType ButtonType, int32 Digit)
+{
+    if (!HasAuthority() || !Dispenser)
+    {
+        return;
+    }
+
+    switch (ButtonType)
+    {
+    case EEMRItemDispenserButtonType::Digit:
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] Server button press Digit=%d player=%s dispenser=%s"),
+            Digit, *GetNameSafe(this), *GetNameSafe(Dispenser));
+        Dispenser->HandleDigitPressed(Digit, this);
+        break;
+    case EEMRItemDispenserButtonType::Confirm:
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] Server button press Confirm player=%s dispenser=%s"),
+            *GetNameSafe(this), *GetNameSafe(Dispenser));
+        Dispenser->HandleConfirmPressed(this);
+        break;
+    case EEMRItemDispenserButtonType::Reset:
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] Server button press Reset player=%s dispenser=%s"),
+            *GetNameSafe(this), *GetNameSafe(Dispenser));
+        Dispenser->HandleResetPressed(this);
+        break;
+    case EEMRItemDispenserButtonType::Increase:
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] Server button press Increase player=%s dispenser=%s"),
+            *GetNameSafe(this), *GetNameSafe(Dispenser));
+        Dispenser->HandleIncreasePressed();
+        break;
+    case EEMRItemDispenserButtonType::Decrease:
+        UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] Server button press Decrease player=%s dispenser=%s"),
+            *GetNameSafe(this), *GetNameSafe(Dispenser));
+        Dispenser->HandleDecreasePressed();
+        break;
+    default:
+        break;
+    }
 }
 
 void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const FVector_NetQuantize& ViewLocation, const FVector_NetQuantizeNormal& ViewDirection)
@@ -2938,6 +2983,79 @@ bool AEMRPlayerCharacter::TryHandleIVStandConfirm(EAbilityInputID AbilityInputID
 
     Server_HandleIVStandConfirm(ActiveIVStand.Get());
     return true;
+}
+
+bool AEMRPlayerCharacter::TryHandleItemDispenserButtonSelect(EAbilityInputID AbilityInputID)
+{
+    if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Confirm)
+    {
+        return false;
+    }
+
+    if (!GetWorld() || !Camera)
+    {
+        return false;
+    }
+
+    const FVector TraceStart = Camera->GetComponentLocation();
+    const FVector TraceEnd = TraceStart + (Camera->GetForwardVector() * WorldWidgetInteractionDistance);
+    FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ItemDispenserButtonSelectTrace), false, this);
+    QueryParams.AddIgnoredActor(this);
+
+    TArray<FHitResult> HitResults;
+    const bool bHit = GetWorld()->LineTraceMultiByChannel(HitResults, TraceStart, TraceEnd, WorldWidgetInteractionTraceChannel, QueryParams);
+    if (!bHit || HitResults.IsEmpty())
+    {
+        return false;
+    }
+
+    for (const FHitResult& Hit : HitResults)
+    {
+        const UPrimitiveComponent* HitComponent = Hit.GetComponent();
+        if (!HitComponent)
+        {
+            continue;
+        }
+
+        AEMRItemDispenser* Dispenser = Cast<AEMRItemDispenser>(HitComponent->GetOwner());
+        if (!Dispenser)
+        {
+            continue;
+        }
+
+        int32 Digit = 0;
+        if (Dispenser->GetDigitForComponent(HitComponent, Digit))
+        {
+            Server_HandleItemDispenserButtonPressed(Dispenser, EEMRItemDispenserButtonType::Digit, Digit);
+            return true;
+        }
+
+        if (Dispenser->IsConfirmButtonComponent(HitComponent))
+        {
+            Server_HandleItemDispenserButtonPressed(Dispenser, EEMRItemDispenserButtonType::Confirm, 0);
+            return true;
+        }
+
+        if (Dispenser->IsResetButtonComponent(HitComponent))
+        {
+            Server_HandleItemDispenserButtonPressed(Dispenser, EEMRItemDispenserButtonType::Reset, 0);
+            return true;
+        }
+
+        if (Dispenser->IsIncreaseButtonComponent(HitComponent))
+        {
+            Server_HandleItemDispenserButtonPressed(Dispenser, EEMRItemDispenserButtonType::Increase, 0);
+            return true;
+        }
+
+        if (Dispenser->IsDecreaseButtonComponent(HitComponent))
+        {
+            Server_HandleItemDispenserButtonPressed(Dispenser, EEMRItemDispenserButtonType::Decrease, 0);
+            return true;
+        }
+    }
+
+    return false;
 }
 
 bool AEMRPlayerCharacter::TryHandleLabAnalyzerButtonSelect(EAbilityInputID AbilityInputID)

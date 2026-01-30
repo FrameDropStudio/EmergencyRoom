@@ -79,12 +79,7 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|Economy")
     float GetTotalRevenue() const;
 
-    UFUNCTION(BlueprintCallable, Category="EMR|Economy")
-    float GetBudget() const;
-
     void SetTotalRevenue(float NewTotalRevenue);
-
-    void SetBudget(float NewBudget);
 
     UFUNCTION(BlueprintCallable, Category="EMR|Economy")
     float GetReputation() const;
@@ -213,10 +208,8 @@ private:
         UPROPERTY(EditDefaultsOnly, Category = "EMR|ASC")
         TArray<TSubclassOf<UGameplayEffect>> InitTeamEffects;
 
-        void HandleTeamBudgetChanged(const FOnAttributeChangeData& Data);
         void HandleTeamReputationChanged(const FOnAttributeChangeData& Data);
 
-        FDelegateHandle TeamBudgetChangedHandle;
         FDelegateHandle TeamReputationChangedHandle;
 
 	

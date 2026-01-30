@@ -106,6 +106,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Exam")
     void CompleteExamForPatient(AEMRPatient* Patient, FGameplayTag ExamType, bool bSuccess);
 
+    UFUNCTION(BlueprintCallable, Category = "EMR|Exam")
+    bool ApplyExamCostForPatient(AEMRPatient* Patient, const FGameplayTag& ExamTag);
+
     UFUNCTION(BlueprintPure, Category = "EMR|Exam")
     FGameplayTagContainer GetMissingRequiredExamsForPatient(AEMRPatient* Patient) const;
 
@@ -152,7 +155,6 @@ private:
     void RemoveReturnToReceptionTag(AEMRPatient* Patient);
 
     void TransitionPatientToTreatment(AEMRPatient* Patient);
-    void ApplyMissingRequiredExamPenalty(AEMRPatient* Patient);
 
     UPROPERTY()
     TMap<AEMRPatient*, FEMRExamQueueEffectHandles> PatientQueueEffects;
@@ -165,9 +167,6 @@ private:
 
     UPROPERTY()
     TMap<AEMRPatient*, FActiveGameplayEffectHandle> PatientPhaseEffects;
-
-    UPROPERTY()
-    TSet<TWeakObjectPtr<AEMRPatient>> PenalizedPatientsWithMissingExams;
 
     void ApplyPhaseEffect(AEMRPatient* Patient, FGameplayTag PhaseTag);
 

@@ -43,16 +43,10 @@ struct FEMRRunProgressionState
     float CachedTotalRevenue = 0.f;
 
     UPROPERTY()
-    float CachedBudget = 0.f;
-
-    UPROPERTY()
     float CachedReputation = 0.f;
 
     UPROPERTY()
     float NightShiftStartTotalRevenue = 0.f;
-
-    UPROPERTY()
-    float NightShiftStartBudget = 0.f;
 
     UPROPERTY()
     float RemainingTimeInNightShift = 0.f;
@@ -103,7 +97,6 @@ public:
     void StoreNightShiftStartSnapshot(const AEMRNightShiftGameState* NightShiftGameState);
     void RestoreNightShiftStartEconomy(AEMRNightShiftGameState* NightShiftGameState);
     float GetNightShiftStartTotalRevenue() const { return CachedState.NightShiftStartTotalRevenue; }
-    float GetNightShiftStartBudget() const { return CachedState.NightShiftStartBudget; }
 
 private:
     UPROPERTY()

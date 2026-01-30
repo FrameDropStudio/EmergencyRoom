@@ -85,12 +85,11 @@ void AEMRNightShiftGameMode::BeginPlay()
                 UE_LOG(
                     LogTemp,
                     Log,
-                    TEXT("[NightShiftGameMode] BeginPlay - Restored run from ProgressionSubsystem (Phase=%d, Cycle=%d, NightShift=%d, TotalRevenue=%.2f, Budget=%.2f)"),
+                    TEXT("[NightShiftGameMode] BeginPlay - Restored run from ProgressionSubsystem (Phase=%d, Cycle=%d, NightShift=%d, TotalRevenue=%.2f)"),
                     static_cast<int32>(RestoredRunState->GetRunPhase()),
                     RestoredRunState->GetCurrentCycleIndex(),
                     RestoredRunState->GetNightShiftIndexInCycle(),
-                    RestoredRunState->GetTotalRevenue(),
-                    RestoredRunState->GetBudget());
+                    RestoredRunState->GetTotalRevenue());
             }
 
             ProgressionSubsystem->LogAuthoritativeState(TEXT("NightShift.BeginPlay.Restored"), GetNightShiftGameState());
@@ -400,7 +399,6 @@ void AEMRNightShiftGameMode::HandleNightShiftFailureByReputation()
     {
         // Fallback: reset to current values (already consistent)
         RunGS->SetTotalRevenue(RunGS->GetTotalRevenue());
-        RunGS->SetBudget(RunGS->GetBudget());
     }
 
     SyncRunStateToSubsystem();

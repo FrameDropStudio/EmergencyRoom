@@ -113,6 +113,26 @@ struct FEMRPatientSeverityScalarMap
     }
 };
 
+/** Map wrapper to expose per-exam money costs. */
+USTRUCT(BlueprintType)
+struct FEMRExamMoneyCostMap
+{
+    GENERATED_BODY();
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (Categories = "EMR.Abilities.Exam"))
+    TMap<FGameplayTag, float> Values;
+
+    float GetValue(const FGameplayTag& ExamTag, const float DefaultValue = 0.0f) const
+    {
+        if (const float* FoundValue = Values.Find(ExamTag))
+        {
+            return *FoundValue;
+        }
+
+        return DefaultValue;
+    }
+};
+
 /** Map wrapper to expose spawn weights per NightShift difficulty and patient severity. */
 USTRUCT(BlueprintType)
 struct FEMRNightShiftPatientWeightMap
@@ -162,33 +182,9 @@ public:
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
-    float GetRewardMultiplier(const EEMRNightShiftDifficultyTier Difficulty) const
-    {
-        return RewardMultipliers.GetValue(Difficulty, 1.0f);
-    }
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
     float GetPatientReputationPenalty(const EEMRNightShiftDifficultyTier Difficulty) const
     {
         return PatientReputationPenalties.GetValue(Difficulty, DefaultPatientReputationPenalty);
-    }
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
-    float GetMissingRequiredExamMoneyPenalty(const EEMRNightShiftDifficultyTier Difficulty) const
-    {
-        return MissingRequiredExamMoneyPenalties.GetValue(Difficulty, 0.0f);
-    }
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
-    float GetMissingRequiredExamReputationPenalty(const EEMRNightShiftDifficultyTier Difficulty) const
-    {
-        return MissingRequiredExamReputationPenalties.GetValue(Difficulty, 0.0f);
-    }
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
-    float GetIntravenousMedicationFailurePatiencePenalty(const EEMRNightShiftDifficultyTier Difficulty) const
-    {
-        return IntravenousMedicationFailurePatiencePenalty.GetValue(Difficulty, 0.0f);
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
@@ -241,6 +237,12 @@ public:
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetExamMoneyCost(const FGameplayTag& ExamTag) const
+    {
+        return ExamMoneyCosts.GetValue(ExamTag, 0.0f);
+    }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
     const UCurveFloat* GetOvertimeDifficultyCurve() const { return OvertimeDifficultyCurve; }
 
     /** Difficulty -> spawn rate multiplier (applied on top of curves). */
@@ -251,25 +253,9 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap PatienceDrainMultipliers;
 
-    /** Difficulty -> reward multiplier (replaces curve/table usage for discrete tiers). */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
-    FEMRDifficultyScalarMap RewardMultipliers;
-
     /** Difficulty -> reputation penalty when a patient leaves without treatment. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap PatientReputationPenalties;
-
-    /** Difficulty -> money penalty when a patient reaches treatment with missing required exams. */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
-    FEMRDifficultyScalarMap MissingRequiredExamMoneyPenalties;
-
-    /** Difficulty -> reputation penalty when a patient reaches treatment with missing required exams. */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
-    FEMRDifficultyScalarMap MissingRequiredExamReputationPenalties;
-
-    /** Difficulty -> patience penalty applied when IV treatment fails. */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
-    FEMRDifficultyScalarMap IntravenousMedicationFailurePatiencePenalty;
 
     /** Difficulty -> delay before IV treatment completion after success. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
@@ -312,6 +298,10 @@ public:
     /** Patient severity -> initial patience value. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRPatientSeverityScalarMap PatientInitialPatience;
+
+    /** Exam tag -> flat money cost applied on exam completion. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRExamMoneyCostMap ExamMoneyCosts;
 
     /** Baseline patience used when no severity-specific value is provided. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (ClampMin = "0.0"))

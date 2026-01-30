@@ -80,6 +80,18 @@ namespace EMRTags
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(UseTube);
 		}
 	}
+
+	// ------------------------------------------------------------------------
+	// Gameplay Cues
+	// ------------------------------------------------------------------------
+	namespace GameplayCue
+	{
+		namespace ItemDispenser
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Success);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failure);
+		}
+	}
 	
 	// ------------------------------------------------------------------------
 	// Attributes
@@ -420,6 +432,7 @@ namespace EMRTags
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrocardiogram);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(LabAnalyzer);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(IntravenousMedication);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(ItemDispenser);
 	}
 	
 	// ------------------------------------------------------------------------

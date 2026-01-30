@@ -19,7 +19,6 @@ class UEMRTeamAttributeSet : public UAttributeSet
 	GENERATED_BODY()
 
 public:
-    ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, Budget)
     ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, TotalRevenue)
 	ATTRIBUTE_ACCESSORS(UEMRTeamAttributeSet, Reputation)
 
@@ -31,9 +30,6 @@ public:
 
 
 private:
-	UPROPERTY(ReplicatedUsing = OnRep_Budget, BlueprintReadOnly, Category = "EMR|Attributes", meta=(AllowPrivateAccess = "true"))
-	FGameplayAttributeData Budget;
-
 	UPROPERTY(ReplicatedUsing = OnRep_TotalRevenue, BlueprintReadOnly, Category = "EMR|Attributes", meta=(AllowPrivateAccess = "true"))
 	FGameplayAttributeData TotalRevenue;
 
@@ -41,9 +37,6 @@ private:
 	FGameplayAttributeData Reputation;
 
 	
-	UFUNCTION()
-	void OnRep_Budget(const FGameplayAttributeData& OldValue);
-    
 	UFUNCTION()
 	void OnRep_TotalRevenue(const FGameplayAttributeData& OldValue);
 

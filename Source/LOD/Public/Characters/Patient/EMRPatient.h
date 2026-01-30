@@ -68,6 +68,10 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
     UStaticMeshComponent* GetUltrasoundSkinProxyComponent() const { return UltrasoundSkinProxyComponent; }
 
+    float GetCachedMoneyReward() const { return CachedMoneyReward; }
+    float GetCachedReputationReward() const { return CachedReputationReward; }
+    bool HasCachedRewards() const { return bHasCachedRewards; }
+
 
 
 protected:
@@ -87,6 +91,7 @@ private:
     void ApplyPathologyTags();
     void LoadPatientDataFromID();
     void GenerateIdentityFromData();
+    void CacheRewardValues();
 
     void BuildAttributeToTagMap();
     const UEMRDifficultyTuningData* GetDifficultyTuning() const;
@@ -147,6 +152,10 @@ private:
     FActiveGameplayEffectHandle ActivePatienceDrainEffectHandle;
 
     FDelegateHandle PatienceChangeDelegateHandle;
+
+    bool bHasCachedRewards = false;
+    float CachedMoneyReward = 0.0f;
+    float CachedReputationReward = 0.0f;
 
     mutable TWeakObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuning;
 };
