@@ -6,7 +6,6 @@
 #include "GenericTeamAgentInterface.h"
 #include "Interfaces/EMRGameplayEventInterface.h"
 #include "Framework/EMRNightShiftGameState.h"
-#include "UI/Reference/EMREmergencyBookWidget.h"
 #include "EMRPlayerController.generated.h"
 
 
@@ -15,7 +14,6 @@ class UEMRBaseMachineTaskWidget;
 class AEMRPatient;
 class UInputAction;
 class UInputMappingContext;
-class UEMREmergencyBookWidget;
 class AEMRPlayerCharacter;
 class UEMRNightShiftDefinition;
 class UEMRNightShiftStatusWidget;
@@ -26,7 +24,6 @@ class UEMRCommonPrimaryLayoutWidget;
 class UEMRFrontendCommonActivatableWidgetBase;
 class UWidget;
 class UUserWidget;
-enum class EEmergencyBookDisplayMode : uint8;
 
 
 UCLASS()
@@ -45,20 +42,11 @@ public:
         virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 
 	
-        UFUNCTION(BlueprintCallable, Category = "EMR|UI")
-        void ToggleEmergencyBook();
-
-        void SetEmergencyBookDisplayMode(EEmergencyBookDisplayMode InMode);
-	
-
         UFUNCTION(Server, Reliable)
         void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded);
 
         UFUNCTION(Server, Reliable)
         void Server_SelectNightShiftByIndex(int32 OfferIndex);
-
-		void OpenEmergencyBook();
-		void CloseEmergencyBook();
 
 private:
         void SpawnHUDWidgets();
@@ -97,21 +85,6 @@ private:
         TObjectPtr<UEMRCommonHubNightShiftSelectionWidget> NightShiftSelectionWidget = nullptr;
 
    
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
-        TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> EmergencyBookWidgetClass;
-
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI", meta = (Categories = "EMR.UI.WidgetStack"))
-        FGameplayTag EmergencyBookWidgetStackTag;
-
-        UPROPERTY()
-        TObjectPtr<UEMREmergencyBookWidget> EmergencyBookWidget = nullptr;
-
-        UPROPERTY()
-        EEmergencyBookDisplayMode LastEmergencyBookDisplayMode = EEmergencyBookDisplayMode::Exams;
-
-        bool bEmergencyBookWidgetPushPending = false;
-        bool bEmergencyBookClosePending = false;
-
 		UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
 		TSubclassOf<UUserWidget> ReticleWidgetClass;
 

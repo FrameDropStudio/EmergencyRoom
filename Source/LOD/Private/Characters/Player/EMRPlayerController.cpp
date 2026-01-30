@@ -17,7 +17,6 @@
 #include "Framework/EMRNightShiftGameState.h"
 #include "UI/Hub/EMRCommonHubNightShiftSelectionWidget.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
-#include "UI/Reference/EMREmergencyBookWidget.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
@@ -435,132 +434,6 @@ bool AEMRPlayerController::IsInHubPhase() const
 }
 
 
-void AEMRPlayerController::ToggleEmergencyBook()
-{
-    UE_LOG(LogTemp, Log, TEXT("[EmergencyBook] ToggleEmergencyBook called. Widget=%s Active=%s PushPending=%s ClosePending=%s"),
-        *GetNameSafe(EmergencyBookWidget),
-        EmergencyBookWidget && EmergencyBookWidget->IsActivated() ? TEXT("true") : TEXT("false"),
-        bEmergencyBookWidgetPushPending ? TEXT("true") : TEXT("false"),
-        bEmergencyBookClosePending ? TEXT("true") : TEXT("false"));
-    if (EmergencyBookWidget && EmergencyBookWidget->IsActivated())
-    {
-        CloseEmergencyBook();
-    }
-    else
-    {
-        OpenEmergencyBook();
-    }
-}
-
-
-void AEMRPlayerController::SetEmergencyBookDisplayMode(EEmergencyBookDisplayMode InMode)
-{
-    UE_LOG(LogTemp, Log, TEXT("[EmergencyBook] SetDisplayMode=%d"), static_cast<int32>(InMode));
-    LastEmergencyBookDisplayMode = InMode;
-}
-
-
-void AEMRPlayerController::OpenEmergencyBook()
-{
-    UE_LOG(LogTemp, Log, TEXT("[EmergencyBook] OpenEmergencyBook called. Widget=%s PushPending=%s"),
-        *GetNameSafe(EmergencyBookWidget),
-        bEmergencyBookWidgetPushPending ? TEXT("true") : TEXT("false"));
-    if (bEmergencyBookWidgetPushPending)
-    {
-        return;
-    }
-
-    if (EmergencyBookWidget)
-    {
-        return;
-    }
-
-    if (EmergencyBookWidgetClass.IsNull())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] EmergencyBookWidgetClass not set"));
-        return;
-    }
-
-    if (!EmergencyBookWidgetStackTag.IsValid())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] EmergencyBookWidgetStackTag not set"));
-        return;
-    }
-
-    if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
-    {
-        if (!UISubsystem->GetPrimaryLayoutWidget())
-        {
-            UE_LOG(LogTemp, Warning, TEXT("[PlayerController] PrimaryLayout missing; cannot push EmergencyBook"));
-            return;
-        }
-
-        bEmergencyBookWidgetPushPending = true;
-        UE_LOG(LogTemp, Log, TEXT("[EmergencyBook] PushSoftWidgetToStackAsync stack=%s class=%s"),
-            *EmergencyBookWidgetStackTag.ToString(),
-            *EmergencyBookWidgetClass.ToSoftObjectPath().ToString());
-        UISubsystem->PushSoftWidgetToStackAsync(EmergencyBookWidgetStackTag, EmergencyBookWidgetClass,
-            [this](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
-            {
-                if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
-                {
-                    EmergencyBookWidget = Cast<UEMREmergencyBookWidget>(PushedWidget);
-                    UE_LOG(LogTemp, Log, TEXT("[EmergencyBook] Push created. Widget=%s CastOK=%s"),
-                        *GetNameSafe(PushedWidget),
-                        EmergencyBookWidget ? TEXT("true") : TEXT("false"));
-                    if (EmergencyBookWidget)
-                    {
-                        EmergencyBookWidget->SetDisplayMode(LastEmergencyBookDisplayMode);
-                    }
-                }
-                else if (PushState == EAsyncPushWidgetState::AfterPush)
-                {
-                    UE_LOG(LogTemp, Log, TEXT("[EmergencyBook] Push AfterPush widget=%s"), *GetNameSafe(PushedWidget));
-                    bEmergencyBookWidgetPushPending = false;
-                }
-            });
-    }
-}
-
-
-void AEMRPlayerController::CloseEmergencyBook()
-{
-    UE_LOG(LogTemp, Log, TEXT("[EmergencyBook] CloseEmergencyBook called. Widget=%s ClosePending=%s"),
-        *GetNameSafe(EmergencyBookWidget),
-        bEmergencyBookClosePending ? TEXT("true") : TEXT("false"));
-    if (!EmergencyBookWidget)
-    {
-        return;
-    }
-
-    if (bEmergencyBookClosePending)
-    {
-        return;
-    }
-
-    if (!EmergencyBookWidgetStackTag.IsValid())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] EmergencyBookWidgetStackTag not set"));
-        return;
-    }
-
-    if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
-    {
-        bEmergencyBookClosePending = true;
-        UE_LOG(LogTemp, Log, TEXT("[EmergencyBook] RemoveWidgetFromStack stack=%s widget=%s"),
-            *EmergencyBookWidgetStackTag.ToString(),
-            *GetNameSafe(EmergencyBookWidget));
-        UISubsystem->RemoveWidgetFromStack(EmergencyBookWidgetStackTag, EmergencyBookWidget);
-        EmergencyBookWidget = nullptr;
-        bEmergencyBookClosePending = false;
-        UE_LOG(LogTemp, Log, TEXT("[EmergencyBook] CloseEmergencyBook complete"));
-    }
-    else
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] UIManagerSubsystem missing; cannot close EmergencyBook"));
-    }
-}
-
 void AEMRPlayerController::EnsureReticleWidget()
 {
 	if (!IsLocalController() || !ReticleWidgetClass)
@@ -695,9 +568,4 @@ void AEMRPlayerController::CleanupHubUI()
     }
 
     bNightShiftWidgetPushPending = false;
-
-    if (EmergencyBookWidget && EmergencyBookWidget->IsActivated())
-    {
-        CloseEmergencyBook();
-    }
 }
