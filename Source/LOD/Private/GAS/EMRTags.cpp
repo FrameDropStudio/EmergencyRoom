@@ -74,6 +74,10 @@ namespace EMRTags
 		{
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(UseTube, "EMR.Event.LabAnalyzer.UseTube", "Request to use a LabAnalyzer tube");
 		}
+		namespace Intravenous
+		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(UseBag, "EMR.Event.Intravenous.UseBag", "Request to use an IV bag on the IV stand");
+		}
 	}
 
 	// ------------------------------------------------------------------------

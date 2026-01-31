@@ -6,6 +6,8 @@
 #include "Components/ArrowComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/SplineComponent.h"
+#include "Components/SplineMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/EMRDifficultyTuningData.h"
 #include "Data/EMRNightShiftDefinition.h"
@@ -14,11 +16,13 @@
 #include "GameFramework/PlayerController.h"
 #include "GAS/EMRTags.h"
 #include "GameplayEffectTypes.h"
+#include "Interaction/EMRCarryableComponent.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Interaction/EMRTreatmentBed.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "NavigationSystem.h"
+#include "Shop/EMRItemActor.h"
 #include "Subsystems/EMRTreatmentSubsystem.h"
 #include "TimerManager.h"
 
@@ -39,6 +43,32 @@ AEMRIntravenousMedicationStand::AEMRIntravenousMedicationStand()
     CannulaMesh->SetMobility(EComponentMobility::Movable);
     CannulaMesh->SetVisibility(bCannulaActive, true);
     CannulaMesh->SetHiddenInGame(!bCannulaActive);
+
+    BagMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BagMesh"));
+    BagMesh->SetupAttachment(GetRootComponent());
+    BagMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    BagMesh->SetVisibility(false, true);
+    BagMesh->SetHiddenInGame(true);
+
+    BagInteriorMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BagInteriorMesh"));
+    BagInteriorMesh->SetupAttachment(BagMesh);
+    BagInteriorMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    BagInteriorMesh->SetVisibility(false, true);
+    BagInteriorMesh->SetHiddenInGame(true);
+
+    TubeStartAnchor = CreateDefaultSubobject<USceneComponent>(TEXT("TubeStartAnchor"));
+    TubeStartAnchor->SetupAttachment(GetRootComponent());
+
+    TubeSpline = CreateDefaultSubobject<USplineComponent>(TEXT("TubeSpline"));
+    TubeSpline->SetupAttachment(GetRootComponent());
+    TubeSpline->SetClosedLoop(false);
+
+    TubeSplineMesh = CreateDefaultSubobject<USplineMeshComponent>(TEXT("TubeSplineMesh"));
+    TubeSplineMesh->SetupAttachment(GetRootComponent());
+    TubeSplineMesh->SetMobility(EComponentMobility::Movable);
+    TubeSplineMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    TubeSplineMesh->SetVisibility(false, true);
+    TubeSplineMesh->SetHiddenInGame(true);
 
     OperatorLockPoint = CreateDefaultSubobject<UArrowComponent>(TEXT("OperatorLockPoint"));
     OperatorLockPoint->SetupAttachment(GetRootComponent());
@@ -65,11 +95,17 @@ void AEMRIntravenousMedicationStand::BeginPlay()
             InteractableComponent->SetDisplayName(FText::FromString(TEXT("Intravenous Medication")));
         }
     }
+
+    UpdateBagVisuals();
+    UpdateBagFillMaterial();
+    UpdateTubeSpline();
 }
 
 void AEMRIntravenousMedicationStand::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+
+    UpdateTubeSpline();
 
     if (!HasAuthority())
     {
@@ -90,12 +126,40 @@ void AEMRIntravenousMedicationStand::Tick(float DeltaSeconds)
     if (bCompletionPending && (!CurrentPatient || IsPatientLeaving(CurrentPatient)))
     {
         ClearCompletionTimer();
+        StopBagDepletion();
         ForceNetUpdate();
     }
 
     if (bCannulaActive && CurrentPatient && !bCompletionPending && !bCannulaMovementPaused)
     {
         UpdateCannulaMovement(DeltaSeconds);
+    }
+
+    if (bBagDepleting && BagDepleteDuration > 0.0f)
+    {
+        const float TimeSeconds = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+        const float Elapsed = FMath::Max(TimeSeconds - BagDepleteStartTime, 0.0f);
+        const float Alpha = FMath::Clamp(Elapsed / BagDepleteDuration, 0.0f, 1.0f);
+        const float NewFill = FMath::Clamp(BagDepleteStartFill * (1.0f - Alpha), 0.0f, BagDepleteStartFill);
+
+        if (!FMath::IsNearlyEqual(NewFill, BagFillNormalized, KINDA_SMALL_NUMBER))
+        {
+            BagFillNormalized = NewFill;
+            UpdateBagFillMaterial();
+            UpdateBagVisuals();
+        }
+
+        BagFillNetUpdateAccumulator += DeltaSeconds;
+        if (BagFillNetUpdateAccumulator >= BagFillNetUpdateInterval)
+        {
+            BagFillNetUpdateAccumulator = 0.0f;
+            ForceNetUpdate();
+        }
+
+        if (Alpha >= 1.0f)
+        {
+            CompleteBagDepletion();
+        }
     }
 }
 
@@ -109,6 +173,8 @@ void AEMRIntravenousMedicationStand::GetLifetimeReplicatedProps(TArray<FLifetime
     DOREPLIFETIME(AEMRIntravenousMedicationStand, bCannulaActive);
     DOREPLIFETIME(AEMRIntravenousMedicationStand, bCannulaAttached);
     DOREPLIFETIME(AEMRIntravenousMedicationStand, bCompletionPending);
+    DOREPLIFETIME(AEMRIntravenousMedicationStand, bBagInstalled);
+    DOREPLIFETIME(AEMRIntravenousMedicationStand, BagFillNormalized);
 }
 
 FGameplayEventData AEMRIntravenousMedicationStand::GetInteractionEventData_Implementation(AActor* InterActor) const
@@ -188,6 +254,12 @@ void AEMRIntravenousMedicationStand::TryStartTreatment(AEMRPlayerCharacter* Play
         return;
     }
 
+    if (!HasFullBag())
+    {
+        PlayBagCue(MissingBagCueTag, Player);
+        return;
+    }
+
     CurrentOperator = Player;
     LockOperator(Player);
     Player->Client_BeginIVTreatment(this, TreatmentInputMappingContext);
@@ -229,6 +301,10 @@ void AEMRIntravenousMedicationStand::StopTreatment(AEMRPlayerCharacter* Player, 
     bCannulaActive = false;
     bCannulaMovementPaused = false;
     GetWorldTimerManager().ClearTimer(MissPauseTimer);
+    if (bFromCancel)
+    {
+        StopBagDepletion();
+    }
 
     const bool bShouldDetach = bFromCancel || !bCannulaAttached;
     if (bShouldDetach)
@@ -282,6 +358,38 @@ void AEMRIntravenousMedicationStand::HandleConfirmPressed(AEMRPlayerCharacter* P
     StartMissPause();
 }
 
+void AEMRIntravenousMedicationStand::TryInstallBag(AEMRPlayerCharacter* Player, AEMRItemActor* BagActor)
+{
+    if (!HasAuthority() || !Player || !BagActor)
+    {
+        return;
+    }
+
+    if (CurrentOperator || bCompletionPending)
+    {
+        return;
+    }
+
+    if (UEMRCarryableComponent* Carryable = BagActor->FindComponentByClass<UEMRCarryableComponent>())
+    {
+        if (!Carryable->IsCarried() || BagActor->GetAttachParentActor() != Player)
+        {
+            return;
+        }
+    }
+
+    StopBagDepletion();
+    bBagInstalled = true;
+    BagFillNormalized = 1.0f;
+    BagFillNetUpdateAccumulator = 0.0f;
+    UpdateBagFillMaterial();
+    UpdateBagVisuals();
+    PlayBagCue(BagInstalledCueTag, Player);
+    ForceNetUpdate();
+
+    BagActor->Destroy();
+}
+
 void AEMRIntravenousMedicationStand::OnRep_CurrentPatient()
 {
     ApplyCannulaOffset(CannulaOffset);
@@ -323,6 +431,18 @@ void AEMRIntravenousMedicationStand::OnRep_CannulaAttached()
     UpdateCannulaOpacity(bCannulaAttached ? true : IsOffsetWithinTolerance(CannulaOffset));
 }
 
+void AEMRIntravenousMedicationStand::OnRep_BagInstalled()
+{
+    UpdateBagVisuals();
+    UpdateBagFillMaterial();
+}
+
+void AEMRIntravenousMedicationStand::OnRep_BagFill()
+{
+    UpdateBagFillMaterial();
+    UpdateBagVisuals();
+}
+
 void AEMRIntravenousMedicationStand::UpdateCurrentPatient()
 {
     AEMRPatient* BedPatient = AssignedBed ? AssignedBed->GetCurrentPatient() : nullptr;
@@ -335,6 +455,7 @@ void AEMRIntravenousMedicationStand::UpdateCurrentPatient()
 
         CurrentPatient = BedPatient;
         ClearCompletionTimer();
+        StopBagDepletion();
         bCannulaMovementPaused = false;
         GetWorldTimerManager().ClearTimer(MissPauseTimer);
         DetachCannulaFromPatient();
@@ -349,6 +470,8 @@ void AEMRIntravenousMedicationStand::UpdateCurrentPatient()
         bLoggedMissingSocket = false;
         UpdateCannulaVisibility();
         UpdateCannulaOpacity(false);
+        UpdateBagVisuals();
+        UpdateBagFillMaterial();
         ForceNetUpdate();
     }
 }
@@ -615,6 +738,11 @@ bool AEMRIntravenousMedicationStand::HasValidSocket(const AEMRPatient* Patient) 
     return bHasSocket;
 }
 
+bool AEMRIntravenousMedicationStand::HasFullBag() const
+{
+    return bBagInstalled && BagFillNormalized > KINDA_SMALL_NUMBER;
+}
+
 USkeletalMeshComponent* AEMRIntravenousMedicationStand::ResolvePatientMeshFor(const AEMRPatient* Patient) const
 {
     if (!Patient)
@@ -819,6 +947,8 @@ void AEMRIntravenousMedicationStand::StartCompletionTimer()
         }
     }
 
+    StartBagDepletion(DelaySeconds);
+
     GetWorldTimerManager().SetTimer(
         CompletionTimer,
         this,
@@ -836,6 +966,7 @@ void AEMRIntravenousMedicationStand::HandleCompletionTimer()
 
     bCompletionPending = false;
     ClearCompletionTimer();
+    CompleteBagDepletion();
 
     UWorld* World = GetWorld();
     if (!World || !World->GetGameInstance())
@@ -891,4 +1022,249 @@ void AEMRIntravenousMedicationStand::TriggerResultCue(bool bSuccess)
     CueParams.Instigator = CurrentOperator;
     CueParams.SourceObject = this;
     ASC->ExecuteGameplayCue(CueTag, CueParams);
+}
+
+void AEMRIntravenousMedicationStand::PlayBagCue(const FGameplayTag& CueTag, AEMRPlayerCharacter* Player) const
+{
+    if (!Player || !CueTag.IsValid())
+    {
+        return;
+    }
+
+    UAbilitySystemComponent* ASC = Player->GetAbilitySystemComponent();
+    if (!ASC)
+    {
+        return;
+    }
+
+    FGameplayCueParameters CueParams;
+    CueParams.Instigator = Player;
+    CueParams.SourceObject = this;
+    CueParams.EffectCauser = const_cast<AEMRIntravenousMedicationStand*>(this);
+    CueParams.Location = GetActorLocation();
+    ASC->ExecuteGameplayCue(CueTag, CueParams);
+}
+
+void AEMRIntravenousMedicationStand::StartBagDepletion(float DurationSeconds)
+{
+    if (!HasAuthority() || !bBagInstalled)
+    {
+        return;
+    }
+
+    BagFillNormalized = FMath::Clamp(BagFillNormalized, 0.0f, 1.0f);
+    BagDepleteStartFill = BagFillNormalized;
+    BagDepleteDuration = FMath::Max(DurationSeconds, 0.0f);
+    BagDepleteStartTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+    BagFillNetUpdateAccumulator = 0.0f;
+
+    if (BagDepleteDuration <= 0.0f || BagDepleteStartFill <= 0.0f)
+    {
+        CompleteBagDepletion();
+        return;
+    }
+
+    bBagDepleting = true;
+}
+
+void AEMRIntravenousMedicationStand::StopBagDepletion()
+{
+    bBagDepleting = false;
+    BagDepleteDuration = 0.0f;
+    BagDepleteStartTime = 0.0f;
+    BagDepleteStartFill = BagFillNormalized;
+    BagFillNetUpdateAccumulator = 0.0f;
+}
+
+void AEMRIntravenousMedicationStand::CompleteBagDepletion()
+{
+    bBagDepleting = false;
+    BagDepleteDuration = 0.0f;
+    BagDepleteStartTime = 0.0f;
+    BagDepleteStartFill = 0.0f;
+    BagFillNetUpdateAccumulator = 0.0f;
+    BagFillNormalized = 0.0f;
+    UpdateBagFillMaterial();
+    UpdateBagVisuals();
+    ForceNetUpdate();
+}
+
+void AEMRIntravenousMedicationStand::UpdateBagVisuals()
+{
+    const bool bBagVisible = bBagInstalled;
+    if (BagMesh)
+    {
+        BagMesh->SetVisibility(bBagVisible, true);
+        BagMesh->SetHiddenInGame(!bBagVisible);
+    }
+
+    const bool bInteriorVisible = bBagInstalled && BagFillNormalized > KINDA_SMALL_NUMBER;
+    if (BagInteriorMesh)
+    {
+        BagInteriorMesh->SetVisibility(bInteriorVisible, true);
+        BagInteriorMesh->SetHiddenInGame(!bInteriorVisible);
+    }
+
+    UpdateTubeSpline();
+}
+
+void AEMRIntravenousMedicationStand::UpdateBagFillMaterial()
+{
+    if (!BagInteriorMesh)
+    {
+        return;
+    }
+
+    if (!BagInteriorMID)
+    {
+        BagInteriorMID = BagInteriorMesh->CreateDynamicMaterialInstance(0);
+    }
+
+    if (!BagInteriorMID || BagFillParameterName == NAME_None)
+    {
+        return;
+    }
+
+    BagInteriorMID->SetScalarParameterValue(BagFillParameterName, FMath::Clamp(BagFillNormalized, 0.0f, 1.0f));
+}
+
+bool AEMRIntravenousMedicationStand::ShouldShowTube() const
+{
+    if (!bBagInstalled)
+    {
+        return false;
+    }
+
+    if (bTubeRequiresCannula)
+    {
+        return bCannulaActive || bCannulaAttached;
+    }
+
+    return true;
+}
+
+void AEMRIntravenousMedicationStand::UpdateTubeSpline()
+{
+    if (!TubeSpline || !TubeSplineMesh || !CannulaMesh || !GetRootComponent())
+    {
+        return;
+    }
+
+    if (TubeSplineMeshes.IsEmpty())
+    {
+        TubeSplineMeshes.Add(TubeSplineMesh);
+    }
+
+    const bool bShowTube = ShouldShowTube();
+    for (USplineMeshComponent* MeshComponent : TubeSplineMeshes)
+    {
+        if (MeshComponent)
+        {
+            MeshComponent->SetVisibility(bShowTube, true);
+            MeshComponent->SetHiddenInGame(!bShowTube);
+        }
+    }
+
+    if (!bShowTube)
+    {
+        return;
+    }
+
+    const FVector StartWorld = TubeStartAnchor ? TubeStartAnchor->GetComponentLocation() : GetRootComponent()->GetComponentLocation();
+    const FVector EndWorld = CannulaMesh->GetComponentLocation();
+    const FTransform RootTransform = GetRootComponent()->GetComponentTransform();
+
+    const FVector StartLocal = RootTransform.InverseTransformPosition(StartWorld);
+    const FVector EndLocal = RootTransform.InverseTransformPosition(EndWorld);
+    int32 NumPoints = TubeSpline->GetNumberOfSplinePoints();
+    if (NumPoints < 2)
+    {
+        TubeSpline->ClearSplinePoints(false);
+        TubeSpline->AddSplinePoint(StartLocal, ESplineCoordinateSpace::Local, false);
+        TubeSpline->AddSplinePoint(EndLocal, ESplineCoordinateSpace::Local, false);
+        NumPoints = 2;
+    }
+
+    const int32 LastIndex = NumPoints - 1;
+    const FVector SavedStartTangent = TubeSpline->GetTangentAtSplinePoint(0, ESplineCoordinateSpace::Local);
+    const FVector SavedEndTangent = TubeSpline->GetTangentAtSplinePoint(LastIndex, ESplineCoordinateSpace::Local);
+
+    if (bSnapTubeStartToAnchor)
+    {
+        TubeSpline->SetLocationAtSplinePoint(0, StartLocal, ESplineCoordinateSpace::Local, false);
+    }
+
+    TubeSpline->SetLocationAtSplinePoint(LastIndex, EndLocal, ESplineCoordinateSpace::Local, false);
+
+    if (bSnapTubeStartToAnchor)
+    {
+        TubeSpline->SetTangentAtSplinePoint(0, SavedStartTangent, ESplineCoordinateSpace::Local, false);
+    }
+    TubeSpline->SetTangentAtSplinePoint(LastIndex, SavedEndTangent, ESplineCoordinateSpace::Local, false);
+
+    TubeSpline->UpdateSpline();
+
+    const float SplineLength = TubeSpline->GetSplineLength();
+    const float Spacing = FMath::Max(TubeSpacing, 1.0f);
+    const int32 LastSegmentIndex = FMath::Max(0, FMath::FloorToInt(SplineLength / Spacing));
+    const int32 SegmentCount = LastSegmentIndex + 1;
+
+    while (TubeSplineMeshes.Num() < SegmentCount)
+    {
+        const int32 NewIndex = TubeSplineMeshes.Num();
+        const FName MeshName = *FString::Printf(TEXT("TubeSplineMesh_%d"), NewIndex);
+        USplineMeshComponent* NewMesh = NewObject<USplineMeshComponent>(this, MeshName);
+        if (!NewMesh)
+        {
+            break;
+        }
+
+        NewMesh->SetupAttachment(GetRootComponent());
+        NewMesh->SetMobility(EComponentMobility::Movable);
+        NewMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+        if (TubeSplineMesh && TubeSplineMesh->GetStaticMesh())
+        {
+            NewMesh->SetStaticMesh(TubeSplineMesh->GetStaticMesh());
+            const int32 MaterialCount = TubeSplineMesh->GetNumMaterials();
+            for (int32 MaterialIndex = 0; MaterialIndex < MaterialCount; ++MaterialIndex)
+            {
+                NewMesh->SetMaterial(MaterialIndex, TubeSplineMesh->GetMaterial(MaterialIndex));
+            }
+        }
+
+        NewMesh->RegisterComponent();
+        TubeSplineMeshes.Add(NewMesh);
+    }
+
+    for (int32 Index = 0; Index < TubeSplineMeshes.Num(); ++Index)
+    {
+        USplineMeshComponent* MeshComponent = TubeSplineMeshes[Index];
+        if (!MeshComponent)
+        {
+            continue;
+        }
+
+        const bool bSegmentActive = Index < SegmentCount;
+        MeshComponent->SetVisibility(bSegmentActive, true);
+        MeshComponent->SetHiddenInGame(!bSegmentActive);
+        if (!bSegmentActive)
+        {
+            continue;
+        }
+
+        MeshComponent->SetForwardAxis(TubeForwardAxis, true);
+
+        const float StartDistance = FMath::Clamp(static_cast<float>(Index) * Spacing, 0.0f, SplineLength);
+        const float EndDistance = FMath::Clamp(static_cast<float>(Index + 1) * Spacing, 0.0f, SplineLength);
+
+        const FVector StartPos = TubeSpline->GetLocationAtDistanceAlongSpline(StartDistance, ESplineCoordinateSpace::Local);
+        const FVector StartDir = TubeSpline->GetDirectionAtDistanceAlongSpline(StartDistance, ESplineCoordinateSpace::Local);
+        const FVector EndPos = TubeSpline->GetLocationAtDistanceAlongSpline(EndDistance, ESplineCoordinateSpace::Local);
+        const FVector EndDir = TubeSpline->GetDirectionAtDistanceAlongSpline(EndDistance, ESplineCoordinateSpace::Local);
+
+        const FVector StartTan = StartDir * TubeTangent;
+        const FVector EndTan = EndDir * TubeTangent;
+        MeshComponent->SetStartAndEnd(StartPos, StartTan, EndPos, EndTan, true);
+    }
 }

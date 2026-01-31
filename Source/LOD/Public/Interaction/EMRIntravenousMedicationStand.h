@@ -4,15 +4,25 @@
 #include "GameplayTagContainer.h"
 #include "Interfaces/EMRInteractableInterface.h"
 #include "GameFramework/Actor.h"
+#include "Components/SplineMeshComponent.h"
 #include "EMRIntravenousMedicationStand.generated.h"
+
+namespace ESplineMeshAxis
+{
+    enum Type : int;
+}
 
 class UArrowComponent;
 class UInputMappingContext;
 class UEMRInteractableComponent;
 class UMaterialInstanceDynamic;
+class USceneComponent;
 class UStaticMeshComponent;
+class USplineComponent;
+class USplineMeshComponent;
 class AEMRPatient;
 class AEMRPlayerCharacter;
+class AEMRItemActor;
 class AEMRTreatmentBed;
 class USkeletalMeshComponent;
 
@@ -31,6 +41,7 @@ public:
     void TryStartTreatment(AEMRPlayerCharacter* Player);
     void StopTreatment(AEMRPlayerCharacter* Player, bool bFromCancel);
     void HandleConfirmPressed(AEMRPlayerCharacter* Player);
+    void TryInstallBag(AEMRPlayerCharacter* Player, AEMRItemActor* BagActor);
 
     UFUNCTION(BlueprintPure, Category = "EMR|IV|State")
     AEMRPlayerCharacter* GetCurrentOperator() const { return CurrentOperator; }
@@ -40,11 +51,26 @@ public:
     virtual bool IsInteractableEnabled_Implementation() const override;
 
 protected:
-    UPROPERTY(VisibleAnywhere, Category = "EMR|IV|Components")
+    UPROPERTY(BlueprintReadOnly, VisibleAnywhere, Category = "EMR|IV|Components")
     TObjectPtr<UStaticMeshComponent> StandMesh = nullptr;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|IV|Components")
     TObjectPtr<UStaticMeshComponent> CannulaMesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|IV|Components")
+    TObjectPtr<UStaticMeshComponent> BagMesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|IV|Components")
+    TObjectPtr<UStaticMeshComponent> BagInteriorMesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|IV|Components")
+    TObjectPtr<USceneComponent> TubeStartAnchor = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|IV|Components")
+    TObjectPtr<USplineComponent> TubeSpline = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|IV|Components")
+    TObjectPtr<USplineMeshComponent> TubeSplineMesh = nullptr;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|IV|Components")
     TObjectPtr<UArrowComponent> OperatorLockPoint = nullptr;
@@ -85,23 +111,50 @@ protected:
     UPROPERTY(EditAnywhere, Category = "EMR|IV|Cannula")
     FVector CannulaLocationOffset = FVector::ZeroVector;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Cannula", meta = (ClampMin = "0.0"))
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Cannula", meta = (ClampMin = "0.0"))
     float MissPauseDuration = 1.0f;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Cannula")
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Cannula")
     FName CannulaOpacityParameterName = TEXT("Opacity");
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Cannula", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Cannula", meta = (ClampMin = "0.0", ClampMax = "1.0"))
     float CannulaReadyOpacity = 1.0f;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Cannula", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Cannula", meta = (ClampMin = "0.0", ClampMax = "1.0"))
     float CannulaDimOpacity = 0.35f;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Cue", meta = (Categories = "GameplayCue"))
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Bag")
+    FName BagFillParameterName = TEXT("FillAmount");
+
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Bag", meta = (ClampMin = "0.01"))
+    float BagFillNetUpdateInterval = 0.1f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Tube")
+    TEnumAsByte<ESplineMeshAxis::Type> TubeForwardAxis = ESplineMeshAxis::X;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Tube")
+    bool bSnapTubeStartToAnchor = true;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Tube")
+    bool bTubeRequiresCannula = true;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Tube", meta = (ClampMin = "1.0", UIMin = "1.0", DisplayName = "Spacing"))
+    float TubeSpacing = 25.0f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Tube", meta = (ClampMin = "0.0", UIMin = "0.0", DisplayName = "Tangent"))
+    float TubeTangent = 50.0f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Cue", meta = (Categories = "GameplayCue"))
     FGameplayTag SuccessCueTag;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Cue", meta = (Categories = "GameplayCue"))
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Cue", meta = (Categories = "GameplayCue"))
     FGameplayTag FailureCueTag;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag MissingBagCueTag;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag BagInstalledCueTag;
 
     UPROPERTY(ReplicatedUsing = OnRep_CurrentPatient)
     TObjectPtr<AEMRPatient> CurrentPatient = nullptr;
@@ -123,6 +176,12 @@ protected:
 
     UPROPERTY(Replicated)
     bool bCompletionPending = false;
+
+    UPROPERTY(ReplicatedUsing = OnRep_BagInstalled)
+    bool bBagInstalled = false;
+
+    UPROPERTY(ReplicatedUsing = OnRep_BagFill)
+    float BagFillNormalized = 0.0f;
 
     UPROPERTY()
     FTimerHandle CompletionTimer;
@@ -148,6 +207,12 @@ protected:
     UFUNCTION()
     void OnRep_CannulaAttached();
 
+    UFUNCTION()
+    void OnRep_BagInstalled();
+
+    UFUNCTION()
+    void OnRep_BagFill();
+
 private:
     void UpdateCurrentPatient();
     void UpdateCannulaMovement(float DeltaSeconds);
@@ -162,6 +227,7 @@ private:
     bool IsPatientLeaving(const AEMRPatient* Patient) const;
     bool HasValidSocket(const AEMRPatient* Patient) const;
     USkeletalMeshComponent* ResolvePatientMeshFor(const AEMRPatient* Patient) const;
+    bool HasFullBag() const;
 
     void LockOperator(AEMRPlayerCharacter* Player);
     void UnlockOperator(AEMRPlayerCharacter* Player);
@@ -169,6 +235,14 @@ private:
     void HandleCompletionTimer();
     void ClearCompletionTimer();
     void TriggerResultCue(bool bSuccess);
+    void PlayBagCue(const FGameplayTag& CueTag, AEMRPlayerCharacter* Player) const;
+    void StartBagDepletion(float DurationSeconds);
+    void StopBagDepletion();
+    void CompleteBagDepletion();
+    void UpdateBagVisuals();
+    void UpdateBagFillMaterial();
+    void UpdateTubeSpline();
+    bool ShouldShowTube() const;
 
     void StartMissPause();
     void HandleMissPauseTimer();
@@ -180,10 +254,22 @@ private:
     float CannulaNetUpdateAccumulator = 0.0f;
     bool bHasCannulaTarget = false;
     mutable bool bLoggedMissingSocket = false;
+    bool bBagDepleting = false;
+    float BagDepleteStartTime = 0.0f;
+    float BagDepleteDuration = 0.0f;
+    float BagDepleteStartFill = 0.0f;
+    float BagFillNetUpdateAccumulator = 0.0f;
 
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> CannulaMID = nullptr;
 
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> BagInteriorMID = nullptr;
+
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<USplineMeshComponent>> TubeSplineMeshes;
+
     mutable TWeakObjectPtr<USkeletalMeshComponent> CachedPatientMesh;
     mutable TWeakObjectPtr<const AEMRPatient> CachedPatientMeshOwner;
+
 };

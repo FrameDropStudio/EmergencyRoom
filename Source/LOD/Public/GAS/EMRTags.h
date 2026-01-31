@@ -79,6 +79,10 @@ namespace EMRTags
 		{
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(UseTube);
 		}
+		namespace Intravenous
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(UseBag);
+		}
 	}
 
 	// ------------------------------------------------------------------------
