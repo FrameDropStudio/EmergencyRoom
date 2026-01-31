@@ -33,6 +33,8 @@ class AEMRPlayerController : public APlayerController, public IGenericTeamAgentI
 
 
 public:
+        AEMRPlayerController();
+
         // Only called on the server
         virtual void OnPossess(APawn* InPawn) override;
 
@@ -40,6 +42,8 @@ public:
         virtual void AcknowledgePossession(class APawn* InPawn) override;
 
         virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
+
+        void ToggleGameplayMenu();
 
 	
         UFUNCTION(Server, Reliable)
@@ -55,6 +59,10 @@ private:
         void UnbindFromRunState();
         void HandleRunPhaseChanged(EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/);
 		void EnsureReticleWidget();
+        void ShowGameplayMenu();
+        void HideGameplayMenu();
+        UEMRFrontendCommonActivatableWidgetBase* GetActiveGameMenuWidget() const;
+        void EnsureGameHudRootWidget();
 
 
         bool IsInHubPhase() const;
@@ -79,6 +87,26 @@ private:
 	
 		UPROPERTY(EditDefaultsOnly, Category = "EMR|UI", meta = (Categories = "EMR.UI.WidgetStack"))
 		FGameplayTag WidgetStackTag;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI", meta = (Categories = "EMR.UI.WidgetStack"))
+        FGameplayTag GameMenuStackTag;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+        TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> GameMenuWidgetClass;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI", meta = (Categories = "EMR.UI.WidgetStack"))
+        FGameplayTag GameHudStackTag;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+        TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> GameHudRootWidgetClass;
+
+        UPROPERTY(Transient)
+        TObjectPtr<UEMRFrontendCommonActivatableWidgetBase> ActiveGameHudRootWidget = nullptr;
+
+        UPROPERTY(Transient)
+        TObjectPtr<UEMRFrontendCommonActivatableWidgetBase> ActiveGameMenuWidget = nullptr;
+
+        int32 GameMenuPushId = 0;
 
 
         UPROPERTY()

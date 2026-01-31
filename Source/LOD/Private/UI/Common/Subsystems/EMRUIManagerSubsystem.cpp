@@ -177,6 +177,10 @@ void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWi
 {
 	check(!InSoftWidgetClass.IsNull());
 
+	UE_LOG(LogTemp, Log, TEXT("[UIManager] PushSoftWidgetToStackAsync Tag=%s Class=%s"),
+		*InWidgetStackTag.ToString(),
+		*InSoftWidgetClass.ToSoftObjectPath().ToString());
+
 	UAssetManager::Get().GetStreamableManager().RequestAsyncLoad(
 		InSoftWidgetClass.ToSoftObjectPath(),
 		FStreamableDelegate::CreateLambda(
@@ -185,17 +189,25 @@ void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWi
 				UClass* LoadedWidgetClass = InSoftWidgetClass.Get();
 				if (!LoadedWidgetClass)
 				{
+					UE_LOG(LogTemp, Warning, TEXT("[UIManager] PushSoftWidgetToStackAsync failed: LoadedWidgetClass null for %s"),
+						*InSoftWidgetClass.ToSoftObjectPath().ToString());
 					return;
 				}
 
 				if (!CreatedPrimaryLayout)
 				{
+					UE_LOG(LogTemp, Warning, TEXT("[UIManager] PushSoftWidgetToStackAsync failed: PrimaryLayout missing. Tag=%s Class=%s"),
+						*InWidgetStackTag.ToString(),
+						*LoadedWidgetClass->GetPathName());
 					return;
 				}
 
 				UCommonActivatableWidgetContainerBase* FoundWidgetStack = CreatedPrimaryLayout->FindWidgetStackByTag(InWidgetStackTag);
 				if (!FoundWidgetStack)
 				{
+					UE_LOG(LogTemp, Warning, TEXT("[UIManager] PushSoftWidgetToStackAsync failed: Stack not found. Tag=%s Class=%s"),
+						*InWidgetStackTag.ToString(),
+						*LoadedWidgetClass->GetPathName());
 					return;
 				}
 
@@ -206,6 +218,10 @@ void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWi
 						AsyncPushStateCallback(EAsyncPushWidgetState::OnCreatedBeforePush, &CreatedWidgetInstance);
 					}
 					);
+
+				UE_LOG(LogTemp, Log, TEXT("[UIManager] PushSoftWidgetToStackAsync pushed: Tag=%s Widget=%s"),
+					*InWidgetStackTag.ToString(),
+					*GetNameSafe(CreatedWidget));
 
 				AsyncPushStateCallback(EAsyncPushWidgetState::AfterPush, CreatedWidget);
 			}
@@ -261,6 +277,11 @@ void UEMRUIManagerSubsystem::PushConfirmScreenToModalStackAsync(EConfirmScreenTy
 	}
 
 	check(CreatedScreenInfoObject);
+
+	UE_LOG(LogTemp, Log, TEXT("[UIManager] PushConfirmScreenToModalStackAsync Type=%d Title='%s' Message='%s'"),
+		static_cast<int32>(InScreenType),
+		*InScreenTitle.ToString(),
+		*InScreenMessage.ToString());
 
 	PushSoftWidgetToStackAsync(
 		EMRTags::UI::WidgetStack::Modal,

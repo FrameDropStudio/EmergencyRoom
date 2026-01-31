@@ -1,5 +1,6 @@
 #include "Characters/Player/EMRPlayerCharacter.h"
 
+#include "Characters/Player/EMRPlayerController.h"
 #include "Characters/Player/EMRPlayerState.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "AbilitySystemComponent.h"
@@ -325,6 +326,11 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
     EnhancedInputComponent->BindAction(JumpInputAction, ETriggerEvent::Triggered, this, &ACharacter::Jump);
     EnhancedInputComponent->BindAction(LookInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleLookInput);
     EnhancedInputComponent->BindAction(MoveInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleMoveInput);
+
+    if (ToggleGameMenuInputAction)
+    {
+        EnhancedInputComponent->BindAction(ToggleGameMenuInputAction, ETriggerEvent::Started, this, &ThisClass::HandleToggleGameMenuInput);
+    }
 
     if (XRayMoveLeftInputAction)
     {
@@ -825,6 +831,19 @@ void AEMRPlayerCharacter::HandleMoveInput(const FInputActionValue& InputActionVa
 
         AddMovementInput(PlayerControllerRightDirection, InputValue.X);
         AddMovementInput(PlayerControllerForwardDirection, InputValue.Y);
+    }
+}
+
+void AEMRPlayerCharacter::HandleToggleGameMenuInput(const FInputActionValue& InputActionValue)
+{
+    if (!IsLocallyControlled())
+    {
+        return;
+    }
+
+    if (AEMRPlayerController* EMRPlayerController = Cast<AEMRPlayerController>(GetController()))
+    {
+        EMRPlayerController->ToggleGameplayMenu();
     }
 }
 

@@ -21,6 +21,8 @@
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
 #include "Subsystems/EMRLobbyCharacterSelectionSubsystem.h"
+#include "CommonActivatableWidget.h"
+#include "Widgets/CommonActivatableWidgetContainer.h"
 
 namespace
 {
@@ -44,6 +46,12 @@ namespace
 
         return nullptr;
     }
+}
+
+AEMRPlayerController::AEMRPlayerController()
+{
+    GameMenuStackTag = EMRTags::UI::WidgetStack::GameMenu;
+    GameHudStackTag = EMRTags::UI::WidgetStack::GameHud;
 }
 
 
@@ -98,6 +106,16 @@ void AEMRPlayerController::BeginPlay()
         bIsTraveling = false;
         bIgnoreNightShiftWidgetPush = false;
 		EnsureReticleWidget();
+
+        if (PrimaryLayoutWidgetClass.IsValid())
+        {
+            if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+            {
+                CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutWidgetClass.Get());
+            }
+        }
+
+        EnsureGameHudRootWidget();
 
         if (UEMRLobbyCharacterSelectionSubsystem* SelectionSubsystem = GetLocalPlayer() ? GetLocalPlayer()->GetSubsystem<UEMRLobbyCharacterSelectionSubsystem>() : nullptr)
         {
@@ -461,6 +479,167 @@ void AEMRPlayerController::EnsureReticleWidget()
 }
 
 
+
+void AEMRPlayerController::ToggleGameplayMenu()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    if (!GameMenuStackTag.IsValid() || GameMenuWidgetClass.IsNull())
+    {
+        return;
+    }
+
+    if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+    {
+        if (PrimaryLayoutWidgetClass.IsValid())
+        {
+            CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutWidgetClass.Get());
+        }
+    }
+
+    EnsureGameHudRootWidget();
+
+    if (UEMRFrontendCommonActivatableWidgetBase* ActiveWidget = GetActiveGameMenuWidget())
+    {
+        HideGameplayMenu();
+        return;
+    }
+
+    ShowGameplayMenu();
+}
+
+void AEMRPlayerController::ShowGameplayMenu()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    if (!GameMenuStackTag.IsValid() || GameMenuWidgetClass.IsNull())
+    {
+        return;
+    }
+
+    if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+    {
+        const int32 LocalPushId = ++GameMenuPushId;
+        UISubsystem->PushSoftWidgetToStackAsync(
+            GameMenuStackTag,
+            GameMenuWidgetClass,
+            [this, LocalPushId](EAsyncPushWidgetState InPushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+            {
+                if (InPushState != EAsyncPushWidgetState::AfterPush)
+                {
+                    return;
+                }
+
+                if (GameMenuPushId != LocalPushId)
+                {
+                    return;
+                }
+
+                ActiveGameMenuWidget = PushedWidget;
+            });
+    }
+}
+
+void AEMRPlayerController::HideGameplayMenu()
+{
+    ++GameMenuPushId;
+
+    UEMRFrontendCommonActivatableWidgetBase* ActiveWidget = GetActiveGameMenuWidget();
+    if (!ActiveWidget)
+    {
+        ActiveGameMenuWidget = nullptr;
+        return;
+    }
+
+    if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+    {
+        UISubsystem->RemoveWidgetFromStack(GameMenuStackTag, ActiveWidget);
+    }
+
+    if (ActiveGameMenuWidget == ActiveWidget)
+    {
+        ActiveGameMenuWidget = nullptr;
+    }
+}
+
+UEMRFrontendCommonActivatableWidgetBase* AEMRPlayerController::GetActiveGameMenuWidget() const
+{
+    if (!IsLocalController())
+    {
+        return nullptr;
+    }
+
+    if (!GameMenuStackTag.IsValid())
+    {
+        return nullptr;
+    }
+
+    UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this);
+    if (!UISubsystem)
+    {
+        return nullptr;
+    }
+
+    UEMRCommonPrimaryLayoutWidget* PrimaryLayout = UISubsystem->GetPrimaryLayoutWidget();
+    if (!PrimaryLayout)
+    {
+        return nullptr;
+    }
+
+    UCommonActivatableWidgetContainerBase* WidgetStack = PrimaryLayout->FindWidgetStackByTag(GameMenuStackTag);
+    if (!WidgetStack)
+    {
+        return nullptr;
+    }
+
+    UCommonActivatableWidget* ActiveWidget = WidgetStack->GetActiveWidget();
+    return Cast<UEMRFrontendCommonActivatableWidgetBase>(ActiveWidget);
+}
+
+void AEMRPlayerController::EnsureGameHudRootWidget()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    if (!GameHudStackTag.IsValid() || GameHudRootWidgetClass.IsNull())
+    {
+        return;
+    }
+
+    if (IsValid(ActiveGameHudRootWidget))
+    {
+        return;
+    }
+
+    if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+    {
+        if (!UISubsystem->GetPrimaryLayoutWidget())
+        {
+            return;
+        }
+
+        UISubsystem->PushSoftWidgetToStackAsync(
+            GameHudStackTag,
+            GameHudRootWidgetClass,
+            [this](EAsyncPushWidgetState InPushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+            {
+                if (InPushState != EAsyncPushWidgetState::AfterPush)
+                {
+                    return;
+                }
+
+                ActiveGameHudRootWidget = PushedWidget;
+            });
+    }
+}
 
 void AEMRPlayerController::HandlePendingTravelUpdated()
 {

@@ -631,6 +631,10 @@ int32 UEMRLobbySessionSubsystem::GetPublicConnections() const
 
 void UEMRLobbySessionSubsystem::ReturnToFrontend(APlayerController* OwningPC)
 {
+	UE_LOG(LogTemp, Log, TEXT("[LobbySession] ReturnToFrontend called. OwningPC=%s World=%s"),
+		*GetNameSafe(OwningPC),
+		*GetNameSafe(GetWorld()));
+
 	PendingReturnPlayerController = OwningPC;
 	bPendingReturnToFrontend = true;
 
@@ -638,6 +642,7 @@ void UEMRLobbySessionSubsystem::ReturnToFrontend(APlayerController* OwningPC)
 	IOnlineSessionPtr SessionInterface = Subsystem ? Subsystem->GetSessionInterface() : nullptr;
 	if (!SessionInterface.IsValid() || SessionInterface->GetNamedSession(GetLobbySessionName()) == nullptr)
 	{
+		UE_LOG(LogTemp, Log, TEXT("[LobbySession] ReturnToFrontend no active session; traveling to frontend."));
 		TravelToFrontend(OwningPC);
 		bPendingReturnToFrontend = false;
 		PendingReturnPlayerController.Reset();
@@ -645,6 +650,7 @@ void UEMRLobbySessionSubsystem::ReturnToFrontend(APlayerController* OwningPC)
 		return;
 	}
 
+	UE_LOG(LogTemp, Log, TEXT("[LobbySession] ReturnToFrontend destroying session before travel."));
 	DestroySessionInternal();
 }
 
@@ -653,21 +659,25 @@ void UEMRLobbySessionSubsystem::TravelToFrontend(APlayerController* OwningPC)
 	UWorld* World = GetWorld();
 	if (!World)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("[LobbySession] TravelToFrontend failed: World is null."));
 		return;
 	}
 
 	const FName FrontendMap = GetFrontendMapName();
 	if (FrontendMap.IsNone())
 	{
+		UE_LOG(LogTemp, Warning, TEXT("[LobbySession] TravelToFrontend failed: FrontendMapName is None."));
 		return;
 	}
 
 	APlayerController* TravelController = OwningPC ? OwningPC : World->GetFirstPlayerController();
 	if (TravelController && !TravelController->HasAuthority())
 	{
+		UE_LOG(LogTemp, Log, TEXT("[LobbySession] TravelToFrontend: ClientTravel to %s."), *FrontendMap.ToString());
 		TravelController->ClientTravel(FrontendMap.ToString(), TRAVEL_Absolute, false);
 		return;
 	}
 
+	UE_LOG(LogTemp, Log, TEXT("[LobbySession] TravelToFrontend: OpenLevel %s."), *FrontendMap.ToString());
 	UGameplayStatics::OpenLevel(World, FrontendMap);
 }
