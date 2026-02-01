@@ -20,6 +20,7 @@ public class LOD : ModuleRules
 
                 PrivateDependencyModuleNames.AddRange(new string[] { "EnhancedInput",
                         "AnimGraphRuntime",
+                        "CableComponent",
                         "GameplayAbilities",
                         "GameplayTasks",
                         "GameplayTags",

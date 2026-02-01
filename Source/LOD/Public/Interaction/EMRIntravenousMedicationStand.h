@@ -4,13 +4,7 @@
 #include "GameplayTagContainer.h"
 #include "Interfaces/EMRInteractableInterface.h"
 #include "GameFramework/Actor.h"
-#include "Components/SplineMeshComponent.h"
 #include "EMRIntravenousMedicationStand.generated.h"
-
-namespace ESplineMeshAxis
-{
-    enum Type : int;
-}
 
 class UArrowComponent;
 class UInputMappingContext;
@@ -18,8 +12,7 @@ class UEMRInteractableComponent;
 class UMaterialInstanceDynamic;
 class USceneComponent;
 class UStaticMeshComponent;
-class USplineComponent;
-class USplineMeshComponent;
+class UCableComponent;
 class AEMRPatient;
 class AEMRPlayerCharacter;
 class AEMRItemActor;
@@ -67,10 +60,7 @@ protected:
     TObjectPtr<USceneComponent> TubeStartAnchor = nullptr;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|IV|Components")
-    TObjectPtr<USplineComponent> TubeSpline = nullptr;
-
-    UPROPERTY(VisibleAnywhere, Category = "EMR|IV|Components")
-    TObjectPtr<USplineMeshComponent> TubeSplineMesh = nullptr;
+    TObjectPtr<UCableComponent> TubeCable = nullptr;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|IV|Components")
     TObjectPtr<UArrowComponent> OperatorLockPoint = nullptr;
@@ -130,19 +120,25 @@ protected:
     float BagFillNetUpdateInterval = 0.1f;
 
     UPROPERTY(EditAnywhere, Category = "EMR|IV|Tube")
-    TEnumAsByte<ESplineMeshAxis::Type> TubeForwardAxis = ESplineMeshAxis::X;
-
-    UPROPERTY(EditAnywhere, Category = "EMR|IV|Tube")
-    bool bSnapTubeStartToAnchor = true;
-
-    UPROPERTY(EditAnywhere, Category = "EMR|IV|Tube")
     bool bTubeRequiresCannula = true;
 
-    UPROPERTY(EditAnywhere, Category = "EMR|IV|Tube", meta = (ClampMin = "1.0", UIMin = "1.0", DisplayName = "Spacing"))
-    float TubeSpacing = 25.0f;
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Tube")
+    bool bTubeAlwaysVisible = true;
 
-    UPROPERTY(EditAnywhere, Category = "EMR|IV|Tube", meta = (ClampMin = "0.0", UIMin = "0.0", DisplayName = "Tangent"))
-    float TubeTangent = 50.0f;
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Tube")
+    FName TubeEndSocketName = TEXT("cable_socket");
+
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Tube", meta = (ClampMin = "0.0", UIMin = "0.0"))
+    float CableDepleteDurationSeconds = 1.5f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Debug")
+    bool bDebugCannulaTargets = false;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Debug", meta = (ClampMin = "0.01", UIMin = "0.01"))
+    float DebugPointSize = 6.0f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Debug", meta = (ClampMin = "0.1", UIMin = "0.1"))
+    float DebugPointDuration = 2.0f;
 
     UPROPERTY(EditAnywhere, Category = "EMR|IV|Cue", meta = (Categories = "GameplayCue"))
     FGameplayTag SuccessCueTag;
@@ -183,6 +179,9 @@ protected:
     UPROPERTY(ReplicatedUsing = OnRep_BagFill)
     float BagFillNormalized = 0.0f;
 
+    UPROPERTY(ReplicatedUsing = OnRep_CableFill)
+    float CableFillNormalized = 0.0f;
+
     UPROPERTY()
     FTimerHandle CompletionTimer;
 
@@ -213,6 +212,9 @@ protected:
     UFUNCTION()
     void OnRep_BagFill();
 
+    UFUNCTION()
+    void OnRep_CableFill();
+
 private:
     void UpdateCurrentPatient();
     void UpdateCannulaMovement(float DeltaSeconds);
@@ -239,10 +241,16 @@ private:
     void StartBagDepletion(float DurationSeconds);
     void StopBagDepletion();
     void CompleteBagDepletion();
+    void StartCableDepletion(float DurationSeconds);
+    void StopCableDepletion();
+    void CompleteCableDepletion();
+    void UpdateCableFillMaterial();
+    void FinishTreatment();
     void UpdateBagVisuals();
     void UpdateBagFillMaterial();
-    void UpdateTubeSpline();
+    void UpdateTubeCable();
     bool ShouldShowTube() const;
+    void DebugDrawCannulaPoints() const;
 
     void StartMissPause();
     void HandleMissPauseTimer();
@@ -259,6 +267,12 @@ private:
     float BagDepleteDuration = 0.0f;
     float BagDepleteStartFill = 0.0f;
     float BagFillNetUpdateAccumulator = 0.0f;
+    bool bCableDepleting = false;
+    float CableDepleteStartTime = 0.0f;
+    float CableDepleteDuration = 0.0f;
+    float CableDepleteStartFill = 0.0f;
+    float CableFillNetUpdateAccumulator = 0.0f;
+    float PlannedCableDuration = 0.0f;
 
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> CannulaMID = nullptr;
@@ -267,7 +281,10 @@ private:
     TObjectPtr<UMaterialInstanceDynamic> BagInteriorMID = nullptr;
 
     UPROPERTY(Transient)
-    TArray<TObjectPtr<USplineMeshComponent>> TubeSplineMeshes;
+    TObjectPtr<UMaterialInterface> BagInteriorSourceMaterial = nullptr;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> CableMID = nullptr;
 
     mutable TWeakObjectPtr<USkeletalMeshComponent> CachedPatientMesh;
     mutable TWeakObjectPtr<const AEMRPatient> CachedPatientMeshOwner;
