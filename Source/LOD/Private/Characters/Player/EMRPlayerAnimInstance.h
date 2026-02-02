@@ -45,6 +45,9 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Locomotion")
 	TObjectPtr<UAnimSequenceBase> ActiveSeatedAnimation = nullptr;
 
+	UPROPERTY(BlueprintReadOnly, Category = "Locomotion")
+	bool bLookingAtWatch = false;
+
 
 	
         UPROPERTY(BlueprintReadOnly, Category = "Character")
@@ -55,23 +58,5 @@ public:
 
         UPROPERTY(BlueprintReadOnly, Category = "Character")
         FVector LookTargetLocation;
-
-        UPROPERTY(BlueprintReadOnly, Category = "Ultrasound")
-        bool bUltrasoundExamActive = false;
-
-        UPROPERTY(BlueprintReadOnly, Category = "Ultrasound")
-        FVector UltrasoundHandTargetLocation = FVector::ZeroVector;
-
-        UPROPERTY(BlueprintReadOnly, Category = "Ultrasound")
-        FRotator UltrasoundHandTargetRotation = FRotator::ZeroRotator;
-
-        UPROPERTY(BlueprintReadOnly, Category = "Ultrasound")
-        FVector UltrasoundHandTargetLocationCS = FVector::ZeroVector;
-
-        UPROPERTY(BlueprintReadOnly, Category = "Ultrasound")
-        FRotator UltrasoundHandTargetRotationCS = FRotator::ZeroRotator;
-
-        UPROPERTY(BlueprintReadOnly, Category = "Ultrasound")
-        FVector UltrasoundElbowTargetLocationCS = FVector::ZeroVector;
 
 };

@@ -103,6 +103,12 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|View")
     FVector GetLookTargetLocation() const { return LookTargetLocation; }
 
+	UFUNCTION(BlueprintPure, Category = "EMR|Watch")
+	bool IsLookingAtWatch() const { return bLookingAtWatch; }
+
+	UFUNCTION(BlueprintPure, Category = "EMR|Watch")
+	bool CanUseWatch() const;
+
     void HandleToggleWatchAbility();
 
     UFUNCTION(Server, Reliable)
@@ -209,27 +215,6 @@ public:
     UFUNCTION(Client, Reliable)
     void Client_EndLabAnalyzerExam(AEMRLabAnalyzerMachine* Machine);
 
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
-    bool IsUltrasoundExamActive() const { return bUltrasoundExamActive; }
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
-    FVector GetUltrasoundHandTargetLocation() const { return UltrasoundHandTargetLocation; }
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
-    FRotator GetUltrasoundHandTargetRotation() const { return UltrasoundHandTargetRotation; }
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
-    FVector GetUltrasoundHandTargetLocationCS() const { return UltrasoundHandTargetLocationCS; }
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
-    FRotator GetUltrasoundHandTargetRotationCS() const { return UltrasoundHandTargetRotationCS; }
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
-    FVector GetUltrasoundElbowTargetLocationCS() const { return UltrasoundElbowTargetLocationCS; }
-
-    void SetUltrasoundHandTarget(const FVector& WorldLocation, const FRotator& WorldRotation);
-    void ClearUltrasoundHandTarget();
 
     UFUNCTION()
     void OnRep_IsSeated();
@@ -365,53 +350,23 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
 	TObjectPtr<UWidgetComponent> FirstPersonCarriedItemWidget = nullptr;
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
-	TObjectPtr<USkeletalMeshComponent> FirstPersonWatchProxyMesh = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
-	TObjectPtr<UWidgetComponent> FirstPersonWatchWidget = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
-	TObjectPtr<UStaticMeshComponent> FirstPersonWatchMesh = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
-	FTransform FirstPersonWatchProxyTransform = FTransform::Identity;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
-	TSubclassOf<UUserWidget> FirstPersonWatchWidgetClass = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
-	FTransform FirstPersonWatchWidgetTransform = FTransform::Identity;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
-	FName WatchWidgetSocketName = NAME_None;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
-	FName FirstPersonWatchMeshSocketName = NAME_None;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
-	FTransform FirstPersonWatchMeshTransform = FTransform::Identity;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
-	bool bCopyThirdPersonWatchMeshToProxy = true;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
-	TArray<FName> WatchProxyHiddenBones;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
-	TArray<FName> WatchProxyVisibleBoneRoots;
-
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|ThirdPerson")
 	TObjectPtr<UStaticMeshComponent> ThirdPersonWatchMesh = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch")
+	TObjectPtr<UWidgetComponent> WatchWidgetComponent = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch")
+	TSubclassOf<UUserWidget> WatchWidgetClass = nullptr;
+
+	UPROPERTY(EditAnywhere, Category = "EMR|Watch")
+	FTransform WatchWidgetTransform = FTransform::Identity;
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|ThirdPerson")
 	FName ThirdPersonWatchSocketName = NAME_None;
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|ThirdPerson")
 	FTransform ThirdPersonWatchMeshTransform = FTransform::Identity;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|Debug")
-	bool bWatchProxyDebugLogs = false;
 
 
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Placement")
@@ -476,8 +431,6 @@ void AddGameplayMappingContext() const;
     void SetInputEnabled(const bool bIsEnabled);
 
     void InitializeFirstPersonCarriedItemMesh();
-	void InitializeFirstPersonWatchProxy();
-	void InitializeFirstPersonWatchMesh();
 	void InitializeThirdPersonWatchMesh();
     void StartCarriedItemRefreshTimer();
     void StopCarriedItemRefreshTimer();
@@ -518,12 +471,11 @@ void AddGameplayMappingContext() const;
 	AEMRReceptionMachine* FindSeatedReceptionMachine() const;
     AEMRHubTabletActor* ResolveOwnedHubTablet() const;
 	void UpdateHubRotationBehavior(const AEMRNightShiftGameState* RunGS);
-	bool CanUseWatch() const;
-	void ToggleWatchView();
-	void SetWatchViewEnabled(bool bEnabled);
 	void UpdateWatchAvailability(const AEMRNightShiftGameState* RunGS);
 	void HandleWatchOvertimeStarted();
 	void PlayWatchOvertimeCue();
+	void SetLookingAtWatch(bool bEnabled);
+
 
 	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
@@ -606,27 +558,6 @@ void AddGameplayMappingContext() const;
 
 
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|IK")
-    FName UltrasoundElbowTargetSocketName = NAME_None;
-
-    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|State")
-    bool bUltrasoundExamActive = false;
-
-    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|State")
-    FVector UltrasoundHandTargetLocation = FVector::ZeroVector;
-
-    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|State")
-    FRotator UltrasoundHandTargetRotation = FRotator::ZeroRotator;
-
-    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|State")
-    FVector UltrasoundHandTargetLocationCS = FVector::ZeroVector;
-
-    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|State")
-    FRotator UltrasoundHandTargetRotationCS = FRotator::ZeroRotator;
-
-    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|State")
-    FVector UltrasoundElbowTargetLocationCS = FVector::ZeroVector;
-
 
     bool bXRayMoveLeft = false;
     bool bXRayMoveRight = false;
@@ -665,11 +596,9 @@ void AddGameplayMappingContext() const;
 	TObjectPtr<UMaterialInstanceDynamic> PlacementPreviewMID = nullptr;
 
 	bool bPlacementPreviewActive = false;
-	bool bIsWatchViewActive = false;
-	bool bHasWarnedMissingWatchMesh = false;
+	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Watch", meta = (AllowPrivateAccess = "true"))
+	bool bLookingAtWatch = false;
 	bool bHasWarnedMissingThirdPersonWatchMesh = false;
-	bool bHasWarnedMissingFirstPersonWatchMesh = false;
-	bool bHasWarnedMissingWatchSocket = false;
 	bool bHasWarnedMissingThirdPersonWatchSocket = false;
 
 	UPROPERTY()
@@ -681,6 +610,9 @@ void AddGameplayMappingContext() const;
 	FDelegateHandle WatchOvertimeHandle;
 
 	mutable TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
+
+	UFUNCTION(Server, Reliable)
+	void ServerSetLookingAtWatch(bool bInLookingAtWatch);
 
 	
 

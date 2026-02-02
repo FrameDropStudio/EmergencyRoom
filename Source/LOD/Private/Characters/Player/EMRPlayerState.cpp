@@ -2,9 +2,34 @@
 
 #include "GAS/EMRAbilitySystemComponent.h"
 #include "AbilitySystemComponent.h"
+#include "Characters/Player/EMRPlayerCharacter.h"
 #include "Framework/EMRLobbyGameState.h"
 #include "Lobby/EMRLobbyCharacterCatalog.h"
 #include "Net/UnrealNetwork.h"
+#include "Components/SkeletalMeshComponent.h"
+
+namespace
+{
+    void UpdateAbilityActorInfoMesh(UAbilitySystemComponent* ASC, APawn* InPawn)
+    {
+        if (!ASC || !InPawn)
+        {
+            return;
+        }
+
+        AEMRPlayerCharacter* PlayerCharacter = Cast<AEMRPlayerCharacter>(InPawn);
+        USkeletalMeshComponent* MeshComponent = PlayerCharacter ? PlayerCharacter->GetPlayerMeshComponentForSeating() : nullptr;
+        if (!MeshComponent && InPawn)
+        {
+            MeshComponent = InPawn->FindComponentByClass<USkeletalMeshComponent>();
+        }
+
+        if (MeshComponent && ASC->AbilityActorInfo.IsValid())
+        {
+            ASC->AbilityActorInfo->SkeletalMeshComponent = MeshComponent;
+        }
+    }
+}
 
 
 AEMRPlayerState::AEMRPlayerState()
@@ -62,6 +87,7 @@ void AEMRPlayerState::InitializeAbilitySystemForPawn(APawn* InPawn)
 
     // Init ASC with PlayerState as Owner and Pawn as Avatar
     AbilitySystemComponent->InitAbilityActorInfo(this, InPawn);
+    UpdateAbilityActorInfoMesh(AbilitySystemComponent, InPawn);
 
     // Mark as ready and replicate
     bAbilityActorInfoReady = true;
@@ -108,6 +134,7 @@ void AEMRPlayerState::TryInitAbilityActorInfo()
     if (OwnerPawn && AbilitySystemComponent->GetAvatarActor() == nullptr)
     {
         AbilitySystemComponent->InitAbilityActorInfo(this, OwnerPawn);
+        UpdateAbilityActorInfoMesh(AbilitySystemComponent, OwnerPawn);
     }
 }
 

@@ -3,6 +3,10 @@
 #include "GAS/Abilities/EMRGameplayAbility.h"
 #include "EMRGameplayAbility_ToggleWatch.generated.h"
 
+class UAbilityTask_PlayMontageAndWait;
+class UAbilityTask_WaitInputPress;
+class UAnimMontage;
+
 UCLASS()
 class LOD_API UEMRGameplayAbility_ToggleWatch : public UEMRGameplayAbility
 {
@@ -16,4 +20,29 @@ public:
         const FGameplayAbilityActorInfo* ActorInfo,
         const FGameplayAbilityActivationInfo ActivationInfo,
         const FGameplayEventData* TriggerEventData) override;
+
+private:
+    UFUNCTION()
+    void HandleWatchMontageCompleted();
+
+    UFUNCTION()
+    void HandleWatchMontageCancelled();
+
+    UFUNCTION()
+    void HandleInputPressed(float TimeWaited);
+
+    void BeginWaitForInput();
+    void StartWatchMontage(bool bReverse, bool bReuseCurrentPosition);
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch")
+    TObjectPtr<UAnimMontage> ToggleWatchMontage = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch", meta = (ClampMin = "0.05"))
+    float ToggleReturnTime = 0.35f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch", meta = (ClampMin = "1.0"))
+    float MaxTogglePlayRate = 6.0f;
+
+    TWeakObjectPtr<UAbilityTask_PlayMontageAndWait> ActiveMontageTask;
+    TWeakObjectPtr<UAbilityTask_WaitInputPress> InputPressTask;
 };

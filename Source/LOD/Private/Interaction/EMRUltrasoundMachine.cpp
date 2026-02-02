@@ -360,7 +360,6 @@ void AEMRUltrasoundMachine::OnRep_CurrentOperator()
 {
     if (CachedPreviousOperator.IsValid() && CachedPreviousOperator.Get() != CurrentOperator)
     {
-        CachedPreviousOperator->ClearUltrasoundHandTarget();
     }
 
     if (CurrentOperator)

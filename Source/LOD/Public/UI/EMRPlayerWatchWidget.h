@@ -40,7 +40,7 @@ private:
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> Text_TimeHours;
 
-    UPROPERTY(meta = (BindWidget))
+    UPROPERTY(meta = (BindWidgetOptional))
     TObjectPtr<UTextBlock> Text_TimeMinutes;
 
     UPROPERTY(meta = (BindWidgetOptional))

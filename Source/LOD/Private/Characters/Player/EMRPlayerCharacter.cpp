@@ -210,51 +210,23 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
 		FirstPersonCarriedItemWidget->SetWindowFocusable(false);
 	}
 
-	FirstPersonWatchProxyMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("FirstPersonWatchProxyMesh"));
-	if (FirstPersonWatchProxyMesh)
-	{
-		FirstPersonWatchProxyMesh->SetupAttachment(Camera);
-		FirstPersonWatchProxyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		FirstPersonWatchProxyMesh->SetGenerateOverlapEvents(false);
-		FirstPersonWatchProxyMesh->SetHiddenInGame(true);
-		FirstPersonWatchProxyMesh->SetOnlyOwnerSee(true);
-		FirstPersonWatchProxyMesh->SetCastShadow(false);
-		FirstPersonWatchProxyMesh->bCastDynamicShadow = false;
-	}
-
-	FirstPersonWatchMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FirstPersonWatchMesh"));
-	if (FirstPersonWatchMesh)
-	{
-		FirstPersonWatchMesh->SetupAttachment(FirstPersonWatchProxyMesh);
-		FirstPersonWatchMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		FirstPersonWatchMesh->SetGenerateOverlapEvents(false);
-		FirstPersonWatchMesh->SetHiddenInGame(true);
-		FirstPersonWatchMesh->SetOnlyOwnerSee(true);
-		FirstPersonWatchMesh->SetCastShadow(false);
-		FirstPersonWatchMesh->bCastDynamicShadow = false;
-	}
-
-	FirstPersonWatchWidget = CreateDefaultSubobject<UWidgetComponent>(TEXT("FirstPersonWatchWidget"));
-	if (FirstPersonWatchWidget)
-	{
-		FirstPersonWatchWidget->SetupAttachment(FirstPersonWatchProxyMesh);
-		FirstPersonWatchWidget->SetWidgetSpace(EWidgetSpace::World);
-		FirstPersonWatchWidget->SetDrawAtDesiredSize(true);
-		FirstPersonWatchWidget->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		FirstPersonWatchWidget->SetGenerateOverlapEvents(false);
-		FirstPersonWatchWidget->SetHiddenInGame(true);
-		FirstPersonWatchWidget->SetOnlyOwnerSee(true);
-		FirstPersonWatchWidget->SetCastShadow(false);
-		FirstPersonWatchWidget->bCastDynamicShadow = false;
-		FirstPersonWatchWidget->SetWindowFocusable(false);
-	}
-
 	ThirdPersonWatchMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ThirdPersonWatchMesh"));
 	if (ThirdPersonWatchMesh)
 	{
 		ThirdPersonWatchMesh->SetupAttachment(GetRootComponent());
 		ThirdPersonWatchMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		ThirdPersonWatchMesh->SetGenerateOverlapEvents(false);
+	}
+
+	WatchWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("WatchWidgetComponent"));
+	if (WatchWidgetComponent)
+	{
+		WatchWidgetComponent->SetupAttachment(ThirdPersonWatchMesh);
+		WatchWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
+		WatchWidgetComponent->SetDrawAtDesiredSize(true);
+		WatchWidgetComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		WatchWidgetComponent->SetGenerateOverlapEvents(false);
+		WatchWidgetComponent->SetWindowFocusable(false);
 	}
 
 
@@ -351,7 +323,6 @@ void AEMRPlayerCharacter::BeginPlay()
     }
 
     InitializeFirstPersonCarriedItemMesh();
-	InitializeFirstPersonWatchProxy();
 	InitializeThirdPersonWatchMesh();
         InitializeHubTabletComponent();
         BindToHubTabletState();
@@ -383,7 +354,6 @@ void AEMRPlayerCharacter::PawnClientRestart()
     }
 
     InitializeFirstPersonCarriedItemMesh();
-	InitializeFirstPersonWatchProxy();
 	InitializeThirdPersonWatchMesh();
         InitializeHubTabletComponent();
         BindToHubTabletState();
@@ -523,10 +493,51 @@ void AEMRPlayerCharacter::HandleToggleWatchAbility()
 {
 	if (!IsLocallyControlled())
 	{
+		UE_LOG(LogTemp, Warning, TEXT("[Watch] HandleToggleWatchAbility ignored: not locally controlled."));
 		return;
 	}
 
-	ToggleWatchView();
+	if (!CanUseWatch())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Watch] HandleToggleWatchAbility blocked: CanUseWatch false."));
+		return;
+	}
+
+	const bool bDesired = !bLookingAtWatch;
+	UE_LOG(LogTemp, Log, TEXT("[Watch] Toggle requested. Desired=%d Authority=%d"), bDesired ? 1 : 0, HasAuthority() ? 1 : 0);
+	if (HasAuthority())
+	{
+		SetLookingAtWatch(bDesired);
+	}
+	else
+	{
+		ServerSetLookingAtWatch(bDesired);
+	}
+}
+
+void AEMRPlayerCharacter::SetLookingAtWatch(bool bEnabled)
+{
+	if (bLookingAtWatch == bEnabled)
+	{
+		UE_LOG(LogTemp, Verbose, TEXT("[Watch] SetLookingAtWatch no-op. Value=%d"), bEnabled ? 1 : 0);
+		return;
+	}
+
+	bLookingAtWatch = bEnabled;
+	UE_LOG(LogTemp, Log, TEXT("[Watch] SetLookingAtWatch -> %d"), bEnabled ? 1 : 0);
+}
+
+void AEMRPlayerCharacter::ServerSetLookingAtWatch_Implementation(bool bInLookingAtWatch)
+{
+	if (!CanUseWatch())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Watch] ServerSetLookingAtWatch blocked: CanUseWatch false."));
+		SetLookingAtWatch(false);
+		return;
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[Watch] ServerSetLookingAtWatch -> %d"), bInLookingAtWatch ? 1 : 0);
+	SetLookingAtWatch(bInLookingAtWatch);
 }
 
 
@@ -546,6 +557,7 @@ void AEMRPlayerCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
     DOREPLIFETIME(AEMRPlayerCharacter, bIsSeated);
     DOREPLIFETIME(AEMRPlayerCharacter, SeatedAnimationTag);
     DOREPLIFETIME_CONDITION(AEMRPlayerCharacter, LookTargetLocation, COND_SkipOwner);
+	DOREPLIFETIME(AEMRPlayerCharacter, bLookingAtWatch);
 }
 
 void AEMRPlayerCharacter::SetIsSeated(bool bInIsSeated)
@@ -989,9 +1001,7 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
 
     if (AbilityInputID == EAbilityInputID::Confirm)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] Confirm input pressed (%s) ultrasound=%d"),
-            *GetName(),
-            bUltrasoundExamActive ? 1 : 0);
+        UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] Confirm input pressed (%s)"), *GetName());
         if (!IsLocallyControlled())
         {
             return;
@@ -1682,56 +1692,6 @@ void AEMRPlayerCharacter::Server_NotifyUltrasoundCompletionCueFinished_Implement
 }
 
 
-void AEMRPlayerCharacter::SetUltrasoundHandTarget(const FVector& WorldLocation, const FRotator& WorldRotation)
-{
-    bUltrasoundExamActive = true;
-    UltrasoundHandTargetLocation = WorldLocation;
-    UltrasoundHandTargetRotation = WorldRotation;
-
-    USkeletalMeshComponent* PlayerMesh = GetPlayerMeshComponentForSeating();
-    if (!PlayerMesh)
-    {
-        PlayerMesh = GetMesh();
-    }
-
-    if (PlayerMesh)
-    {
-        const FTransform MeshTransform = PlayerMesh->GetComponentTransform();
-        UltrasoundHandTargetLocationCS = MeshTransform.InverseTransformPosition(WorldLocation);
-        UltrasoundHandTargetRotationCS = MeshTransform.InverseTransformRotation(WorldRotation.Quaternion()).Rotator();
-
-        bool bSetElbowTarget = false;
-        if (UltrasoundElbowTargetSocketName != NAME_None
-            && PlayerMesh->DoesSocketExist(UltrasoundElbowTargetSocketName))
-        {
-            const FTransform ElbowSocketCS =
-                PlayerMesh->GetSocketTransform(UltrasoundElbowTargetSocketName, RTS_Component);
-            UltrasoundElbowTargetLocationCS = ElbowSocketCS.GetLocation();
-            bSetElbowTarget = true;
-        }
-        if (!bSetElbowTarget)
-        {
-            UltrasoundElbowTargetLocationCS = FVector::ZeroVector;
-        }
-    }
-    else
-    {
-        UltrasoundHandTargetLocationCS = WorldLocation;
-        UltrasoundHandTargetRotationCS = WorldRotation;
-        UltrasoundElbowTargetLocationCS = FVector::ZeroVector;
-    }
-}
-
-void AEMRPlayerCharacter::ClearUltrasoundHandTarget()
-{
-    bUltrasoundExamActive = false;
-    UltrasoundHandTargetLocation = FVector::ZeroVector;
-    UltrasoundHandTargetRotation = FRotator::ZeroRotator;
-    UltrasoundHandTargetLocationCS = FVector::ZeroVector;
-    UltrasoundHandTargetRotationCS = FRotator::ZeroRotator;
-    UltrasoundElbowTargetLocationCS = FVector::ZeroVector;
-}
-
 void AEMRPlayerCharacter::Client_BeginXRayExam_Implementation(AEMRXRayMachine* Machine, UInputMappingContext* ExamIMC)
 {
     ActiveXRayMachine = Machine;
@@ -1890,8 +1850,6 @@ void AEMRPlayerCharacter::Client_EndUltrasoundExam_Implementation(AEMRUltrasound
 {
     ResetUltrasoundMoveInput();
     ResetUltrasoundAdjustInput();
-
-    ClearUltrasoundHandTarget();
 
     if (IsLocallyControlled())
     {
@@ -2477,357 +2435,12 @@ void AEMRPlayerCharacter::InitializeFirstPersonCarriedItemMesh()
     }
 }
 
-void AEMRPlayerCharacter::InitializeFirstPersonWatchProxy()
-{
-	if (bWatchProxyDebugLogs)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[Watch] Init proxy start: Local=%d ProxyMesh=%s Widget=%s VisibleRoots=%d HiddenBones=%d ProxyTransform=%s"),
-			IsLocallyControlled() ? 1 : 0,
-			*GetNameSafe(FirstPersonWatchProxyMesh),
-			*GetNameSafe(FirstPersonWatchWidget),
-			WatchProxyVisibleBoneRoots.Num(),
-			WatchProxyHiddenBones.Num(),
-			*FirstPersonWatchProxyTransform.ToString());
-	}
-
-	if (FirstPersonWatchProxyMesh)
-	{
-		FirstPersonWatchProxyMesh->SetHiddenInGame(true);
-		FirstPersonWatchProxyMesh->SetVisibility(false, true);
-	}
-
-	if (FirstPersonWatchWidget)
-	{
-		FirstPersonWatchWidget->SetHiddenInGame(true);
-		FirstPersonWatchWidget->SetVisibility(false);
-	}
-
-	if (!IsLocallyControlled())
-	{
-		if (bWatchProxyDebugLogs)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[Watch] Init proxy aborted: not locally controlled."));
-		}
-		return;
-	}
-
-	USkeletalMeshComponent* SourceMesh = ResolvePlayerMeshComponent();
-	if (!SourceMesh)
-	{
-		SourceMesh = GetMesh();
-	}
-
-	if (!SourceMesh || !SourceMesh->GetSkeletalMeshAsset())
-	{
-		if (!bHasWarnedMissingWatchMesh)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[Watch] Missing player mesh for watch proxy on %s."), *GetNameSafe(this));
-			bHasWarnedMissingWatchMesh = true;
-		}
-		return;
-	}
-
-	if (bWatchProxyDebugLogs)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[Watch] Source mesh resolved: %s SkeletalAsset=%s"),
-			*GetNameSafe(SourceMesh),
-			*GetNameSafe(SourceMesh ? SourceMesh->GetSkeletalMeshAsset() : nullptr));
-	}
-
-	bHasWarnedMissingWatchMesh = false;
-
-	USkeletalMesh* ProxyMeshAsset = SourceMesh->GetSkeletalMeshAsset();
-	if (FirstPersonWatchProxyMesh && ProxyMeshAsset)
-	{
-		FirstPersonWatchProxyMesh->SetSkeletalMesh(ProxyMeshAsset);
-		const bool bWantsBoneFiltering = WatchProxyVisibleBoneRoots.Num() > 0 || WatchProxyHiddenBones.Num() > 0;
-		if (bWantsBoneFiltering)
-		{
-			FirstPersonWatchProxyMesh->SetLeaderPoseComponent(nullptr);
-			UClass* SourceAnimClass = SourceMesh->GetAnimClass();
-			if (SourceAnimClass)
-			{
-				FirstPersonWatchProxyMesh->SetAnimationMode(EAnimationMode::Type::AnimationBlueprint);
-				FirstPersonWatchProxyMesh->SetAnimInstanceClass(SourceAnimClass);
-			}
-			else if (bWatchProxyDebugLogs)
-			{
-				UE_LOG(LogTemp, Warning, TEXT("[Watch] Bone filtering enabled but source AnimClass is null; proxy will stay in ref pose."));
-			}
-
-			if (bWatchProxyDebugLogs)
-			{
-				UE_LOG(LogTemp, Warning, TEXT("[Watch] Leader pose disabled for bone filtering. AnimClass=%s"),
-					*GetNameSafe(SourceAnimClass));
-			}
-		}
-		else
-		{
-			FirstPersonWatchProxyMesh->SetLeaderPoseComponent(SourceMesh, true, false);
-			if (bWatchProxyDebugLogs)
-			{
-				UE_LOG(LogTemp, Warning, TEXT("[Watch] Leader pose enabled (no bone filtering)."));
-			}
-		}
-		FirstPersonWatchProxyMesh->SetRelativeTransform(FirstPersonWatchProxyTransform);
-
-		const int32 MaterialCount = SourceMesh->GetNumMaterials();
-		if (bWatchProxyDebugLogs)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[Watch] Proxy mesh set: %s Materials=%d"), *GetNameSafe(ProxyMeshAsset), MaterialCount);
-		}
-		for (int32 MaterialIndex = 0; MaterialIndex < MaterialCount; ++MaterialIndex)
-		{
-			FirstPersonWatchProxyMesh->SetMaterial(MaterialIndex, SourceMesh->GetMaterial(MaterialIndex));
-		}
-
-		if (WatchProxyVisibleBoneRoots.Num() > 0)
-		{
-			const FReferenceSkeleton& RefSkeleton = ProxyMeshAsset->GetRefSkeleton();
-			const int32 BoneCount = RefSkeleton.GetNum();
-			TSet<int32> RootIndexSet;
-			TSet<int32> AncestorIndexSet;
-
-			if (bWatchProxyDebugLogs)
-			{
-				UE_LOG(LogTemp, Warning, TEXT("[Watch] Visible roots requested (%d). BoneCount=%d"), WatchProxyVisibleBoneRoots.Num(), BoneCount);
-			}
-
-			for (const FName& RootName : WatchProxyVisibleBoneRoots)
-			{
-				if (RootName.IsNone())
-				{
-					continue;
-				}
-
-				const int32 RootIndex = RefSkeleton.FindBoneIndex(RootName);
-				if (RootIndex != INDEX_NONE)
-				{
-					if (bWatchProxyDebugLogs)
-					{
-						UE_LOG(LogTemp, Warning, TEXT("[Watch] Visible root '%s' resolved to index %d."), *RootName.ToString(), RootIndex);
-					}
-					RootIndexSet.Add(RootIndex);
-					int32 AncestorIndex = RootIndex;
-					while (AncestorIndex != INDEX_NONE)
-					{
-						AncestorIndexSet.Add(AncestorIndex);
-						AncestorIndex = RefSkeleton.GetParentIndex(AncestorIndex);
-					}
-				}
-				else
-				{
-					UE_LOG(LogTemp, Warning, TEXT("[Watch] Visible root bone '%s' not found on %s."), *RootName.ToString(), *GetNameSafe(ProxyMeshAsset));
-				}
-			}
-
-			if (RootIndexSet.Num() > 0)
-			{
-				int32 HiddenCount = 0;
-				int32 KeptCount = 0;
-				for (int32 BoneIndex = 0; BoneIndex < BoneCount; ++BoneIndex)
-				{
-					bool bKeepBone = AncestorIndexSet.Contains(BoneIndex);
-					if (!bKeepBone)
-					{
-						int32 ParentIndex = BoneIndex;
-						while (ParentIndex != INDEX_NONE)
-						{
-							if (RootIndexSet.Contains(ParentIndex))
-							{
-								bKeepBone = true;
-								break;
-							}
-							ParentIndex = RefSkeleton.GetParentIndex(ParentIndex);
-						}
-					}
-
-					if (!bKeepBone)
-					{
-						FirstPersonWatchProxyMesh->HideBoneByName(RefSkeleton.GetBoneName(BoneIndex), EPhysBodyOp::PBO_None);
-						++HiddenCount;
-					}
-					else
-					{
-						++KeptCount;
-					}
-				}
-				if (bWatchProxyDebugLogs)
-				{
-					UE_LOG(LogTemp, Warning, TEXT("[Watch] Bone filtering complete: Kept=%d Hidden=%d"), KeptCount, HiddenCount);
-				}
-			}
-			else
-			{
-				UE_LOG(LogTemp, Warning, TEXT("[Watch] No valid visible root bones provided on %s. Falling back to WatchProxyHiddenBones."), *GetNameSafe(this));
-				for (const FName& BoneName : WatchProxyHiddenBones)
-				{
-					if (!BoneName.IsNone())
-					{
-						if (bWatchProxyDebugLogs)
-						{
-							UE_LOG(LogTemp, Warning, TEXT("[Watch] Hiding bone '%s' (fallback list)."), *BoneName.ToString());
-						}
-						FirstPersonWatchProxyMesh->HideBoneByName(BoneName, EPhysBodyOp::PBO_None);
-					}
-				}
-			}
-		}
-		else
-		{
-			for (const FName& BoneName : WatchProxyHiddenBones)
-			{
-				if (!BoneName.IsNone())
-				{
-					if (bWatchProxyDebugLogs)
-					{
-						UE_LOG(LogTemp, Warning, TEXT("[Watch] Hiding bone '%s'."), *BoneName.ToString());
-					}
-					FirstPersonWatchProxyMesh->HideBoneByName(BoneName, EPhysBodyOp::PBO_None);
-				}
-			}
-		}
-	}
-	else if (bWatchProxyDebugLogs)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[Watch] Proxy mesh not set. FirstPersonWatchProxyMesh=%s ProxyMeshAsset=%s"),
-			*GetNameSafe(FirstPersonWatchProxyMesh),
-			*GetNameSafe(ProxyMeshAsset));
-	}
-
-	if (FirstPersonWatchWidget)
-	{
-		if (FirstPersonWatchWidgetClass)
-		{
-			FirstPersonWatchWidget->SetWidgetClass(FirstPersonWatchWidgetClass);
-			FirstPersonWatchWidget->InitWidget();
-		}
-		else if (!FirstPersonWatchWidget->GetUserWidgetObject())
-		{
-			FirstPersonWatchWidget->InitWidget();
-		}
-
-		if (FirstPersonWatchProxyMesh && !WatchWidgetSocketName.IsNone()
-			&& FirstPersonWatchProxyMesh->DoesSocketExist(WatchWidgetSocketName))
-		{
-			if (bWatchProxyDebugLogs)
-			{
-				UE_LOG(LogTemp, Warning, TEXT("[Watch] Widget attached to socket '%s' with transform %s."),
-					*WatchWidgetSocketName.ToString(),
-					*FirstPersonWatchWidgetTransform.ToString());
-			}
-			FirstPersonWatchWidget->AttachToComponent(
-				FirstPersonWatchProxyMesh,
-				FAttachmentTransformRules::SnapToTargetIncludingScale,
-				WatchWidgetSocketName);
-			FirstPersonWatchWidget->SetRelativeTransform(FirstPersonWatchWidgetTransform);
-		}
-		else if (FirstPersonWatchProxyMesh)
-		{
-			if (bWatchProxyDebugLogs)
-			{
-				UE_LOG(LogTemp, Warning, TEXT("[Watch] Widget attached to proxy mesh (no socket). Transform %s."),
-					*FirstPersonWatchWidgetTransform.ToString());
-			}
-			FirstPersonWatchWidget->AttachToComponent(
-				FirstPersonWatchProxyMesh,
-				FAttachmentTransformRules::KeepRelativeTransform);
-			FirstPersonWatchWidget->SetRelativeTransform(FirstPersonWatchWidgetTransform);
-		}
-	}
-	else if (bWatchProxyDebugLogs)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[Watch] Widget component missing; cannot attach."));
-	}
-
-	InitializeFirstPersonWatchMesh();
-}
-
-void AEMRPlayerCharacter::InitializeFirstPersonWatchMesh()
-{
-	if (!FirstPersonWatchMesh)
-	{
-		if (bWatchProxyDebugLogs)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[Watch] First-person watch mesh component missing; skipping init."));
-		}
-		return;
-	}
-
-	if (bCopyThirdPersonWatchMeshToProxy && !FirstPersonWatchMesh->GetStaticMesh() && ThirdPersonWatchMesh)
-	{
-		if (bWatchProxyDebugLogs)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[Watch] Copying third-person watch mesh asset to first-person proxy. ThirdPersonMesh=%s"),
-				*GetNameSafe(ThirdPersonWatchMesh->GetStaticMesh()));
-		}
-		FirstPersonWatchMesh->SetStaticMesh(ThirdPersonWatchMesh->GetStaticMesh());
-	}
-
-	if (!FirstPersonWatchMesh->GetStaticMesh())
-	{
-		if (!bHasWarnedMissingFirstPersonWatchMesh)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[Watch] First-person watch mesh missing on %s."), *GetNameSafe(this));
-			bHasWarnedMissingFirstPersonWatchMesh = true;
-		}
-		return;
-	}
-
-	bHasWarnedMissingFirstPersonWatchMesh = false;
-
-	if (bWatchProxyDebugLogs)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[Watch] First-person watch mesh init. Mesh=%s Socket=%s Transform=%s"),
-			*GetNameSafe(FirstPersonWatchMesh->GetStaticMesh()),
-			*FirstPersonWatchMeshSocketName.ToString(),
-			*FirstPersonWatchMeshTransform.ToString());
-	}
-
-	if (FirstPersonWatchProxyMesh && !FirstPersonWatchMeshSocketName.IsNone()
-		&& FirstPersonWatchProxyMesh->DoesSocketExist(FirstPersonWatchMeshSocketName))
-	{
-		if (bWatchProxyDebugLogs)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[Watch] First-person watch mesh attached to socket '%s' on proxy mesh."),
-				*FirstPersonWatchMeshSocketName.ToString());
-		}
-		FirstPersonWatchMesh->AttachToComponent(
-			FirstPersonWatchProxyMesh,
-			FAttachmentTransformRules::SnapToTargetIncludingScale,
-			FirstPersonWatchMeshSocketName);
-		FirstPersonWatchMesh->SetRelativeTransform(FirstPersonWatchMeshTransform);
-	}
-	else if (FirstPersonWatchProxyMesh)
-	{
-		if (!FirstPersonWatchMeshSocketName.IsNone() && !bHasWarnedMissingWatchSocket)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[Watch] First-person watch socket '%s' missing on %s."),
-				*FirstPersonWatchMeshSocketName.ToString(),
-				*GetNameSafe(FirstPersonWatchProxyMesh));
-			bHasWarnedMissingWatchSocket = true;
-		}
-
-		if (bWatchProxyDebugLogs)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[Watch] First-person watch mesh attached to proxy mesh without socket. Transform=%s"),
-				*FirstPersonWatchMeshTransform.ToString());
-		}
-		FirstPersonWatchMesh->AttachToComponent(
-			FirstPersonWatchProxyMesh,
-			FAttachmentTransformRules::KeepRelativeTransform);
-		FirstPersonWatchMesh->SetRelativeTransform(FirstPersonWatchMeshTransform);
-	}
-}
 
 void AEMRPlayerCharacter::InitializeThirdPersonWatchMesh()
 {
 	if (!ThirdPersonWatchMesh)
 	{
-		if (bWatchProxyDebugLogs)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[Watch] Third-person watch mesh component missing; skipping init."));
-		}
+		UE_LOG(LogTemp, Warning, TEXT("[Watch] Third-person watch mesh component missing; skipping init."));
 		return;
 	}
 
@@ -2858,20 +2471,27 @@ void AEMRPlayerCharacter::InitializeThirdPersonWatchMesh()
 		bHasWarnedMissingThirdPersonWatchSocket = true;
 	}
 
-	if (bWatchProxyDebugLogs)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[Watch] Third-person watch mesh init. SourceMesh=%s Socket=%s HasSocket=%d Transform=%s"),
-			*GetNameSafe(SourceMesh),
-			*ThirdPersonWatchSocketName.ToString(),
-			bHasSocket ? 1 : 0,
-			*ThirdPersonWatchMeshTransform.ToString());
-	}
-
 	ThirdPersonWatchMesh->AttachToComponent(
 		SourceMesh,
 		bHasSocket ? FAttachmentTransformRules::SnapToTargetIncludingScale : FAttachmentTransformRules::KeepRelativeTransform,
 		bHasSocket ? ThirdPersonWatchSocketName : NAME_None);
 	ThirdPersonWatchMesh->SetRelativeTransform(ThirdPersonWatchMeshTransform);
+
+	if (WatchWidgetComponent)
+	{
+		if (WatchWidgetClass && WatchWidgetComponent->GetWidgetClass() != WatchWidgetClass)
+		{
+			WatchWidgetComponent->SetWidgetClass(WatchWidgetClass);
+			WatchWidgetComponent->InitWidget();
+		}
+		else if (!WatchWidgetComponent->GetUserWidgetObject())
+		{
+			WatchWidgetComponent->InitWidget();
+		}
+
+		WatchWidgetComponent->AttachToComponent(ThirdPersonWatchMesh, FAttachmentTransformRules::KeepRelativeTransform);
+		WatchWidgetComponent->SetRelativeTransform(WatchWidgetTransform);
+	}
 }
 
 
@@ -3461,11 +3081,6 @@ void AEMRPlayerCharacter::UpdateHubRotationBehavior(const AEMRNightShiftGameStat
 
 bool AEMRPlayerCharacter::CanUseWatch() const
 {
-	if (!IsLocallyControlled())
-	{
-		return false;
-	}
-
 	const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
 	if (!RunGS && GetWorld())
 	{
@@ -3475,94 +3090,18 @@ bool AEMRPlayerCharacter::CanUseWatch() const
 	return RunGS && RunGS->GetRunPhase() == EER_RunPhase::InNightShift;
 }
 
-void AEMRPlayerCharacter::ToggleWatchView()
-{
-	if (bWatchProxyDebugLogs)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[Watch] ToggleWatchView called. CanUse=%d Active=%d"),
-			CanUseWatch() ? 1 : 0,
-			bIsWatchViewActive ? 1 : 0);
-	}
-
-	if (!CanUseWatch())
-	{
-		SetWatchViewEnabled(false);
-		return;
-	}
-
-	SetWatchViewEnabled(!bIsWatchViewActive);
-}
-
-void AEMRPlayerCharacter::SetWatchViewEnabled(bool bEnabled)
-{
-	if (!IsLocallyControlled())
-	{
-		if (bWatchProxyDebugLogs)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[Watch] SetWatchViewEnabled(%d) ignored: not locally controlled."), bEnabled ? 1 : 0);
-		}
-		return;
-	}
-
-	if (bIsWatchViewActive == bEnabled)
-	{
-		if (bWatchProxyDebugLogs)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[Watch] SetWatchViewEnabled(%d) ignored: already in that state."), bEnabled ? 1 : 0);
-		}
-		return;
-	}
-
-	bIsWatchViewActive = bEnabled;
-
-	if (bWatchProxyDebugLogs)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[Watch] SetWatchViewEnabled -> %d"), bEnabled ? 1 : 0);
-	}
-
-	if (bEnabled)
-	{
-		InitializeFirstPersonWatchProxy();
-	}
-
-	if (FirstPersonWatchProxyMesh)
-	{
-		FirstPersonWatchProxyMesh->SetHiddenInGame(!bEnabled);
-		FirstPersonWatchProxyMesh->SetVisibility(bEnabled, true);
-	}
-
-	if (FirstPersonWatchMesh)
-	{
-		FirstPersonWatchMesh->SetHiddenInGame(!bEnabled);
-		FirstPersonWatchMesh->SetVisibility(bEnabled, true);
-	}
-
-	if (FirstPersonWatchWidget)
-	{
-		FirstPersonWatchWidget->SetHiddenInGame(!bEnabled);
-		FirstPersonWatchWidget->SetVisibility(bEnabled);
-	}
-}
-
 void AEMRPlayerCharacter::UpdateWatchAvailability(const AEMRNightShiftGameState* RunGS)
 {
 	const bool bAllowed = RunGS && RunGS->GetRunPhase() == EER_RunPhase::InNightShift;
-	if (bWatchProxyDebugLogs)
+	if (!bAllowed && bLookingAtWatch && HasAuthority())
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Watch] UpdateWatchAvailability: Allowed=%d Active=%d Phase=%s"),
-			bAllowed ? 1 : 0,
-			bIsWatchViewActive ? 1 : 0,
-			RunGS ? *FString::FromInt(static_cast<int32>(RunGS->GetRunPhase())) : TEXT("None"));
-	}
-	if (!bAllowed && bIsWatchViewActive)
-	{
-		SetWatchViewEnabled(false);
+		SetLookingAtWatch(false);
 	}
 }
 
 void AEMRPlayerCharacter::HandleWatchOvertimeStarted()
 {
-	if (!IsLocallyControlled() || !bIsWatchViewActive)
+	if (!IsLocallyControlled() || !bLookingAtWatch)
 	{
 		return;
 	}
@@ -3579,9 +3118,14 @@ void AEMRPlayerCharacter::PlayWatchOvertimeCue()
 	}
 
 	FGameplayCueParameters CueParams;
-	CueParams.Location = FirstPersonWatchProxyMesh
-		? FirstPersonWatchProxyMesh->GetComponentLocation()
-		: GetActorLocation();
+	if (USceneComponent* CueSource = WatchWidgetComponent ? Cast<USceneComponent>(WatchWidgetComponent) : ThirdPersonWatchMesh.Get())
+	{
+		CueParams.Location = CueSource->GetComponentLocation();
+	}
+	else
+	{
+		CueParams.Location = GetActorLocation();
+	}
 	CueParams.SourceObject = this;
 	CueParams.EffectCauser = this;
 

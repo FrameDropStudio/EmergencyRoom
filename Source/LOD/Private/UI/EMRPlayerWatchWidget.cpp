@@ -181,7 +181,7 @@ void UEMRPlayerWatchWidget::UnbindFromTeamASC()
 
 void UEMRPlayerWatchWidget::UpdateWatchTime(float RemainingSeconds, float TotalDurationSeconds)
 {
-    if (!Text_TimeHours || !Text_TimeMinutes)
+    if (!Text_TimeHours)
     {
         return;
     }
@@ -193,7 +193,6 @@ void UEMRPlayerWatchWidget::UpdateWatchTime(float RemainingSeconds, float TotalD
 
     const int32 TotalSeconds = (FMath::FloorToInt((20.f * 3600.f) + NightSeconds)) % (24 * 3600);
     const int32 Hour24 = TotalSeconds / 3600;
-    const int32 Minute = (TotalSeconds % 3600) / 60;
     const int32 Hour12 = (Hour24 % 12) == 0 ? 12 : (Hour24 % 12);
     const bool bIsPM = Hour24 >= 12;
 
@@ -202,13 +201,12 @@ void UEMRPlayerWatchWidget::UpdateWatchTime(float RemainingSeconds, float TotalD
     if (CachedHour != Hour12)
     {
         CachedHour = Hour12;
-        Text_TimeHours->SetText(FText::AsNumber(Hour12));
+        Text_TimeHours->SetText(FText::FromString(FString::Printf(TEXT("%02d"), Hour12)));
     }
 
-    if (CachedMinute != Minute)
+    if (Text_TimeMinutes)
     {
-        CachedMinute = Minute;
-        Text_TimeMinutes->SetText(FText::FromString(FString::Printf(TEXT("%02d"), Minute)));
+        Text_TimeMinutes->SetText(FText::GetEmpty());
     }
 
     if (Text_TimePeriod && (bForcePeriodUpdate || bCachedIsPM != bIsPM))
