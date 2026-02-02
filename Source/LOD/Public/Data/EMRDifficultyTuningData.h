@@ -193,6 +193,12 @@ public:
         return IntravenousMedicationCompletionDelaySeconds.GetValue(Difficulty, 0.0f);
     }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetOxygenTreatmentCompletionDelay(const EEMRNightShiftDifficultyTier Difficulty) const
+    {
+        return OxygenTreatmentCompletionDelaySeconds.GetValue(Difficulty, 0.0f);
+    }
+
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
     float GetPlayerCountMultiplier(const int32 PlayerCount) const
@@ -260,6 +266,10 @@ public:
     /** Difficulty -> delay before IV treatment completion after success. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap IntravenousMedicationCompletionDelaySeconds;
+
+    /** Difficulty -> delay before oxygen treatment completion after success. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRDifficultyScalarMap OxygenTreatmentCompletionDelaySeconds;
 
 
 

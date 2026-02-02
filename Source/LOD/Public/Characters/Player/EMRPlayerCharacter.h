@@ -38,6 +38,7 @@ class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UDecalComponent;
 class UEMRItemPlacementComponent;
+class UUserWidget;
 struct FTimerHandle;
 class AActor;
 class AEMRReceptionMachine;
@@ -49,6 +50,8 @@ class AEMRLabAnalyzerMachine;
 class AEMRLabAnalyzerTube;
 class AEMRItemDispenser;
 class AEMRHubTabletActor;
+class AEMROxygenMachine;
+class AEMROxygenMask;
 class AEMRNightShiftGameState;
 struct FHitResult;
 enum class EEMRItemDispenserButtonType : uint8;
@@ -100,6 +103,8 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|View")
     FVector GetLookTargetLocation() const { return LookTargetLocation; }
 
+    void HandleToggleWatchAbility();
+
     UFUNCTION(Server, Reliable)
     void ServerSetIsSeated(bool bInIsSeated);
 
@@ -141,6 +146,12 @@ public:
 
     UFUNCTION(Server, Reliable)
     void Server_HandleIVStandConfirm(AEMRIntravenousMedicationStand* Stand);
+
+    UFUNCTION(Server, Reliable)
+    void Server_RequestOxygenMachineExit(AEMROxygenMachine* Machine);
+
+    UFUNCTION(Server, Reliable)
+    void Server_RequestOxygenMaskReturn(AEMROxygenMask* Mask);
 
     UFUNCTION(Server, Reliable)
     void Server_RequestLabAnalyzerExit(AEMRLabAnalyzerMachine* Machine);
@@ -185,6 +196,12 @@ public:
 
     UFUNCTION(Client, Reliable)
     void Client_EndIVTreatment(AEMRIntravenousMedicationStand* Stand);
+
+    UFUNCTION(Client, Reliable)
+    void Client_BeginOxygenMove(AEMROxygenMachine* Machine);
+
+    UFUNCTION(Client, Reliable)
+    void Client_EndOxygenMove(AEMROxygenMachine* Machine);
 
     UFUNCTION(Client, Reliable)
     void Client_BeginLabAnalyzerExam(AEMRLabAnalyzerMachine* Machine, UInputMappingContext* ExamIMC);
@@ -348,6 +365,54 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
 	TObjectPtr<UWidgetComponent> FirstPersonCarriedItemWidget = nullptr;
 
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
+	TObjectPtr<USkeletalMeshComponent> FirstPersonWatchProxyMesh = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
+	TObjectPtr<UWidgetComponent> FirstPersonWatchWidget = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
+	TObjectPtr<UStaticMeshComponent> FirstPersonWatchMesh = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
+	FTransform FirstPersonWatchProxyTransform = FTransform::Identity;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
+	TSubclassOf<UUserWidget> FirstPersonWatchWidgetClass = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
+	FTransform FirstPersonWatchWidgetTransform = FTransform::Identity;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
+	FName WatchWidgetSocketName = NAME_None;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
+	FName FirstPersonWatchMeshSocketName = NAME_None;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
+	FTransform FirstPersonWatchMeshTransform = FTransform::Identity;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
+	bool bCopyThirdPersonWatchMeshToProxy = true;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
+	TArray<FName> WatchProxyHiddenBones;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|FirstPerson")
+	TArray<FName> WatchProxyVisibleBoneRoots;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|ThirdPerson")
+	TObjectPtr<UStaticMeshComponent> ThirdPersonWatchMesh = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|ThirdPerson")
+	FName ThirdPersonWatchSocketName = NAME_None;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|ThirdPerson")
+	FTransform ThirdPersonWatchMeshTransform = FTransform::Identity;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|Debug")
+	bool bWatchProxyDebugLogs = false;
+
 
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Placement")
 	TObjectPtr<UEMRItemPlacementComponent> ItemPlacementComponent = nullptr;
@@ -411,6 +476,9 @@ void AddGameplayMappingContext() const;
     void SetInputEnabled(const bool bIsEnabled);
 
     void InitializeFirstPersonCarriedItemMesh();
+	void InitializeFirstPersonWatchProxy();
+	void InitializeFirstPersonWatchMesh();
+	void InitializeThirdPersonWatchMesh();
     void StartCarriedItemRefreshTimer();
     void StopCarriedItemRefreshTimer();
     void RefreshFirstPersonCarriedItem();
@@ -436,18 +504,26 @@ void AddGameplayMappingContext() const;
     bool TryHandleUltrasoundCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleCTScanCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleIVStandCancelInput(EAbilityInputID AbilityInputID);
+    bool TryHandleOxygenMachineCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleLabAnalyzerCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleUltrasoundSliderSelect(EAbilityInputID AbilityInputID);
     bool TryHandleCTScanButtonSelect(EAbilityInputID AbilityInputID);
     bool TryHandleIVStandConfirm(EAbilityInputID AbilityInputID);
+    bool TryHandleOxygenMaskCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleItemDispenserButtonSelect(EAbilityInputID AbilityInputID);
     bool TryHandleLabAnalyzerButtonSelect(EAbilityInputID AbilityInputID);
     bool FindBestItemHit(const FVector& ViewLocation, const FVector& ViewDirection, FHitResult& OutBestHit) const;
     bool FindBestUsableTargetHit(const FVector& ViewLocation, const FVector& ViewDirection, const AActor* CarriedActor, FHitResult& OutBestHit) const;
     bool IsItemActor(const AActor* Actor) const;
-    AEMRReceptionMachine* FindSeatedReceptionMachine() const;
+	AEMRReceptionMachine* FindSeatedReceptionMachine() const;
     AEMRHubTabletActor* ResolveOwnedHubTablet() const;
 	void UpdateHubRotationBehavior(const AEMRNightShiftGameState* RunGS);
+	bool CanUseWatch() const;
+	void ToggleWatchView();
+	void SetWatchViewEnabled(bool bEnabled);
+	void UpdateWatchAvailability(const AEMRNightShiftGameState* RunGS);
+	void HandleWatchOvertimeStarted();
+	void PlayWatchOvertimeCue();
 
 	
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
@@ -520,6 +596,9 @@ void AddGameplayMappingContext() const;
     TObjectPtr<UInputMappingContext> ActiveIVInputMappingContext = nullptr;
 
     UPROPERTY(Transient)
+    TWeakObjectPtr<AEMROxygenMachine> ActiveOxygenMachine;
+
+    UPROPERTY(Transient)
     TWeakObjectPtr<AEMRLabAnalyzerMachine> ActiveLabAnalyzerMachine;
 
     UPROPERTY(Transient)
@@ -586,6 +665,12 @@ void AddGameplayMappingContext() const;
 	TObjectPtr<UMaterialInstanceDynamic> PlacementPreviewMID = nullptr;
 
 	bool bPlacementPreviewActive = false;
+	bool bIsWatchViewActive = false;
+	bool bHasWarnedMissingWatchMesh = false;
+	bool bHasWarnedMissingThirdPersonWatchMesh = false;
+	bool bHasWarnedMissingFirstPersonWatchMesh = false;
+	bool bHasWarnedMissingWatchSocket = false;
+	bool bHasWarnedMissingThirdPersonWatchSocket = false;
 
 	UPROPERTY()
 	FTimerHandle HubTabletBindRetryHandle;
@@ -593,6 +678,7 @@ void AddGameplayMappingContext() const;
 	FDelegateHandle HubTabletRunPhaseHandle;
 	FDelegateHandle HubTabletPendingTravelHandle;
 	FDelegateHandle HubTabletSelectionCommittedHandle;
+	FDelegateHandle WatchOvertimeHandle;
 
 	mutable TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
 

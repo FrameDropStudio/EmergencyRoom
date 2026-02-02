@@ -25,9 +25,12 @@
 #include "Interaction/EMRLabAnalyzerTube.h"
 #include "Interaction/EMRItemDispenser.h"
 #include "Interaction/EMRLabAnalyzerTrash.h"
+#include "Interaction/EMROxygenMachine.h"
+#include "Interaction/EMROxygenMask.h"
 #include "Interfaces/EMRFirstPersonCarryViewInterface.h"
 #include "EMRLabAnalyzerLog.h"
 #include "GAS/Abilities/EMRGameplayAbility_PerformXRay.h"
+#include "GAS/EMRTags.h"
 #include "Shop/EMRItemActor.h"
 #include "Shop/EMRItemData.h"
 #include "Blueprint/UserWidget.h"
@@ -51,7 +54,10 @@
 #include "Components/WidgetComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkinnedMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "GameplayEffectTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "ReferenceSkeleton.h"
 #include "EngineUtils.h"
 #include "LOD/EMRCollisionChannels.h"
 
@@ -204,6 +210,53 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
 		FirstPersonCarriedItemWidget->SetWindowFocusable(false);
 	}
 
+	FirstPersonWatchProxyMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("FirstPersonWatchProxyMesh"));
+	if (FirstPersonWatchProxyMesh)
+	{
+		FirstPersonWatchProxyMesh->SetupAttachment(Camera);
+		FirstPersonWatchProxyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		FirstPersonWatchProxyMesh->SetGenerateOverlapEvents(false);
+		FirstPersonWatchProxyMesh->SetHiddenInGame(true);
+		FirstPersonWatchProxyMesh->SetOnlyOwnerSee(true);
+		FirstPersonWatchProxyMesh->SetCastShadow(false);
+		FirstPersonWatchProxyMesh->bCastDynamicShadow = false;
+	}
+
+	FirstPersonWatchMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FirstPersonWatchMesh"));
+	if (FirstPersonWatchMesh)
+	{
+		FirstPersonWatchMesh->SetupAttachment(FirstPersonWatchProxyMesh);
+		FirstPersonWatchMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		FirstPersonWatchMesh->SetGenerateOverlapEvents(false);
+		FirstPersonWatchMesh->SetHiddenInGame(true);
+		FirstPersonWatchMesh->SetOnlyOwnerSee(true);
+		FirstPersonWatchMesh->SetCastShadow(false);
+		FirstPersonWatchMesh->bCastDynamicShadow = false;
+	}
+
+	FirstPersonWatchWidget = CreateDefaultSubobject<UWidgetComponent>(TEXT("FirstPersonWatchWidget"));
+	if (FirstPersonWatchWidget)
+	{
+		FirstPersonWatchWidget->SetupAttachment(FirstPersonWatchProxyMesh);
+		FirstPersonWatchWidget->SetWidgetSpace(EWidgetSpace::World);
+		FirstPersonWatchWidget->SetDrawAtDesiredSize(true);
+		FirstPersonWatchWidget->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		FirstPersonWatchWidget->SetGenerateOverlapEvents(false);
+		FirstPersonWatchWidget->SetHiddenInGame(true);
+		FirstPersonWatchWidget->SetOnlyOwnerSee(true);
+		FirstPersonWatchWidget->SetCastShadow(false);
+		FirstPersonWatchWidget->bCastDynamicShadow = false;
+		FirstPersonWatchWidget->SetWindowFocusable(false);
+	}
+
+	ThirdPersonWatchMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ThirdPersonWatchMesh"));
+	if (ThirdPersonWatchMesh)
+	{
+		ThirdPersonWatchMesh->SetupAttachment(GetRootComponent());
+		ThirdPersonWatchMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		ThirdPersonWatchMesh->SetGenerateOverlapEvents(false);
+	}
+
 
 	ItemPlacementComponent = CreateDefaultSubobject<UEMRItemPlacementComponent>(TEXT("ItemPlacementComponent"));
 
@@ -238,6 +291,37 @@ void AEMRPlayerCharacter::Tick(float DeltaSeconds)
 	{
 		UpdatePlacementPreview();
 	}
+
+#if !(UE_BUILD_SHIPPING)
+    if (IsLocallyControlled())
+    {
+        AActor* CarriedActor = FindCarriedActor();
+        AEMROxygenMask* OxygenMask = Cast<AEMROxygenMask>(CarriedActor);
+        if (OxygenMask && OxygenMask->IsMaskCarried())
+        {
+            if (AEMROxygenMachine* OxygenMachine = OxygenMask->OwningMachine)
+            {
+                FVector ViewLocation = Camera ? Camera->GetComponentLocation() : GetPawnViewLocation();
+                FRotator ViewRotation = Camera ? Camera->GetComponentRotation() : GetViewRotation();
+                if (APlayerController* PlayerController = CachedPlayerController.Get())
+                {
+                    PlayerController->GetPlayerViewPoint(ViewLocation, ViewRotation);
+                }
+
+                const FVector ViewDirection = ViewRotation.Vector();
+                FHitResult UsableTargetHit;
+                if (FindBestUsableTargetHit(ViewLocation, ViewDirection, CarriedActor, UsableTargetHit))
+                {
+                    if (const AEMRPatient* Patient = Cast<AEMRPatient>(UsableTargetHit.GetActor()))
+                    {
+                        OxygenMachine->DebugDrawMaskTargetsForPatient(Patient);
+                    }
+                }
+            }
+        }
+
+    }
+#endif
 }
 
 
@@ -267,6 +351,8 @@ void AEMRPlayerCharacter::BeginPlay()
     }
 
     InitializeFirstPersonCarriedItemMesh();
+	InitializeFirstPersonWatchProxy();
+	InitializeThirdPersonWatchMesh();
         InitializeHubTabletComponent();
         BindToHubTabletState();
 }
@@ -297,6 +383,8 @@ void AEMRPlayerCharacter::PawnClientRestart()
     }
 
     InitializeFirstPersonCarriedItemMesh();
+	InitializeFirstPersonWatchProxy();
+	InitializeThirdPersonWatchMesh();
         InitializeHubTabletComponent();
         BindToHubTabletState();
 }
@@ -431,12 +519,23 @@ bool AEMRPlayerCharacter::TryHandleHoveredWidgetInteract(UWidgetComponent* Targe
 	return true;
 }
 
+void AEMRPlayerCharacter::HandleToggleWatchAbility()
+{
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+
+	ToggleWatchView();
+}
+
 
 void AEMRPlayerCharacter::OnRep_PlayerState()
 {
 	Super::OnRep_PlayerState();
 
 	CachedAbilitySystemComponent = nullptr;
+	InitializeThirdPersonWatchMesh();
 	BindToHubTabletState();
 }
 
@@ -992,6 +1091,16 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
         return;
     }
 
+    if (TryHandleOxygenMaskCancelInput(AbilityInputID))
+    {
+        return;
+    }
+
+    if (TryHandleOxygenMachineCancelInput(AbilityInputID))
+    {
+        return;
+    }
+
     if (TryHandleLabAnalyzerCancelInput(AbilityInputID))
     {
         return;
@@ -1132,6 +1241,22 @@ bool AEMRPlayerCharacter::TryHandleIVStandCancelInput(EAbilityInputID AbilityInp
     return true;
 }
 
+bool AEMRPlayerCharacter::TryHandleOxygenMachineCancelInput(EAbilityInputID AbilityInputID)
+{
+    if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Cancel)
+    {
+        return false;
+    }
+
+    if (!ActiveOxygenMachine.IsValid())
+    {
+        return false;
+    }
+
+    Server_RequestOxygenMachineExit(ActiveOxygenMachine.Get());
+    return true;
+}
+
 bool AEMRPlayerCharacter::TryHandleLabAnalyzerCancelInput(EAbilityInputID AbilityInputID)
 {
     if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Cancel)
@@ -1250,6 +1375,41 @@ void AEMRPlayerCharacter::Server_RequestIVStandExit_Implementation(AEMRIntraveno
     }
 
     Stand->StopTreatment(this, true);
+}
+
+void AEMRPlayerCharacter::Server_RequestOxygenMachineExit_Implementation(AEMROxygenMachine* Machine)
+{
+    if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    if (Machine->GetCurrentMover() != this)
+    {
+        return;
+    }
+
+    Machine->StopMove(this);
+}
+
+void AEMRPlayerCharacter::Server_RequestOxygenMaskReturn_Implementation(AEMROxygenMask* Mask)
+{
+    if (!HasAuthority() || !Mask)
+    {
+        return;
+    }
+
+    if (Mask->IsMaskAttached())
+    {
+        return;
+    }
+
+    if (!Mask->IsCarriedBy(this))
+    {
+        return;
+    }
+
+    Mask->ReturnToMachine();
 }
 
 void AEMRPlayerCharacter::Server_HandleCTScanButtonPressed_Implementation(AEMRCTScanMachine* Machine, int32 ButtonIndex)
@@ -1950,6 +2110,19 @@ void AEMRPlayerCharacter::Client_EndIVTreatment_Implementation(AEMRIntravenousMe
     ActiveIVInputMappingContext = nullptr;
 }
 
+void AEMRPlayerCharacter::Client_BeginOxygenMove_Implementation(AEMROxygenMachine* Machine)
+{
+    ActiveOxygenMachine = Machine;
+}
+
+void AEMRPlayerCharacter::Client_EndOxygenMove_Implementation(AEMROxygenMachine* Machine)
+{
+    if (ActiveOxygenMachine.Get() == Machine)
+    {
+        ActiveOxygenMachine.Reset();
+    }
+}
+
 void AEMRPlayerCharacter::Client_BeginLabAnalyzerExam_Implementation(AEMRLabAnalyzerMachine* Machine, UInputMappingContext* ExamIMC)
 {
     ActiveLabAnalyzerMachine = Machine;
@@ -2302,6 +2475,403 @@ void AEMRPlayerCharacter::InitializeFirstPersonCarriedItemMesh()
         StartCarriedItemRefreshTimer();
         RefreshFirstPersonCarriedItem();
     }
+}
+
+void AEMRPlayerCharacter::InitializeFirstPersonWatchProxy()
+{
+	if (bWatchProxyDebugLogs)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Watch] Init proxy start: Local=%d ProxyMesh=%s Widget=%s VisibleRoots=%d HiddenBones=%d ProxyTransform=%s"),
+			IsLocallyControlled() ? 1 : 0,
+			*GetNameSafe(FirstPersonWatchProxyMesh),
+			*GetNameSafe(FirstPersonWatchWidget),
+			WatchProxyVisibleBoneRoots.Num(),
+			WatchProxyHiddenBones.Num(),
+			*FirstPersonWatchProxyTransform.ToString());
+	}
+
+	if (FirstPersonWatchProxyMesh)
+	{
+		FirstPersonWatchProxyMesh->SetHiddenInGame(true);
+		FirstPersonWatchProxyMesh->SetVisibility(false, true);
+	}
+
+	if (FirstPersonWatchWidget)
+	{
+		FirstPersonWatchWidget->SetHiddenInGame(true);
+		FirstPersonWatchWidget->SetVisibility(false);
+	}
+
+	if (!IsLocallyControlled())
+	{
+		if (bWatchProxyDebugLogs)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Watch] Init proxy aborted: not locally controlled."));
+		}
+		return;
+	}
+
+	USkeletalMeshComponent* SourceMesh = ResolvePlayerMeshComponent();
+	if (!SourceMesh)
+	{
+		SourceMesh = GetMesh();
+	}
+
+	if (!SourceMesh || !SourceMesh->GetSkeletalMeshAsset())
+	{
+		if (!bHasWarnedMissingWatchMesh)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Watch] Missing player mesh for watch proxy on %s."), *GetNameSafe(this));
+			bHasWarnedMissingWatchMesh = true;
+		}
+		return;
+	}
+
+	if (bWatchProxyDebugLogs)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Watch] Source mesh resolved: %s SkeletalAsset=%s"),
+			*GetNameSafe(SourceMesh),
+			*GetNameSafe(SourceMesh ? SourceMesh->GetSkeletalMeshAsset() : nullptr));
+	}
+
+	bHasWarnedMissingWatchMesh = false;
+
+	USkeletalMesh* ProxyMeshAsset = SourceMesh->GetSkeletalMeshAsset();
+	if (FirstPersonWatchProxyMesh && ProxyMeshAsset)
+	{
+		FirstPersonWatchProxyMesh->SetSkeletalMesh(ProxyMeshAsset);
+		const bool bWantsBoneFiltering = WatchProxyVisibleBoneRoots.Num() > 0 || WatchProxyHiddenBones.Num() > 0;
+		if (bWantsBoneFiltering)
+		{
+			FirstPersonWatchProxyMesh->SetLeaderPoseComponent(nullptr);
+			UClass* SourceAnimClass = SourceMesh->GetAnimClass();
+			if (SourceAnimClass)
+			{
+				FirstPersonWatchProxyMesh->SetAnimationMode(EAnimationMode::Type::AnimationBlueprint);
+				FirstPersonWatchProxyMesh->SetAnimInstanceClass(SourceAnimClass);
+			}
+			else if (bWatchProxyDebugLogs)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[Watch] Bone filtering enabled but source AnimClass is null; proxy will stay in ref pose."));
+			}
+
+			if (bWatchProxyDebugLogs)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[Watch] Leader pose disabled for bone filtering. AnimClass=%s"),
+					*GetNameSafe(SourceAnimClass));
+			}
+		}
+		else
+		{
+			FirstPersonWatchProxyMesh->SetLeaderPoseComponent(SourceMesh, true, false);
+			if (bWatchProxyDebugLogs)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[Watch] Leader pose enabled (no bone filtering)."));
+			}
+		}
+		FirstPersonWatchProxyMesh->SetRelativeTransform(FirstPersonWatchProxyTransform);
+
+		const int32 MaterialCount = SourceMesh->GetNumMaterials();
+		if (bWatchProxyDebugLogs)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Watch] Proxy mesh set: %s Materials=%d"), *GetNameSafe(ProxyMeshAsset), MaterialCount);
+		}
+		for (int32 MaterialIndex = 0; MaterialIndex < MaterialCount; ++MaterialIndex)
+		{
+			FirstPersonWatchProxyMesh->SetMaterial(MaterialIndex, SourceMesh->GetMaterial(MaterialIndex));
+		}
+
+		if (WatchProxyVisibleBoneRoots.Num() > 0)
+		{
+			const FReferenceSkeleton& RefSkeleton = ProxyMeshAsset->GetRefSkeleton();
+			const int32 BoneCount = RefSkeleton.GetNum();
+			TSet<int32> RootIndexSet;
+			TSet<int32> AncestorIndexSet;
+
+			if (bWatchProxyDebugLogs)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[Watch] Visible roots requested (%d). BoneCount=%d"), WatchProxyVisibleBoneRoots.Num(), BoneCount);
+			}
+
+			for (const FName& RootName : WatchProxyVisibleBoneRoots)
+			{
+				if (RootName.IsNone())
+				{
+					continue;
+				}
+
+				const int32 RootIndex = RefSkeleton.FindBoneIndex(RootName);
+				if (RootIndex != INDEX_NONE)
+				{
+					if (bWatchProxyDebugLogs)
+					{
+						UE_LOG(LogTemp, Warning, TEXT("[Watch] Visible root '%s' resolved to index %d."), *RootName.ToString(), RootIndex);
+					}
+					RootIndexSet.Add(RootIndex);
+					int32 AncestorIndex = RootIndex;
+					while (AncestorIndex != INDEX_NONE)
+					{
+						AncestorIndexSet.Add(AncestorIndex);
+						AncestorIndex = RefSkeleton.GetParentIndex(AncestorIndex);
+					}
+				}
+				else
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[Watch] Visible root bone '%s' not found on %s."), *RootName.ToString(), *GetNameSafe(ProxyMeshAsset));
+				}
+			}
+
+			if (RootIndexSet.Num() > 0)
+			{
+				int32 HiddenCount = 0;
+				int32 KeptCount = 0;
+				for (int32 BoneIndex = 0; BoneIndex < BoneCount; ++BoneIndex)
+				{
+					bool bKeepBone = AncestorIndexSet.Contains(BoneIndex);
+					if (!bKeepBone)
+					{
+						int32 ParentIndex = BoneIndex;
+						while (ParentIndex != INDEX_NONE)
+						{
+							if (RootIndexSet.Contains(ParentIndex))
+							{
+								bKeepBone = true;
+								break;
+							}
+							ParentIndex = RefSkeleton.GetParentIndex(ParentIndex);
+						}
+					}
+
+					if (!bKeepBone)
+					{
+						FirstPersonWatchProxyMesh->HideBoneByName(RefSkeleton.GetBoneName(BoneIndex), EPhysBodyOp::PBO_None);
+						++HiddenCount;
+					}
+					else
+					{
+						++KeptCount;
+					}
+				}
+				if (bWatchProxyDebugLogs)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[Watch] Bone filtering complete: Kept=%d Hidden=%d"), KeptCount, HiddenCount);
+				}
+			}
+			else
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[Watch] No valid visible root bones provided on %s. Falling back to WatchProxyHiddenBones."), *GetNameSafe(this));
+				for (const FName& BoneName : WatchProxyHiddenBones)
+				{
+					if (!BoneName.IsNone())
+					{
+						if (bWatchProxyDebugLogs)
+						{
+							UE_LOG(LogTemp, Warning, TEXT("[Watch] Hiding bone '%s' (fallback list)."), *BoneName.ToString());
+						}
+						FirstPersonWatchProxyMesh->HideBoneByName(BoneName, EPhysBodyOp::PBO_None);
+					}
+				}
+			}
+		}
+		else
+		{
+			for (const FName& BoneName : WatchProxyHiddenBones)
+			{
+				if (!BoneName.IsNone())
+				{
+					if (bWatchProxyDebugLogs)
+					{
+						UE_LOG(LogTemp, Warning, TEXT("[Watch] Hiding bone '%s'."), *BoneName.ToString());
+					}
+					FirstPersonWatchProxyMesh->HideBoneByName(BoneName, EPhysBodyOp::PBO_None);
+				}
+			}
+		}
+	}
+	else if (bWatchProxyDebugLogs)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Watch] Proxy mesh not set. FirstPersonWatchProxyMesh=%s ProxyMeshAsset=%s"),
+			*GetNameSafe(FirstPersonWatchProxyMesh),
+			*GetNameSafe(ProxyMeshAsset));
+	}
+
+	if (FirstPersonWatchWidget)
+	{
+		if (FirstPersonWatchWidgetClass)
+		{
+			FirstPersonWatchWidget->SetWidgetClass(FirstPersonWatchWidgetClass);
+			FirstPersonWatchWidget->InitWidget();
+		}
+		else if (!FirstPersonWatchWidget->GetUserWidgetObject())
+		{
+			FirstPersonWatchWidget->InitWidget();
+		}
+
+		if (FirstPersonWatchProxyMesh && !WatchWidgetSocketName.IsNone()
+			&& FirstPersonWatchProxyMesh->DoesSocketExist(WatchWidgetSocketName))
+		{
+			if (bWatchProxyDebugLogs)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[Watch] Widget attached to socket '%s' with transform %s."),
+					*WatchWidgetSocketName.ToString(),
+					*FirstPersonWatchWidgetTransform.ToString());
+			}
+			FirstPersonWatchWidget->AttachToComponent(
+				FirstPersonWatchProxyMesh,
+				FAttachmentTransformRules::SnapToTargetIncludingScale,
+				WatchWidgetSocketName);
+			FirstPersonWatchWidget->SetRelativeTransform(FirstPersonWatchWidgetTransform);
+		}
+		else if (FirstPersonWatchProxyMesh)
+		{
+			if (bWatchProxyDebugLogs)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[Watch] Widget attached to proxy mesh (no socket). Transform %s."),
+					*FirstPersonWatchWidgetTransform.ToString());
+			}
+			FirstPersonWatchWidget->AttachToComponent(
+				FirstPersonWatchProxyMesh,
+				FAttachmentTransformRules::KeepRelativeTransform);
+			FirstPersonWatchWidget->SetRelativeTransform(FirstPersonWatchWidgetTransform);
+		}
+	}
+	else if (bWatchProxyDebugLogs)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Watch] Widget component missing; cannot attach."));
+	}
+
+	InitializeFirstPersonWatchMesh();
+}
+
+void AEMRPlayerCharacter::InitializeFirstPersonWatchMesh()
+{
+	if (!FirstPersonWatchMesh)
+	{
+		if (bWatchProxyDebugLogs)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Watch] First-person watch mesh component missing; skipping init."));
+		}
+		return;
+	}
+
+	if (bCopyThirdPersonWatchMeshToProxy && !FirstPersonWatchMesh->GetStaticMesh() && ThirdPersonWatchMesh)
+	{
+		if (bWatchProxyDebugLogs)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Watch] Copying third-person watch mesh asset to first-person proxy. ThirdPersonMesh=%s"),
+				*GetNameSafe(ThirdPersonWatchMesh->GetStaticMesh()));
+		}
+		FirstPersonWatchMesh->SetStaticMesh(ThirdPersonWatchMesh->GetStaticMesh());
+	}
+
+	if (!FirstPersonWatchMesh->GetStaticMesh())
+	{
+		if (!bHasWarnedMissingFirstPersonWatchMesh)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Watch] First-person watch mesh missing on %s."), *GetNameSafe(this));
+			bHasWarnedMissingFirstPersonWatchMesh = true;
+		}
+		return;
+	}
+
+	bHasWarnedMissingFirstPersonWatchMesh = false;
+
+	if (bWatchProxyDebugLogs)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Watch] First-person watch mesh init. Mesh=%s Socket=%s Transform=%s"),
+			*GetNameSafe(FirstPersonWatchMesh->GetStaticMesh()),
+			*FirstPersonWatchMeshSocketName.ToString(),
+			*FirstPersonWatchMeshTransform.ToString());
+	}
+
+	if (FirstPersonWatchProxyMesh && !FirstPersonWatchMeshSocketName.IsNone()
+		&& FirstPersonWatchProxyMesh->DoesSocketExist(FirstPersonWatchMeshSocketName))
+	{
+		if (bWatchProxyDebugLogs)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Watch] First-person watch mesh attached to socket '%s' on proxy mesh."),
+				*FirstPersonWatchMeshSocketName.ToString());
+		}
+		FirstPersonWatchMesh->AttachToComponent(
+			FirstPersonWatchProxyMesh,
+			FAttachmentTransformRules::SnapToTargetIncludingScale,
+			FirstPersonWatchMeshSocketName);
+		FirstPersonWatchMesh->SetRelativeTransform(FirstPersonWatchMeshTransform);
+	}
+	else if (FirstPersonWatchProxyMesh)
+	{
+		if (!FirstPersonWatchMeshSocketName.IsNone() && !bHasWarnedMissingWatchSocket)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Watch] First-person watch socket '%s' missing on %s."),
+				*FirstPersonWatchMeshSocketName.ToString(),
+				*GetNameSafe(FirstPersonWatchProxyMesh));
+			bHasWarnedMissingWatchSocket = true;
+		}
+
+		if (bWatchProxyDebugLogs)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Watch] First-person watch mesh attached to proxy mesh without socket. Transform=%s"),
+				*FirstPersonWatchMeshTransform.ToString());
+		}
+		FirstPersonWatchMesh->AttachToComponent(
+			FirstPersonWatchProxyMesh,
+			FAttachmentTransformRules::KeepRelativeTransform);
+		FirstPersonWatchMesh->SetRelativeTransform(FirstPersonWatchMeshTransform);
+	}
+}
+
+void AEMRPlayerCharacter::InitializeThirdPersonWatchMesh()
+{
+	if (!ThirdPersonWatchMesh)
+	{
+		if (bWatchProxyDebugLogs)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Watch] Third-person watch mesh component missing; skipping init."));
+		}
+		return;
+	}
+
+	USkeletalMeshComponent* SourceMesh = ResolvePlayerMeshComponent();
+	if (!SourceMesh)
+	{
+		SourceMesh = GetMesh();
+	}
+
+	if (!SourceMesh)
+	{
+		if (!bHasWarnedMissingThirdPersonWatchMesh)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Watch] Missing player mesh for third-person watch on %s."), *GetNameSafe(this));
+			bHasWarnedMissingThirdPersonWatchMesh = true;
+		}
+		return;
+	}
+
+	bHasWarnedMissingThirdPersonWatchMesh = false;
+
+	const bool bHasSocket = !ThirdPersonWatchSocketName.IsNone() && SourceMesh->DoesSocketExist(ThirdPersonWatchSocketName);
+	if (!ThirdPersonWatchSocketName.IsNone() && !bHasSocket && !bHasWarnedMissingThirdPersonWatchSocket)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Watch] Third-person watch socket '%s' missing on %s."),
+			*ThirdPersonWatchSocketName.ToString(),
+			*GetNameSafe(SourceMesh));
+		bHasWarnedMissingThirdPersonWatchSocket = true;
+	}
+
+	if (bWatchProxyDebugLogs)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Watch] Third-person watch mesh init. SourceMesh=%s Socket=%s HasSocket=%d Transform=%s"),
+			*GetNameSafe(SourceMesh),
+			*ThirdPersonWatchSocketName.ToString(),
+			bHasSocket ? 1 : 0,
+			*ThirdPersonWatchMeshTransform.ToString());
+	}
+
+	ThirdPersonWatchMesh->AttachToComponent(
+		SourceMesh,
+		bHasSocket ? FAttachmentTransformRules::SnapToTargetIncludingScale : FAttachmentTransformRules::KeepRelativeTransform,
+		bHasSocket ? ThirdPersonWatchSocketName : NAME_None);
+	ThirdPersonWatchMesh->SetRelativeTransform(ThirdPersonWatchMeshTransform);
 }
 
 
@@ -2794,6 +3364,11 @@ void AEMRPlayerCharacter::BindToHubTabletState()
 			HubTabletSelectionCommittedHandle = RunGS->OnNightShiftSelectionCommittedChanged().AddUObject(this, &ThisClass::HandleHubTabletSelectionCommittedChanged);
 		}
 
+		if (!WatchOvertimeHandle.IsValid())
+		{
+			WatchOvertimeHandle = RunGS->OnNightShiftOvertimeStarted().AddUObject(this, &ThisClass::HandleWatchOvertimeStarted);
+		}
+
 		UpdateHubTabletState();
 		return;
 	}
@@ -2828,6 +3403,12 @@ void AEMRPlayerCharacter::UnbindFromHubTabletState()
 			RunGS->OnNightShiftSelectionCommittedChanged().Remove(HubTabletSelectionCommittedHandle);
 			HubTabletSelectionCommittedHandle.Reset();
 		}
+
+		if (WatchOvertimeHandle.IsValid())
+		{
+			RunGS->OnNightShiftOvertimeStarted().Remove(WatchOvertimeHandle);
+			WatchOvertimeHandle.Reset();
+		}
 	}
 
 	CachedNightShiftGameState.Reset();
@@ -2854,6 +3435,8 @@ void AEMRPlayerCharacter::UpdateHubTabletState()
 		TabletActor->SetTabletInteractionEnabled(bShouldShowTablet && !bSelectionCommitted);
 	}
 
+	UpdateWatchAvailability(RunGS);
+
         if (WorldWidgetInteraction)
         {
                 const bool bEnableInteraction = IsLocallyControlled() && bShouldShowTablet && !bSelectionCommitted;
@@ -2874,6 +3457,135 @@ void AEMRPlayerCharacter::UpdateHubRotationBehavior(const AEMRNightShiftGameStat
 		const bool bUseControllerRotation = RunGS->GetRunPhase() != EER_RunPhase::Hub;
 		MovementComponent->bUseControllerDesiredRotation = bUseControllerRotation;
 	}
+}
+
+bool AEMRPlayerCharacter::CanUseWatch() const
+{
+	if (!IsLocallyControlled())
+	{
+		return false;
+	}
+
+	const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
+	if (!RunGS && GetWorld())
+	{
+		RunGS = GetWorld()->GetGameState<AEMRNightShiftGameState>();
+	}
+
+	return RunGS && RunGS->GetRunPhase() == EER_RunPhase::InNightShift;
+}
+
+void AEMRPlayerCharacter::ToggleWatchView()
+{
+	if (bWatchProxyDebugLogs)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Watch] ToggleWatchView called. CanUse=%d Active=%d"),
+			CanUseWatch() ? 1 : 0,
+			bIsWatchViewActive ? 1 : 0);
+	}
+
+	if (!CanUseWatch())
+	{
+		SetWatchViewEnabled(false);
+		return;
+	}
+
+	SetWatchViewEnabled(!bIsWatchViewActive);
+}
+
+void AEMRPlayerCharacter::SetWatchViewEnabled(bool bEnabled)
+{
+	if (!IsLocallyControlled())
+	{
+		if (bWatchProxyDebugLogs)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Watch] SetWatchViewEnabled(%d) ignored: not locally controlled."), bEnabled ? 1 : 0);
+		}
+		return;
+	}
+
+	if (bIsWatchViewActive == bEnabled)
+	{
+		if (bWatchProxyDebugLogs)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Watch] SetWatchViewEnabled(%d) ignored: already in that state."), bEnabled ? 1 : 0);
+		}
+		return;
+	}
+
+	bIsWatchViewActive = bEnabled;
+
+	if (bWatchProxyDebugLogs)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Watch] SetWatchViewEnabled -> %d"), bEnabled ? 1 : 0);
+	}
+
+	if (bEnabled)
+	{
+		InitializeFirstPersonWatchProxy();
+	}
+
+	if (FirstPersonWatchProxyMesh)
+	{
+		FirstPersonWatchProxyMesh->SetHiddenInGame(!bEnabled);
+		FirstPersonWatchProxyMesh->SetVisibility(bEnabled, true);
+	}
+
+	if (FirstPersonWatchMesh)
+	{
+		FirstPersonWatchMesh->SetHiddenInGame(!bEnabled);
+		FirstPersonWatchMesh->SetVisibility(bEnabled, true);
+	}
+
+	if (FirstPersonWatchWidget)
+	{
+		FirstPersonWatchWidget->SetHiddenInGame(!bEnabled);
+		FirstPersonWatchWidget->SetVisibility(bEnabled);
+	}
+}
+
+void AEMRPlayerCharacter::UpdateWatchAvailability(const AEMRNightShiftGameState* RunGS)
+{
+	const bool bAllowed = RunGS && RunGS->GetRunPhase() == EER_RunPhase::InNightShift;
+	if (bWatchProxyDebugLogs)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Watch] UpdateWatchAvailability: Allowed=%d Active=%d Phase=%s"),
+			bAllowed ? 1 : 0,
+			bIsWatchViewActive ? 1 : 0,
+			RunGS ? *FString::FromInt(static_cast<int32>(RunGS->GetRunPhase())) : TEXT("None"));
+	}
+	if (!bAllowed && bIsWatchViewActive)
+	{
+		SetWatchViewEnabled(false);
+	}
+}
+
+void AEMRPlayerCharacter::HandleWatchOvertimeStarted()
+{
+	if (!IsLocallyControlled() || !bIsWatchViewActive)
+	{
+		return;
+	}
+
+	PlayWatchOvertimeCue();
+}
+
+void AEMRPlayerCharacter::PlayWatchOvertimeCue()
+{
+	UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+	if (!ASC)
+	{
+		return;
+	}
+
+	FGameplayCueParameters CueParams;
+	CueParams.Location = FirstPersonWatchProxyMesh
+		? FirstPersonWatchProxyMesh->GetComponentLocation()
+		: GetActorLocation();
+	CueParams.SourceObject = this;
+	CueParams.EffectCauser = this;
+
+	ASC->ExecuteGameplayCue(EMRTags::GameplayCue::Watch::Overtime, CueParams);
 }
 
 void AEMRPlayerCharacter::HandleHubTabletRunPhaseChanged(EER_RunPhase NewPhase, EER_RunPhase PreviousPhase)
@@ -3001,6 +3713,24 @@ bool AEMRPlayerCharacter::TryHandleIVStandConfirm(EAbilityInputID AbilityInputID
     }
 
     Server_HandleIVStandConfirm(ActiveIVStand.Get());
+    return true;
+}
+
+bool AEMRPlayerCharacter::TryHandleOxygenMaskCancelInput(EAbilityInputID AbilityInputID)
+{
+    if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Cancel)
+    {
+        return false;
+    }
+
+    AActor* CarriedActor = FindCarriedActor();
+    AEMROxygenMask* Mask = CarriedActor ? Cast<AEMROxygenMask>(CarriedActor) : nullptr;
+    if (!Mask || Mask->IsMaskAttached())
+    {
+        return false;
+    }
+
+    Server_RequestOxygenMaskReturn(Mask);
     return true;
 }
 
@@ -3341,11 +4071,18 @@ bool AEMRPlayerCharacter::FindBestItemHit(const FVector& ViewLocation, const FVe
     }
 
     float BestScore = -1.f;
+    AActor* ClosestHitActor = nullptr;
+    float ClosestHitDistance = TNumericLimits<float>::Max();
     for (const FHitResult& Hit : HitResults)
     {
         AActor* HitActor = Hit.GetActor();
         if (!HitActor || !IsItemActor(HitActor))
         {
+            if (HitActor && Hit.Distance < ClosestHitDistance)
+            {
+                ClosestHitDistance = Hit.Distance;
+                ClosestHitActor = HitActor;
+            }
             continue;
         }
 
@@ -3388,7 +4125,74 @@ bool AEMRPlayerCharacter::FindBestItemHit(const FVector& ViewLocation, const FVe
         }
     }
 
-    return BestScore >= 0.f;
+    if (BestScore >= 0.f)
+    {
+        return true;
+    }
+
+    if (ClosestHitActor)
+    {
+        TArray<AActor*> AttachedActors;
+        ClosestHitActor->GetAttachedActors(AttachedActors);
+
+        float BestAttachedScore = -1.f;
+        FHitResult BestAttachedHit;
+
+        for (AActor* Attached : AttachedActors)
+        {
+            if (!Attached || !IsItemActor(Attached))
+            {
+                continue;
+            }
+
+            UEMRCarryableComponent* Carryable = Attached->FindComponentByClass<UEMRCarryableComponent>();
+            if (!Carryable || Carryable->IsCarried())
+            {
+                continue;
+            }
+
+            if (!Attached->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
+            {
+                continue;
+            }
+
+            if (!IEMRInteractableInterface::Execute_IsInteractableEnabled(Attached))
+            {
+                continue;
+            }
+
+            const FVector ItemLocation = Attached->GetActorLocation();
+            const FVector DirectionToHit = (ItemLocation - ViewLocation).GetSafeNormal();
+            const float Dot = FVector::DotProduct(DirectionToHit, SafeViewDirection);
+            const float ClampedDot = FMath::Clamp(Dot, -1.f, 1.f);
+            const float AngleDegrees = FMath::RadiansToDegrees(FMath::Acos(ClampedDot));
+            if (AngleDegrees > MaxInteractAngle)
+            {
+                continue;
+            }
+
+            const float Distance = FVector::Dist(ViewLocation, ItemLocation);
+            const float Score = (1.f - (AngleDegrees / MaxInteractAngle)) + (TraceDistance - Distance);
+            if (Score > BestAttachedScore)
+            {
+                BestAttachedScore = Score;
+                UPrimitiveComponent* RootPrimitive = Cast<UPrimitiveComponent>(Attached->GetRootComponent());
+                BestAttachedHit = FHitResult(Attached, RootPrimitive, ItemLocation, FVector::ZeroVector);
+                BestAttachedHit.Distance = Distance;
+                BestAttachedHit.Location = ItemLocation;
+                BestAttachedHit.ImpactPoint = ItemLocation;
+                BestAttachedHit.bBlockingHit = true;
+            }
+        }
+
+        if (BestAttachedScore >= 0.f)
+        {
+            OutBestHit = BestAttachedHit;
+            return true;
+        }
+    }
+
+    return false;
 }
 
 bool AEMRPlayerCharacter::FindBestUsableTargetHit(const FVector& ViewLocation, const FVector& ViewDirection, const AActor* CarriedActor, FHitResult& OutBestHit) const

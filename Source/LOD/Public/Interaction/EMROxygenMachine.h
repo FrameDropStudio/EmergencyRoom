@@ -1,0 +1,114 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Interfaces/EMRInteractableInterface.h"
+#include "EMROxygenMachine.generated.h"
+
+class AEMROxygenMask;
+class AEMRPatient;
+class AEMRPlayerCharacter;
+class UCableComponent;
+class UEMRInteractableComponent;
+class USceneComponent;
+class USkeletalMeshComponent;
+class UStaticMeshComponent;
+struct FHitResult;
+
+UCLASS()
+class LOD_API AEMROxygenMachine : public AActor, public IEMRInteractableInterface
+{
+    GENERATED_BODY()
+
+public:
+    AEMROxygenMachine();
+
+    virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+    virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
+    virtual FText GetInteractableDisplayName_Implementation() const override;
+    virtual bool IsInteractableEnabled_Implementation() const override;
+
+    void ToggleMove(AEMRPlayerCharacter* Player);
+    void TryStartMove(AEMRPlayerCharacter* Player);
+    void StopMove(AEMRPlayerCharacter* Player);
+
+    bool TryAttachMaskToPatient(AEMRPlayerCharacter* Player, AEMRPatient* Patient, const FHitResult& HitResult);
+
+    bool IsMoving() const { return CurrentMover != nullptr; }
+    bool IsMaskInUse() const;
+
+    AEMRPlayerCharacter* GetCurrentMover() const { return CurrentMover; }
+    USceneComponent* GetMaskHomeAnchor() const { return MaskHomeAnchor; }
+
+#if !(UE_BUILD_SHIPPING)
+    void DebugDrawMaskTargetsForPatient(const AEMRPatient* Patient) const;
+#endif
+
+protected:
+    UPROPERTY(BlueprintReadOnly, VisibleAnywhere, Category = "EMR|Oxygen|Components")
+    TObjectPtr<UStaticMeshComponent> MachineMesh = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Oxygen|Components")
+    TObjectPtr<USceneComponent> MaskHomeAnchor = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Oxygen|Components")
+    TObjectPtr<UCableComponent> MaskCable = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Oxygen|Components")
+    TObjectPtr<UEMRInteractableComponent> InteractableComponent = nullptr;
+
+    UPROPERTY(EditInstanceOnly, Category = "EMR|Oxygen")
+    TObjectPtr<AEMROxygenMask> MaskActor = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Patient")
+    FName PatientMeshComponentName = NAME_None;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Patient")
+    FName PatientMeshComponentTag = NAME_None;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Mask")
+    FName PatientMaskSocketName = TEXT("oxygen_mask_socket");
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Mask")
+    FName PatientMaskInteractSocketName = NAME_None;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Mask")
+    FTransform MaskAttachOffset = FTransform::Identity;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Mask")
+    FName MaskCableSocketName = TEXT("mask_cable_socket");
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Mask", meta = (ClampMin = "0.0"))
+    float MaskPlacementToleranceRadius = 8.0f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Oxygen|Movement", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+    float MoveSpeedMultiplier = 0.5f;
+
+    UPROPERTY(Replicated)
+    TObjectPtr<AEMRPlayerCharacter> CurrentMover = nullptr;
+
+    UPROPERTY(Replicated)
+    TObjectPtr<AEMRPatient> CurrentPatient = nullptr;
+
+    UPROPERTY(Replicated)
+    bool bTreatmentActive = false;
+
+private:
+    void UpdateMaskCable();
+    void RefreshInteractableState();
+    void StartTreatmentTimer();
+    void ClearTreatmentTimer();
+    void HandleTreatmentComplete();
+    void CancelTreatment();
+    bool IsMaskPlacementValid(const USkeletalMeshComponent* PatientMesh, const FHitResult& HitResult) const;
+    bool DoesPatientNeedOxygen(const AEMRPatient* Patient) const;
+    bool IsPatientLeaving(const AEMRPatient* Patient) const;
+    USkeletalMeshComponent* ResolvePatientMeshFor(const AEMRPatient* Patient) const;
+
+    FTimerHandle TreatmentTimerHandle;
+    FTransform MoveRelativeOffset = FTransform::Identity;
+    float CachedMoverMaxWalkSpeed = 0.0f;
+};

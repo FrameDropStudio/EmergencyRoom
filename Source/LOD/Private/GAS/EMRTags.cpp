@@ -90,6 +90,10 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Success, "GameplayCue.EMR.ItemDispenser.Success", "Item dispenser success cue");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failure, "GameplayCue.EMR.ItemDispenser.Failure", "Item dispenser failure cue");
 		}
+		namespace Watch
+		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Overtime, "GameplayCue.EMR.Watch.Overtime", "Watch overtime cue");
+		}
 	}
 
 	// ------------------------------------------------------------------------
@@ -488,6 +492,7 @@ namespace EMRTags
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrocardiogram, "EMR.Machine.Electrocardiogram", "Any machine event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(LabAnalyzer, "EMR.Machine.LabAnalyzer", "Any machine event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(IntravenousMedication, "EMR.Machine.IntravenousMedication", "Intravenous medication stand");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oxygen, "EMR.Machine.Oxygen", "Oxygen machine");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(ItemDispenser, "EMR.Machine.ItemDispenser", "Item dispenser");
 	}
 	

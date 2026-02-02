@@ -10,6 +10,7 @@
 #include "Interaction/EMRCarryableComponent.h"
 #include "Shop/EMRItemActor.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Shop/EMRItemData.h"
 
 
 UEMRGameplayAbility_UseSplintTreatment::UEMRGameplayAbility_UseSplintTreatment()

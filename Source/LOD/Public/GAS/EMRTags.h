@@ -95,6 +95,10 @@ namespace EMRTags
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Success);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failure);
 		}
+		namespace Watch
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Overtime);
+		}
 	}
 	
 	// ------------------------------------------------------------------------
@@ -435,6 +439,7 @@ namespace EMRTags
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrocardiogram);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(LabAnalyzer);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(IntravenousMedication);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oxygen);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(ItemDispenser);
 	}
 	
