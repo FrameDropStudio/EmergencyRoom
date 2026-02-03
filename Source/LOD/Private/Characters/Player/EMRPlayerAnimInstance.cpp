@@ -18,6 +18,8 @@ UEMRPlayerAnimInstance::UEMRPlayerAnimInstance()
 }
 
 
+
+
 void UEMRPlayerAnimInstance::NativeInitializeAnimation()
 {
 	Super::NativeInitializeAnimation();
@@ -52,12 +54,12 @@ void UEMRPlayerAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
         IsSeated = PlayerCharacter->IsSeated();
         SeatedAnimationTag = PlayerCharacter->GetSeatedAnimationTag();
         LookTargetLocation = IsSeated ? PlayerCharacter->GetLookTargetLocation() : FVector::ZeroVector;
-		bLookingAtWatch = PlayerCharacter->IsLookingAtWatch();
+        bLookingAtWatch = PlayerCharacter->IsLookingAtWatch();
     }
     else
     {
         LookTargetLocation = FVector::ZeroVector;
-		bLookingAtWatch = false;
+        bLookingAtWatch = false;
     }
 
     if (IsSeated)

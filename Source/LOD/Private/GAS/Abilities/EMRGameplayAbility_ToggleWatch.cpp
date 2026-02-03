@@ -22,6 +22,7 @@ void UEMRGameplayAbility_ToggleWatch::ActivateAbility(
     const FGameplayEventData* TriggerEventData)
 {
     Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
+    ActiveToggleWatchMontage.Reset();
 
     if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
     {
@@ -73,6 +74,32 @@ void UEMRGameplayAbility_ToggleWatch::ActivateAbility(
             *AnimClassName);
     }
 
+    if (!AnimInstance)
+    {
+        USkeletalMeshComponent* FallbackMesh = nullptr;
+        if (PlayerCharacter)
+        {
+            FallbackMesh = PlayerCharacter->GetPlayerMeshComponentForSeating();
+            if (!FallbackMesh)
+            {
+                FallbackMesh = PlayerCharacter->GetMesh();
+            }
+        }
+
+        if (FallbackMesh && FallbackMesh != AbilityMesh)
+        {
+            AbilityMesh = FallbackMesh;
+            AnimInstance = AbilityMesh->GetAnimInstance();
+
+            const USkeletalMesh* MeshAsset = AbilityMesh->GetSkeletalMeshAsset();
+            const FString MeshAssetName = MeshAsset ? MeshAsset->GetName() : TEXT("None");
+            const FString AnimClassName = AbilityMesh->GetAnimClass() ? AbilityMesh->GetAnimClass()->GetName() : TEXT("None");
+            UE_LOG(LogTemp, Log, TEXT("[WatchAbility] FallbackMesh=%s AnimClass=%s"),
+                *MeshAssetName,
+                *AnimClassName);
+        }
+    }
+
     if (!PlayerCharacter->CanUseWatch())
     {
         UE_LOG(LogTemp, Warning, TEXT("[WatchAbility] CanUseWatch false. Local=%d"),
@@ -81,7 +108,8 @@ void UEMRGameplayAbility_ToggleWatch::ActivateAbility(
         return;
     }
 
-    if (!ToggleWatchMontage)
+    UAnimMontage* ActiveMontage = ResolveToggleWatchMontage(PlayerCharacter);
+    if (!ActiveMontage)
     {
         UE_LOG(LogTemp, Warning, TEXT("[WatchAbility] ToggleWatchMontage is null."));
         EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
@@ -95,9 +123,9 @@ void UEMRGameplayAbility_ToggleWatch::ActivateAbility(
         return;
     }
 
-    if (ToggleWatchMontage->GetSkeleton() && AbilityMesh && AbilityMesh->GetSkeletalMeshAsset())
+    if (ActiveMontage->GetSkeleton() && AbilityMesh && AbilityMesh->GetSkeletalMeshAsset())
     {
-        const USkeleton* MontageSkeleton = ToggleWatchMontage->GetSkeleton();
+        const USkeleton* MontageSkeleton = ActiveMontage->GetSkeleton();
         const USkeleton* MeshSkeleton = AbilityMesh->GetSkeletalMeshAsset()->GetSkeleton();
         const FString MontageSkeletonName = MontageSkeleton ? MontageSkeleton->GetName() : TEXT("None");
         const FString MeshSkeletonName = MeshSkeleton ? MeshSkeleton->GetName() : TEXT("None");
@@ -107,7 +135,7 @@ void UEMRGameplayAbility_ToggleWatch::ActivateAbility(
             MontageSkeleton == MeshSkeleton ? 1 : 0);
     }
 
-    for (const FSlotAnimationTrack& Track : ToggleWatchMontage->SlotAnimTracks)
+    for (const FSlotAnimationTrack& Track : ActiveMontage->SlotAnimTracks)
     {
         UE_LOG(LogTemp, Log, TEXT("[WatchAbility] Montage slot: %s"), *Track.SlotName.ToString());
     }
@@ -123,13 +151,15 @@ void UEMRGameplayAbility_ToggleWatch::ActivateAbility(
         UE_LOG(LogTemp, Log, TEXT("[WatchAbility] Non-local montage play. WasLooking=%d"), bWasLookingAtWatch ? 1 : 0);
     }
 
-    StartWatchMontage(bWasLookingAtWatch, false);
+    StartWatchMontage(ActiveMontage, bWasLookingAtWatch, false);
     BeginWaitForInput();
 }
 
 void UEMRGameplayAbility_ToggleWatch::HandleWatchMontageCompleted()
 {
     UE_LOG(LogTemp, Log, TEXT("[WatchAbility] Montage completed."));
+    SetWatchSocketLookActive(false);
+    ActiveToggleWatchMontage.Reset();
     EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
 }
 
@@ -140,7 +170,16 @@ void UEMRGameplayAbility_ToggleWatch::HandleWatchMontageCancelled()
     {
         if (UAnimInstance* AnimInstance = ActorInfo->GetAnimInstance())
         {
-            if (ToggleWatchMontage && AnimInstance->Montage_IsPlaying(ToggleWatchMontage))
+            if (const UAnimMontage* ActiveMontage = ActiveToggleWatchMontage.Get())
+            {
+                if (AnimInstance->Montage_IsPlaying(ActiveMontage))
+                {
+                    UE_LOG(LogTemp, Log, TEXT("[WatchAbility] Montage still playing after interrupt; ignoring cancel."));
+                    return;
+                }
+            }
+            else if ((ToggleWatchMontage && AnimInstance->Montage_IsPlaying(ToggleWatchMontage)) ||
+                     (ToggleWatchMontageSeated && AnimInstance->Montage_IsPlaying(ToggleWatchMontageSeated)))
             {
                 UE_LOG(LogTemp, Log, TEXT("[WatchAbility] Montage still playing after interrupt; ignoring cancel."));
                 return;
@@ -148,6 +187,8 @@ void UEMRGameplayAbility_ToggleWatch::HandleWatchMontageCancelled()
         }
     }
 
+    SetWatchSocketLookActive(false);
+    ActiveToggleWatchMontage.Reset();
     EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, true);
 }
 
@@ -175,6 +216,13 @@ void UEMRGameplayAbility_ToggleWatch::HandleInputPressed(float TimeWaited)
         return;
     }
 
+    UAnimMontage* ActiveMontage = ResolveToggleWatchMontage(PlayerCharacter);
+    if (!ActiveMontage)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[WatchAbility] Input press ignored: montage missing."));
+        return;
+    }
+
     const bool bWasLookingAtWatch = PlayerCharacter->IsLookingAtWatch();
     if (ActorInfo->IsLocallyControlled())
     {
@@ -182,7 +230,7 @@ void UEMRGameplayAbility_ToggleWatch::HandleInputPressed(float TimeWaited)
         PlayerCharacter->HandleToggleWatchAbility();
     }
 
-    StartWatchMontage(bWasLookingAtWatch, true);
+    StartWatchMontage(ActiveMontage, bWasLookingAtWatch, true);
     BeginWaitForInput();
 }
 
@@ -200,7 +248,48 @@ void UEMRGameplayAbility_ToggleWatch::BeginWaitForInput()
     InputPressTask = Task;
 }
 
-void UEMRGameplayAbility_ToggleWatch::StartWatchMontage(bool bPreferReverse, bool bReuseCurrentPosition)
+void UEMRGameplayAbility_ToggleWatch::SetWatchSocketLookActive(bool bEnabled)
+{
+    const FGameplayAbilityActorInfo* ActorInfo = GetCurrentActorInfo();
+    if (!ActorInfo)
+    {
+        return;
+    }
+
+    AEMRPlayerCharacter* PlayerCharacter = Cast<AEMRPlayerCharacter>(GetAvatarActorFromActorInfo());
+    if (!PlayerCharacter || (!PlayerCharacter->IsLocallyControlled() && !PlayerCharacter->HasAuthority()))
+    {
+        return;
+    }
+
+    PlayerCharacter->SetWatchSocketLookActive(bEnabled);
+    if (!PlayerCharacter->HasAuthority())
+    {
+        PlayerCharacter->ServerSetWatchSocketLookActive(bEnabled);
+    }
+}
+
+UAnimMontage* UEMRGameplayAbility_ToggleWatch::ResolveToggleWatchMontage(const AEMRPlayerCharacter* PlayerCharacter) const
+{
+    if (ActiveToggleWatchMontage.IsValid())
+    {
+        return ActiveToggleWatchMontage.Get();
+    }
+
+    if (PlayerCharacter && PlayerCharacter->IsSeated())
+    {
+        if (ToggleWatchMontageSeated)
+        {
+            return ToggleWatchMontageSeated;
+        }
+
+        UE_LOG(LogTemp, Warning, TEXT("[WatchAbility] Seated montage missing; falling back to ToggleWatchMontage."));
+    }
+
+    return ToggleWatchMontage;
+}
+
+void UEMRGameplayAbility_ToggleWatch::StartWatchMontage(UAnimMontage* MontageToPlay, bool bPreferReverse, bool bReuseCurrentPosition)
 {
     const FGameplayAbilityActorInfo* ActorInfo = GetCurrentActorInfo();
     if (!ActorInfo)
@@ -210,26 +299,28 @@ void UEMRGameplayAbility_ToggleWatch::StartWatchMontage(bool bPreferReverse, boo
     }
 
     UAnimInstance* AnimInstance = ActorInfo->GetAnimInstance();
-    if (!AnimInstance || !ToggleWatchMontage)
+    if (!AnimInstance || !MontageToPlay)
     {
         UE_LOG(LogTemp, Warning, TEXT("[WatchAbility] StartWatchMontage aborted: AnimInstance or montage missing."));
         return;
     }
 
-    const bool bWasPlaying = AnimInstance->Montage_IsPlaying(ToggleWatchMontage);
-    const float CurrentPosition = bWasPlaying ? AnimInstance->Montage_GetPosition(ToggleWatchMontage) : 0.f;
-    const float CurrentPlayRate = bWasPlaying ? AnimInstance->Montage_GetPlayRate(ToggleWatchMontage) : 0.f;
+    ActiveToggleWatchMontage = MontageToPlay;
+    const bool bWasPlaying = AnimInstance->Montage_IsPlaying(MontageToPlay);
+    const float CurrentPosition = bWasPlaying ? AnimInstance->Montage_GetPosition(MontageToPlay) : 0.f;
+    const float CurrentPlayRate = bWasPlaying ? AnimInstance->Montage_GetPlayRate(MontageToPlay) : 0.f;
     bool bReverse = bPreferReverse;
 
     if (bReuseCurrentPosition && bWasPlaying)
     {
-        const float MontageLength = ToggleWatchMontage->GetPlayLength();
+        SetWatchSocketLookActive(true);
+        const float MontageLength = MontageToPlay->GetPlayLength();
         const float Remaining = bReverse ? CurrentPosition : FMath::Max(0.f, MontageLength - CurrentPosition);
         const float DesiredTime = FMath::Max(ToggleReturnTime, 0.05f);
         const float RawRate = Remaining / DesiredTime;
         const float ClampedRate = FMath::Clamp(RawRate, 1.f, MaxTogglePlayRate);
         const float TargetRate = bReverse ? -ClampedRate : ClampedRate;
-        AnimInstance->Montage_SetPlayRate(ToggleWatchMontage, TargetRate);
+        AnimInstance->Montage_SetPlayRate(MontageToPlay, TargetRate);
         UE_LOG(LogTemp, Log, TEXT("[WatchAbility] FlipPlayRate to %.2f at pos=%.2f remaining=%.2f desired=%.2f"),
             TargetRate, CurrentPosition, Remaining, DesiredTime);
         return;
@@ -243,21 +334,22 @@ void UEMRGameplayAbility_ToggleWatch::StartWatchMontage(bool bPreferReverse, boo
 
     if (bWasPlaying)
     {
-        AnimInstance->Montage_Stop(0.f, ToggleWatchMontage);
+        AnimInstance->Montage_Stop(0.f, MontageToPlay);
     }
 
     const float PlayRate = bReverse ? -1.f : 1.f;
-    float StartTimeSeconds = bReverse ? ToggleWatchMontage->GetPlayLength() : 0.f;
+    float StartTimeSeconds = bReverse ? MontageToPlay->GetPlayLength() : 0.f;
     if (bReuseCurrentPosition && bWasPlaying)
     {
         StartTimeSeconds = CurrentPosition;
     }
 
     UE_LOG(LogTemp, Log, TEXT("[WatchAbility] PlayMontage rate=%.2f start=%.2f length=%.2f wasPlaying=%d pos=%.2f reverse=%d prevRate=%.2f"),
-        PlayRate, StartTimeSeconds, ToggleWatchMontage->GetPlayLength(), bWasPlaying ? 1 : 0, CurrentPosition, bReverse ? 1 : 0, CurrentPlayRate);
+        PlayRate, StartTimeSeconds, MontageToPlay->GetPlayLength(), bWasPlaying ? 1 : 0, CurrentPosition, bReverse ? 1 : 0, CurrentPlayRate);
 
+    SetWatchSocketLookActive(true);
     UAbilityTask_PlayMontageAndWait* Task = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(
-        this, NAME_None, ToggleWatchMontage, PlayRate, NAME_None, true, 1.f, StartTimeSeconds);
+        this, NAME_None, MontageToPlay, PlayRate, NAME_None, true, 1.f, StartTimeSeconds);
     if (!Task)
     {
         UE_LOG(LogTemp, Warning, TEXT("[WatchAbility] Failed to create montage task."));

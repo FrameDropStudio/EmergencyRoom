@@ -11,6 +11,27 @@
 
 #include "EMRPlayerCharacter.generated.h"
 
+UENUM()
+enum class EEMRWatchSocketState : uint8
+{
+	StandingIdle,
+	StandingWatch,
+	SeatedIdle,
+	SeatedWatch
+};
+
+USTRUCT(BlueprintType)
+struct FEMRWatchSocketConfig
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|ThirdPerson")
+	FName SocketName = NAME_None;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|ThirdPerson")
+	FTransform RelativeTransform = FTransform::Identity;
+};
+
 class UGameplayAbility;
 class UAbilitySystemComponent;
 class UEMRPlayerSystemGenerics;
@@ -110,9 +131,13 @@ public:
 	bool CanUseWatch() const;
 
     void HandleToggleWatchAbility();
+	void SetWatchSocketLookActive(bool bEnabled);
 
     UFUNCTION(Server, Reliable)
     void ServerSetIsSeated(bool bInIsSeated);
+
+    UFUNCTION(Server, Reliable)
+    void ServerSetWatchSocketLookActive(bool bInWatchSocketLookActive);
 
     UFUNCTION(Server, Reliable)
     void ServerSetLookTargetLocation(const FVector& InLocation);
@@ -218,6 +243,10 @@ public:
 
     UFUNCTION()
     void OnRep_IsSeated();
+    UFUNCTION()
+    void OnRep_LookingAtWatch();
+    UFUNCTION()
+    void OnRep_WatchSocketLookActive();
 
 protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Collision")
@@ -368,6 +397,21 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|ThirdPerson")
 	FTransform ThirdPersonWatchMeshTransform = FTransform::Identity;
 
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|ThirdPerson")
+	FEMRWatchSocketConfig WatchSocketStandingIdle;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|ThirdPerson")
+	FEMRWatchSocketConfig WatchSocketStandingLook;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|ThirdPerson")
+	FEMRWatchSocketConfig WatchSocketSeatedIdle;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|ThirdPerson")
+	FEMRWatchSocketConfig WatchSocketSeatedLook;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|ThirdPerson", meta = (ClampMin = "0.0"))
+	float WatchSocketBlendDuration = 0.15f;
+
 
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Placement")
 	TObjectPtr<UEMRItemPlacementComponent> ItemPlacementComponent = nullptr;
@@ -430,8 +474,16 @@ void AddGameplayMappingContext() const;
    //void LogGrantedAbilities() const;
     void SetInputEnabled(const bool bIsEnabled);
 
-    void InitializeFirstPersonCarriedItemMesh();
+	void InitializeFirstPersonCarriedItemMesh();
 	void InitializeThirdPersonWatchMesh();
+	void RefreshAbilityActorInfoMesh();
+	void RefreshThirdPersonWatchMesh(bool bForce = false);
+	void UpdateThirdPersonWatchBlend(float DeltaSeconds);
+	EEMRWatchSocketState ResolveWatchSocketState() const;
+	FEMRWatchSocketConfig GetWatchSocketConfig(EEMRWatchSocketState State) const;
+	bool IsWatchSocketValid(USkeletalMeshComponent* SourceMesh, const FEMRWatchSocketConfig& Config, EEMRWatchSocketState State);
+	void BeginWatchSocketBlend(USkeletalMeshComponent* SourceMesh, EEMRWatchSocketState State, const FEMRWatchSocketConfig& Config);
+	void AttachThirdPersonWatchMesh(USkeletalMeshComponent* SourceMesh, const FName& SocketName, const FTransform& RelativeTransform);
     void StartCarriedItemRefreshTimer();
     void StopCarriedItemRefreshTimer();
     void RefreshFirstPersonCarriedItem();
@@ -475,6 +527,7 @@ void AddGameplayMappingContext() const;
 	void HandleWatchOvertimeStarted();
 	void PlayWatchOvertimeCue();
 	void SetLookingAtWatch(bool bEnabled);
+	void CancelActiveMontagesForSeatedChange();
 
 
 	
@@ -596,8 +649,19 @@ void AddGameplayMappingContext() const;
 	TObjectPtr<UMaterialInstanceDynamic> PlacementPreviewMID = nullptr;
 
 	bool bPlacementPreviewActive = false;
-	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Watch", meta = (AllowPrivateAccess = "true"))
+	UPROPERTY(ReplicatedUsing = "OnRep_LookingAtWatch", VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Watch", meta = (AllowPrivateAccess = "true"))
 	bool bLookingAtWatch = false;
+	UPROPERTY(ReplicatedUsing = "OnRep_WatchSocketLookActive", VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Watch", meta = (AllowPrivateAccess = "true"))
+	bool bWatchSocketLookActive = false;
+	bool bWatchSocketBlendActive = false;
+	float WatchSocketBlendElapsed = 0.f;
+	FTransform WatchSocketBlendStart = FTransform::Identity;
+	EEMRWatchSocketState ActiveWatchSocketState = EEMRWatchSocketState::StandingIdle;
+	EEMRWatchSocketState PendingWatchSocketState = EEMRWatchSocketState::StandingIdle;
+	FName PendingWatchSocketName = NAME_None;
+	FTransform PendingWatchSocketTransform = FTransform::Identity;
+	bool bHasActiveWatchSocketState = false;
+	uint8 MissingWatchSocketWarningMask = 0;
 	bool bHasWarnedMissingThirdPersonWatchMesh = false;
 	bool bHasWarnedMissingThirdPersonWatchSocket = false;
 

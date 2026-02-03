@@ -49,6 +49,9 @@ public:
 	bool bLookingAtWatch = false;
 
 
+
+
+
 	
         UPROPERTY(BlueprintReadOnly, Category = "Character")
         AEMRPlayerCharacter* PlayerCharacter;

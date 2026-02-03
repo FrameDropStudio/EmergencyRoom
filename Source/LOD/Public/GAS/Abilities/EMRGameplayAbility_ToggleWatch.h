@@ -6,6 +6,7 @@
 class UAbilityTask_PlayMontageAndWait;
 class UAbilityTask_WaitInputPress;
 class UAnimMontage;
+class AEMRPlayerCharacter;
 
 UCLASS()
 class LOD_API UEMRGameplayAbility_ToggleWatch : public UEMRGameplayAbility
@@ -32,10 +33,15 @@ private:
     void HandleInputPressed(float TimeWaited);
 
     void BeginWaitForInput();
-    void StartWatchMontage(bool bReverse, bool bReuseCurrentPosition);
+    void StartWatchMontage(UAnimMontage* MontageToPlay, bool bReverse, bool bReuseCurrentPosition);
+    UAnimMontage* ResolveToggleWatchMontage(const AEMRPlayerCharacter* PlayerCharacter) const;
+    void SetWatchSocketLookActive(bool bEnabled);
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch")
     TObjectPtr<UAnimMontage> ToggleWatchMontage = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch")
+    TObjectPtr<UAnimMontage> ToggleWatchMontageSeated = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch", meta = (ClampMin = "0.05"))
     float ToggleReturnTime = 0.35f;
@@ -44,5 +50,6 @@ private:
     float MaxTogglePlayRate = 6.0f;
 
     TWeakObjectPtr<UAbilityTask_PlayMontageAndWait> ActiveMontageTask;
+    TWeakObjectPtr<UAnimMontage> ActiveToggleWatchMontage;
     TWeakObjectPtr<UAbilityTask_WaitInputPress> InputPressTask;
 };

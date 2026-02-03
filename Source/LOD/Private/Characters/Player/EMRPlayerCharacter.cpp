@@ -54,6 +54,7 @@
 #include "Components/WidgetComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkinnedMeshComponent.h"
+#include "Animation/AnimInstance.h"
 #include "Engine/SkeletalMesh.h"
 #include "GameplayEffectTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -254,6 +255,11 @@ void AEMRPlayerCharacter::Tick(float DeltaSeconds)
         UpdateCameraTransition(DeltaSeconds);
     }
 
+    if (bWatchSocketBlendActive)
+    {
+        UpdateThirdPersonWatchBlend(DeltaSeconds);
+    }
+
     if (bIsSeated && IsLocallyControlled())
     {
         UpdateLookTargetLocation(false);
@@ -324,6 +330,7 @@ void AEMRPlayerCharacter::BeginPlay()
 
     InitializeFirstPersonCarriedItemMesh();
 	InitializeThirdPersonWatchMesh();
+	RefreshAbilityActorInfoMesh();
         InitializeHubTabletComponent();
         BindToHubTabletState();
 }
@@ -355,6 +362,7 @@ void AEMRPlayerCharacter::PawnClientRestart()
 
     InitializeFirstPersonCarriedItemMesh();
 	InitializeThirdPersonWatchMesh();
+	RefreshAbilityActorInfoMesh();
         InitializeHubTabletComponent();
         BindToHubTabletState();
 }
@@ -525,6 +533,42 @@ void AEMRPlayerCharacter::SetLookingAtWatch(bool bEnabled)
 
 	bLookingAtWatch = bEnabled;
 	UE_LOG(LogTemp, Log, TEXT("[Watch] SetLookingAtWatch -> %d"), bEnabled ? 1 : 0);
+	RefreshThirdPersonWatchMesh();
+}
+
+void AEMRPlayerCharacter::SetWatchSocketLookActive(bool bEnabled)
+{
+	if (bWatchSocketLookActive == bEnabled)
+	{
+		UE_LOG(LogTemp, Verbose, TEXT("[Watch] SetWatchSocketLookActive no-op. Value=%d"), bEnabled ? 1 : 0);
+		return;
+	}
+
+	bWatchSocketLookActive = bEnabled;
+	UE_LOG(LogTemp, Log, TEXT("[Watch] SetWatchSocketLookActive -> %d"), bEnabled ? 1 : 0);
+	RefreshThirdPersonWatchMesh();
+}
+
+void AEMRPlayerCharacter::CancelActiveMontagesForSeatedChange()
+{
+	USkeletalMeshComponent* MeshComponent = ResolvePlayerMeshComponent();
+	if (!MeshComponent)
+	{
+		MeshComponent = GetMesh();
+	}
+
+	if (!MeshComponent)
+	{
+		return;
+	}
+
+	UAnimInstance* AnimInstance = MeshComponent->GetAnimInstance();
+	if (!AnimInstance || !AnimInstance->IsAnyMontagePlaying())
+	{
+		return;
+	}
+
+	AnimInstance->Montage_Stop(0.1f);
 }
 
 void AEMRPlayerCharacter::ServerSetLookingAtWatch_Implementation(bool bInLookingAtWatch)
@@ -540,6 +584,18 @@ void AEMRPlayerCharacter::ServerSetLookingAtWatch_Implementation(bool bInLooking
 	SetLookingAtWatch(bInLookingAtWatch);
 }
 
+void AEMRPlayerCharacter::ServerSetWatchSocketLookActive_Implementation(bool bInWatchSocketLookActive)
+{
+	if (!CanUseWatch())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Watch] ServerSetWatchSocketLookActive blocked: CanUseWatch false."));
+		SetWatchSocketLookActive(false);
+		return;
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[Watch] ServerSetWatchSocketLookActive -> %d"), bInWatchSocketLookActive ? 1 : 0);
+	SetWatchSocketLookActive(bInWatchSocketLookActive);
+}
 
 void AEMRPlayerCharacter::OnRep_PlayerState()
 {
@@ -547,6 +603,7 @@ void AEMRPlayerCharacter::OnRep_PlayerState()
 
 	CachedAbilitySystemComponent = nullptr;
 	InitializeThirdPersonWatchMesh();
+	RefreshAbilityActorInfoMesh();
 	BindToHubTabletState();
 }
 
@@ -558,6 +615,7 @@ void AEMRPlayerCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
     DOREPLIFETIME(AEMRPlayerCharacter, SeatedAnimationTag);
     DOREPLIFETIME_CONDITION(AEMRPlayerCharacter, LookTargetLocation, COND_SkipOwner);
 	DOREPLIFETIME(AEMRPlayerCharacter, bLookingAtWatch);
+	DOREPLIFETIME(AEMRPlayerCharacter, bWatchSocketLookActive);
 }
 
 void AEMRPlayerCharacter::SetIsSeated(bool bInIsSeated)
@@ -570,9 +628,11 @@ void AEMRPlayerCharacter::SetIsSeated(bool bInIsSeated)
     bIsSeated = bInIsSeated;
     UE_LOG(LogTemp, Log, TEXT("[ReceptionSeat] %s SetIsSeated=%d (Local=%d)"),
         *GetName(), bIsSeated ? 1 : 0, IsLocallyControlled() ? 1 : 0);
+	CancelActiveMontagesForSeatedChange();
     RefreshSeatedRenderState();
     HandleSeatedCameraStateChanged();
     UpdateTickState();
+	RefreshThirdPersonWatchMesh();
 
     if (bIsSeated && IsLocallyControlled())
     {
@@ -654,8 +714,20 @@ void AEMRPlayerCharacter::ServerSetLookTargetLocation_Implementation(const FVect
 
 void AEMRPlayerCharacter::OnRep_IsSeated()
 {
+	CancelActiveMontagesForSeatedChange();
     RefreshSeatedRenderState();
     HandleSeatedCameraStateChanged();
+	RefreshThirdPersonWatchMesh();
+}
+
+void AEMRPlayerCharacter::OnRep_LookingAtWatch()
+{
+	RefreshThirdPersonWatchMesh();
+}
+
+void AEMRPlayerCharacter::OnRep_WatchSocketLookActive()
+{
+	RefreshThirdPersonWatchMesh();
 }
 
 void AEMRPlayerCharacter::RefreshSeatedRenderState()
@@ -863,7 +935,10 @@ void AEMRPlayerCharacter::UpdateLookTargetLocation(bool bForceReplication)
 
 void AEMRPlayerCharacter::UpdateTickState()
 {
-    const bool bShouldTick = bCameraTransitionActive || (bIsSeated && IsLocallyControlled()) || (bPlacementPreviewActive && IsLocallyControlled());
+    const bool bShouldTick = bCameraTransitionActive
+        || bWatchSocketBlendActive
+        || (bIsSeated && IsLocallyControlled())
+        || (bPlacementPreviewActive && IsLocallyControlled());
     SetActorTickEnabled(bShouldTick);
 }
 
@@ -2461,21 +2536,225 @@ void AEMRPlayerCharacter::InitializeThirdPersonWatchMesh()
 	}
 
 	bHasWarnedMissingThirdPersonWatchMesh = false;
+	RefreshThirdPersonWatchMesh(true);
+}
 
-	const bool bHasSocket = !ThirdPersonWatchSocketName.IsNone() && SourceMesh->DoesSocketExist(ThirdPersonWatchSocketName);
-	if (!ThirdPersonWatchSocketName.IsNone() && !bHasSocket && !bHasWarnedMissingThirdPersonWatchSocket)
+void AEMRPlayerCharacter::RefreshAbilityActorInfoMesh()
+{
+	UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+	if (!ASC || !ASC->AbilityActorInfo.IsValid())
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Watch] Third-person watch socket '%s' missing on %s."),
-			*ThirdPersonWatchSocketName.ToString(),
-			*GetNameSafe(SourceMesh));
-		bHasWarnedMissingThirdPersonWatchSocket = true;
+		return;
+	}
+
+	USkeletalMeshComponent* MeshComponent = ResolvePlayerMeshComponent();
+	if (!MeshComponent)
+	{
+		MeshComponent = GetMesh();
+	}
+
+	if (!MeshComponent)
+	{
+		return;
+	}
+
+	if (ASC->AbilityActorInfo->SkeletalMeshComponent != MeshComponent)
+	{
+		ASC->AbilityActorInfo->SkeletalMeshComponent = MeshComponent;
+	}
+}
+
+void AEMRPlayerCharacter::RefreshThirdPersonWatchMesh(bool bForce)
+{
+	if (!ThirdPersonWatchMesh)
+	{
+		return;
+	}
+
+	USkeletalMeshComponent* SourceMesh = ResolvePlayerMeshComponent();
+	if (!SourceMesh)
+	{
+		SourceMesh = GetMesh();
+	}
+
+	if (!SourceMesh)
+	{
+		return;
+	}
+
+	const EEMRWatchSocketState DesiredState = ResolveWatchSocketState();
+	if (!bForce && bHasActiveWatchSocketState && DesiredState == ActiveWatchSocketState && !bWatchSocketBlendActive)
+	{
+		return;
+	}
+
+	const FEMRWatchSocketConfig Config = GetWatchSocketConfig(DesiredState);
+	if (!IsWatchSocketValid(SourceMesh, Config, DesiredState))
+	{
+		return;
+	}
+
+	if (!bHasActiveWatchSocketState || WatchSocketBlendDuration <= 0.f)
+	{
+		AttachThirdPersonWatchMesh(SourceMesh, Config.SocketName, Config.RelativeTransform);
+		ActiveWatchSocketState = DesiredState;
+		bHasActiveWatchSocketState = true;
+		bWatchSocketBlendActive = false;
+		UpdateTickState();
+		return;
+	}
+
+	BeginWatchSocketBlend(SourceMesh, DesiredState, Config);
+}
+
+void AEMRPlayerCharacter::UpdateThirdPersonWatchBlend(float DeltaSeconds)
+{
+	if (!bWatchSocketBlendActive || !ThirdPersonWatchMesh)
+	{
+		return;
+	}
+
+	USkeletalMeshComponent* SourceMesh = ResolvePlayerMeshComponent();
+	if (!SourceMesh)
+	{
+		SourceMesh = GetMesh();
+	}
+
+	if (!SourceMesh)
+	{
+		return;
+	}
+
+	if (PendingWatchSocketName.IsNone() || !SourceMesh->DoesSocketExist(PendingWatchSocketName))
+	{
+		FEMRWatchSocketConfig TempConfig;
+		TempConfig.SocketName = PendingWatchSocketName;
+		TempConfig.RelativeTransform = PendingWatchSocketTransform;
+		IsWatchSocketValid(SourceMesh, TempConfig, PendingWatchSocketState);
+		bWatchSocketBlendActive = false;
+		UpdateTickState();
+		return;
+	}
+
+	const FTransform SocketTransform = SourceMesh->GetSocketTransform(PendingWatchSocketName, RTS_World);
+	const FTransform TargetWorld = PendingWatchSocketTransform * SocketTransform;
+	const float Duration = FMath::Max(WatchSocketBlendDuration, KINDA_SMALL_NUMBER);
+	WatchSocketBlendElapsed += DeltaSeconds;
+	const float Alpha = FMath::Clamp(WatchSocketBlendElapsed / Duration, 0.f, 1.f);
+
+	FTransform Blended;
+	Blended.Blend(WatchSocketBlendStart, TargetWorld, Alpha);
+	ThirdPersonWatchMesh->SetWorldTransform(Blended, false, nullptr, ETeleportType::TeleportPhysics);
+
+	if (Alpha >= 1.f)
+	{
+		AttachThirdPersonWatchMesh(SourceMesh, PendingWatchSocketName, PendingWatchSocketTransform);
+		ActiveWatchSocketState = PendingWatchSocketState;
+		bHasActiveWatchSocketState = true;
+		bWatchSocketBlendActive = false;
+		UpdateTickState();
+	}
+}
+
+EEMRWatchSocketState AEMRPlayerCharacter::ResolveWatchSocketState() const
+{
+	if (bIsSeated)
+	{
+		return bWatchSocketLookActive ? EEMRWatchSocketState::SeatedWatch : EEMRWatchSocketState::SeatedIdle;
+	}
+
+	return bWatchSocketLookActive ? EEMRWatchSocketState::StandingWatch : EEMRWatchSocketState::StandingIdle;
+}
+
+FEMRWatchSocketConfig AEMRPlayerCharacter::GetWatchSocketConfig(EEMRWatchSocketState State) const
+{
+	FEMRWatchSocketConfig Result;
+	switch (State)
+	{
+	case EEMRWatchSocketState::StandingWatch:
+		Result = WatchSocketStandingLook;
+		break;
+	case EEMRWatchSocketState::SeatedIdle:
+		Result = WatchSocketSeatedIdle;
+		break;
+	case EEMRWatchSocketState::SeatedWatch:
+		Result = WatchSocketSeatedLook;
+		break;
+	case EEMRWatchSocketState::StandingIdle:
+	default:
+		Result = WatchSocketStandingIdle;
+		break;
+	}
+
+	if (Result.SocketName.IsNone() && !ThirdPersonWatchSocketName.IsNone())
+	{
+		Result.SocketName = ThirdPersonWatchSocketName;
+		Result.RelativeTransform = ThirdPersonWatchMeshTransform;
+	}
+
+	return Result;
+}
+
+bool AEMRPlayerCharacter::IsWatchSocketValid(USkeletalMeshComponent* SourceMesh, const FEMRWatchSocketConfig& Config, EEMRWatchSocketState State)
+{
+	if (!SourceMesh || Config.SocketName.IsNone())
+	{
+		return false;
+	}
+
+	if (!SourceMesh->DoesSocketExist(Config.SocketName))
+	{
+		const uint8 StateIndex = static_cast<uint8>(State);
+		const uint8 Mask = static_cast<uint8>(1 << StateIndex);
+		if ((MissingWatchSocketWarningMask & Mask) == 0)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Watch] Third-person watch socket '%s' missing for state %d on %s."),
+				*Config.SocketName.ToString(),
+				static_cast<int32>(State),
+				*GetNameSafe(SourceMesh));
+			MissingWatchSocketWarningMask |= Mask;
+		}
+		return false;
+	}
+
+	return true;
+}
+
+void AEMRPlayerCharacter::BeginWatchSocketBlend(USkeletalMeshComponent* SourceMesh, EEMRWatchSocketState State, const FEMRWatchSocketConfig& Config)
+{
+	if (!ThirdPersonWatchMesh || !SourceMesh)
+	{
+		return;
+	}
+
+	PendingWatchSocketState = State;
+	PendingWatchSocketName = Config.SocketName;
+	PendingWatchSocketTransform = Config.RelativeTransform;
+	WatchSocketBlendElapsed = 0.f;
+	WatchSocketBlendStart = ThirdPersonWatchMesh->GetComponentTransform();
+	bWatchSocketBlendActive = true;
+
+	ThirdPersonWatchMesh->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+	if (USceneComponent* RootComp = GetRootComponent())
+	{
+		ThirdPersonWatchMesh->AttachToComponent(RootComp, FAttachmentTransformRules::KeepWorldTransform);
+	}
+
+	UpdateTickState();
+}
+
+void AEMRPlayerCharacter::AttachThirdPersonWatchMesh(USkeletalMeshComponent* SourceMesh, const FName& SocketName, const FTransform& RelativeTransform)
+{
+	if (!ThirdPersonWatchMesh || !SourceMesh)
+	{
+		return;
 	}
 
 	ThirdPersonWatchMesh->AttachToComponent(
 		SourceMesh,
-		bHasSocket ? FAttachmentTransformRules::SnapToTargetIncludingScale : FAttachmentTransformRules::KeepRelativeTransform,
-		bHasSocket ? ThirdPersonWatchSocketName : NAME_None);
-	ThirdPersonWatchMesh->SetRelativeTransform(ThirdPersonWatchMeshTransform);
+		FAttachmentTransformRules::SnapToTargetIncludingScale,
+		SocketName);
+	ThirdPersonWatchMesh->SetRelativeTransform(RelativeTransform);
 
 	if (WatchWidgetComponent)
 	{
@@ -3096,6 +3375,10 @@ void AEMRPlayerCharacter::UpdateWatchAvailability(const AEMRNightShiftGameState*
 	if (!bAllowed && bLookingAtWatch && HasAuthority())
 	{
 		SetLookingAtWatch(false);
+	}
+	if (!bAllowed && bWatchSocketLookActive && HasAuthority())
+	{
+		SetWatchSocketLookActive(false);
 	}
 }
 
