@@ -64,6 +64,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
     const UEMRDifficultyTuningData* GetDifficultyTuning() const;
 
+    /** Preload soft references used in gameplay runtime paths to avoid first-use hitching. */
+    void PreloadRuntimeAssets() const;
+
     void GetSpecialEventDefinitions(TArray<const UEMRSpecialEventDefinition*>& OutSpecialEventDefinitions) const;
 
 private:
@@ -103,5 +106,9 @@ private:
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true"))
     TArray<TSoftObjectPtr<UEMRSpecialEventDefinition>> SpecialEventDefinitions;
+
+    mutable TWeakObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuningAsset;
+    mutable TArray<TWeakObjectPtr<const UEMRSpecialEventDefinition>> CachedSpecialEventDefinitions;
+    mutable bool bRuntimeAssetsPreloaded = false;
 };
 

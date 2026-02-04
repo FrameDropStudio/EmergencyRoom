@@ -40,6 +40,7 @@ void UEMRAssetManager::LoadPatients(const FStreamableDelegate& LoadFinishedCallb
 
 void UEMRAssetManager::OnPatientsLoadFinished(FStreamableDelegate Callback)
 {
+    LoadedPatients.Reset();
 	CollectLoadedPatients(LoadedPatients);
 	Callback.ExecuteIfBound();
 }
@@ -121,6 +122,7 @@ void UEMRAssetManager::LoadEconomySystemGenerics(const FStreamableDelegate& Load
 
 void UEMRAssetManager::OnEconomySystemGenericsLoadFinished(FStreamableDelegate Callback)
 {
+	LoadedEconomySystemGenerics.Reset();
 	CollectLoadedEconomySystemGenerics(LoadedEconomySystemGenerics);
 	Callback.ExecuteIfBound();
 }
@@ -155,7 +157,15 @@ void UEMRAssetManager::LoadSubsystemConfig(const FStreamableDelegate& LoadFinish
 
 void UEMRAssetManager::OnSubsystemConfigLoadFinished(FStreamableDelegate Callback)
 {
+	LoadedSubsystemConfig.Reset();
 	CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
+	for (const UEMRSubsystemConfig* Config : LoadedSubsystemConfig)
+	{
+		if (Config)
+		{
+			Config->PreloadRuntimeAssets();
+		}
+	}
 	Callback.ExecuteIfBound();
 }
 
@@ -189,6 +199,7 @@ void UEMRAssetManager::LoadRunRulesData(const FStreamableDelegate& LoadFinishedC
 
 void UEMRAssetManager::OnRunRulesDataLoadFinished(FStreamableDelegate Callback)
 {
+    LoadedRunRulesData.Reset();
     CollectLoadedRunRulesData(LoadedRunRulesData);
     Callback.ExecuteIfBound();
 }

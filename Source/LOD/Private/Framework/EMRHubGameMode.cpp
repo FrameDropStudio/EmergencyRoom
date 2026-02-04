@@ -27,7 +27,7 @@ AEMRHubGameMode::AEMRHubGameMode()
 UClass* AEMRHubGameMode::GetDefaultPawnClassForController_Implementation(AController* InController)
 {
     const AEMRPlayerState* EMRPlayerState = InController ? InController->GetPlayerState<AEMRPlayerState>() : nullptr;
-    const UEMRLobbyCharacterCatalog* Catalog = PlayerCharacterCatalog.LoadSynchronous();
+    const UEMRLobbyCharacterCatalog* Catalog = GetPlayerCharacterCatalog();
     if (EMRPlayerState && Catalog)
     {
         int32 SelectedIndex = EMRPlayerState->GetLobbyCharacterIndex();
@@ -46,6 +46,17 @@ UClass* AEMRHubGameMode::GetDefaultPawnClassForController_Implementation(AContro
     }
 
     return Super::GetDefaultPawnClassForController_Implementation(InController);
+}
+
+const UEMRLobbyCharacterCatalog* AEMRHubGameMode::GetPlayerCharacterCatalog() const
+{
+    if (CachedPlayerCharacterCatalog.IsValid())
+    {
+        return CachedPlayerCharacterCatalog.Get();
+    }
+
+    CachedPlayerCharacterCatalog = PlayerCharacterCatalog.LoadSynchronous();
+    return CachedPlayerCharacterCatalog.Get();
 }
 
 UClass* AEMRHubGameMode::ResolvePlayerStateClass() const
@@ -69,6 +80,8 @@ void AEMRHubGameMode::BeginPlay()
     {
         return;
     }
+
+    GetPlayerCharacterCatalog();
 
     if (UEMRPatientPoolSubsystem* PoolSubsystem = GetWorld()->GetSubsystem<UEMRPatientPoolSubsystem>())
     {

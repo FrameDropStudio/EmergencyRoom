@@ -89,6 +89,8 @@ protected:
     TSoftObjectPtr<UEMRLobbyCharacterCatalog> PlayerCharacterCatalog;
 
 private:
+    const UEMRLobbyCharacterCatalog* GetPlayerCharacterCatalog() const;
+
     /** Cache of the last NightShift selection (not replicated). Used to avoid immediate re-rolls. */
     TArray<TWeakObjectPtr<UEMRNightShiftDefinition>> LastNightShiftSelection;
 
@@ -97,5 +99,8 @@ private:
 
     UPROPERTY()
     mutable TWeakObjectPtr<UEMRRunRulesSubsystem> RunRulesSubsystem;
+
+    UPROPERTY()
+    mutable TWeakObjectPtr<const UEMRLobbyCharacterCatalog> CachedPlayerCharacterCatalog;
 };
 

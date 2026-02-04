@@ -99,6 +99,8 @@ public:
     float GetNightShiftStartTotalRevenue() const { return CachedState.NightShiftStartTotalRevenue; }
 
 private:
+    UEMRNightShiftDefinition* ResolveNightShiftDefinition(const TSoftObjectPtr<UEMRNightShiftDefinition>& NightShiftRef) const;
+
     UPROPERTY()
     FEMRRunProgressionState CachedState;
 
@@ -107,4 +109,6 @@ private:
 
     UPROPERTY()
     TWeakObjectPtr<UEMRNightShiftDefinition> PendingNightShiftForTravel;
+
+    mutable TMap<TSoftObjectPtr<UEMRNightShiftDefinition>, TWeakObjectPtr<UEMRNightShiftDefinition>> ResolvedNightShiftDefinitions;
 };

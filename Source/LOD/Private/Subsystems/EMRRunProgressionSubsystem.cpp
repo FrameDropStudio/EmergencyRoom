@@ -36,11 +36,19 @@ void UEMRRunProgressionSubsystem::CacheFromGameState(const AEMRNightShiftGameSta
     CachedState.LastNightShiftSummary = NightShiftGameState->GetLastNightShiftSummary();
 
     CachedState.CurrentNightShiftDefinition = NightShiftGameState->GetCurrentNightShiftDefinition();
+    if (!CachedState.CurrentNightShiftDefinition.IsNull())
+    {
+        ResolvedNightShiftDefinitions.Add(CachedState.CurrentNightShiftDefinition, CachedState.CurrentNightShiftDefinition.Get());
+    }
 
     CachedState.NextNightShiftsAvailable.Reset();
     for (UEMRNightShiftDefinition* NightShift : NightShiftGameState->GetAvailableNextNightShifts())
     {
         CachedState.NextNightShiftsAvailable.Add(NightShift);
+        if (NightShift)
+        {
+            ResolvedNightShiftDefinitions.Add(NightShift, NightShift);
+        }
     }
 
     bHasCachedState = true;
@@ -77,13 +85,13 @@ bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRNightShiftGameState* Nigh
 
     NightShiftGameState->SetLastNightShiftSummary(CachedState.LastNightShiftSummary);
 
-    UEMRNightShiftDefinition* CurrentNightShift = CachedState.CurrentNightShiftDefinition.LoadSynchronous();
+    UEMRNightShiftDefinition* CurrentNightShift = ResolveNightShiftDefinition(CachedState.CurrentNightShiftDefinition);
     NightShiftGameState->SetCurrentNightShiftDefinition(CurrentNightShift);
 
     TArray<UEMRNightShiftDefinition*> NextNightShifts;
     for (const TSoftObjectPtr<UEMRNightShiftDefinition>& Entry : CachedState.NextNightShiftsAvailable)
     {
-        if (UEMRNightShiftDefinition* Loaded = Entry.LoadSynchronous())
+        if (UEMRNightShiftDefinition* Loaded = ResolveNightShiftDefinition(Entry))
         {
             NextNightShifts.Add(Loaded);
         }
@@ -101,6 +109,7 @@ void UEMRRunProgressionSubsystem::ResetCachedState()
     CachedState = FEMRRunProgressionState();
     bHasCachedState = false;
     PendingNightShiftForTravel.Reset();
+    ResolvedNightShiftDefinitions.Reset();
 }
 
 
@@ -129,11 +138,31 @@ void UEMRRunProgressionSubsystem::GetCachedNextNightShifts(TArray<UEMRNightShift
 
     for (const TSoftObjectPtr<UEMRNightShiftDefinition>& Entry : CachedState.NextNightShiftsAvailable)
     {
-        if (UEMRNightShiftDefinition* Loaded = Entry.LoadSynchronous())
+        if (UEMRNightShiftDefinition* Loaded = ResolveNightShiftDefinition(Entry))
         {
             OutNightShifts.Add(Loaded);
         }
     }
+}
+
+UEMRNightShiftDefinition* UEMRRunProgressionSubsystem::ResolveNightShiftDefinition(const TSoftObjectPtr<UEMRNightShiftDefinition>& NightShiftRef) const
+{
+    if (NightShiftRef.IsNull())
+    {
+        return nullptr;
+    }
+
+    if (TWeakObjectPtr<UEMRNightShiftDefinition>* CachedPtr = ResolvedNightShiftDefinitions.Find(NightShiftRef))
+    {
+        if (CachedPtr->IsValid())
+        {
+            return CachedPtr->Get();
+        }
+    }
+
+    UEMRNightShiftDefinition* Loaded = NightShiftRef.LoadSynchronous();
+    ResolvedNightShiftDefinitions.Add(NightShiftRef, Loaded);
+    return Loaded;
 }
 
 

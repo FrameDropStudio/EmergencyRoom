@@ -47,7 +47,7 @@ AEMRNightShiftGameMode::AEMRNightShiftGameMode()
 UClass* AEMRNightShiftGameMode::GetDefaultPawnClassForController_Implementation(AController* InController)
 {
     const AEMRPlayerState* EMRPlayerState = InController ? InController->GetPlayerState<AEMRPlayerState>() : nullptr;
-    const UEMRLobbyCharacterCatalog* Catalog = PlayerCharacterCatalog.LoadSynchronous();
+    const UEMRLobbyCharacterCatalog* Catalog = GetPlayerCharacterCatalog();
     if (EMRPlayerState && Catalog)
     {
         const int32 SelectedIndex = EMRPlayerState->GetLobbyCharacterIndex();
@@ -63,6 +63,17 @@ UClass* AEMRNightShiftGameMode::GetDefaultPawnClassForController_Implementation(
     return Super::GetDefaultPawnClassForController_Implementation(InController);
 }
 
+const UEMRLobbyCharacterCatalog* AEMRNightShiftGameMode::GetPlayerCharacterCatalog() const
+{
+    if (CachedPlayerCharacterCatalog.IsValid())
+    {
+        return CachedPlayerCharacterCatalog.Get();
+    }
+
+    CachedPlayerCharacterCatalog = PlayerCharacterCatalog.LoadSynchronous();
+    return CachedPlayerCharacterCatalog.Get();
+}
+
 void AEMRNightShiftGameMode::BeginPlay()
 {
     Super::BeginPlay();
@@ -72,6 +83,8 @@ void AEMRNightShiftGameMode::BeginPlay()
     {
         return;
     }
+
+    GetPlayerCharacterCatalog();
 
     UEMRAssetManager& AssetManager = UEMRAssetManager::Get();
     AssetManager.LoadPatients(FStreamableDelegate());

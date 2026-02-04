@@ -112,11 +112,16 @@ protected:
     TSubclassOf<AEMRPatient> DefaultPatientBlueprintClass;
 
 private:
+    const UEMRLobbyCharacterCatalog* GetPlayerCharacterCatalog() const;
+
     UPROPERTY()
     mutable TWeakObjectPtr<UEMRRunRulesSubsystem> RunRulesSubsystem;
 
     UPROPERTY()
     mutable TWeakObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuning;
+
+    UPROPERTY()
+    mutable TWeakObjectPtr<const UEMRLobbyCharacterCatalog> CachedPlayerCharacterCatalog;
 
     FDelegateHandle TeamReputationChangedHandle;
 	

@@ -27,5 +27,9 @@ public:
     /** Default cycle quotas for the run. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|RunRules")
     TArray<float> DefaultCycleQuotas;
+
+    /** Fallback quota increment used when DefaultCycleQuotas does not define the current cycle. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|RunRules", meta=(ClampMin="0.0"))
+    float FallbackCycleQuotaStep = 20000.0f;
 };
 

@@ -66,6 +66,10 @@ private:
     UPROPERTY(VisibleDefaultsOnly, Category="EMR|Config")
     mutable TArray<float> DefaultCycleQuotas;
 
+    /** Fallback quota increment used when DefaultCycleQuotas does not cover a cycle. */
+    UPROPERTY(VisibleDefaultsOnly, Category="EMR|Config")
+    mutable float FallbackCycleQuotaStep = 20000.0f;
+
     mutable TArray<TFunction<void()>> PendingReadyCallbacks;
     mutable bool bRunRulesDataLoadRequested = false;
     mutable bool bRunRulesDataLoaded = false;

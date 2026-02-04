@@ -93,23 +93,26 @@ void UEMRRunRulesSubsystem::ApplyRunRulesData() const
         NightShiftsPerCycle = FMath::Max(1, RunRulesData->NightShiftsPerCycle);
         MaxCycles = FMath::Max(1, RunRulesData->MaxCycles);
         DefaultCycleQuotas = RunRulesData->DefaultCycleQuotas;
+        FallbackCycleQuotaStep = FMath::Max(0.0f, RunRulesData->FallbackCycleQuotaStep);
 
         UE_LOG(
             LogTemp,
             Log,
-            TEXT("[NightShiftFlow][RunRules] Loaded data asset %s - NightShiftsPerCycle=%d MaxCycles=%d DefaultQuotas=%d"),
+            TEXT("[NightShiftFlow][RunRules] Loaded data asset %s - NightShiftsPerCycle=%d MaxCycles=%d DefaultQuotas=%d FallbackStep=%.2f"),
             *RunRulesData->GetName(),
             NightShiftsPerCycle,
             MaxCycles,
-            DefaultCycleQuotas.Num());
+            DefaultCycleQuotas.Num(),
+            FallbackCycleQuotaStep);
     }
     else
     {
         UE_LOG(
             LogTemp,
             Warning,
-            TEXT("[NightShiftFlow][RunRules] No RunRulesData loaded yet - keeping defaults (Quotas=%d)"),
-            DefaultCycleQuotas.Num());
+            TEXT("[NightShiftFlow][RunRules] No RunRulesData loaded yet - keeping defaults (Quotas=%d FallbackStep=%.2f)"),
+            DefaultCycleQuotas.Num(),
+            FallbackCycleQuotaStep);
     }
 }
 
@@ -146,7 +149,7 @@ void UEMRRunRulesSubsystem::SetupCycle(AEMRNightShiftGameState* RunState, int32 
 
         const float CurrentTotalRevenue = RunStateWeak->GetTotalRevenue();
 
-        float CycleQuota = CurrentTotalRevenue + 20000.f * (CycleIndex + 1);
+        float CycleQuota = CurrentTotalRevenue + FallbackCycleQuotaStep * (CycleIndex + 1);
         if (DefaultCycleQuotas.IsValidIndex(CycleIndex))
         {
             CycleQuota = DefaultCycleQuotas[CycleIndex];
