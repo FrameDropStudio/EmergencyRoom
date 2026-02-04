@@ -98,6 +98,7 @@ namespace EMRTags
 		namespace Watch
 		{
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Overtime);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(SpecialEventAlert);
 		}
 	}
 	

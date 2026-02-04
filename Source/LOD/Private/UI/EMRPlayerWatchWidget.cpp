@@ -66,6 +66,7 @@ void UEMRPlayerWatchWidget::NativeTick(const FGeometry& MyGeometry, float InDelt
             UpdateWatchTime(Remaining, CachedNightShiftDuration);
         }
 
+        UpdateSpecialEventAlertState();
         UpdateOvertimeState(RunGS->IsInNightShiftOvertime());
     }
 
@@ -90,6 +91,7 @@ void UEMRPlayerWatchWidget::InitializeFromRunState()
         UpdateCycleQuota(RunGS->GetCurrentCycleQuota());
         UpdateTotalRevenue(RunGS->GetTotalRevenue());
         UpdateReputation(RunGS->GetReputation());
+        UpdateSpecialEventAlertState();
         UpdateOvertimeState(RunGS->IsInNightShiftOvertime());
     }
 }
@@ -114,6 +116,13 @@ void UEMRPlayerWatchWidget::BindToRunState()
             this,
             &ThisClass::HandleOvertimeStarted);
     }
+
+    if (!SpecialEventPhaseDelegateHandle.IsValid())
+    {
+        SpecialEventPhaseDelegateHandle = CachedNightShiftGameState->OnSpecialEventPhaseChanged().AddUObject(
+            this,
+            &ThisClass::HandleSpecialEventPhaseChanged);
+    }
 }
 
 void UEMRPlayerWatchWidget::UnbindFromRunState()
@@ -130,6 +139,12 @@ void UEMRPlayerWatchWidget::UnbindFromRunState()
         {
             RunGS->OnNightShiftOvertimeStarted().Remove(OvertimeDelegateHandle);
             OvertimeDelegateHandle.Reset();
+        }
+
+        if (SpecialEventPhaseDelegateHandle.IsValid())
+        {
+            RunGS->OnSpecialEventPhaseChanged().Remove(SpecialEventPhaseDelegateHandle);
+            SpecialEventPhaseDelegateHandle.Reset();
         }
     }
 }
@@ -181,6 +196,11 @@ void UEMRPlayerWatchWidget::UnbindFromTeamASC()
 
 void UEMRPlayerWatchWidget::UpdateWatchTime(float RemainingSeconds, float TotalDurationSeconds)
 {
+    if (bSpecialEventAlertActive)
+    {
+        return;
+    }
+
     if (!Text_TimeHours)
     {
         return;
@@ -218,6 +238,11 @@ void UEMRPlayerWatchWidget::UpdateWatchTime(float RemainingSeconds, float TotalD
 
 void UEMRPlayerWatchWidget::UpdateTotalRevenue(float NewRevenue)
 {
+    if (bSpecialEventAlertActive)
+    {
+        return;
+    }
+
     if (!Text_TotalRevenue)
     {
         return;
@@ -228,6 +253,11 @@ void UEMRPlayerWatchWidget::UpdateTotalRevenue(float NewRevenue)
 
 void UEMRPlayerWatchWidget::UpdateCycleQuota(float NewQuota)
 {
+    if (bSpecialEventAlertActive)
+    {
+        return;
+    }
+
     if (!Text_CycleQuota)
     {
         return;
@@ -238,6 +268,11 @@ void UEMRPlayerWatchWidget::UpdateCycleQuota(float NewQuota)
 
 void UEMRPlayerWatchWidget::UpdateReputation(float NewReputation)
 {
+    if (bSpecialEventAlertActive)
+    {
+        return;
+    }
+
     if (!Text_Reputation)
     {
         return;
@@ -279,4 +314,145 @@ void UEMRPlayerWatchWidget::OnReputationChanged(const FOnAttributeChangeData& Ch
 void UEMRPlayerWatchWidget::HandleOvertimeStarted()
 {
     UpdateOvertimeState(true);
+}
+
+void UEMRPlayerWatchWidget::HandleSpecialEventPhaseChanged(
+    EEMRSpecialEventPhase NewPhase,
+    FName EventId,
+    float PhaseServerTimestamp)
+{
+    (void)NewPhase;
+    (void)EventId;
+    (void)PhaseServerTimestamp;
+    UpdateSpecialEventAlertState();
+}
+
+void UEMRPlayerWatchWidget::UpdateSpecialEventAlertState()
+{
+    AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
+    if (!RunGS)
+    {
+        return;
+    }
+
+    const EEMRSpecialEventPhase Phase = RunGS->GetSpecialEventPhase();
+    const bool bShouldShowAlert = Phase == EEMRSpecialEventPhase::Alert || Phase == EEMRSpecialEventPhase::Active;
+    const bool bHasDedicatedAlertFields = Text_AlertTitle || Text_AlertDescription;
+
+    if (bShouldShowAlert)
+    {
+        const FText AlertTitle = !RunGS->GetSpecialEventAlertTitle().IsEmpty()
+            ? RunGS->GetSpecialEventAlertTitle()
+            : FText::FromString(TEXT("Alert"));
+        const FText AlertDescription = !RunGS->GetSpecialEventAlertDescription().IsEmpty()
+            ? RunGS->GetSpecialEventAlertDescription()
+            : FText::FromString(TEXT("Special event incoming"));
+
+        bSpecialEventAlertActive = true;
+
+        if (Text_AlertTitle)
+        {
+            Text_AlertTitle->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+            Text_AlertTitle->SetText(AlertTitle);
+        }
+
+        if (Text_AlertDescription)
+        {
+            Text_AlertDescription->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+            Text_AlertDescription->SetText(AlertDescription);
+        }
+
+        if (bHasDedicatedAlertFields)
+        {
+            SetDefaultWatchDataVisible(false);
+            return;
+        }
+
+        if (Text_TimeHours)
+        {
+            Text_TimeHours->SetText(FText::FromString(TEXT("ALERT")));
+        }
+
+        if (Text_TimeMinutes)
+        {
+            Text_TimeMinutes->SetText(FText::GetEmpty());
+        }
+
+        if (Text_TimePeriod)
+        {
+            Text_TimePeriod->SetText(FText::GetEmpty());
+        }
+
+        if (Text_TotalRevenue)
+        {
+            Text_TotalRevenue->SetText(AlertTitle);
+        }
+
+        if (Text_CycleQuota)
+        {
+            Text_CycleQuota->SetText(AlertDescription);
+        }
+
+        if (Text_Reputation)
+        {
+            Text_Reputation->SetText(FText::GetEmpty());
+        }
+
+        SetDefaultWatchDataVisible(true);
+        return;
+    }
+
+    if (Text_AlertTitle)
+    {
+        Text_AlertTitle->SetVisibility(ESlateVisibility::Collapsed);
+    }
+
+    if (Text_AlertDescription)
+    {
+        Text_AlertDescription->SetVisibility(ESlateVisibility::Collapsed);
+    }
+
+    if (!bSpecialEventAlertActive)
+    {
+        return;
+    }
+
+    bSpecialEventAlertActive = false;
+    SetDefaultWatchDataVisible(true);
+    InitializeFromRunState();
+}
+
+void UEMRPlayerWatchWidget::SetDefaultWatchDataVisible(const bool bVisible)
+{
+    const ESlateVisibility TargetVisibility = bVisible ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed;
+
+    if (Text_TimeHours)
+    {
+        Text_TimeHours->SetVisibility(TargetVisibility);
+    }
+
+    if (Text_TimeMinutes)
+    {
+        Text_TimeMinutes->SetVisibility(TargetVisibility);
+    }
+
+    if (Text_TimePeriod)
+    {
+        Text_TimePeriod->SetVisibility(TargetVisibility);
+    }
+
+    if (Text_TotalRevenue)
+    {
+        Text_TotalRevenue->SetVisibility(TargetVisibility);
+    }
+
+    if (Text_CycleQuota)
+    {
+        Text_CycleQuota->SetVisibility(TargetVisibility);
+    }
+
+    if (Text_Reputation)
+    {
+        Text_Reputation->SetVisibility(TargetVisibility);
+    }
 }

@@ -61,6 +61,7 @@ FEMRNightShiftSpawnDebugInfo UEMRNightShiftSpawnSubsystem::GetDebugInfo() const
     Info.BaseSpawnRatePerSecond = BaseSpawnRatePerSecond;
     Info.DifficultySpawnRateMultiplier = DifficultySpawnRateMultiplier;
     Info.PlayerCountMultiplier = PlayerCountMultiplier;
+    Info.SpecialEventSpawnRateMultiplier = SpecialEventSpawnRateMultiplier;
     Info.ActiveProfile = ActiveProfile;
 
     Info.Modifiers.Reserve(ModifierStates.Num());
@@ -132,6 +133,7 @@ bool UEMRNightShiftSpawnSubsystem::StartNightShiftSpawning(const UEMRNightShiftD
     BaseSpawnRatePerSecond = CachedDifficultyTuning
         ? CachedDifficultyTuning->GetBaseSpawnRatePerSecond()
         : 0.0f;
+    SpecialEventSpawnRateMultiplier = 1.0f;
 
     UE_LOG(LogNightShiftSpawn, Log, TEXT("[Start] Starting NightShift \"%s\" | Difficulty=%s | MaxConcurrent=%d"),
         *Definition->GetName(), *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(Definition->DifficultyTier), ActiveProfile.MaxConcurrentPatients);
@@ -183,6 +185,7 @@ void UEMRNightShiftSpawnSubsystem::StopNightShiftSpawning()
     ModifierStates.Reset();
     PendingSpawnRequests.Reset();
     BaseSpawnRatePerSecond = 0.f;
+    SpecialEventSpawnRateMultiplier = 1.0f;
     if (UEMRWaitingRoomManagerComponent* Manager = CachedWaitingRoomManager.Get())
     {
         Manager->OnSeatReleased.RemoveDynamic(this, &ThisClass::HandleSeatReleased);
@@ -228,6 +231,11 @@ void UEMRNightShiftSpawnSubsystem::RequestImmediateSpawn(const FGameplayTagConta
         EnqueueImmediateRequest(SourceTags);
 }
 
+void UEMRNightShiftSpawnSubsystem::SetSpecialEventSpawnRateMultiplier(const float Multiplier)
+{
+    SpecialEventSpawnRateMultiplier = FMath::Max(Multiplier, 0.0f);
+}
+
 
 void UEMRNightShiftSpawnSubsystem::ResetRuntimeState()
 {
@@ -237,6 +245,7 @@ void UEMRNightShiftSpawnSubsystem::ResetRuntimeState()
     SpawnSequenceCounter = 0;
     ActivePatientCount = 0;
     SpawnOffsetCounter = 0;
+    SpecialEventSpawnRateMultiplier = 1.0f;
 }
 
 bool UEMRNightShiftSpawnSubsystem::EnsureServerContext() const
@@ -258,7 +267,7 @@ float UEMRNightShiftSpawnSubsystem::ApplySpawnRateMultipliers(float BaseRate) co
         OvertimeMult = NightShiftGameState->GetOvertimeSpawnRateMultiplier();
     }
 
-    return FMath::Max(BaseRate * PlayerCountMultiplier * OvertimeMult * DifficultySpawnRateMultiplier, 0.f);
+    return FMath::Max(BaseRate * PlayerCountMultiplier * OvertimeMult * DifficultySpawnRateMultiplier * SpecialEventSpawnRateMultiplier, 0.f);
 }
 
 void UEMRNightShiftSpawnSubsystem::LoadDifficultyTuningData()

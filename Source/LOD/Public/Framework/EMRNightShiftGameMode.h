@@ -1,7 +1,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Data/EMRNightShiftDefinition.h"
 #include "GameFramework/GameModeBase.h"
+#include "TimerManager.h"
 #include "EMRNightShiftGameMode.generated.h"
 
 class AEMRPatient;
@@ -15,9 +17,32 @@ class UEMRExamQueueSubsystem;
 class UEMRTreatmentSubsystem;
 class AEMRPlayerController;
 class UEMRDifficultyTuningData;
+class UEMRSpecialEventDefinition;
 class UWorld;
 struct FOnAttributeChangeData;
 class UEMRLobbyCharacterCatalog;
+
+USTRUCT()
+struct FEMRSpecialEventRuntimeState
+{
+    GENERATED_BODY()
+
+    bool bScheduled = false;
+    bool bHasAlertStarted = false;
+    bool bHasEventStarted = false;
+    bool bHasEventEnded = false;
+
+    FName EventId = NAME_None;
+    float AlertStartSeconds = 0.0f;
+    float EventStartSeconds = 0.0f;
+    float EventEndSeconds = 0.0f;
+
+    float EffectiveSpawnRateMultiplier = 1.0f;
+
+    FTimerHandle AlertTimerHandle;
+    FTimerHandle StartTimerHandle;
+    FTimerHandle EndTimerHandle;
+};
 
 /** GameMode used during NightShifts (objectives, overtime, extraction). */
 UCLASS()
@@ -61,6 +86,16 @@ protected:
     void ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient);
     const UEMRDifficultyTuningData* GetDifficultyTuning() const;
     void BuildAndPublishNightShiftSummary();
+    bool IsSpecialEventDifficultyEligible(EEMRNightShiftDifficultyTier DifficultyTier) const;
+    void ScheduleSpecialEvent(UEMRNightShiftDefinition* NightShiftDefinition);
+    void ClearSpecialEventRuntimeState();
+    void HandleSpecialEventAlertStarted();
+    void HandleSpecialEventStarted();
+    void HandleSpecialEventEnded();
+    void ApplySpecialEventRuntimeEffects(const FEMRNightShiftSpecialEventDefinition& EventDefinition);
+    void ClearSpecialEventRuntimeEffects();
+    void CollectConfiguredSpecialEvents(TArray<const UEMRSpecialEventDefinition*>& OutSpecialEvents) const;
+    const UEMRSpecialEventDefinition* SelectSpecialEventForNightShift(const UEMRNightShiftDefinition& NightShiftDefinition) const;
 
     /*-------------------------------------------------
         Data & configuration
@@ -86,4 +121,7 @@ private:
     FDelegateHandle TeamReputationChangedHandle;
 	
     bool bNightShiftEndedByReputation = false;
+    FEMRSpecialEventRuntimeState SpecialEventRuntimeState;
+    TWeakObjectPtr<const UEMRNightShiftDefinition> ActiveNightShiftForSpecialEvent;
+    TWeakObjectPtr<const UEMRSpecialEventDefinition> ActiveSpecialEventDefinition;
 };

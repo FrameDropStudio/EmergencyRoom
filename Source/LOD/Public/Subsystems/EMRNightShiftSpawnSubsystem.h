@@ -86,6 +86,9 @@ struct FEMRNightShiftSpawnDebugInfo
     float PlayerCountMultiplier = 1.0f;
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    float SpecialEventSpawnRateMultiplier = 1.0f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
     FEMRNightShiftSpawnProfile ActiveProfile;
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
@@ -122,6 +125,9 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
     void RequestImmediateSpawn(const FGameplayTagContainer& SourceTags = FGameplayTagContainer());
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
+    void SetSpecialEventSpawnRateMultiplier(float Multiplier);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
     int32 GetPendingRequestCount() const { return PendingSpawnRequests.Num(); }
@@ -189,6 +195,7 @@ private:
 
     float DifficultySpawnRateMultiplier = 1.0f;
     float PlayerCountMultiplier = 1.0f;
+    float SpecialEventSpawnRateMultiplier = 1.0f;
 
     FNightShiftSpawnRequestNative SpawnRequestNativeDelegate;
 

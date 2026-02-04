@@ -224,6 +224,12 @@ public:
         return OvertimePatienceDrainScalars.GetValue(Difficulty, 1.0f);
     }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|SpecialEvent")
+    float GetSpecialEventSpawnRateScalar(const EEMRNightShiftDifficultyTier Difficulty) const
+    {
+        return SpecialEventSpawnRateScalars.GetValue(Difficulty, 1.0f);
+    }
+
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
     float GetPatientMoneyReward(const FGameplayTag& PatientSeverity) const
     {
@@ -297,6 +303,10 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap OvertimePatienceDrainScalars;
 
+    /** NightShift difficulty -> special-event spawn multiplier scalar. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|SpecialEvent")
+    FEMRDifficultyScalarMap SpecialEventSpawnRateScalars;
+
     /** Patient severity -> full money reward. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRPatientSeverityRewardMap PatientMoneyRewards;
@@ -321,4 +331,3 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     TObjectPtr<UCurveFloat> OvertimeDifficultyCurve = nullptr;
 };
-

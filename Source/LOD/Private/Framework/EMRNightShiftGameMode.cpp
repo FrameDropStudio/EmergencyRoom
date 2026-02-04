@@ -10,6 +10,7 @@
 #include "Data/EMRDifficultyTuningData.h"
 #include "Data/EMREconomySystemGenerics.h"
 #include "Data/EMRNightShiftDefinition.h"
+#include "Data/EMRSpecialEventDefinition.h"
 #include "Framework/EMRAssetManager.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "Lobby/EMRLobbyCharacterCatalog.h"
@@ -30,6 +31,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
+#include "TimerManager.h"
 
 namespace
 {
@@ -104,6 +106,9 @@ void AEMRNightShiftGameMode::BeginPlay()
     }
 
     bNightShiftEndedByReputation = false;
+    SpecialEventRuntimeState = FEMRSpecialEventRuntimeState();
+    ActiveNightShiftForSpecialEvent.Reset();
+    ActiveSpecialEventDefinition.Reset();
     RegisterReputationListener();
 
     HandleRestoredRunState();
@@ -288,6 +293,8 @@ void AEMRNightShiftGameMode::NotifyNightShiftFinished()
 
 void AEMRNightShiftGameMode::HandleNightShiftFinished()
 {
+    ClearSpecialEventRuntimeState();
+
     if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = GetWorld()->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
     {
         SpawnSubsystem->StopNightShiftSpawning();
@@ -508,6 +515,332 @@ void AEMRNightShiftGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinit
             {
                 UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][NightShiftGameMode] Failed to start spawn subsystem for %s"), *NightShiftDefinition->GetName());
             }
+        }
+
+        ScheduleSpecialEvent(NightShiftDefinition);
+    }
+}
+
+bool AEMRNightShiftGameMode::IsSpecialEventDifficultyEligible(const EEMRNightShiftDifficultyTier DifficultyTier) const
+{
+    return DifficultyTier != EEMRNightShiftDifficultyTier::Calm
+        && DifficultyTier != EEMRNightShiftDifficultyTier::Standard;
+}
+
+void AEMRNightShiftGameMode::ScheduleSpecialEvent(UEMRNightShiftDefinition* NightShiftDefinition)
+{
+    ClearSpecialEventRuntimeState();
+
+    if (!HasAuthority() || !NightShiftDefinition)
+    {
+        return;
+    }
+
+    ActiveNightShiftForSpecialEvent = NightShiftDefinition;
+    if (!NightShiftDefinition->bAllowSpecialEvents)
+    {
+        return;
+    }
+
+    if (!IsSpecialEventDifficultyEligible(NightShiftDefinition->DifficultyTier))
+    {
+        UE_LOG(LogTemp, Log, TEXT("[SpecialEvent] Skipping scheduling on ineligible difficulty %s"),
+            *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(NightShiftDefinition->DifficultyTier));
+        return;
+    }
+
+    const UEMRSpecialEventDefinition* SelectedSpecialEvent = SelectSpecialEventForNightShift(*NightShiftDefinition);
+    if (!SelectedSpecialEvent)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[SpecialEvent] No eligible special event found for NightShift '%s'."), *NightShiftDefinition->GetName());
+        return;
+    }
+
+    ActiveSpecialEventDefinition = SelectedSpecialEvent;
+    const FEMRNightShiftSpecialEventDefinition& EventDefinition = SelectedSpecialEvent->GetEventDefinition();
+    if (!EventDefinition.bEnabled || EventDefinition.EventId.IsNone())
+    {
+        return;
+    }
+
+    const UEMRDifficultyTuningData* DifficultyTuning = GetDifficultyTuning();
+    const float SpawnRateScalar = DifficultyTuning
+        ? DifficultyTuning->GetSpecialEventSpawnRateScalar(NightShiftDefinition->DifficultyTier)
+        : 1.0f;
+
+    const float ShiftDuration = FMath::Max(NightShiftDefinition->ExpectedDurationSeconds, 1.0f);
+    const float EffectiveDuration = FMath::Max(EventDefinition.ActiveDurationSeconds, 0.1f);
+    const float EffectiveAlertLead = FMath::Max(EventDefinition.AlertLeadSeconds, 0.0f);
+    const float MaxEventStartSeconds = FMath::Max(ShiftDuration - EffectiveDuration, 0.0f);
+
+    float ClampedWindowMinSeconds = FMath::Clamp(EventDefinition.StartWindowMinSeconds, 0.0f, MaxEventStartSeconds);
+    float ClampedWindowMaxSeconds = FMath::Clamp(EventDefinition.StartWindowMaxSeconds, 0.0f, MaxEventStartSeconds);
+    if (ClampedWindowMaxSeconds < ClampedWindowMinSeconds)
+    {
+        Swap(ClampedWindowMinSeconds, ClampedWindowMaxSeconds);
+    }
+
+    SpecialEventRuntimeState = FEMRSpecialEventRuntimeState();
+    SpecialEventRuntimeState.bScheduled = true;
+    SpecialEventRuntimeState.EventId = EventDefinition.EventId;
+    SpecialEventRuntimeState.EffectiveSpawnRateMultiplier = FMath::Max(EventDefinition.BaseSpawnRateMultiplier * SpawnRateScalar, 0.0f);
+    SpecialEventRuntimeState.EventStartSeconds = FMath::FRandRange(ClampedWindowMinSeconds, ClampedWindowMaxSeconds);
+    SpecialEventRuntimeState.AlertStartSeconds = FMath::Max(SpecialEventRuntimeState.EventStartSeconds - EffectiveAlertLead, 0.0f);
+    SpecialEventRuntimeState.EventEndSeconds = FMath::Min(SpecialEventRuntimeState.EventStartSeconds + EffectiveDuration, ShiftDuration);
+
+    if (SpecialEventRuntimeState.EventEndSeconds <= SpecialEventRuntimeState.EventStartSeconds)
+    {
+        SpecialEventRuntimeState.EventEndSeconds = SpecialEventRuntimeState.EventStartSeconds + 0.1f;
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[SpecialEvent] Scheduled Event=%s Alert=%.2fs Start=%.2fs End=%.2fs SpawnMult=%.2f"),
+        *SpecialEventRuntimeState.EventId.ToString(),
+        SpecialEventRuntimeState.AlertStartSeconds,
+        SpecialEventRuntimeState.EventStartSeconds,
+        SpecialEventRuntimeState.EventEndSeconds,
+        SpecialEventRuntimeState.EffectiveSpawnRateMultiplier);
+
+    if (AEMRNightShiftGameState* RunGS = GetNightShiftGameState())
+    {
+        RunGS->SetSpecialEventPhase(EEMRSpecialEventPhase::None, NAME_None, 0.0f);
+        RunGS->SetSpecialEventPresentationData(
+            EventDefinition.AlertTitle,
+            EventDefinition.AlertDescription,
+            EventDefinition.FlickerLightTag,
+            EventDefinition.FlickerColor,
+            EventDefinition.BaseLightFlickerRateHz);
+    }
+
+    FTimerManager& TimerManager = GetWorldTimerManager();
+    if (SpecialEventRuntimeState.AlertStartSeconds <= 0.0f)
+    {
+        HandleSpecialEventAlertStarted();
+    }
+    else
+    {
+        TimerManager.SetTimer(
+            SpecialEventRuntimeState.AlertTimerHandle,
+            this,
+            &ThisClass::HandleSpecialEventAlertStarted,
+            SpecialEventRuntimeState.AlertStartSeconds,
+            false);
+    }
+
+    TimerManager.SetTimer(
+        SpecialEventRuntimeState.StartTimerHandle,
+        this,
+        &ThisClass::HandleSpecialEventStarted,
+        SpecialEventRuntimeState.EventStartSeconds,
+        false);
+
+    TimerManager.SetTimer(
+        SpecialEventRuntimeState.EndTimerHandle,
+        this,
+        &ThisClass::HandleSpecialEventEnded,
+        SpecialEventRuntimeState.EventEndSeconds,
+        false);
+}
+
+void AEMRNightShiftGameMode::CollectConfiguredSpecialEvents(TArray<const UEMRSpecialEventDefinition*>& OutSpecialEvents) const
+{
+    TArray<const UEMRSubsystemConfig*> Configs;
+    if (!UEMRAssetManager::Get().CollectLoadedSubsystemConfig(Configs))
+    {
+        return;
+    }
+
+    for (const UEMRSubsystemConfig* Config : Configs)
+    {
+        if (!Config)
+        {
+            continue;
+        }
+
+        Config->GetSpecialEventDefinitions(OutSpecialEvents);
+    }
+}
+
+const UEMRSpecialEventDefinition* AEMRNightShiftGameMode::SelectSpecialEventForNightShift(const UEMRNightShiftDefinition& NightShiftDefinition) const
+{
+    TArray<const UEMRSpecialEventDefinition*> CandidateEvents;
+    CollectConfiguredSpecialEvents(CandidateEvents);
+
+    if (CandidateEvents.IsEmpty())
+    {
+        return nullptr;
+    }
+
+    TArray<const UEMRSpecialEventDefinition*> EligibleEvents;
+    for (const UEMRSpecialEventDefinition* CandidateEvent : CandidateEvents)
+    {
+        if (!CandidateEvent)
+        {
+            continue;
+        }
+
+        const FEMRNightShiftSpecialEventDefinition& EventDefinition = CandidateEvent->GetEventDefinition();
+        if (!EventDefinition.bEnabled || EventDefinition.EventId.IsNone())
+        {
+            continue;
+        }
+
+        if (!CandidateEvent->SupportsDifficulty(NightShiftDefinition.DifficultyTier))
+        {
+            continue;
+        }
+
+        const FGameplayTagContainer& RequiredNightShiftTags = CandidateEvent->GetRequiredNightShiftTags();
+        if (!RequiredNightShiftTags.IsEmpty() && !NightShiftDefinition.NightShiftTags.HasAll(RequiredNightShiftTags))
+        {
+            continue;
+        }
+
+        if (!NightShiftDefinition.SpecialEventPoolTags.IsEmpty())
+        {
+            const FGameplayTagContainer& EventPoolTags = CandidateEvent->GetEventPoolTags();
+            if (!EventPoolTags.HasAny(NightShiftDefinition.SpecialEventPoolTags))
+            {
+                continue;
+            }
+        }
+
+        EligibleEvents.Add(CandidateEvent);
+    }
+
+    if (EligibleEvents.IsEmpty())
+    {
+        return nullptr;
+    }
+
+    const int32 SelectedIndex = FMath::RandRange(0, EligibleEvents.Num() - 1);
+    return EligibleEvents[SelectedIndex];
+}
+
+void AEMRNightShiftGameMode::ClearSpecialEventRuntimeState()
+{
+    if (UWorld* World = GetWorld())
+    {
+        FTimerManager& TimerManager = World->GetTimerManager();
+        TimerManager.ClearTimer(SpecialEventRuntimeState.AlertTimerHandle);
+        TimerManager.ClearTimer(SpecialEventRuntimeState.StartTimerHandle);
+        TimerManager.ClearTimer(SpecialEventRuntimeState.EndTimerHandle);
+    }
+
+    ClearSpecialEventRuntimeEffects();
+
+    if (AEMRNightShiftGameState* RunGS = GetNightShiftGameState())
+    {
+        RunGS->SetSpecialEventPhase(EEMRSpecialEventPhase::None, NAME_None, 0.0f);
+        RunGS->ClearSpecialEventPresentationData();
+    }
+
+    SpecialEventRuntimeState = FEMRSpecialEventRuntimeState();
+    ActiveNightShiftForSpecialEvent.Reset();
+    ActiveSpecialEventDefinition.Reset();
+}
+
+void AEMRNightShiftGameMode::HandleSpecialEventAlertStarted()
+{
+    if (!HasAuthority() || !SpecialEventRuntimeState.bScheduled || SpecialEventRuntimeState.bHasAlertStarted)
+    {
+        return;
+    }
+
+    SpecialEventRuntimeState.bHasAlertStarted = true;
+
+    if (AEMRNightShiftGameState* RunGS = GetNightShiftGameState())
+    {
+        RunGS->SetSpecialEventPhase(
+            EEMRSpecialEventPhase::Alert,
+            SpecialEventRuntimeState.EventId,
+            RunGS->GetServerWorldTimeSeconds());
+    }
+}
+
+void AEMRNightShiftGameMode::HandleSpecialEventStarted()
+{
+    if (!HasAuthority() || !SpecialEventRuntimeState.bScheduled || SpecialEventRuntimeState.bHasEventStarted)
+    {
+        return;
+    }
+
+    SpecialEventRuntimeState.bHasEventStarted = true;
+
+    const UEMRSpecialEventDefinition* ActiveSpecialEvent = ActiveSpecialEventDefinition.Get();
+    if (!ActiveSpecialEvent)
+    {
+        return;
+    }
+
+    ApplySpecialEventRuntimeEffects(ActiveSpecialEvent->GetEventDefinition());
+
+    if (AEMRNightShiftGameState* RunGS = GetNightShiftGameState())
+    {
+        RunGS->SetSpecialEventPhase(
+            EEMRSpecialEventPhase::Active,
+            SpecialEventRuntimeState.EventId,
+            RunGS->GetServerWorldTimeSeconds());
+    }
+}
+
+void AEMRNightShiftGameMode::HandleSpecialEventEnded()
+{
+    if (!HasAuthority() || !SpecialEventRuntimeState.bScheduled || SpecialEventRuntimeState.bHasEventEnded)
+    {
+        return;
+    }
+
+    SpecialEventRuntimeState.bHasEventEnded = true;
+    ClearSpecialEventRuntimeEffects();
+
+    if (AEMRNightShiftGameState* RunGS = GetNightShiftGameState())
+    {
+        RunGS->SetSpecialEventPhase(
+            EEMRSpecialEventPhase::Completed,
+            SpecialEventRuntimeState.EventId,
+            RunGS->GetServerWorldTimeSeconds());
+    }
+}
+
+void AEMRNightShiftGameMode::ApplySpecialEventRuntimeEffects(const FEMRNightShiftSpecialEventDefinition& EventDefinition)
+{
+    if (UWorld* World = GetWorld())
+    {
+        if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+        {
+            SpawnSubsystem->SetSpecialEventSpawnRateMultiplier(SpecialEventRuntimeState.EffectiveSpawnRateMultiplier);
+        }
+
+        if (UEMRPatientPoolSubsystem* PatientPoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
+        {
+            if (EventDefinition.WeightedPathologies.IsEmpty())
+            {
+                UE_LOG(LogTemp, Warning, TEXT("[SpecialEvent] Event '%s' has no weighted pathologies; keeping baseline pathology distribution."),
+                    *EventDefinition.EventId.ToString());
+                PatientPoolSubsystem->ClearSpecialEventPathologyWeights();
+            }
+            else
+            {
+                PatientPoolSubsystem->SetSpecialEventPathologyWeights(
+                    EventDefinition.WeightedPathologies,
+                    EventDefinition.NonMatchingPathologyWeight);
+            }
+        }
+    }
+}
+
+void AEMRNightShiftGameMode::ClearSpecialEventRuntimeEffects()
+{
+    if (UWorld* World = GetWorld())
+    {
+        if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+        {
+            SpawnSubsystem->SetSpecialEventSpawnRateMultiplier(1.0f);
+        }
+
+        if (UEMRPatientPoolSubsystem* PatientPoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
+        {
+            PatientPoolSubsystem->ClearSpecialEventPathologyWeights();
         }
     }
 }

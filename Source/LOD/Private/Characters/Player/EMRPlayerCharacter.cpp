@@ -3268,6 +3268,19 @@ void AEMRPlayerCharacter::BindToHubTabletState()
 			WatchOvertimeHandle = RunGS->OnNightShiftOvertimeStarted().AddUObject(this, &ThisClass::HandleWatchOvertimeStarted);
 		}
 
+		if (!WatchSpecialEventPhaseHandle.IsValid())
+		{
+			WatchSpecialEventPhaseHandle = RunGS->OnSpecialEventPhaseChanged().AddUObject(this, &ThisClass::HandleWatchSpecialEventPhaseChanged);
+		}
+
+		if (RunGS->GetSpecialEventPhase() == EEMRSpecialEventPhase::Alert)
+		{
+			HandleWatchSpecialEventPhaseChanged(
+				RunGS->GetSpecialEventPhase(),
+				RunGS->GetActiveSpecialEventId(),
+				RunGS->GetSpecialEventPhaseServerTimestamp());
+		}
+
 		UpdateHubTabletState();
 		return;
 	}
@@ -3307,6 +3320,12 @@ void AEMRPlayerCharacter::UnbindFromHubTabletState()
 		{
 			RunGS->OnNightShiftOvertimeStarted().Remove(WatchOvertimeHandle);
 			WatchOvertimeHandle.Reset();
+		}
+
+		if (WatchSpecialEventPhaseHandle.IsValid())
+		{
+			RunGS->OnSpecialEventPhaseChanged().Remove(WatchSpecialEventPhaseHandle);
+			WatchSpecialEventPhaseHandle.Reset();
 		}
 	}
 
@@ -3392,6 +3411,25 @@ void AEMRPlayerCharacter::HandleWatchOvertimeStarted()
 	PlayWatchOvertimeCue();
 }
 
+void AEMRPlayerCharacter::HandleWatchSpecialEventPhaseChanged(
+	EEMRSpecialEventPhase NewPhase,
+	FName EventId,
+	float PhaseServerTimestamp)
+{
+	(void)EventId;
+	(void)PhaseServerTimestamp;
+
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+
+	if (NewPhase == EEMRSpecialEventPhase::Alert)
+	{
+		PlayWatchSpecialEventAlertCue();
+	}
+}
+
 void AEMRPlayerCharacter::PlayWatchOvertimeCue()
 {
 	UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
@@ -3413,6 +3451,29 @@ void AEMRPlayerCharacter::PlayWatchOvertimeCue()
 	CueParams.EffectCauser = this;
 
 	ASC->ExecuteGameplayCue(EMRTags::GameplayCue::Watch::Overtime, CueParams);
+}
+
+void AEMRPlayerCharacter::PlayWatchSpecialEventAlertCue()
+{
+	UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+	if (!ASC)
+	{
+		return;
+	}
+
+	FGameplayCueParameters CueParams;
+	if (USceneComponent* CueSource = WatchWidgetComponent ? Cast<USceneComponent>(WatchWidgetComponent) : ThirdPersonWatchMesh.Get())
+	{
+		CueParams.Location = CueSource->GetComponentLocation();
+	}
+	else
+	{
+		CueParams.Location = GetActorLocation();
+	}
+	CueParams.SourceObject = this;
+	CueParams.EffectCauser = this;
+
+	ASC->ExecuteGameplayCue(EMRTags::GameplayCue::Watch::SpecialEventAlert, CueParams);
 }
 
 void AEMRPlayerCharacter::HandleHubTabletRunPhaseChanged(EER_RunPhase NewPhase, EER_RunPhase PreviousPhase)

@@ -93,6 +93,7 @@ namespace EMRTags
 		namespace Watch
 		{
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Overtime, "GameplayCue.EMR.Watch.Overtime", "Watch overtime cue");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(SpecialEventAlert, "GameplayCue.EMR.Watch.SpecialEventAlert", "Watch special event alert cue");
 		}
 	}
 

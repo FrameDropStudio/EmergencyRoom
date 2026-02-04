@@ -42,6 +42,7 @@ class USceneComponent;
 struct FInputActionValue;
 struct FGameplayAbilityInputBinds;
 enum class EER_RunPhase : uint8;
+enum class EEMRSpecialEventPhase : uint8;
 
 class UEMRPatientAttributeSet;
 class UEMRAbilitySystemComponent;
@@ -526,6 +527,8 @@ void AddGameplayMappingContext() const;
 	void UpdateWatchAvailability(const AEMRNightShiftGameState* RunGS);
 	void HandleWatchOvertimeStarted();
 	void PlayWatchOvertimeCue();
+	void HandleWatchSpecialEventPhaseChanged(EEMRSpecialEventPhase NewPhase, FName EventId, float PhaseServerTimestamp);
+	void PlayWatchSpecialEventAlertCue();
 	void SetLookingAtWatch(bool bEnabled);
 	void CancelActiveMontagesForSeatedChange();
 
@@ -672,6 +675,7 @@ void AddGameplayMappingContext() const;
 	FDelegateHandle HubTabletPendingTravelHandle;
 	FDelegateHandle HubTabletSelectionCommittedHandle;
 	FDelegateHandle WatchOvertimeHandle;
+	FDelegateHandle WatchSpecialEventPhaseHandle;
 
 	mutable TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
 

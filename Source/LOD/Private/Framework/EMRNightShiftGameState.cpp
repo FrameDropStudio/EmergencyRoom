@@ -178,6 +178,14 @@ void AEMRNightShiftGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
     DOREPLIFETIME(ThisClass, RemainingTimeInNightShift);
     DOREPLIFETIME(ThisClass, bIsInNightShiftOvertime);
     DOREPLIFETIME(ThisClass, NightShiftOvertimeElapsedSeconds);
+    DOREPLIFETIME(ThisClass, SpecialEventPhase);
+    DOREPLIFETIME(ThisClass, ActiveSpecialEventId);
+    DOREPLIFETIME(ThisClass, SpecialEventPhaseServerTimestamp);
+    DOREPLIFETIME(ThisClass, SpecialEventAlertTitle);
+    DOREPLIFETIME(ThisClass, SpecialEventAlertDescription);
+    DOREPLIFETIME(ThisClass, SpecialEventFlickerLightTag);
+    DOREPLIFETIME(ThisClass, SpecialEventFlickerColor);
+    DOREPLIFETIME(ThisClass, SpecialEventLightFlickerRateHz);
 
     DOREPLIFETIME(ThisClass, CurrentNightShiftDefinition);
     DOREPLIFETIME(ThisClass, NextNightShiftsAvailable);
@@ -255,6 +263,8 @@ void AEMRNightShiftGameState::SetRunPhase(EER_RunPhase NewPhase)
     if (PreviousPhase == EER_RunPhase::InNightShift && NewPhase != EER_RunPhase::InNightShift)
     {
         SetNightShiftOvertimeActive(false);
+        SetSpecialEventPhase(EEMRSpecialEventPhase::None, NAME_None, 0.0f);
+        ClearSpecialEventPresentationData();
 
         if (UWorld* World = GetWorld())
         {
@@ -420,6 +430,63 @@ void AEMRNightShiftGameState::SetNightShiftOvertimeActive(bool bInOvertime)
     ResetNightShiftOvertimeProgress();
 
     OnRep_NightShiftOvertime();
+}
+
+void AEMRNightShiftGameState::SetSpecialEventPhase(const EEMRSpecialEventPhase NewPhase, const FName EventId, const float PhaseServerTimestamp)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    const EEMRSpecialEventPhase PreviousPhase = SpecialEventPhase;
+    const bool bPhaseChanged = PreviousPhase != NewPhase;
+    const bool bEventChanged = ActiveSpecialEventId != EventId;
+    const bool bTimestampChanged = !FMath::IsNearlyEqual(SpecialEventPhaseServerTimestamp, PhaseServerTimestamp);
+
+    if (!bPhaseChanged && !bEventChanged && !bTimestampChanged)
+    {
+        return;
+    }
+
+    SpecialEventPhase = NewPhase;
+    ActiveSpecialEventId = EventId;
+    SpecialEventPhaseServerTimestamp = PhaseServerTimestamp;
+
+    OnRep_SpecialEventPhase(PreviousPhase);
+}
+
+void AEMRNightShiftGameState::SetSpecialEventPresentationData(
+    const FText& AlertTitle,
+    const FText& AlertDescription,
+    const FName FlickerLightTag,
+    const FLinearColor& FlickerColor,
+    const float LightFlickerRateHz)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    SpecialEventAlertTitle = AlertTitle;
+    SpecialEventAlertDescription = AlertDescription;
+    SpecialEventFlickerLightTag = FlickerLightTag;
+    SpecialEventFlickerColor = FlickerColor;
+    SpecialEventLightFlickerRateHz = FMath::Max(LightFlickerRateHz, 0.01f);
+}
+
+void AEMRNightShiftGameState::ClearSpecialEventPresentationData()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    SpecialEventAlertTitle = FText::GetEmpty();
+    SpecialEventAlertDescription = FText::GetEmpty();
+    SpecialEventFlickerLightTag = NAME_None;
+    SpecialEventFlickerColor = FLinearColor::Red;
+    SpecialEventLightFlickerRateHz = 1.0f;
 }
 
 void AEMRNightShiftGameState::ResetNightShiftOvertimeProgress()
@@ -624,6 +691,12 @@ void AEMRNightShiftGameState::OnRep_NightShiftOvertime()
     {
         NightShiftOvertimeStartedDelegate.Broadcast();
     }
+}
+
+void AEMRNightShiftGameState::OnRep_SpecialEventPhase(EEMRSpecialEventPhase PreviousPhase)
+{
+    (void)PreviousPhase;
+    SpecialEventPhaseChangedDelegate.Broadcast(SpecialEventPhase, ActiveSpecialEventId, SpecialEventPhaseServerTimestamp);
 }
 
 void AEMRNightShiftGameState::OnRep_NextNightShiftsAvailable()

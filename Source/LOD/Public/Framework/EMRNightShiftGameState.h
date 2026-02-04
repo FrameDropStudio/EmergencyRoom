@@ -20,6 +20,7 @@ class UCurveFloat;
 class UEMRDifficultyTuningData;
 class AEMRPatient;
 struct FOnAttributeChangeData;
+enum class EEMRSpecialEventPhase : uint8;
 
 DECLARE_MULTICAST_DELEGATE(FOnNextNightShiftsAvailableChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionLockedChanged);
@@ -29,6 +30,7 @@ DECLARE_MULTICAST_DELEGATE(FOnNightShiftOvertimeStarted);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnRunPhaseChanged, EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnNightShiftSummaryChanged, const struct FEMRNightShiftSummary&);
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnCycleInfoUpdated, int32 /*CycleIndex*/, float /*CycleQuota*/, float /*CycleStartRevenue*/);
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnSpecialEventPhaseChanged, EEMRSpecialEventPhase /*NewPhase*/, FName /*EventId*/, float /*PhaseServerTimestamp*/);
 
 USTRUCT(BlueprintType)
 struct FEMRNightShiftSummary
@@ -60,6 +62,15 @@ enum class EER_RunPhase : uint8
 	EndOfCycle  UMETA(DisplayName = "End of cycle"),
 	MissionFinal UMETA(DisplayName = "Final mission"),
 	RunFinished UMETA(DisplayName = "Run finished")
+};
+
+UENUM(BlueprintType)
+enum class EEMRSpecialEventPhase : uint8
+{
+    None      UMETA(DisplayName = "None"),
+    Alert     UMETA(DisplayName = "Alert"),
+    Active    UMETA(DisplayName = "Active"),
+    Completed UMETA(DisplayName = "Completed")
 };
 
 
@@ -131,6 +142,30 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     float GetOvertimePatienceDrainMultiplier() const;
 
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift|SpecialEvent")
+    EEMRSpecialEventPhase GetSpecialEventPhase() const { return SpecialEventPhase; }
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift|SpecialEvent")
+    FName GetActiveSpecialEventId() const { return ActiveSpecialEventId; }
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift|SpecialEvent")
+    float GetSpecialEventPhaseServerTimestamp() const { return SpecialEventPhaseServerTimestamp; }
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift|SpecialEvent")
+    FText GetSpecialEventAlertTitle() const { return SpecialEventAlertTitle; }
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift|SpecialEvent")
+    FText GetSpecialEventAlertDescription() const { return SpecialEventAlertDescription; }
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift|SpecialEvent")
+    FName GetSpecialEventFlickerLightTag() const { return SpecialEventFlickerLightTag; }
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift|SpecialEvent")
+    FLinearColor GetSpecialEventFlickerColor() const { return SpecialEventFlickerColor; }
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift|SpecialEvent")
+    float GetSpecialEventLightFlickerRateHz() const { return SpecialEventLightFlickerRateHz; }
+
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     const TArray<UEMRNightShiftDefinition*>& GetAvailableNextNightShifts() const { return reinterpret_cast<const TArray<UEMRNightShiftDefinition*>&>(NextNightShiftsAvailable); }
 
@@ -151,6 +186,7 @@ public:
     FOnPendingTravelChanged& OnPendingTravelChanged() { return PendingTravelChangedDelegate; }
     FOnNightShiftOvertimeStarted& OnNightShiftOvertimeStarted() { return NightShiftOvertimeStartedDelegate; }
     FOnRunPhaseChanged& OnRunPhaseChanged() { return RunPhaseChangedDelegate; }
+    FOnSpecialEventPhaseChanged& OnSpecialEventPhaseChanged() { return SpecialEventPhaseChangedDelegate; }
 
 	
 	// Functions call on GameMode
@@ -168,6 +204,14 @@ public:
     void SetNightShiftOvertimeActive(bool bInOvertime);
     void ResetNightShiftOvertimeProgress();
     void SetAvailableNextNightShifts(const TArray<UEMRNightShiftDefinition*>& NewList);
+    void SetSpecialEventPhase(EEMRSpecialEventPhase NewPhase, FName EventId, float PhaseServerTimestamp);
+    void SetSpecialEventPresentationData(
+        const FText& AlertTitle,
+        const FText& AlertDescription,
+        FName FlickerLightTag,
+        const FLinearColor& FlickerColor,
+        float LightFlickerRateHz);
+    void ClearSpecialEventPresentationData();
 
     void ClearNightShiftSelectionLock();
 
@@ -261,6 +305,30 @@ private:
     UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     float NightShiftOvertimeElapsedSeconds = 0.f;
 
+    UPROPERTY(ReplicatedUsing=OnRep_SpecialEventPhase, BlueprintReadOnly, Category="EMR|NightShift|SpecialEvent", meta=(AllowPrivateAccess="true"))
+    EEMRSpecialEventPhase SpecialEventPhase = EEMRSpecialEventPhase::None;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift|SpecialEvent", meta=(AllowPrivateAccess="true"))
+    FName ActiveSpecialEventId = NAME_None;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift|SpecialEvent", meta=(AllowPrivateAccess="true"))
+    float SpecialEventPhaseServerTimestamp = 0.f;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift|SpecialEvent", meta=(AllowPrivateAccess="true"))
+    FText SpecialEventAlertTitle;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift|SpecialEvent", meta=(AllowPrivateAccess="true"))
+    FText SpecialEventAlertDescription;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift|SpecialEvent", meta=(AllowPrivateAccess="true"))
+    FName SpecialEventFlickerLightTag = NAME_None;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift|SpecialEvent", meta=(AllowPrivateAccess="true"))
+    FLinearColor SpecialEventFlickerColor = FLinearColor::Red;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift|SpecialEvent", meta=(AllowPrivateAccess="true"))
+    float SpecialEventLightFlickerRateHz = 1.0f;
+
     UPROPERTY(ReplicatedUsing=OnRep_NextNightShiftsAvailable, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     TArray<TObjectPtr<UEMRNightShiftDefinition>> NextNightShiftsAvailable;
 
@@ -273,6 +341,7 @@ private:
     FOnPendingTravelChanged PendingTravelChangedDelegate;
     FOnNightShiftOvertimeStarted NightShiftOvertimeStartedDelegate;
     FOnNightShiftSummaryChanged NightShiftSummaryChangedDelegate;
+    FOnSpecialEventPhaseChanged SpecialEventPhaseChangedDelegate;
 
     /*-------------------------
       OnRep for UI
@@ -289,6 +358,9 @@ private:
 
     UFUNCTION()
     void OnRep_NightShiftOvertime();
+
+    UFUNCTION()
+    void OnRep_SpecialEventPhase(EEMRSpecialEventPhase PreviousPhase);
 
 	UFUNCTION()
 	void OnRep_NextNightShiftsAvailable();

@@ -7,6 +7,7 @@
 
 class UDataTable;
 class UEMRDifficultyTuningData;
+class UEMRSpecialEventDefinition;
 struct FEMRExamQueueMapping;
 struct FEMROralTreatmentMappingRow;
 struct FEMRTreatmentForPathologyMapping;
@@ -63,6 +64,8 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
     const UEMRDifficultyTuningData* GetDifficultyTuning() const;
 
+    void GetSpecialEventDefinitions(TArray<const UEMRSpecialEventDefinition*>& OutSpecialEventDefinitions) const;
+
 private:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRAttributeToTagMapping"))
 	TObjectPtr<UDataTable> AttributeToTagMapping = nullptr;
@@ -97,5 +100,8 @@ private:
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true"))
     TSoftObjectPtr<UEMRDifficultyTuningData> DifficultyTuning;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true"))
+    TArray<TSoftObjectPtr<UEMRSpecialEventDefinition>> SpecialEventDefinitions;
 };
 

@@ -65,6 +65,11 @@ public:
     /** (Server) Refresh patience drain effect on all active patients using the provided multiplier. */
     void ApplyPatienceDrainMultiplier(float Multiplier);
 
+    void SetSpecialEventPathologyWeights(
+        const TArray<FEMRWeightedPathologyEntry>& WeightedPathologies,
+        float NonMatchingWeight);
+    void ClearSpecialEventPathologyWeights();
+
     void SetPatientClasses(const TArray<TSubclassOf<AEMRPatient>>& InClasses);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|NightShift|Spawning")
@@ -110,6 +115,10 @@ private:
     float BasePatienceDrainMultiplier = 1.0f;
 
     bool bHasWarnedMissingPatientData = false;
+
+    TMap<FGameplayTag, float> ActiveSpecialEventPathologyWeights;
+    float ActiveSpecialEventNonMatchingWeight = 1.0f;
+    bool bSpecialEventPathologyOverrideActive = false;
 
 	FVector StorageLocation = FVector(-20000.f, -20000.f, -20000.f);
 };

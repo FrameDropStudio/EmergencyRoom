@@ -206,6 +206,7 @@ void UEMRPatientPoolSubsystem::ReleasePatient(AEMRPatient* Patient)
 void UEMRPatientPoolSubsystem::PrewarmForNightShift(const UEMRNightShiftDefinition* Definition)
 {
     CurrentNightShiftDefinition = Definition;
+    ClearSpecialEventPathologyWeights();
 
     LoadDifficultyTuning();
     BasePatienceDrainMultiplier = 1.0f;
@@ -225,6 +226,41 @@ void UEMRPatientPoolSubsystem::PrewarmForNightShift(const UEMRNightShiftDefiniti
 
     RefreshPatientDataCache();
     ApplyPatienceDrainMultiplier(1.0f);
+}
+
+void UEMRPatientPoolSubsystem::SetSpecialEventPathologyWeights(
+    const TArray<FEMRWeightedPathologyEntry>& WeightedPathologies,
+    const float NonMatchingWeight)
+{
+    ActiveSpecialEventPathologyWeights.Reset();
+    ActiveSpecialEventNonMatchingWeight = FMath::Max(NonMatchingWeight, 0.0f);
+    bSpecialEventPathologyOverrideActive = false;
+
+    for (const FEMRWeightedPathologyEntry& Entry : WeightedPathologies)
+    {
+        if (!Entry.PathologyTag.IsValid())
+        {
+            continue;
+        }
+
+        const float Weight = FMath::Max(Entry.Weight, 0.0f);
+        if (Weight <= 0.0f)
+        {
+            continue;
+        }
+
+        float& AggregatedWeight = ActiveSpecialEventPathologyWeights.FindOrAdd(Entry.PathologyTag);
+        AggregatedWeight += Weight;
+    }
+
+    bSpecialEventPathologyOverrideActive = ActiveSpecialEventPathologyWeights.Num() > 0;
+}
+
+void UEMRPatientPoolSubsystem::ClearSpecialEventPathologyWeights()
+{
+    ActiveSpecialEventPathologyWeights.Reset();
+    ActiveSpecialEventNonMatchingWeight = 1.0f;
+    bSpecialEventPathologyOverrideActive = false;
 }
 
 
@@ -369,6 +405,27 @@ const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientDataWeighted() con
         float Weight = CachedDifficultyTuning
             ? CachedDifficultyTuning->GetPatientSpawnWeight(NightShiftDifficulty, PatientSeverityTag)
             : 1.0f;
+
+        if (bSpecialEventPathologyOverrideActive)
+        {
+            const FGameplayTagContainer Pathologies = PatientData->GetPathologies();
+            float EventWeight = 0.0f;
+
+            for (const TPair<FGameplayTag, float>& PathologyWeight : ActiveSpecialEventPathologyWeights)
+            {
+                if (Pathologies.HasTagExact(PathologyWeight.Key))
+                {
+                    EventWeight += PathologyWeight.Value;
+                }
+            }
+
+            if (EventWeight <= 0.0f)
+            {
+                EventWeight = ActiveSpecialEventNonMatchingWeight;
+            }
+
+            Weight *= FMath::Max(EventWeight, 0.0f);
+        }
 
         Weights.Add(Weight);
         TotalWeight += Weight;
