@@ -84,10 +84,7 @@ void AEMRReceptionMachine::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
 
-    if (HasAuthority())
-    {
-        UpdateSeatMeshYawFromPlayer();
-    }
+    UpdateSeatMeshYawFromPlayer(DeltaSeconds);
 }
 
 void AEMRReceptionMachine::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -253,13 +250,23 @@ void AEMRReceptionMachine::AttachSeatMeshToPlayer(AEMRPlayerCharacter* Player)
 
     SeatMeshBaseWorldRotation = SeatMesh->GetComponentRotation();
     SeatMeshInitialPlayerYaw = Player->GetActorRotation().Yaw;
+    if (AController* Controller = Player->GetController())
+    {
+        SeatMeshInitialControlYaw = Controller->GetControlRotation().Yaw;
+    }
+    else
+    {
+        SeatMeshInitialControlYaw = SeatMeshInitialPlayerYaw;
+    }
     bSeatMeshFollowYaw = true;
     if (HasAuthority())
     {
         SeatMeshYawOffset = 0.f;
     }
+    SeatMeshYawOffsetSmoothed = 0.f;
+    bSeatMeshYawInitialized = false;
     ApplySeatMeshYawOffset();
-    SetActorTickEnabled(HasAuthority());
+    SetActorTickEnabled(bSeatMeshFollowYaw);
 }
 
 void AEMRReceptionMachine::DetachSeatMeshToOriginal()
@@ -283,26 +290,53 @@ void AEMRReceptionMachine::DetachSeatMeshToOriginal()
     {
         SeatMeshYawOffset = 0.f;
     }
+    SeatMeshYawOffsetSmoothed = 0.f;
+    bSeatMeshYawInitialized = false;
     SetActorTickEnabled(false);
     bSeatMeshAttachCached = false;
     SeatMeshOriginalAttachParent = nullptr;
 }
 
-void AEMRReceptionMachine::UpdateSeatMeshYawFromPlayer()
+void AEMRReceptionMachine::UpdateSeatMeshYawFromPlayer(float DeltaSeconds)
 {
     if (!bSeatMeshFollowYaw || !SeatMesh || !SeatedPlayer)
     {
         return;
     }
 
-    const float CurrentYaw = SeatedPlayer->GetActorRotation().Yaw;
-    const float NewOffset = FMath::FindDeltaAngleDegrees(SeatMeshInitialPlayerYaw, CurrentYaw);
-    if (FMath::IsNearlyEqual(NewOffset, SeatMeshYawOffset, 0.1f))
+    float CurrentControlYaw = SeatMeshInitialControlYaw;
+    if (AController* Controller = SeatedPlayer->GetController())
     {
-        return;
+        CurrentControlYaw = Controller->GetControlRotation().Yaw;
+    }
+    else
+    {
+        CurrentControlYaw = SeatedPlayer->GetActorRotation().Yaw;
     }
 
-    SeatMeshYawOffset = NewOffset;
+    const float TargetOffset = FMath::FindDeltaAngleDegrees(SeatMeshInitialControlYaw, CurrentControlYaw);
+
+    if (HasAuthority())
+    {
+        SeatMeshYawOffset = TargetOffset;
+    }
+
+    const bool bLocallyControlled = SeatedPlayer->IsLocallyControlled();
+    const float DesiredOffset = bLocallyControlled ? TargetOffset : SeatMeshYawOffset;
+    const bool bInstant = bLocallyControlled || SeatYawInterpSpeed <= 0.f;
+
+    if (!bSeatMeshYawInitialized || bInstant)
+    {
+        SeatMeshYawOffsetSmoothed = DesiredOffset;
+        bSeatMeshYawInitialized = true;
+    }
+    else
+    {
+        const float Delta = FMath::FindDeltaAngleDegrees(SeatMeshYawOffsetSmoothed, DesiredOffset);
+        const float Step = Delta * FMath::Clamp(DeltaSeconds * SeatYawInterpSpeed, 0.f, 1.f);
+        SeatMeshYawOffsetSmoothed = FMath::UnwindDegrees(SeatMeshYawOffsetSmoothed + Step);
+    }
+
     ApplySeatMeshYawOffset();
 }
 
@@ -314,11 +348,16 @@ void AEMRReceptionMachine::ApplySeatMeshYawOffset()
     }
 
     FRotator NewRotation = SeatMeshBaseWorldRotation;
-    NewRotation.Yaw = FMath::UnwindDegrees(SeatMeshBaseWorldRotation.Yaw + SeatMeshYawOffset);
+    NewRotation.Yaw = FMath::UnwindDegrees(SeatMeshBaseWorldRotation.Yaw + SeatMeshYawOffsetSmoothed);
     SeatMesh->SetWorldRotation(NewRotation, false, nullptr, ETeleportType::None);
 }
 
 void AEMRReceptionMachine::OnRep_SeatMeshYawOffset()
 {
+    if (!bSeatMeshYawInitialized)
+    {
+        SeatMeshYawOffsetSmoothed = SeatMeshYawOffset;
+        bSeatMeshYawInitialized = true;
+    }
     ApplySeatMeshYawOffset();
 }

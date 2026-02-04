@@ -218,7 +218,7 @@ private:
     void UnseatOperator(AEMRPlayerCharacter* Player);
     void AttachSeatMeshToPlayer(AEMRPlayerCharacter* Player);
     void DetachSeatMeshToOriginal();
-    void UpdateSeatMeshYawFromPlayer();
+    void UpdateSeatMeshYawFromPlayer(float DeltaSeconds);
     void ApplySeatMeshYawOffset();
     UFUNCTION()
     void OnRep_SeatMeshYawOffset();
@@ -321,8 +321,20 @@ private:
     UPROPERTY(Transient)
     float SeatMeshInitialPlayerYaw = 0.f;
 
+    UPROPERTY(Transient)
+    float SeatMeshInitialControlYaw = 0.f;
+
     UPROPERTY(ReplicatedUsing = "OnRep_SeatMeshYawOffset")
     float SeatMeshYawOffset = 0.f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Seat", meta = (ClampMin = "0.0"))
+    float SeatYawInterpSpeed = 12.0f;
+
+    UPROPERTY(Transient)
+    float SeatMeshYawOffsetSmoothed = 0.f;
+
+    UPROPERTY(Transient)
+    bool bSeatMeshYawInitialized = false;
 
     UPROPERTY(Transient)
     int32 PendingCueCount = 0;

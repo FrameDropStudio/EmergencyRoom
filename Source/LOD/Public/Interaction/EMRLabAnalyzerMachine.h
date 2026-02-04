@@ -205,6 +205,15 @@ protected:
     UPROPERTY(ReplicatedUsing = OnRep_SeatMeshYawOffset, VisibleAnywhere, Category = "EMR|LabAnalyzer|State")
     float SeatMeshYawOffset = 0.0f;
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Seat", meta = (ClampMin = "0.0"))
+    float SeatYawInterpSpeed = 12.0f;
+
+    UPROPERTY(Transient)
+    float SeatMeshYawOffsetSmoothed = 0.0f;
+
+    UPROPERTY(Transient)
+    bool bSeatMeshYawInitialized = false;
+
     UFUNCTION()
     void OnRep_LidState();
 
@@ -257,7 +266,7 @@ private:
     void UnseatOperator(AEMRPlayerCharacter* Player);
     void AttachSeatMeshToPlayer(AEMRPlayerCharacter* Player);
     void DetachSeatMeshToOriginal();
-    void UpdateSeatMeshYawFromPlayer();
+    void UpdateSeatMeshYawFromPlayer(float DeltaSeconds);
     void ApplySeatMeshYawOffset();
     void PlayCueForNearbyPlayers(const FGameplayTag& CueTag);
     FGameplayTagContainer GetLabTestsForPatient(AEMRPatient* Patient, const FGameplayTag& ExamTag) const;
@@ -292,6 +301,7 @@ private:
     FTransform SeatMeshOriginalRelativeTransform = FTransform::Identity;
     FRotator SeatMeshBaseWorldRotation = FRotator::ZeroRotator;
     float SeatMeshInitialPlayerYaw = 0.0f;
+    float SeatMeshInitialControlYaw = 0.0f;
     bool bSeatMeshAttachCached = false;
     bool bSeatMeshFollowYaw = false;
 };
