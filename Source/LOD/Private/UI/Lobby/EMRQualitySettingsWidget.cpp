@@ -51,19 +51,13 @@ namespace
         return Levels;
     }
 
-    FEMRQualityLevelsData MakeMinimumLevels()
+    FEMRQualityLevelsData MakePerformanceLevels(int32 ViewDistanceQuality, int32 ShadowQuality, int32 TextureQuality, int32 FoliageQuality)
     {
-        FEMRQualityLevelsData Levels;
-        Levels.ViewDistanceQuality = 0;
-        Levels.AntiAliasingQuality = 0;
-        Levels.ShadowQuality = 0;
-        Levels.GlobalIlluminationQuality = 0;
-        Levels.ReflectionQuality = 0;
-        Levels.PostProcessQuality = 0;
-        Levels.TextureQuality = 0;
-        Levels.EffectsQuality = 0;
-        Levels.FoliageQuality = 0;
-        Levels.ShadingQuality = 0;
+        FEMRQualityLevelsData Levels = MakeUniformLevels(2);
+        Levels.ViewDistanceQuality = ViewDistanceQuality;
+        Levels.ShadowQuality = ShadowQuality;
+        Levels.TextureQuality = TextureQuality;
+        Levels.FoliageQuality = FoliageQuality;
         return Levels;
     }
 }
@@ -143,9 +137,9 @@ void UEMRQualitySettingsWidget::BuildDefaultPresets()
 
     QualityPresets.Add(TEXT("Epic"), MakePreset(TEXT("Épique"), MakeUniformLevels(3), 1.0f, true, false));
     QualityPresets.Add(TEXT("High"), MakePreset(TEXT("Élevée"), MakeUniformLevels(2), 1.0f, true, false));
-    QualityPresets.Add(TEXT("Medium"), MakePreset(TEXT("Moyenne"), MakeUniformLevels(1), 0.8f, false, false));
-    QualityPresets.Add(TEXT("Low"), MakePreset(TEXT("Basse"), MakeUniformLevels(0), 0.65f, false, true));
-    QualityPresets.Add(TEXT("Minimum"), MakePreset(TEXT("Minimum"), MakeMinimumLevels(), 0.5f, false, true));
+    QualityPresets.Add(TEXT("Medium"), MakePreset(TEXT("Moyenne"), MakePerformanceLevels(1, 1, 1, 1), 0.60f, false, false));
+    QualityPresets.Add(TEXT("Low"), MakePreset(TEXT("Basse"), MakePerformanceLevels(0, 0, 1, 0), 0.42f, false, true));
+    QualityPresets.Add(TEXT("Minimum"), MakePreset(TEXT("Minimum"), MakePerformanceLevels(0, 0, 0, 0), 0.35f, false, true));
 }
 
 void UEMRQualitySettingsWidget::PopulateComboBoxOptions()

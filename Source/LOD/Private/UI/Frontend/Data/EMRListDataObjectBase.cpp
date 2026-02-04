@@ -80,7 +80,7 @@ void UEMRListDataObjectBase::NotifyListDataModified(UEMRListDataObjectBase* Modi
 {
 	OnListDataModified.Broadcast(ModifiedListData, ModifiedReason);
 	
-	if (bShouldApplySettingsImmediately)
+	if (bShouldApplySettingsImmediately && ModifiedReason != EOptionsListDataModifyReason::DependencyModified)
 	{
 		UEMRGameUserSettings::Get()->ApplySettings(true);
 	}

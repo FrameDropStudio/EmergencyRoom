@@ -13,6 +13,13 @@ void UEMRListDataObjectStringResolution::InitResolutionValues()
 	TArray<FIntPoint> AvailableResolutions;
 	UKismetSystemLibrary::GetSupportedFullscreenResolutions(AvailableResolutions);
 
+	if (AvailableResolutions.IsEmpty())
+	{
+		MaximumAllowedResolution = ResolutionToValueString(FIntPoint(1920, 1080));
+		SetDefaultValueFromString(MaximumAllowedResolution);
+		return;
+	}
+
 	AvailableResolutions.Sort(
 		[](const FIntPoint& A, const FIntPoint& B)->bool
 		{

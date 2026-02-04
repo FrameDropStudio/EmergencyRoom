@@ -18,6 +18,21 @@
 
 namespace
 {
+	struct FEMRScalabilityPresetProfile
+	{
+		int32 ViewDistanceQuality = 2;
+		int32 ShadowQuality = 2;
+		int32 GlobalIlluminationQuality = 2;
+		int32 ReflectionQuality = 2;
+		int32 AntiAliasingQuality = 2;
+		int32 TextureQuality = 2;
+		int32 VisualEffectQuality = 2;
+		int32 PostProcessQuality = 2;
+		int32 FoliageQuality = 2;
+		int32 ShadingQuality = 2;
+		float ResolutionScaleNormalized = 0.74f;
+	};
+
 	EColorVisionDeficiency ToColorVisionDeficiency(const FString& Mode)
 	{
 		if (Mode.Equals(TEXT("Deuteranopia"), ESearchCase::IgnoreCase))
@@ -58,6 +73,47 @@ namespace
 		}
 	}
 
+	FEMRScalabilityPresetProfile GetCustomPresetProfile(int32 PresetLevel)
+	{
+		// Keep Lumen + high-quality post processing behavior stable for all presets,
+		// then reduce cost with distance, shadows, foliage, texture quality, and resolution.
+		switch (PresetLevel)
+		{
+		case 0:
+			return FEMRScalabilityPresetProfile
+			{
+				0, // ViewDistanceQuality
+				0, // ShadowQuality
+				2, // GlobalIlluminationQuality
+				2, // ReflectionQuality
+				2, // AntiAliasingQuality
+				0, // TextureQuality
+				2, // VisualEffectQuality
+				2, // PostProcessQuality
+				0, // FoliageQuality
+				2, // ShadingQuality
+				0.42f // ResolutionScaleNormalized
+			};
+		case 1:
+			return FEMRScalabilityPresetProfile
+			{
+				1, // ViewDistanceQuality
+				1, // ShadowQuality
+				2, // GlobalIlluminationQuality
+				2, // ReflectionQuality
+				2, // AntiAliasingQuality
+				1, // TextureQuality
+				2, // VisualEffectQuality
+				2, // PostProcessQuality
+				1, // FoliageQuality
+				2, // ShadingQuality
+				0.60f // ResolutionScaleNormalized
+			};
+		default:
+			return FEMRScalabilityPresetProfile{};
+		}
+	}
+
 	TAutoConsoleVariable<FString> CVarEMRGameDifficulty(
 		TEXT("emr.GameDifficulty"),
 		TEXT("Standard"),
@@ -89,6 +145,7 @@ UEMRGameUserSettings::UEMRGameUserSettings()
 	,bGamepadInvertX(false)
 	,bGamepadInvertY(false)
 {
+	CurrentGameDifficulty = TEXT("Standard");
 	CurrentLanguage = FInternationalization::Get().GetCurrentCulture()->GetName();
 	bShowFPSCounter = false;
 	ColorBlindMode = TEXT("Off");
@@ -109,6 +166,11 @@ UEMRGameUserSettings* UEMRGameUserSettings::Get()
 void UEMRGameUserSettings::ApplySettings(bool bCheckForCommandLineOverrides)
 {
 	Super::ApplySettings(bCheckForCommandLineOverrides);
+}
+
+void UEMRGameUserSettings::ApplyNonResolutionSettings()
+{
+	Super::ApplyNonResolutionSettings();
 
 	ApplyGameplaySettings();
 	ApplyAudioSettings();
@@ -119,7 +181,7 @@ void UEMRGameUserSettings::ApplySettings(bool bCheckForCommandLineOverrides)
 
 void UEMRGameUserSettings::SetOverallVolume(float InVolume)
 {
-	OverallVolume = InVolume;
+	OverallVolume = FMath::Clamp(InVolume, 0.0f, 2.0f);
 	
 	// The actual logic for controlling the volume goes here
 }
@@ -127,25 +189,25 @@ void UEMRGameUserSettings::SetOverallVolume(float InVolume)
 
 void UEMRGameUserSettings::SetMusicVolume(float InVolume)
 {
-	MusicVolume = InVolume;
+	MusicVolume = FMath::Clamp(InVolume, 0.0f, 2.0f);
 }
 
 
 void UEMRGameUserSettings::SetSFXVolume(float InVolume)
 {
-	SFXVolume = InVolume;
+	SFXVolume = FMath::Clamp(InVolume, 0.0f, 2.0f);
 }
 
 
 void UEMRGameUserSettings::SetProximityChatVolume(float InVolume)
 {
-	ProximityChatVolume = InVolume;
+	ProximityChatVolume = FMath::Clamp(InVolume, 0.0f, 2.0f);
 }
 
 
 void UEMRGameUserSettings::SetMicrophoneVolume(float InVolume)
 {
-	MicrophoneVolume = InVolume;
+	MicrophoneVolume = FMath::Clamp(InVolume, 0.0f, 2.0f);
 }
 
 
@@ -163,9 +225,20 @@ void UEMRGameUserSettings::SetUseHDRAudio(bool ShouldUseHDRAudio)
 
 void UEMRGameUserSettings::SetCurrentLanguage(const FString& InNewLanguage)
 {
-	CurrentLanguage = InNewLanguage;
+	if (InNewLanguage.IsEmpty())
+	{
+		return;
+	}
 
-	FInternationalization::Get().SetCurrentCulture(CurrentLanguage);
+	const bool bSucceeded = FInternationalization::Get().SetCurrentCulture(InNewLanguage);
+	if (bSucceeded)
+	{
+		CurrentLanguage = InNewLanguage;
+	}
+	else
+	{
+		CurrentLanguage = FInternationalization::Get().GetCurrentCulture()->GetName();
+	}
 }
 
 
@@ -182,7 +255,7 @@ float UEMRGameUserSettings::GetCurrentDisplayGamma()
 		return GEngine->GetDisplayGamma();
 	}
 	
-	return 0.5f;
+	return 2.2f;
 }
 
 
@@ -190,14 +263,104 @@ void UEMRGameUserSettings::SetCurrentDisplayGamma(float InNewDisplayGamma)
 {
 	if (GEngine)
 	{
-		GEngine->DisplayGamma = InNewDisplayGamma;
+		GEngine->DisplayGamma = FMath::Clamp(InNewDisplayGamma, 0.5f, 5.0f);
 	}
 }
 
 
 void UEMRGameUserSettings::SetFieldOfView(float InFieldOfView)
 {
-	FieldOfView = InFieldOfView;
+	FieldOfView = FMath::Clamp(InFieldOfView, 60.0f, 120.0f);
+}
+
+void UEMRGameUserSettings::SetOverallScalabilityLevel(int32 Value)
+{
+	const int32 ClampedValue = FMath::Clamp(Value, 0, 4);
+
+	if (ClampedValue >= 2)
+	{
+		Super::SetOverallScalabilityLevel(ClampedValue);
+		return;
+	}
+
+	ApplyCustomScalabilityPreset(ClampedValue);
+}
+
+int32 UEMRGameUserSettings::GetOverallScalabilityLevel() const
+{
+	if (IsCustomScalabilityPreset(0))
+	{
+		return 0;
+	}
+
+	if (IsCustomScalabilityPreset(1))
+	{
+		return 1;
+	}
+
+	for (int32 QualityLevel = 4; QualityLevel >= 0; --QualityLevel)
+	{
+		if (AreCoreScalabilityQualitiesUniform(QualityLevel))
+		{
+			return QualityLevel;
+		}
+	}
+
+	return -1;
+}
+
+void UEMRGameUserSettings::ApplyCustomScalabilityPreset(int32 PresetLevel)
+{
+	const FEMRScalabilityPresetProfile Profile = GetCustomPresetProfile(PresetLevel);
+
+	SetViewDistanceQuality(Profile.ViewDistanceQuality);
+	SetShadowQuality(Profile.ShadowQuality);
+	SetGlobalIlluminationQuality(Profile.GlobalIlluminationQuality);
+	SetReflectionQuality(Profile.ReflectionQuality);
+	SetAntiAliasingQuality(Profile.AntiAliasingQuality);
+	SetTextureQuality(Profile.TextureQuality);
+	SetVisualEffectQuality(Profile.VisualEffectQuality);
+	SetPostProcessingQuality(Profile.PostProcessQuality);
+	SetFoliageQuality(Profile.FoliageQuality);
+	SetShadingQuality(Profile.ShadingQuality);
+	SetResolutionScaleNormalized(Profile.ResolutionScaleNormalized);
+}
+
+bool UEMRGameUserSettings::IsCustomScalabilityPreset(int32 PresetLevel) const
+{
+	if (PresetLevel < 0 || PresetLevel > 1)
+	{
+		return false;
+	}
+
+	const FEMRScalabilityPresetProfile Profile = GetCustomPresetProfile(PresetLevel);
+
+	return
+		GetViewDistanceQuality() == Profile.ViewDistanceQuality &&
+		GetShadowQuality() == Profile.ShadowQuality &&
+		GetGlobalIlluminationQuality() == Profile.GlobalIlluminationQuality &&
+		GetReflectionQuality() == Profile.ReflectionQuality &&
+		GetAntiAliasingQuality() == Profile.AntiAliasingQuality &&
+		GetTextureQuality() == Profile.TextureQuality &&
+		GetVisualEffectQuality() == Profile.VisualEffectQuality &&
+		GetPostProcessingQuality() == Profile.PostProcessQuality &&
+		GetFoliageQuality() == Profile.FoliageQuality &&
+		GetShadingQuality() == Profile.ShadingQuality;
+}
+
+bool UEMRGameUserSettings::AreCoreScalabilityQualitiesUniform(int32 QualityLevel) const
+{
+	return
+		GetViewDistanceQuality() == QualityLevel &&
+		GetShadowQuality() == QualityLevel &&
+		GetGlobalIlluminationQuality() == QualityLevel &&
+		GetReflectionQuality() == QualityLevel &&
+		GetAntiAliasingQuality() == QualityLevel &&
+		GetTextureQuality() == QualityLevel &&
+		GetVisualEffectQuality() == QualityLevel &&
+		GetPostProcessingQuality() == QualityLevel &&
+		GetFoliageQuality() == QualityLevel &&
+		GetShadingQuality() == QualityLevel;
 }
 
 void UEMRGameUserSettings::ApplyGameplaySettings()
@@ -245,6 +408,19 @@ void UEMRGameUserSettings::ApplyControlSettings()
 
 void UEMRGameUserSettings::ApplyShowFPSCounter()
 {
+	if (bHasAppliedShowFPSCounterState && bAppliedShowFPSCounter == bShowFPSCounter)
+	{
+		return;
+	}
+
+	// This command is a toggle. We only execute it when the desired state changes.
+	if (!bHasAppliedShowFPSCounterState && !bShowFPSCounter)
+	{
+		bAppliedShowFPSCounter = bShowFPSCounter;
+		bHasAppliedShowFPSCounterState = true;
+		return;
+	}
+
 	ForEachGameWorld([this](UWorld* World)
 	{
 		if (!GEngine)
@@ -252,15 +428,11 @@ void UEMRGameUserSettings::ApplyShowFPSCounter()
 			return;
 		}
 
-		if (bShowFPSCounter)
-		{
-			GEngine->Exec(World, TEXT("stat fps"));
-		}
-		else
-		{
-			GEngine->Exec(World, TEXT("stat none"));
-		}
+		GEngine->Exec(World, TEXT("stat fps"));
 	});
+
+	bAppliedShowFPSCounter = bShowFPSCounter;
+	bHasAppliedShowFPSCounterState = true;
 }
 
 void UEMRGameUserSettings::ApplyColorBlindMode()
@@ -301,34 +473,43 @@ void UEMRGameUserSettings::ApplySoundMix()
 {
 	if (!SettingsSoundMix)
 	{
-		SettingsSoundMix = NewObject<USoundMix>(GetTransientPackage(), TEXT("EMR_SettingsSoundMix"));
+		SettingsSoundMix = NewObject<USoundMix>(this, TEXT("EMR_SettingsSoundMix"));
 		SettingsSoundMix->bApplyEQ = false;
-		SettingsSoundMix->AddToRoot();
 	}
 
-	ApplySoundClassVolume(MasterSoundClass, OverallVolume);
-	ApplySoundClassVolume(MusicSoundClass, MusicVolume);
-	ApplySoundClassVolume(SFXSoundClass, SFXVolume);
-	ApplySoundClassVolume(ProximityChatSoundClass, ProximityChatVolume);
-	ApplySoundClassVolume(MicrophoneSoundClass, MicrophoneVolume);
+	const bool bAnyOverrideApplied =
+		ApplySoundClassVolume(MasterSoundClass, OverallVolume) |
+		ApplySoundClassVolume(MusicSoundClass, MusicVolume) |
+		ApplySoundClassVolume(SFXSoundClass, SFXVolume) |
+		ApplySoundClassVolume(ProximityChatSoundClass, ProximityChatVolume) |
+		ApplySoundClassVolume(MicrophoneSoundClass, MicrophoneVolume);
+
+	if (bAnyOverrideApplied)
+	{
+		ForEachGameWorld([this](UWorld* World)
+		{
+			UGameplayStatics::PushSoundMixModifier(World, SettingsSoundMix);
+		});
+	}
 }
 
-void UEMRGameUserSettings::ApplySoundClassVolume(const TSoftObjectPtr<USoundClass>& SoundClass, float InVolume)
+bool UEMRGameUserSettings::ApplySoundClassVolume(const TSoftObjectPtr<USoundClass>& SoundClass, float InVolume)
 {
 	if (!SettingsSoundMix)
 	{
-		return;
+		return false;
 	}
 
 	USoundClass* LoadedSoundClass = SoundClass.LoadSynchronous();
 	if (!LoadedSoundClass)
 	{
-		return;
+		return false;
 	}
 
 	ForEachGameWorld([this, LoadedSoundClass, InVolume](UWorld* World)
 	{
 		UGameplayStatics::SetSoundMixClassOverride(World, SettingsSoundMix, LoadedSoundClass, InVolume, 1.0f, 0.0f, true);
-		UGameplayStatics::PushSoundMixModifier(World, SettingsSoundMix);
 	});
+
+	return true;
 }
