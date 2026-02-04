@@ -10,6 +10,9 @@
 #include "InputMappingContext.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "Components/EMRInteractableDetectionComponent.h"
+#include "Components/EMRPlayerMachineInputComponent.h"
+#include "Components/EMRPlayerWidgetInteractionComponent.h"
+#include "Components/EMRPlayerViewStateComponent.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "Interfaces/EMRInteractableInterface.h"
@@ -161,6 +164,9 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
     GetCharacterMovement()->RotationRate = FRotator(0.f, -1.f, 0.f);
 
     InteractableDetectionComponent = CreateDefaultSubobject<UEMRInteractableDetectionComponent>(TEXT("InteractableDetectionComponent"));
+    PlayerMachineInputComponent = CreateDefaultSubobject<UEMRPlayerMachineInputComponent>(TEXT("PlayerMachineInputComponent"));
+    PlayerWidgetInteractionComponent = CreateDefaultSubobject<UEMRPlayerWidgetInteractionComponent>(TEXT("PlayerWidgetInteractionComponent"));
+    PlayerViewStateComponent = CreateDefaultSubobject<UEMRPlayerViewStateComponent>(TEXT("PlayerViewStateComponent"));
 
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
 	CameraBoom->SetupAttachment(GetRootComponent());
@@ -626,6 +632,10 @@ void AEMRPlayerCharacter::SetIsSeated(bool bInIsSeated)
     }
 
     bIsSeated = bInIsSeated;
+    if (PlayerViewStateComponent)
+    {
+        PlayerViewStateComponent->ResetLookTargetReplicationState();
+    }
     UE_LOG(LogTemp, Log, TEXT("[ReceptionSeat] %s SetIsSeated=%d (Local=%d)"),
         *GetName(), bIsSeated ? 1 : 0, IsLocallyControlled() ? 1 : 0);
 	CancelActiveMontagesForSeatedChange();
@@ -927,9 +937,20 @@ void AEMRPlayerCharacter::UpdateLookTargetLocation(bool bForceReplication)
 	
 
     const FVector NewLocation = LookTarget->GetComponentLocation();
-    const float DistanceThreshold = FMath::Max(0.01f, LookTargetReplicationDistanceThreshold);
-    const bool bLocationChanged = !NewLocation.Equals(LookTargetLocation, DistanceThreshold);
-    const bool bShouldReplicate = bForceReplication || bLocationChanged;
+    const UWorld* World = GetWorld();
+    const float Now = World ? World->GetTimeSeconds() : 0.0f;
+    bool bUseReliableRpc = bForceReplication;
+    const bool bShouldReplicate = PlayerViewStateComponent
+        ? PlayerViewStateComponent->ShouldSendLookTargetUpdate(
+            Now,
+            NewLocation,
+            LookTargetLocation,
+            bForceReplication,
+            LookTargetReplicationDistanceThreshold,
+            LookTargetReplicationMinInterval,
+            bUseReliableRpc)
+        : (bForceReplication || !NewLocation.Equals(LookTargetLocation, FMath::Max(0.01f, LookTargetReplicationDistanceThreshold)));
+
     LookTargetLocation = NewLocation;
 
     if (bShouldReplicate)
@@ -940,23 +961,13 @@ void AEMRPlayerCharacter::UpdateLookTargetLocation(bool bForceReplication)
         }
         else
         {
-            const UWorld* World = GetWorld();
-            const float Now = World ? World->GetTimeSeconds() : 0.0f;
-            const bool bCanSendNow = bForceReplication
-                || (LookTargetReplicationMinInterval <= 0.0f)
-                || ((Now - LastLookTargetReplicationTimestamp) >= LookTargetReplicationMinInterval);
-
-            if (bCanSendNow)
+            if (bUseReliableRpc)
             {
-                LastLookTargetReplicationTimestamp = Now;
-                if (bForceReplication)
-                {
-                    ServerSetLookTargetLocation(NewLocation);
-                }
-                else
-                {
-                    ServerSetLookTargetLocationUnreliable(NewLocation);
-                }
+                ServerSetLookTargetLocation(NewLocation);
+            }
+            else
+            {
+                ServerSetLookTargetLocationUnreliable(NewLocation);
             }
         }
     }
@@ -2341,187 +2352,153 @@ void AEMRPlayerCharacter::Client_EndLabAnalyzerExam_Implementation(AEMRLabAnalyz
 
 void AEMRPlayerCharacter::HandleXRayMoveLeftStarted(const FInputActionValue& InputActionValue)
 {
-    bXRayMoveLeft = true;
-    UpdateXRayMoveAxis();
+    if (PlayerMachineInputComponent)
+    {
+        PlayerMachineInputComponent->SetXRayMoveLeft(true, ActiveXRayMachine.Get());
+    }
 }
 
 void AEMRPlayerCharacter::HandleXRayMoveLeftCompleted(const FInputActionValue& InputActionValue)
 {
-    bXRayMoveLeft = false;
-    UpdateXRayMoveAxis();
+    if (PlayerMachineInputComponent)
+    {
+        PlayerMachineInputComponent->SetXRayMoveLeft(false, ActiveXRayMachine.Get());
+    }
 }
 
 void AEMRPlayerCharacter::HandleXRayMoveRightStarted(const FInputActionValue& InputActionValue)
 {
-    bXRayMoveRight = true;
-    UpdateXRayMoveAxis();
+    if (PlayerMachineInputComponent)
+    {
+        PlayerMachineInputComponent->SetXRayMoveRight(true, ActiveXRayMachine.Get());
+    }
 }
 
 void AEMRPlayerCharacter::HandleXRayMoveRightCompleted(const FInputActionValue& InputActionValue)
 {
-    bXRayMoveRight = false;
-    UpdateXRayMoveAxis();
+    if (PlayerMachineInputComponent)
+    {
+        PlayerMachineInputComponent->SetXRayMoveRight(false, ActiveXRayMachine.Get());
+    }
 }
 
 void AEMRPlayerCharacter::HandleXRayMoveForwardStarted(const FInputActionValue& InputActionValue)
 {
-    bXRayMoveForward = true;
-    UpdateXRayMoveAxis();
+    if (PlayerMachineInputComponent)
+    {
+        PlayerMachineInputComponent->SetXRayMoveForward(true, ActiveXRayMachine.Get());
+    }
 }
 
 void AEMRPlayerCharacter::HandleXRayMoveForwardCompleted(const FInputActionValue& InputActionValue)
 {
-    bXRayMoveForward = false;
-    UpdateXRayMoveAxis();
+    if (PlayerMachineInputComponent)
+    {
+        PlayerMachineInputComponent->SetXRayMoveForward(false, ActiveXRayMachine.Get());
+    }
 }
 
 void AEMRPlayerCharacter::HandleXRayMoveBackwardStarted(const FInputActionValue& InputActionValue)
 {
-    bXRayMoveBackward = true;
-    UpdateXRayMoveAxis();
+    if (PlayerMachineInputComponent)
+    {
+        PlayerMachineInputComponent->SetXRayMoveBackward(true, ActiveXRayMachine.Get());
+    }
 }
 
 void AEMRPlayerCharacter::HandleXRayMoveBackwardCompleted(const FInputActionValue& InputActionValue)
 {
-    bXRayMoveBackward = false;
-    UpdateXRayMoveAxis();
-}
-
-void AEMRPlayerCharacter::UpdateXRayMoveAxis()
-{
-    if (!ActiveXRayMachine.IsValid())
+    if (PlayerMachineInputComponent)
     {
-        XRayMoveAxis = FVector2D::ZeroVector;
-        return;
-    }
-
-    const float InputX = (bXRayMoveRight ? 1.0f : 0.0f) - (bXRayMoveLeft ? 1.0f : 0.0f);
-    const float InputY = (bXRayMoveForward ? 1.0f : 0.0f) - (bXRayMoveBackward ? 1.0f : 0.0f);
-    const FVector2D NewAxis(InputX, InputY);
-
-    if (!NewAxis.Equals(XRayMoveAxis, KINDA_SMALL_NUMBER))
-    {
-        XRayMoveAxis = NewAxis;
-        Server_SetXRayMoveInput(ActiveXRayMachine.Get(), XRayMoveAxis.X, XRayMoveAxis.Y);
+        PlayerMachineInputComponent->SetXRayMoveBackward(false, ActiveXRayMachine.Get());
     }
 }
 
 void AEMRPlayerCharacter::ResetXRayMoveInput()
 {
-    bXRayMoveLeft = false;
-    bXRayMoveRight = false;
-    bXRayMoveForward = false;
-    bXRayMoveBackward = false;
-
-    if (!XRayMoveAxis.IsNearlyZero())
+    if (PlayerMachineInputComponent)
     {
-        XRayMoveAxis = FVector2D::ZeroVector;
-
-        if (ActiveXRayMachine.IsValid())
-        {
-            UE_LOG(LogTemp, Log, TEXT("[XRayInput] ResetMoveAxis"));
-            Server_SetXRayMoveInput(ActiveXRayMachine.Get(), 0.0f, 0.0f);
-        }
+        PlayerMachineInputComponent->ResetXRayMoveInput(ActiveXRayMachine.Get());
     }
 }
 
 void AEMRPlayerCharacter::HandleUltrasoundMoveLeftStarted(const FInputActionValue& InputActionValue)
 {
-    bUltrasoundMoveLeft = true;
-    UpdateUltrasoundMoveAxis();
+    if (PlayerMachineInputComponent)
+    {
+        PlayerMachineInputComponent->SetUltrasoundMoveLeft(true, ActiveUltrasoundMachine.Get());
+    }
 }
 
 void AEMRPlayerCharacter::HandleUltrasoundMoveLeftCompleted(const FInputActionValue& InputActionValue)
 {
-    bUltrasoundMoveLeft = false;
-    UpdateUltrasoundMoveAxis();
+    if (PlayerMachineInputComponent)
+    {
+        PlayerMachineInputComponent->SetUltrasoundMoveLeft(false, ActiveUltrasoundMachine.Get());
+    }
 }
 
 void AEMRPlayerCharacter::HandleUltrasoundMoveRightStarted(const FInputActionValue& InputActionValue)
 {
-    bUltrasoundMoveRight = true;
-    UpdateUltrasoundMoveAxis();
+    if (PlayerMachineInputComponent)
+    {
+        PlayerMachineInputComponent->SetUltrasoundMoveRight(true, ActiveUltrasoundMachine.Get());
+    }
 }
 
 void AEMRPlayerCharacter::HandleUltrasoundMoveRightCompleted(const FInputActionValue& InputActionValue)
 {
-    bUltrasoundMoveRight = false;
-    UpdateUltrasoundMoveAxis();
+    if (PlayerMachineInputComponent)
+    {
+        PlayerMachineInputComponent->SetUltrasoundMoveRight(false, ActiveUltrasoundMachine.Get());
+    }
 }
 
 void AEMRPlayerCharacter::HandleUltrasoundMoveForwardStarted(const FInputActionValue& InputActionValue)
 {
-    bUltrasoundMoveForward = true;
-    UpdateUltrasoundMoveAxis();
+    if (PlayerMachineInputComponent)
+    {
+        PlayerMachineInputComponent->SetUltrasoundMoveForward(true, ActiveUltrasoundMachine.Get());
+    }
 }
 
 void AEMRPlayerCharacter::HandleUltrasoundMoveForwardCompleted(const FInputActionValue& InputActionValue)
 {
-    bUltrasoundMoveForward = false;
-    UpdateUltrasoundMoveAxis();
+    if (PlayerMachineInputComponent)
+    {
+        PlayerMachineInputComponent->SetUltrasoundMoveForward(false, ActiveUltrasoundMachine.Get());
+    }
 }
 
 void AEMRPlayerCharacter::HandleUltrasoundMoveBackwardStarted(const FInputActionValue& InputActionValue)
 {
-    bUltrasoundMoveBackward = true;
-    UpdateUltrasoundMoveAxis();
+    if (PlayerMachineInputComponent)
+    {
+        PlayerMachineInputComponent->SetUltrasoundMoveBackward(true, ActiveUltrasoundMachine.Get());
+    }
 }
 
 void AEMRPlayerCharacter::HandleUltrasoundMoveBackwardCompleted(const FInputActionValue& InputActionValue)
 {
-    bUltrasoundMoveBackward = false;
-    UpdateUltrasoundMoveAxis();
-}
-
-void AEMRPlayerCharacter::UpdateUltrasoundMoveAxis()
-{
-    if (!ActiveUltrasoundMachine.IsValid())
+    if (PlayerMachineInputComponent)
     {
-        UltrasoundMoveAxis = FVector2D::ZeroVector;
-        return;
-    }
-
-    const float InputX = (bUltrasoundMoveRight ? 1.0f : 0.0f) - (bUltrasoundMoveLeft ? 1.0f : 0.0f);
-    const float InputY = (bUltrasoundMoveForward ? 1.0f : 0.0f) - (bUltrasoundMoveBackward ? 1.0f : 0.0f);
-    const FVector2D NewAxis(InputX, InputY);
-
-    if (!NewAxis.Equals(UltrasoundMoveAxis, KINDA_SMALL_NUMBER))
-    {
-        UltrasoundMoveAxis = NewAxis;
-        Server_SetUltrasoundMoveInput(ActiveUltrasoundMachine.Get(), UltrasoundMoveAxis.X, UltrasoundMoveAxis.Y);
+        PlayerMachineInputComponent->SetUltrasoundMoveBackward(false, ActiveUltrasoundMachine.Get());
     }
 }
 
 void AEMRPlayerCharacter::ResetUltrasoundMoveInput()
 {
-    bUltrasoundMoveLeft = false;
-    bUltrasoundMoveRight = false;
-    bUltrasoundMoveForward = false;
-    bUltrasoundMoveBackward = false;
-
-    if (!UltrasoundMoveAxis.IsNearlyZero())
+    if (PlayerMachineInputComponent)
     {
-        UltrasoundMoveAxis = FVector2D::ZeroVector;
-        if (ActiveUltrasoundMachine.IsValid())
-        {
-            Server_SetUltrasoundMoveInput(ActiveUltrasoundMachine.Get(), 0.0f, 0.0f);
-        }
+        PlayerMachineInputComponent->ResetUltrasoundMoveInput(ActiveUltrasoundMachine.Get());
     }
 }
 
 void AEMRPlayerCharacter::HandleUltrasoundAdjustInputTriggered(const FInputActionValue& InputActionValue)
 {
-    if (!ActiveUltrasoundMachine.IsValid())
+    if (PlayerMachineInputComponent)
     {
-        UltrasoundSliderAdjustAxis = 0.0f;
-        return;
-    }
-
-    const float InputValue = FMath::Clamp(InputActionValue.Get<float>(), -1.0f, 1.0f);
-    if (!FMath::IsNearlyEqual(InputValue, UltrasoundSliderAdjustAxis, KINDA_SMALL_NUMBER))
-    {
-        UltrasoundSliderAdjustAxis = InputValue;
-        Server_SetUltrasoundSliderAdjust(ActiveUltrasoundMachine.Get(), UltrasoundSliderAdjustAxis);
+        PlayerMachineInputComponent->HandleUltrasoundAdjustInput(InputActionValue.Get<float>(), ActiveUltrasoundMachine.Get());
     }
 }
 
@@ -2532,13 +2509,9 @@ void AEMRPlayerCharacter::HandleUltrasoundAdjustInputCompleted(const FInputActio
 
 void AEMRPlayerCharacter::ResetUltrasoundAdjustInput()
 {
-    if (!FMath::IsNearlyZero(UltrasoundSliderAdjustAxis))
+    if (PlayerMachineInputComponent)
     {
-        UltrasoundSliderAdjustAxis = 0.0f;
-        if (ActiveUltrasoundMachine.IsValid())
-        {
-            Server_SetUltrasoundSliderAdjust(ActiveUltrasoundMachine.Get(), 0.0f);
-        }
+        PlayerMachineInputComponent->ResetUltrasoundAdjustInput(ActiveUltrasoundMachine.Get());
     }
 }
 
@@ -3866,152 +3839,26 @@ bool AEMRPlayerCharacter::TryHandleLabAnalyzerButtonSelect(EAbilityInputID Abili
 
 bool AEMRPlayerCharacter::TryHandleWorldWidgetClick(EAbilityInputID AbilityInputID)
 {
-        const UEnum* ChannelEnum = StaticEnum<ECollisionChannel>();
-        const FString ChannelName = ChannelEnum
-                ? ChannelEnum->GetNameStringByValue(static_cast<int64>(WorldWidgetInteractionTraceChannel))
-                : FString::Printf(TEXT("%d"), static_cast<int32>(WorldWidgetInteractionTraceChannel));
-        UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] Enter player=%s local=%d input=%d channel=%s distance=%.1f"),
-                *GetNameSafe(this),
-                IsLocallyControlled(),
-                static_cast<int32>(AbilityInputID),
-                *ChannelName,
-                WorldWidgetInteractionDistance);
-        if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Confirm)
-        {
-                UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] Early-out: local=%d input=%d"),
-                        IsLocallyControlled(), static_cast<int32>(AbilityInputID));
-                return false;
-        }
-
-        if (!GetWorld() || !Camera || !WorldWidgetInteraction)
-        {
-                UE_LOG(LogTemp, Verbose, TEXT("[WorldWidgetClick] Early-out: world=%s camera=%s widgetInteraction=%s"),
-                        GetWorld() ? TEXT("ok") : TEXT("null"),
-                        *GetNameSafe(Camera),
-                        *GetNameSafe(WorldWidgetInteraction));
-                return false;
-        }
-
-        const FVector TraceStart = Camera->GetComponentLocation();
-        const FVector TraceEnd = TraceStart + (Camera->GetForwardVector() * WorldWidgetInteractionDistance);
-        UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] Trace start=%s end=%s"),
-                *TraceStart.ToCompactString(), *TraceEnd.ToCompactString());
-        FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(WorldWidgetInteractTrace), false, this);
-        QueryParams.AddIgnoredActor(this);
-
-        TArray<FHitResult> HitResults;
-        const bool bHit = GetWorld()->LineTraceMultiByChannel(HitResults, TraceStart, TraceEnd, WorldWidgetInteractionTraceChannel, QueryParams);
-        UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] Trace result hit=%d count=%d"),
-                bHit, HitResults.Num());
-        if (!bHit || HitResults.Num() == 0)
-        {
-                UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] Trace miss"));
-                return false;
-        }
-
-        for (const FHitResult& Hit : HitResults)
-        {
-                UPrimitiveComponent* HitComponent = Hit.GetComponent();
-                const UWidgetComponent* HitWidget = Cast<UWidgetComponent>(HitComponent);
-                const ECollisionEnabled::Type CollisionEnabled = HitComponent ? HitComponent->GetCollisionEnabled() : ECollisionEnabled::NoCollision;
-                const ECollisionResponse Response = HitComponent
-                        ? HitComponent->GetCollisionResponseToChannel(WorldWidgetInteractionTraceChannel)
-                        : ECR_Ignore;
-                UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] Hit component=%s actor=%s dist=%.1f widget=%d collision=%d response=%d visible=%d hidden=%d"),
-                        *GetNameSafe(HitComponent),
-                        *GetNameSafe(Hit.GetActor()),
-                        Hit.Distance,
-                        HitWidget != nullptr,
-                        static_cast<int32>(CollisionEnabled),
-                        static_cast<int32>(Response),
-                        HitComponent ? HitComponent->IsVisible() : 0,
-                        HitComponent ? HitComponent->bHiddenInGame : 0);
-                if (HitWidget)
-                {
-                        UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] Widget class=%s owner=%s"),
-                                *GetNameSafe(HitWidget->GetWidgetClass()),
-                                *GetNameSafe(HitWidget->GetOwner()));
-                }
-        }
-
-        const FHitResult* BestWidgetHit = nullptr;
-        for (const FHitResult& Hit : HitResults)
-        {
-                if (Cast<UWidgetComponent>(Hit.GetComponent()))
-                {
-                        if (!BestWidgetHit || Hit.Distance < BestWidgetHit->Distance)
-                        {
-                                BestWidgetHit = &Hit;
-                        }
-                }
-        }
-
-        if (!BestWidgetHit)
-        {
-                UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] No widget component found in hits"));
-                return false;
-        }
-
-        UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] Best widget hit component=%s dist=%.1f"),
-                *GetNameSafe(BestWidgetHit->GetComponent()), BestWidgetHit->Distance);
-
-        const bool bWasActive = WorldWidgetInteraction->IsActive();
-        const bool bWasHitTesting = WorldWidgetInteraction->bEnableHitTesting;
-        const EWidgetInteractionSource PreviousSource = WorldWidgetInteraction->InteractionSource;
-        WorldWidgetInteraction->SetActive(true);
-        WorldWidgetInteraction->bEnableHitTesting = true;
-        WorldWidgetInteraction->InteractionSource = EWidgetInteractionSource::Custom;
-        WorldWidgetInteraction->SetCustomHitResult(*BestWidgetHit);
-        WorldWidgetInteraction->PressPointerKey(EKeys::LeftMouseButton);
-        WorldWidgetInteraction->ReleasePointerKey(EKeys::LeftMouseButton);
-        WorldWidgetInteraction->InteractionSource = PreviousSource;
-        WorldWidgetInteraction->bEnableHitTesting = bWasHitTesting;
-        WorldWidgetInteraction->SetActive(bWasActive);
-        UE_LOG(LogTemp, Verbose, TEXT("[WorldWidgetClick] Clicked widget component %s (%s)"),
-                *GetNameSafe(BestWidgetHit->GetComponent()), *GetName());
-        return true;
+    return PlayerWidgetInteractionComponent
+        ? PlayerWidgetInteractionComponent->TryHandleWorldWidgetClick(
+            AbilityInputID,
+            Camera,
+            WorldWidgetInteraction,
+            WorldWidgetInteractionTraceChannel,
+            WorldWidgetInteractionDistance)
+        : false;
 }
 
 bool AEMRPlayerCharacter::HasWorldWidgetUnderCrosshair(FHitResult& OutHit) const
 {
-    OutHit = FHitResult();
-
-    if (!IsLocallyControlled() || !GetWorld() || !Camera || !WorldWidgetInteraction)
-    {
-        return false;
-    }
-
-    const FVector TraceStart = Camera->GetComponentLocation();
-    const FVector TraceEnd = TraceStart + (Camera->GetForwardVector() * WorldWidgetInteractionDistance);
-    FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(WorldWidgetDetectTrace), false, this);
-    QueryParams.AddIgnoredActor(this);
-
-    TArray<FHitResult> HitResults;
-    const bool bHit = GetWorld()->LineTraceMultiByChannel(HitResults, TraceStart, TraceEnd, WorldWidgetInteractionTraceChannel, QueryParams);
-    if (!bHit || HitResults.IsEmpty())
-    {
-        return false;
-    }
-
-    const FHitResult* BestWidgetHit = nullptr;
-    for (const FHitResult& Hit : HitResults)
-    {
-        if (Cast<UWidgetComponent>(Hit.GetComponent()))
-        {
-            if (!BestWidgetHit || Hit.Distance < BestWidgetHit->Distance)
-            {
-                BestWidgetHit = &Hit;
-            }
-        }
-    }
-
-    if (!BestWidgetHit)
-    {
-        return false;
-    }
-
-    OutHit = *BestWidgetHit;
-    return true;
+    return PlayerWidgetInteractionComponent
+        ? PlayerWidgetInteractionComponent->HasWorldWidgetUnderCrosshair(
+            OutHit,
+            Camera,
+            WorldWidgetInteraction,
+            WorldWidgetInteractionTraceChannel,
+            WorldWidgetInteractionDistance)
+        : false;
 }
 
 bool AEMRPlayerCharacter::FindBestItemHit(const FVector& ViewLocation, const FVector& ViewDirection, FHitResult& OutBestHit) const

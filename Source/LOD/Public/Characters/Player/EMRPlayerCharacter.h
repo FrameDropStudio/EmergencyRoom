@@ -52,6 +52,9 @@ class USpringArmComponent;
 class USkeletalMeshComponent;
 class UInputAction;
 class UEMRInteractableDetectionComponent;
+class UEMRPlayerMachineInputComponent;
+class UEMRPlayerWidgetInteractionComponent;
+class UEMRPlayerViewStateComponent;
 class UChildActorComponent;
 class UWidgetInteractionComponent;
 class UWidgetComponent;
@@ -280,6 +283,12 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
 	TObjectPtr<UEMRInteractableDetectionComponent> InteractableDetectionComponent = nullptr;
 
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
+    TObjectPtr<UEMRPlayerMachineInputComponent> PlayerMachineInputComponent = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction|Widgets")
+    TObjectPtr<UEMRPlayerWidgetInteractionComponent> PlayerWidgetInteractionComponent = nullptr;
+
 	UFUNCTION()
 	void HandleInteractableTargetChanged(AActor* NewTarget);
 
@@ -348,7 +357,8 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|View", meta = (ClampMin = "0.0", UIMin = "0.0", UIMax = "0.2"))
     float LookTargetReplicationMinInterval = 0.033f;
 
-    float LastLookTargetReplicationTimestamp = -1.0f;
+    UPROPERTY(VisibleAnywhere, Category = "EMR|View")
+    TObjectPtr<UEMRPlayerViewStateComponent> PlayerViewStateComponent = nullptr;
 
     USkeletalMeshComponent* ResolveSeatedCameraMesh() const;
     USkeletalMeshComponent* ResolvePlayerMeshComponent() const;
@@ -468,7 +478,6 @@ void AddGameplayMappingContext() const;
     void HandleXRayMoveForwardCompleted(const FInputActionValue& InputActionValue);
     void HandleXRayMoveBackwardStarted(const FInputActionValue& InputActionValue);
     void HandleXRayMoveBackwardCompleted(const FInputActionValue& InputActionValue);
-    void UpdateXRayMoveAxis();
     void ResetXRayMoveInput();
     void HandleUltrasoundMoveLeftStarted(const FInputActionValue& InputActionValue);
     void HandleUltrasoundMoveLeftCompleted(const FInputActionValue& InputActionValue);
@@ -478,7 +487,6 @@ void AddGameplayMappingContext() const;
     void HandleUltrasoundMoveForwardCompleted(const FInputActionValue& InputActionValue);
     void HandleUltrasoundMoveBackwardStarted(const FInputActionValue& InputActionValue);
     void HandleUltrasoundMoveBackwardCompleted(const FInputActionValue& InputActionValue);
-    void UpdateUltrasoundMoveAxis();
     void ResetUltrasoundMoveInput();
     void HandleUltrasoundAdjustInputTriggered(const FInputActionValue& InputActionValue);
     void HandleUltrasoundAdjustInputCompleted(const FInputActionValue& InputActionValue);
@@ -622,23 +630,6 @@ void AddGameplayMappingContext() const;
 
     UPROPERTY(Transient)
     TObjectPtr<UInputMappingContext> ActiveLabAnalyzerInputMappingContext = nullptr;
-
-
-
-
-    bool bXRayMoveLeft = false;
-    bool bXRayMoveRight = false;
-    bool bXRayMoveForward = false;
-    bool bXRayMoveBackward = false;
-    FVector2D XRayMoveAxis = FVector2D::ZeroVector;
-
-    bool bUltrasoundMoveLeft = false;
-    bool bUltrasoundMoveRight = false;
-    bool bUltrasoundMoveForward = false;
-    bool bUltrasoundMoveBackward = false;
-    FVector2D UltrasoundMoveAxis = FVector2D::ZeroVector;
-
-    float UltrasoundSliderAdjustAxis = 0.0f;
 
     UPROPERTY()
     FTimerHandle CarriedItemRefreshHandle;
