@@ -4,6 +4,7 @@
 #include "Shop/EMRItemData.h"
 #include "Interaction/EMRCarryableComponent.h"
 #include "Interaction/EMRInteractableComponent.h"
+#include "GAS/EMRTags.h"
 #include "Net/UnrealNetwork.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -21,10 +22,11 @@ AEMRItemActor::AEMRItemActor()
     SetRootComponent(StaticMeshComponent);
     StaticMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     StaticMeshComponent->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
-    StaticMeshComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+    StaticMeshComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
     InteractableComponent->SetDisplayName(FText::FromString(TEXT("Item")));
+    InteractableComponent->SetInteractionEventTag(EMRTags::Event::Item::Pick);
     CarryableComponent = CreateDefaultSubobject<UEMRCarryableComponent>(TEXT("CarryableComponent"));
 }
 
@@ -32,6 +34,8 @@ AEMRItemActor::AEMRItemActor()
 void AEMRItemActor::BeginPlay()
 {
     Super::BeginPlay();
+
+    ApplyClientSafePawnCollision();
 
     if (StaticMeshComponent)
     {
@@ -46,6 +50,7 @@ void AEMRItemActor::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);
 
+    ApplyClientSafePawnCollision();
     ApplyItemDataToActor();
 }
 
@@ -135,6 +140,7 @@ void AEMRItemActor::SetItemOwner(AActor* NewOwner)
 
 void AEMRItemActor::OnRep_ItemData()
 {
+    ApplyClientSafePawnCollision();
     ApplyItemDataToActor();
 }
 
@@ -143,20 +149,29 @@ bool AEMRItemActor::Pickup(USkeletalMeshComponent* HandMesh)
 {
 	if (!HasAuthority() || !CarryableComponent || !HandMesh)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][ItemActor] Pickup aborted item=%s authority=%d carryable=%d handMesh=%s"),
+			*GetNameSafe(this), HasAuthority() ? 1 : 0, CarryableComponent ? 1 : 0, *GetNameSafe(HandMesh));
 		return false;
 	}
 
 	if (CarryableComponent->IsCarried())
 	{
+		UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][ItemActor] Pickup ignored already carried item=%s parent=%s"),
+			*GetNameSafe(this), *GetNameSafe(GetAttachParentActor()));
 		return false;
 	}
 	
+	UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][ItemActor] Pickup begin item=%s handMesh=%s socket=%s"),
+		*GetNameSafe(this), *GetNameSafe(HandMesh), *HandSocketName.ToString());
 	CarryableComponent->AttachToHand(HandMesh, HandSocketName);
 
 	if (StaticMeshComponent)
 	{
 		StaticMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	}
+
+	UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][ItemActor] Pickup end item=%s nowParent=%s"),
+		*GetNameSafe(this), *GetNameSafe(GetAttachParentActor()));
 
 	return true;
 }
@@ -188,6 +203,17 @@ void AEMRItemActor::ApplyItemDataToMesh()
             StaticMeshComponent->SetStaticMesh(NewMesh);
         }
     }
+}
+
+void AEMRItemActor::ApplyClientSafePawnCollision()
+{
+    if (!StaticMeshComponent)
+    {
+        return;
+    }
+
+    StaticMeshComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+    StaticMeshComponent->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 }
 
 

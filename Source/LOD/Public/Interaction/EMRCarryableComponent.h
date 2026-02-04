@@ -82,6 +82,9 @@ private:
     UFUNCTION()
     void OnRep_Carried();
 
+    UFUNCTION()
+    void OnRep_LockedInPlace();
+
     UPROPERTY(Replicated)
     TObjectPtr<AActor> CurrentCarrierActor = nullptr;
 
@@ -90,5 +93,6 @@ private:
     UPROPERTY(Replicated)
     FName CurrentCarrierSocketName = NAME_None;
 
+    UPROPERTY(ReplicatedUsing = OnRep_LockedInPlace)
     bool bLockedInPlace = false;
 };

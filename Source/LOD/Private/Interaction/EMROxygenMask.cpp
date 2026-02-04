@@ -111,8 +111,8 @@ void AEMROxygenMask::AttachToMachineHome()
 
     if (UEMRCarryableComponent* Carryable = GetCarryableComponent())
     {
-        Carryable->DropAtLocation(Anchor->GetComponentLocation());
         Carryable->SetLockedInPlace(true);
+        Carryable->DropAtLocation(Anchor->GetComponentLocation());
     }
 
     DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
@@ -134,8 +134,8 @@ void AEMROxygenMask::AttachToPatient(USkeletalMeshComponent* PatientMesh, const 
 
     if (UEMRCarryableComponent* Carryable = GetCarryableComponent())
     {
-        Carryable->DropAtLocation(PatientMesh->GetSocketLocation(SocketName));
         Carryable->SetLockedInPlace(true);
+        Carryable->DropAtLocation(PatientMesh->GetSocketLocation(SocketName));
     }
 
     DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
@@ -165,6 +165,13 @@ bool AEMROxygenMask::IsCarriedBy(const AActor* Actor) const
 
 void AEMROxygenMask::HandleMaskStateChanged()
 {
+    if (UEMRCarryableComponent* Carryable = GetCarryableComponent())
+    {
+        const bool bShouldBeLocked = MaskState == EEMROxygenMaskState::AtMachine
+            || MaskState == EEMROxygenMaskState::AttachedToPatient;
+        Carryable->SetLockedInPlace(bShouldBeLocked);
+    }
+
     if (UEMRInteractableComponent* Interactable = FindInteractable())
     {
         const bool bEnabled = (MaskState == EEMROxygenMaskState::AtMachine)

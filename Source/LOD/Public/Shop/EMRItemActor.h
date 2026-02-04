@@ -95,6 +95,7 @@ private:
     UPROPERTY(VisibleAnywhere, Category = "EMR|Carry")
     TObjectPtr<UEMRCarryableComponent> CarryableComponent;
 
+    void ApplyClientSafePawnCollision();
     void ApplyItemDataToMesh();
     void ApplyItemDataToActor();
 };

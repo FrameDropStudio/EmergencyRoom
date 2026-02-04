@@ -33,6 +33,7 @@
 #include "Interfaces/EMRFirstPersonCarryViewInterface.h"
 #include "EMRLabAnalyzerLog.h"
 #include "GAS/Abilities/EMRGameplayAbility_PerformXRay.h"
+#include "GAS/Abilities/EMRGameplayAbility_PickItem.h"
 #include "GAS/EMRTags.h"
 #include "Shop/EMRItemActor.h"
 #include "Shop/EMRItemData.h"
@@ -64,6 +65,8 @@
 #include "ReferenceSkeleton.h"
 #include "EngineUtils.h"
 #include "LOD/EMRCollisionChannels.h"
+
+#define EMR_CONFIRM_LOG(Verbosity, Format, ...) UE_LOG(LogTemp, Verbosity, TEXT("[ConfirmDebug] " Format), ##__VA_ARGS__)
 
 namespace
 {
@@ -128,6 +131,40 @@ namespace
         }
 
         return false;
+    }
+
+    const TCHAR* GetLocalRoleLabel(ENetRole Role)
+    {
+        switch (Role)
+        {
+        case ROLE_Authority:
+            return TEXT("Authority");
+        case ROLE_AutonomousProxy:
+            return TEXT("AutonomousProxy");
+        case ROLE_SimulatedProxy:
+            return TEXT("SimulatedProxy");
+        default:
+            return TEXT("None");
+        }
+    }
+
+    const TCHAR* GetDispenserButtonTypeLabel(EEMRItemDispenserButtonType ButtonType)
+    {
+        switch (ButtonType)
+        {
+        case EEMRItemDispenserButtonType::Digit:
+            return TEXT("Digit");
+        case EEMRItemDispenserButtonType::Confirm:
+            return TEXT("Confirm");
+        case EEMRItemDispenserButtonType::Reset:
+            return TEXT("Reset");
+        case EEMRItemDispenserButtonType::Increase:
+            return TEXT("Increase");
+        case EEMRItemDispenserButtonType::Decrease:
+            return TEXT("Decrease");
+        default:
+            return TEXT("Unknown");
+        }
     }
 }
 
@@ -1149,13 +1186,15 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
 
     if (AbilityInputID == EAbilityInputID::Confirm)
     {
-        UE_LOG(LogTemp, Verbose, TEXT("[PlayerCharacter] Confirm input pressed (%s)"), *GetName());
         if (!IsLocallyControlled())
         {
+            EMR_CONFIRM_LOG(Warning, "Ignored non-local confirm player=%s netmode=%s role=%s auth=%d",
+                *GetNameSafe(this), GetNetModeLabel(GetNetMode()), GetLocalRoleLabel(GetLocalRole()), HasAuthority() ? 1 : 0);
             return;
         }
 
-        const bool bHasCarriedItem = FindCarriedActor() != nullptr;
+        AActor* CarriedActor = FindCarriedActor();
+        const bool bHasCarriedItem = CarriedActor != nullptr;
         FVector ViewLocation = Camera ? Camera->GetComponentLocation() : GetPawnViewLocation();
         FRotator ViewRotation = Camera ? Camera->GetComponentRotation() : GetViewRotation();
         if (APlayerController* PlayerController = CachedPlayerController.Get())
@@ -1164,21 +1203,34 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
         }
         const FVector ViewDirection = ViewRotation.Vector();
 
+        EMR_CONFIRM_LOG(Warning,
+            "Pressed player=%s netmode=%s role=%s auth=%d carried=%s hasCarried=%d active(ultra=%s ct=%s iv=%s oxy=%s lab=%s) viewLoc=%s viewDir=%s",
+            *GetNameSafe(this),
+            GetNetModeLabel(GetNetMode()),
+            GetLocalRoleLabel(GetLocalRole()),
+            HasAuthority() ? 1 : 0,
+            *GetNameSafe(CarriedActor),
+            bHasCarriedItem ? 1 : 0,
+            *GetNameSafe(ActiveUltrasoundMachine.Get()),
+            *GetNameSafe(ActiveCTScanMachine.Get()),
+            *GetNameSafe(ActiveIVStand.Get()),
+            *GetNameSafe(ActiveOxygenMachine.Get()),
+            *GetNameSafe(ActiveLabAnalyzerMachine.Get()),
+            *ViewLocation.ToCompactString(),
+            *ViewDirection.ToCompactString());
+
         if (bHasCarriedItem)
         {
             FHitResult WidgetHit;
             if (HasWorldWidgetUnderCrosshair(WidgetHit))
             {
+                EMR_CONFIRM_LOG(Warning, "Consumed by carried-item widget block player=%s widgetActor=%s component=%s dist=%.2f",
+                    *GetNameSafe(this), *GetNameSafe(WidgetHit.GetActor()), *GetNameSafe(WidgetHit.GetComponent()), WidgetHit.Distance);
                 return;
             }
 
-            Server_HandleConfirmInteraction(ViewLocation, ViewDirection);
-            return;
-        }
-
-        FHitResult ItemHit;
-        if (FindBestItemHit(ViewLocation, ViewDirection, ItemHit))
-        {
+            EMR_CONFIRM_LOG(Warning, "Sending Server_HandleConfirmInteraction for carried item player=%s carried=%s",
+                *GetNameSafe(this), *GetNameSafe(CarriedActor));
             Server_HandleConfirmInteraction(ViewLocation, ViewDirection);
             return;
         }
@@ -1187,10 +1239,14 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
         {
             if (TryHandleUltrasoundSliderSelect(EAbilityInputID::Confirm))
             {
+                EMR_CONFIRM_LOG(Warning, "Consumed by ultrasound slider select player=%s machine=%s",
+                    *GetNameSafe(this), *GetNameSafe(ActiveUltrasoundMachine.Get()));
                 return;
             }
 
-            TryHandleWorldWidgetClick(EAbilityInputID::Confirm);
+            const bool bHandledByWidget = TryHandleWorldWidgetClick(EAbilityInputID::Confirm);
+            EMR_CONFIRM_LOG(Warning, "Ultrasound branch world-widget result player=%s machine=%s handled=%d",
+                *GetNameSafe(this), *GetNameSafe(ActiveUltrasoundMachine.Get()), bHandledByWidget ? 1 : 0);
             return;
         }
 
@@ -1198,10 +1254,14 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
         {
             if (TryHandleCTScanButtonSelect(EAbilityInputID::Confirm))
             {
+                EMR_CONFIRM_LOG(Warning, "Consumed by CT button select player=%s machine=%s",
+                    *GetNameSafe(this), *GetNameSafe(ActiveCTScanMachine.Get()));
                 return;
             }
 
-            TryHandleWorldWidgetClick(EAbilityInputID::Confirm);
+            const bool bHandledByWidget = TryHandleWorldWidgetClick(EAbilityInputID::Confirm);
+            EMR_CONFIRM_LOG(Warning, "CT branch world-widget result player=%s machine=%s handled=%d",
+                *GetNameSafe(this), *GetNameSafe(ActiveCTScanMachine.Get()), bHandledByWidget ? 1 : 0);
             return;
         }
 
@@ -1209,23 +1269,49 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
         {
             if (TryHandleIVStandConfirm(EAbilityInputID::Confirm))
             {
+                EMR_CONFIRM_LOG(Warning, "Consumed by IV stand confirm player=%s stand=%s",
+                    *GetNameSafe(this), *GetNameSafe(ActiveIVStand.Get()));
                 return;
             }
 
+            EMR_CONFIRM_LOG(Warning, "IV stand active but confirm not consumed player=%s stand=%s",
+                *GetNameSafe(this), *GetNameSafe(ActiveIVStand.Get()));
             return;
         }
 
         if (TryHandleItemDispenserButtonSelect(EAbilityInputID::Confirm))
         {
+            EMR_CONFIRM_LOG(Warning, "Consumed by item dispenser button selection player=%s", *GetNameSafe(this));
             return;
         }
 
         if (TryHandleLabAnalyzerButtonSelect(EAbilityInputID::Confirm))
         {
+            EMR_CONFIRM_LOG(Warning, "Consumed by lab analyzer button selection player=%s machine=%s",
+                *GetNameSafe(this), *GetNameSafe(ActiveLabAnalyzerMachine.Get()));
             return;
         }
 
-        TryHandleWorldWidgetClick(EAbilityInputID::Confirm);
+        FHitResult ItemHit;
+        if (FindBestItemHit(ViewLocation, ViewDirection, ItemHit))
+        {
+            EMR_CONFIRM_LOG(Warning, "Sending Server_HandleConfirmInteraction for local item hit player=%s actor=%s component=%s dist=%.2f",
+                *GetNameSafe(this), *GetNameSafe(ItemHit.GetActor()), *GetNameSafe(ItemHit.GetComponent()), ItemHit.Distance);
+            Server_HandleConfirmInteraction(ViewLocation, ViewDirection);
+            return;
+        }
+
+        if (TryHandleWorldWidgetClick(EAbilityInputID::Confirm))
+        {
+            EMR_CONFIRM_LOG(Warning, "Consumed by world widget click player=%s", *GetNameSafe(this));
+            return;
+        }
+
+        // Fallback to authoritative interaction resolution on the server.
+        // This keeps item pickup reliable when a newly replicated item is not yet
+        // fully traceable on the local proxy.
+        EMR_CONFIRM_LOG(Warning, "Fallback Server_HandleConfirmInteraction player=%s", *GetNameSafe(this));
+        Server_HandleConfirmInteraction(ViewLocation, ViewDirection);
         return;
     }
 
@@ -1712,8 +1798,17 @@ void AEMRPlayerCharacter::Server_HandleItemDispenserButtonPressed_Implementation
 {
     if (!HasAuthority() || !Dispenser)
     {
+        EMR_CONFIRM_LOG(Warning, "Server_HandleItemDispenserButtonPressed ignored player=%s authority=%d dispenser=%s type=%s digit=%d",
+            *GetNameSafe(this),
+            HasAuthority() ? 1 : 0,
+            *GetNameSafe(Dispenser),
+            GetDispenserButtonTypeLabel(ButtonType),
+            Digit);
         return;
     }
+
+    EMR_CONFIRM_LOG(Warning, "Server_HandleItemDispenserButtonPressed received player=%s dispenser=%s type=%s digit=%d",
+        *GetNameSafe(this), *GetNameSafe(Dispenser), GetDispenserButtonTypeLabel(ButtonType), Digit);
 
     switch (ButtonType)
     {
@@ -1751,19 +1846,30 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
 {
     if (!HasAuthority())
     {
+        EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction ignored: no authority player=%s", *GetNameSafe(this));
         return;
     }
 
     const FVector SafeViewDirection = ViewDirection.GetSafeNormal();
     if (SafeViewDirection.IsNearlyZero())
     {
+        EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction ignored: zero direction player=%s viewDir=%s",
+            *GetNameSafe(this), *ViewDirection.ToString());
         return;
     }
+
+    EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction received player=%s viewLoc=%s viewDir=%s carried=%s",
+        *GetNameSafe(this),
+        *ViewLocation.ToString(),
+        *SafeViewDirection.ToCompactString(),
+        *GetNameSafe(FindCarriedActor()));
 
     APlayerController* PlayerController = Cast<APlayerController>(GetController());
     IEMRGameplayEventInterface* GameplayEventInterface = Cast<IEMRGameplayEventInterface>(PlayerController);
     if (!GameplayEventInterface)
     {
+        EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction aborted: missing gameplay event interface player=%s controller=%s",
+            *GetNameSafe(this), *GetNameSafe(PlayerController));
         return;
     }
 
@@ -1773,8 +1879,13 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
         UEMRCarryableComponent* Carryable = CarriedActor->FindComponentByClass<UEMRCarryableComponent>();
         if (!Carryable || !Carryable->IsCarried())
         {
+            EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction carried path aborted player=%s carried=%s carryable=%d isCarried=%d",
+                *GetNameSafe(this), *GetNameSafe(CarriedActor), Carryable ? 1 : 0, Carryable && Carryable->IsCarried() ? 1 : 0);
             return;
         }
+
+        EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction carried path player=%s carried=%s",
+            *GetNameSafe(this), *GetNameSafe(CarriedActor));
 
         FHitResult TargetHit;
         if (FindBestUsableTargetHit(ViewLocation, SafeViewDirection, CarriedActor, TargetHit))
@@ -1787,6 +1898,8 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
                     const bool bIsOperator = IsLabAnalyzerOperator(this, OperatorMachine);
                     if (!bIsOperator || !LabTube->CanBeTrashed())
                     {
+                        EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction blocked trashing tube player=%s tube=%s isOperator=%d canTrash=%d",
+                            *GetNameSafe(this), *GetNameSafe(LabTube), bIsOperator ? 1 : 0, LabTube->CanBeTrashed() ? 1 : 0);
                         return;
                     }
                 }
@@ -1799,7 +1912,14 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
                 {
                     UseEvent.TargetData = FGameplayAbilityTargetDataHandle(new FGameplayAbilityTargetData_SingleTargetHit(TargetHit));
                 }
+                EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction send use event player=%s carried=%s target=%s tag=%s",
+                    *GetNameSafe(this), *GetNameSafe(CarriedActor), *GetNameSafe(TargetHit.GetActor()), *UseEvent.EventTag.ToString());
                 GameplayEventInterface->SendGameplayEvent(UseEvent.EventTag, UseEvent);
+            }
+            else
+            {
+                EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction failed to build use event player=%s carried=%s target=%s",
+                    *GetNameSafe(this), *GetNameSafe(CarriedActor), *GetNameSafe(TargetHit.GetActor()));
             }
 
             return;
@@ -1829,6 +1949,8 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
                     const bool bIsOperator = IsLabAnalyzerOperator(this, OperatorMachine);
                     if (!bIsOperator || !LabTube->CanBeTrashed())
                     {
+                        EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction blocked placement trashing tube player=%s tube=%s isOperator=%d canTrash=%d",
+                            *GetNameSafe(this), *GetNameSafe(LabTube), bIsOperator ? 1 : 0, LabTube->CanBeTrashed() ? 1 : 0);
                         return;
                     }
 
@@ -1836,7 +1958,14 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
                     if (Carryable->BuildUseObjectEventData(this, UseEvent, Trash))
                     {
                         UseEvent.TargetData = FGameplayAbilityTargetDataHandle(new FGameplayAbilityTargetData_SingleTargetHit(PlacementResult.SurfaceHit));
+                        EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction send tube-trash use event player=%s tube=%s trash=%s tag=%s",
+                            *GetNameSafe(this), *GetNameSafe(LabTube), *GetNameSafe(Trash), *UseEvent.EventTag.ToString());
                         GameplayEventInterface->SendGameplayEvent(UseEvent.EventTag, UseEvent);
+                    }
+                    else
+                    {
+                        EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction failed build tube-trash use event player=%s tube=%s trash=%s",
+                            *GetNameSafe(this), *GetNameSafe(LabTube), *GetNameSafe(Trash));
                     }
 
                     return;
@@ -1852,7 +1981,18 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
                 PlaceEvent.TargetData = FGameplayAbilityTargetDataHandle(new FGameplayAbilityTargetData_SingleTargetHit(PlacementResult.SurfaceHit));
             }
 
+            EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction send place event player=%s carried=%s hasPlacementHit=%d tag=%s target=%s",
+                *GetNameSafe(this),
+                *GetNameSafe(CarriedActor),
+                bHasPlacementHit ? 1 : 0,
+                *PlaceEvent.EventTag.ToString(),
+                bHasPlacementHit ? *GetNameSafe(PlacementResult.SurfaceHit.GetActor()) : TEXT("None"));
             GameplayEventInterface->SendGameplayEvent(PlaceEvent.EventTag, PlaceEvent);
+        }
+        else
+        {
+            EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction failed to build place event player=%s carried=%s",
+                *GetNameSafe(this), *GetNameSafe(CarriedActor));
         }
 
         return;
@@ -1861,17 +2001,22 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
     FHitResult ItemHit;
     if (!FindBestItemHit(ViewLocation, SafeViewDirection, ItemHit))
     {
+        EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction no eligible item hit player=%s", *GetNameSafe(this));
         return;
     }
 
     AActor* ItemActor = ItemHit.GetActor();
     if (!ItemActor || !ItemActor->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
     {
+        EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction item invalid/interfaced player=%s item=%s",
+            *GetNameSafe(this), *GetNameSafe(ItemActor));
         return;
     }
 
     if (!IEMRInteractableInterface::Execute_IsInteractableEnabled(ItemActor))
     {
+        EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction item disabled player=%s item=%s",
+            *GetNameSafe(this), *GetNameSafe(ItemActor));
         return;
     }
 
@@ -1886,6 +2031,8 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
         InteractionData.OptionalObject = ItemActor;
     }
 
+    EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction send item interaction event player=%s item=%s tag=%s hitDist=%.2f",
+        *GetNameSafe(this), *GetNameSafe(ItemActor), *InteractionData.EventTag.ToString(), ItemHit.Distance);
     GameplayEventInterface->SendGameplayEvent(InteractionData.EventTag, InteractionData);
 }
 
@@ -2284,10 +2431,19 @@ void AEMRPlayerCharacter::Client_EndIVTreatment_Implementation(AEMRIntravenousMe
 void AEMRPlayerCharacter::Client_BeginOxygenMove_Implementation(AEMROxygenMachine* Machine)
 {
     ActiveOxygenMachine = Machine;
+    if (Machine)
+    {
+        Machine->BeginLocalMoveDriver(this);
+    }
 }
 
 void AEMRPlayerCharacter::Client_EndOxygenMove_Implementation(AEMROxygenMachine* Machine)
 {
+    if (Machine)
+    {
+        Machine->EndLocalMoveDriver(this);
+    }
+
     if (ActiveOxygenMachine.Get() == Machine)
     {
         ActiveOxygenMachine.Reset();
@@ -3726,11 +3882,18 @@ bool AEMRPlayerCharacter::TryHandleItemDispenserButtonSelect(EAbilityInputID Abi
 {
     if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Confirm)
     {
+        if (AbilityInputID == EAbilityInputID::Confirm)
+        {
+            EMR_CONFIRM_LOG(Warning, "TryHandleItemDispenserButtonSelect ignored player=%s local=%d",
+                *GetNameSafe(this), IsLocallyControlled() ? 1 : 0);
+        }
         return false;
     }
 
     if (!GetWorld() || !Camera)
     {
+        EMR_CONFIRM_LOG(Warning, "TryHandleItemDispenserButtonSelect missing world/camera player=%s world=%d camera=%d",
+            *GetNameSafe(this), GetWorld() ? 1 : 0, Camera ? 1 : 0);
         return false;
     }
 
@@ -3743,8 +3906,18 @@ bool AEMRPlayerCharacter::TryHandleItemDispenserButtonSelect(EAbilityInputID Abi
     const bool bHit = GetWorld()->LineTraceMultiByChannel(HitResults, TraceStart, TraceEnd, WorldWidgetInteractionTraceChannel, QueryParams);
     if (!bHit || HitResults.IsEmpty())
     {
+        EMR_CONFIRM_LOG(Warning, "Dispenser trace miss player=%s start=%s end=%s channel=%d",
+            *GetNameSafe(this), *TraceStart.ToCompactString(), *TraceEnd.ToCompactString(), static_cast<int32>(WorldWidgetInteractionTraceChannel.GetValue()));
         return false;
     }
+
+    EMR_CONFIRM_LOG(Warning, "Dispenser trace hit count=%d player=%s", HitResults.Num(), *GetNameSafe(this));
+
+    float ClosestButtonDistance = TNumericLimits<float>::Max();
+    TWeakObjectPtr<AEMRItemDispenser> ClosestButtonDispenser = nullptr;
+    EEMRItemDispenserButtonType ClosestButtonType = EEMRItemDispenserButtonType::Confirm;
+    int32 ClosestButtonDigit = 0;
+    bool bHasButtonCandidate = false;
 
     for (const FHitResult& Hit : HitResults)
     {
@@ -3760,39 +3933,115 @@ bool AEMRPlayerCharacter::TryHandleItemDispenserButtonSelect(EAbilityInputID Abi
             continue;
         }
 
+        EMR_CONFIRM_LOG(Log, "Dispenser trace candidate player=%s dispenser=%s component=%s dist=%.2f",
+            *GetNameSafe(this), *GetNameSafe(Dispenser), *GetNameSafe(HitComponent), Hit.Distance);
+
         int32 Digit = 0;
         if (Dispenser->GetDigitForComponent(HitComponent, Digit))
         {
-            Server_HandleItemDispenserButtonPressed(Dispenser, EEMRItemDispenserButtonType::Digit, Digit);
-            return true;
+            if (Hit.Distance < ClosestButtonDistance)
+            {
+                ClosestButtonDistance = Hit.Distance;
+                ClosestButtonDispenser = Dispenser;
+                ClosestButtonType = EEMRItemDispenserButtonType::Digit;
+                ClosestButtonDigit = Digit;
+                bHasButtonCandidate = true;
+            }
+            EMR_CONFIRM_LOG(Log, "Dispenser candidate type=Digit digit=%d dist=%.2f dispenser=%s",
+                Digit, Hit.Distance, *GetNameSafe(Dispenser));
+            continue;
         }
 
         if (Dispenser->IsConfirmButtonComponent(HitComponent))
         {
-            Server_HandleItemDispenserButtonPressed(Dispenser, EEMRItemDispenserButtonType::Confirm, 0);
-            return true;
+            if (Hit.Distance < ClosestButtonDistance)
+            {
+                ClosestButtonDistance = Hit.Distance;
+                ClosestButtonDispenser = Dispenser;
+                ClosestButtonType = EEMRItemDispenserButtonType::Confirm;
+                ClosestButtonDigit = 0;
+                bHasButtonCandidate = true;
+            }
+            EMR_CONFIRM_LOG(Log, "Dispenser candidate type=Confirm dist=%.2f dispenser=%s",
+                Hit.Distance, *GetNameSafe(Dispenser));
+            continue;
         }
 
         if (Dispenser->IsResetButtonComponent(HitComponent))
         {
-            Server_HandleItemDispenserButtonPressed(Dispenser, EEMRItemDispenserButtonType::Reset, 0);
-            return true;
+            if (Hit.Distance < ClosestButtonDistance)
+            {
+                ClosestButtonDistance = Hit.Distance;
+                ClosestButtonDispenser = Dispenser;
+                ClosestButtonType = EEMRItemDispenserButtonType::Reset;
+                ClosestButtonDigit = 0;
+                bHasButtonCandidate = true;
+            }
+            EMR_CONFIRM_LOG(Log, "Dispenser candidate type=Reset dist=%.2f dispenser=%s",
+                Hit.Distance, *GetNameSafe(Dispenser));
+            continue;
         }
 
         if (Dispenser->IsIncreaseButtonComponent(HitComponent))
         {
-            Server_HandleItemDispenserButtonPressed(Dispenser, EEMRItemDispenserButtonType::Increase, 0);
-            return true;
+            if (Hit.Distance < ClosestButtonDistance)
+            {
+                ClosestButtonDistance = Hit.Distance;
+                ClosestButtonDispenser = Dispenser;
+                ClosestButtonType = EEMRItemDispenserButtonType::Increase;
+                ClosestButtonDigit = 0;
+                bHasButtonCandidate = true;
+            }
+            EMR_CONFIRM_LOG(Log, "Dispenser candidate type=Increase dist=%.2f dispenser=%s",
+                Hit.Distance, *GetNameSafe(Dispenser));
+            continue;
         }
 
         if (Dispenser->IsDecreaseButtonComponent(HitComponent))
         {
-            Server_HandleItemDispenserButtonPressed(Dispenser, EEMRItemDispenserButtonType::Decrease, 0);
-            return true;
+            if (Hit.Distance < ClosestButtonDistance)
+            {
+                ClosestButtonDistance = Hit.Distance;
+                ClosestButtonDispenser = Dispenser;
+                ClosestButtonType = EEMRItemDispenserButtonType::Decrease;
+                ClosestButtonDigit = 0;
+                bHasButtonCandidate = true;
+            }
+            EMR_CONFIRM_LOG(Log, "Dispenser candidate type=Decrease dist=%.2f dispenser=%s",
+                Hit.Distance, *GetNameSafe(Dispenser));
+            continue;
         }
     }
 
-    return false;
+    if (!bHasButtonCandidate || !ClosestButtonDispenser.IsValid())
+    {
+        EMR_CONFIRM_LOG(Warning, "Dispenser confirm found no actionable button candidate player=%s",
+            *GetNameSafe(this));
+        return false;
+    }
+
+    FHitResult ItemHit;
+    if (FindBestItemHit(TraceStart, Camera->GetForwardVector(), ItemHit) && ItemHit.Distance <= ClosestButtonDistance)
+    {
+        EMR_CONFIRM_LOG(Warning,
+            "Dispenser button deferred because item is closer player=%s item=%s itemDist=%.2f buttonType=%s buttonDist=%.2f dispenser=%s",
+            *GetNameSafe(this),
+            *GetNameSafe(ItemHit.GetActor()),
+            ItemHit.Distance,
+            GetDispenserButtonTypeLabel(ClosestButtonType),
+            ClosestButtonDistance,
+            *GetNameSafe(ClosestButtonDispenser.Get()));
+        return false;
+    }
+
+    EMR_CONFIRM_LOG(Warning, "Dispenser button RPC player=%s dispenser=%s type=%s digit=%d dist=%.2f",
+        *GetNameSafe(this),
+        *GetNameSafe(ClosestButtonDispenser.Get()),
+        GetDispenserButtonTypeLabel(ClosestButtonType),
+        ClosestButtonDigit,
+        ClosestButtonDistance);
+    Server_HandleItemDispenserButtonPressed(ClosestButtonDispenser.Get(), ClosestButtonType, ClosestButtonDigit);
+    return true;
 }
 
 bool AEMRPlayerCharacter::TryHandleLabAnalyzerButtonSelect(EAbilityInputID AbilityInputID)
@@ -3872,7 +4121,7 @@ bool AEMRPlayerCharacter::TryHandleLabAnalyzerButtonSelect(EAbilityInputID Abili
 
 bool AEMRPlayerCharacter::TryHandleWorldWidgetClick(EAbilityInputID AbilityInputID)
 {
-    return PlayerWidgetInteractionComponent
+    const bool bHandled = PlayerWidgetInteractionComponent
         ? PlayerWidgetInteractionComponent->TryHandleWorldWidgetClick(
             AbilityInputID,
             Camera,
@@ -3880,6 +4129,22 @@ bool AEMRPlayerCharacter::TryHandleWorldWidgetClick(EAbilityInputID AbilityInput
             WorldWidgetInteractionTraceChannel,
             WorldWidgetInteractionDistance)
         : false;
+
+    if (AbilityInputID == EAbilityInputID::Confirm && IsLocallyControlled())
+    {
+        FHitResult WidgetHit;
+        const bool bHasWidgetUnderCrosshair = HasWorldWidgetUnderCrosshair(WidgetHit);
+        EMR_CONFIRM_LOG(Warning,
+            "WorldWidgetClick result player=%s handled=%d hasWidget=%d widgetActor=%s component=%s dist=%.2f",
+            *GetNameSafe(this),
+            bHandled ? 1 : 0,
+            bHasWidgetUnderCrosshair ? 1 : 0,
+            *GetNameSafe(WidgetHit.GetActor()),
+            *GetNameSafe(WidgetHit.GetComponent()),
+            WidgetHit.Distance);
+    }
+
+    return bHandled;
 }
 
 bool AEMRPlayerCharacter::HasWorldWidgetUnderCrosshair(FHitResult& OutHit) const
@@ -3901,6 +4166,7 @@ bool AEMRPlayerCharacter::FindBestItemHit(const FVector& ViewLocation, const FVe
     UWorld* World = GetWorld();
     if (!World)
     {
+        EMR_CONFIRM_LOG(Warning, "FindBestItemHit failed: no world player=%s", *GetNameSafe(this));
         return false;
     }
 
@@ -3917,6 +4183,8 @@ bool AEMRPlayerCharacter::FindBestItemHit(const FVector& ViewLocation, const FVe
     const FVector SafeViewDirection = ViewDirection.GetSafeNormal();
     if (SafeViewDirection.IsNearlyZero())
     {
+        EMR_CONFIRM_LOG(Warning, "FindBestItemHit failed: zero view direction player=%s rawDir=%s",
+            *GetNameSafe(this), *ViewDirection.ToCompactString());
         return false;
     }
 
@@ -3929,8 +4197,12 @@ bool AEMRPlayerCharacter::FindBestItemHit(const FVector& ViewLocation, const FVe
     const bool bHit = World->SweepMultiByChannel(HitResults, ViewLocation, TraceEnd, FQuat::Identity, ECC_Visibility, SphereShape, QueryParams);
     if (!bHit)
     {
+        EMR_CONFIRM_LOG(Warning, "FindBestItemHit sweep miss player=%s start=%s end=%s radius=%.1f",
+            *GetNameSafe(this), *ViewLocation.ToCompactString(), *TraceEnd.ToCompactString(), TraceRadius);
         return false;
     }
+
+    EMR_CONFIRM_LOG(Warning, "FindBestItemHit sweep hit count=%d player=%s", HitResults.Num(), *GetNameSafe(this));
 
     float BestScore = -1.f;
     AActor* ClosestHitActor = nullptr;
@@ -3945,12 +4217,21 @@ bool AEMRPlayerCharacter::FindBestItemHit(const FVector& ViewLocation, const FVe
                 ClosestHitDistance = Hit.Distance;
                 ClosestHitActor = HitActor;
             }
+            if (HitActor)
+            {
+                EMR_CONFIRM_LOG(Log, "FindBestItemHit non-item hit actor=%s dist=%.2f player=%s",
+                    *GetNameSafe(HitActor), Hit.Distance, *GetNameSafe(this));
+            }
             continue;
         }
 
         UEMRCarryableComponent* Carryable = HitActor->FindComponentByClass<UEMRCarryableComponent>();
         if (!Carryable || Carryable->IsCarried())
         {
+            EMR_CONFIRM_LOG(Log, "FindBestItemHit skip item=%s reason=%s player=%s",
+                *GetNameSafe(HitActor),
+                !Carryable ? TEXT("missing carryable") : TEXT("already carried"),
+                *GetNameSafe(this));
             continue;
         }
 
@@ -3959,11 +4240,15 @@ bool AEMRPlayerCharacter::FindBestItemHit(const FVector& ViewLocation, const FVe
           {
               if (!HitActor->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
               {
+                  EMR_CONFIRM_LOG(Log, "FindBestItemHit skip item=%s reason=not interactable interface player=%s",
+                      *GetNameSafe(HitActor), *GetNameSafe(this));
                   continue;
               }
 
               if (!IEMRInteractableInterface::Execute_IsInteractableEnabled(HitActor))
               {
+                  EMR_CONFIRM_LOG(Log, "FindBestItemHit skip item=%s reason=interactable disabled player=%s",
+                      *GetNameSafe(HitActor), *GetNameSafe(this));
                   continue;
               }
           }
@@ -3975,6 +4260,8 @@ bool AEMRPlayerCharacter::FindBestItemHit(const FVector& ViewLocation, const FVe
 
         if (AngleDegrees > MaxInteractAngle)
         {
+            EMR_CONFIRM_LOG(Log, "FindBestItemHit skip item=%s reason=angle angle=%.2f max=%.2f player=%s",
+                *GetNameSafe(HitActor), AngleDegrees, MaxInteractAngle, *GetNameSafe(this));
             continue;
         }
 
@@ -3984,11 +4271,15 @@ bool AEMRPlayerCharacter::FindBestItemHit(const FVector& ViewLocation, const FVe
         {
             BestScore = Score;
             OutBestHit = Hit;
+            EMR_CONFIRM_LOG(Log, "FindBestItemHit best update item=%s dist=%.2f angle=%.2f score=%.2f player=%s",
+                *GetNameSafe(HitActor), Distance, AngleDegrees, Score, *GetNameSafe(this));
         }
     }
 
     if (BestScore >= 0.f)
     {
+        EMR_CONFIRM_LOG(Warning, "FindBestItemHit success item=%s component=%s dist=%.2f player=%s",
+            *GetNameSafe(OutBestHit.GetActor()), *GetNameSafe(OutBestHit.GetComponent()), OutBestHit.Distance, *GetNameSafe(this));
         return true;
     }
 
@@ -4050,10 +4341,14 @@ bool AEMRPlayerCharacter::FindBestItemHit(const FVector& ViewLocation, const FVe
         if (BestAttachedScore >= 0.f)
         {
             OutBestHit = BestAttachedHit;
+            EMR_CONFIRM_LOG(Warning, "FindBestItemHit attached-item fallback success item=%s dist=%.2f player=%s",
+                *GetNameSafe(OutBestHit.GetActor()), OutBestHit.Distance, *GetNameSafe(this));
             return true;
         }
     }
 
+    EMR_CONFIRM_LOG(Warning, "FindBestItemHit failed: no eligible item player=%s closestBlockingActor=%s closestDist=%.2f",
+        *GetNameSafe(this), *GetNameSafe(ClosestHitActor), ClosestHitDistance);
     return false;
 }
 
@@ -4204,6 +4499,8 @@ void AEMRPlayerCharacter::GrantStartupAbilities()
     UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
     if (StartupAbilities.IsEmpty() || !ASC || !HasAuthority())
     {
+        EMR_CONFIRM_LOG(Warning, "GrantStartupAbilities skipped player=%s hasAuthority=%d startupCount=%d asc=%d",
+            *GetNameSafe(this), HasAuthority() ? 1 : 0, StartupAbilities.Num(), ASC ? 1 : 0);
 		return;
 	}
 	
@@ -4222,6 +4519,8 @@ void AEMRPlayerCharacter::GrantStartupAbilities()
 			);
 
 			ASC->GiveAbility(AbilitySpec);
+            EMR_CONFIRM_LOG(Warning, "GrantStartupAbilities gave startup ability player=%s input=%d ability=%s",
+                *GetNameSafe(this), InputID, *GetNameSafe(AbilityPair.Value));
 		}
 	}
 
@@ -4236,6 +4535,8 @@ void AEMRPlayerCharacter::GrantStartupAbilities()
                     this
             );
             ASC->GiveAbility(AbilitySpec);
+            EMR_CONFIRM_LOG(Warning, "GrantStartupAbilities gave passive ability player=%s ability=%s",
+                *GetNameSafe(this), *GetNameSafe(AbilityClass));
         }
     }
 
@@ -4259,4 +4560,21 @@ void AEMRPlayerCharacter::GrantStartupAbilities()
             }
         }
     }
+
+    int32 ItemPickAbilityCount = 0;
+    for (const FGameplayAbilitySpec& Spec : GrantedAbilities)
+    {
+        if (!Spec.Ability)
+        {
+            continue;
+        }
+
+        if (Spec.Ability->GetClass()->IsChildOf(UEMRGameplayAbility_PickItem::StaticClass()))
+        {
+            ++ItemPickAbilityCount;
+        }
+    }
+
+    EMR_CONFIRM_LOG(Warning, "GrantStartupAbilities complete player=%s totalGranted=%d itemPickAbilities=%d",
+        *GetNameSafe(this), GrantedAbilities.Num(), ItemPickAbilityCount);
 }

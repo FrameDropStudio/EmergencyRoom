@@ -97,6 +97,11 @@ void AEMROxygenMachine::Tick(float DeltaSeconds)
 
     if (!HasAuthority())
     {
+        if (LocalMoveDriver.IsValid() && LocalMoveDriver->IsLocallyControlled())
+        {
+            const FTransform NewTransform = LocalMoveRelativeOffset * LocalMoveDriver->GetActorTransform();
+            SetActorTransform(NewTransform);
+        }
         return;
     }
 
@@ -237,6 +242,7 @@ void AEMROxygenMachine::StopMove(AEMRPlayerCharacter* Player)
 
     AEMRPlayerCharacter* Mover = CurrentMover;
     CurrentMover = nullptr;
+    MoveRelativeOffset = FTransform::Identity;
 
     if (Mover && IsValid(Mover))
     {
@@ -252,6 +258,28 @@ void AEMROxygenMachine::StopMove(AEMRPlayerCharacter* Player)
 
     CachedMoverMaxWalkSpeed = 0.0f;
     ForceNetUpdate();
+}
+
+void AEMROxygenMachine::BeginLocalMoveDriver(AEMRPlayerCharacter* Player)
+{
+    if (!Player || !Player->IsLocallyControlled())
+    {
+        return;
+    }
+
+    LocalMoveDriver = Player;
+    LocalMoveRelativeOffset = GetActorTransform().GetRelativeTransform(Player->GetActorTransform());
+}
+
+void AEMROxygenMachine::EndLocalMoveDriver(AEMRPlayerCharacter* Player)
+{
+    if (Player && LocalMoveDriver.Get() != Player)
+    {
+        return;
+    }
+
+    LocalMoveDriver.Reset();
+    LocalMoveRelativeOffset = FTransform::Identity;
 }
 
 bool AEMROxygenMachine::TryAttachMaskToPatient(AEMRPlayerCharacter* Player, AEMRPatient* Patient, const FHitResult& HitResult)

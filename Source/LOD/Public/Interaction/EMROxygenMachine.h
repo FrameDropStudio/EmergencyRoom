@@ -34,6 +34,8 @@ public:
     void ToggleMove(AEMRPlayerCharacter* Player);
     void TryStartMove(AEMRPlayerCharacter* Player);
     void StopMove(AEMRPlayerCharacter* Player);
+    void BeginLocalMoveDriver(AEMRPlayerCharacter* Player);
+    void EndLocalMoveDriver(AEMRPlayerCharacter* Player);
 
     bool TryAttachMaskToPatient(AEMRPlayerCharacter* Player, AEMRPatient* Patient, const FHitResult& HitResult);
 
@@ -107,6 +109,12 @@ private:
     bool DoesPatientNeedOxygen(const AEMRPatient* Patient) const;
     bool IsPatientLeaving(const AEMRPatient* Patient) const;
     USkeletalMeshComponent* ResolvePatientMeshFor(const AEMRPatient* Patient) const;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRPlayerCharacter> LocalMoveDriver;
+
+    UPROPERTY(Transient)
+    FTransform LocalMoveRelativeOffset = FTransform::Identity;
 
     FTimerHandle TreatmentTimerHandle;
     FTransform MoveRelativeOffset = FTransform::Identity;

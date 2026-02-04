@@ -12,7 +12,7 @@
 UEMRGameplayAbility_UseOxygenTreatment::UEMRGameplayAbility_UseOxygenTreatment()
 {
     InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
+    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
 
     FAbilityTriggerData TriggerData;
     TriggerData.TriggerTag = EMRTags::Abilities::Treatment::Oxygen;

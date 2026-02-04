@@ -14,7 +14,7 @@
 UEMRGameplayAbility_PlaceItem::UEMRGameplayAbility_PlaceItem()
 {
     InstancingPolicy   = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
+    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
 	
     FAbilityTriggerData TriggerData;
     TriggerData.TriggerTag    = EMRTags::Event::Item::Place;
