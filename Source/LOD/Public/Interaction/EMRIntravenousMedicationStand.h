@@ -218,12 +218,14 @@ protected:
 private:
     void UpdateCurrentPatient();
     void UpdateCannulaMovement(float DeltaSeconds);
+    void UpdateCannulaMovementOnClient(float DeltaSeconds);
     void ApplyCannulaOffset(const FVector& Offset);
     void UpdateCannulaVisibility();
     void UpdateCannulaOpacity(bool bInRange);
     void PickNewCannulaTarget();
     bool IsCannulaWithinTolerance() const;
     bool IsOffsetWithinTolerance(const FVector& Offset) const;
+    bool IsCurrentPatientAttachedToBed() const;
 
     bool DoesPatientNeedTreatment(const AEMRPatient* Patient) const;
     bool IsPatientLeaving(const AEMRPatient* Patient) const;
@@ -273,6 +275,7 @@ private:
     float CableDepleteStartFill = 0.0f;
     float CableFillNetUpdateAccumulator = 0.0f;
     float PlannedCableDuration = 0.0f;
+    bool bClientCannulaOffsetInitialized = false;
 
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> CannulaMID = nullptr;

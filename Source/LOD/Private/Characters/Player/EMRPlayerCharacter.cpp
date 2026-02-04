@@ -66,7 +66,7 @@
 #include "EngineUtils.h"
 #include "LOD/EMRCollisionChannels.h"
 
-#define EMR_CONFIRM_LOG(Verbosity, Format, ...) UE_LOG(LogTemp, Verbosity, TEXT("[ConfirmDebug] " Format), ##__VA_ARGS__)
+#define EMR_CONFIRM_LOG(Verbosity, Format, ...) UE_CLOG(false, LogTemp, Verbosity, TEXT("[ConfirmDebug] " Format), ##__VA_ARGS__)
 
 namespace
 {
@@ -182,7 +182,6 @@ static const TCHAR* GetNetModeLabel(ENetMode NetMode)
 		return TEXT("Standalone");
 	}
 }
-
 
 AEMRPlayerCharacter::AEMRPlayerCharacter()
 {
@@ -2431,6 +2430,21 @@ void AEMRPlayerCharacter::Client_EndIVTreatment_Implementation(AEMRIntravenousMe
 void AEMRPlayerCharacter::Client_BeginOxygenMove_Implementation(AEMROxygenMachine* Machine)
 {
     ActiveOxygenMachine = Machine;
+
+    // Keep autonomous client prediction aligned with server speed reduction to avoid rollback corrections.
+    if (Machine && IsLocallyControlled() && !HasAuthority())
+    {
+        if (UCharacterMovementComponent* MovementComponent = GetCharacterMovement())
+        {
+            if (CachedLocalOxygenMoveMaxWalkSpeed <= 0.0f)
+            {
+                CachedLocalOxygenMoveMaxWalkSpeed = MovementComponent->MaxWalkSpeed;
+            }
+
+            MovementComponent->MaxWalkSpeed = MovementComponent->MaxWalkSpeed * Machine->GetMoveSpeedMultiplier();
+        }
+    }
+
     if (Machine)
     {
         Machine->BeginLocalMoveDriver(this);
@@ -2442,6 +2456,15 @@ void AEMRPlayerCharacter::Client_EndOxygenMove_Implementation(AEMROxygenMachine*
     if (Machine)
     {
         Machine->EndLocalMoveDriver(this);
+    }
+
+    if (IsLocallyControlled() && !HasAuthority() && CachedLocalOxygenMoveMaxWalkSpeed > 0.0f)
+    {
+        if (UCharacterMovementComponent* MovementComponent = GetCharacterMovement())
+        {
+            MovementComponent->MaxWalkSpeed = CachedLocalOxygenMoveMaxWalkSpeed;
+        }
+        CachedLocalOxygenMoveMaxWalkSpeed = 0.0f;
     }
 
     if (ActiveOxygenMachine.Get() == Machine)

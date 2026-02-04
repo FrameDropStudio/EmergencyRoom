@@ -44,6 +44,7 @@ public:
 
     AEMRPlayerCharacter* GetCurrentMover() const { return CurrentMover; }
     USceneComponent* GetMaskHomeAnchor() const { return MaskHomeAnchor; }
+    float GetMoveSpeedMultiplier() const { return MoveSpeedMultiplier; }
 
 #if !(UE_BUILD_SHIPPING)
     void DebugDrawMaskTargetsForPatient(const AEMRPatient* Patient) const;
@@ -89,7 +90,7 @@ protected:
     UPROPERTY(EditAnywhere, Category = "EMR|Oxygen|Movement", meta = (ClampMin = "0.0", ClampMax = "1.0"))
     float MoveSpeedMultiplier = 0.5f;
 
-    UPROPERTY(Replicated)
+    UPROPERTY(ReplicatedUsing = OnRep_CurrentMover)
     TObjectPtr<AEMRPlayerCharacter> CurrentMover = nullptr;
 
     UPROPERTY(Replicated)
@@ -99,6 +100,12 @@ protected:
     bool bTreatmentActive = false;
 
 private:
+    UFUNCTION()
+    void OnRep_CurrentMover();
+
+    void AttachToMover(AEMRPlayerCharacter* Player);
+    void DetachFromMover();
+
     void UpdateMaskCable();
     void RefreshInteractableState();
     void StartTreatmentTimer();
@@ -113,10 +120,6 @@ private:
     UPROPERTY(Transient)
     TWeakObjectPtr<AEMRPlayerCharacter> LocalMoveDriver;
 
-    UPROPERTY(Transient)
-    FTransform LocalMoveRelativeOffset = FTransform::Identity;
-
     FTimerHandle TreatmentTimerHandle;
-    FTransform MoveRelativeOffset = FTransform::Identity;
     float CachedMoverMaxWalkSpeed = 0.0f;
 };

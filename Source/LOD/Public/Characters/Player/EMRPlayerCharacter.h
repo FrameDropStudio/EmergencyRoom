@@ -627,6 +627,7 @@ void AddGameplayMappingContext() const;
 
     UPROPERTY(Transient)
     TWeakObjectPtr<AEMROxygenMachine> ActiveOxygenMachine;
+    float CachedLocalOxygenMoveMaxWalkSpeed = 0.0f;
 
     UPROPERTY(Transient)
     TWeakObjectPtr<AEMRLabAnalyzerMachine> ActiveLabAnalyzerMachine;

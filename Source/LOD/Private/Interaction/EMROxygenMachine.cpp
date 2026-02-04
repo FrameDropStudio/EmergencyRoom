@@ -97,23 +97,12 @@ void AEMROxygenMachine::Tick(float DeltaSeconds)
 
     if (!HasAuthority())
     {
-        if (LocalMoveDriver.IsValid() && LocalMoveDriver->IsLocallyControlled())
-        {
-            const FTransform NewTransform = LocalMoveRelativeOffset * LocalMoveDriver->GetActorTransform();
-            SetActorTransform(NewTransform);
-        }
         return;
     }
 
     if (CurrentMover && !IsValid(CurrentMover))
     {
         StopMove(nullptr);
-    }
-
-    if (CurrentMover)
-    {
-        const FTransform NewTransform = MoveRelativeOffset * CurrentMover->GetActorTransform();
-        SetActorTransform(NewTransform);
     }
 
     if (bTreatmentActive && (!CurrentPatient || IsPatientLeaving(CurrentPatient)))
@@ -216,7 +205,7 @@ void AEMROxygenMachine::TryStartMove(AEMRPlayerCharacter* Player)
     }
 
     CurrentMover = Player;
-    MoveRelativeOffset = GetActorTransform().GetRelativeTransform(Player->GetActorTransform());
+    AttachToMover(Player);
 
     if (UCharacterMovementComponent* MovementComponent = Player->GetCharacterMovement())
     {
@@ -242,7 +231,7 @@ void AEMROxygenMachine::StopMove(AEMRPlayerCharacter* Player)
 
     AEMRPlayerCharacter* Mover = CurrentMover;
     CurrentMover = nullptr;
-    MoveRelativeOffset = FTransform::Identity;
+    DetachFromMover();
 
     if (Mover && IsValid(Mover))
     {
@@ -268,7 +257,7 @@ void AEMROxygenMachine::BeginLocalMoveDriver(AEMRPlayerCharacter* Player)
     }
 
     LocalMoveDriver = Player;
-    LocalMoveRelativeOffset = GetActorTransform().GetRelativeTransform(Player->GetActorTransform());
+    AttachToMover(Player);
 }
 
 void AEMROxygenMachine::EndLocalMoveDriver(AEMRPlayerCharacter* Player)
@@ -279,7 +268,45 @@ void AEMROxygenMachine::EndLocalMoveDriver(AEMRPlayerCharacter* Player)
     }
 
     LocalMoveDriver.Reset();
-    LocalMoveRelativeOffset = FTransform::Identity;
+    DetachFromMover();
+}
+
+void AEMROxygenMachine::OnRep_CurrentMover()
+{
+    if (CurrentMover)
+    {
+        AttachToMover(CurrentMover.Get());
+    }
+    else
+    {
+        DetachFromMover();
+    }
+}
+
+void AEMROxygenMachine::AttachToMover(AEMRPlayerCharacter* Player)
+{
+    if (!Player)
+    {
+        return;
+    }
+
+    if (GetAttachParentActor() != Player)
+    {
+        DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+        const bool bAttached = AttachToActor(Player, FAttachmentTransformRules::KeepWorldTransform);
+        if (!bAttached)
+        {
+            return;
+        }
+    }
+}
+
+void AEMROxygenMachine::DetachFromMover()
+{
+    if (GetAttachParentActor())
+    {
+        DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+    }
 }
 
 bool AEMROxygenMachine::TryAttachMaskToPatient(AEMRPlayerCharacter* Player, AEMRPatient* Patient, const FHitResult& HitResult)

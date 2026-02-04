@@ -132,6 +132,7 @@ void AEMRIntravenousMedicationStand::Tick(float DeltaSeconds)
 
     if (!HasAuthority())
     {
+        UpdateCannulaMovementOnClient(DeltaSeconds);
         return;
     }
 
@@ -452,10 +453,11 @@ void AEMRIntravenousMedicationStand::TryInstallBag(AEMRPlayerCharacter* Player, 
 
 void AEMRIntravenousMedicationStand::OnRep_CurrentPatient()
 {
+    bClientCannulaOffsetInitialized = false;
     ApplyCannulaOffset(CannulaOffset);
     UpdateCannulaVisibility();
     UpdateCannulaOpacity(IsOffsetWithinTolerance(CannulaOffset));
-    if (bCannulaAttached)
+    if (bCannulaAttached && IsCurrentPatientAttachedToBed())
     {
         AttachCannulaToPatient();
     }
@@ -467,19 +469,35 @@ void AEMRIntravenousMedicationStand::OnRep_CurrentOperator()
 
 void AEMRIntravenousMedicationStand::OnRep_CannulaOffset()
 {
+    if (!HasAuthority() && bCannulaActive && !bCannulaAttached && CurrentPatient)
+    {
+        if (!bClientCannulaOffsetInitialized)
+        {
+            ServerCannulaOffset = CannulaOffset;
+            ServerCannulaOffset.Z = 0.0f;
+            bClientCannulaOffsetInitialized = true;
+            ApplyCannulaOffset(ServerCannulaOffset);
+        }
+
+        UpdateCannulaOpacity(IsOffsetWithinTolerance(ServerCannulaOffset));
+        return;
+    }
+
     ApplyCannulaOffset(CannulaOffset);
     UpdateCannulaOpacity(IsOffsetWithinTolerance(CannulaOffset));
 }
 
 void AEMRIntravenousMedicationStand::OnRep_CannulaActive()
 {
+    bClientCannulaOffsetInitialized = false;
     UpdateCannulaVisibility();
     UpdateCannulaOpacity(IsOffsetWithinTolerance(CannulaOffset));
 }
 
 void AEMRIntravenousMedicationStand::OnRep_CannulaAttached()
 {
-    if (bCannulaAttached)
+    bClientCannulaOffsetInitialized = false;
+    if (bCannulaAttached && IsCurrentPatientAttachedToBed())
     {
         AttachCannulaToPatient();
     }
@@ -593,6 +611,36 @@ void AEMRIntravenousMedicationStand::UpdateCannulaMovement(float DeltaSeconds)
     }
 }
 
+void AEMRIntravenousMedicationStand::UpdateCannulaMovementOnClient(float DeltaSeconds)
+{
+    if (HasAuthority())
+    {
+        return;
+    }
+
+    if (!bCannulaActive || bCannulaAttached || !CurrentPatient || bCompletionPending || bCannulaMovementPaused)
+    {
+        bClientCannulaOffsetInitialized = false;
+        return;
+    }
+
+    const FVector TargetOffset(CannulaOffset.X, CannulaOffset.Y, 0.0f);
+    if (!bClientCannulaOffsetInitialized)
+    {
+        ServerCannulaOffset = TargetOffset;
+        bClientCannulaOffsetInitialized = true;
+    }
+    else
+    {
+        const float InterpSpeed = CannulaMoveSpeed > 0.0f ? CannulaMoveSpeed : 1.0f;
+        ServerCannulaOffset = FMath::VInterpConstantTo(ServerCannulaOffset, TargetOffset, DeltaSeconds, InterpSpeed);
+        ServerCannulaOffset.Z = 0.0f;
+    }
+
+    ApplyCannulaOffset(ServerCannulaOffset);
+    UpdateCannulaOpacity(IsOffsetWithinTolerance(ServerCannulaOffset));
+}
+
 void AEMRIntravenousMedicationStand::ApplyCannulaOffset(const FVector& Offset)
 {
     if (!CannulaMesh)
@@ -600,7 +648,7 @@ void AEMRIntravenousMedicationStand::ApplyCannulaOffset(const FVector& Offset)
         return;
     }
 
-    if (!CurrentPatient)
+    if (!CurrentPatient || !IsCurrentPatientAttachedToBed())
     {
         CannulaMesh->SetVisibility(false, true);
         CannulaMesh->SetHiddenInGame(true);
@@ -632,7 +680,9 @@ void AEMRIntravenousMedicationStand::UpdateCannulaVisibility()
         return;
     }
 
-    const bool bVisible = (bCannulaActive || bCannulaAttached) && CurrentPatient != nullptr;
+    const bool bVisible = (bCannulaActive || bCannulaAttached)
+        && CurrentPatient != nullptr
+        && IsCurrentPatientAttachedToBed();
     CannulaMesh->SetVisibility(bVisible, true);
     CannulaMesh->SetHiddenInGame(!bVisible);
 }
@@ -678,6 +728,13 @@ bool AEMRIntravenousMedicationStand::IsOffsetWithinTolerance(const FVector& Offs
     return Offset2D.SizeSquared() <= FMath::Square(TargetToleranceRadius);
 }
 
+bool AEMRIntravenousMedicationStand::IsCurrentPatientAttachedToBed() const
+{
+    return AssignedBed
+        && CurrentPatient
+        && CurrentPatient->GetAttachParentActor() == AssignedBed;
+}
+
 void AEMRIntravenousMedicationStand::StartMissPause()
 {
     if (!HasAuthority())
@@ -715,7 +772,7 @@ void AEMRIntravenousMedicationStand::HandleMissPauseTimer()
 
 void AEMRIntravenousMedicationStand::AttachCannulaToPatient()
 {
-    if (!CannulaMesh || !CurrentPatient)
+    if (!CannulaMesh || !CurrentPatient || !IsCurrentPatientAttachedToBed())
     {
         return;
     }

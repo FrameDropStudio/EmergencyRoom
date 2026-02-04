@@ -82,8 +82,6 @@ void AEMRPlayerState::InitializeAbilitySystemForPawn(APawn* InPawn)
 {
     if (!HasAuthority() || !InPawn || !AbilitySystemComponent)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][PlayerState] InitializeAbilitySystemForPawn skipped ps=%s pawn=%s authority=%d asc=%d"),
-            *GetNameSafe(this), *GetNameSafe(InPawn), HasAuthority() ? 1 : 0, AbilitySystemComponent ? 1 : 0);
         return;
     }
 
@@ -93,11 +91,6 @@ void AEMRPlayerState::InitializeAbilitySystemForPawn(APawn* InPawn)
 
     // Mark as ready and replicate
     bAbilityActorInfoReady = true;
-    UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][PlayerState] InitializeAbilitySystemForPawn done ps=%s pawn=%s avatar=%s owner=%s"),
-        *GetNameSafe(this),
-        *GetNameSafe(InPawn),
-        *GetNameSafe(AbilitySystemComponent->GetAvatarActor()),
-        *GetNameSafe(AbilitySystemComponent->GetOwnerActor()));
 }
 
 

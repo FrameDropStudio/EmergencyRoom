@@ -23,7 +23,6 @@
 #include "Subsystems/EMRLobbyCharacterSelectionSubsystem.h"
 #include "CommonActivatableWidget.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
-#include "GAS/Abilities/EMRGameplayAbility_PickItem.h"
 
 namespace
 {
@@ -60,9 +59,6 @@ void AEMRPlayerController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
 
-	UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][PlayerController] OnPossess controller=%s pawn=%s authority=%d local=%d"),
-		*GetNameSafe(this), *GetNameSafe(InPawn), HasAuthority() ? 1 : 0, IsLocalController() ? 1 : 0);
-
 	bIsTraveling = false;
 	bIgnoreNightShiftWidgetPush = false;
 
@@ -75,13 +71,6 @@ void AEMRPlayerController::OnPossess(APawn* InPawn)
 
 		// Grant abilities
 		PlayerCharacter->GrantStartupAbilities();
-		UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][PlayerController] OnPossess initialized ASC + granted abilities controller=%s player=%s"),
-			*GetNameSafe(this), *GetNameSafe(PlayerCharacter));
-	}
-	else
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][PlayerController] OnPossess missing PS or PlayerCharacter controller=%s ps=%s player=%s"),
-			*GetNameSafe(this), *GetNameSafe(PS), *GetNameSafe(PlayerCharacter));
 	}
 }
 
@@ -202,10 +191,6 @@ void AEMRPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 bool AEMRPlayerController::SendGameplayEvent(FGameplayTag EventTag, const FGameplayEventData& Payload)
 {
-	const bool bIsConfirmRelevantEvent = EventTag.MatchesTag(EMRTags::Event::Item::Pick)
-		|| EventTag.MatchesTag(EMRTags::Abilities::Treatment::Oxygen)
-		|| EventTag.MatchesTag(EMRTags::Machine::Oxygen);
-
 	if (!EventTag.IsValid())
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[PlayerController] SendGameplayEvent - Invalid EventTag"));
@@ -263,83 +248,11 @@ bool AEMRPlayerController::SendGameplayEvent(FGameplayTag EventTag, const FGamep
 
 	UE_LOG(LogTemp, Log, TEXT("[PlayerController] SendGameplayEvent - Tag: %s, Magnitude: %.0f"),
 	*EventTag.ToString(), EventData.EventMagnitude);
-	if (bIsConfirmRelevantEvent)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][PlayerController] SendGameplayEvent begin controller=%s pawn=%s tag=%s target=%s optional=%s instigator=%s"),
-			*GetNameSafe(this),
-			*GetNameSafe(GetPawn()),
-			*EventTag.ToString(),
-			*GetNameSafe(EventData.Target.Get()),
-			*GetNameSafe(EventData.OptionalObject.Get()),
-			*GetNameSafe(EventData.Instigator.Get()));
-		UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][PlayerController] ASC actor info valid=%d owner=%s avatar=%s"),
-			ASC->AbilityActorInfo.IsValid() ? 1 : 0,
-			ASC->AbilityActorInfo.IsValid() ? *GetNameSafe(ASC->AbilityActorInfo->OwnerActor.Get()) : TEXT("None"),
-			ASC->AbilityActorInfo.IsValid() ? *GetNameSafe(ASC->AbilityActorInfo->AvatarActor.Get()) : TEXT("None"));
-
-		const TArray<FGameplayAbilitySpec>& DebugAbilities = ASC->GetActivatableAbilities();
-		const bool bIsItemPickEvent = EventTag.MatchesTag(EMRTags::Event::Item::Pick);
-		int32 MatchingTriggerAbilityCount = 0;
-		int32 PickItemAbilityCount = 0;
-		for (int32 AbilityIndex = 0; AbilityIndex < DebugAbilities.Num(); ++AbilityIndex)
-		{
-			const FGameplayAbilitySpec& Spec = DebugAbilities[AbilityIndex];
-			const UGameplayAbility* Ability = Spec.Ability;
-
-			const bool bIsPickItemAbility = Ability && Ability->GetClass()->IsChildOf(UEMRGameplayAbility_PickItem::StaticClass());
-			const bool bHasMatchingGameplayEventTrigger = bIsItemPickEvent && bIsPickItemAbility;
-			bool bCanActivateNow = false;
-			FGameplayTagContainer FailureTags;
-			const EGameplayAbilityNetExecutionPolicy::Type NetPolicy = Ability ? Ability->GetNetExecutionPolicy() : EGameplayAbilityNetExecutionPolicy::LocalOnly;
-			if (Ability && ASC->AbilityActorInfo.IsValid())
-			{
-				bCanActivateNow = Ability->CanActivateAbility(
-					Spec.Handle,
-					ASC->AbilityActorInfo.Get(),
-					nullptr,
-					nullptr,
-					&FailureTags);
-			}
-
-			if (bHasMatchingGameplayEventTrigger)
-			{
-				++MatchingTriggerAbilityCount;
-			}
-			if (bIsPickItemAbility)
-			{
-				++PickItemAbilityCount;
-			}
-
-			UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][PlayerController] ASC ability[%d]=%s handle=%ls level=%d active=%d netPolicy=%d isPickItem=%d matchesEvent=%d canActivate=%d failureTags=%s"),
-				AbilityIndex,
-				*GetNameSafe(Ability),
-				*Spec.Handle.ToString(),
-				Spec.Level,
-				Spec.IsActive() ? 1 : 0,
-				static_cast<int32>(NetPolicy),
-				bIsPickItemAbility ? 1 : 0,
-				bHasMatchingGameplayEventTrigger ? 1 : 0,
-				bCanActivateNow ? 1 : 0,
-				*FailureTags.ToStringSimple());
-		}
-
-		UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][PlayerController] ASC summary controller=%s tag=%s abilityCount=%d pickItemAbilities=%d matchingEventTriggerAbilities=%d"),
-			*GetNameSafe(this),
-			*EventTag.ToString(),
-			DebugAbilities.Num(),
-			PickItemAbilityCount,
-			MatchingTriggerAbilityCount);
-	}
 
 	const int32 TriggeredAbilities = ASC->HandleGameplayEvent(EventTag, &EventData);
 
 	UE_LOG(LogTemp, Log, TEXT("[PlayerController] SendGameplayEvent - Event %s triggered (%d abilities)"),
 		*EventTag.ToString(), TriggeredAbilities);
-	if (bIsConfirmRelevantEvent)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][PlayerController] SendGameplayEvent result controller=%s tag=%s triggered=%d"),
-			*GetNameSafe(this), *EventTag.ToString(), TriggeredAbilities);
-	}
 
 	return TriggeredAbilities > 0;
 }
