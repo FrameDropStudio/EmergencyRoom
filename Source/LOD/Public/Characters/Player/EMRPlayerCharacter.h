@@ -251,6 +251,8 @@ public:
     UFUNCTION()
     void OnRep_IsSeated();
     UFUNCTION()
+    void OnRep_SeatedAnimationTag();
+    UFUNCTION()
     void OnRep_LookingAtWatch();
     UFUNCTION()
     void OnRep_WatchSocketLookActive();
@@ -271,7 +273,7 @@ private:
     UPROPERTY(ReplicatedUsing = "OnRep_IsSeated", VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Movement", meta = (AllowPrivateAccess = "true"))
         bool bIsSeated = false;
 
-    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Movement", meta = (AllowPrivateAccess = "true"))
+    UPROPERTY(ReplicatedUsing = "OnRep_SeatedAnimationTag", VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Movement", meta = (AllowPrivateAccess = "true"))
     FGameplayTag SeatedAnimationTag;
 
         bool bSeatedRotateBodyWithCamera = false;
@@ -371,6 +373,7 @@ private:
 	void FinishCameraTransition();
 	FTransform GetDefaultCameraBoomWorldTransform() const;
 	void CacheDefaultCameraBoomTransform();
+    bool ShouldRotateBodyWithCameraForCurrentSeat() const;
 
 	/**********************************************************************/
 	/*                           Hub Tablet                               */

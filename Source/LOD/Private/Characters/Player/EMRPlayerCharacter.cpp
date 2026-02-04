@@ -737,7 +737,35 @@ void AEMRPlayerCharacter::OnRep_IsSeated()
 	CancelActiveMontagesForSeatedChange();
     RefreshSeatedRenderState();
     HandleSeatedCameraStateChanged();
+    const bool bShouldRotateBodyWithCamera = bIsSeated && IsLocallyControlled() && ShouldRotateBodyWithCameraForCurrentSeat();
+    if (bShouldRotateBodyWithCamera)
+    {
+        SetSeatedRotateBodyWithCamera(true);
+        UpdateLookTargetLocation(true);
+    }
+    else if (bSeatedRotateBodyWithCamera)
+    {
+        SetSeatedRotateBodyWithCamera(false);
+    }
+    UpdateTickState();
 	RefreshThirdPersonWatchMesh();
+}
+
+void AEMRPlayerCharacter::OnRep_SeatedAnimationTag()
+{
+    if (!IsLocallyControlled())
+    {
+        return;
+    }
+
+    if (bIsSeated)
+    {
+        SetSeatedRotateBodyWithCamera(ShouldRotateBodyWithCameraForCurrentSeat());
+    }
+    else if (bSeatedRotateBodyWithCamera)
+    {
+        SetSeatedRotateBodyWithCamera(false);
+    }
 }
 
 void AEMRPlayerCharacter::OnRep_LookingAtWatch()
@@ -925,6 +953,11 @@ void AEMRPlayerCharacter::CacheDefaultCameraBoomTransform()
     {
         DefaultCameraBoomRelativeTransform = CameraBoom->GetRelativeTransform();
     }
+}
+
+bool AEMRPlayerCharacter::ShouldRotateBodyWithCameraForCurrentSeat() const
+{
+    return !SeatedAnimationTag.MatchesTagExact(EMRTags::SeatAnimation::Hub);
 }
 
 

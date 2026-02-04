@@ -63,6 +63,7 @@ private:
         void HideGameplayMenu();
         UEMRFrontendCommonActivatableWidgetBase* GetActiveGameMenuWidget() const;
         void EnsureGameHudRootWidget();
+        TSubclassOf<UEMRCommonPrimaryLayoutWidget> ResolvePrimaryLayoutWidgetClass();
 
 
         bool IsInHubPhase() const;

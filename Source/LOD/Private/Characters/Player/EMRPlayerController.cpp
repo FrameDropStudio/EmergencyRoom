@@ -107,11 +107,11 @@ void AEMRPlayerController::BeginPlay()
         bIgnoreNightShiftWidgetPush = false;
 		EnsureReticleWidget();
 
-        if (PrimaryLayoutWidgetClass.IsValid())
+        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
         {
-            if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+            if (TSubclassOf<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutClass = ResolvePrimaryLayoutWidgetClass())
             {
-                CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutWidgetClass.Get());
+                CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutClass);
             }
         }
 
@@ -428,14 +428,15 @@ void AEMRPlayerController::SpawnHUDWidgets()
         return;
     }
 
-    if (!PrimaryLayoutWidgetClass.IsValid())
+    const TSubclassOf<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutClass = ResolvePrimaryLayoutWidgetClass();
+    if (!PrimaryLayoutClass)
     {
         return;
     }
 
     if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
     {
-        CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutWidgetClass.Get());
+        CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutClass);
     }
 }
 
@@ -494,9 +495,9 @@ void AEMRPlayerController::ToggleGameplayMenu()
 
     if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
     {
-        if (PrimaryLayoutWidgetClass.IsValid())
+        if (TSubclassOf<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutClass = ResolvePrimaryLayoutWidgetClass())
         {
-            CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutWidgetClass.Get());
+            CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutClass);
         }
     }
 
@@ -602,6 +603,21 @@ UEMRFrontendCommonActivatableWidgetBase* AEMRPlayerController::GetActiveGameMenu
     return Cast<UEMRFrontendCommonActivatableWidgetBase>(ActiveWidget);
 }
 
+TSubclassOf<UEMRCommonPrimaryLayoutWidget> AEMRPlayerController::ResolvePrimaryLayoutWidgetClass()
+{
+    if (PrimaryLayoutWidgetClass.IsNull())
+    {
+        return nullptr;
+    }
+
+    if (PrimaryLayoutWidgetClass.IsValid())
+    {
+        return PrimaryLayoutWidgetClass.Get();
+    }
+
+    return PrimaryLayoutWidgetClass.LoadSynchronous();
+}
+
 void AEMRPlayerController::EnsureGameHudRootWidget()
 {
     if (!IsLocalController())
@@ -623,7 +639,15 @@ void AEMRPlayerController::EnsureGameHudRootWidget()
     {
         if (!UISubsystem->GetPrimaryLayoutWidget())
         {
-            return;
+            if (TSubclassOf<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutClass = ResolvePrimaryLayoutWidgetClass())
+            {
+                CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutClass);
+            }
+
+            if (!UISubsystem->GetPrimaryLayoutWidget())
+            {
+                return;
+            }
         }
 
         UISubsystem->PushSoftWidgetToStackAsync(
