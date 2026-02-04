@@ -1076,7 +1076,7 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
 
     if (AbilityInputID == EAbilityInputID::Confirm)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] Confirm input pressed (%s)"), *GetName());
+        UE_LOG(LogTemp, Verbose, TEXT("[PlayerCharacter] Confirm input pressed (%s)"), *GetName());
         if (!IsLocallyControlled())
         {
             return;
@@ -3776,7 +3776,7 @@ bool AEMRPlayerCharacter::TryHandleWorldWidgetClick(EAbilityInputID AbilityInput
         const FString ChannelName = ChannelEnum
                 ? ChannelEnum->GetNameStringByValue(static_cast<int64>(WorldWidgetInteractionTraceChannel))
                 : FString::Printf(TEXT("%d"), static_cast<int32>(WorldWidgetInteractionTraceChannel));
-        UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] Enter player=%s local=%d input=%d channel=%s distance=%.1f"),
+        UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] Enter player=%s local=%d input=%d channel=%s distance=%.1f"),
                 *GetNameSafe(this),
                 IsLocallyControlled(),
                 static_cast<int32>(AbilityInputID),
@@ -3784,14 +3784,14 @@ bool AEMRPlayerCharacter::TryHandleWorldWidgetClick(EAbilityInputID AbilityInput
                 WorldWidgetInteractionDistance);
         if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Confirm)
         {
-                UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] Early-out: local=%d input=%d"),
+                UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] Early-out: local=%d input=%d"),
                         IsLocallyControlled(), static_cast<int32>(AbilityInputID));
                 return false;
         }
 
         if (!GetWorld() || !Camera || !WorldWidgetInteraction)
         {
-                UE_LOG(LogTemp, Warning, TEXT("[WorldWidgetClick] Early-out: world=%s camera=%s widgetInteraction=%s"),
+                UE_LOG(LogTemp, Verbose, TEXT("[WorldWidgetClick] Early-out: world=%s camera=%s widgetInteraction=%s"),
                         GetWorld() ? TEXT("ok") : TEXT("null"),
                         *GetNameSafe(Camera),
                         *GetNameSafe(WorldWidgetInteraction));
@@ -3800,18 +3800,18 @@ bool AEMRPlayerCharacter::TryHandleWorldWidgetClick(EAbilityInputID AbilityInput
 
         const FVector TraceStart = Camera->GetComponentLocation();
         const FVector TraceEnd = TraceStart + (Camera->GetForwardVector() * WorldWidgetInteractionDistance);
-        UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] Trace start=%s end=%s"),
+        UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] Trace start=%s end=%s"),
                 *TraceStart.ToCompactString(), *TraceEnd.ToCompactString());
         FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(WorldWidgetInteractTrace), false, this);
         QueryParams.AddIgnoredActor(this);
 
         TArray<FHitResult> HitResults;
         const bool bHit = GetWorld()->LineTraceMultiByChannel(HitResults, TraceStart, TraceEnd, WorldWidgetInteractionTraceChannel, QueryParams);
-        UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] Trace result hit=%d count=%d"),
+        UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] Trace result hit=%d count=%d"),
                 bHit, HitResults.Num());
         if (!bHit || HitResults.Num() == 0)
         {
-                UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] Trace miss"));
+                UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] Trace miss"));
                 return false;
         }
 
@@ -3823,7 +3823,7 @@ bool AEMRPlayerCharacter::TryHandleWorldWidgetClick(EAbilityInputID AbilityInput
                 const ECollisionResponse Response = HitComponent
                         ? HitComponent->GetCollisionResponseToChannel(WorldWidgetInteractionTraceChannel)
                         : ECR_Ignore;
-                UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] Hit component=%s actor=%s dist=%.1f widget=%d collision=%d response=%d visible=%d hidden=%d"),
+                UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] Hit component=%s actor=%s dist=%.1f widget=%d collision=%d response=%d visible=%d hidden=%d"),
                         *GetNameSafe(HitComponent),
                         *GetNameSafe(Hit.GetActor()),
                         Hit.Distance,
@@ -3834,7 +3834,7 @@ bool AEMRPlayerCharacter::TryHandleWorldWidgetClick(EAbilityInputID AbilityInput
                         HitComponent ? HitComponent->bHiddenInGame : 0);
                 if (HitWidget)
                 {
-                        UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] Widget class=%s owner=%s"),
+                        UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] Widget class=%s owner=%s"),
                                 *GetNameSafe(HitWidget->GetWidgetClass()),
                                 *GetNameSafe(HitWidget->GetOwner()));
                 }
@@ -3854,11 +3854,11 @@ bool AEMRPlayerCharacter::TryHandleWorldWidgetClick(EAbilityInputID AbilityInput
 
         if (!BestWidgetHit)
         {
-                UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] No widget component found in hits"));
+                UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] No widget component found in hits"));
                 return false;
         }
 
-        UE_LOG(LogTemp, Log, TEXT("[WorldWidgetClick] Best widget hit component=%s dist=%.1f"),
+        UE_LOG(LogTemp, VeryVerbose, TEXT("[WorldWidgetClick] Best widget hit component=%s dist=%.1f"),
                 *GetNameSafe(BestWidgetHit->GetComponent()), BestWidgetHit->Distance);
 
         const bool bWasActive = WorldWidgetInteraction->IsActive();
@@ -3873,7 +3873,7 @@ bool AEMRPlayerCharacter::TryHandleWorldWidgetClick(EAbilityInputID AbilityInput
         WorldWidgetInteraction->InteractionSource = PreviousSource;
         WorldWidgetInteraction->bEnableHitTesting = bWasHitTesting;
         WorldWidgetInteraction->SetActive(bWasActive);
-        UE_LOG(LogTemp, Warning, TEXT("[WorldWidgetClick] Clicked widget component %s (%s)"),
+        UE_LOG(LogTemp, Verbose, TEXT("[WorldWidgetClick] Clicked widget component %s (%s)"),
                 *GetNameSafe(BestWidgetHit->GetComponent()), *GetName());
         return true;
 }

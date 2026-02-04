@@ -33,7 +33,9 @@ void AEMRNightShiftGameState::BeginPlay()
 {
     Super::BeginPlay();
 
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] BeginPlay - Authority=%s"), HasAuthority() ? TEXT("YES") : TEXT("NO"));
+    SetActorTickEnabled(HasAuthority());
+
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] BeginPlay - Authority=%s"), HasAuthority() ? TEXT("YES") : TEXT("NO"));
 
     LoadDifficultyTuning();
 
@@ -120,15 +122,14 @@ void AEMRNightShiftGameState::Tick(float DeltaSeconds)
             }
         }
 
-        const float TotalRevenue = GetTotalRevenue();
-        const float TeamReputation = GetReputation();
-        UE_LOG(LogTemp, Log, TEXT("[NightShiftTick] Team money/reputation: TotalRevenue=%.2f Reputation=%.2f"), TotalRevenue, TeamReputation);
-
-        DebugSnapshotAccumulator += DeltaSeconds;
-        if (DebugSnapshotAccumulator >= DebugSnapshotInterval)
+        if (DebugSnapshotInterval > 0.f)
         {
-            DebugSnapshotAccumulator = 0.f;
-            UpdateDebugSnapshots();
+            DebugSnapshotAccumulator += DeltaSeconds;
+            if (DebugSnapshotAccumulator >= DebugSnapshotInterval)
+            {
+                DebugSnapshotAccumulator = 0.f;
+                UpdateDebugSnapshots();
+            }
         }
     }
 }
@@ -233,6 +234,19 @@ float AEMRNightShiftGameState::GetCurrentCycleRevenue() const
 {
     const float CycleRevenue = GetTotalRevenue() - CurrentCycleStartRevenue;
     return FMath::Max(0.f, CycleRevenue);
+}
+
+TArray<UEMRNightShiftDefinition*> AEMRNightShiftGameState::GetAvailableNextNightShifts() const
+{
+    TArray<UEMRNightShiftDefinition*> Result;
+    Result.Reserve(NextNightShiftsAvailable.Num());
+
+    for (const TObjectPtr<UEMRNightShiftDefinition>& NightShift : NextNightShiftsAvailable)
+    {
+        Result.Add(NightShift.Get());
+    }
+
+    return Result;
 }
 
 

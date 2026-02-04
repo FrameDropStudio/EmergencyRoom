@@ -167,7 +167,7 @@ public:
     float GetSpecialEventLightFlickerRateHz() const { return SpecialEventLightFlickerRateHz; }
 
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
-    const TArray<UEMRNightShiftDefinition*>& GetAvailableNextNightShifts() const { return reinterpret_cast<const TArray<UEMRNightShiftDefinition*>&>(NextNightShiftsAvailable); }
+    TArray<UEMRNightShiftDefinition*> GetAvailableNextNightShifts() const;
 
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     bool IsNightShiftSelectionLocked() const { return bNightShiftSelectionLocked; }
