@@ -141,7 +141,10 @@ public:
     void ServerSetWatchSocketLookActive(bool bInWatchSocketLookActive);
 
     UFUNCTION(Server, Reliable)
-    void ServerSetLookTargetLocation(const FVector& InLocation);
+    void ServerSetLookTargetLocation(const FVector_NetQuantize10& InLocation);
+
+    UFUNCTION(Server, Unreliable)
+    void ServerSetLookTargetLocationUnreliable(const FVector_NetQuantize10& InLocation);
 
     UFUNCTION(Server, Reliable)
     void Server_RequestReceptionUnseat(AEMRReceptionMachine* ReceptionMachine);
@@ -338,6 +341,14 @@ private:
 
     UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category = "EMR|View", meta = (AllowPrivateAccess = "true"))
     FVector LookTargetLocation = FVector::ZeroVector;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|View", meta = (ClampMin = "0.01"))
+    float LookTargetReplicationDistanceThreshold = 1.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|View", meta = (ClampMin = "0.0", UIMin = "0.0", UIMax = "0.2"))
+    float LookTargetReplicationMinInterval = 0.033f;
+
+    float LastLookTargetReplicationTimestamp = -1.0f;
 
     USkeletalMeshComponent* ResolveSeatedCameraMesh() const;
     USkeletalMeshComponent* ResolvePlayerMeshComponent() const;

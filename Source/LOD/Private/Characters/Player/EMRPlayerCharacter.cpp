@@ -702,9 +702,19 @@ void AEMRPlayerCharacter::SetSeatedRotateBodyWithCamera(bool bEnable)
 
 }
 
-void AEMRPlayerCharacter::ServerSetLookTargetLocation_Implementation(const FVector& InLocation)
+void AEMRPlayerCharacter::ServerSetLookTargetLocation_Implementation(const FVector_NetQuantize10& InLocation)
 {
-    if (!bIsSeated)
+    if (!HasAuthority() || !bIsSeated)
+    {
+        return;
+    }
+
+    LookTargetLocation = InLocation;
+}
+
+void AEMRPlayerCharacter::ServerSetLookTargetLocationUnreliable_Implementation(const FVector_NetQuantize10& InLocation)
+{
+    if (!HasAuthority() || !bIsSeated)
     {
         return;
     }
@@ -917,7 +927,9 @@ void AEMRPlayerCharacter::UpdateLookTargetLocation(bool bForceReplication)
 	
 
     const FVector NewLocation = LookTarget->GetComponentLocation();
-    const bool bShouldReplicate = bForceReplication || !NewLocation.Equals(LookTargetLocation, 0.1f);
+    const float DistanceThreshold = FMath::Max(0.01f, LookTargetReplicationDistanceThreshold);
+    const bool bLocationChanged = !NewLocation.Equals(LookTargetLocation, DistanceThreshold);
+    const bool bShouldReplicate = bForceReplication || bLocationChanged;
     LookTargetLocation = NewLocation;
 
     if (bShouldReplicate)
@@ -928,7 +940,24 @@ void AEMRPlayerCharacter::UpdateLookTargetLocation(bool bForceReplication)
         }
         else
         {
-            ServerSetLookTargetLocation(NewLocation);
+            const UWorld* World = GetWorld();
+            const float Now = World ? World->GetTimeSeconds() : 0.0f;
+            const bool bCanSendNow = bForceReplication
+                || (LookTargetReplicationMinInterval <= 0.0f)
+                || ((Now - LastLookTargetReplicationTimestamp) >= LookTargetReplicationMinInterval);
+
+            if (bCanSendNow)
+            {
+                LastLookTargetReplicationTimestamp = Now;
+                if (bForceReplication)
+                {
+                    ServerSetLookTargetLocation(NewLocation);
+                }
+                else
+                {
+                    ServerSetLookTargetLocationUnreliable(NewLocation);
+                }
+            }
         }
     }
 }
@@ -1381,12 +1410,22 @@ void AEMRPlayerCharacter::Server_SetXRayMoveInput_Implementation(AEMRXRayMachine
         return;
     }
 
+    if (Machine->GetCurrentOperator() != this)
+    {
+        return;
+    }
+
     Machine->SetMoveInput(this, InputX, InputY);
 }
 
 void AEMRPlayerCharacter::Server_SetUltrasoundMoveInput_Implementation(AEMRUltrasoundMachine* Machine, float InputX, float InputY)
 {
     if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    if (Machine->GetCurrentOperator() != this)
     {
         return;
     }
@@ -1401,6 +1440,11 @@ void AEMRPlayerCharacter::Server_SetUltrasoundActiveSlider_Implementation(AEMRUl
         return;
     }
 
+    if (Machine->GetCurrentOperator() != this)
+    {
+        return;
+    }
+
     Machine->SetActiveSlider(this, SliderIndex);
 }
 
@@ -1411,12 +1455,22 @@ void AEMRPlayerCharacter::Server_SetUltrasoundSliderAdjust_Implementation(AEMRUl
         return;
     }
 
+    if (Machine->GetCurrentOperator() != this)
+    {
+        return;
+    }
+
     Machine->SetSliderAdjustInput(this, InputValue);
 }
 
 void AEMRPlayerCharacter::Server_RequestXRayExit_Implementation(AEMRXRayMachine* Machine)
 {
     if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    if (Machine->GetCurrentOperator() != this)
     {
         return;
     }
@@ -1434,12 +1488,22 @@ void AEMRPlayerCharacter::Server_RequestUltrasoundExit_Implementation(AEMRUltras
         return;
     }
 
+    if (Machine->GetCurrentOperator() != this)
+    {
+        return;
+    }
+
     Machine->StopExam(this, true);
 }
 
 void AEMRPlayerCharacter::Server_RequestCTScanExit_Implementation(AEMRCTScanMachine* Machine)
 {
     if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    if (Machine->GetCurrentOperator() != this)
     {
         return;
     }
@@ -1504,6 +1568,11 @@ void AEMRPlayerCharacter::Server_HandleCTScanButtonPressed_Implementation(AEMRCT
         return;
     }
 
+    if (Machine->GetCurrentOperator() != this)
+    {
+        return;
+    }
+
     if (ButtonIndex == 0)
     {
         Machine->HandleStartButtonPressed(this);
@@ -1538,6 +1607,11 @@ void AEMRPlayerCharacter::Server_RequestLabAnalyzerExit_Implementation(AEMRLabAn
         return;
     }
 
+    if (Machine->GetCurrentOperator() != this)
+    {
+        return;
+    }
+
     EMR_LAB_LOG(Log, "Server_RequestLabAnalyzerExit player=%s machine=%s", *GetNameSafe(this), *GetNameSafe(Machine));
     Machine->StopExam(this, true);
 }
@@ -1545,6 +1619,11 @@ void AEMRPlayerCharacter::Server_RequestLabAnalyzerExit_Implementation(AEMRLabAn
 void AEMRPlayerCharacter::Server_HandleLabAnalyzerStartPressed_Implementation(AEMRLabAnalyzerMachine* Machine)
 {
     if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    if (Machine->GetCurrentOperator() != this)
     {
         return;
     }
@@ -1560,6 +1639,11 @@ void AEMRPlayerCharacter::Server_HandleLabAnalyzerLidPressed_Implementation(AEMR
         return;
     }
 
+    if (Machine->GetCurrentOperator() != this)
+    {
+        return;
+    }
+
     EMR_LAB_LOG(Log, "Server_LidPressed player=%s machine=%s", *GetNameSafe(this), *GetNameSafe(Machine));
     Machine->HandleLidTogglePressed(this);
 }
@@ -1567,6 +1651,11 @@ void AEMRPlayerCharacter::Server_HandleLabAnalyzerLidPressed_Implementation(AEMR
 void AEMRPlayerCharacter::Server_HandleLabAnalyzerTestButtonPressed_Implementation(AEMRLabAnalyzerMachine* Machine, FGameplayTag TestTag)
 {
     if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    if (Machine->GetCurrentOperator() != this)
     {
         return;
     }
@@ -1759,6 +1848,11 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
 void AEMRPlayerCharacter::Server_NotifyUltrasoundCompletionCueFinished_Implementation(AEMRUltrasoundMachine* Machine, bool bCanceled)
 {
     if (!HasAuthority() || !Machine)
+    {
+        return;
+    }
+
+    if (Machine->GetCurrentOperator() != this)
     {
         return;
     }
