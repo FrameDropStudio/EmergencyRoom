@@ -16,7 +16,7 @@
 UEMRGameplayAbility_UseSplintTreatment::UEMRGameplayAbility_UseSplintTreatment()
 {
     InstancingPolicy   = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
+    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
 
     FAbilityTriggerData TriggerData;
     TriggerData.TriggerTag    = EMRTags::Abilities::Treatment::Splint;
@@ -136,6 +136,8 @@ void UEMRGameplayAbility_UseSplintTreatment::ActivateAbility(const FGameplayAbil
                     EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
                     return;
             }
+
+            TryConsumeTriggerItemForWaitingPatient(TriggerEventData, Patient, ActivationInfo);
 
             if (PatientTreatmentsNeeded.HasTagExact(TriggerEventData->EventTag))
             {

@@ -6,6 +6,9 @@
 #include "EMRGameplayAbility.generated.h"
 
 class UAnimInstance;
+class AEMRPatient;
+class AEMRItemActor;
+struct FGameplayEventData;
 
 UCLASS()
 class UEMRGameplayAbility : public UGameplayAbility
@@ -19,6 +22,8 @@ public:
 protected:
 	
 	ACharacter* GetAvatarCharacter();
+	AEMRItemActor* GetTriggerItemActor(const FGameplayEventData* TriggerEventData) const;
+	bool TryConsumeTriggerItemForWaitingPatient(const FGameplayEventData* TriggerEventData, const AEMRPatient* Patient, const FGameplayAbilityActivationInfo& ActivationInfo) const;
 	
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "EMR|Debug")
 	bool bDrawDebug = false;

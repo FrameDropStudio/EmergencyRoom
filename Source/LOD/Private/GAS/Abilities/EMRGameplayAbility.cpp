@@ -3,7 +3,10 @@
 
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
+#include "Characters/Patient/EMRPatient.h"
 #include "GameFramework/Character.h"
+#include "Shop/EMRItemActor.h"
+#include "Shop/EMRItemData.h"
 
 
 UEMRGameplayAbility::UEMRGameplayAbility()
@@ -33,4 +36,41 @@ ACharacter* UEMRGameplayAbility::GetAvatarCharacter()
 	}
 
 	return AvatarCharacter;
+}
+
+AEMRItemActor* UEMRGameplayAbility::GetTriggerItemActor(const FGameplayEventData* TriggerEventData) const
+{
+	if (!TriggerEventData)
+	{
+		return nullptr;
+	}
+
+	if (AEMRItemActor* ItemActor = const_cast<AEMRItemActor*>(Cast<AEMRItemActor>(TriggerEventData->OptionalObject)))
+	{
+		return ItemActor;
+	}
+
+	return const_cast<AEMRItemActor*>(Cast<AEMRItemActor>(TriggerEventData->Target));
+}
+
+bool UEMRGameplayAbility::TryConsumeTriggerItemForWaitingPatient(const FGameplayEventData* TriggerEventData, const AEMRPatient* Patient, const FGameplayAbilityActivationInfo& ActivationInfo) const
+{
+	if (!HasAuthority(&ActivationInfo) || !Patient || !Patient->CanReceiveTreatment())
+	{
+		return false;
+	}
+
+	AEMRItemActor* ItemActor = GetTriggerItemActor(TriggerEventData);
+	if (!ItemActor)
+	{
+		return false;
+	}
+
+	const UEMRItemData* ItemData = ItemActor->GetItemData();
+	if (!ItemData || !ItemData->IsItemConsumable())
+	{
+		return false;
+	}
+
+	return ItemActor->Destroy();
 }

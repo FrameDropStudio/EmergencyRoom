@@ -70,13 +70,13 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
 	FText ItemDescription = FText();
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (InlineEditConditionToggle))
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (DisplayName = "Consume On Patient Use", ToolTip = "If true, this ItemActor is consumed when used on a patient who can receive treatment."))
 	bool bItemConsumable = false;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
     int32 ItemPrice = 0.f;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (EditCondition = "bItemConsumable"))
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (EditCondition = "bItemConsumable", EditConditionHides, DisplayName = "Item Consumed Effect (Legacy Prototype)", ToolTip = "Legacy prototype field; current consumption behavior is driven by Consume On Patient Use + ability logic."))
     TSubclassOf<UGameplayEffect> ItemConsumedEffect = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
