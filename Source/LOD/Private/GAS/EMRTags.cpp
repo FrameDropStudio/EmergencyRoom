@@ -35,6 +35,7 @@ namespace EMRTags
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.GMS.AI.Navigation", "GMS tag to inform AI to move");
 
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToReception, "EMR.GMS.AI.Navigation.MoveToReception", "GMS tag to inform AI to move to Reception");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToBathroom, "EMR.GMS.AI.Navigation.MoveToBathroom", "GMS tag to inform AI to move to Bathroom");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToXRay, "EMR.GMS.AI.Navigation.MoveToXRay", "GMS tag to inform AI to move to XRay");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToElectrocardiogram, "EMR.GMS.AI.Navigation.MoveToElectrocardiogram", "GMS tag to inform AI to move to Electrocardiogram");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToCTScan, "EMR.GMS.AI.Navigation.MoveToCTScan", "GMS tag to inform AI to move to CTScan");
@@ -55,6 +56,7 @@ namespace EMRTags
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(SpendMoney, "EMR.SetByCaller.SpendMoney", "SetByCallerTag for GE_Spend_Money");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(GrantMoney, "EMR.SetByCaller.GrantMoney", "SetByCallerTag for GE_Grant_Money");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(RemoveReputation, "EMR.SetByCaller.RemoveReputation", "SetByCallerTag for GE_Remove_Reputation");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(ReputationDrain, "EMR.SetByCaller.ReputationDrain", "SetByCallerTag for GE_ReputationDrain");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(GrantReputation, "EMR.SetByCaller.GrantReputation", "SetByCallerTag for GE_Grant_Reputation");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(PatienceDrain, "EMR.SetByCaller.PatienceDrain", "SetByCallerTag for GE_PatienceDrain");
 	}
@@ -69,6 +71,7 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Pick, "EMR.Event.Item.Pick", "Request to Pick a carried clinic item");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Place, "EMR.Event.Item.Place", "Request to place a carried clinic item");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Use, "EMR.Event.Item.Use", "Request to Use a carried clinic item");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(UseToiletCleaner, "EMR.Event.Item.UseToiletCleaner", "Request to use a toilet cleaner item");
 		}
 		namespace LabAnalyzer
 		{

@@ -17,6 +17,7 @@
 #include "Interaction/EMRInteractableComponent.h"
 #include "Interfaces/EMRInteractableInterface.h"
 #include "Interaction/EMRCarryableComponent.h"
+#include "Interaction/EMRFixedPlacementComponent.h"
 #include "Interaction/EMRItemPlacementComponent.h"
 #include "Interaction/EMRHubTabletActor.h"
 #include "Interaction/EMRReceptionMachine.h"

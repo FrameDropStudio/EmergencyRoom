@@ -8,6 +8,7 @@
 class UDataTable;
 class UEMRDifficultyTuningData;
 class UEMRSpecialEventDefinition;
+class UEMRToiletConfig;
 struct FEMRExamQueueMapping;
 struct FEMROralTreatmentMappingRow;
 struct FEMRTreatmentForPathologyMapping;
@@ -64,6 +65,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
     const UEMRDifficultyTuningData* GetDifficultyTuning() const;
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
+    const UEMRToiletConfig* GetToiletConfig() const;
+
     /** Preload soft references used in gameplay runtime paths to avoid first-use hitching. */
     void PreloadRuntimeAssets() const;
 
@@ -103,6 +107,9 @@ private:
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true"))
     TSoftObjectPtr<UEMRDifficultyTuningData> DifficultyTuning;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true"))
+    TSoftObjectPtr<UEMRToiletConfig> ToiletConfig;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true"))
     TArray<TSoftObjectPtr<UEMRSpecialEventDefinition>> SpecialEventDefinitions;

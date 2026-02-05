@@ -3,6 +3,7 @@
 
 #include "Shop/EMRItemData.h"
 #include "Interaction/EMRCarryableComponent.h"
+#include "Interaction/EMRFixedPlacementComponent.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "GAS/EMRTags.h"
 #include "Net/UnrealNetwork.h"
