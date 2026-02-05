@@ -9,6 +9,7 @@ class UEMRTriagePatientCard;
 class UEMRFrontendCommonButtonBase;
 class UEMRPatientUIController;
 class AEMRPatient;
+class AEMRPlayerController;
 
 DECLARE_MULTICAST_DELEGATE(FOnTriagePatientDetailClosed);
 
@@ -37,11 +38,14 @@ private:
 	void HandleXRayClicked();
 	void HandleUltrasoundClicked();
 	void HandleLabAnalyzerClicked();
+	void HandleReceptionValidationResult(AEMRPatient* Patient, bool bSuccess);
 
 	void ToggleExamSelection(const FGameplayTag& ExamTag);
 	void ResetExamSelection();
 	void UpdateExamButtonSelectionState();
 	void UpdateValidateButtonState();
+	void BindToOwningPlayerController();
+	void UnbindFromOwningPlayerController();
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRTriagePatientCard> Widget_TriagePatientCard = nullptr;
@@ -78,6 +82,10 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UEMRPatientUIController> ActiveUIController = nullptr;
+
+	TWeakObjectPtr<AEMRPlayerController> CachedPlayerController;
+
+	bool bWaitingValidationResult = false;
 
 	TWeakObjectPtr<AEMRPatient> ActivePatient;
 };

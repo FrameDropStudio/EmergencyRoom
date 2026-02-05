@@ -10,6 +10,7 @@ class UArrowComponent;
 class USceneComponent;
 class UStaticMeshComponent;
 class AEMRPlayerCharacter;
+class AActor;
 
 UCLASS()
 class LOD_API AEMRReceptionMachine : public AEMRBaseMachine
@@ -46,6 +47,9 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Machine|Reception")
     void UnseatPlayer(AEMRPlayerCharacter* Player);
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Machine|Reception")
+    void PlayValidationCueForNearbyPlayers(bool bSuccess, AActor* InstigatorActor);
 
 
 protected:
@@ -115,6 +119,15 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine|Reception", meta = (ClampMin = "0.0"))
     float SeatYawInterpSpeed = 12.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine|Reception|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag ValidationSuccessCueTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine|Reception|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag ValidationFailureCueTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine|Reception|Cue", meta = (ClampMin = "0.0"))
+    float ValidationCueRadius = 2000.0f;
 
     UPROPERTY(Transient)
     float SeatMeshYawOffsetSmoothed = 0.f;

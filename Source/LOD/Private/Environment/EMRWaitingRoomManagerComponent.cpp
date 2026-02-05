@@ -117,6 +117,7 @@ bool UEMRWaitingRoomManagerComponent::RequestSeatForPatient(AActor* Patient, UEM
     Entry.Seat = nullptr;
     Entry.ArrivalTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
     UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Queued patient %s (no seat available). Queue size=%d"), *Patient->GetName(), WaitingPatients.Num());
+    OnWaitingPatientsChanged.Broadcast();
     return false;
 }
 
@@ -565,5 +566,6 @@ void UEMRWaitingRoomManagerComponent::OnRep_WaitingPatients(const TArray<FEMRWai
 			OnPatientCalled.Broadcast(PatientActor);
 		}
 	}
-}
 
+	OnWaitingPatientsChanged.Broadcast();
+}

@@ -112,6 +112,7 @@ void UEMRCommonTriageMainWidget::NativeDestruct()
 		WaitingRoomManager->OnSeatAssigned.RemoveDynamic(this, &ThisClass::OnSeatAssigned);
 		WaitingRoomManager->OnSeatReleased.RemoveDynamic(this, &ThisClass::OnSeatReleased);
 		WaitingRoomManager->OnPatientCalled.RemoveDynamic(this, &ThisClass::OnPatientCalled);
+		WaitingRoomManager->OnWaitingPatientsChanged.RemoveDynamic(this, &ThisClass::HandleWaitingPatientsChanged);
 	}
 
 	WaitingRoomManager = nullptr;
@@ -268,6 +269,7 @@ UEMRWaitingRoomManagerComponent* UEMRCommonTriageMainWidget::ResolveWaitingRoomM
 				Manager->OnSeatAssigned.AddDynamic(this, &ThisClass::OnSeatAssigned);
 				Manager->OnSeatReleased.AddDynamic(this, &ThisClass::OnSeatReleased);
 				Manager->OnPatientCalled.AddDynamic(this, &ThisClass::OnPatientCalled);
+				Manager->OnWaitingPatientsChanged.AddDynamic(this, &ThisClass::HandleWaitingPatientsChanged);
 				return Manager;
 			}
 		}
@@ -297,6 +299,11 @@ void UEMRCommonTriageMainWidget::OnPatientCalled(AActor* PatientActor)
 			HandlePanelCloseRequested();
 		}
 	}
+}
+
+void UEMRCommonTriageMainWidget::HandleWaitingPatientsChanged()
+{
+	RefreshPatientCards();
 }
 
 void UEMRCommonTriageMainWidget::HandlePatientPhaseChanged(FGameplayTag NewPhase)

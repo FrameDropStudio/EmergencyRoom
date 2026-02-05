@@ -24,7 +24,9 @@ class UEMRCommonPrimaryLayoutWidget;
 class UEMRFrontendCommonActivatableWidgetBase;
 class UWidget;
 class UUserWidget;
+class UEMRExamQueueSubsystem;
 
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnReceptionValidationResult, AEMRPatient*, bool);
 
 UCLASS()
 class AEMRPlayerController : public APlayerController, public IGenericTeamAgentInterface, public IEMRGameplayEventInterface
@@ -49,10 +51,17 @@ public:
         UFUNCTION(Server, Reliable)
         void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded);
 
+        UFUNCTION(Client, Reliable)
+        void Client_NotifyReceptionValidationResult(AEMRPatient* Patient, bool bSuccess);
+
+        FOnReceptionValidationResult OnReceptionValidationResult;
+
         UFUNCTION(Server, Reliable)
         void Server_SelectNightShiftByIndex(int32 OfferIndex);
 
 private:
+        bool DoesReceptionSelectionMatchRequiredExams(UEMRExamQueueSubsystem* ExamQueue, AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded) const;
+
         void SpawnHUDWidgets();
         void CleanupHubUI();
         void BindToRunState();

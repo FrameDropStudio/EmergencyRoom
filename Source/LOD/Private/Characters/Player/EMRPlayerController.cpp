@@ -15,11 +15,30 @@
 #include "UI/Hub/EMRCommonHubNightShiftSelectionWidget.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "Interaction/EMRBaseMachine.h"
+#include "Interaction/EMRReceptionMachine.h"
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
 #include "Subsystems/EMRLobbyCharacterSelectionSubsystem.h"
 #include "CommonActivatableWidget.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
+
+namespace
+{
+    FGameplayTag NormalizeReceptionExamTag(const FGameplayTag& ExamTag)
+    {
+        if (!ExamTag.IsValid())
+        {
+            return FGameplayTag::EmptyTag;
+        }
+
+        if (ExamTag.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root))
+        {
+            return EMRTags::Abilities::Exam::LabAnalyzer::Root;
+        }
+
+        return ExamTag;
+    }
+}
 
 AEMRPlayerController::AEMRPlayerController()
 {
@@ -302,6 +321,28 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
             return;
     }
 
+    AEMRReceptionMachine* ReceptionMachine = nullptr;
+    if (const UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+    {
+        AActor* ReferenceActor = GetPawn();
+        if (!ReferenceActor)
+        {
+            ReferenceActor = this;
+        }
+
+        ReceptionMachine = Cast<AEMRReceptionMachine>(NavigationSubsystem->FindClosestMachine(ReferenceActor, EMRTags::Machine::Reception));
+    }
+
+    if (!DoesReceptionSelectionMatchRequiredExams(ExamQueue, Patient, Exams, bNoExamNeeded))
+    {
+        if (ReceptionMachine)
+        {
+            ReceptionMachine->PlayValidationCueForNearbyPlayers(false, GetPawn());
+        }
+        Client_NotifyReceptionValidationResult(Patient, false);
+        return;
+    }
+
     if (bNoExamNeeded)
     {
             ExamQueue->BypassExamQueueToTreatment(Patient);
@@ -311,20 +352,69 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
             ExamQueue->AddPatientToExamQueue(Patient, Exams);
     }
 
-    if (const UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+    if (ReceptionMachine)
     {
-        AActor* ReferenceActor = GetPawn();
-        if (!ReferenceActor)
-        {
-            ReferenceActor = this;
-        }
+        ReceptionMachine->ClearOccupiedPatient(Patient);
+        ReceptionMachine->PlayValidationCueForNearbyPlayers(true, GetPawn());
+    }
 
-        if (AEMRBaseMachine* ReceptionMachine = NavigationSubsystem->FindClosestMachine(ReferenceActor, EMRTags::Machine::Reception))
+    Client_NotifyReceptionValidationResult(Patient, true);
+}
+
+void AEMRPlayerController::Client_NotifyReceptionValidationResult_Implementation(AEMRPatient* Patient, bool bSuccess)
+{
+    OnReceptionValidationResult.Broadcast(Patient, bSuccess);
+}
+
+bool AEMRPlayerController::DoesReceptionSelectionMatchRequiredExams(UEMRExamQueueSubsystem* ExamQueue, AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded) const
+{
+    if (!ExamQueue || !Patient)
+    {
+        return false;
+    }
+
+    const FGameplayTagContainer RequiredExamTags = ExamQueue->GetMissingRequiredExamsForPatient(Patient);
+    TSet<FGameplayTag> RequiredSelectionSet;
+    for (const FGameplayTag& RequiredExamTag : RequiredExamTags)
+    {
+        const FGameplayTag NormalizedExamTag = NormalizeReceptionExamTag(RequiredExamTag);
+        if (NormalizedExamTag.IsValid() && !NormalizedExamTag.MatchesTagExact(EMRTags::Abilities::Exam::None))
         {
-            ReceptionMachine->ClearOccupiedPatient(Patient);
+            RequiredSelectionSet.Add(NormalizedExamTag);
         }
     }
 
+    if (bNoExamNeeded)
+    {
+        return RequiredSelectionSet.IsEmpty();
+    }
+
+    TSet<FGameplayTag> SelectedSelectionSet;
+    for (const FGameplayTag& SelectedExamTag : Exams)
+    {
+        const FGameplayTag NormalizedExamTag = NormalizeReceptionExamTag(SelectedExamTag);
+        if (!NormalizedExamTag.IsValid() || NormalizedExamTag.MatchesTagExact(EMRTags::Abilities::Exam::None))
+        {
+            return false;
+        }
+
+        SelectedSelectionSet.Add(NormalizedExamTag);
+    }
+
+    if (RequiredSelectionSet.Num() != SelectedSelectionSet.Num())
+    {
+        return false;
+    }
+
+    for (const FGameplayTag& RequiredExamTag : RequiredSelectionSet)
+    {
+        if (!SelectedSelectionSet.Contains(RequiredExamTag))
+        {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 void AEMRPlayerController::Server_CallWaitingPatient_Implementation(AEMRPatient* Patient)

@@ -61,6 +61,7 @@ void UEMRTriagePatientDetailWidget::NativeConstruct()
 	}
 
 	ResetExamSelection();
+	BindToOwningPlayerController();
 	UpdateValidateButtonState();
 }
 
@@ -101,9 +102,12 @@ void UEMRTriagePatientDetailWidget::NativeDestruct()
 		CommonButton_Close->OnClicked().RemoveAll(this);
 	}
 
+	UnbindFromOwningPlayerController();
+
 	ExamButtonMap.Reset();
 	SelectedExamTags.Reset();
 	bNoExamNeeded = false;
+	bWaitingValidationResult = false;
 
 	ClearPatient();
 
@@ -151,6 +155,7 @@ void UEMRTriagePatientDetailWidget::ClearPatient()
 
 	ActiveUIController = nullptr;
 	ActivePatient = nullptr;
+	bWaitingValidationResult = false;
 	ResetExamSelection();
 	UpdateValidateButtonState();
 }
@@ -174,6 +179,11 @@ void UEMRTriagePatientDetailWidget::HandleValidateClicked()
 		return;
 	}
 
+	if (bWaitingValidationResult)
+	{
+		return;
+	}
+
 	AEMRPlayerController* PC = Cast<AEMRPlayerController>(GetOwningPlayer());
 	if (!PC)
 	{
@@ -181,11 +191,17 @@ void UEMRTriagePatientDetailWidget::HandleValidateClicked()
 		return;
 	}
 
+	if (CachedPlayerController.Get() != PC)
+	{
+		BindToOwningPlayerController();
+	}
+
 	const TArray<FGameplayTag> ExamTags = bNoExamNeeded
 		? TArray<FGameplayTag>{EMRTags::Abilities::Exam::None}
 		: SelectedExamTags.Array();
+	bWaitingValidationResult = true;
+	UpdateValidateButtonState();
 	PC->Server_CompleteReceptionTask(ActivePatient.Get(), ExamTags, bNoExamNeeded);
-	OnCloseRequested.Broadcast();
 }
 
 void UEMRTriagePatientDetailWidget::HandleNoExamClicked()
@@ -274,6 +290,47 @@ void UEMRTriagePatientDetailWidget::UpdateValidateButtonState()
 	{
 		const bool bHasSelection = bNoExamNeeded || SelectedExamTags.Num() > 0;
 		const bool bHasPatient = ActivePatient.IsValid();
-		CommonButton_Validate->SetIsEnabled(bHasSelection && bHasPatient);
+		CommonButton_Validate->SetIsEnabled(bHasSelection && bHasPatient && !bWaitingValidationResult);
 	}
+}
+
+void UEMRTriagePatientDetailWidget::BindToOwningPlayerController()
+{
+	AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetOwningPlayer());
+	if (!PlayerController)
+	{
+		return;
+	}
+
+	PlayerController->OnReceptionValidationResult.RemoveAll(this);
+	PlayerController->OnReceptionValidationResult.AddUObject(this, &ThisClass::HandleReceptionValidationResult);
+	CachedPlayerController = PlayerController;
+}
+
+void UEMRTriagePatientDetailWidget::UnbindFromOwningPlayerController()
+{
+	if (CachedPlayerController.IsValid())
+	{
+		CachedPlayerController->OnReceptionValidationResult.RemoveAll(this);
+	}
+
+	CachedPlayerController = nullptr;
+}
+
+void UEMRTriagePatientDetailWidget::HandleReceptionValidationResult(AEMRPatient* Patient, bool bSuccess)
+{
+	if (!ActivePatient.IsValid() || ActivePatient.Get() != Patient)
+	{
+		return;
+	}
+
+	bWaitingValidationResult = false;
+	if (bSuccess)
+	{
+		OnCloseRequested.Broadcast();
+		return;
+	}
+
+	ResetExamSelection();
+	UpdateValidateButtonState();
 }

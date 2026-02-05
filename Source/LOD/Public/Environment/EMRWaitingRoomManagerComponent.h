@@ -30,6 +30,7 @@ public:
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FEMRWaitingSeatAssignedSignature, UEMRWaitingSeatComponent*, Seat, AActor*, Patient);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FEMRWaitingSeatReleasedSignature, UEMRWaitingSeatComponent*, Seat);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FEMRWaitingPatientCalledSignature, AActor*, Patient);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FEMRWaitingPatientsChangedSignature);
 
 /**
  * Manager component responsible for registering waiting seats and tracking patient assignments within a waiting room area.
@@ -103,6 +104,9 @@ public:
 
     UPROPERTY(BlueprintAssignable, Category = "EMR|WaitingRoom")
     FEMRWaitingPatientCalledSignature OnPatientCalled;
+
+    UPROPERTY(BlueprintAssignable, Category = "EMR|WaitingRoom")
+    FEMRWaitingPatientsChangedSignature OnWaitingPatientsChanged;
 
 protected:
     void AutoRegisterSeats();

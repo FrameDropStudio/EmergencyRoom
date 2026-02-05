@@ -55,6 +55,9 @@ private:
 	void OnPatientCalled(AActor* PatientActor);
 
 	UFUNCTION()
+	void HandleWaitingPatientsChanged();
+
+	UFUNCTION()
 	void HandlePatientPhaseChanged(FGameplayTag NewPhase);
 
 	void HandleEntryWidgetReleased(UUserWidget& Widget);

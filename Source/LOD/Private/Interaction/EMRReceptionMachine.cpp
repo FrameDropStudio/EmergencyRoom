@@ -10,6 +10,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Interfaces/EMRSeatedAnimationInterface.h"
 #include "Net/UnrealNetwork.h"
+#include "AbilitySystemComponent.h"
+#include "EngineUtils.h"
 
 AEMRReceptionMachine::AEMRReceptionMachine()
 {
@@ -50,6 +52,8 @@ AEMRReceptionMachine::AEMRReceptionMachine()
     ExitPoint->SetArrowColor(FLinearColor::Yellow);
     ExitPoint->bIsScreenSizeScaled = true;
 
+    ValidationSuccessCueTag = FGameplayTag::RequestGameplayTag(TEXT("GameplayCue.ExamSuccess"), false);
+    ValidationFailureCueTag = FGameplayTag::RequestGameplayTag(TEXT("GameplayCue.ExamFailure"), false);
 }
 
 void AEMRReceptionMachine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -350,6 +354,53 @@ void AEMRReceptionMachine::ApplySeatMeshYawOffset()
     FRotator NewRotation = SeatMeshBaseWorldRotation;
     NewRotation.Yaw = FMath::UnwindDegrees(SeatMeshBaseWorldRotation.Yaw + SeatMeshYawOffsetSmoothed);
     SeatMesh->SetWorldRotation(NewRotation, false, nullptr, ETeleportType::None);
+}
+
+void AEMRReceptionMachine::PlayValidationCueForNearbyPlayers(bool bSuccess, AActor* InstigatorActor)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    const FGameplayTag CueTag = bSuccess ? ValidationSuccessCueTag : ValidationFailureCueTag;
+    if (!CueTag.IsValid())
+    {
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    const FVector Origin = GetActorLocation();
+    const float Radius = FMath::Max(0.0f, ValidationCueRadius);
+    const float RadiusSq = Radius * Radius;
+    for (TActorIterator<AEMRPlayerCharacter> It(World); It; ++It)
+    {
+        AEMRPlayerCharacter* Player = *It;
+        if (!Player)
+        {
+            continue;
+        }
+
+        if (FVector::DistSquared(Player->GetActorLocation(), Origin) > RadiusSq)
+        {
+            continue;
+        }
+
+        if (UAbilitySystemComponent* ASC = Player->GetAbilitySystemComponent())
+        {
+            FGameplayCueParameters CueParams;
+            CueParams.Instigator = InstigatorActor;
+            CueParams.SourceObject = this;
+            CueParams.EffectCauser = this;
+            CueParams.Location = Origin;
+            ASC->ExecuteGameplayCue(CueTag, CueParams);
+        }
+    }
 }
 
 void AEMRReceptionMachine::OnRep_SeatMeshYawOffset()

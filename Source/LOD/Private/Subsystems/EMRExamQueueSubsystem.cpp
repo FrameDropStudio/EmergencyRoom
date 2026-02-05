@@ -10,10 +10,12 @@
 #include "Characters/Patient/EMRPatientData.h"
 #include "Subsystems/EMRTreatmentSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
+#include "Abilities/GameplayAbilityTypes.h"
 #include "Environment/EMRExamWaitingArea.h"
 #include "Environment/EMRExamWaitingManagerComponent.h"
 #include "Environment/EMRWaitingRoomArea.h"
 #include "Environment/EMRWaitingRoomManagerComponent.h"
+#include "Environment/EMRWaitingSeatComponent.h"
 #include "Framework/EMRAssetManager.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "Subsystems/EMRSubsystemConfig.h"
@@ -23,6 +25,71 @@
 #include "EngineUtils.h"
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
 #include "Data/EMRDifficultyTuningData.h"
+
+namespace
+{
+    UEMRWaitingRoomManagerComponent* FindReceptionWaitingManager(UWorld* World)
+    {
+        if (!World)
+        {
+            return nullptr;
+        }
+
+        for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
+        {
+            if (AEMRWaitingRoomArea* WaitingArea = *It)
+            {
+                if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
+                {
+                    return Manager;
+                }
+            }
+        }
+
+        return nullptr;
+    }
+
+    bool RemovePatientFromReceptionQueue(UWorld* World, AEMRPatient* Patient)
+    {
+        if (!Patient)
+        {
+            return false;
+        }
+
+        if (UEMRWaitingRoomManagerComponent* Manager = FindReceptionWaitingManager(World))
+        {
+            return Manager->RemovePatientFromQueue(Patient);
+        }
+
+        return false;
+    }
+
+    void SendPatientToReceptionMachine(UEMRExamQueueSubsystem* Subsystem, AEMRPatient* Patient)
+    {
+        if (!Subsystem || !Patient)
+        {
+            return;
+        }
+
+        if (UEMRNavigationIntentSubsystem* NavigationSubsystem = Subsystem->GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+        {
+            if (AEMRBaseMachine* ClosestMachine = NavigationSubsystem->FindClosestMachine(Patient, EMRTags::Machine::Reception))
+            {
+                if (!ClosestMachine->IsOccupied() || ClosestMachine->GetAssignedPatient() == Patient)
+                {
+                    ClosestMachine->SetOccupiedByPatient(Patient);
+                }
+
+                NavigationSubsystem->BroadcastNavigationIntent(
+                    Patient,
+                    EMRTags::GMS::AI::Navigation::MoveToReception,
+                    ClosestMachine,
+                    ClosestMachine->GetPatientWaitPointLocation(),
+                    ClosestMachine->GetPatientWaitPointRotation());
+            }
+        }
+    }
+}
 
 
 void UEMRExamQueueSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -54,6 +121,7 @@ void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const T
         return;
     }
 
+    RemovePatientFromReceptionQueue(GetWorld(), Patient);
     RemoveReturnToReceptionTag(Patient);
 
     if (ExamTags.Num() == 0)
@@ -127,6 +195,7 @@ void UEMRExamQueueSubsystem::BypassExamQueueToTreatment(AEMRPatient* Patient)
         return;
     }
 
+    RemovePatientFromReceptionQueue(GetWorld(), Patient);
     RemoveReturnToReceptionTag(Patient);
     TransitionPatientToTreatment(Patient);
 }
@@ -1113,17 +1182,27 @@ void UEMRExamQueueSubsystem::ApplyReturnToReceptionTag(AEMRPatient* Patient)
         FActiveGameplayEffectHandle ActiveHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
         PatientReturnToReceptionEffects.Add(Patient, ActiveHandle);
 
-    	
-    	if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
-    	{
-    		AEMRBaseMachine* ClosestMachine = NavigationSubsystem->FindClosestMachine(Patient, EMRTags::Machine::Reception);
-    		FVector PatientWaitPointLocation = ClosestMachine->GetPatientWaitPointLocation();
-    		FRotator PatientWaitPointRotation = ClosestMachine->GetPatientWaitPointRotation();
-    		
-    		NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToReception, ClosestMachine, PatientWaitPointLocation, PatientWaitPointRotation);
-    	}
+        UEMRWaitingSeatComponent* AssignedSeat = nullptr;
+        if (UEMRWaitingRoomManagerComponent* ReceptionManager = FindReceptionWaitingManager(GetWorld()))
+        {
+            ReceptionManager->RemovePatientFromQueue(Patient);
+            ReceptionManager->RequestSeatForPatient(Patient, AssignedSeat);
+        }
 
-    	OnPatientSentBackToReception.Broadcast(Patient);
+        if (AssignedSeat)
+        {
+            FGameplayEventData EventData;
+            EventData.EventTag = EMRTags::Abilities::MoveToSeat;
+            EventData.Target = Patient;
+            EventData.OptionalObject = AssignedSeat;
+            ASC->HandleGameplayEvent(EventData.EventTag, &EventData);
+        }
+        else
+        {
+            SendPatientToReceptionMachine(this, Patient);
+        }
+
+        OnPatientSentBackToReception.Broadcast(Patient);
     }
 }
 
