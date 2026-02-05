@@ -217,7 +217,7 @@ void UEMRPatientPoolSubsystem::PrewarmForNightShift(const UEMRNightShiftDefiniti
 
     if (Definition)
     {
-        InitializePool(Definition->SpawnProfile.MaxConcurrentPatients);
+        InitializePool(DefaultPrewarmPoolSize);
     }
     else
     {

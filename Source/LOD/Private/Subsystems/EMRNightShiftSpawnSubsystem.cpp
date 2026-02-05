@@ -135,8 +135,8 @@ bool UEMRNightShiftSpawnSubsystem::StartNightShiftSpawning(const UEMRNightShiftD
         : 0.0f;
     SpecialEventSpawnRateMultiplier = 1.0f;
 
-    UE_LOG(LogNightShiftSpawn, Log, TEXT("[Start] Starting NightShift \"%s\" | Difficulty=%s | MaxConcurrent=%d"),
-        *Definition->GetName(), *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(Definition->DifficultyTier), ActiveProfile.MaxConcurrentPatients);
+    UE_LOG(LogNightShiftSpawn, Log, TEXT("[Start] Starting NightShift \"%s\" | Difficulty=%s"),
+        *Definition->GetName(), *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(Definition->DifficultyTier));
 
     ResetRuntimeState();
     CachedWaitingRoomManager.Reset();
@@ -256,11 +256,6 @@ bool UEMRNightShiftSpawnSubsystem::EnsureServerContext() const
 
 float UEMRNightShiftSpawnSubsystem::ApplySpawnRateMultipliers(float BaseRate) const
 {
-    if (ActiveProfile.MaxConcurrentPatients <= 0)
-    {
-        return 0.f;
-    }
-
     float OvertimeMult = 1.f;
     if (const AEMRNightShiftGameState* NightShiftGameState = GetNightShiftGameState())
     {
@@ -355,13 +350,7 @@ void UEMRNightShiftSpawnSubsystem::GenerateModifierRequests(float DeltaTime)
 
 void UEMRNightShiftSpawnSubsystem::PumpQueue()
 {
-    if (ActivePatientCount >= ActiveProfile.MaxConcurrentPatients)
-    {
-        UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Pump] Active=%d / %d, waiting."), ActivePatientCount, ActiveProfile.MaxConcurrentPatients);
-        return;
-    }
-
-    while (PendingSpawnRequests.Num() > 0 && ActivePatientCount < ActiveProfile.MaxConcurrentPatients)
+    while (PendingSpawnRequests.Num() > 0)
     {
         FEMRNightShiftSpawnRequest Request;
         PendingSpawnRequests.HeapPop(Request);
@@ -605,7 +594,7 @@ void UEMRNightShiftSpawnSubsystem::HandleSeatReleased(UEMRWaitingSeatComponent* 
 
 int32 UEMRNightShiftSpawnSubsystem::GetMaxPendingRequestCount() const
 {
-    return FMath::Max(ActiveProfile.MaxConcurrentPatients * 2, 0);
+    return FMath::Max(MaxPendingSpawnRequests, 1);
 }
 
 FVector UEMRNightShiftSpawnSubsystem::ComputeSpawnOffset() const

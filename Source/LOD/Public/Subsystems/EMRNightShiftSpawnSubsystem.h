@@ -200,6 +200,9 @@ private:
     FNightShiftSpawnRequestNative SpawnRequestNativeDelegate;
 
     int32 GetMaxPendingRequestCount() const;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Spawn", meta = (ClampMin = "1"))
+    int32 MaxPendingSpawnRequests = 64;
 	
     float SpawnOffsetSpacing = 300.f;
 	

@@ -59,7 +59,7 @@ public:
     /** Return a patient actor to the pool. */
     void ReleasePatient(AEMRPatient* Patient);
 
-    /** Prepares the pool for the provided NightShift definition (eg. MaxConcurrentPatients). */
+    /** Prepares the pool for the provided NightShift definition. */
     void PrewarmForNightShift(const UEMRNightShiftDefinition* Definition);
 
     /** (Server) Refresh patience drain effect on all active patients using the provided multiplier. */
@@ -119,6 +119,9 @@ private:
     TMap<FGameplayTag, float> ActiveSpecialEventPathologyWeights;
     float ActiveSpecialEventNonMatchingWeight = 1.0f;
     bool bSpecialEventPathologyOverrideActive = false;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Spawn", meta = (ClampMin = "0"))
+    int32 DefaultPrewarmPoolSize = 12;
 
 	FVector StorageLocation = FVector(-20000.f, -20000.f, -20000.f);
 };

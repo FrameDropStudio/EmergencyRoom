@@ -56,11 +56,6 @@ struct FEMRNightShiftSpawnProfile
 {
     GENERATED_BODY()
 
-
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn", meta = (ClampMin = "1"))
-    int32 MaxConcurrentPatients = 12;
-	
-
 	/** Optional modifiers (events, contextual spawn boosts). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn")
     TArray<FEMRNightShiftSpawnModifier> SpawnModifiers;

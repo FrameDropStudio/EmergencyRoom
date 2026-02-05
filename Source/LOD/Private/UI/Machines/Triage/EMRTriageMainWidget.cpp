@@ -19,7 +19,7 @@
 
 namespace
 {
-	bool ShouldDisplayPatientInReceptionList(const AEMRPatient* Patient)
+	bool ShouldDisplayPatientInLegacyReceptionList(const AEMRPatient* Patient)
 	{
 		if (!Patient)
 		{
@@ -202,7 +202,7 @@ void UEMRTriageMainWidget::RefreshPatientCards()
 			continue;
 		}
 
-		if (!ShouldDisplayPatientInReceptionList(Patient))
+		if (!ShouldDisplayPatientInLegacyReceptionList(Patient))
 		{
 			continue;
 		}

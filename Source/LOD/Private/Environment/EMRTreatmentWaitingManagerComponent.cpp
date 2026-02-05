@@ -18,7 +18,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogTreatmentWaitingManager, Log, All);
 
 namespace
 {
-    bool ReleaseReceptionSeatIfPresent(UWorld* World, AActor* Patient)
+    bool ReleaseReceptionSeatIfPresentForTreatment(UWorld* World, AActor* Patient)
     {
         if (!World || !Patient)
         {
@@ -164,7 +164,7 @@ bool UEMRTreatmentWaitingManagerComponent::AssignSpecificSeatToPatient(UEMRWaiti
     Entry.Patient = Patient;
     Entry.Seat = Seat;
     Entry.ArrivalTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-    ReleaseReceptionSeatIfPresent(GetWorld(), Patient);
+    ReleaseReceptionSeatIfPresentForTreatment(GetWorld(), Patient);
 
     OnSeatAssigned.Broadcast(Seat, Patient);
     UE_LOG(LogTreatmentWaitingManager, Log, TEXT("[TreatmentWaiting] Seat %s reserved for patient %s | Total waiting=%d"), *Seat->GetName(), *Patient->GetName(), WaitingPatients.Num());
@@ -277,7 +277,7 @@ bool UEMRTreatmentWaitingManagerComponent::AssignSeatToQueuedEntry(FEMRTreatment
     }
 
     Entry.Seat = Seat;
-    ReleaseReceptionSeatIfPresent(GetWorld(), Entry.Patient.Get());
+    ReleaseReceptionSeatIfPresentForTreatment(GetWorld(), Entry.Patient.Get());
     OnSeatAssigned.Broadcast(Seat, Entry.Patient.Get());
     UE_LOG(LogTreatmentWaitingManager, Log, TEXT("[TreatmentWaiting] Queued patient %s assigned to seat %s"), *Entry.Patient->GetName(), *Seat->GetName());
     NotifyQueuedPatient(Entry.Patient.Get(), Seat);

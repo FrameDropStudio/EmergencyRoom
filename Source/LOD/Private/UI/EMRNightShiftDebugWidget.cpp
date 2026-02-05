@@ -132,10 +132,9 @@ void UEMRNightShiftDebugWidget::AppendSpawnSubsystemSection(FStringBuilderBase& 
         return;
     }
 
-    Builder.Appendf(TEXT("Spawning: %s | Active: %d / %d | Pending: %d | SeqCounter: %d\n"),
+    Builder.Appendf(TEXT("Spawning: %s | Active: %d | Pending: %d | SeqCounter: %d\n"),
         DebugInfo.bSpawningEnabled ? TEXT("ON") : TEXT("OFF"),
         DebugInfo.ActivePatientCount,
-        DebugInfo.ActiveProfile.MaxConcurrentPatients,
         DebugInfo.PendingRequestCount,
         DebugInfo.SpawnSequenceCounter);
 
