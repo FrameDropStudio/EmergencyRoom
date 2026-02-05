@@ -185,6 +185,7 @@ void UEMRTriagePatientDetailWidget::HandleValidateClicked()
 		? TArray<FGameplayTag>{EMRTags::Abilities::Exam::None}
 		: SelectedExamTags.Array();
 	PC->Server_CompleteReceptionTask(ActivePatient.Get(), ExamTags, bNoExamNeeded);
+	OnCloseRequested.Broadcast();
 }
 
 void UEMRTriagePatientDetailWidget::HandleNoExamClicked()

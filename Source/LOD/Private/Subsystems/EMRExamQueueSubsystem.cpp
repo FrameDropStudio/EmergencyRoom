@@ -12,6 +12,8 @@
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "Environment/EMRExamWaitingArea.h"
 #include "Environment/EMRExamWaitingManagerComponent.h"
+#include "Environment/EMRWaitingRoomArea.h"
+#include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "Framework/EMRAssetManager.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "Subsystems/EMRSubsystemConfig.h"
@@ -175,6 +177,7 @@ AEMRPatient* UEMRExamQueueSubsystem::GetNextPatientFromExamQueue(FGameplayTag Ex
     if (Patient)
     {
     	ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::UnderExam);
+        ReleaseReceptionSeatIfPresent(Patient);
     }
 
     return Patient;
@@ -215,6 +218,7 @@ AEMRPatient* UEMRExamQueueSubsystem::GetNextPatientForMachine(FGameplayTag Machi
                 {
                     ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::UnderExam);
                     ReleaseExamWaitingSeat(Patient, MachineTag);
+                    ReleaseReceptionSeatIfPresent(Patient);
                 }
 
                 return Patient;
@@ -866,6 +870,36 @@ UEMRExamWaitingManagerComponent* UEMRExamQueueSubsystem::FindExamWaitingManager(
     }
 
     return nullptr;
+}
+
+bool UEMRExamQueueSubsystem::ReleaseReceptionSeatIfPresent(AEMRPatient* Patient) const
+{
+    if (!Patient)
+    {
+        return false;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return false;
+    }
+
+    for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
+    {
+        if (AEMRWaitingRoomArea* WaitingArea = *It)
+        {
+            if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
+            {
+                if (Manager->GetSeatForPatient(Patient))
+                {
+                    return Manager->RemovePatientFromQueue(Patient);
+                }
+            }
+        }
+    }
+
+    return false;
 }
 
 

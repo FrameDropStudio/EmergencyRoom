@@ -173,6 +173,7 @@ private:
     void AssignTreatmentWaitingSeat(AEMRPatient* Patient);
     void ReleaseTreatmentWaitingSeat(AEMRPatient* Patient);
     UEMRTreatmentWaitingManagerComponent* FindTreatmentWaitingManager() const;
+    bool ReleaseReceptionSeatIfPresent(AEMRPatient* Patient) const;
 
     void LoadDifficultyTuning() const;
     const UEMRDifficultyTuningData* GetDifficultyTuning() const;

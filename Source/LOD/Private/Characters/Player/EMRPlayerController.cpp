@@ -9,9 +9,6 @@
 #include "Characters/Patient/EMRPatient.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/Widget.h"
-#include "Environment/EMRWaitingRoomArea.h"
-#include "Environment/EMRWaitingRoomManagerComponent.h"
-#include "EngineUtils.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "Framework/EMRNightShiftGameState.h"
@@ -23,30 +20,6 @@
 #include "Subsystems/EMRLobbyCharacterSelectionSubsystem.h"
 #include "CommonActivatableWidget.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
-
-namespace
-{
-    UEMRWaitingRoomManagerComponent* FindWaitingRoomManager(const UWorld* World)
-    {
-        if (!World)
-        {
-            return nullptr;
-        }
-
-        for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
-        {
-            if (AEMRWaitingRoomArea* WaitingArea = *It)
-            {
-                if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
-                {
-                    return Manager;
-                }
-            }
-        }
-
-        return nullptr;
-    }
-}
 
 AEMRPlayerController::AEMRPlayerController()
 {
@@ -352,18 +325,6 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
         }
     }
 
-    if (UEMRWaitingRoomManagerComponent* WaitingRoomManager = FindWaitingRoomManager(GetWorld()))
-    {
-        if (!WaitingRoomManager->RemovePatientFromQueue(Patient))
-        {
-            UE_LOG(LogTemp, Warning, TEXT("[PlayerController::Server_CompleteReceptionTask] Patient %s not found in waiting room queue."),
-                *GetNameSafe(Patient));
-        }
-    }
-    else
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[PlayerController::Server_CompleteReceptionTask] Waiting room manager not found."));
-    }
 }
 
 void AEMRPlayerController::Server_CallWaitingPatient_Implementation(AEMRPatient* Patient)

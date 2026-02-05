@@ -2,6 +2,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 #include "UI/Common/EMRPreferredFocusWidgetInterface.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "EMRCommonTriageMainWidget.generated.h"
@@ -51,6 +52,9 @@ private:
 
 	UFUNCTION()
 	void OnPatientCalled(AActor* PatientActor);
+
+	UFUNCTION()
+	void HandlePatientPhaseChanged(FGameplayTag NewPhase);
 
         void HandleEntryWidgetReleased(UUserWidget& Widget);
         void HandleExitClicked();

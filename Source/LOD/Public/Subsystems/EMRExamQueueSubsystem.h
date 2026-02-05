@@ -143,6 +143,7 @@ private:
     void NotifyMachinesOfType(FGameplayTag ExamTag);
 
     class UEMRExamWaitingManagerComponent* FindExamWaitingManager(const FGameplayTag& MachineTag) const;
+    bool ReleaseReceptionSeatIfPresent(AEMRPatient* Patient) const;
 
     const FEMRExamQueueMapping* GetExamQueueMapping(const FGameplayTag& ExamTag) const;
 

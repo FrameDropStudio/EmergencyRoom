@@ -5,12 +5,42 @@
 #include "Components/BoxComponent.h"
 #include "Environment/EMRExamWaitingArea.h"
 #include "Environment/EMRWaitingSeatComponent.h"
+#include "Environment/EMRWaitingRoomArea.h"
+#include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "GAS/EMRTags.h"
 #include "NavigationSystem.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/UObjectIterator.h"
+#include "EngineUtils.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogExamWaitingManager, Log, All);
+
+namespace
+{
+    bool ReleaseReceptionSeatIfPresent(UWorld* World, AActor* Patient)
+    {
+        if (!World || !Patient)
+        {
+            return false;
+        }
+
+        for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
+        {
+            if (AEMRWaitingRoomArea* WaitingArea = *It)
+            {
+                if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
+                {
+                    if (Manager->GetSeatForPatient(Patient))
+                    {
+                        return Manager->RemovePatientFromQueue(Patient);
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+}
 
 UEMRExamWaitingManagerComponent::UEMRExamWaitingManagerComponent()
 {
@@ -133,6 +163,7 @@ bool UEMRExamWaitingManagerComponent::AssignSpecificSeatToPatient(UEMRWaitingSea
     Entry.Patient = Patient;
     Entry.Seat = Seat;
     Entry.ArrivalTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+    ReleaseReceptionSeatIfPresent(GetWorld(), Patient);
 
     OnSeatAssigned.Broadcast(Seat, Patient);
     UE_LOG(LogExamWaitingManager, Log, TEXT("[ExamWaiting] Seat %s reserved for patient %s | Total waiting=%d"), *Seat->GetName(), *Patient->GetName(), WaitingPatients.Num());
@@ -245,6 +276,7 @@ bool UEMRExamWaitingManagerComponent::AssignSeatToQueuedEntry(FEMRExamWaitingEnt
     }
 
     Entry.Seat = Seat;
+    ReleaseReceptionSeatIfPresent(GetWorld(), Entry.Patient.Get());
     OnSeatAssigned.Broadcast(Seat, Entry.Patient.Get());
     UE_LOG(LogExamWaitingManager, Log, TEXT("[ExamWaiting] Queued patient %s assigned to seat %s"), *Entry.Patient->GetName(), *Seat->GetName());
     NotifyQueuedPatient(Entry.Patient.Get(), Seat);

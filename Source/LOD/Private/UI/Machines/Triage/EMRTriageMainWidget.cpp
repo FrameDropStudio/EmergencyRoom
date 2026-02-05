@@ -13,7 +13,35 @@
 #include "UI/Machines/Triage/EMRTriagePatientCardObject.h"
 #include "UI/Machines/Triage/EMRTriagePatientDetailWidget.h"
 #include "UI/Patient/EMRPatientUIController.h"
+#include "AbilitySystemComponent.h"
 #include "Components/WidgetComponent.h"
+#include "GAS/EMRTags.h"
+
+namespace
+{
+	bool ShouldDisplayPatientInReceptionList(const AEMRPatient* Patient)
+	{
+		if (!Patient)
+		{
+			return false;
+		}
+
+		const UAbilitySystemComponent* PatientASC = Patient->GetAbilitySystemComponent();
+		if (!PatientASC)
+		{
+			return true;
+		}
+
+		return !PatientASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::WaitingExam)
+			&& !PatientASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::UnderExam)
+			&& !PatientASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::WaitingTreatment)
+			&& !PatientASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::UnderTreatment)
+			&& !PatientASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::WaitingToPay)
+			&& !PatientASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Paying)
+			&& !PatientASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Paid)
+			&& !PatientASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving);
+	}
+}
 
 
 void UEMRTriageMainWidget::NativeConstruct()
@@ -174,6 +202,11 @@ void UEMRTriageMainWidget::RefreshPatientCards()
 			continue;
 		}
 
+		if (!ShouldDisplayPatientInReceptionList(Patient))
+		{
+			continue;
+		}
+
 		UEMRPatientUIController* UIController = NewObject<UEMRPatientUIController>(this);
 		if (!UIController)
 		{
@@ -181,6 +214,8 @@ void UEMRTriageMainWidget::RefreshPatientCards()
 		}
 		
 		UIController->BindToPatient(Patient);
+		UIController->OnPhaseChanged.RemoveDynamic(this, &ThisClass::HandlePatientPhaseChanged);
+		UIController->OnPhaseChanged.AddDynamic(this, &ThisClass::HandlePatientPhaseChanged);
 
 		UEMRTriagePatientCardObject* CardObject = NewObject<UEMRTriagePatientCardObject>(this);
 		CardObject->Initialize(Patient, UIController);
@@ -195,6 +230,11 @@ void UEMRTriageMainWidget::ClearPatientCards()
 	{
 		if (UEMRTriagePatientCardObject* CardObject = Cast<UEMRTriagePatientCardObject>(ItemObject))
 		{
+			if (UEMRPatientUIController* UIController = CardObject->GetUIController())
+			{
+				UIController->OnPhaseChanged.RemoveDynamic(this, &ThisClass::HandlePatientPhaseChanged);
+			}
+
 			CardObject->Cleanup();
 		}
 	}
@@ -259,6 +299,11 @@ void UEMRTriageMainWidget::OnPatientCalled(AActor* PatientActor)
 			HandlePanelCloseRequested();
 		}
 	}
+}
+
+void UEMRTriageMainWidget::HandlePatientPhaseChanged(FGameplayTag NewPhase)
+{
+	RefreshPatientCards();
 }
 
 void UEMRTriageMainWidget::HandleEntryWidgetReleased(UUserWidget& Widget)

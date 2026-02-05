@@ -19,6 +19,8 @@
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "Environment/EMRTreatmentWaitingManagerComponent.h"
 #include "Environment/EMRTreatmentWaitingArea.h"
+#include "Environment/EMRWaitingRoomArea.h"
+#include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "EngineUtils.h"
 #include "TimerManager.h"
 
@@ -449,6 +451,7 @@ bool UEMRTreatmentSubsystem::TryAssignPatientToBedForExam(AEMRPatient* Patient)
     UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignPatientToBedForExam assigned. Patient=%s Bed=%s"),
         *GetNameSafe(Patient),
         *GetNameSafe(FreeBed));
+    ReleaseReceptionSeatIfPresent(Patient);
 
     if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
@@ -563,6 +566,7 @@ void UEMRTreatmentSubsystem::AssignPatientToBed(AEMRPatient* Patient, AEMRTreatm
         }
 
     BedAssignmentsMap.Add(Bed, Patient);
+    ReleaseReceptionSeatIfPresent(Patient);
 
     if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
@@ -1088,6 +1092,36 @@ UEMRTreatmentWaitingManagerComponent* UEMRTreatmentSubsystem::FindTreatmentWaiti
     }
 
     return nullptr;
+}
+
+bool UEMRTreatmentSubsystem::ReleaseReceptionSeatIfPresent(AEMRPatient* Patient) const
+{
+    if (!Patient)
+    {
+        return false;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return false;
+    }
+
+    for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
+    {
+        if (AEMRWaitingRoomArea* WaitingArea = *It)
+        {
+            if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
+            {
+                if (Manager->GetSeatForPatient(Patient))
+                {
+                    return Manager->RemovePatientFromQueue(Patient);
+                }
+            }
+        }
+    }
+
+    return false;
 }
 
 
