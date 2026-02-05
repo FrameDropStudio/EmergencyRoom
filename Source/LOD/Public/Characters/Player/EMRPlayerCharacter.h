@@ -416,6 +416,9 @@ private:
 	UPROPERTY(EditAnywhere, Category = "EMR|Watch")
 	FTransform WatchWidgetTransform = FTransform::Identity;
 
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|Cue", meta = (Categories = "GameplayCue"))
+	FGameplayTag WatchSpecialEventAlertCueTag;
+
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|ThirdPerson")
 	FName ThirdPersonWatchSocketName = NAME_None;
 

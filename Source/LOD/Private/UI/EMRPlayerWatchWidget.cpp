@@ -344,9 +344,7 @@ void UEMRPlayerWatchWidget::UpdateSpecialEventAlertState()
         const FText AlertTitle = !RunGS->GetSpecialEventAlertTitle().IsEmpty()
             ? RunGS->GetSpecialEventAlertTitle()
             : FText::FromString(TEXT("Alert"));
-        const FText AlertDescription = !RunGS->GetSpecialEventAlertDescription().IsEmpty()
-            ? RunGS->GetSpecialEventAlertDescription()
-            : FText::FromString(TEXT("Special event incoming"));
+        const FText AlertDescription = RunGS->GetSpecialEventAlertDescription();
 
         bSpecialEventAlertActive = true;
 
@@ -425,6 +423,12 @@ void UEMRPlayerWatchWidget::UpdateSpecialEventAlertState()
 void UEMRPlayerWatchWidget::SetDefaultWatchDataVisible(const bool bVisible)
 {
     const ESlateVisibility TargetVisibility = bVisible ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed;
+
+    if (Box_DefaultWatchData)
+    {
+        Box_DefaultWatchData->SetVisibility(TargetVisibility);
+        return;
+    }
 
     if (Text_TimeHours)
     {

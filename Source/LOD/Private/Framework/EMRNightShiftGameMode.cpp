@@ -615,6 +615,15 @@ void AEMRNightShiftGameMode::ScheduleSpecialEvent(UEMRNightShiftDefinition* Nigh
 
     if (AEMRNightShiftGameState* RunGS = GetNightShiftGameState())
     {
+        if (EventDefinition.FlickerLightTag.IsNone())
+        {
+            UE_LOG(
+                LogTemp,
+                Warning,
+                TEXT("[SpecialEvent] Event '%s' has no FlickerLightTag; light flicker presentation will be skipped."),
+                *EventDefinition.EventId.ToString());
+        }
+
         RunGS->SetSpecialEventPhase(EEMRSpecialEventPhase::None, NAME_None, 0.0f);
         RunGS->SetSpecialEventPresentationData(
             EventDefinition.AlertTitle,

@@ -188,6 +188,7 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
     PrimaryActorTick.bCanEverTick = true;
     PrimaryActorTick.TickGroup = TG_PostPhysics;
     SetActorTickEnabled(false);
+    WatchSpecialEventAlertCueTag = EMRTags::GameplayCue::Watch::SpecialEventAlert;
 
     // Character won't follow camera movement
     bUseControllerRotationYaw = false;
@@ -3695,16 +3696,30 @@ void AEMRPlayerCharacter::HandleWatchSpecialEventPhaseChanged(
 	FName EventId,
 	float PhaseServerTimestamp)
 {
-	(void)EventId;
-	(void)PhaseServerTimestamp;
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[WatchSpecialEventCue] PhaseChanged Player=%s Phase=%d EventId=%s ServerTs=%.2f Local=%d NetMode=%s"),
+		*GetNameSafe(this),
+		static_cast<int32>(NewPhase),
+		*EventId.ToString(),
+		PhaseServerTimestamp,
+		IsLocallyControlled() ? 1 : 0,
+		GetNetModeLabel(GetNetMode()));
 
 	if (!IsLocallyControlled())
 	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[WatchSpecialEventCue] Ignored because player is not locally controlled (%s)."),
+			*GetNameSafe(this));
 		return;
 	}
 
 	if (NewPhase == EEMRSpecialEventPhase::Alert)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("[WatchSpecialEventCue] Alert phase reached -> executing cue."));
 		PlayWatchSpecialEventAlertCue();
 	}
 }
@@ -3737,6 +3752,7 @@ void AEMRPlayerCharacter::PlayWatchSpecialEventAlertCue()
 	UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
 	if (!ASC)
 	{
+		UE_LOG(LogTemp, Error, TEXT("[WatchSpecialEventCue] Cannot execute cue: AbilitySystemComponent is null on %s."), *GetNameSafe(this));
 		return;
 	}
 
@@ -3752,7 +3768,27 @@ void AEMRPlayerCharacter::PlayWatchSpecialEventAlertCue()
 	CueParams.SourceObject = this;
 	CueParams.EffectCauser = this;
 
-	ASC->ExecuteGameplayCue(EMRTags::GameplayCue::Watch::SpecialEventAlert, CueParams);
+	const FGameplayTag CueTag = WatchSpecialEventAlertCueTag.IsValid()
+		? WatchSpecialEventAlertCueTag
+		: EMRTags::GameplayCue::Watch::SpecialEventAlert;
+
+	if (!CueTag.IsValid())
+	{
+		UE_LOG(LogTemp, Error, TEXT("[WatchSpecialEventCue] Cannot execute cue: cue tag is invalid on %s."), *GetNameSafe(this));
+		return;
+	}
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[WatchSpecialEventCue] ExecuteGameplayCue Tag=%s Location=(%.1f, %.1f, %.1f) LookingAtWatch=%d"),
+		*CueTag.ToString(),
+		CueParams.Location.X,
+		CueParams.Location.Y,
+		CueParams.Location.Z,
+		bLookingAtWatch ? 1 : 0);
+
+	ASC->ExecuteGameplayCue(CueTag, CueParams);
 }
 
 void AEMRPlayerCharacter::HandleHubTabletRunPhaseChanged(EER_RunPhase NewPhase, EER_RunPhase PreviousPhase)

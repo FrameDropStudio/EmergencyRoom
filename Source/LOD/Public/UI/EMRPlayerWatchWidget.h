@@ -65,6 +65,9 @@ private:
     UPROPERTY(meta = (BindWidgetOptional))
     TObjectPtr<UTextBlock> Text_AlertDescription;
 
+    UPROPERTY(meta = (BindWidgetOptional))
+    TObjectPtr<UWidget> Box_DefaultWatchData;
+
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch")
     FSlateColor OvertimeHourColor = FSlateColor(FLinearColor::Red);
 
