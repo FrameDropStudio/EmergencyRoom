@@ -71,7 +71,11 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch")
     FSlateColor OvertimeHourColor = FSlateColor(FLinearColor::Red);
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch")
+    FSlateColor ReputationZeroColor = FSlateColor(FLinearColor::Red);
+
     FSlateColor DefaultHourColor;
+    FSlateColor DefaultReputationColor;
 
     TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
     TWeakObjectPtr<UAbilitySystemComponent> CachedTeamASC;

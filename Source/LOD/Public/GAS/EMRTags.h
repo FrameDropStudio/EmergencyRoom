@@ -102,6 +102,8 @@ namespace EMRTags
 		{
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Overtime);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(SpecialEventAlert);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(NightShiftTimeExpired);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(NightShiftFailedByReputation);
 		}
 	}
 	
@@ -445,6 +447,7 @@ namespace EMRTags
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(IntravenousMedication);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oxygen);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(ItemDispenser);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(OvertimeStopTerminal);
 	}
 	
 	// ------------------------------------------------------------------------

@@ -94,25 +94,28 @@ void UEMRRunRulesSubsystem::ApplyRunRulesData() const
         MaxCycles = FMath::Max(1, RunRulesData->MaxCycles);
         DefaultCycleQuotas = RunRulesData->DefaultCycleQuotas;
         FallbackCycleQuotaStep = FMath::Max(0.0f, RunRulesData->FallbackCycleQuotaStep);
+        NightShiftDurationSeconds = FMath::Max(1.0f, RunRulesData->NightShiftDurationSeconds);
 
         UE_LOG(
             LogTemp,
             Log,
-            TEXT("[NightShiftFlow][RunRules] Loaded data asset %s - NightShiftsPerCycle=%d MaxCycles=%d DefaultQuotas=%d FallbackStep=%.2f"),
+            TEXT("[NightShiftFlow][RunRules] Loaded data asset %s - NightShiftsPerCycle=%d MaxCycles=%d DefaultQuotas=%d FallbackStep=%.2f NightShiftDuration=%.2f"),
             *RunRulesData->GetName(),
             NightShiftsPerCycle,
             MaxCycles,
             DefaultCycleQuotas.Num(),
-            FallbackCycleQuotaStep);
+            FallbackCycleQuotaStep,
+            NightShiftDurationSeconds);
     }
     else
     {
         UE_LOG(
             LogTemp,
             Warning,
-            TEXT("[NightShiftFlow][RunRules] No RunRulesData loaded yet - keeping defaults (Quotas=%d FallbackStep=%.2f)"),
+            TEXT("[NightShiftFlow][RunRules] No RunRulesData loaded yet - keeping defaults (Quotas=%d FallbackStep=%.2f NightShiftDuration=%.2f)"),
             DefaultCycleQuotas.Num(),
-            FallbackCycleQuotaStep);
+            FallbackCycleQuotaStep,
+            NightShiftDurationSeconds);
     }
 }
 

@@ -14,9 +14,14 @@ UEMRGameplayAbility_StopNightShift::UEMRGameplayAbility_StopNightShift()
     NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
 
     FAbilityTriggerData TriggerData;
-    TriggerData.TriggerTag = EMRTags::Abilities::StopNightShift;
+    TriggerData.TriggerTag = EMRTags::Machine::OvertimeStopTerminal;
     TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
     AbilityTriggers.Add(TriggerData);
+
+    FAbilityTriggerData LegacyTriggerData;
+    LegacyTriggerData.TriggerTag = EMRTags::Abilities::StopNightShift;
+    LegacyTriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
+    AbilityTriggers.Add(LegacyTriggerData);
 }
 
 void UEMRGameplayAbility_StopNightShift::ActivateAbility(const FGameplayAbilitySpecHandle Handle,

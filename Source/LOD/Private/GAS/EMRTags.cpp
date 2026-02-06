@@ -97,6 +97,8 @@ namespace EMRTags
 		{
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Overtime, "GameplayCue.EMR.Watch.Overtime", "Watch overtime cue");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(SpecialEventAlert, "GameplayCue.EMR.Watch.SpecialEventAlert", "Watch special event alert cue");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(NightShiftTimeExpired, "GameplayCue.EMR.Watch.NightShiftTimeExpired", "Watch night shift time expired cue");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(NightShiftFailedByReputation, "GameplayCue.EMR.Watch.NightShiftFailedByReputation", "Watch night shift failed by reputation cue");
 		}
 	}
 
@@ -498,6 +500,7 @@ namespace EMRTags
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(IntravenousMedication, "EMR.Machine.IntravenousMedication", "Intravenous medication stand");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oxygen, "EMR.Machine.Oxygen", "Oxygen machine");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(ItemDispenser, "EMR.Machine.ItemDispenser", "Item dispenser");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(OvertimeStopTerminal, "EMR.Machine.OvertimeStopTerminal", "Overtime stop terminal");
 	}
 	
 	// ------------------------------------------------------------------------

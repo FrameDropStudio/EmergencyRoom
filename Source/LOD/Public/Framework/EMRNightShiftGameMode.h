@@ -79,6 +79,8 @@ protected:
     bool TravelToHubLevel();
     void NotifyControllersOfPendingTravel(const FString& TravelURL);
 
+    void BeginNightShiftFinish();
+    void CompleteNightShiftFinish();
     void HandleNightShiftFinished();
     void HandleRestoredRunState();
 
@@ -105,6 +107,9 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
     TSoftObjectPtr<UWorld> HubLevel;
 
+    UPROPERTY(EditDefaultsOnly, Category="EMR|NightShift", meta = (ClampMin = "0.0"))
+    float NightShiftEndDelaySeconds = 10.0f;
+
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Players")
     TSoftObjectPtr<UEMRLobbyCharacterCatalog> PlayerCharacterCatalog;
 
@@ -126,6 +131,8 @@ private:
     FDelegateHandle TeamReputationChangedHandle;
 	
     bool bNightShiftEndedByReputation = false;
+    bool bNightShiftFinishPending = false;
+    FTimerHandle NightShiftEndDelayHandle;
     FEMRSpecialEventRuntimeState SpecialEventRuntimeState;
     TWeakObjectPtr<const UEMRNightShiftDefinition> ActiveNightShiftForSpecialEvent;
     TWeakObjectPtr<const UEMRSpecialEventDefinition> ActiveSpecialEventDefinition;

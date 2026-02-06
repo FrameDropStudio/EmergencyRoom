@@ -4,6 +4,7 @@
 #include "Components/TextBlock.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "Framework/EMRNightShiftGameState.h"
+#include "Subsystems/EMRRunRulesSubsystem.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
 #include "Blueprint/WidgetTree.h"
@@ -95,10 +96,23 @@ void UEMRNightShiftDebugWidget::AppendNightShiftSection(FStringBuilderBase& Buil
     if (const UEMRNightShiftDefinition* Definition = NightShiftGameState->GetCurrentNightShiftDefinition())
     {
         Builder.Appendf(TEXT("Definition: %s (%s)\n"), *Definition->GetName(), *Definition->GetEffectiveNightShiftId().ToString());
-        Builder.Appendf(TEXT("Difficulty: %s | Revenue: %s | ExpectedDuration: %.0fs\n"),
+        float DurationSeconds = 600.f;
+        if (const UWorld* World = GetWorld())
+        {
+            if (const UGameInstance* GameInstance = World->GetGameInstance())
+            {
+                if (const UEMRRunRulesSubsystem* RunRulesSubsystem = GameInstance->GetSubsystem<UEMRRunRulesSubsystem>())
+                {
+                    DurationSeconds = RunRulesSubsystem->GetNightShiftDurationSeconds();
+                }
+            }
+        }
+        DurationSeconds = FMath::Max(DurationSeconds, 1.0f);
+
+        Builder.Appendf(TEXT("Difficulty: %s | Revenue: %s | Duration: %.0fs\n"),
             *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(Definition->DifficultyTier),
             *StaticEnum<EEMRNightShiftRevenuePotential>()->GetValueAsString(Definition->RevenuePotential),
-            Definition->ExpectedDurationSeconds);
+            DurationSeconds);
         Builder.Appendf(TEXT("Tags: %s\n"), *Definition->NightShiftTags.ToStringSimple());
         Builder.Appendf(TEXT("HospitalLevel: %s | ReceptionLayout: %s\n"), *Definition->HospitalLevel.ToString(), *Definition->ReceptionLayoutTag.ToString());
     }

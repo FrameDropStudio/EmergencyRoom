@@ -27,6 +27,8 @@ DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionLockedChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionCommittedChanged);
 DECLARE_MULTICAST_DELEGATE(FOnPendingTravelChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftOvertimeStarted);
+DECLARE_MULTICAST_DELEGATE(FOnNightShiftTimeExpired);
+DECLARE_MULTICAST_DELEGATE(FOnNightShiftFailedByReputation);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnRunPhaseChanged, EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnNightShiftSummaryChanged, const struct FEMRNightShiftSummary&);
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnCycleInfoUpdated, int32 /*CycleIndex*/, float /*CycleQuota*/, float /*CycleStartRevenue*/);
@@ -128,6 +130,7 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     float GetRemainingTimeInNightShift() const { return RemainingTimeInNightShift; }
 
+
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     UEMRNightShiftDefinition* GetCurrentNightShiftDefinition() const { return CurrentNightShiftDefinition; }
 
@@ -185,6 +188,8 @@ public:
     FOnNightShiftSelectionCommittedChanged& OnNightShiftSelectionCommittedChanged() { return NightShiftSelectionCommittedDelegate; }
     FOnPendingTravelChanged& OnPendingTravelChanged() { return PendingTravelChangedDelegate; }
     FOnNightShiftOvertimeStarted& OnNightShiftOvertimeStarted() { return NightShiftOvertimeStartedDelegate; }
+    FOnNightShiftTimeExpired& OnNightShiftTimeExpired() { return NightShiftTimeExpiredDelegate; }
+    FOnNightShiftFailedByReputation& OnNightShiftFailedByReputation() { return NightShiftFailedByReputationDelegate; }
     FOnRunPhaseChanged& OnRunPhaseChanged() { return RunPhaseChangedDelegate; }
     FOnSpecialEventPhaseChanged& OnSpecialEventPhaseChanged() { return SpecialEventPhaseChangedDelegate; }
 
@@ -202,6 +207,13 @@ public:
     void SetCurrentNightShiftDefinition(UEMRNightShiftDefinition* NewNightShift);
 
     void SetNightShiftOvertimeActive(bool bInOvertime);
+    void SetNightShiftTimeExpired(bool bExpired);
+    bool IsNightShiftTimeExpired() const { return bNightShiftTimeExpired; }
+    void SetNightShiftFailedByReputation(bool bFailedByReputation);
+    bool IsNightShiftFailedByReputation() const { return bNightShiftFailedByReputation; }
+    void SetReputationLockedAtZero(bool bLocked);
+    bool IsReputationLockedAtZero() const { return bReputationLockedAtZero; }
+    void ResetNightShiftEndState();
     void ResetNightShiftOvertimeProgress();
     void SetAvailableNextNightShifts(const TArray<UEMRNightShiftDefinition*>& NewList);
     void SetSpecialEventPhase(EEMRSpecialEventPhase NewPhase, FName EventId, float PhaseServerTimestamp);
@@ -295,11 +307,22 @@ private:
     UPROPERTY(ReplicatedUsing=OnRep_RemainingTimeInNightShift, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     float RemainingTimeInNightShift = 0.f;
 
+
+
     UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     TObjectPtr<UEMRNightShiftDefinition> CurrentNightShiftDefinition = nullptr;
 
     UPROPERTY(ReplicatedUsing=OnRep_NightShiftOvertime, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     bool bIsInNightShiftOvertime = false;
+
+    UPROPERTY(ReplicatedUsing=OnRep_NightShiftTimeExpired, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+    bool bNightShiftTimeExpired = false;
+
+    UPROPERTY(ReplicatedUsing=OnRep_NightShiftFailedByReputation, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+    bool bNightShiftFailedByReputation = false;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+    bool bReputationLockedAtZero = false;
 
     /** Seconds elapsed since overtime started. Resets when overtime ends. */
     UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
@@ -340,6 +363,8 @@ private:
     FOnNightShiftSelectionCommittedChanged NightShiftSelectionCommittedDelegate;
     FOnPendingTravelChanged PendingTravelChangedDelegate;
     FOnNightShiftOvertimeStarted NightShiftOvertimeStartedDelegate;
+    FOnNightShiftTimeExpired NightShiftTimeExpiredDelegate;
+    FOnNightShiftFailedByReputation NightShiftFailedByReputationDelegate;
     FOnNightShiftSummaryChanged NightShiftSummaryChangedDelegate;
     FOnSpecialEventPhaseChanged SpecialEventPhaseChangedDelegate;
 
@@ -358,6 +383,12 @@ private:
 
     UFUNCTION()
     void OnRep_NightShiftOvertime();
+
+    UFUNCTION()
+    void OnRep_NightShiftTimeExpired();
+
+    UFUNCTION()
+    void OnRep_NightShiftFailedByReputation();
 
     UFUNCTION()
     void OnRep_SpecialEventPhase(EEMRSpecialEventPhase PreviousPhase);

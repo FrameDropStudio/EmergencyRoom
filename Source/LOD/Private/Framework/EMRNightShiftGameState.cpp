@@ -35,7 +35,12 @@ void AEMRNightShiftGameState::BeginPlay()
 
     SetActorTickEnabled(HasAuthority());
 
-    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] BeginPlay - Authority=%s"), HasAuthority() ? TEXT("YES") : TEXT("NO"));
+    UE_LOG(
+        LogTemp,
+        Log,
+        TEXT("[NightShiftFlow][NightShiftGameState] BeginPlay - Authority=%s Remaining=%.2f"),
+        HasAuthority() ? TEXT("YES") : TEXT("NO"),
+        RemainingTimeInNightShift);
 
     LoadDifficultyTuning();
 
@@ -178,6 +183,9 @@ void AEMRNightShiftGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
 
     DOREPLIFETIME(ThisClass, RemainingTimeInNightShift);
     DOREPLIFETIME(ThisClass, bIsInNightShiftOvertime);
+    DOREPLIFETIME(ThisClass, bNightShiftTimeExpired);
+    DOREPLIFETIME(ThisClass, bNightShiftFailedByReputation);
+    DOREPLIFETIME(ThisClass, bReputationLockedAtZero);
     DOREPLIFETIME(ThisClass, NightShiftOvertimeElapsedSeconds);
     DOREPLIFETIME(ThisClass, SpecialEventPhase);
     DOREPLIFETIME(ThisClass, ActiveSpecialEventId);
@@ -446,6 +454,60 @@ void AEMRNightShiftGameState::SetNightShiftOvertimeActive(bool bInOvertime)
     OnRep_NightShiftOvertime();
 }
 
+void AEMRNightShiftGameState::SetNightShiftTimeExpired(bool bExpired)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (bNightShiftTimeExpired == bExpired)
+    {
+        return;
+    }
+
+    bNightShiftTimeExpired = bExpired;
+    OnRep_NightShiftTimeExpired();
+}
+
+void AEMRNightShiftGameState::SetNightShiftFailedByReputation(bool bFailedByReputation)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (bNightShiftFailedByReputation == bFailedByReputation)
+    {
+        return;
+    }
+
+    bNightShiftFailedByReputation = bFailedByReputation;
+    OnRep_NightShiftFailedByReputation();
+}
+
+void AEMRNightShiftGameState::SetReputationLockedAtZero(bool bLocked)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    bReputationLockedAtZero = bLocked;
+}
+
+void AEMRNightShiftGameState::ResetNightShiftEndState()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    bNightShiftTimeExpired = false;
+    bNightShiftFailedByReputation = false;
+    bReputationLockedAtZero = false;
+}
+
 void AEMRNightShiftGameState::SetSpecialEventPhase(const EEMRSpecialEventPhase NewPhase, const FName EventId, const float PhaseServerTimestamp)
 {
     if (!HasAuthority())
@@ -704,6 +766,22 @@ void AEMRNightShiftGameState::OnRep_NightShiftOvertime()
     if (bIsInNightShiftOvertime)
     {
         NightShiftOvertimeStartedDelegate.Broadcast();
+    }
+}
+
+void AEMRNightShiftGameState::OnRep_NightShiftTimeExpired()
+{
+    if (bNightShiftTimeExpired)
+    {
+        NightShiftTimeExpiredDelegate.Broadcast();
+    }
+}
+
+void AEMRNightShiftGameState::OnRep_NightShiftFailedByReputation()
+{
+    if (bNightShiftFailedByReputation)
+    {
+        NightShiftFailedByReputationDelegate.Broadcast();
     }
 }
 

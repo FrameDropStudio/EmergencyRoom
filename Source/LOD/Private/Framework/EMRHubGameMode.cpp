@@ -510,7 +510,21 @@ void AEMRHubGameMode::StartNightShift(UEMRNightShiftDefinition* NightShiftDefini
     RunGS->SetRunPhase(EER_RunPhase::InNightShift);
     UE_LOG(LogTemp, Log, TEXT("[RunPhaseDebug] Hub StartNightShift - RunPhase now %d"), static_cast<int32>(RunGS->GetRunPhase()));
 
-    const float NightShiftDuration = NightShiftDefinition->ExpectedDurationSeconds;
+    float NightShiftDuration = 600.f;
+    if (UEMRRunRulesSubsystem* RulesSubsystem = GetRunRulesSubsystem())
+    {
+        NightShiftDuration = FMath::Max(RulesSubsystem->GetNightShiftDurationSeconds(), 1.0f);
+        UE_LOG(
+            LogTemp,
+            Log,
+            TEXT("[NightShiftFlow][HubGameMode] StartNightShift - Duration=%.2f (RunRules=%.2f)"),
+            NightShiftDuration,
+            RulesSubsystem->GetNightShiftDurationSeconds());
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][HubGameMode] Missing RunRulesSubsystem; using default duration."));
+    }
 
     RunGS->SetRemainingTimeInNightShift(NightShiftDuration);
 

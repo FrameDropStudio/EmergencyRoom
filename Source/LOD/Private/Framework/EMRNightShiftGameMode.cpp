@@ -291,6 +291,7 @@ void AEMRNightShiftGameMode::HandleNightShiftOvertimeStarted()
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] HandleNightShiftOvertimeStarted"));
 
     RunGS->SetNightShiftOvertimeActive(true);
+    RunGS->SetNightShiftTimeExpired(true);
 }
 
 void AEMRNightShiftGameMode::NotifyNightShiftFinished()
@@ -300,12 +301,23 @@ void AEMRNightShiftGameMode::NotifyNightShiftFinished()
         return;
     }
 
-    HandleNightShiftFinished();
+    BeginNightShiftFinish();
 }
 
-
-void AEMRNightShiftGameMode::HandleNightShiftFinished()
+void AEMRNightShiftGameMode::BeginNightShiftFinish()
 {
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (bNightShiftFinishPending)
+    {
+        return;
+    }
+
+    bNightShiftFinishPending = true;
+
     ClearSpecialEventRuntimeState();
 
     if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = GetWorld()->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
@@ -317,6 +329,32 @@ void AEMRNightShiftGameMode::HandleNightShiftFinished()
         PoolSubsystem->InitializePool(0);
     }
 
+    if (NightShiftEndDelaySeconds <= 0.f)
+    {
+        CompleteNightShiftFinish();
+        return;
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().SetTimer(
+            NightShiftEndDelayHandle,
+            this,
+            &ThisClass::CompleteNightShiftFinish,
+            NightShiftEndDelaySeconds,
+            false);
+    }
+}
+
+void AEMRNightShiftGameMode::CompleteNightShiftFinish()
+{
+    bNightShiftFinishPending = false;
+    HandleNightShiftFinished();
+}
+
+
+void AEMRNightShiftGameMode::HandleNightShiftFinished()
+{
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] HandleNightShiftFinished"));
 
     AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
@@ -409,6 +447,13 @@ void AEMRNightShiftGameMode::HandleNightShiftFailureByReputation()
         return;
     }
 
+    RunGS->SetNightShiftFailedByReputation(true);
+    RunGS->SetReputationLockedAtZero(true);
+
+    if (UAbilitySystemComponent* TeamASC = RunGS->GetAbilitySystemComponent())
+    {
+        TeamASC->SetNumericAttributeBase(UEMRTeamAttributeSet::GetReputationAttribute(), 0.f);
+    }
 
     if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
     {
@@ -423,7 +468,7 @@ void AEMRNightShiftGameMode::HandleNightShiftFailureByReputation()
 
     SyncRunStateToSubsystem();
 
-    HandleNightShiftFinished();
+    BeginNightShiftFinish();
 }
 
 void AEMRNightShiftGameMode::BuildAndPublishNightShiftSummary()
@@ -503,6 +548,17 @@ void AEMRNightShiftGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinit
 
     if (UWorld* World = GetWorld())
     {
+        if (AEMRNightShiftGameState* RunGS = GetNightShiftGameState())
+        {
+            const bool bShouldResetEndState = RunGS->GetRunPhase() == EER_RunPhase::InNightShift
+                && !RunGS->IsInNightShiftOvertime()
+                && RunGS->GetRemainingTimeInNightShift() > 0.f;
+            if (bShouldResetEndState)
+            {
+                RunGS->ResetNightShiftEndState();
+            }
+        }
+
         if (UEMRPatientPoolSubsystem* PatientPoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
         {
             TArray<TSubclassOf<AEMRPatient>> PatientClasses;
@@ -581,7 +637,16 @@ void AEMRNightShiftGameMode::ScheduleSpecialEvent(UEMRNightShiftDefinition* Nigh
         ? DifficultyTuning->GetSpecialEventSpawnRateScalar(NightShiftDefinition->DifficultyTier)
         : 1.0f;
 
-    const float ShiftDuration = FMath::Max(NightShiftDefinition->ExpectedDurationSeconds, 1.0f);
+    float ShiftDuration = 600.f;
+    if (UEMRRunRulesSubsystem* RulesSubsystem = GetRunRulesSubsystem())
+    {
+        ShiftDuration = FMath::Max(RulesSubsystem->GetNightShiftDurationSeconds(), 1.0f);
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[SpecialEvent] Missing RunRulesSubsystem; using default duration."));
+    }
+    UE_LOG(LogTemp, Log, TEXT("[SpecialEvent] Using NightShift duration %.2f for scheduling."), ShiftDuration);
     const float EffectiveDuration = FMath::Max(EventDefinition.ActiveDurationSeconds, 0.1f);
     const float EffectiveAlertLead = FMath::Max(EventDefinition.AlertLeadSeconds, 0.0f);
     const float MaxEventStartSeconds = FMath::Max(ShiftDuration - EffectiveDuration, 0.0f);

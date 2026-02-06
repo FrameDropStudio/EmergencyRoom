@@ -41,6 +41,7 @@ public:
 
     int32 GetNightShiftsPerCycle() const { return NightShiftsPerCycle; }
     int32 GetMaxCycles() const { return MaxCycles; }
+    float GetNightShiftDurationSeconds() const { return NightShiftDurationSeconds; }
 
 private:
     void EnsureRunRulesDataReady(TFunction<void()> Callback) const;
@@ -69,6 +70,10 @@ private:
     /** Fallback quota increment used when DefaultCycleQuotas does not cover a cycle. */
     UPROPERTY(VisibleDefaultsOnly, Category="EMR|Config")
     mutable float FallbackCycleQuotaStep = 20000.0f;
+
+    /** Global NightShift duration in seconds. */
+    UPROPERTY(VisibleDefaultsOnly, Category="EMR|Config")
+    mutable float NightShiftDurationSeconds = 600.f;
 
     mutable TArray<TFunction<void()>> PendingReadyCallbacks;
     mutable bool bRunRulesDataLoadRequested = false;

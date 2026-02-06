@@ -174,13 +174,6 @@ public:
     FGameplayTagContainer NightShiftTags;
 
 	
-    /**
-     * Approximate duration of the NightShift in seconds (for UI and planning).
-     * The actual gameplay timer can still be driven by GameMode/GameState.
-     */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "NightShift")
-    float ExpectedDurationSeconds = 600.f;
-
     /** Spawn configuration profile for this NightShift. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Spawn")
     FEMRNightShiftSpawnProfile SpawnProfile;

@@ -5,6 +5,7 @@
 #include "Data/EMRNightShiftDefinition.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
+#include "Subsystems/EMRRunRulesSubsystem.h"
 
 void UEMRPlayerWatchWidget::NativeConstruct()
 {
@@ -17,6 +18,10 @@ void UEMRPlayerWatchWidget::NativeConstruct()
         DefaultHourColor = Text_TimeHours->GetColorAndOpacity();
     }
 
+    if (Text_Reputation)
+    {
+        DefaultReputationColor = Text_Reputation->GetColorAndOpacity();
+    }
     BindToRunState();
     InitializeFromRunState();
     TryBindToTeamASC();
@@ -49,9 +54,19 @@ void UEMRPlayerWatchWidget::NativeTick(const FGeometry& MyGeometry, float InDelt
     {
         const float Remaining = RunGS->GetRemainingTimeInNightShift();
         float DurationSeconds = CachedNightShiftDuration;
-        if (const UEMRNightShiftDefinition* Definition = RunGS->GetCurrentNightShiftDefinition())
+        if (const UWorld* World = GetWorld())
         {
-            DurationSeconds = Definition->ExpectedDurationSeconds;
+            if (const UGameInstance* GameInstance = World->GetGameInstance())
+            {
+                if (const UEMRRunRulesSubsystem* RunRulesSubsystem = GameInstance->GetSubsystem<UEMRRunRulesSubsystem>())
+                {
+                    DurationSeconds = RunRulesSubsystem->GetNightShiftDurationSeconds();
+                }
+            }
+        }
+        if (DurationSeconds <= 0.f)
+        {
+            DurationSeconds = 600.f;
         }
 
         const bool bDurationChanged = !FMath::IsNearlyEqual(DurationSeconds, CachedNightShiftDuration);
@@ -63,6 +78,13 @@ void UEMRPlayerWatchWidget::NativeTick(const FGeometry& MyGeometry, float InDelt
         if (!FMath::IsNearlyEqual(Remaining, CachedRemainingTime) || bDurationChanged)
         {
             CachedRemainingTime = Remaining;
+            UE_LOG(
+                LogTemp,
+                Log,
+                TEXT("[Watch][Tick] Remaining=%.2f Duration=%.2f RunPhase=%d"),
+                CachedRemainingTime,
+                CachedNightShiftDuration,
+                static_cast<int32>(RunGS->GetRunPhase()));
             UpdateWatchTime(Remaining, CachedNightShiftDuration);
         }
 
@@ -80,12 +102,27 @@ void UEMRPlayerWatchWidget::InitializeFromRunState()
 {
     if (AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get())
     {
-        if (const UEMRNightShiftDefinition* Definition = RunGS->GetCurrentNightShiftDefinition())
+        CachedNightShiftDuration = 600.f;
+        if (const UWorld* World = GetWorld())
         {
-            CachedNightShiftDuration = Definition->ExpectedDurationSeconds;
+            if (const UGameInstance* GameInstance = World->GetGameInstance())
+            {
+                if (const UEMRRunRulesSubsystem* RunRulesSubsystem = GameInstance->GetSubsystem<UEMRRunRulesSubsystem>())
+                {
+                    CachedNightShiftDuration = RunRulesSubsystem->GetNightShiftDurationSeconds();
+                }
+            }
         }
+        CachedNightShiftDuration = FMath::Max(CachedNightShiftDuration, 1.0f);
 
         CachedRemainingTime = RunGS->GetRemainingTimeInNightShift();
+        UE_LOG(
+            LogTemp,
+            Log,
+            TEXT("[Watch][Init] Remaining=%.2f Duration=%.2f RunPhase=%d"),
+            CachedRemainingTime,
+            CachedNightShiftDuration,
+            static_cast<int32>(RunGS->GetRunPhase()));
         UpdateWatchTime(CachedRemainingTime, CachedNightShiftDuration);
 
         UpdateCycleQuota(RunGS->GetCurrentCycleQuota());
@@ -279,6 +316,7 @@ void UEMRPlayerWatchWidget::UpdateReputation(float NewReputation)
     }
 
     Text_Reputation->SetText(FText::AsNumber(FMath::RoundToInt(NewReputation)));
+    Text_Reputation->SetColorAndOpacity(NewReputation <= 0.f ? ReputationZeroColor : DefaultReputationColor);
 }
 
 void UEMRPlayerWatchWidget::UpdateOvertimeState(bool bInOvertime)
