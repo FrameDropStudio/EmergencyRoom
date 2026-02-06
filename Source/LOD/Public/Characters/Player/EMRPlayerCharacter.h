@@ -77,6 +77,7 @@ class AEMRItemDispenser;
 class AEMRHubTabletActor;
 class AEMROxygenMachine;
 class AEMROxygenMask;
+class AEMRToiletCleaner;
 class AEMRNightShiftGameState;
 struct FHitResult;
 enum class EEMRItemDispenserButtonType : uint8;
@@ -190,6 +191,9 @@ public:
 
     UFUNCTION(Server, Reliable)
     void Server_RequestOxygenMaskReturn(AEMROxygenMask* Mask);
+
+    UFUNCTION(Server, Reliable)
+    void Server_RequestToiletCleanerReturn(AEMRToiletCleaner* Cleaner);
 
     UFUNCTION(Server, Reliable)
     void Server_RequestLabAnalyzerExit(AEMRLabAnalyzerMachine* Machine);
@@ -537,6 +541,7 @@ void AddGameplayMappingContext() const;
     bool TryHandleIVStandCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleOxygenMachineCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleLabAnalyzerCancelInput(EAbilityInputID AbilityInputID);
+    bool TryHandleToiletCleanerCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleUltrasoundSliderSelect(EAbilityInputID AbilityInputID);
     bool TryHandleCTScanButtonSelect(EAbilityInputID AbilityInputID);
     bool TryHandleIVStandConfirm(EAbilityInputID AbilityInputID);

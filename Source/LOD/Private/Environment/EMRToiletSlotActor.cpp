@@ -4,7 +4,9 @@
 #include "Components/ArrowComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/DecalComponent.h"
+#include "Components/SphereComponent.h"
 #include "Interaction/EMRInteractableComponent.h"
+#include "Interaction/EMRToiletCleaner.h"
 #include "Subsystems/EMRToiletSubsystem.h"
 #include "Net/UnrealNetwork.h"
 
@@ -19,6 +21,16 @@ AEMRToiletSlotActor::AEMRToiletSlotActor()
 
     ApproachArrow = CreateDefaultSubobject<UArrowComponent>(TEXT("ApproachArrow"));
     ApproachArrow->SetupAttachment(SceneRoot);
+
+    CleanerAnchor = CreateDefaultSubobject<UArrowComponent>(TEXT("CleanerAnchor"));
+    CleanerAnchor->SetupAttachment(SceneRoot);
+
+    CleanerAnchorTrigger = CreateDefaultSubobject<USphereComponent>(TEXT("CleanerAnchorTrigger"));
+    CleanerAnchorTrigger->SetupAttachment(CleanerAnchor);
+    CleanerAnchorTrigger->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    CleanerAnchorTrigger->SetCollisionResponseToAllChannels(ECR_Ignore);
+    CleanerAnchorTrigger->SetGenerateOverlapEvents(false);
+
 
     UseTrigger = CreateDefaultSubobject<UBoxComponent>(TEXT("UseTrigger"));
     UseTrigger->SetupAttachment(SceneRoot);
@@ -52,6 +64,13 @@ void AEMRToiletSlotActor::BeginPlay()
         if (UEMRToiletSubsystem* ToiletSubsystem = GetWorld()->GetSubsystem<UEMRToiletSubsystem>())
         {
             ToiletSubsystem->RegisterSlot(this);
+        }
+
+        if (ToiletCleaner && CleanerAnchor)
+        {
+            ToiletCleaner->SetAnchorTransform(CleanerAnchor->GetComponentTransform());
+            ToiletCleaner->SetReturnTraceComponent(CleanerAnchorTrigger);
+            ToiletCleaner->ReturnToAnchor();
         }
     }
 }

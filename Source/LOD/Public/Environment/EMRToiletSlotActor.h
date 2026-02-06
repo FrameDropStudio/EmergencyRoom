@@ -10,6 +10,8 @@ class UBoxComponent;
 class UDecalComponent;
 class UEMRInteractableComponent;
 class AEMRPatient;
+class AEMRToiletCleaner;
+class USphereComponent;
 
 UCLASS()
 class LOD_API AEMRToiletSlotActor : public AActor, public IEMRInteractableInterface
@@ -39,7 +41,6 @@ public:
     void SetCurrentDirtChance(float NewChance) { CurrentDirtChance = NewChance; }
 
     FTransform GetApproachTransform() const;
-
 protected:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -52,6 +53,12 @@ private:
     TObjectPtr<UArrowComponent> ApproachArrow = nullptr;
 
     UPROPERTY(VisibleAnywhere, Category="EMR|Toilet")
+    TObjectPtr<UArrowComponent> CleanerAnchor = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category="EMR|Toilet")
+    TObjectPtr<USphereComponent> CleanerAnchorTrigger = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category="EMR|Toilet")
     TObjectPtr<UBoxComponent> UseTrigger = nullptr;
 
     UPROPERTY(VisibleAnywhere, Category="EMR|Toilet")
@@ -59,6 +66,9 @@ private:
 
     UPROPERTY(VisibleAnywhere, Category="EMR|Toilet")
     TObjectPtr<UEMRInteractableComponent> InteractableComponent = nullptr;
+
+    UPROPERTY(EditInstanceOnly, Category="EMR|Toilet")
+    TObjectPtr<AEMRToiletCleaner> ToiletCleaner = nullptr;
 
     UPROPERTY(ReplicatedUsing=OnRep_Dirty, VisibleAnywhere, Category="EMR|Toilet")
     bool bIsDirty = false;

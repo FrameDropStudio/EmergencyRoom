@@ -31,6 +31,7 @@
 #include "Interaction/EMRLabAnalyzerTrash.h"
 #include "Interaction/EMROxygenMachine.h"
 #include "Interaction/EMROxygenMask.h"
+#include "Interaction/EMRToiletCleaner.h"
 #include "Interfaces/EMRFirstPersonCarryViewInterface.h"
 #include "EMRLabAnalyzerLog.h"
 #include "GAS/Abilities/EMRGameplayAbility_PerformXRay.h"
@@ -1341,6 +1342,11 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
         return;
     }
 
+    if (TryHandleToiletCleanerCancelInput(AbilityInputID))
+    {
+        return;
+    }
+
     if (TryHandleOxygenMachineCancelInput(AbilityInputID))
     {
         return;
@@ -1519,6 +1525,24 @@ bool AEMRPlayerCharacter::TryHandleLabAnalyzerCancelInput(EAbilityInputID Abilit
     return true;
 }
 
+bool AEMRPlayerCharacter::TryHandleToiletCleanerCancelInput(EAbilityInputID AbilityInputID)
+{
+    if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Cancel)
+    {
+        return false;
+    }
+
+    AActor* CarriedActor = FindCarriedActor();
+    AEMRToiletCleaner* Cleaner = CarriedActor ? Cast<AEMRToiletCleaner>(CarriedActor) : nullptr;
+    if (!Cleaner)
+    {
+        return false;
+    }
+
+    Server_RequestToiletCleanerReturn(Cleaner);
+    return true;
+}
+
 void AEMRPlayerCharacter::Server_RequestReceptionUnseat_Implementation(AEMRReceptionMachine* ReceptionMachine)
 {
     if (!HasAuthority() || !ReceptionMachine)
@@ -1690,6 +1714,21 @@ void AEMRPlayerCharacter::Server_RequestOxygenMaskReturn_Implementation(AEMROxyg
     }
 
     Mask->ReturnToMachine();
+}
+
+void AEMRPlayerCharacter::Server_RequestToiletCleanerReturn_Implementation(AEMRToiletCleaner* Cleaner)
+{
+    if (!HasAuthority() || !Cleaner)
+    {
+        return;
+    }
+
+    if (!Cleaner->IsCarriedBy(this))
+    {
+        return;
+    }
+
+    Cleaner->ReturnToAnchor();
 }
 
 void AEMRPlayerCharacter::Server_HandleCTScanButtonPressed_Implementation(AEMRCTScanMachine* Machine, int32 ButtonIndex)
@@ -1924,6 +1963,20 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
             }
 
             return;
+        }
+
+        if (AEMRToiletCleaner* Cleaner = Cast<AEMRToiletCleaner>(CarriedActor))
+        {
+            float TraceDistance = 900.f;
+            if (InteractableDetectionComponent)
+            {
+                TraceDistance = InteractableDetectionComponent->TraceDistance;
+            }
+
+            if (Cleaner->TryReturnToAnchorFromTrace(this, ViewLocation, SafeViewDirection, TraceDistance))
+            {
+                return;
+            }
         }
 
         FEMRItemPlacementResult PlacementResult;
@@ -2791,7 +2844,6 @@ void AEMRPlayerCharacter::InitializeFirstPersonCarriedItemMesh()
     }
 }
 
-
 void AEMRPlayerCharacter::InitializeThirdPersonWatchMesh()
 {
 	if (!ThirdPersonWatchMesh)
@@ -3340,6 +3392,12 @@ void AEMRPlayerCharacter::UpdatePlacementPreview()
 
 	AEMRItemActor* CarriedItem = Cast<AEMRItemActor>(CarriedActor);
 	if (!CarriedItem)
+	{
+		SetPlacementPreviewVisible(false);
+		return;
+	}
+
+	if (CarriedActor->IsA<AEMRToiletCleaner>())
 	{
 		SetPlacementPreviewVisible(false);
 		return;
@@ -4531,16 +4589,16 @@ bool AEMRPlayerCharacter::FindBestUsableTargetHit(const FVector& ViewLocation, c
       }
     }
 
-      if (bHasPatientHit)
-      {
-          if (BestScore < 0.f || PatientHit.Distance <= OutBestHit.Distance)
-          {
-              OutBestHit = PatientHit;
-              return true;
-          }
-      }
+    if (bHasPatientHit)
+    {
+        if (BestScore < 0.f || PatientHit.Distance <= OutBestHit.Distance)
+        {
+            OutBestHit = PatientHit;
+            return true;
+        }
+    }
 
-      return BestScore >= 0.f;
+    return BestScore >= 0.f;
 }
 
 bool AEMRPlayerCharacter::IsItemActor(const AActor* Actor) const
