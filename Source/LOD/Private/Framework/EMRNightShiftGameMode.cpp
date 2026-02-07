@@ -304,6 +304,26 @@ void AEMRNightShiftGameMode::NotifyNightShiftFinished()
     BeginNightShiftFinish();
 }
 
+void AEMRNightShiftGameMode::ForceNightShiftFailureByReputationForTests()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    HandleNightShiftFailureByReputation();
+}
+
+void AEMRNightShiftGameMode::SetNightShiftEndDelayForTests(const float NewDelaySeconds)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    NightShiftEndDelaySeconds = FMath::Max(NewDelaySeconds, 0.f);
+}
+
 void AEMRNightShiftGameMode::BeginNightShiftFinish()
 {
     if (!HasAuthority())

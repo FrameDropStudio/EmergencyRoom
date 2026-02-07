@@ -742,7 +742,7 @@ UActorComponent* FUnrealMCPCommonUtils::FindActorComponent(AActor* Actor, const 
 
 namespace
 {
-    struct FPropertyPathSegment
+    struct FMCPPropertyPathSegment
     {
         FString Name;
         bool bHasArrayIndex = false;
@@ -793,9 +793,9 @@ namespace
         return false;
     }
 
-    bool ParsePropertyPathSegment(const FString& RawSegment, FPropertyPathSegment& OutSegment)
+    bool ParsePropertyPathSegment(const FString& RawSegment, FMCPPropertyPathSegment& OutSegment)
     {
-        OutSegment = FPropertyPathSegment();
+        OutSegment = FMCPPropertyPathSegment();
         const FString Segment = RawSegment.TrimStartAndEnd();
         if (Segment.IsEmpty())
         {
@@ -1037,7 +1037,7 @@ namespace
 
         for (int32 SegmentIndex = 0; SegmentIndex < Segments.Num(); ++SegmentIndex)
         {
-            FPropertyPathSegment ParsedSegment;
+            FMCPPropertyPathSegment ParsedSegment;
             if (!ParsePropertyPathSegment(Segments[SegmentIndex], ParsedSegment))
             {
                 OutErrorMessage = FString::Printf(TEXT("Invalid property segment syntax: %s"), *Segments[SegmentIndex]);

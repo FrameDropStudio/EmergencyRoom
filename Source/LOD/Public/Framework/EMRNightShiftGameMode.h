@@ -61,6 +61,14 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|Server")
     void NotifyNightShiftFinished();
 
+    /** Test hook used by automation/MCP scenarios to deterministically trigger the reputation-failure branch. */
+    UFUNCTION(BlueprintCallable, Category="EMR|Tests")
+    void ForceNightShiftFailureByReputationForTests();
+
+    /** Test hook used by automation/MCP scenarios to remove long finish delays. */
+    UFUNCTION(BlueprintCallable, Category="EMR|Tests")
+    void SetNightShiftEndDelayForTests(float NewDelaySeconds);
+
     void HandleNightShiftOvertimeStarted();
     void HandlePatientOutOfPatience(AEMRPatient* Patient);
 
