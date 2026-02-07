@@ -23,6 +23,7 @@ void UEMRCommonHubNightShiftEntryWidget::NativeOnItemSelectionChanged(bool bIsSe
 {
 	Super::NativeOnItemSelectionChanged(bIsSelected);
 	UpdateSelectionBorder(bIsSelected);
+	BP_OnEntryVisualStateChanged(bIsUnlocked, bIsSelected);
 }
 
 void UEMRCommonHubNightShiftEntryWidget::UpdateFromDataObject()
@@ -82,6 +83,8 @@ void UEMRCommonHubNightShiftEntryWidget::UpdateFromDataObject()
 		}
 		CommonTextBlock_Map->SetText(MapText);
 	}
+
+	BP_OnEntryVisualStateChanged(bIsUnlocked, IsListItemSelected());
 }
 
 void UEMRCommonHubNightShiftEntryWidget::UpdateSelectionBorder(bool bIsSelected)

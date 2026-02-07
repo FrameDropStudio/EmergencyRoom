@@ -33,6 +33,9 @@ public:
 protected:
 	virtual UWidget* NativeGetDesiredFocusTarget() const override;
 
+	UFUNCTION(BlueprintImplementableEvent, Category = "EMR|NightShift|UI", meta = (DisplayName = "On Confirm Availability Changed"))
+	void BP_OnConfirmAvailabilityChanged(bool bCanConfirm, bool bInSelectionCommitted);
+
 private:
 	void BuildEntriesFromSubsystem(TArray<UEMRCommonHubNightShiftListDataObject*>& OutEntries, bool& bOutHasProgression);
 	void BuildEntriesFromGameState(TArray<UEMRCommonHubNightShiftListDataObject*>& OutEntries, bool bSubsystemHasProgression);

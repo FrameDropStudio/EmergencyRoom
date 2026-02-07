@@ -16,6 +16,9 @@ public:
 	bool IsUnlocked() const { return bIsUnlocked; }
 
 protected:
+	UFUNCTION(BlueprintImplementableEvent, Category = "EMR|NightShift|UI", meta = (DisplayName = "On Entry Visual State Changed"))
+	void BP_OnEntryVisualStateChanged(bool bInUnlocked, bool bInSelected);
+
 	virtual void OnOwningListDataObjectSet(UEMRListDataObjectBase* InOwningListDataObject) override;
 	virtual void OnOwningListDataObjectModified(UEMRListDataObjectBase* OwningModifiedListData, EOptionsListDataModifyReason ModifyReason) override;
 	virtual void NativeOnItemSelectionChanged(bool bIsSelected) override;

@@ -263,10 +263,14 @@ void UEMRCommonHubNightShiftSelectionWidget::UpdateSelectionFromItem(UObject* Se
 
 void UEMRCommonHubNightShiftSelectionWidget::UpdateConfirmState(bool bHasUnlockedSelection)
 {
+	const bool bCanConfirm = bHasUnlockedSelection && SelectedNightShift != nullptr && !bSelectionCommitted;
+
         if (CommonButton_Confirm)
         {
-                CommonButton_Confirm->SetIsEnabled(bHasUnlockedSelection && SelectedNightShift != nullptr && !bSelectionCommitted);
+                CommonButton_Confirm->SetIsEnabled(bCanConfirm);
         }
+
+	BP_OnConfirmAvailabilityChanged(bCanConfirm, bSelectionCommitted);
 }
 
 
