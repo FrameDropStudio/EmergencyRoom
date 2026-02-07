@@ -8,7 +8,10 @@
 #include "HighResScreenshot.h"
 #include "Engine/GameViewportClient.h"
 #include "Misc/FileHelper.h"
+#include "Misc/DateTime.h"
 #include "Misc/PackageName.h"
+#include "Misc/Paths.h"
+#include "HAL/FileManager.h"
 #include "GameFramework/Actor.h"
 #include "Engine/Selection.h"
 #include "Kismet/GameplayStatics.h"
@@ -33,6 +36,10 @@
 #include "Engine/World.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Modules/ModuleManager.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Widgets/SWindow.h"
+#include "Widgets/SViewport.h"
+#include "SEditorViewport.h"
 
 namespace
 {
@@ -293,6 +300,299 @@ namespace
 
         return ComponentObject;
     }
+
+    FString MakeAbsoluteProjectPath(const FString& InputPath)
+    {
+        FString ResolvedPath = InputPath;
+        FPaths::NormalizeFilename(ResolvedPath);
+
+        if (FPaths::IsRelative(ResolvedPath))
+        {
+            ResolvedPath = FPaths::Combine(FPaths::ProjectDir(), ResolvedPath);
+        }
+
+        ResolvedPath = FPaths::ConvertRelativePathToFull(ResolvedPath);
+        FPaths::CollapseRelativeDirectories(ResolvedPath);
+        return ResolvedPath;
+    }
+
+    FString SanitizeBaseFileName(const FString& NameCandidate)
+    {
+        FString BaseName = FPaths::GetBaseFilename(NameCandidate);
+        if (BaseName.IsEmpty())
+        {
+            BaseName = NameCandidate;
+        }
+
+        BaseName.TrimStartAndEndInline();
+
+        const TCHAR InvalidChars[] = { TEXT('\\'), TEXT('/'), TEXT(':'), TEXT('*'), TEXT('?'), TEXT('"'), TEXT('<'), TEXT('>'), TEXT('|') };
+        for (TCHAR InvalidChar : InvalidChars)
+        {
+            BaseName.ReplaceCharInline(InvalidChar, TEXT('_'));
+        }
+
+        return BaseName.IsEmpty() ? TEXT("screenshot") : BaseName;
+    }
+
+    FString BuildDefaultScreenshotBaseName(const FString& Target)
+    {
+        return FString::Printf(
+            TEXT("%s_%s"),
+            *Target,
+            *FDateTime::Now().ToString(TEXT("%Y%m%d_%H%M%S")));
+    }
+
+    bool TryGetResolutionFromParams(
+        const TSharedPtr<FJsonObject>& Params,
+        TOptional<FIntPoint>& OutResolution,
+        FString& OutError)
+    {
+        if (!Params->HasField(TEXT("resolution")))
+        {
+            return true;
+        }
+
+        const TSharedPtr<FJsonObject>* ResolutionObjectPtr = nullptr;
+        if (!Params->TryGetObjectField(TEXT("resolution"), ResolutionObjectPtr) || !ResolutionObjectPtr || !ResolutionObjectPtr->IsValid())
+        {
+            OutError = TEXT("Parameter 'resolution' must be an object with 'width' and 'height'");
+            return false;
+        }
+
+        double WidthAsDouble = 0.0;
+        double HeightAsDouble = 0.0;
+        if (!(*ResolutionObjectPtr)->TryGetNumberField(TEXT("width"), WidthAsDouble) ||
+            !(*ResolutionObjectPtr)->TryGetNumberField(TEXT("height"), HeightAsDouble))
+        {
+            OutError = TEXT("Parameter 'resolution' must include numeric 'width' and 'height'");
+            return false;
+        }
+
+        const int32 Width = FMath::FloorToInt(WidthAsDouble);
+        const int32 Height = FMath::FloorToInt(HeightAsDouble);
+        if (Width <= 0 || Height <= 0 || !FMath::IsNearlyEqual(WidthAsDouble, static_cast<double>(Width)) ||
+            !FMath::IsNearlyEqual(HeightAsDouble, static_cast<double>(Height)))
+        {
+            OutError = TEXT("Parameters 'resolution.width' and 'resolution.height' must be positive integers");
+            return false;
+        }
+
+        OutResolution = FIntPoint(Width, Height);
+        return true;
+    }
+
+    bool ResolveScreenshotOutputPath(
+        const TSharedPtr<FJsonObject>& Params,
+        const FString& Target,
+        FString& OutScreenshotPath,
+        FString& OutError)
+    {
+        FString FilePath;
+        const bool bHasFilePath = Params->TryGetStringField(TEXT("file_path"), FilePath);
+        if (bHasFilePath)
+        {
+            FilePath.TrimStartAndEndInline();
+            if (FilePath.IsEmpty())
+            {
+                OutError = TEXT("Parameter 'file_path' cannot be empty when provided");
+                return false;
+            }
+        }
+
+        FString FileName;
+        const bool bHasFileName = Params->TryGetStringField(TEXT("file_name"), FileName);
+        if (bHasFileName)
+        {
+            FileName.TrimStartAndEndInline();
+            if (FileName.IsEmpty())
+            {
+                OutError = TEXT("Parameter 'file_name' cannot be empty when provided");
+                return false;
+            }
+        }
+
+        FString DirectoryPath;
+        FString BaseFileName;
+
+        if (bHasFilePath)
+        {
+            const bool bEndsWithSeparator = FilePath.EndsWith(TEXT("/")) || FilePath.EndsWith(TEXT("\\"));
+            const FString AbsoluteFilePath = MakeAbsoluteProjectPath(FilePath);
+            const bool bExistingDirectory = IFileManager::Get().DirectoryExists(*AbsoluteFilePath);
+            const bool bHasExtension = !FPaths::GetExtension(FilePath).IsEmpty();
+            const bool bLikelyDirectoryPath = !bHasExtension && (FilePath.Contains(TEXT("/")) || FilePath.Contains(TEXT("\\")));
+            const bool bTreatAsDirectory = bEndsWithSeparator || bExistingDirectory || bHasFileName || bLikelyDirectoryPath;
+
+            if (bTreatAsDirectory)
+            {
+                DirectoryPath = AbsoluteFilePath;
+                BaseFileName = bHasFileName ? SanitizeBaseFileName(FileName) : BuildDefaultScreenshotBaseName(Target);
+            }
+            else
+            {
+                DirectoryPath = FPaths::GetPath(AbsoluteFilePath);
+                BaseFileName = SanitizeBaseFileName(AbsoluteFilePath);
+            }
+        }
+        else
+        {
+            DirectoryPath = MakeAbsoluteProjectPath(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Screenshots")));
+            BaseFileName = bHasFileName ? SanitizeBaseFileName(FileName) : BuildDefaultScreenshotBaseName(Target);
+        }
+
+        if (DirectoryPath.IsEmpty())
+        {
+            OutError = TEXT("Could not resolve screenshot output directory");
+            return false;
+        }
+
+        IFileManager& FileManager = IFileManager::Get();
+        if (!FileManager.DirectoryExists(*DirectoryPath) && !FileManager.MakeDirectory(*DirectoryPath, true))
+        {
+            OutError = FString::Printf(TEXT("Failed to create screenshot directory: %s"), *DirectoryPath);
+            return false;
+        }
+
+        if (!FileManager.DirectoryExists(*DirectoryPath))
+        {
+            OutError = FString::Printf(TEXT("Screenshot directory is not accessible: %s"), *DirectoryPath);
+            return false;
+        }
+
+        FString CandidatePath = FPaths::Combine(DirectoryPath, BaseFileName + TEXT(".png"));
+        int32 Suffix = 1;
+        while (FileManager.FileExists(*CandidatePath))
+        {
+            CandidatePath = FPaths::Combine(DirectoryPath, FString::Printf(TEXT("%s_%03d.png"), *BaseFileName, Suffix));
+            ++Suffix;
+        }
+
+        OutScreenshotPath = CandidatePath;
+        return true;
+    }
+
+    bool CaptureEditorWindowPixels(TArray<FColor>& OutPixels, int32& OutWidth, int32& OutHeight, FString& OutError)
+    {
+        if (!FSlateApplication::IsInitialized())
+        {
+            OutError = TEXT("Slate application is not initialized");
+            return false;
+        }
+
+        TSharedPtr<SWindow> ActiveWindow = FSlateApplication::Get().GetActiveTopLevelWindow();
+        if (!ActiveWindow.IsValid())
+        {
+            const TArray<TSharedRef<SWindow>> InteractiveWindows = FSlateApplication::Get().GetInteractiveTopLevelWindows();
+            for (const TSharedRef<SWindow>& CandidateWindow : InteractiveWindows)
+            {
+                if (CandidateWindow->IsVisible())
+                {
+                    ActiveWindow = CandidateWindow;
+                    break;
+                }
+            }
+        }
+
+        if (!ActiveWindow.IsValid())
+        {
+            const TArray<TSharedRef<SWindow>> TopLevelWindows = FSlateApplication::Get().GetTopLevelWindows();
+            for (const TSharedRef<SWindow>& CandidateWindow : TopLevelWindows)
+            {
+                if (CandidateWindow->IsVisible())
+                {
+                    ActiveWindow = CandidateWindow;
+                    break;
+                }
+            }
+        }
+
+        if (!ActiveWindow.IsValid())
+        {
+            OutError = TEXT("No editor window available for screenshot");
+            return false;
+        }
+
+        FIntVector OutImageSize;
+        if (!FSlateApplication::Get().TakeScreenshot(ActiveWindow.ToSharedRef(), OutPixels, OutImageSize))
+        {
+            OutError = TEXT("Failed to capture the active editor window");
+            return false;
+        }
+
+        OutWidth = OutImageSize.X;
+        OutHeight = OutImageSize.Y;
+        return OutWidth > 0 && OutHeight > 0;
+    }
+
+    bool CaptureActiveViewportPixels(TArray<FColor>& OutPixels, int32& OutWidth, int32& OutHeight, FString& OutError)
+    {
+        if (!GEditor || !GEditor->GetActiveViewport())
+        {
+            OutError = TEXT("No active viewport available for screenshot");
+            return false;
+        }
+
+        FViewport* Viewport = GEditor->GetActiveViewport();
+        const FIntPoint ViewportSize = Viewport->GetSizeXY();
+        if (ViewportSize.X <= 0 || ViewportSize.Y <= 0)
+        {
+            OutError = TEXT("Active viewport has invalid size");
+            return false;
+        }
+
+        const FIntRect ViewportRect(0, 0, ViewportSize.X, ViewportSize.Y);
+        if (!Viewport->ReadPixels(OutPixels, FReadSurfaceDataFlags(), ViewportRect))
+        {
+            OutError = TEXT("Failed to read pixels from active viewport");
+            return false;
+        }
+
+        OutWidth = ViewportSize.X;
+        OutHeight = ViewportSize.Y;
+        return true;
+    }
+
+    bool ApplyRequestedResolution(
+        TArray<FColor>& InOutPixels,
+        int32& InOutWidth,
+        int32& InOutHeight,
+        const TOptional<FIntPoint>& RequestedResolution,
+        FString& OutError)
+    {
+        if (!RequestedResolution.IsSet())
+        {
+            return true;
+        }
+
+        const int32 TargetWidth = RequestedResolution->X;
+        const int32 TargetHeight = RequestedResolution->Y;
+        if (InOutWidth == TargetWidth && InOutHeight == TargetHeight)
+        {
+            return true;
+        }
+
+        TArray<FColor> ResizedPixels;
+        FImageUtils::ImageResize(
+            InOutWidth,
+            InOutHeight,
+            InOutPixels,
+            TargetWidth,
+            TargetHeight,
+            ResizedPixels,
+            true);
+
+        if (ResizedPixels.Num() == 0)
+        {
+            OutError = TEXT("Failed to resize screenshot to requested resolution");
+            return false;
+        }
+
+        InOutPixels = MoveTemp(ResizedPixels);
+        InOutWidth = TargetWidth;
+        InOutHeight = TargetHeight;
+        return true;
+    }
 }
 
 FUnrealMCPEditorCommands::FUnrealMCPEditorCommands()
@@ -355,6 +655,10 @@ TSharedPtr<FJsonObject> FUnrealMCPEditorCommands::HandleCommand(const FString& C
     else if (CommandType == TEXT("focus_viewport"))
     {
         return HandleFocusViewport(Params);
+    }
+    else if (CommandType == TEXT("capture_editor_screenshot"))
+    {
+        return HandleCaptureEditorScreenshot(Params);
     }
     else if (CommandType == TEXT("take_screenshot"))
     {
@@ -1284,41 +1588,121 @@ TSharedPtr<FJsonObject> FUnrealMCPEditorCommands::HandleFocusViewport(const TSha
     return ResultObj;
 }
 
+TSharedPtr<FJsonObject> FUnrealMCPEditorCommands::HandleCaptureEditorScreenshot(const TSharedPtr<FJsonObject>& Params)
+{
+    FString Target;
+    if (!Params->TryGetStringField(TEXT("target"), Target))
+    {
+        return FUnrealMCPCommonUtils::CreateErrorResponse(TEXT("Missing 'target' parameter"));
+    }
+
+    Target.TrimStartAndEndInline();
+    Target = Target.ToLower();
+    if (Target != TEXT("editor") && Target != TEXT("viewport"))
+    {
+        return FUnrealMCPCommonUtils::CreateErrorResponse(TEXT("Parameter 'target' must be 'editor' or 'viewport'"));
+    }
+
+    bool bShowUI = true;
+    if (Params->HasField(TEXT("show_ui")) && !Params->TryGetBoolField(TEXT("show_ui"), bShowUI))
+    {
+        return FUnrealMCPCommonUtils::CreateErrorResponse(TEXT("Parameter 'show_ui' must be a boolean"));
+    }
+
+    TOptional<FIntPoint> RequestedResolution;
+    FString ErrorMessage;
+    if (!TryGetResolutionFromParams(Params, RequestedResolution, ErrorMessage))
+    {
+        return FUnrealMCPCommonUtils::CreateErrorResponse(ErrorMessage);
+    }
+
+    FString ScreenshotPath;
+    if (!ResolveScreenshotOutputPath(Params, Target, ScreenshotPath, ErrorMessage))
+    {
+        return FUnrealMCPCommonUtils::CreateErrorResponse(ErrorMessage);
+    }
+
+    int32 Width = 0;
+    int32 Height = 0;
+    TArray<FColor> Pixels;
+
+    if (Target == TEXT("editor"))
+    {
+        if (!CaptureEditorWindowPixels(Pixels, Width, Height, ErrorMessage))
+        {
+            return FUnrealMCPCommonUtils::CreateErrorResponse(ErrorMessage);
+        }
+    }
+    else
+    {
+        if (!CaptureActiveViewportPixels(Pixels, Width, Height, ErrorMessage))
+        {
+            return FUnrealMCPCommonUtils::CreateErrorResponse(ErrorMessage);
+        }
+    }
+
+    if (!ApplyRequestedResolution(Pixels, Width, Height, RequestedResolution, ErrorMessage))
+    {
+        return FUnrealMCPCommonUtils::CreateErrorResponse(ErrorMessage);
+    }
+
+    TArray64<uint8> CompressedBitmap;
+    const TArrayView64<const FColor> PixelView(Pixels.GetData(), Pixels.Num());
+    FImageUtils::PNGCompressImageArray(Width, Height, PixelView, CompressedBitmap);
+    if (CompressedBitmap.Num() == 0)
+    {
+        return FUnrealMCPCommonUtils::CreateErrorResponse(TEXT("Failed to compress screenshot data"));
+    }
+
+    if (!FFileHelper::SaveArrayToFile(CompressedBitmap, *ScreenshotPath))
+    {
+        return FUnrealMCPCommonUtils::CreateErrorResponse(
+            FString::Printf(TEXT("Failed to save screenshot to '%s'"), *ScreenshotPath));
+    }
+
+    FString Message = FString::Printf(TEXT("Screenshot captured successfully to '%s'"), *ScreenshotPath);
+    if (Target == TEXT("editor") && !bShowUI)
+    {
+        Message += TEXT(". 'show_ui' is ignored for editor target and UI is always included");
+    }
+    else if (Target == TEXT("viewport") && bShowUI)
+    {
+        Message += TEXT(". Viewport capture includes UI overlays only when rendered into the viewport");
+    }
+
+    TSharedPtr<FJsonObject> ResultObj = MakeShared<FJsonObject>();
+    ResultObj->SetBoolField(TEXT("success"), true);
+    ResultObj->SetStringField(TEXT("message"), Message);
+    ResultObj->SetStringField(TEXT("screenshot_path"), ScreenshotPath);
+    ResultObj->SetStringField(TEXT("target"), Target);
+    ResultObj->SetNumberField(TEXT("width"), Width);
+    ResultObj->SetNumberField(TEXT("height"), Height);
+    return ResultObj;
+}
+
 TSharedPtr<FJsonObject> FUnrealMCPEditorCommands::HandleTakeScreenshot(const TSharedPtr<FJsonObject>& Params)
 {
-    // Get file path parameter
-    FString FilePath;
-    if (!Params->TryGetStringField(TEXT("filepath"), FilePath))
+    FString LegacyFilePath;
+    if (!Params->TryGetStringField(TEXT("filepath"), LegacyFilePath))
     {
         return FUnrealMCPCommonUtils::CreateErrorResponse(TEXT("Missing 'filepath' parameter"));
     }
-    
-    // Ensure the file path has a proper extension
-    if (!FilePath.EndsWith(TEXT(".png")))
+
+    TSharedPtr<FJsonObject> NormalizedParams = MakeShared<FJsonObject>();
+    NormalizedParams->SetStringField(TEXT("target"), TEXT("viewport"));
+    NormalizedParams->SetStringField(TEXT("file_path"), LegacyFilePath);
+
+    bool bShowUI = true;
+    if (Params->TryGetBoolField(TEXT("show_ui"), bShowUI))
     {
-        FilePath += TEXT(".png");
+        NormalizedParams->SetBoolField(TEXT("show_ui"), bShowUI);
     }
 
-    // Get the active viewport
-    if (GEditor && GEditor->GetActiveViewport())
+    const TSharedPtr<FJsonObject>* ResolutionObject = nullptr;
+    if (Params->TryGetObjectField(TEXT("resolution"), ResolutionObject) && ResolutionObject && ResolutionObject->IsValid())
     {
-        FViewport* Viewport = GEditor->GetActiveViewport();
-        TArray<FColor> Bitmap;
-        FIntRect ViewportRect(0, 0, Viewport->GetSizeXY().X, Viewport->GetSizeXY().Y);
-        
-        if (Viewport->ReadPixels(Bitmap, FReadSurfaceDataFlags(), ViewportRect))
-        {
-            TArray<uint8> CompressedBitmap;
-            FImageUtils::CompressImageArray(Viewport->GetSizeXY().X, Viewport->GetSizeXY().Y, Bitmap, CompressedBitmap);
-            
-            if (FFileHelper::SaveArrayToFile(CompressedBitmap, *FilePath))
-            {
-                TSharedPtr<FJsonObject> ResultObj = MakeShared<FJsonObject>();
-                ResultObj->SetStringField(TEXT("filepath"), FilePath);
-                return ResultObj;
-            }
-        }
+        NormalizedParams->SetObjectField(TEXT("resolution"), *ResolutionObject);
     }
-    
-    return FUnrealMCPCommonUtils::CreateErrorResponse(TEXT("Failed to take screenshot"));
-} 
+
+    return HandleCaptureEditorScreenshot(NormalizedParams);
+}
