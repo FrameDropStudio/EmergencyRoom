@@ -5,6 +5,7 @@
 
 // Forward declarations
 class AActor;
+class UActorComponent;
 class UBlueprint;
 class UEdGraph;
 class UEdGraphNode;
@@ -54,6 +55,8 @@ public:
     static UK2Node_Event* FindExistingEventNode(UEdGraph* Graph, const FString& EventName);
 
     // Property utilities
+    static bool HasObjectProperty(UObject* Object, const FString& PropertyName);
+    static UActorComponent* FindActorComponent(AActor* Actor, const FString& ComponentQuery, FString& OutErrorMessage);
     static bool SetObjectProperty(UObject* Object, const FString& PropertyName, 
                                  const TSharedPtr<FJsonValue>& Value, FString& OutErrorMessage);
 }; 

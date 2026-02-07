@@ -50,6 +50,7 @@
 #include "GameFramework/InputSettings.h"
 #include "EditorSubsystem.h"
 #include "Subsystems/EditorActorSubsystem.h"
+#include "Containers/Ticker.h"
 // Include our new command handler classes
 #include "Commands/UnrealMCPEditorCommands.h"
 #include "Commands/UnrealMCPBlueprintCommands.h"
@@ -204,58 +205,62 @@ void UUnrealMCPBridge::StopServer()
 FString UUnrealMCPBridge::ExecuteCommand(const FString& CommandType, const TSharedPtr<FJsonObject>& Params)
 {
     UE_LOG(LogTemp, Display, TEXT("UnrealMCPBridge: Executing command: %s"), *CommandType);
-    
-    // Create a promise to wait for the result
-    TPromise<FString> Promise;
-    TFuture<FString> Future = Promise.GetFuture();
-    
-    // Queue execution on Game Thread
-    AsyncTask(ENamedThreads::GameThread, [this, CommandType, Params, Promise = MoveTemp(Promise)]() mutable
+
+    auto SerializeResponse = [](const TSharedPtr<FJsonObject>& InResponse) -> FString
+    {
+        FString ResultString;
+        TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&ResultString);
+        FJsonSerializer::Serialize(InResponse.ToSharedRef(), Writer);
+        return ResultString;
+    };
+
+    auto BuildResponse = [this, &CommandType, &Params]() -> TSharedPtr<FJsonObject>
     {
         TSharedPtr<FJsonObject> ResponseJson = MakeShareable(new FJsonObject);
-        
+
         try
         {
             TSharedPtr<FJsonObject> ResultJson;
-            
+
             if (CommandType == TEXT("ping"))
             {
                 ResultJson = MakeShareable(new FJsonObject);
                 ResultJson->SetStringField(TEXT("message"), TEXT("pong"));
             }
             // Editor Commands (including actor manipulation)
-            else if (CommandType == TEXT("get_actors_in_level") || 
+            else if (CommandType == TEXT("get_actors_in_level") ||
                      CommandType == TEXT("find_actors_by_name") ||
                      CommandType == TEXT("spawn_actor") ||
                      CommandType == TEXT("create_actor") ||
-                     CommandType == TEXT("delete_actor") || 
+                     CommandType == TEXT("delete_actor") ||
                      CommandType == TEXT("set_actor_transform") ||
                      CommandType == TEXT("get_actor_properties") ||
                      CommandType == TEXT("get_actor_full_info") ||
                      CommandType == TEXT("set_actor_property") ||
                      CommandType == TEXT("set_actor_component_property") ||
+                     CommandType == TEXT("fix_invalid_nanite_materials") ||
                      CommandType == TEXT("open_level") ||
                      CommandType == TEXT("spawn_blueprint_actor") ||
-                     CommandType == TEXT("focus_viewport") || 
+                     CommandType == TEXT("focus_viewport") ||
                      CommandType == TEXT("capture_editor_screenshot") ||
                      CommandType == TEXT("take_screenshot"))
             {
                 ResultJson = EditorCommands->HandleCommand(CommandType, Params);
             }
             // Blueprint Commands
-            else if (CommandType == TEXT("create_blueprint") || 
-                     CommandType == TEXT("add_component_to_blueprint") || 
-                     CommandType == TEXT("set_component_property") || 
-                     CommandType == TEXT("set_physics_properties") || 
-                     CommandType == TEXT("compile_blueprint") || 
-                     CommandType == TEXT("set_blueprint_property") || 
+            else if (CommandType == TEXT("create_blueprint") ||
+                     CommandType == TEXT("add_component_to_blueprint") ||
+                     CommandType == TEXT("set_component_property") ||
+                     CommandType == TEXT("set_physics_properties") ||
+                     CommandType == TEXT("compile_blueprint") ||
+                     CommandType == TEXT("set_blueprint_property") ||
                      CommandType == TEXT("set_static_mesh_properties") ||
                      CommandType == TEXT("set_pawn_properties"))
             {
                 ResultJson = BlueprintCommands->HandleCommand(CommandType, Params);
             }
             // Blueprint Node Commands
-            else if (CommandType == TEXT("connect_blueprint_nodes") || 
+            else if (CommandType == TEXT("connect_blueprint_nodes") ||
                      CommandType == TEXT("add_blueprint_get_self_component_reference") ||
                      CommandType == TEXT("add_blueprint_self_reference") ||
                      CommandType == TEXT("find_blueprint_nodes") ||
@@ -286,19 +291,13 @@ FString UUnrealMCPBridge::ExecuteCommand(const FString& CommandType, const TShar
             {
                 ResponseJson->SetStringField(TEXT("status"), TEXT("error"));
                 ResponseJson->SetStringField(TEXT("error"), FString::Printf(TEXT("Unknown command: %s"), *CommandType));
-                
-                FString ResultString;
-                TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&ResultString);
-                FJsonSerializer::Serialize(ResponseJson.ToSharedRef(), Writer);
-                Promise.SetValue(ResultString);
-                return;
+                return ResponseJson;
             }
-            
-            // Check if the result contains an error
+
             bool bSuccess = true;
             FString ErrorMessage;
-            
-            if (ResultJson->HasField(TEXT("success")))
+
+            if (ResultJson.IsValid() && ResultJson->HasField(TEXT("success")))
             {
                 bSuccess = ResultJson->GetBoolField(TEXT("success"));
                 if (!bSuccess && ResultJson->HasField(TEXT("error")))
@@ -306,16 +305,14 @@ FString UUnrealMCPBridge::ExecuteCommand(const FString& CommandType, const TShar
                     ErrorMessage = ResultJson->GetStringField(TEXT("error"));
                 }
             }
-            
+
             if (bSuccess)
             {
-                // Set success status and include the result
                 ResponseJson->SetStringField(TEXT("status"), TEXT("success"));
                 ResponseJson->SetObjectField(TEXT("result"), ResultJson);
             }
             else
             {
-                // Set error status and include the error message
                 ResponseJson->SetStringField(TEXT("status"), TEXT("error"));
                 ResponseJson->SetStringField(TEXT("error"), ErrorMessage);
             }
@@ -325,12 +322,38 @@ FString UUnrealMCPBridge::ExecuteCommand(const FString& CommandType, const TShar
             ResponseJson->SetStringField(TEXT("status"), TEXT("error"));
             ResponseJson->SetStringField(TEXT("error"), UTF8_TO_TCHAR(e.what()));
         }
-        
-        FString ResultString;
-        TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&ResultString);
-        FJsonSerializer::Serialize(ResponseJson.ToSharedRef(), Writer);
-        Promise.SetValue(ResultString);
-    });
-    
+
+        return ResponseJson;
+    };
+
+    TSharedRef<TPromise<FString>, ESPMode::ThreadSafe> Promise = MakeShared<TPromise<FString>, ESPMode::ThreadSafe>();
+    TFuture<FString> Future = Promise->GetFuture();
+
+    // Loading maps while still inside the current task graph tick can trigger teardown assertions.
+    // Defer open_level to the next core ticker tick so world cleanup happens in a safer phase.
+    if (CommandType == TEXT("open_level"))
+    {
+        AsyncTask(ENamedThreads::GameThread, [BuildResponse, SerializeResponse, Promise]()
+        {
+            FTSTicker::GetCoreTicker().AddTicker(
+                FTickerDelegate::CreateLambda([BuildResponse, SerializeResponse, Promise](float)
+                {
+                    const TSharedPtr<FJsonObject> ResponseJson = BuildResponse();
+                    Promise->SetValue(SerializeResponse(ResponseJson));
+                    return false;
+                }),
+                0.0f
+            );
+        });
+    }
+    else
+    {
+        AsyncTask(ENamedThreads::GameThread, [BuildResponse, SerializeResponse, Promise]()
+        {
+            const TSharedPtr<FJsonObject> ResponseJson = BuildResponse();
+            Promise->SetValue(SerializeResponse(ResponseJson));
+        });
+    }
+
     return Future.Get();
 }

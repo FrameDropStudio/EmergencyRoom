@@ -30,6 +30,7 @@
 #include "Engine/BlueprintGeneratedClass.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/EngineTypes.h"
+#include "Materials/MaterialInterface.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "PhysicsEngine/PhysicsAsset.h"
@@ -80,6 +81,123 @@ namespace
 
         const FString Name = EnumType->GetNameStringByValue(Value);
         return Name.IsEmpty() ? FString::FromInt(static_cast<int32>(Value)) : Name;
+    }
+
+    AActor* FindActorByQuery(const FString& ActorQuery, FString& OutErrorMessage)
+    {
+        if (ActorQuery.IsEmpty())
+        {
+            OutErrorMessage = TEXT("Actor query is empty");
+            return nullptr;
+        }
+
+        TArray<AActor*> AllActors;
+        UGameplayStatics::GetAllActorsOfClass(GWorld, AActor::StaticClass(), AllActors);
+
+        TArray<AActor*> ExactMatches;
+        TArray<AActor*> PartialMatches;
+
+        for (AActor* Actor : AllActors)
+        {
+            if (!Actor)
+            {
+                continue;
+            }
+
+            const FString Name = Actor->GetName();
+            const FString Path = Actor->GetPathName();
+#if WITH_EDITOR
+            const FString Label = Actor->GetActorLabel(false);
+#else
+            const FString Label;
+#endif
+
+            if (Name == ActorQuery || Path == ActorQuery || Label == ActorQuery)
+            {
+                ExactMatches.Add(Actor);
+                continue;
+            }
+
+            if (Name.Equals(ActorQuery, ESearchCase::IgnoreCase) ||
+                Path.Equals(ActorQuery, ESearchCase::IgnoreCase) ||
+                Label.Equals(ActorQuery, ESearchCase::IgnoreCase))
+            {
+                ExactMatches.Add(Actor);
+                continue;
+            }
+
+            if (Name.Contains(ActorQuery, ESearchCase::IgnoreCase) ||
+                ActorQuery.Contains(Name, ESearchCase::IgnoreCase) ||
+                Label.Contains(ActorQuery, ESearchCase::IgnoreCase))
+            {
+                PartialMatches.Add(Actor);
+            }
+        }
+
+        const TArray<AActor*>& Candidates = ExactMatches.Num() > 0 ? ExactMatches : PartialMatches;
+        if (Candidates.Num() == 1)
+        {
+            return Candidates[0];
+        }
+
+        if (Candidates.Num() > 1)
+        {
+            FString CandidateList;
+            for (AActor* Candidate : Candidates)
+            {
+                if (!CandidateList.IsEmpty())
+                {
+                    CandidateList += TEXT(", ");
+                }
+                CandidateList += Candidate->GetName();
+            }
+
+            OutErrorMessage = FString::Printf(TEXT("Actor query '%s' is ambiguous. Matches: %s"), *ActorQuery, *CandidateList);
+            return nullptr;
+        }
+
+        OutErrorMessage = FString::Printf(TEXT("Actor not found: %s"), *ActorQuery);
+        return nullptr;
+    }
+
+    void MarkObjectEdited(UObject* TargetObject)
+    {
+#if WITH_EDITOR
+        if (!TargetObject)
+        {
+            return;
+        }
+
+        TargetObject->Modify();
+
+        if (UPrimitiveComponent* PrimitiveComponent = Cast<UPrimitiveComponent>(TargetObject))
+        {
+            PrimitiveComponent->MarkRenderStateDirty();
+        }
+
+        if (UActorComponent* Component = Cast<UActorComponent>(TargetObject))
+        {
+            Component->PostEditChange();
+            Component->MarkPackageDirty();
+
+            if (AActor* Owner = Component->GetOwner())
+            {
+                Owner->Modify();
+                Owner->PostEditChange();
+                Owner->MarkPackageDirty();
+            }
+            return;
+        }
+
+        if (AActor* Actor = Cast<AActor>(TargetObject))
+        {
+            Actor->PostEditChange();
+            Actor->MarkPackageDirty();
+            return;
+        }
+
+        TargetObject->MarkPackageDirty();
+#endif
     }
 
     struct FActorFullInfoStats
@@ -642,6 +760,10 @@ TSharedPtr<FJsonObject> FUnrealMCPEditorCommands::HandleCommand(const FString& C
     {
         return HandleSetActorComponentProperty(Params);
     }
+    else if (CommandType == TEXT("fix_invalid_nanite_materials"))
+    {
+        return HandleFixInvalidNaniteMaterials(Params);
+    }
     else if (CommandType == TEXT("open_level"))
     {
         return HandleOpenLevel(Params);
@@ -1169,65 +1291,171 @@ TSharedPtr<FJsonObject> FUnrealMCPEditorCommands::HandleGetActorFullInfo(const T
 
 TSharedPtr<FJsonObject> FUnrealMCPEditorCommands::HandleSetActorProperty(const TSharedPtr<FJsonObject>& Params)
 {
-    // Get actor name
     FString ActorName;
     if (!Params->TryGetStringField(TEXT("name"), ActorName))
     {
         return FUnrealMCPCommonUtils::CreateErrorResponse(TEXT("Missing 'name' parameter"));
     }
 
-    // Find the actor
-    AActor* TargetActor = nullptr;
-    TArray<AActor*> AllActors;
-    UGameplayStatics::GetAllActorsOfClass(GWorld, AActor::StaticClass(), AllActors);
-    
-    for (AActor* Actor : AllActors)
-    {
-        if (Actor && Actor->GetName() == ActorName)
-        {
-            TargetActor = Actor;
-            break;
-        }
-    }
-
+    FString ActorLookupError;
+    AActor* TargetActor = FindActorByQuery(ActorName, ActorLookupError);
     if (!TargetActor)
     {
-        return FUnrealMCPCommonUtils::CreateErrorResponse(FString::Printf(TEXT("Actor not found: %s"), *ActorName));
+        return FUnrealMCPCommonUtils::CreateErrorResponse(ActorLookupError);
     }
 
-    // Get property name
     FString PropertyName;
     if (!Params->TryGetStringField(TEXT("property_name"), PropertyName))
     {
         return FUnrealMCPCommonUtils::CreateErrorResponse(TEXT("Missing 'property_name' parameter"));
     }
 
-    // Get property value
     if (!Params->HasField(TEXT("property_value")))
     {
         return FUnrealMCPCommonUtils::CreateErrorResponse(TEXT("Missing 'property_value' parameter"));
     }
-    
+
     TSharedPtr<FJsonValue> PropertyValue = Params->Values.FindRef(TEXT("property_value"));
-    
-    // Set the property using our utility function
-    FString ErrorMessage;
-    if (FUnrealMCPCommonUtils::SetObjectProperty(TargetActor, PropertyName, PropertyValue, ErrorMessage))
+
+    auto BuildSuccessResult = [&](UObject* TargetObject, const FString& TargetType, const FString& ResolvedProperty) -> TSharedPtr<FJsonObject>
     {
-        // Property set successfully
         TSharedPtr<FJsonObject> ResultObj = MakeShared<FJsonObject>();
-        ResultObj->SetStringField(TEXT("actor"), ActorName);
-        ResultObj->SetStringField(TEXT("property"), PropertyName);
         ResultObj->SetBoolField(TEXT("success"), true);
-        
-        // Also include the full actor details
+        ResultObj->SetStringField(TEXT("actor"), TargetActor->GetName());
+        ResultObj->SetStringField(TEXT("target_type"), TargetType);
+        ResultObj->SetStringField(TEXT("target_name"), TargetObject ? TargetObject->GetName() : TEXT("<null>"));
+        ResultObj->SetStringField(TEXT("property"), ResolvedProperty);
         ResultObj->SetObjectField(TEXT("actor_details"), FUnrealMCPCommonUtils::ActorToJsonObject(TargetActor, true));
         return ResultObj;
-    }
-    else
+    };
+
+    auto TrySetProperty = [&](UObject* TargetObject, const FString& RequestedProperty, FString& OutFailureReason) -> bool
     {
-        return FUnrealMCPCommonUtils::CreateErrorResponse(ErrorMessage);
+        if (!TargetObject)
+        {
+            OutFailureReason = TEXT("Target object is null");
+            return false;
+        }
+
+        if (!FUnrealMCPCommonUtils::SetObjectProperty(TargetObject, RequestedProperty, PropertyValue, OutFailureReason))
+        {
+            return false;
+        }
+
+        MarkObjectEdited(TargetObject);
+        return true;
+    };
+
+    FString ExplicitComponentQuery;
+    Params->TryGetStringField(TEXT("component_name"), ExplicitComponentQuery);
+    ExplicitComponentQuery.TrimStartAndEndInline();
+
+    if (!ExplicitComponentQuery.IsEmpty())
+    {
+        FString ComponentLookupError;
+        UActorComponent* TargetComponent = FUnrealMCPCommonUtils::FindActorComponent(TargetActor, ExplicitComponentQuery, ComponentLookupError);
+        if (!TargetComponent)
+        {
+            return FUnrealMCPCommonUtils::CreateErrorResponse(ComponentLookupError);
+        }
+
+        FString ComponentSetError;
+        if (!TrySetProperty(TargetComponent, PropertyName, ComponentSetError))
+        {
+            return FUnrealMCPCommonUtils::CreateErrorResponse(ComponentSetError);
+        }
+
+        return BuildSuccessResult(TargetComponent, TEXT("component"), PropertyName);
     }
+
+    const int32 DotIndex = PropertyName.Find(TEXT("."));
+    if (DotIndex > 0)
+    {
+        const FString ComponentQuery = PropertyName.Left(DotIndex);
+        const FString NestedProperty = PropertyName.Mid(DotIndex + 1);
+        if (!ComponentQuery.IsEmpty() && !NestedProperty.IsEmpty())
+        {
+            FString ComponentLookupError;
+            if (UActorComponent* ComponentFromPath = FUnrealMCPCommonUtils::FindActorComponent(TargetActor, ComponentQuery, ComponentLookupError))
+            {
+                FString SetError;
+                if (!TrySetProperty(ComponentFromPath, NestedProperty, SetError))
+                {
+                    return FUnrealMCPCommonUtils::CreateErrorResponse(SetError);
+                }
+
+                return BuildSuccessResult(ComponentFromPath, TEXT("component"), NestedProperty);
+            }
+        }
+    }
+
+    FString ActorSetError;
+    if (TrySetProperty(TargetActor, PropertyName, ActorSetError))
+    {
+        return BuildSuccessResult(TargetActor, TEXT("actor"), PropertyName);
+    }
+
+    if (!ActorSetError.Contains(TEXT("Property not found"), ESearchCase::IgnoreCase))
+    {
+        return FUnrealMCPCommonUtils::CreateErrorResponse(ActorSetError);
+    }
+
+    if (USceneComponent* RootComponent = TargetActor->GetRootComponent())
+    {
+        if (FUnrealMCPCommonUtils::HasObjectProperty(RootComponent, PropertyName))
+        {
+            FString RootSetError;
+            if (!TrySetProperty(RootComponent, PropertyName, RootSetError))
+            {
+                return FUnrealMCPCommonUtils::CreateErrorResponse(RootSetError);
+            }
+
+            return BuildSuccessResult(RootComponent, TEXT("root_component"), PropertyName);
+        }
+    }
+
+    TInlineComponentArray<UActorComponent*> Components(TargetActor);
+    TArray<UActorComponent*> MatchingComponents;
+    for (UActorComponent* Component : Components)
+    {
+        if (Component && FUnrealMCPCommonUtils::HasObjectProperty(Component, PropertyName))
+        {
+            MatchingComponents.Add(Component);
+        }
+    }
+
+    if (MatchingComponents.Num() == 1)
+    {
+        FString ComponentSetError;
+        if (!TrySetProperty(MatchingComponents[0], PropertyName, ComponentSetError))
+        {
+            return FUnrealMCPCommonUtils::CreateErrorResponse(ComponentSetError);
+        }
+
+        return BuildSuccessResult(MatchingComponents[0], TEXT("component_auto"), PropertyName);
+    }
+
+    if (MatchingComponents.Num() > 1)
+    {
+        FString Candidates;
+        for (UActorComponent* Component : MatchingComponents)
+        {
+            if (!Candidates.IsEmpty())
+            {
+                Candidates += TEXT(", ");
+            }
+            Candidates += FString::Printf(TEXT("%s(%s)"), *Component->GetName(), *Component->GetClass()->GetName());
+        }
+
+        return FUnrealMCPCommonUtils::CreateErrorResponse(
+            FString::Printf(
+                TEXT("Property '%s' exists on multiple components of actor '%s'. Provide 'component_name'. Candidates: %s"),
+                *PropertyName,
+                *TargetActor->GetName(),
+                *Candidates));
+    }
+
+    return FUnrealMCPCommonUtils::CreateErrorResponse(ActorSetError);
 }
 
 TSharedPtr<FJsonObject> FUnrealMCPEditorCommands::HandleSetActorComponentProperty(const TSharedPtr<FJsonObject>& Params)
@@ -1255,67 +1483,18 @@ TSharedPtr<FJsonObject> FUnrealMCPEditorCommands::HandleSetActorComponentPropert
         return FUnrealMCPCommonUtils::CreateErrorResponse(TEXT("Missing 'property_value' parameter"));
     }
 
-    AActor* TargetActor = nullptr;
-    TArray<AActor*> AllActors;
-    UGameplayStatics::GetAllActorsOfClass(GWorld, AActor::StaticClass(), AllActors);
-    for (AActor* Actor : AllActors)
-    {
-        if (Actor && Actor->GetName() == ActorName)
-        {
-            TargetActor = Actor;
-            break;
-        }
-    }
-
+    FString ActorLookupError;
+    AActor* TargetActor = FindActorByQuery(ActorName, ActorLookupError);
     if (!TargetActor)
     {
-        return FUnrealMCPCommonUtils::CreateErrorResponse(FString::Printf(TEXT("Actor not found: %s"), *ActorName));
+        return FUnrealMCPCommonUtils::CreateErrorResponse(ActorLookupError);
     }
 
-    UActorComponent* TargetComponent = nullptr;
-    TInlineComponentArray<UActorComponent*> Components(TargetActor);
-    for (UActorComponent* Component : Components)
-    {
-        if (!Component)
-        {
-            continue;
-        }
-
-        const FString ExistingName = Component->GetName();
-        if (ExistingName == ComponentName)
-        {
-            TargetComponent = Component;
-            break;
-        }
-    }
-
+    FString ComponentLookupError;
+    UActorComponent* TargetComponent = FUnrealMCPCommonUtils::FindActorComponent(TargetActor, ComponentName, ComponentLookupError);
     if (!TargetComponent)
     {
-        for (UActorComponent* Component : Components)
-        {
-            if (!Component)
-            {
-                continue;
-            }
-
-            const FString ExistingName = Component->GetName();
-            const bool bLikelyMatch =
-                ExistingName.Equals(ComponentName, ESearchCase::IgnoreCase) ||
-                ExistingName.Contains(ComponentName, ESearchCase::IgnoreCase) ||
-                ComponentName.Contains(ExistingName, ESearchCase::IgnoreCase);
-
-            if (bLikelyMatch)
-            {
-                TargetComponent = Component;
-                break;
-            }
-        }
-    }
-
-    if (!TargetComponent)
-    {
-        return FUnrealMCPCommonUtils::CreateErrorResponse(
-            FString::Printf(TEXT("Component '%s' not found on actor '%s'"), *ComponentName, *ActorName));
+        return FUnrealMCPCommonUtils::CreateErrorResponse(ComponentLookupError);
     }
 
     TSharedPtr<FJsonValue> PropertyValue = Params->Values.FindRef(TEXT("property_value"));
@@ -1325,11 +1504,275 @@ TSharedPtr<FJsonObject> FUnrealMCPEditorCommands::HandleSetActorComponentPropert
         return FUnrealMCPCommonUtils::CreateErrorResponse(ErrorMessage);
     }
 
+    MarkObjectEdited(TargetComponent);
+
     TSharedPtr<FJsonObject> ResultObj = MakeShared<FJsonObject>();
     ResultObj->SetBoolField(TEXT("success"), true);
     ResultObj->SetStringField(TEXT("actor"), ActorName);
     ResultObj->SetStringField(TEXT("component"), TargetComponent->GetName());
     ResultObj->SetStringField(TEXT("property"), PropertyName);
+    return ResultObj;
+}
+
+TSharedPtr<FJsonObject> FUnrealMCPEditorCommands::HandleFixInvalidNaniteMaterials(const TSharedPtr<FJsonObject>& Params)
+{
+    bool bDryRun = false;
+    Params->TryGetBoolField(TEXT("dry_run"), bDryRun);
+
+    bool bSaveDirtyPackages = false;
+    Params->TryGetBoolField(TEXT("save_dirty_packages"), bSaveDirtyPackages);
+
+    bool bOnlyIfNaniteEnabled = true;
+    Params->TryGetBoolField(TEXT("only_if_nanite_enabled"), bOnlyIfNaniteEnabled);
+
+    int32 MaxResultEntries = 200;
+    if (Params->HasTypedField<EJson::Number>(TEXT("max_result_entries")))
+    {
+        MaxResultEntries = FMath::Max(0, static_cast<int32>(Params->GetNumberField(TEXT("max_result_entries"))));
+    }
+
+    FString ActorNameFilter;
+    Params->TryGetStringField(TEXT("actor_name_filter"), ActorNameFilter);
+    ActorNameFilter.TrimStartAndEndInline();
+
+    auto ParseStringFilters = [&](const TCHAR* FieldName, TArray<FString>& OutFilters)
+    {
+        OutFilters.Reset();
+
+        FString SingleValue;
+        if (Params->TryGetStringField(FieldName, SingleValue))
+        {
+            SingleValue.TrimStartAndEndInline();
+            if (!SingleValue.IsEmpty())
+            {
+                OutFilters.Add(SingleValue);
+            }
+            return;
+        }
+
+        const TArray<TSharedPtr<FJsonValue>>* ArrayValue = nullptr;
+        if (!Params->TryGetArrayField(FieldName, ArrayValue) || !ArrayValue)
+        {
+            return;
+        }
+
+        for (const TSharedPtr<FJsonValue>& Entry : *ArrayValue)
+        {
+            if (!Entry.IsValid() || Entry->Type != EJson::String)
+            {
+                continue;
+            }
+
+            FString Filter = Entry->AsString();
+            Filter.TrimStartAndEndInline();
+            if (!Filter.IsEmpty())
+            {
+                OutFilters.Add(Filter);
+            }
+        }
+    };
+
+    TArray<FString> MeshNameFilters;
+    TArray<FString> MaterialNameFilters;
+    ParseStringFilters(TEXT("mesh_name_filters"), MeshNameFilters);
+    ParseStringFilters(TEXT("material_name_filters"), MaterialNameFilters);
+
+    auto MatchesAnyFilter = [](const FString& Candidate, const TArray<FString>& Filters) -> bool
+    {
+        if (Filters.Num() == 0)
+        {
+            return true;
+        }
+
+        for (const FString& Filter : Filters)
+        {
+            if (Candidate.Contains(Filter, ESearchCase::IgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    };
+
+    auto MatchesActorFilter = [&](AActor* Actor) -> bool
+    {
+        if (ActorNameFilter.IsEmpty() || !Actor)
+        {
+            return true;
+        }
+
+        const FString ActorName = Actor->GetName();
+        const FString ActorPath = Actor->GetPathName();
+#if WITH_EDITOR
+        const FString ActorLabel = Actor->GetActorLabel(false);
+#else
+        const FString ActorLabel;
+#endif
+
+        return ActorName.Contains(ActorNameFilter, ESearchCase::IgnoreCase) ||
+            ActorPath.Contains(ActorNameFilter, ESearchCase::IgnoreCase) ||
+            ActorLabel.Contains(ActorNameFilter, ESearchCase::IgnoreCase);
+    };
+
+    int32 ScannedActors = 0;
+    int32 ScannedComponents = 0;
+    int32 MatchedComponents = 0;
+    int32 UpdatedComponents = 0;
+    int32 AlreadyDisallowedComponents = 0;
+
+    TArray<TSharedPtr<FJsonValue>> MatchEntries;
+
+    TArray<AActor*> AllActors;
+    UGameplayStatics::GetAllActorsOfClass(GWorld, AActor::StaticClass(), AllActors);
+
+    for (AActor* Actor : AllActors)
+    {
+        if (!Actor || !MatchesActorFilter(Actor))
+        {
+            continue;
+        }
+
+        ScannedActors++;
+
+        TInlineComponentArray<UStaticMeshComponent*> StaticMeshComponents(Actor);
+        for (UStaticMeshComponent* StaticMeshComponent : StaticMeshComponents)
+        {
+            ScannedComponents++;
+
+            if (!StaticMeshComponent)
+            {
+                continue;
+            }
+
+            UStaticMesh* StaticMesh = StaticMeshComponent->GetStaticMesh();
+            if (!StaticMesh)
+            {
+                continue;
+            }
+
+            const FString MeshName = StaticMesh->GetName();
+            const FString MeshPath = StaticMesh->GetPathName();
+            if (MeshNameFilters.Num() > 0 &&
+                !MatchesAnyFilter(MeshName, MeshNameFilters) &&
+                !MatchesAnyFilter(MeshPath, MeshNameFilters))
+            {
+                continue;
+            }
+
+            if (bOnlyIfNaniteEnabled && !StaticMesh->IsNaniteEnabled())
+            {
+                continue;
+            }
+
+            bool bHasInvalidMaterial = false;
+            TArray<TSharedPtr<FJsonValue>> InvalidMaterialEntries;
+            const int32 MaterialSlotCount = StaticMeshComponent->GetNumMaterials();
+
+            for (int32 MaterialIndex = 0; MaterialIndex < MaterialSlotCount; ++MaterialIndex)
+            {
+                UMaterialInterface* MaterialInterface = StaticMeshComponent->GetMaterial(MaterialIndex);
+                if (!MaterialInterface)
+                {
+                    continue;
+                }
+
+                const FString MaterialName = MaterialInterface->GetName();
+                const FString MaterialPath = MaterialInterface->GetPathName();
+                if (MaterialNameFilters.Num() > 0 &&
+                    !MatchesAnyFilter(MaterialName, MaterialNameFilters) &&
+                    !MatchesAnyFilter(MaterialPath, MaterialNameFilters))
+                {
+                    continue;
+                }
+
+                const EBlendMode BlendMode = MaterialInterface->GetBlendMode();
+                const bool bSupportsNanite = BlendMode == BLEND_Opaque || BlendMode == BLEND_Masked;
+                if (bSupportsNanite)
+                {
+                    continue;
+                }
+
+                bHasInvalidMaterial = true;
+
+                TSharedPtr<FJsonObject> MaterialObj = MakeShared<FJsonObject>();
+                MaterialObj->SetNumberField(TEXT("slot_index"), MaterialIndex);
+                MaterialObj->SetStringField(TEXT("name"), MaterialName);
+                MaterialObj->SetStringField(TEXT("path"), MaterialPath);
+                MaterialObj->SetStringField(TEXT("blend_mode"), GetEnumValueName(StaticEnum<EBlendMode>(), static_cast<int64>(BlendMode)));
+                InvalidMaterialEntries.Add(MakeShared<FJsonValueObject>(MaterialObj));
+            }
+
+            if (!bHasInvalidMaterial)
+            {
+                continue;
+            }
+
+            MatchedComponents++;
+
+            FString Action;
+            if (StaticMeshComponent->bDisallowNanite)
+            {
+                AlreadyDisallowedComponents++;
+                Action = TEXT("already_disallowed");
+            }
+            else if (bDryRun)
+            {
+                Action = TEXT("would_update");
+            }
+            else
+            {
+                StaticMeshComponent->Modify();
+                StaticMeshComponent->bDisallowNanite = true;
+                StaticMeshComponent->MarkRenderStateDirty();
+                StaticMeshComponent->MarkPackageDirty();
+                Actor->MarkPackageDirty();
+                UpdatedComponents++;
+                Action = TEXT("updated");
+            }
+
+            if (MatchEntries.Num() < MaxResultEntries)
+            {
+                TSharedPtr<FJsonObject> EntryObj = MakeShared<FJsonObject>();
+                EntryObj->SetStringField(TEXT("actor"), Actor->GetName());
+                EntryObj->SetStringField(TEXT("component"), StaticMeshComponent->GetName());
+                EntryObj->SetStringField(TEXT("mesh_name"), MeshName);
+                EntryObj->SetStringField(TEXT("mesh_path"), MeshPath);
+                EntryObj->SetStringField(TEXT("action"), Action);
+                EntryObj->SetArrayField(TEXT("invalid_materials"), InvalidMaterialEntries);
+                MatchEntries.Add(MakeShared<FJsonValueObject>(EntryObj));
+            }
+        }
+    }
+
+    bool bSaveAttempted = false;
+    bool bSaveSucceeded = false;
+    if (!bDryRun && bSaveDirtyPackages)
+    {
+        bSaveAttempted = true;
+        bSaveSucceeded = FEditorFileUtils::SaveDirtyPackages(
+            false, // bPromptUserToSave
+            true,  // bSaveMapPackages
+            false, // bSaveContentPackages
+            true,  // bFastSave
+            false, // bNotifyNoPackagesSaved
+            false  // bCanBeDeclined
+        );
+    }
+
+    TSharedPtr<FJsonObject> ResultObj = MakeShared<FJsonObject>();
+    ResultObj->SetBoolField(TEXT("success"), true);
+    ResultObj->SetBoolField(TEXT("dry_run"), bDryRun);
+    ResultObj->SetBoolField(TEXT("save_attempted"), bSaveAttempted);
+    ResultObj->SetBoolField(TEXT("save_succeeded"), bSaveSucceeded);
+    ResultObj->SetNumberField(TEXT("scanned_actors"), ScannedActors);
+    ResultObj->SetNumberField(TEXT("scanned_components"), ScannedComponents);
+    ResultObj->SetNumberField(TEXT("matched_components"), MatchedComponents);
+    ResultObj->SetNumberField(TEXT("updated_components"), UpdatedComponents);
+    ResultObj->SetNumberField(TEXT("already_disallowed_components"), AlreadyDisallowedComponents);
+    ResultObj->SetBoolField(TEXT("result_truncated"), MatchEntries.Num() < MatchedComponents);
+    ResultObj->SetArrayField(TEXT("matches"), MatchEntries);
+
     return ResultObj;
 }
 

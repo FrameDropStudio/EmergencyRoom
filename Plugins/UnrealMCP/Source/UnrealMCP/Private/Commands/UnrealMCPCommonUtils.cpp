@@ -15,8 +15,11 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/LightComponent.h"
 #include "Components/PrimitiveComponent.h"
+#include "Components/ActorComponent.h"
 #include "Components/SceneComponent.h"
 #include "UObject/UObjectIterator.h"
+#include "UObject/SoftObjectPath.h"
+#include "UObject/UnrealType.h"
 #include "Engine/Selection.h"
 #include "EditorAssetLibrary.h"
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -594,6 +597,18 @@ UK2Node_Event* FUnrealMCPCommonUtils::FindExistingEventNode(UEdGraph* Graph, con
     return nullptr;
 }
 
+namespace
+{
+    bool ResolvePropertyPath(
+        UObject* RootObject,
+        const FString& PropertyPath,
+        FProperty*& OutProperty,
+        void*& OutPropertyAddress,
+        FString& OutErrorMessage);
+
+    bool SetPropertyValueFromJson(FProperty* Property, void* PropertyAddress, const TSharedPtr<FJsonValue>& JsonValue, FString& OutErrorMessage);
+}
+
 bool FUnrealMCPCommonUtils::SetObjectProperty(UObject* Object, const FString& PropertyName, 
                                      const TSharedPtr<FJsonValue>& Value, FString& OutErrorMessage)
 {
@@ -603,192 +618,1187 @@ bool FUnrealMCPCommonUtils::SetObjectProperty(UObject* Object, const FString& Pr
         return false;
     }
 
-    FProperty* Property = Object->GetClass()->FindPropertyByName(*PropertyName);
-    if (!Property)
+    FProperty* ResolvedProperty = nullptr;
+    void* ResolvedPropertyAddress = nullptr;
+    if (!ResolvePropertyPath(Object, PropertyName, ResolvedProperty, ResolvedPropertyAddress, OutErrorMessage))
     {
-        OutErrorMessage = FString::Printf(TEXT("Property not found: %s"), *PropertyName);
         return false;
     }
 
-    void* PropertyAddr = Property->ContainerPtrToValuePtr<void>(Object);
-    
-    // Handle different property types
-    if (Property->IsA<FBoolProperty>())
+    return SetPropertyValueFromJson(ResolvedProperty, ResolvedPropertyAddress, Value, OutErrorMessage);
+}
+
+bool FUnrealMCPCommonUtils::HasObjectProperty(UObject* Object, const FString& PropertyName)
+{
+    FString ErrorMessage;
+    FProperty* Property = nullptr;
+    void* PropertyAddress = nullptr;
+    return ResolvePropertyPath(Object, PropertyName, Property, PropertyAddress, ErrorMessage);
+}
+
+UActorComponent* FUnrealMCPCommonUtils::FindActorComponent(AActor* Actor, const FString& ComponentQuery, FString& OutErrorMessage)
+{
+    if (!Actor)
     {
-        ((FBoolProperty*)Property)->SetPropertyValue(PropertyAddr, Value->AsBool());
-        return true;
+        OutErrorMessage = TEXT("Invalid actor");
+        return nullptr;
     }
-    else if (Property->IsA<FIntProperty>())
+
+    FString Query = ComponentQuery;
+    Query.TrimStartAndEndInline();
+    const FString QueryWithoutUPrefix = Query.StartsWith(TEXT("U")) ? Query.Mid(1) : Query;
+
+    if (Query.IsEmpty() || Query.Equals(TEXT("Root"), ESearchCase::IgnoreCase) || Query.Equals(TEXT("RootComponent"), ESearchCase::IgnoreCase))
     {
-        int32 IntValue = static_cast<int32>(Value->AsNumber());
-        FIntProperty* IntProperty = CastField<FIntProperty>(Property);
-        if (IntProperty)
+        return Actor->GetRootComponent();
+    }
+
+    TInlineComponentArray<UActorComponent*> Components(Actor);
+    TArray<UActorComponent*> ExactMatches;
+    TArray<UActorComponent*> PartialMatches;
+
+    auto MatchesClassName = [&Query, &QueryWithoutUPrefix](const UActorComponent* Component) -> bool
+    {
+        const FString ClassName = Component->GetClass()->GetName();
+        const FString ClassWithoutUPrefix = ClassName.StartsWith(TEXT("U")) ? ClassName.Mid(1) : ClassName;
+        return ClassName.Equals(Query, ESearchCase::IgnoreCase) ||
+            ClassWithoutUPrefix.Equals(Query, ESearchCase::IgnoreCase) ||
+            ClassName.Equals(QueryWithoutUPrefix, ESearchCase::IgnoreCase) ||
+            ClassWithoutUPrefix.Equals(QueryWithoutUPrefix, ESearchCase::IgnoreCase);
+    };
+
+    for (UActorComponent* Component : Components)
+    {
+        if (!Component)
         {
-            IntProperty->SetPropertyValue_InContainer(Object, IntValue);
-            return true;
+            continue;
+        }
+
+        const FString ComponentName = Component->GetName();
+        const bool bExactNameMatch = ComponentName.Equals(Query, ESearchCase::IgnoreCase);
+        const bool bExactPathMatch = Component->GetPathName().Equals(Query, ESearchCase::IgnoreCase);
+        const bool bExactClassMatch = MatchesClassName(Component);
+
+        if (bExactNameMatch || bExactPathMatch || bExactClassMatch)
+        {
+            ExactMatches.Add(Component);
+            continue;
+        }
+
+        const bool bPartialMatch =
+            ComponentName.Contains(Query, ESearchCase::IgnoreCase) ||
+            Query.Contains(ComponentName, ESearchCase::IgnoreCase) ||
+            Component->GetClass()->GetName().Contains(Query, ESearchCase::IgnoreCase);
+
+        if (bPartialMatch)
+        {
+            PartialMatches.Add(Component);
         }
     }
-    else if (Property->IsA<FFloatProperty>())
+
+    const TArray<UActorComponent*>& CandidateMatches = ExactMatches.Num() > 0 ? ExactMatches : PartialMatches;
+    if (CandidateMatches.Num() == 1)
     {
-        ((FFloatProperty*)Property)->SetPropertyValue(PropertyAddr, Value->AsNumber());
-        return true;
+        return CandidateMatches[0];
     }
-    else if (Property->IsA<FStrProperty>())
+
+    if (CandidateMatches.Num() > 1)
     {
-        ((FStrProperty*)Property)->SetPropertyValue(PropertyAddr, Value->AsString());
-        return true;
-    }
-    else if (Property->IsA<FByteProperty>())
-    {
-        FByteProperty* ByteProp = CastField<FByteProperty>(Property);
-        UEnum* EnumDef = ByteProp ? ByteProp->GetIntPropertyEnum() : nullptr;
-        
-        // If this is a TEnumAsByte property (has associated enum)
-        if (EnumDef)
+        FString CandidateDescription;
+        for (UActorComponent* Candidate : CandidateMatches)
         {
-            // Handle numeric value
-            if (Value->Type == EJson::Number)
+            if (!CandidateDescription.IsEmpty())
             {
-                uint8 ByteValue = static_cast<uint8>(Value->AsNumber());
-                ByteProp->SetPropertyValue(PropertyAddr, ByteValue);
-                
-                UE_LOG(LogTemp, Display, TEXT("Setting enum property %s to numeric value: %d"), 
-                      *PropertyName, ByteValue);
+                CandidateDescription += TEXT(", ");
+            }
+            CandidateDescription += FString::Printf(TEXT("%s(%s)"), *Candidate->GetName(), *Candidate->GetClass()->GetName());
+        }
+
+        OutErrorMessage = FString::Printf(
+            TEXT("Component query '%s' is ambiguous on actor '%s'. Matches: %s"),
+            *ComponentQuery,
+            *Actor->GetName(),
+            *CandidateDescription);
+        return nullptr;
+    }
+
+    FString AvailableComponents;
+    for (UActorComponent* Component : Components)
+    {
+        if (!AvailableComponents.IsEmpty())
+        {
+            AvailableComponents += TEXT(", ");
+        }
+        AvailableComponents += FString::Printf(TEXT("%s(%s)"), *Component->GetName(), *Component->GetClass()->GetName());
+    }
+
+    OutErrorMessage = FString::Printf(
+        TEXT("Component '%s' not found on actor '%s'. Available components: %s"),
+        *ComponentQuery,
+        *Actor->GetName(),
+        *AvailableComponents);
+    return nullptr;
+}
+
+namespace
+{
+    struct FPropertyPathSegment
+    {
+        FString Name;
+        bool bHasArrayIndex = false;
+        int32 ArrayIndex = INDEX_NONE;
+    };
+
+    bool TryGetStringLikeValue(const TSharedPtr<FJsonValue>& JsonValue, FString& OutString)
+    {
+        if (!JsonValue.IsValid())
+        {
+            return false;
+        }
+
+        if (JsonValue->Type == EJson::String)
+        {
+            OutString = JsonValue->AsString();
+            return true;
+        }
+
+        if (JsonValue->Type == EJson::Number)
+        {
+            OutString = LexToString(JsonValue->AsNumber());
+            return true;
+        }
+
+        if (JsonValue->Type == EJson::Boolean)
+        {
+            OutString = JsonValue->AsBool() ? TEXT("true") : TEXT("false");
+            return true;
+        }
+
+        return false;
+    }
+
+    bool IsJsonNullLike(const TSharedPtr<FJsonValue>& JsonValue)
+    {
+        if (!JsonValue.IsValid() || JsonValue->Type == EJson::Null || JsonValue->Type == EJson::None)
+        {
+            return true;
+        }
+
+        if (JsonValue->Type == EJson::String)
+        {
+            const FString Value = JsonValue->AsString().TrimStartAndEnd();
+            return Value.IsEmpty() || Value.Equals(TEXT("None"), ESearchCase::IgnoreCase) || Value.Equals(TEXT("null"), ESearchCase::IgnoreCase);
+        }
+
+        return false;
+    }
+
+    bool ParsePropertyPathSegment(const FString& RawSegment, FPropertyPathSegment& OutSegment)
+    {
+        OutSegment = FPropertyPathSegment();
+        const FString Segment = RawSegment.TrimStartAndEnd();
+        if (Segment.IsEmpty())
+        {
+            return false;
+        }
+
+        const int32 OpenBracketIndex = Segment.Find(TEXT("["));
+        if (OpenBracketIndex == INDEX_NONE)
+        {
+            OutSegment.Name = Segment;
+            return true;
+        }
+
+        const int32 CloseBracketIndex = Segment.Find(TEXT("]"), ESearchCase::CaseSensitive, ESearchDir::FromStart, OpenBracketIndex + 1);
+        if (CloseBracketIndex == INDEX_NONE || CloseBracketIndex != Segment.Len() - 1)
+        {
+            return false;
+        }
+
+        OutSegment.Name = Segment.Left(OpenBracketIndex).TrimStartAndEnd();
+        const FString IndexString = Segment.Mid(OpenBracketIndex + 1, CloseBracketIndex - OpenBracketIndex - 1).TrimStartAndEnd();
+        if (OutSegment.Name.IsEmpty() || IndexString.IsEmpty() || !IndexString.IsNumeric())
+        {
+            return false;
+        }
+
+        OutSegment.bHasArrayIndex = true;
+        OutSegment.ArrayIndex = FCString::Atoi(*IndexString);
+        return OutSegment.ArrayIndex >= 0;
+    }
+
+    FString JsonTypeToString(const TSharedPtr<FJsonValue>& JsonValue)
+    {
+        if (!JsonValue.IsValid())
+        {
+            return TEXT("Null");
+        }
+
+        switch (JsonValue->Type)
+        {
+        case EJson::None: return TEXT("None");
+        case EJson::Null: return TEXT("Null");
+        case EJson::String: return TEXT("String");
+        case EJson::Number: return TEXT("Number");
+        case EJson::Boolean: return TEXT("Boolean");
+        case EJson::Array: return TEXT("Array");
+        case EJson::Object: return TEXT("Object");
+        default: return TEXT("Unknown");
+        }
+    }
+
+    bool TryGetJsonNumber(const TSharedPtr<FJsonValue>& JsonValue, double& OutNumber)
+    {
+        if (!JsonValue.IsValid())
+        {
+            return false;
+        }
+
+        if (JsonValue->Type == EJson::Number)
+        {
+            OutNumber = JsonValue->AsNumber();
+            return true;
+        }
+
+        if (JsonValue->Type == EJson::Boolean)
+        {
+            OutNumber = JsonValue->AsBool() ? 1.0 : 0.0;
+            return true;
+        }
+
+        if (JsonValue->Type == EJson::String)
+        {
+            const FString StringValue = JsonValue->AsString().TrimStartAndEnd();
+            if (StringValue.IsNumeric())
+            {
+                OutNumber = FCString::Atod(*StringValue);
                 return true;
             }
-            // Handle string enum value
-            else if (Value->Type == EJson::String)
+        }
+
+        return false;
+    }
+
+    bool TryGetJsonBool(const TSharedPtr<FJsonValue>& JsonValue, bool& OutBool)
+    {
+        if (!JsonValue.IsValid())
+        {
+            return false;
+        }
+
+        if (JsonValue->Type == EJson::Boolean)
+        {
+            OutBool = JsonValue->AsBool();
+            return true;
+        }
+
+        if (JsonValue->Type == EJson::Number)
+        {
+            OutBool = FMath::Abs(JsonValue->AsNumber()) > KINDA_SMALL_NUMBER;
+            return true;
+        }
+
+        if (JsonValue->Type == EJson::String)
+        {
+            FString StringValue = JsonValue->AsString().TrimStartAndEnd().ToLower();
+            if (StringValue == TEXT("true") || StringValue == TEXT("1") || StringValue == TEXT("yes") || StringValue == TEXT("on"))
             {
-                FString EnumValueName = Value->AsString();
-                
-                // Try to convert numeric string to number first
-                if (EnumValueName.IsNumeric())
+                OutBool = true;
+                return true;
+            }
+
+            if (StringValue == TEXT("false") || StringValue == TEXT("0") || StringValue == TEXT("no") || StringValue == TEXT("off"))
+            {
+                OutBool = false;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    bool TryGetNumberFieldCaseInsensitive(const TSharedPtr<FJsonObject>& JsonObject, const TCHAR* FieldName, double& OutNumber)
+    {
+        if (!JsonObject.IsValid())
+        {
+            return false;
+        }
+
+        const TSharedPtr<FJsonValue>* ValuePtr = JsonObject->Values.Find(FieldName);
+        if (ValuePtr && TryGetJsonNumber(*ValuePtr, OutNumber))
+        {
+            return true;
+        }
+
+        const FString TargetField = FString(FieldName);
+        for (const TPair<FString, TSharedPtr<FJsonValue>>& Field : JsonObject->Values)
+        {
+            if (Field.Key.Equals(TargetField, ESearchCase::IgnoreCase) && TryGetJsonNumber(Field.Value, OutNumber))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    FString NormalizeBoolPropertyName(const FString& PropertyName)
+    {
+        FString Normalized = PropertyName.TrimStartAndEnd();
+        if (Normalized.StartsWith(TEXT("b")) && Normalized.Len() > 1 && FChar::IsUpper(Normalized[1]))
+        {
+            return Normalized.Mid(1);
+        }
+
+        return Normalized;
+    }
+
+    FProperty* FindPropertyFlexible(UStruct* ContainerStruct, const FString& PropertyName)
+    {
+        if (!ContainerStruct)
+        {
+            return nullptr;
+        }
+
+        const FString Requested = PropertyName.TrimStartAndEnd();
+        if (Requested.IsEmpty())
+        {
+            return nullptr;
+        }
+
+        if (FProperty* Exact = ContainerStruct->FindPropertyByName(*Requested))
+        {
+            return Exact;
+        }
+
+        FProperty* CaseInsensitiveMatch = nullptr;
+        const FString RequestedNormalized = NormalizeBoolPropertyName(Requested);
+
+        for (TFieldIterator<FProperty> It(ContainerStruct, EFieldIterationFlags::IncludeSuper); It; ++It)
+        {
+            FProperty* Candidate = *It;
+            if (!Candidate)
+            {
+                continue;
+            }
+
+            const FString CandidateName = Candidate->GetName();
+            if (CandidateName.Equals(Requested, ESearchCase::IgnoreCase))
+            {
+                return Candidate;
+            }
+
+            if (CaseInsensitiveMatch == nullptr)
+            {
+                const FString CandidateNormalized = NormalizeBoolPropertyName(CandidateName);
+                if (CandidateNormalized.Equals(RequestedNormalized, ESearchCase::IgnoreCase))
                 {
-                    uint8 ByteValue = FCString::Atoi(*EnumValueName);
-                    ByteProp->SetPropertyValue(PropertyAddr, ByteValue);
-                    
-                    UE_LOG(LogTemp, Display, TEXT("Setting enum property %s to numeric string value: %s -> %d"), 
-                          *PropertyName, *EnumValueName, ByteValue);
+                    CaseInsensitiveMatch = Candidate;
+                }
+            }
+        }
+
+        return CaseInsensitiveMatch;
+    }
+
+    bool ResolvePropertyPath(
+        UObject* RootObject,
+        const FString& PropertyPath,
+        FProperty*& OutProperty,
+        void*& OutPropertyAddress,
+        FString& OutErrorMessage)
+    {
+        OutProperty = nullptr;
+        OutPropertyAddress = nullptr;
+
+        if (!RootObject)
+        {
+            OutErrorMessage = TEXT("Invalid object");
+            return false;
+        }
+
+        const FString SanitizedPath = PropertyPath.TrimStartAndEnd();
+        if (SanitizedPath.IsEmpty())
+        {
+            OutErrorMessage = TEXT("Property path is empty");
+            return false;
+        }
+
+        TArray<FString> Segments;
+        SanitizedPath.ParseIntoArray(Segments, TEXT("."), true);
+        if (Segments.Num() == 0)
+        {
+            OutErrorMessage = TEXT("Property path is empty");
+            return false;
+        }
+
+        UStruct* CurrentStruct = RootObject->GetClass();
+        void* CurrentContainer = RootObject;
+
+        for (int32 SegmentIndex = 0; SegmentIndex < Segments.Num(); ++SegmentIndex)
+        {
+            FPropertyPathSegment ParsedSegment;
+            if (!ParsePropertyPathSegment(Segments[SegmentIndex], ParsedSegment))
+            {
+                OutErrorMessage = FString::Printf(TEXT("Invalid property segment syntax: %s"), *Segments[SegmentIndex]);
+                return false;
+            }
+
+            FProperty* Property = FindPropertyFlexible(CurrentStruct, ParsedSegment.Name);
+            if (!Property)
+            {
+                OutErrorMessage = FString::Printf(TEXT("Property not found: %s"), *ParsedSegment.Name);
+                return false;
+            }
+
+            void* PropertyAddress = Property->ContainerPtrToValuePtr<void>(CurrentContainer);
+            const bool bIsLastSegment = SegmentIndex == Segments.Num() - 1;
+
+            if (!ParsedSegment.bHasArrayIndex)
+            {
+                if (bIsLastSegment)
+                {
+                    OutProperty = Property;
+                    OutPropertyAddress = PropertyAddress;
                     return true;
                 }
-                
-                // Handle qualified enum names (e.g., "Player0" or "EAutoReceiveInput::Player0")
-                if (EnumValueName.Contains(TEXT("::")))
+
+                if (FStructProperty* StructProperty = CastField<FStructProperty>(Property))
                 {
-                    EnumValueName.Split(TEXT("::"), nullptr, &EnumValueName);
+                    CurrentContainer = PropertyAddress;
+                    CurrentStruct = StructProperty->Struct;
+                    continue;
                 }
-                
-                int64 EnumValue = EnumDef->GetValueByNameString(EnumValueName);
-                if (EnumValue == INDEX_NONE)
+
+                if (FObjectPropertyBase* ObjectProperty = CastField<FObjectPropertyBase>(Property))
                 {
-                    // Try with full name as fallback
-                    EnumValue = EnumDef->GetValueByNameString(Value->AsString());
-                }
-                
-                if (EnumValue != INDEX_NONE)
-                {
-                    ByteProp->SetPropertyValue(PropertyAddr, static_cast<uint8>(EnumValue));
-                    
-                    UE_LOG(LogTemp, Display, TEXT("Setting enum property %s to name value: %s -> %lld"), 
-                          *PropertyName, *EnumValueName, EnumValue);
-                    return true;
-                }
-                else
-                {
-                    // Log all possible enum values for debugging
-                    UE_LOG(LogTemp, Warning, TEXT("Could not find enum value for '%s'. Available options:"), *EnumValueName);
-                    for (int32 i = 0; i < EnumDef->NumEnums(); i++)
+                    UObject* NestedObject = ObjectProperty->GetObjectPropertyValue(PropertyAddress);
+                    if (!NestedObject)
                     {
-                        UE_LOG(LogTemp, Warning, TEXT("  - %s (value: %d)"), 
-                               *EnumDef->GetNameStringByIndex(i), EnumDef->GetValueByIndex(i));
+                        OutErrorMessage = FString::Printf(TEXT("Cannot resolve nested property path '%s': '%s' is null"), *PropertyPath, *Property->GetName());
+                        return false;
                     }
-                    
-                    OutErrorMessage = FString::Printf(TEXT("Could not find enum value for '%s'"), *EnumValueName);
+
+                    CurrentContainer = NestedObject;
+                    CurrentStruct = NestedObject->GetClass();
+                    continue;
+                }
+
+                OutErrorMessage = FString::Printf(
+                    TEXT("Cannot traverse nested property path '%s' through '%s'"),
+                    *PropertyPath,
+                    *Property->GetName());
+                return false;
+            }
+
+            FArrayProperty* ArrayProperty = CastField<FArrayProperty>(Property);
+            if (!ArrayProperty)
+            {
+                OutErrorMessage = FString::Printf(TEXT("Property '%s' is not an array but index was requested"), *Property->GetName());
+                return false;
+            }
+
+            FScriptArrayHelper ArrayHelper(ArrayProperty, PropertyAddress);
+            if (!ArrayHelper.IsValidIndex(ParsedSegment.ArrayIndex))
+            {
+                OutErrorMessage = FString::Printf(
+                    TEXT("Array index %d is out of range for '%s' (size: %d)"),
+                    ParsedSegment.ArrayIndex,
+                    *Property->GetName(),
+                    ArrayHelper.Num());
+                return false;
+            }
+
+            void* ElementAddress = ArrayHelper.GetRawPtr(ParsedSegment.ArrayIndex);
+            if (bIsLastSegment)
+            {
+                OutProperty = ArrayProperty->Inner;
+                OutPropertyAddress = ElementAddress;
+                return true;
+            }
+
+            if (FStructProperty* InnerStruct = CastField<FStructProperty>(ArrayProperty->Inner))
+            {
+                CurrentContainer = ElementAddress;
+                CurrentStruct = InnerStruct->Struct;
+                continue;
+            }
+
+            if (FObjectPropertyBase* InnerObjectProperty = CastField<FObjectPropertyBase>(ArrayProperty->Inner))
+            {
+                UObject* NestedObject = InnerObjectProperty->GetObjectPropertyValue(ElementAddress);
+                if (!NestedObject)
+                {
+                    OutErrorMessage = FString::Printf(TEXT("Array element '%s[%d]' is null and cannot be traversed"), *Property->GetName(), ParsedSegment.ArrayIndex);
+                    return false;
+                }
+
+                CurrentContainer = NestedObject;
+                CurrentStruct = NestedObject->GetClass();
+                continue;
+            }
+
+            OutErrorMessage = FString::Printf(
+                TEXT("Cannot traverse nested property path '%s' through array element type '%s'"),
+                *PropertyPath,
+                *ArrayProperty->Inner->GetClass()->GetName());
+            return false;
+        }
+
+        OutErrorMessage = FString::Printf(TEXT("Property not found: %s"), *PropertyPath);
+        return false;
+    }
+
+    bool SetEnumPropertyValue(FProperty* Property, void* PropertyAddress, const TSharedPtr<FJsonValue>& JsonValue, FString& OutErrorMessage)
+    {
+        UEnum* EnumDefinition = nullptr;
+        FNumericProperty* NumericProperty = nullptr;
+
+        if (FEnumProperty* EnumProperty = CastField<FEnumProperty>(Property))
+        {
+            EnumDefinition = EnumProperty->GetEnum();
+            NumericProperty = EnumProperty->GetUnderlyingProperty();
+        }
+        else if (FByteProperty* ByteProperty = CastField<FByteProperty>(Property))
+        {
+            EnumDefinition = ByteProperty->GetIntPropertyEnum();
+            NumericProperty = ByteProperty;
+        }
+
+        if (!EnumDefinition || !NumericProperty)
+        {
+            OutErrorMessage = FString::Printf(TEXT("Property '%s' is not an enum"), *Property->GetName());
+            return false;
+        }
+
+        int64 EnumValue = INDEX_NONE;
+        double NumericValue = 0.0;
+
+        if (TryGetJsonNumber(JsonValue, NumericValue))
+        {
+            EnumValue = static_cast<int64>(NumericValue);
+        }
+        else if (JsonValue.IsValid() && JsonValue->Type == EJson::String)
+        {
+            FString EnumValueName = JsonValue->AsString().TrimStartAndEnd();
+            if (EnumValueName.Contains(TEXT("::")))
+            {
+                EnumValueName.Split(TEXT("::"), nullptr, &EnumValueName, ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+            }
+
+            EnumValue = EnumDefinition->GetValueByNameString(EnumValueName, EGetByNameFlags::CaseSensitive);
+            if (EnumValue == INDEX_NONE)
+            {
+                EnumValue = EnumDefinition->GetValueByNameString(EnumValueName, EGetByNameFlags::None);
+            }
+        }
+
+        if (EnumValue == INDEX_NONE)
+        {
+            OutErrorMessage = FString::Printf(
+                TEXT("Could not map value '%s' to enum '%s'"),
+                JsonValue.IsValid() ? *JsonValue->AsString() : TEXT("<null>"),
+                *EnumDefinition->GetName());
+            return false;
+        }
+
+        NumericProperty->SetIntPropertyValue(PropertyAddress, EnumValue);
+        return true;
+    }
+
+    bool SetStructPropertyValue(FStructProperty* StructProperty, void* PropertyAddress, const TSharedPtr<FJsonValue>& JsonValue, FString& OutErrorMessage)
+    {
+        if (!StructProperty || !PropertyAddress)
+        {
+            OutErrorMessage = TEXT("Invalid struct property");
+            return false;
+        }
+
+        if (!JsonValue.IsValid() || JsonValue->IsNull())
+        {
+            OutErrorMessage = FString::Printf(TEXT("Cannot assign null to struct property '%s'"), *StructProperty->GetName());
+            return false;
+        }
+
+        UScriptStruct* ScriptStruct = StructProperty->Struct;
+        if (JsonValue->Type == EJson::String)
+        {
+            return StructProperty->ImportText_Direct(*JsonValue->AsString(), PropertyAddress, nullptr, PPF_None) != nullptr;
+        }
+
+        if (ScriptStruct == TBaseStructure<FVector>::Get())
+        {
+            FVector ParsedValue(0.0f);
+            if (JsonValue->Type == EJson::Array)
+            {
+                const TArray<TSharedPtr<FJsonValue>>& Values = JsonValue->AsArray();
+                if (Values.Num() >= 3)
+                {
+                    ParsedValue.X = static_cast<float>(Values[0]->AsNumber());
+                    ParsedValue.Y = static_cast<float>(Values[1]->AsNumber());
+                    ParsedValue.Z = static_cast<float>(Values[2]->AsNumber());
+                    *reinterpret_cast<FVector*>(PropertyAddress) = ParsedValue;
+                    return true;
+                }
+            }
+            else if (JsonValue->Type == EJson::Object)
+            {
+                const TSharedPtr<FJsonObject>& ObjectValue = JsonValue->AsObject();
+                double X = 0.0;
+                double Y = 0.0;
+                double Z = 0.0;
+                if (TryGetNumberFieldCaseInsensitive(ObjectValue, TEXT("x"), X) &&
+                    TryGetNumberFieldCaseInsensitive(ObjectValue, TEXT("y"), Y) &&
+                    TryGetNumberFieldCaseInsensitive(ObjectValue, TEXT("z"), Z))
+                {
+                    ParsedValue.X = static_cast<float>(X);
+                    ParsedValue.Y = static_cast<float>(Y);
+                    ParsedValue.Z = static_cast<float>(Z);
+                    *reinterpret_cast<FVector*>(PropertyAddress) = ParsedValue;
+                    return true;
+                }
+            }
+
+            OutErrorMessage = FString::Printf(TEXT("Failed to parse FVector for '%s'"), *StructProperty->GetName());
+            return false;
+        }
+
+        if (ScriptStruct == TBaseStructure<FVector2D>::Get())
+        {
+            FVector2D ParsedValue(0.0f);
+            if (JsonValue->Type == EJson::Array)
+            {
+                const TArray<TSharedPtr<FJsonValue>>& Values = JsonValue->AsArray();
+                if (Values.Num() >= 2)
+                {
+                    ParsedValue.X = static_cast<float>(Values[0]->AsNumber());
+                    ParsedValue.Y = static_cast<float>(Values[1]->AsNumber());
+                    *reinterpret_cast<FVector2D*>(PropertyAddress) = ParsedValue;
+                    return true;
+                }
+            }
+            else if (JsonValue->Type == EJson::Object)
+            {
+                const TSharedPtr<FJsonObject>& ObjectValue = JsonValue->AsObject();
+                double X = 0.0;
+                double Y = 0.0;
+                if (TryGetNumberFieldCaseInsensitive(ObjectValue, TEXT("x"), X) &&
+                    TryGetNumberFieldCaseInsensitive(ObjectValue, TEXT("y"), Y))
+                {
+                    ParsedValue.X = static_cast<float>(X);
+                    ParsedValue.Y = static_cast<float>(Y);
+                    *reinterpret_cast<FVector2D*>(PropertyAddress) = ParsedValue;
+                    return true;
+                }
+            }
+
+            OutErrorMessage = FString::Printf(TEXT("Failed to parse FVector2D for '%s'"), *StructProperty->GetName());
+            return false;
+        }
+
+        if (ScriptStruct == TBaseStructure<FRotator>::Get())
+        {
+            FRotator ParsedValue(0.0f);
+            if (JsonValue->Type == EJson::Array)
+            {
+                const TArray<TSharedPtr<FJsonValue>>& Values = JsonValue->AsArray();
+                if (Values.Num() >= 3)
+                {
+                    ParsedValue.Pitch = static_cast<float>(Values[0]->AsNumber());
+                    ParsedValue.Yaw = static_cast<float>(Values[1]->AsNumber());
+                    ParsedValue.Roll = static_cast<float>(Values[2]->AsNumber());
+                    *reinterpret_cast<FRotator*>(PropertyAddress) = ParsedValue;
+                    return true;
+                }
+            }
+            else if (JsonValue->Type == EJson::Object)
+            {
+                const TSharedPtr<FJsonObject>& ObjectValue = JsonValue->AsObject();
+                double Pitch = 0.0;
+                double Yaw = 0.0;
+                double Roll = 0.0;
+                if (TryGetNumberFieldCaseInsensitive(ObjectValue, TEXT("pitch"), Pitch) &&
+                    TryGetNumberFieldCaseInsensitive(ObjectValue, TEXT("yaw"), Yaw) &&
+                    TryGetNumberFieldCaseInsensitive(ObjectValue, TEXT("roll"), Roll))
+                {
+                    ParsedValue.Pitch = static_cast<float>(Pitch);
+                    ParsedValue.Yaw = static_cast<float>(Yaw);
+                    ParsedValue.Roll = static_cast<float>(Roll);
+                    *reinterpret_cast<FRotator*>(PropertyAddress) = ParsedValue;
+                    return true;
+                }
+            }
+
+            OutErrorMessage = FString::Printf(TEXT("Failed to parse FRotator for '%s'"), *StructProperty->GetName());
+            return false;
+        }
+
+        if (ScriptStruct == TBaseStructure<FLinearColor>::Get())
+        {
+            FLinearColor ParsedValue(0.0f, 0.0f, 0.0f, 1.0f);
+            if (JsonValue->Type == EJson::Array)
+            {
+                const TArray<TSharedPtr<FJsonValue>>& Values = JsonValue->AsArray();
+                if (Values.Num() >= 3)
+                {
+                    ParsedValue.R = static_cast<float>(Values[0]->AsNumber());
+                    ParsedValue.G = static_cast<float>(Values[1]->AsNumber());
+                    ParsedValue.B = static_cast<float>(Values[2]->AsNumber());
+                    ParsedValue.A = Values.Num() >= 4 ? static_cast<float>(Values[3]->AsNumber()) : 1.0f;
+                    *reinterpret_cast<FLinearColor*>(PropertyAddress) = ParsedValue;
+                    return true;
+                }
+            }
+            else if (JsonValue->Type == EJson::Object)
+            {
+                const TSharedPtr<FJsonObject>& ObjectValue = JsonValue->AsObject();
+                double R = 0.0;
+                double G = 0.0;
+                double B = 0.0;
+                double A = 1.0;
+                if (TryGetNumberFieldCaseInsensitive(ObjectValue, TEXT("r"), R) &&
+                    TryGetNumberFieldCaseInsensitive(ObjectValue, TEXT("g"), G) &&
+                    TryGetNumberFieldCaseInsensitive(ObjectValue, TEXT("b"), B))
+                {
+                    TryGetNumberFieldCaseInsensitive(ObjectValue, TEXT("a"), A);
+                    ParsedValue.R = static_cast<float>(R);
+                    ParsedValue.G = static_cast<float>(G);
+                    ParsedValue.B = static_cast<float>(B);
+                    ParsedValue.A = static_cast<float>(A);
+                    *reinterpret_cast<FLinearColor*>(PropertyAddress) = ParsedValue;
+                    return true;
+                }
+            }
+
+            OutErrorMessage = FString::Printf(TEXT("Failed to parse FLinearColor for '%s'"), *StructProperty->GetName());
+            return false;
+        }
+
+        if (ScriptStruct == TBaseStructure<FColor>::Get())
+        {
+            FColor ParsedValue(0, 0, 0, 255);
+            if (JsonValue->Type == EJson::Array)
+            {
+                const TArray<TSharedPtr<FJsonValue>>& Values = JsonValue->AsArray();
+                if (Values.Num() >= 3)
+                {
+                    ParsedValue.R = static_cast<uint8>(FMath::Clamp(static_cast<int32>(Values[0]->AsNumber()), 0, 255));
+                    ParsedValue.G = static_cast<uint8>(FMath::Clamp(static_cast<int32>(Values[1]->AsNumber()), 0, 255));
+                    ParsedValue.B = static_cast<uint8>(FMath::Clamp(static_cast<int32>(Values[2]->AsNumber()), 0, 255));
+                    ParsedValue.A = Values.Num() >= 4 ? static_cast<uint8>(FMath::Clamp(static_cast<int32>(Values[3]->AsNumber()), 0, 255)) : 255;
+                    *reinterpret_cast<FColor*>(PropertyAddress) = ParsedValue;
+                    return true;
+                }
+            }
+            else if (JsonValue->Type == EJson::Object)
+            {
+                const TSharedPtr<FJsonObject>& ObjectValue = JsonValue->AsObject();
+                double R = 0.0;
+                double G = 0.0;
+                double B = 0.0;
+                double A = 255.0;
+                if (TryGetNumberFieldCaseInsensitive(ObjectValue, TEXT("r"), R) &&
+                    TryGetNumberFieldCaseInsensitive(ObjectValue, TEXT("g"), G) &&
+                    TryGetNumberFieldCaseInsensitive(ObjectValue, TEXT("b"), B))
+                {
+                    TryGetNumberFieldCaseInsensitive(ObjectValue, TEXT("a"), A);
+                    ParsedValue.R = static_cast<uint8>(FMath::Clamp(static_cast<int32>(R), 0, 255));
+                    ParsedValue.G = static_cast<uint8>(FMath::Clamp(static_cast<int32>(G), 0, 255));
+                    ParsedValue.B = static_cast<uint8>(FMath::Clamp(static_cast<int32>(B), 0, 255));
+                    ParsedValue.A = static_cast<uint8>(FMath::Clamp(static_cast<int32>(A), 0, 255));
+                    *reinterpret_cast<FColor*>(PropertyAddress) = ParsedValue;
+                    return true;
+                }
+            }
+
+            OutErrorMessage = FString::Printf(TEXT("Failed to parse FColor for '%s'"), *StructProperty->GetName());
+            return false;
+        }
+
+        OutErrorMessage = FString::Printf(
+            TEXT("Unsupported struct assignment for '%s' (%s). Provide Unreal text format for this struct."),
+            *StructProperty->GetName(),
+            *ScriptStruct->GetName());
+        return false;
+    }
+
+    bool SetPropertyValueFromJson(FProperty* Property, void* PropertyAddress, const TSharedPtr<FJsonValue>& JsonValue, FString& OutErrorMessage)
+    {
+        if (!Property || !PropertyAddress)
+        {
+            OutErrorMessage = TEXT("Invalid property destination");
+            return false;
+        }
+
+        if (!JsonValue.IsValid())
+        {
+            OutErrorMessage = FString::Printf(TEXT("Invalid JSON value for property '%s'"), *Property->GetName());
+            return false;
+        }
+
+        if (FBoolProperty* BoolProperty = CastField<FBoolProperty>(Property))
+        {
+            bool ParsedBool = false;
+            if (!TryGetJsonBool(JsonValue, ParsedBool))
+            {
+                OutErrorMessage = FString::Printf(TEXT("Expected boolean-compatible value for '%s'"), *Property->GetName());
+                return false;
+            }
+
+            BoolProperty->SetPropertyValue(PropertyAddress, ParsedBool);
+            return true;
+        }
+
+        if (FNumericProperty* NumericProperty = CastField<FNumericProperty>(Property))
+        {
+            if (NumericProperty->IsEnum())
+            {
+                return SetEnumPropertyValue(Property, PropertyAddress, JsonValue, OutErrorMessage);
+            }
+
+            double ParsedNumber = 0.0;
+            if (!TryGetJsonNumber(JsonValue, ParsedNumber))
+            {
+                OutErrorMessage = FString::Printf(TEXT("Expected numeric value for '%s'"), *Property->GetName());
+                return false;
+            }
+
+            if (NumericProperty->IsFloatingPoint())
+            {
+                NumericProperty->SetFloatingPointPropertyValue(PropertyAddress, ParsedNumber);
+            }
+            else
+            {
+                NumericProperty->SetIntPropertyValue(PropertyAddress, static_cast<int64>(ParsedNumber));
+            }
+
+            return true;
+        }
+
+        if (FStrProperty* StringProperty = CastField<FStrProperty>(Property))
+        {
+            FString ParsedString;
+            if (!TryGetStringLikeValue(JsonValue, ParsedString))
+            {
+                OutErrorMessage = FString::Printf(TEXT("Expected string-compatible value for '%s'"), *Property->GetName());
+                return false;
+            }
+
+            StringProperty->SetPropertyValue(PropertyAddress, ParsedString);
+            return true;
+        }
+
+        if (FNameProperty* NameProperty = CastField<FNameProperty>(Property))
+        {
+            FString ParsedName;
+            if (!TryGetStringLikeValue(JsonValue, ParsedName))
+            {
+                OutErrorMessage = FString::Printf(TEXT("Expected name-compatible value for '%s'"), *Property->GetName());
+                return false;
+            }
+
+            NameProperty->SetPropertyValue(PropertyAddress, FName(*ParsedName));
+            return true;
+        }
+
+        if (FTextProperty* TextProperty = CastField<FTextProperty>(Property))
+        {
+            FString ParsedText;
+            if (!TryGetStringLikeValue(JsonValue, ParsedText))
+            {
+                OutErrorMessage = FString::Printf(TEXT("Expected text-compatible value for '%s'"), *Property->GetName());
+                return false;
+            }
+
+            TextProperty->SetPropertyValue(PropertyAddress, FText::FromString(ParsedText));
+            return true;
+        }
+
+        if (FEnumProperty* EnumProperty = CastField<FEnumProperty>(Property))
+        {
+            return SetEnumPropertyValue(EnumProperty, PropertyAddress, JsonValue, OutErrorMessage);
+        }
+
+        if (FObjectPropertyBase* ObjectProperty = CastField<FObjectPropertyBase>(Property))
+        {
+            if (IsJsonNullLike(JsonValue))
+            {
+                ObjectProperty->SetObjectPropertyValue(PropertyAddress, nullptr);
+                return true;
+            }
+
+            FString AssetPath;
+            if (JsonValue->Type == EJson::String)
+            {
+                AssetPath = JsonValue->AsString();
+            }
+            else if (JsonValue->Type == EJson::Object)
+            {
+                const TSharedPtr<FJsonObject>& ObjectValue = JsonValue->AsObject();
+                if (!ObjectValue->TryGetStringField(TEXT("path"), AssetPath) &&
+                    !ObjectValue->TryGetStringField(TEXT("asset_path"), AssetPath))
+                {
+                    OutErrorMessage = FString::Printf(TEXT("Expected object with 'path' for object property '%s'"), *Property->GetName());
                     return false;
                 }
             }
-        }
-        else
-        {
-            // Regular byte property
-            uint8 ByteValue = static_cast<uint8>(Value->AsNumber());
-            ByteProp->SetPropertyValue(PropertyAddr, ByteValue);
+            else
+            {
+                OutErrorMessage = FString::Printf(TEXT("Unsupported value type for object property '%s'"), *Property->GetName());
+                return false;
+            }
+
+            UObject* LoadedObject = StaticLoadObject(UObject::StaticClass(), nullptr, *AssetPath);
+            if (!LoadedObject)
+            {
+                OutErrorMessage = FString::Printf(TEXT("Failed to load object from '%s'"), *AssetPath);
+                return false;
+            }
+
+            if (!LoadedObject->IsA(ObjectProperty->PropertyClass))
+            {
+                OutErrorMessage = FString::Printf(
+                    TEXT("Object '%s' is not of expected type '%s' for property '%s'"),
+                    *LoadedObject->GetClass()->GetName(),
+                    *ObjectProperty->PropertyClass->GetName(),
+                    *Property->GetName());
+                return false;
+            }
+
+            ObjectProperty->SetObjectPropertyValue(PropertyAddress, LoadedObject);
             return true;
         }
-    }
-    else if (Property->IsA<FEnumProperty>())
-    {
-        FEnumProperty* EnumProp = CastField<FEnumProperty>(Property);
-        UEnum* EnumDef = EnumProp ? EnumProp->GetEnum() : nullptr;
-        FNumericProperty* UnderlyingNumericProp = EnumProp ? EnumProp->GetUnderlyingProperty() : nullptr;
-        
-        if (EnumDef && UnderlyingNumericProp)
+
+        if (FSoftObjectProperty* SoftObjectProperty = CastField<FSoftObjectProperty>(Property))
         {
-            // Handle numeric value
-            if (Value->Type == EJson::Number)
+            FString SoftPathText = TEXT("None");
+            if (!IsJsonNullLike(JsonValue))
             {
-                int64 EnumValue = static_cast<int64>(Value->AsNumber());
-                UnderlyingNumericProp->SetIntPropertyValue(PropertyAddr, EnumValue);
-                
-                UE_LOG(LogTemp, Display, TEXT("Setting enum property %s to numeric value: %lld"), 
-                      *PropertyName, EnumValue);
-                return true;
-            }
-            // Handle string enum value
-            else if (Value->Type == EJson::String)
-            {
-                FString EnumValueName = Value->AsString();
-                
-                // Try to convert numeric string to number first
-                if (EnumValueName.IsNumeric())
+                if (!TryGetStringLikeValue(JsonValue, SoftPathText))
                 {
-                    int64 EnumValue = FCString::Atoi64(*EnumValueName);
-                    UnderlyingNumericProp->SetIntPropertyValue(PropertyAddr, EnumValue);
-                    
-                    UE_LOG(LogTemp, Display, TEXT("Setting enum property %s to numeric string value: %s -> %lld"), 
-                          *PropertyName, *EnumValueName, EnumValue);
-                    return true;
-                }
-                
-                // Handle qualified enum names
-                if (EnumValueName.Contains(TEXT("::")))
-                {
-                    EnumValueName.Split(TEXT("::"), nullptr, &EnumValueName);
-                }
-                
-                int64 EnumValue = EnumDef->GetValueByNameString(EnumValueName);
-                if (EnumValue == INDEX_NONE)
-                {
-                    // Try with full name as fallback
-                    EnumValue = EnumDef->GetValueByNameString(Value->AsString());
-                }
-                
-                if (EnumValue != INDEX_NONE)
-                {
-                    UnderlyingNumericProp->SetIntPropertyValue(PropertyAddr, EnumValue);
-                    
-                    UE_LOG(LogTemp, Display, TEXT("Setting enum property %s to name value: %s -> %lld"), 
-                          *PropertyName, *EnumValueName, EnumValue);
-                    return true;
-                }
-                else
-                {
-                    // Log all possible enum values for debugging
-                    UE_LOG(LogTemp, Warning, TEXT("Could not find enum value for '%s'. Available options:"), *EnumValueName);
-                    for (int32 i = 0; i < EnumDef->NumEnums(); i++)
-                    {
-                        UE_LOG(LogTemp, Warning, TEXT("  - %s (value: %d)"), 
-                               *EnumDef->GetNameStringByIndex(i), EnumDef->GetValueByIndex(i));
-                    }
-                    
-                    OutErrorMessage = FString::Printf(TEXT("Could not find enum value for '%s'"), *EnumValueName);
+                    OutErrorMessage = FString::Printf(TEXT("Expected soft object path string for '%s'"), *Property->GetName());
                     return false;
                 }
             }
+            if (SoftObjectProperty->ImportText_Direct(*SoftPathText, PropertyAddress, nullptr, PPF_None) != nullptr)
+            {
+                return true;
+            }
+
+            OutErrorMessage = FString::Printf(TEXT("Failed to assign soft object path '%s' to '%s'"), *SoftPathText, *Property->GetName());
+            return false;
         }
+
+        if (FSoftClassProperty* SoftClassProperty = CastField<FSoftClassProperty>(Property))
+        {
+            FString SoftClassText = TEXT("None");
+            if (!IsJsonNullLike(JsonValue))
+            {
+                if (!TryGetStringLikeValue(JsonValue, SoftClassText))
+                {
+                    OutErrorMessage = FString::Printf(TEXT("Expected soft class path string for '%s'"), *Property->GetName());
+                    return false;
+                }
+            }
+            if (SoftClassProperty->ImportText_Direct(*SoftClassText, PropertyAddress, nullptr, PPF_None) != nullptr)
+            {
+                return true;
+            }
+
+            OutErrorMessage = FString::Printf(TEXT("Failed to assign soft class path '%s' to '%s'"), *SoftClassText, *Property->GetName());
+            return false;
+        }
+
+        if (FClassProperty* ClassProperty = CastField<FClassProperty>(Property))
+        {
+            if (IsJsonNullLike(JsonValue))
+            {
+                ClassProperty->SetPropertyValue(PropertyAddress, nullptr);
+                return true;
+            }
+
+            FString ClassPath;
+            if (!TryGetStringLikeValue(JsonValue, ClassPath))
+            {
+                OutErrorMessage = FString::Printf(TEXT("Expected class path string for '%s'"), *Property->GetName());
+                return false;
+            }
+
+            UClass* ExpectedClass = ClassProperty->MetaClass ? ClassProperty->MetaClass.Get() : UObject::StaticClass();
+            UClass* LoadedClass = StaticLoadClass(ExpectedClass, nullptr, *ClassPath);
+            if (!LoadedClass)
+            {
+                OutErrorMessage = FString::Printf(TEXT("Failed to load class from '%s'"), *ClassPath);
+                return false;
+            }
+
+            if (ClassProperty->MetaClass && !LoadedClass->IsChildOf(ClassProperty->MetaClass.Get()))
+            {
+                OutErrorMessage = FString::Printf(
+                    TEXT("Class '%s' is not a child of '%s' for property '%s'"),
+                    *LoadedClass->GetName(),
+                    *ClassProperty->MetaClass->GetName(),
+                    *Property->GetName());
+                return false;
+            }
+
+            ClassProperty->SetPropertyValue(PropertyAddress, LoadedClass);
+            return true;
+        }
+
+        if (FStructProperty* StructProperty = CastField<FStructProperty>(Property))
+        {
+            return SetStructPropertyValue(StructProperty, PropertyAddress, JsonValue, OutErrorMessage);
+        }
+
+        if (FSetProperty* SetProperty = CastField<FSetProperty>(Property))
+        {
+            if (JsonValue->Type != EJson::Array)
+            {
+                OutErrorMessage = FString::Printf(TEXT("Expected array value for set property '%s'"), *Property->GetName());
+                return false;
+            }
+
+            FScriptSetHelper SetHelper(SetProperty, PropertyAddress);
+            SetHelper.EmptyElements();
+            const TArray<TSharedPtr<FJsonValue>>& SourceArray = JsonValue->AsArray();
+            for (const TSharedPtr<FJsonValue>& EntryValue : SourceArray)
+            {
+                const int32 NewIndex = SetHelper.AddDefaultValue_Invalid_NeedsRehash();
+                void* ElementAddress = SetHelper.GetElementPtr(NewIndex);
+                FString EntryError;
+                if (!SetPropertyValueFromJson(SetProperty->ElementProp, ElementAddress, EntryValue, EntryError))
+                {
+                    OutErrorMessage = FString::Printf(TEXT("Failed to set set entry for '%s': %s"), *Property->GetName(), *EntryError);
+                    return false;
+                }
+            }
+
+            SetHelper.Rehash();
+            return true;
+        }
+
+        if (FMapProperty* MapProperty = CastField<FMapProperty>(Property))
+        {
+            FScriptMapHelper MapHelper(MapProperty, PropertyAddress);
+            MapHelper.EmptyValues();
+
+            auto AddMapEntry = [&](const TSharedPtr<FJsonValue>& KeyValue, const TSharedPtr<FJsonValue>& ValueValue, FString& OutEntryError) -> bool
+            {
+                const int32 NewIndex = MapHelper.AddDefaultValue_Invalid_NeedsRehash();
+                uint8* PairPtr = MapHelper.GetPairPtr(NewIndex);
+                void* KeyAddress = MapProperty->KeyProp->ContainerPtrToValuePtr<void>(PairPtr);
+                void* ValueAddress = MapProperty->ValueProp->ContainerPtrToValuePtr<void>(PairPtr);
+
+                if (!SetPropertyValueFromJson(MapProperty->KeyProp, KeyAddress, KeyValue, OutEntryError))
+                {
+                    return false;
+                }
+
+                if (!SetPropertyValueFromJson(MapProperty->ValueProp, ValueAddress, ValueValue, OutEntryError))
+                {
+                    return false;
+                }
+
+                return true;
+            };
+
+            if (JsonValue->Type == EJson::Object)
+            {
+                const TSharedPtr<FJsonObject>& SourceObject = JsonValue->AsObject();
+                for (const TPair<FString, TSharedPtr<FJsonValue>>& Field : SourceObject->Values)
+                {
+                    FString EntryError;
+                    if (!AddMapEntry(MakeShared<FJsonValueString>(Field.Key), Field.Value, EntryError))
+                    {
+                        OutErrorMessage = FString::Printf(TEXT("Failed to add map entry for '%s': %s"), *Property->GetName(), *EntryError);
+                        return false;
+                    }
+                }
+
+                MapHelper.Rehash();
+                return true;
+            }
+
+            if (JsonValue->Type == EJson::Array)
+            {
+                const TArray<TSharedPtr<FJsonValue>>& SourceEntries = JsonValue->AsArray();
+                for (int32 EntryIndex = 0; EntryIndex < SourceEntries.Num(); ++EntryIndex)
+                {
+                    const TSharedPtr<FJsonValue>& Entry = SourceEntries[EntryIndex];
+                    if (!Entry.IsValid() || Entry->Type != EJson::Object)
+                    {
+                        OutErrorMessage = FString::Printf(TEXT("Map entry %d for '%s' must be an object with key/value fields"), EntryIndex, *Property->GetName());
+                        return false;
+                    }
+
+                    const TSharedPtr<FJsonObject>& EntryObject = Entry->AsObject();
+                    TSharedPtr<FJsonValue> KeyValue = EntryObject->Values.FindRef(TEXT("key"));
+                    TSharedPtr<FJsonValue> ValueValue = EntryObject->Values.FindRef(TEXT("value"));
+                    if (!KeyValue.IsValid() || !ValueValue.IsValid())
+                    {
+                        OutErrorMessage = FString::Printf(TEXT("Map entry %d for '%s' is missing 'key' or 'value'"), EntryIndex, *Property->GetName());
+                        return false;
+                    }
+
+                    FString EntryError;
+                    if (!AddMapEntry(KeyValue, ValueValue, EntryError))
+                    {
+                        OutErrorMessage = FString::Printf(TEXT("Failed to add map entry %d for '%s': %s"), EntryIndex, *Property->GetName(), *EntryError);
+                        return false;
+                    }
+                }
+
+                MapHelper.Rehash();
+                return true;
+            }
+
+            OutErrorMessage = FString::Printf(TEXT("Expected object or array value for map property '%s'"), *Property->GetName());
+            return false;
+        }
+
+        if (FArrayProperty* ArrayProperty = CastField<FArrayProperty>(Property))
+        {
+            if (JsonValue->Type != EJson::Array)
+            {
+                OutErrorMessage = FString::Printf(TEXT("Expected array value for property '%s'"), *Property->GetName());
+                return false;
+            }
+
+            const TArray<TSharedPtr<FJsonValue>>& SourceArray = JsonValue->AsArray();
+            FScriptArrayHelper ArrayHelper(ArrayProperty, PropertyAddress);
+            ArrayHelper.Resize(SourceArray.Num());
+
+            for (int32 Index = 0; Index < SourceArray.Num(); ++Index)
+            {
+                FString ElementError;
+                if (!SetPropertyValueFromJson(ArrayProperty->Inner, ArrayHelper.GetRawPtr(Index), SourceArray[Index], ElementError))
+                {
+                    OutErrorMessage = FString::Printf(
+                        TEXT("Failed to set array element %d for '%s': %s"),
+                        Index,
+                        *Property->GetName(),
+                        *ElementError);
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        if (JsonValue->Type == EJson::String)
+        {
+            if (Property->ImportText_Direct(*JsonValue->AsString(), PropertyAddress, nullptr, PPF_None) != nullptr)
+            {
+                return true;
+            }
+        }
+
+        OutErrorMessage = FString::Printf(
+            TEXT("Unsupported property type '%s' for '%s' with JSON type '%s'"),
+            *Property->GetClass()->GetName(),
+            *Property->GetName(),
+            *JsonTypeToString(JsonValue));
+        return false;
     }
-    
-    OutErrorMessage = FString::Printf(TEXT("Unsupported property type: %s for property %s"), 
-                                    *Property->GetClass()->GetName(), *PropertyName);
-    return false;
-} 
+}

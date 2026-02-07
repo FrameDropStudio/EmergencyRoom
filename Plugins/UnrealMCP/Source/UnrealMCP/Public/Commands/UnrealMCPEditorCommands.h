@@ -26,6 +26,7 @@ private:
     TSharedPtr<FJsonObject> HandleGetActorFullInfo(const TSharedPtr<FJsonObject>& Params);
     TSharedPtr<FJsonObject> HandleSetActorProperty(const TSharedPtr<FJsonObject>& Params);
     TSharedPtr<FJsonObject> HandleSetActorComponentProperty(const TSharedPtr<FJsonObject>& Params);
+    TSharedPtr<FJsonObject> HandleFixInvalidNaniteMaterials(const TSharedPtr<FJsonObject>& Params);
     TSharedPtr<FJsonObject> HandleOpenLevel(const TSharedPtr<FJsonObject>& Params);
 
     // Blueprint actor spawning
