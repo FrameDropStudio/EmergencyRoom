@@ -6,6 +6,7 @@ import queue
 import threading
 import traceback
 import uuid
+import warnings
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import unreal
@@ -342,7 +343,11 @@ class UnrealPythonBridge:
         stderr_buffer = io.StringIO()
 
         with contextlib.redirect_stdout(stdout_buffer), contextlib.redirect_stderr(stderr_buffer):
-            exec(code, {"unreal": unreal, "__builtins__": __builtins__}, local_scope)
+            # Many editor automation snippets still rely on deprecated UE Python aliases.
+            # Suppress DeprecationWarning noise in logs while snippets are migrated.
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", DeprecationWarning)
+                exec(code, {"unreal": unreal, "__builtins__": __builtins__}, local_scope)
 
         return {
             "ok": True,

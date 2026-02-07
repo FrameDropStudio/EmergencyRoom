@@ -711,6 +711,14 @@ namespace
         InOutHeight = TargetHeight;
         return true;
     }
+
+    void EnsureOpaqueAlpha(TArray<FColor>& InOutPixels)
+    {
+        for (FColor& Pixel : InOutPixels)
+        {
+            Pixel.A = 255;
+        }
+    }
 }
 
 FUnrealMCPEditorCommands::FUnrealMCPEditorCommands()
@@ -2088,6 +2096,10 @@ TSharedPtr<FJsonObject> FUnrealMCPEditorCommands::HandleCaptureEditorScreenshot(
     {
         return FUnrealMCPCommonUtils::CreateErrorResponse(ErrorMessage);
     }
+
+    // Some viewport capture paths can return fully transparent alpha even with valid RGB data.
+    // Force opaque alpha so saved PNGs render correctly across image viewers.
+    EnsureOpaqueAlpha(Pixels);
 
     TArray64<uint8> CompressedBitmap;
     const TArrayView64<const FColor> PixelView(Pixels.GetData(), Pixels.Num());

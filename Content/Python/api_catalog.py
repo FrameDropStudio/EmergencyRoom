@@ -127,7 +127,8 @@ def _build_ast_signature(node):
 
 
 def _collect_stub_symbols(stub_path):
-    with open(stub_path, "r", encoding="utf-8", errors="ignore") as handle:
+    # Use utf-8-sig to transparently strip BOM bytes from generated stubs.
+    with open(stub_path, "r", encoding="utf-8-sig", errors="ignore") as handle:
         source = handle.read()
 
     tree = ast.parse(source, filename=stub_path)
@@ -211,9 +212,9 @@ def export_api_catalog():
             stub_symbols = _collect_stub_symbols(stub_path)
         except Exception as exc:
             stub_error = str(exc)
-            _warn("Failed to parse stub at {} ({})".format(stub_path, exc))
+            _log("Failed to parse stub at {} ({}). Falling back to runtime-only API catalog.".format(stub_path, exc))
     else:
-        _warn("Python stub not found yet at {}".format(stub_path))
+        _log("Python stub not found yet at {} (will continue with runtime-only catalog)".format(stub_path))
 
     runtime_members = _collect_runtime_members()
 
