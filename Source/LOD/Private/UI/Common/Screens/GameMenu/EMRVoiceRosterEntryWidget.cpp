@@ -1,16 +1,16 @@
 #include "UI/Common/Screens/GameMenu/EMRVoiceRosterEntryWidget.h"
 
+#include "AnalogSlider.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
-#include "Components/Slider.h"
 #include "Components/TextBlock.h"
-#include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
 #include "ProximityVoiceLocalPlayerSubsystem.h"
 #include "Sound/SoundBase.h"
 #include "UI/Common/Screens/GameMenu/EMRVoiceRosterEntryData.h"
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
+#include "UI/Frontend/Data/EMRListDataObjectBase.h"
 
 void UEMRVoiceRosterEntryWidget::NativeOnInitialized()
 {
@@ -23,6 +23,9 @@ void UEMRVoiceRosterEntryWidget::NativeOnInitialized()
     {
         Slider_PlayerVolume->SetMinValue(0.0f);
         Slider_PlayerVolume->SetMaxValue(2.0f);
+        Slider_PlayerVolume->SetStepSize(0.05f);
+        Slider_PlayerVolume->IsFocusable = true;
+        Slider_PlayerVolume->SynchronizeProperties();
         DefaultSliderBarColor = Slider_PlayerVolume->GetSliderBarColor();
         DefaultSliderHandleColor = Slider_PlayerVolume->GetSliderHandleColor();
         Slider_PlayerVolume->OnValueChanged.RemoveAll(this);
@@ -43,17 +46,30 @@ void UEMRVoiceRosterEntryWidget::NativeOnInitialized()
     RefreshSliderFocusFeedback();
 }
 
-void UEMRVoiceRosterEntryWidget::NativeOnListItemObjectSet(UObject* ListItemObject)
+void UEMRVoiceRosterEntryWidget::OnOwningListDataObjectSet(UEMRListDataObjectBase* InOwningListDataObject)
 {
-    IUserObjectListEntry::NativeOnListItemObjectSet(ListItemObject);
+    Super::OnOwningListDataObjectSet(InOwningListDataObject);
 
-    CachedEntryData = Cast<UEMRVoiceRosterEntryData>(ListItemObject);
+    if (Slider_PlayerVolume)
+    {
+        Slider_PlayerVolume->SetStepSize(0.05f);
+        Slider_PlayerVolume->IsFocusable = true;
+        Slider_PlayerVolume->SynchronizeProperties();
+    }
+
+    CachedEntryData = Cast<UEMRVoiceRosterEntryData>(InOwningListDataObject);
+    ApplyEntryData();
+}
+
+void UEMRVoiceRosterEntryWidget::OnOwningListDataObjectModified(UEMRListDataObjectBase* OwningModifiedListData, EOptionsListDataModifyReason ModifyReason)
+{
+    CachedEntryData = Cast<UEMRVoiceRosterEntryData>(OwningModifiedListData);
     ApplyEntryData();
 }
 
 void UEMRVoiceRosterEntryWidget::NativeOnEntryReleased()
 {
-    IUserObjectListEntry::NativeOnEntryReleased();
+    Super::NativeOnEntryReleased();
     CachedEntryData = nullptr;
     bIsSelectedEntry = false;
     bIsInFocusPath = false;
@@ -64,7 +80,7 @@ void UEMRVoiceRosterEntryWidget::NativeOnEntryReleased()
 
 void UEMRVoiceRosterEntryWidget::NativeOnItemSelectionChanged(bool bIsSelected)
 {
-    IUserObjectListEntry::NativeOnItemSelectionChanged(bIsSelected);
+    Super::NativeOnItemSelectionChanged(bIsSelected);
     bIsSelectedEntry = bIsSelected;
     RefreshSelectionState(bIsSelected);
     RefreshSliderFocusFeedback();
@@ -82,31 +98,6 @@ void UEMRVoiceRosterEntryWidget::NativeOnRemovedFromFocusPath(const FFocusEvent&
     Super::NativeOnRemovedFromFocusPath(InFocusEvent);
     bIsInFocusPath = false;
     RefreshSliderFocusFeedback();
-}
-
-FReply UEMRVoiceRosterEntryWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
-{
-    const FKey PressedKey = InKeyEvent.GetKey();
-    const FKey VirtualAcceptKey = EKeys::Virtual_Gamepad_Accept.GetVirtualKey();
-    if (PressedKey == EKeys::Gamepad_DPad_Left || PressedKey == EKeys::Gamepad_LeftStick_Left || PressedKey == EKeys::Left)
-    {
-        AdjustVolume(-0.05f);
-        return FReply::Handled();
-    }
-
-    if (PressedKey == EKeys::Gamepad_DPad_Right || PressedKey == EKeys::Gamepad_LeftStick_Right || PressedKey == EKeys::Right)
-    {
-        AdjustVolume(0.05f);
-        return FReply::Handled();
-    }
-
-    if (PressedKey == EKeys::Gamepad_FaceButton_Bottom || PressedKey == EKeys::Enter || PressedKey == VirtualAcceptKey)
-    {
-        ToggleMute();
-        return FReply::Handled();
-    }
-
-    return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
 void UEMRVoiceRosterEntryWidget::HandleVolumeChanged(float InValue)
@@ -140,7 +131,7 @@ void UEMRVoiceRosterEntryWidget::ResolveNamedWidgetsByName()
 
     if (!Slider_PlayerVolume)
     {
-        Slider_PlayerVolume = WidgetTree->FindWidget<USlider>(TEXT("Slider_PlayerVolume"));
+        Slider_PlayerVolume = WidgetTree->FindWidget<UAnalogSlider>(TEXT("Slider_PlayerVolume"));
     }
 
     if (!CommonButton_MuteToggle)
@@ -256,25 +247,6 @@ void UEMRVoiceRosterEntryWidget::RefreshSliderFocusFeedback()
     }
 
     bWasSliderFeedbackActive = bSliderFeedbackActive;
-}
-
-void UEMRVoiceRosterEntryWidget::AdjustVolume(float Delta)
-{
-    if (!CachedEntryData || !CachedEntryData->GetVoiceSubsystem())
-    {
-        return;
-    }
-
-    const float NewVolume = FMath::Clamp(CachedEntryData->GetVolume() + Delta, 0.0f, 2.0f);
-    CachedEntryData->SetVolume(NewVolume);
-    if (Slider_PlayerVolume)
-    {
-        bApplyingVolume = true;
-        Slider_PlayerVolume->SetValue(NewVolume);
-        bApplyingVolume = false;
-    }
-
-    CachedEntryData->GetVoiceSubsystem()->SetRemotePlayerVolume(CachedEntryData->GetPlayerId(), NewVolume);
 }
 
 void UEMRVoiceRosterEntryWidget::ToggleMute()

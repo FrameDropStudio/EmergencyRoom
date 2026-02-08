@@ -2,18 +2,19 @@
 
 #include "CoreMinimal.h"
 #include "ProximityVoiceTypes.h"
-#include "UObject/Object.h"
+#include "UI/Frontend/Data/EMRListDataObjectBase.h"
 #include "EMRVoiceRosterEntryData.generated.h"
 
 class UProximityVoiceLocalPlayerSubsystem;
 
 UCLASS()
-class LOD_API UEMRVoiceRosterEntryData : public UObject
+class LOD_API UEMRVoiceRosterEntryData : public UEMRListDataObjectBase
 {
     GENERATED_BODY()
 
 public:
     void Initialize(UProximityVoiceLocalPlayerSubsystem* InVoiceSubsystem, const FProximityVoiceRemotePlayerView& InPlayerView);
+    void UpdateFromPlayerView(const FProximityVoiceRemotePlayerView& InPlayerView);
 
     UProximityVoiceLocalPlayerSubsystem* GetVoiceSubsystem() const { return VoiceSubsystem; }
     const FString& GetPlayerId() const { return PlayerId; }
@@ -44,4 +45,3 @@ private:
     UPROPERTY(Transient)
     bool bMuted = false;
 };
-

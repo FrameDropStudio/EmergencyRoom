@@ -1,31 +1,31 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/IUserObjectListEntry.h"
-#include "CommonUserWidget.h"
+#include "UI/Frontend/Core/EMRFrontendCommonListEntryWidgetBase.h"
 #include "EMRVoiceRosterEntryWidget.generated.h"
 
 class UBorder;
 class UButton;
+class UEMRListDataObjectBase;
 class UEMRFrontendCommonButtonBase;
 class UEMRVoiceRosterEntryData;
-class USlider;
-class USoundBase;
+class UAnalogSlider;
+class USoundBase; 
 class UTextBlock;
 
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
-class LOD_API UEMRVoiceRosterEntryWidget : public UCommonUserWidget, public IUserObjectListEntry
+class LOD_API UEMRVoiceRosterEntryWidget : public UEMRFrontendCommonListEntryWidgetBase
 {
     GENERATED_BODY()
 
 protected:
     virtual void NativeOnInitialized() override;
-    virtual void NativeOnListItemObjectSet(UObject* ListItemObject) override;
+    virtual void OnOwningListDataObjectSet(UEMRListDataObjectBase* InOwningListDataObject) override;
+    virtual void OnOwningListDataObjectModified(UEMRListDataObjectBase* OwningModifiedListData, EOptionsListDataModifyReason ModifyReason) override;
     virtual void NativeOnEntryReleased() override;
     virtual void NativeOnItemSelectionChanged(bool bIsSelected) override;
     virtual void NativeOnAddedToFocusPath(const FFocusEvent& InFocusEvent) override;
     virtual void NativeOnRemovedFromFocusPath(const FFocusEvent& InFocusEvent) override;
-    virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 private:
     UFUNCTION()
@@ -40,7 +40,6 @@ private:
     void RefreshTalkingState(bool bIsTalking) const;
     void RefreshSelectionState(bool bIsSelected) const;
     void RefreshSliderFocusFeedback();
-    void AdjustVolume(float Delta);
     void ToggleMute();
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Voice|Feedback")
@@ -56,7 +55,7 @@ private:
     TObjectPtr<UTextBlock> Text_PlayerName = nullptr;
 
     UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional, AllowPrivateAccess = true))
-    TObjectPtr<USlider> Slider_PlayerVolume = nullptr;
+    TObjectPtr<UAnalogSlider> Slider_PlayerVolume = nullptr;
 
     UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional, AllowPrivateAccess = true))
     TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_MuteToggle = nullptr;

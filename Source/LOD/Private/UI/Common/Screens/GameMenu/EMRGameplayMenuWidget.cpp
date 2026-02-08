@@ -1,22 +1,20 @@
 #include "UI/Common/Screens/GameMenu/EMRGameplayMenuWidget.h"
 
 #include "Blueprint/WidgetTree.h"
-#include "Blueprint/UserWidget.h"
 #include "Components/Border.h"
-#include "Components/ListView.h"
 #include "Components/ScrollBox.h"
 #include "Components/TextBlock.h"
-#include "CommonListView.h"
 #include "Engine/LocalPlayer.h"
 #include "GAS/EMRTags.h"
 #include "GameFramework/PlayerController.h"
 #include "ICommonInputModule.h"
-#include "InputCoreTypes.h"
 #include "ProximityVoiceLocalPlayerSubsystem.h"
+#include "Input/CommonUIInputTypes.h"
 #include "Subsystems/EMRLobbySessionSubsystem.h"
 #include "UI/Common/Screens/GameMenu/EMRVoiceRosterEntryData.h"
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
+#include "UI/Frontend/Core/EMRFrontendCommonListView.h"
 
 UEMRGameplayMenuWidget::UEMRGameplayMenuWidget(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer)
@@ -28,105 +26,6 @@ UEMRGameplayMenuWidget::UEMRGameplayMenuWidget(const FObjectInitializer& ObjectI
 void UEMRGameplayMenuWidget::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
-
-    // Widgets created from editor Python tooling may not appear in the Bind Widgets panel.
-    // Resolve them by name so runtime behavior does not depend on Blueprint variable metadata.
-    if (WidgetTree)
-    {
-        if (!Border_LocalMicActivityDot)
-        {
-            Border_LocalMicActivityDot = WidgetTree->FindWidget<UBorder>(TEXT("Border_LocalMicActivityDot"));
-        }
-
-        if (!Text_LocalMicStatusLabel)
-        {
-            Text_LocalMicStatusLabel = WidgetTree->FindWidget<UTextBlock>(TEXT("Text_LocalMicStatusLabel"));
-        }
-
-        if (!CommonListView_VoiceRoster)
-        {
-            CommonListView_VoiceRoster = WidgetTree->FindWidget<UCommonListView>(TEXT("CommonListView_VoiceRoster"));
-        }
-
-        if (!ScrollBox_VoiceRoster)
-        {
-            ScrollBox_VoiceRoster = WidgetTree->FindWidget<UScrollBox>(TEXT("ScrollBox_VoiceRoster"));
-        }
-
-        if (!Text_VoiceRosterHint)
-        {
-            Text_VoiceRosterHint = WidgetTree->FindWidget<UTextBlock>(TEXT("Text_VoiceRosterHint"));
-        }
-    }
-
-    if (CommonListView_VoiceRoster && CommonButton_MainMenu)
-    {
-        CommonButton_MainMenu->SetNavigationRuleExplicit(EUINavigation::Right, CommonListView_VoiceRoster);
-    }
-
-    if (CommonListView_VoiceRoster && CommonButton_Options)
-    {
-        CommonButton_Options->SetNavigationRuleExplicit(EUINavigation::Right, CommonListView_VoiceRoster);
-    }
-
-    if (CommonListView_VoiceRoster && CommonButton_BugFeedback)
-    {
-        CommonButton_BugFeedback->SetNavigationRuleExplicit(EUINavigation::Right, CommonListView_VoiceRoster);
-        CommonButton_BugFeedback->SetNavigationRuleExplicit(EUINavigation::Down, CommonListView_VoiceRoster);
-    }
-
-    if (CommonListView_VoiceRoster && CommonButton_MainMenu)
-    {
-        CommonListView_VoiceRoster->SetNavigationRuleExplicit(EUINavigation::Left, CommonButton_MainMenu);
-    }
-
-    if (CommonListView_VoiceRoster && CommonButton_BugFeedback)
-    {
-        CommonListView_VoiceRoster->SetNavigationRuleExplicit(EUINavigation::Up, CommonButton_BugFeedback);
-    }
-
-    UE_LOG(LogTemp, Log, TEXT("[GameMenu] Initialized. MainMenu=%s Options=%s BugFeedback=%s"),
-        *GetNameSafe(CommonButton_MainMenu),
-        *GetNameSafe(CommonButton_Options),
-        *GetNameSafe(CommonButton_BugFeedback));
-
-    UE_LOG(LogTemp, Log, TEXT("[GameMenu] Voice widgets. List=%s ScrollFallback=%s MicDot=%s"),
-        *GetNameSafe(CommonListView_VoiceRoster),
-        *GetNameSafe(ScrollBox_VoiceRoster),
-        *GetNameSafe(Border_LocalMicActivityDot));
-
-    auto BindFocusDebug = [this](UEMRFrontendCommonButtonBase* Button, const TCHAR* Label)
-    {
-        if (!Button)
-        {
-            UE_LOG(LogTemp, Warning, TEXT("[GameMenu] %s button is missing for focus logging."), Label);
-            return;
-        }
-
-        Button->OnFocusReceived().AddLambda([this, Button, Label]()
-        {
-            UE_LOG(LogTemp, Log, TEXT("[GameMenu] Focus received: %s (%s)"), Label, *GetNameSafe(Button));
-        });
-
-        Button->OnFocusLost().AddLambda([this, Button, Label]()
-        {
-            UE_LOG(LogTemp, Log, TEXT("[GameMenu] Focus lost: %s (%s)"), Label, *GetNameSafe(Button));
-        });
-
-        Button->OnHovered().AddLambda([this, Button, Label]()
-        {
-            UE_LOG(LogTemp, Log, TEXT("[GameMenu] Hovered: %s (%s)"), Label, *GetNameSafe(Button));
-        });
-
-        Button->OnUnhovered().AddLambda([this, Button, Label]()
-        {
-            UE_LOG(LogTemp, Log, TEXT("[GameMenu] Unhovered: %s (%s)"), Label, *GetNameSafe(Button));
-        });
-    };
-
-    BindFocusDebug(CommonButton_MainMenu, TEXT("MainMenu"));
-    BindFocusDebug(CommonButton_Options, TEXT("Options"));
-    BindFocusDebug(CommonButton_BugFeedback, TEXT("BugFeedback"));
 
     BackActionHandle = RegisterUIActionBinding(FBindUIActionArgs(ICommonInputModule::GetSettings().GetDefaultBackAction(),
         true,
@@ -155,74 +54,13 @@ void UEMRGameplayMenuWidget::NativeOnActivated()
 {
     Super::NativeOnActivated();
 
-    if (CommonButton_MainMenu)
-    {
-        if (APlayerController* OwningPlayer = GetOwningPlayer())
-        {
-            CommonButton_MainMenu->SetUserFocus(OwningPlayer);
-        }
-        CommonButton_MainMenu->SetFocus();
-        UE_LOG(LogTemp, Log, TEXT("[GameMenu] Activated -> focus set to MainMenu (%s)."), *GetNameSafe(CommonButton_MainMenu));
-    }
-    else
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[GameMenu] Activated -> MainMenu button missing; focus not set."));
-    }
-
     BindVoiceDelegates();
 }
 
 void UEMRGameplayMenuWidget::NativeOnDeactivated()
 {
     UnbindVoiceDelegates();
-    UE_LOG(LogTemp, Log, TEXT("[GameMenu] Deactivated."));
     Super::NativeOnDeactivated();
-}
-
-
-UWidget* UEMRGameplayMenuWidget::NativeGetDesiredFocusTarget() const
-{
-    if (CommonButton_MainMenu)
-    {
-        UE_LOG(LogTemp, Log, TEXT("[GameMenu] Desired focus target: MainMenu (%s)."), *GetNameSafe(CommonButton_MainMenu));
-        return CommonButton_MainMenu;
-    }
-
-    UE_LOG(LogTemp, Warning, TEXT("[GameMenu] Desired focus target fallback: none (MainMenu missing)."));
-    return Super::NativeGetDesiredFocusTarget();
-}
-
-FReply UEMRGameplayMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
-{
-    const FKey PressedKey = InKeyEvent.GetKey();
-
-    const bool bMoveRight = PressedKey == EKeys::Gamepad_DPad_Right
-        || PressedKey == EKeys::Gamepad_LeftStick_Right
-        || PressedKey == EKeys::Right;
-
-    if (bMoveRight && IsCenterButtonsFocused())
-    {
-        if (FocusVoiceRosterFirstEntry())
-        {
-            return FReply::Handled();
-        }
-    }
-
-    const bool bMoveLeft = PressedKey == EKeys::Gamepad_DPad_Left
-        || PressedKey == EKeys::Gamepad_LeftStick_Left
-        || PressedKey == EKeys::Left;
-
-    if (bMoveLeft && IsVoiceRosterFocused() && CommonButton_MainMenu)
-    {
-        if (APlayerController* OwningPlayer = GetOwningPlayer())
-        {
-            CommonButton_MainMenu->SetUserFocus(OwningPlayer);
-        }
-        CommonButton_MainMenu->SetFocus();
-        return FReply::Handled();
-    }
-
-    return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
 TArray<FProximityVoiceRemotePlayerView> UEMRGameplayMenuWidget::GetVoiceRemotePlayers() const
@@ -325,176 +163,90 @@ void UEMRGameplayMenuWidget::HandleVoiceRosterChanged()
 
 void UEMRGameplayMenuWidget::HandleLocalMicActivityChanged(bool bIsMicActive)
 {
-    UpdateLocalMicActivityDot(bIsMicActive);
     BP_OnLocalMicActivityChanged(bIsMicActive);
 }
 
 void UEMRGameplayMenuWidget::RebuildVoiceRosterWidgets()
 {
-    if (!CommonListView_VoiceRoster && !ScrollBox_VoiceRoster)
+    if (!CommonListView_VoiceRoster)
     {
         return;
     }
-
-    VoiceRosterItems.Reset();
 
     UProximityVoiceLocalPlayerSubsystem* VoiceSubsystem = ResolveVoiceSubsystem();
     if (!VoiceSubsystem)
     {
-        if (CommonListView_VoiceRoster)
-        {
-            CommonListView_VoiceRoster->ClearListItems();
-            CommonListView_VoiceRoster->RequestRefresh();
-        }
-
-        if (Text_VoiceRosterHint)
-        {
-            Text_VoiceRosterHint->SetText(FText::FromString(TEXT("Voice subsystem unavailable")));
-            Text_VoiceRosterHint->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-        }
+        VoiceRosterItems.Reset();
+        CommonListView_VoiceRoster->ClearListItems();
+        CommonListView_VoiceRoster->RequestRefresh();
         return;
     }
 
     const TArray<FProximityVoiceRemotePlayerView> RemotePlayers = VoiceSubsystem->GetRemotePlayersView();
-    TArray<UObject*> ListItems;
-    ListItems.Reserve(RemotePlayers.Num());
-
-    for (const FProximityVoiceRemotePlayerView& PlayerView : RemotePlayers)
+    TMap<FString, UEMRVoiceRosterEntryData*> ExistingItemsByPlayerId;
+    ExistingItemsByPlayerId.Reserve(VoiceRosterItems.Num());
+    for (UEMRVoiceRosterEntryData* ExistingItem : VoiceRosterItems)
     {
-        UEMRVoiceRosterEntryData* EntryData = NewObject<UEMRVoiceRosterEntryData>(this);
-        EntryData->Initialize(VoiceSubsystem, PlayerView);
-        VoiceRosterItems.Add(EntryData);
-        ListItems.Add(EntryData);
-    }
-
-    if (CommonListView_VoiceRoster)
-    {
-        CommonListView_VoiceRoster->SetListItems(ListItems);
-        CommonListView_VoiceRoster->RequestRefresh();
-
-        if (ListItems.Num() > 0)
-        {
-            CommonListView_VoiceRoster->NavigateToIndex(0);
-            CommonListView_VoiceRoster->SetSelectedIndex(0);
-        }
-    }
-
-    // Temporary compatibility path if the old ScrollBox is still in a map/widget variant.
-    if (ScrollBox_VoiceRoster)
-    {
-        ScrollBox_VoiceRoster->SetVisibility(ESlateVisibility::Collapsed);
-    }
-
-    if (RemotePlayers.IsEmpty())
-    {
-        if (Text_VoiceRosterHint)
-        {
-            Text_VoiceRosterHint->SetText(FText::FromString(TEXT("No remote players connected")));
-            Text_VoiceRosterHint->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-        }
-    }
-    else if (Text_VoiceRosterHint)
-    {
-        Text_VoiceRosterHint->SetVisibility(ESlateVisibility::Collapsed);
-    }
-}
-
-bool UEMRGameplayMenuWidget::FocusVoiceRosterFirstEntry()
-{
-    if (!CommonListView_VoiceRoster || VoiceRosterItems.IsEmpty())
-    {
-        return false;
-    }
-
-    CommonListView_VoiceRoster->SetSelectedIndex(0);
-    CommonListView_VoiceRoster->NavigateToIndex(0);
-
-    UObject* FirstItem = VoiceRosterItems[0];
-    if (UUserWidget* FirstEntryWidget = CommonListView_VoiceRoster->GetEntryWidgetFromItem<UUserWidget>(FirstItem))
-    {
-        if (APlayerController* OwningPlayer = GetOwningPlayer())
-        {
-            FirstEntryWidget->SetUserFocus(OwningPlayer);
-        }
-
-        FirstEntryWidget->SetFocus();
-        return true;
-    }
-
-    if (APlayerController* OwningPlayer = GetOwningPlayer())
-    {
-        CommonListView_VoiceRoster->SetUserFocus(OwningPlayer);
-    }
-
-    CommonListView_VoiceRoster->SetFocus();
-    return true;
-}
-
-bool UEMRGameplayMenuWidget::IsCenterButtonsFocused() const
-{
-    const UEMRFrontendCommonButtonBase* MainMenuButton = CommonButton_MainMenu.Get();
-    const UEMRFrontendCommonButtonBase* OptionsButton = CommonButton_Options.Get();
-    const UEMRFrontendCommonButtonBase* BugFeedbackButton = CommonButton_BugFeedback.Get();
-
-    if (APlayerController* OwningPlayer = GetOwningPlayer())
-    {
-        return (MainMenuButton && MainMenuButton->HasUserFocus(OwningPlayer))
-            || (OptionsButton && OptionsButton->HasUserFocus(OwningPlayer))
-            || (BugFeedbackButton && BugFeedbackButton->HasUserFocus(OwningPlayer));
-    }
-
-    return (MainMenuButton && MainMenuButton->HasAnyUserFocus())
-        || (OptionsButton && OptionsButton->HasAnyUserFocus())
-        || (BugFeedbackButton && BugFeedbackButton->HasAnyUserFocus());
-}
-
-bool UEMRGameplayMenuWidget::IsVoiceRosterFocused() const
-{
-    if (CommonListView_VoiceRoster && CommonListView_VoiceRoster->HasAnyUserFocus())
-    {
-        return true;
-    }
-
-    if (!CommonListView_VoiceRoster)
-    {
-        return false;
-    }
-
-    for (UEMRVoiceRosterEntryData* Item : VoiceRosterItems)
-    {
-        if (!Item)
+        if (!ExistingItem)
         {
             continue;
         }
 
-        if (UUserWidget* EntryWidget = CommonListView_VoiceRoster->GetEntryWidgetFromItem<UUserWidget>(Item))
+        ExistingItemsByPlayerId.Add(ExistingItem->GetPlayerId(), ExistingItem);
+    }
+
+    TArray<TObjectPtr<UEMRVoiceRosterEntryData>> UpdatedVoiceRosterItems;
+    UpdatedVoiceRosterItems.Reserve(RemotePlayers.Num());
+    TArray<UObject*> ListItems;
+    ListItems.Reserve(RemotePlayers.Num());
+    bool bNeedsListRebuild = VoiceRosterItems.Num() != RemotePlayers.Num();
+
+    for (const FProximityVoiceRemotePlayerView& PlayerView : RemotePlayers)
+    {
+        UEMRVoiceRosterEntryData* EntryData = ExistingItemsByPlayerId.FindRef(PlayerView.PlayerId);
+        if (EntryData)
         {
-            if (EntryWidget->HasAnyUserFocus())
+            EntryData->UpdateFromPlayerView(PlayerView);
+        }
+        else
+        {
+            EntryData = NewObject<UEMRVoiceRosterEntryData>(this);
+            EntryData->Initialize(VoiceSubsystem, PlayerView);
+            bNeedsListRebuild = true;
+        }
+
+        UpdatedVoiceRosterItems.Add(EntryData);
+        ListItems.Add(EntryData);
+    }
+
+    if (!bNeedsListRebuild)
+    {
+        if (VoiceRosterItems.Num() != UpdatedVoiceRosterItems.Num())
+        {
+            bNeedsListRebuild = true;
+        }
+        else
+        {
+            for (int32 ItemIndex = 0; ItemIndex < VoiceRosterItems.Num(); ++ItemIndex)
             {
-                return true;
+                if (VoiceRosterItems[ItemIndex] != UpdatedVoiceRosterItems[ItemIndex])
+                {
+                    bNeedsListRebuild = true;
+                    break;
+                }
             }
         }
     }
 
-    return false;
-}
+    VoiceRosterItems = MoveTemp(UpdatedVoiceRosterItems);
 
-void UEMRGameplayMenuWidget::UpdateLocalMicActivityDot(bool bIsMicActive)
-{
-    if (Border_LocalMicActivityDot)
+    if (bNeedsListRebuild)
     {
-        Border_LocalMicActivityDot->SetBrushColor(bIsMicActive
-            ? FLinearColor(0.12f, 0.82f, 0.28f, 1.0f)
-            : FLinearColor(0.28f, 0.28f, 0.28f, 1.0f));
-    }
-
-    if (Text_LocalMicStatusLabel)
-    {
-        Text_LocalMicStatusLabel->SetText(bIsMicActive
-            ? FText::FromString(TEXT("Mic Active"))
-            : FText::FromString(TEXT("Mic Idle")));
+        CommonListView_VoiceRoster->SetListItems(ListItems);
+        CommonListView_VoiceRoster->RequestRefresh();
     }
 }
+
 
 void UEMRGameplayMenuWidget::HandleMainMenuClicked()
 {
@@ -585,6 +337,20 @@ void UEMRGameplayMenuWidget::HandleBugFeedbackClicked()
 
 void UEMRGameplayMenuWidget::OnBackBoundActionTriggered()
 {
+    const bool bVoiceRosterFocused = CommonListView_VoiceRoster
+        && (CommonListView_VoiceRoster->HasAnyUserFocus() || CommonListView_VoiceRoster->HasFocusedDescendants());
+    if (bVoiceRosterFocused && CommonButton_MainMenu)
+    {
+        if (APlayerController* OwningPlayer = GetOwningPlayer())
+        {
+            CommonButton_MainMenu->SetUserFocus(OwningPlayer);
+        }
+
+        CommonButton_MainMenu->SetFocus();
+        UE_LOG(LogTemp, Log, TEXT("[GameMenu] Back action moved focus from voice roster to MainMenu."));
+        return;
+    }
+
     UE_LOG(LogTemp, Log, TEXT("[GameMenu] Back action triggered; removing menu from stack. Tag=%s"), *GameMenuStackTag.ToString());
 	
     if (UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(this))
