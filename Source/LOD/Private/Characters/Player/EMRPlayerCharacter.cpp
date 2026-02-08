@@ -48,6 +48,7 @@
 #include "Components/WidgetInteractionComponent.h"
 #include "Camera/CameraComponent.h"
 #include "EngineUtils.h"
+#include "Engine/LocalPlayer.h"
 #include "TimerManager.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "CommonInputSubsystem.h"
@@ -67,6 +68,7 @@
 #include "ReferenceSkeleton.h"
 #include "EngineUtils.h"
 #include "LOD/EMRCollisionChannels.h"
+#include "ProximityVoiceLocalPlayerSubsystem.h"
 
 #define EMR_CONFIRM_LOG(Verbosity, Format, ...) UE_CLOG(false, LogTemp, Verbosity, TEXT("[ConfirmDebug] " Format), ##__VA_ARGS__)
 
@@ -441,6 +443,12 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
     if (ToggleGameMenuInputAction)
     {
         EnhancedInputComponent->BindAction(ToggleGameMenuInputAction, ETriggerEvent::Started, this, &ThisClass::HandleToggleGameMenuInput);
+    }
+
+    if (PushToTalkInputAction)
+    {
+        EnhancedInputComponent->BindAction(PushToTalkInputAction, ETriggerEvent::Started, this, &ThisClass::HandlePushToTalkStarted);
+        EnhancedInputComponent->BindAction(PushToTalkInputAction, ETriggerEvent::Completed, this, &ThisClass::HandlePushToTalkCompleted);
     }
 
     if (XRayMoveLeftInputAction)
@@ -1142,6 +1150,44 @@ void AEMRPlayerCharacter::HandleToggleGameMenuInput(const FInputActionValue& Inp
     if (AEMRPlayerController* EMRPlayerController = Cast<AEMRPlayerController>(GetController()))
     {
         EMRPlayerController->ToggleGameplayMenu();
+    }
+}
+
+void AEMRPlayerCharacter::HandlePushToTalkStarted(const FInputActionValue& InputActionValue)
+{
+    if (!IsLocallyControlled())
+    {
+        return;
+    }
+
+    if (const APlayerController* LocalController = Cast<APlayerController>(GetController()))
+    {
+        if (ULocalPlayer* LocalPlayer = LocalController->GetLocalPlayer())
+        {
+            if (UProximityVoiceLocalPlayerSubsystem* VoiceSubsystem = LocalPlayer->GetSubsystem<UProximityVoiceLocalPlayerSubsystem>())
+            {
+                VoiceSubsystem->SetPushToTalkActive(true);
+            }
+        }
+    }
+}
+
+void AEMRPlayerCharacter::HandlePushToTalkCompleted(const FInputActionValue& InputActionValue)
+{
+    if (!IsLocallyControlled())
+    {
+        return;
+    }
+
+    if (const APlayerController* LocalController = Cast<APlayerController>(GetController()))
+    {
+        if (ULocalPlayer* LocalPlayer = LocalController->GetLocalPlayer())
+        {
+            if (UProximityVoiceLocalPlayerSubsystem* VoiceSubsystem = LocalPlayer->GetSubsystem<UProximityVoiceLocalPlayerSubsystem>())
+            {
+                VoiceSubsystem->SetPushToTalkActive(false);
+            }
+        }
     }
 }
 

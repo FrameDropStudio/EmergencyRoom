@@ -7,12 +7,14 @@
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/Engine.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Internationalization/Culture.h"
 #include "Internationalization/Internationalization.h"
 #include "Kismet/GameplayStatics.h"
+#include "ProximityVoiceLocalPlayerSubsystem.h"
 #include "Sound/SoundClass.h"
 #include "Sound/SoundMix.h"
 
@@ -134,6 +136,7 @@ UEMRGameUserSettings::UEMRGameUserSettings()
 	,SFXVolume(1.f)
 	,ProximityChatVolume(1.f)
 	,MicrophoneVolume(1.f)
+	,bMicMonitorEnabled(false)
 	,bAllowBackgroundAudio(false)
 	,bUseHDRAudio(false)
 	,FieldOfView(90.f)
@@ -150,6 +153,7 @@ UEMRGameUserSettings::UEMRGameUserSettings()
 	bShowFPSCounter = false;
 	ColorBlindMode = TEXT("Off");
 	MicrophoneMode = TEXT("PushToTalk");
+	PreferredMicrophoneInputDevice = TEXT("");
 }
 
 
@@ -201,13 +205,13 @@ void UEMRGameUserSettings::SetSFXVolume(float InVolume)
 
 void UEMRGameUserSettings::SetProximityChatVolume(float InVolume)
 {
-	ProximityChatVolume = FMath::Clamp(InVolume, 0.0f, 2.0f);
+	ProximityChatVolume = FMath::Clamp(InVolume, 0.0f, 1.0f);
 }
 
 
 void UEMRGameUserSettings::SetMicrophoneVolume(float InVolume)
 {
-	MicrophoneVolume = FMath::Clamp(InVolume, 0.0f, 2.0f);
+	MicrophoneVolume = FMath::Clamp(InVolume, 0.0f, 1.0f);
 }
 
 
@@ -380,6 +384,9 @@ void UEMRGameUserSettings::ApplyVideoSettings()
 
 void UEMRGameUserSettings::ApplyAudioSettings()
 {
+	ProximityChatVolume = FMath::Clamp(ProximityChatVolume, 0.0f, 1.0f);
+	MicrophoneVolume = FMath::Clamp(MicrophoneVolume, 0.0f, 1.0f);
+
 	if (IConsoleVariable* MuteWhenUnfocusedVar = IConsoleManager::Get().FindConsoleVariable(TEXT("au.MuteAudioWhenNotInFocus")))
 	{
 		MuteWhenUnfocusedVar->Set(bAllowBackgroundAudio ? 0 : 1, ECVF_SetByGameSetting);
@@ -389,6 +396,34 @@ void UEMRGameUserSettings::ApplyAudioSettings()
 	{
 		HDRAudioVar->Set(bUseHDRAudio ? 1 : 0, ECVF_SetByGameSetting);
 	}
+
+	if (IConsoleVariable* MicInputGainVar = IConsoleManager::Get().FindConsoleVariable(TEXT("voice.MicInputGain")))
+	{
+		MicInputGainVar->Set(MicrophoneVolume, ECVF_SetByGameSetting);
+	}
+
+	ForEachGameWorld([this](UWorld* World)
+	{
+		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+		{
+			APlayerController* PlayerController = It->Get();
+			if (!PlayerController || !PlayerController->IsLocalController())
+			{
+				continue;
+			}
+
+			ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer();
+			if (!LocalPlayer)
+			{
+				continue;
+			}
+
+			if (UProximityVoiceLocalPlayerSubsystem* VoiceSubsystem = LocalPlayer->GetSubsystem<UProximityVoiceLocalPlayerSubsystem>())
+			{
+				VoiceSubsystem->ApplyVoiceSettings(MicrophoneMode, MicrophoneVolume, ProximityChatVolume, bMicMonitorEnabled, PreferredMicrophoneInputDevice);
+			}
+		}
+	});
 
 	if (MasterSoundClass.IsNull() && GEngine)
 	{

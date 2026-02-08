@@ -16,6 +16,7 @@ public class LOD : ModuleRules
                         "EnhancedInput",
                         "OnlineSubsystem",
                         "OnlineSubsystemUtils",
+                        "ProximityVoiceRuntime",
                 });
 
                 PrivateDependencyModuleNames.AddRange(new string[] { "EnhancedInput",

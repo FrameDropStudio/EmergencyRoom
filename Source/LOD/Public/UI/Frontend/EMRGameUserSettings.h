@@ -88,6 +88,18 @@ public:
 
 	UFUNCTION()
 	void SetMicrophoneMode(const FString& InNewMicrophoneMode) { MicrophoneMode = InNewMicrophoneMode; }
+
+	UFUNCTION()
+	FString GetPreferredMicrophoneInputDevice() const { return PreferredMicrophoneInputDevice; }
+
+	UFUNCTION()
+	void SetPreferredMicrophoneInputDevice(const FString& InDeviceId) { PreferredMicrophoneInputDevice = InDeviceId; }
+
+	UFUNCTION()
+	bool GetMicMonitorEnabled() const { return bMicMonitorEnabled; }
+
+	UFUNCTION()
+	void SetMicMonitorEnabled(bool bInMicMonitorEnabled) { bMicMonitorEnabled = bInMicMonitorEnabled; }
 	
 	UFUNCTION()
 	bool GetAllowBackgroundAudio() const { return bAllowBackgroundAudio; }
@@ -211,6 +223,12 @@ private:
 
 	UPROPERTY(Config)
 	FString MicrophoneMode;
+
+	UPROPERTY(Config)
+	FString PreferredMicrophoneInputDevice;
+
+	UPROPERTY(Config)
+	bool bMicMonitorEnabled;
 	
 	UPROPERTY(Config)
 	bool bAllowBackgroundAudio;
