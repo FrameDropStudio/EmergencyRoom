@@ -279,6 +279,9 @@ namespace EMRTags
         namespace Pathology
         {
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(AnkleSprain);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Dislocation);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(SimpleFracture);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(IschemicStroke);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Concussion);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(PulmonaryEmbolism);

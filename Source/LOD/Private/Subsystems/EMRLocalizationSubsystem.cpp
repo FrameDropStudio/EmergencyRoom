@@ -3,6 +3,8 @@
 
 #include "Engine/DataTable.h"
 #include "Data/EMRTagsLocalizationTable.h"
+#include "GAS/EMRTags.h"
+#include "Subsystems/EMRLocalizationDeveloperSettings.h"
 #include "Internationalization/StringTableRegistry.h"
 #include "Internationalization/TextKey.h"
 
@@ -29,6 +31,14 @@ namespace
         { TEXT("Pathology_RightLegFracture"), TEXT("Right Leg Fracture") },
         { TEXT("Pathology_RightShoulderDislocation"), TEXT("Right Shoulder Dislocation") },
     };
+
+    FText BuildMissingLocalizationText(const FString& MissingIdentifier)
+    {
+        return FText::Format(
+            NSLOCTEXT("EMRLocalization", "MissingLocalization", "[MISSING_LOCALIZATION: {0}]"),
+            FText::FromString(MissingIdentifier)
+        );
+    }
 }
 
 
@@ -36,12 +46,22 @@ void UEMRLocalizationSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
 
-    // Default config
-    GameplayTagLocalizationTable = TSoftObjectPtr<UDataTable>(FSoftObjectPath(
-        TEXT("/Game/EmergencyRoom/Localization/DT_Localization_GameplayTags_Remake.DT_Localization_GameplayTags_Remake")
-    ));
+    const UEMRLocalizationDeveloperSettings* LocalizationSettings = GetDefault<UEMRLocalizationDeveloperSettings>();
+    if (LocalizationSettings)
+    {
+        GameplayTagLocalizationTable = LocalizationSettings->GetGameplayTagLocalizationTable();
+        GameplayTagsStringTableId = LocalizationSettings->GetGameplayTagStringTableId();
+    }
 
-    GameplayTagsStringTableId = FName(TEXT("/Game/EmergencyRoom/Localization/ST_GameplayTags_Remake.ST_GameplayTags_Remake"));
+    if (GameplayTagLocalizationTable.IsNull())
+    {
+        UE_LOG(LogTemp, Error, TEXT("[LocalizationSubsystem] GameplayTagLocalizationTable is not configured in EMRLocalizationDeveloperSettings"));
+    }
+
+    if (GameplayTagsStringTableId.IsNone())
+    {
+        UE_LOG(LogTemp, Error, TEXT("[LocalizationSubsystem] GameplayTagsStringTableId is not configured in EMRLocalizationDeveloperSettings"));
+    }
 
     LoadLocalizationTable();
 
@@ -107,7 +127,8 @@ FText UEMRLocalizationSubsystem::GetLocalizedTag(const FGameplayTag& Tag) const
         return FText::GetEmpty();
     }
 
-    const FString* LocalizationKey = CachedTagLocalizations.Find(Tag);
+    const FGameplayTag ResolvedTag = ResolveLocalizationTag(Tag);
+    const FString* LocalizationKey = CachedTagLocalizations.Find(ResolvedTag);
 
     if (LocalizationKey && !LocalizationKey->IsEmpty())
     {
@@ -118,15 +139,17 @@ FText UEMRLocalizationSubsystem::GetLocalizedTag(const FGameplayTag& Tag) const
         if (LocalizedText.IsEmpty() || LocalizedText.ToString().Equals(*LocalizationKey))
         {
             UE_LOG(LogTemp, Warning, TEXT("[LocalizationSubsystem] Missing String Table entry: %s"), **LocalizationKey);
-            return GetFallbackTagName(Tag);
+            return BuildMissingLocalizationText(*LocalizationKey);
         }
 
         return LocalizedText;
     }
 	
-   // UE_LOG(LogTemp, Warning, TEXT("[LocalizationSubsystem] Tag not found in localization table: %s"), *Tag.ToString());
+    UE_LOG(LogTemp, Warning, TEXT("[LocalizationSubsystem] Tag not found in localization table: %s (resolved from %s)"),
+        *ResolvedTag.ToString(),
+        *Tag.ToString());
 
-    return GetFallbackTagName(Tag);
+    return BuildMissingLocalizationText(ResolvedTag.ToString());
 }
 
 
@@ -175,14 +198,19 @@ void UEMRLocalizationSubsystem::RegisterRuntimeStringTableEntries() const
     }
 }
 
-
-FText UEMRLocalizationSubsystem::GetFallbackTagName(const FGameplayTag& Tag) const
+FGameplayTag UEMRLocalizationSubsystem::ResolveLocalizationTag(const FGameplayTag& Tag) const
 {
-    FString TagName;
-    if (Tag.ToString().Split(TEXT("."), nullptr, &TagName, ESearchCase::IgnoreCase, ESearchDir::FromEnd))
+    if (!Tag.IsValid())
     {
-        return FText::FromString(TagName);
+        return Tag;
     }
 
-    return FText::FromString(Tag.ToString());
+    const FGameplayTag LabAnalyzerRootTag = EMRTags::Abilities::Exam::LabAnalyzer::Root;
+    if (LabAnalyzerRootTag.IsValid() &&
+        Tag.MatchesTag(LabAnalyzerRootTag))
+    {
+        return LabAnalyzerRootTag;
+    }
+
+    return Tag;
 }

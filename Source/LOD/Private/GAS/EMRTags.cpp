@@ -273,6 +273,9 @@ namespace EMRTags
         namespace Pathology
         {
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Patient.Pathology", "Root");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(AnkleSprain, "EMR.Patient.Pathology.AnkleSprain", "Ankle sprain root");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Dislocation, "EMR.Patient.Pathology.Dislocation", "Dislocation root");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(SimpleFracture, "EMR.Patient.Pathology.SimpleFracture", "Simple fracture root");
 
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(IschemicStroke, "EMR.Patient.Pathology.IschemicStroke", "Ischemic stroke");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Concussion, "EMR.Patient.Pathology.Concussion", "Concussion");

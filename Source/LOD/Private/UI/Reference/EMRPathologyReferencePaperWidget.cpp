@@ -6,18 +6,100 @@
 #include "Data/EMRTreatmentForPathologyMapping.h"
 #include "Engine/DataTable.h"
 #include "Framework/EMRAssetManager.h"
+#include "GAS/EMRTags.h"
 #include "Subsystems/EMRLocalizationSubsystem.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "UI/Reference/EMRPathologyReferencePaperRowItem.h"
 
 namespace
 {
+    FText BuildMissingLocalizationText(const FString& MissingIdentifier)
+    {
+        return FText::Format(
+            NSLOCTEXT("EMRPathologyReferencePaper", "MissingLocalizationTag", "[MISSING_LOCALIZATION: {0}]"),
+            FText::FromString(MissingIdentifier)
+        );
+    }
+
     void SortTagsByName(TArray<FGameplayTag>& Tags)
     {
         Tags.Sort([](const FGameplayTag& A, const FGameplayTag& B)
         {
             return A.ToString() < B.ToString();
         });
+    }
+
+    void SortNamesByLexicalOrder(TArray<FName>& Names)
+    {
+        Names.Sort([](const FName& A, const FName& B)
+        {
+            return A.ToString() < B.ToString();
+        });
+    }
+
+    void AddUniqueLocalizedLabels(
+        const TArray<FGameplayTag>& RequirementTags,
+        TArray<FText>& OutLabels,
+        const TFunctionRef<FText(const FGameplayTag&)>& LocalizeTagFn)
+    {
+        TSet<FString> SeenLabelStrings;
+        for (const FGameplayTag& RequirementTag : RequirementTags)
+        {
+            const FText LocalizedLabel = LocalizeTagFn(RequirementTag);
+            const FString LabelString = LocalizedLabel.ToString();
+            if (LabelString.IsEmpty() || SeenLabelStrings.Contains(LabelString))
+            {
+                continue;
+            }
+
+            SeenLabelStrings.Add(LabelString);
+            OutLabels.Add(LocalizedLabel);
+        }
+    }
+
+    FName ResolveReferencePathologyName(const FGameplayTag& PathologyTag)
+    {
+        if (!PathologyTag.IsValid())
+        {
+            return NAME_None;
+        }
+
+        const FString PathologyTagString = PathologyTag.ToString();
+        if (PathologyTagString.EndsWith(TEXT("AnkleSprain")))
+        {
+            return FName(TEXT("EMR.Patient.Pathology.AnkleSprain"));
+        }
+
+        if (PathologyTagString.EndsWith(TEXT("Dislocation")))
+        {
+            return FName(TEXT("EMR.Patient.Pathology.Dislocation"));
+        }
+
+        if (PathologyTagString.EndsWith(TEXT("Fracture")))
+        {
+            return FName(TEXT("EMR.Patient.Pathology.SimpleFracture"));
+        }
+
+        return FName(*PathologyTagString);
+    }
+
+    FText LocalizeCanonicalPathologyName(
+        const FName CanonicalPathologyName,
+        const FGameplayTag& SourcePathologyTag,
+        const TFunctionRef<FText(const FGameplayTag&)>& LocalizeTagFn)
+    {
+        const FGameplayTag CanonicalPathologyTag = FGameplayTag::RequestGameplayTag(CanonicalPathologyName, false);
+        if (CanonicalPathologyTag.IsValid())
+        {
+            return LocalizeTagFn(CanonicalPathologyTag);
+        }
+
+        if (SourcePathologyTag.IsValid())
+        {
+            return BuildMissingLocalizationText(CanonicalPathologyName.ToString());
+        }
+
+        return BuildMissingLocalizationText(TEXT("<INVALID_PATHOLOGY_TAG>"));
     }
 }
 
@@ -83,11 +165,8 @@ void UEMRPathologyReferencePaperWidget::BuildRowsAndRefresh()
     {
         TArray<FEMRExamRequirementsForPathologyMapping*> Rows;
         SelectedTable->GetAllRows(TEXT("PathologyReferencePaper"), Rows);
-
-        Rows.Sort([](const FEMRExamRequirementsForPathologyMapping& A, const FEMRExamRequirementsForPathologyMapping& B)
-        {
-            return A.Pathology.ToString() < B.Pathology.ToString();
-        });
+        TMap<FName, TSet<FGameplayTag>> RequirementsByPathologyName;
+        TMap<FName, FGameplayTag> RepresentativePathologyByName;
 
         for (const FEMRExamRequirementsForPathologyMapping* Row : Rows)
         {
@@ -96,16 +175,46 @@ void UEMRPathologyReferencePaperWidget::BuildRowsAndRefresh()
                 continue;
             }
 
-            FEMRPathologyReferenceRowView RowView;
-            RowView.PathologyLabel = LocalizeTag(Row->Pathology);
+            const FName CanonicalPathologyName = ResolveReferencePathologyName(Row->Pathology);
+            if (CanonicalPathologyName.IsNone())
+            {
+                continue;
+            }
 
+            RepresentativePathologyByName.FindOrAdd(CanonicalPathologyName, Row->Pathology);
+
+            TSet<FGameplayTag>& RequirementSet = RequirementsByPathologyName.FindOrAdd(CanonicalPathologyName);
             TArray<FGameplayTag> RequirementTags;
             Row->RequiredExams.GetGameplayTagArray(RequirementTags);
-            SortTagsByName(RequirementTags);
-
             for (const FGameplayTag& RequirementTag : RequirementTags)
             {
-                RowView.RequirementLabels.Add(LocalizeTag(RequirementTag));
+                if (RequirementTag.IsValid())
+                {
+                    RequirementSet.Add(RequirementTag);
+                }
+            }
+        }
+
+        TArray<FName> PathologyNames;
+        RequirementsByPathologyName.GetKeys(PathologyNames);
+        SortNamesByLexicalOrder(PathologyNames);
+
+        for (const FName& PathologyName : PathologyNames)
+        {
+            FEMRPathologyReferenceRowView RowView;
+            RowView.PathologyLabel = LocalizeCanonicalPathologyName(
+                PathologyName,
+                RepresentativePathologyByName.FindRef(PathologyName),
+                [this](const FGameplayTag& PathologyTag) { return LocalizeTag(PathologyTag); });
+
+            if (const TSet<FGameplayTag>* RequirementSet = RequirementsByPathologyName.Find(PathologyName))
+            {
+                TArray<FGameplayTag> RequirementTags = RequirementSet->Array();
+                SortTagsByName(RequirementTags);
+                AddUniqueLocalizedLabels(
+                    RequirementTags,
+                    RowView.RequirementLabels,
+                    [this](const FGameplayTag& RequirementTag) { return LocalizeTag(RequirementTag); });
             }
 
             RowViews.Add(MoveTemp(RowView));
@@ -115,11 +224,8 @@ void UEMRPathologyReferencePaperWidget::BuildRowsAndRefresh()
     {
         TArray<FEMRTreatmentForPathologyMapping*> Rows;
         SelectedTable->GetAllRows(TEXT("PathologyReferencePaper"), Rows);
-
-        Rows.Sort([](const FEMRTreatmentForPathologyMapping& A, const FEMRTreatmentForPathologyMapping& B)
-        {
-            return A.Pathology.ToString() < B.Pathology.ToString();
-        });
+        TMap<FName, TSet<FGameplayTag>> RequirementsByPathologyName;
+        TMap<FName, FGameplayTag> RepresentativePathologyByName;
 
         for (const FEMRTreatmentForPathologyMapping* Row : Rows)
         {
@@ -128,16 +234,46 @@ void UEMRPathologyReferencePaperWidget::BuildRowsAndRefresh()
                 continue;
             }
 
-            FEMRPathologyReferenceRowView RowView;
-            RowView.PathologyLabel = LocalizeTag(Row->Pathology);
+            const FName CanonicalPathologyName = ResolveReferencePathologyName(Row->Pathology);
+            if (CanonicalPathologyName.IsNone())
+            {
+                continue;
+            }
 
+            RepresentativePathologyByName.FindOrAdd(CanonicalPathologyName, Row->Pathology);
+
+            TSet<FGameplayTag>& RequirementSet = RequirementsByPathologyName.FindOrAdd(CanonicalPathologyName);
             TArray<FGameplayTag> RequirementTags;
             Row->Treatments.GetGameplayTagArray(RequirementTags);
-            SortTagsByName(RequirementTags);
-
             for (const FGameplayTag& RequirementTag : RequirementTags)
             {
-                RowView.RequirementLabels.Add(LocalizeTag(RequirementTag));
+                if (RequirementTag.IsValid())
+                {
+                    RequirementSet.Add(RequirementTag);
+                }
+            }
+        }
+
+        TArray<FName> PathologyNames;
+        RequirementsByPathologyName.GetKeys(PathologyNames);
+        SortNamesByLexicalOrder(PathologyNames);
+
+        for (const FName& PathologyName : PathologyNames)
+        {
+            FEMRPathologyReferenceRowView RowView;
+            RowView.PathologyLabel = LocalizeCanonicalPathologyName(
+                PathologyName,
+                RepresentativePathologyByName.FindRef(PathologyName),
+                [this](const FGameplayTag& PathologyTag) { return LocalizeTag(PathologyTag); });
+
+            if (const TSet<FGameplayTag>* RequirementSet = RequirementsByPathologyName.Find(PathologyName))
+            {
+                TArray<FGameplayTag> RequirementTags = RequirementSet->Array();
+                SortTagsByName(RequirementTags);
+                AddUniqueLocalizedLabels(
+                    RequirementTags,
+                    RowView.RequirementLabels,
+                    [this](const FGameplayTag& RequirementTag) { return LocalizeTag(RequirementTag); });
             }
 
             RowViews.Add(MoveTemp(RowView));
@@ -227,19 +363,12 @@ FText UEMRPathologyReferencePaperWidget::LocalizeTag(const FGameplayTag& Tag) co
     {
         if (UEMRLocalizationSubsystem* LocalizationSubsystem = GameInstance->GetSubsystem<UEMRLocalizationSubsystem>())
         {
-            const FText Localized = LocalizationSubsystem->GetLocalizedTag(Tag);
-            if (!Localized.IsEmpty())
-            {
-                return Localized;
-            }
+            return LocalizationSubsystem->GetLocalizedTag(Tag);
         }
     }
 
-    FString TagLeafName;
-    if (Tag.ToString().Split(TEXT("."), nullptr, &TagLeafName, ESearchCase::IgnoreCase, ESearchDir::FromEnd))
-    {
-        return FText::FromString(TagLeafName);
-    }
-
-    return FText::FromString(Tag.ToString());
+    return FText::Format(
+        NSLOCTEXT("EMRPathologyReferencePaper", "MissingLocalizationSubsystemTag", "[MISSING_LOCALIZATION_SUBSYSTEM: {0}]"),
+        FText::FromString(Tag.ToString())
+    );
 }
