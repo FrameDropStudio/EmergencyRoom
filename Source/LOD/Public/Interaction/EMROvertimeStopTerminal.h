@@ -65,7 +65,7 @@ private:
     float CoverInterpSpeed = 6.0f;
 
     UPROPERTY(Transient)
-    FRotator TargetCoverRotation = FRotator::ZeroRotator;
+    FQuat TargetCoverRotationQuat = FQuat::Identity;
 
     UPROPERTY(Transient)
     bool bIsCoverAnimating = false;

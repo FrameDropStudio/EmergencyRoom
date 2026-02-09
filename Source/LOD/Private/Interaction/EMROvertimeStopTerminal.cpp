@@ -8,6 +8,11 @@
 #include "Interaction/EMRInteractableComponent.h"
 #include "Net/UnrealNetwork.h"
 
+namespace
+{
+    constexpr float CoverRotationToleranceDegrees = 0.1f;
+}
+
 
 AEMROvertimeStopTerminal::AEMROvertimeStopTerminal()
 {
@@ -135,10 +140,14 @@ void AEMROvertimeStopTerminal::ApplyCoverRotation(bool bOpen)
         return;
     }
 
-    TargetCoverRotation = bOpen ? CoverOpenRotation : CoverClosedRotation;
-    if (CoverInterpSpeed <= 0.0f || CoverMesh->GetRelativeRotation().Equals(TargetCoverRotation, 0.1f))
+    const FRotator TargetCoverRotation = bOpen ? CoverOpenRotation : CoverClosedRotation;
+    TargetCoverRotationQuat = TargetCoverRotation.Quaternion();
+
+    const FQuat CurrentCoverRotationQuat = CoverMesh->GetRelativeTransform().GetRotation();
+    const float AngleDeltaRadians = CurrentCoverRotationQuat.AngularDistance(TargetCoverRotationQuat);
+    if (CoverInterpSpeed <= 0.0f || AngleDeltaRadians <= FMath::DegreesToRadians(CoverRotationToleranceDegrees))
     {
-        CoverMesh->SetRelativeRotation(TargetCoverRotation, false, nullptr, ETeleportType::None);
+        CoverMesh->SetRelativeRotation(TargetCoverRotationQuat, false, nullptr, ETeleportType::None);
         bIsCoverAnimating = false;
         UpdateTickEnabled();
         return;
@@ -158,13 +167,15 @@ void AEMROvertimeStopTerminal::UpdateCoverRotation(float DeltaSeconds)
         return;
     }
 
-    const FRotator CurrentRotation = CoverMesh->GetRelativeRotation();
-    const FRotator NewRotation = FMath::RInterpTo(CurrentRotation, TargetCoverRotation, DeltaSeconds, CoverInterpSpeed);
-    CoverMesh->SetRelativeRotation(NewRotation, false, nullptr, ETeleportType::None);
+    const FQuat CurrentRotationQuat = CoverMesh->GetRelativeTransform().GetRotation();
+    const float InterpAlpha = FMath::Clamp(DeltaSeconds * CoverInterpSpeed, 0.0f, 1.0f);
+    const FQuat NewRotationQuat = FQuat::Slerp(CurrentRotationQuat, TargetCoverRotationQuat, InterpAlpha).GetNormalized();
+    CoverMesh->SetRelativeRotation(NewRotationQuat, false, nullptr, ETeleportType::None);
 
-    if (NewRotation.Equals(TargetCoverRotation, 0.1f))
+    const float AngleDeltaRadians = NewRotationQuat.AngularDistance(TargetCoverRotationQuat);
+    if (AngleDeltaRadians <= FMath::DegreesToRadians(CoverRotationToleranceDegrees))
     {
-        CoverMesh->SetRelativeRotation(TargetCoverRotation, false, nullptr, ETeleportType::None);
+        CoverMesh->SetRelativeRotation(TargetCoverRotationQuat, false, nullptr, ETeleportType::None);
         bIsCoverAnimating = false;
         UpdateTickEnabled();
     }
