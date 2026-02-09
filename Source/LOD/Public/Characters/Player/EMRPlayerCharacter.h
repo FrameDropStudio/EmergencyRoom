@@ -196,6 +196,9 @@ public:
     void Server_RequestToiletCleanerReturn(AEMRToiletCleaner* Cleaner);
 
     UFUNCTION(Server, Reliable)
+    void Server_RequestAnchoredCarryItemReturn(AActor* AnchoredItemActor);
+
+    UFUNCTION(Server, Reliable)
     void Server_RequestLabAnalyzerExit(AEMRLabAnalyzerMachine* Machine);
 
     UFUNCTION(Server, Reliable)
@@ -543,6 +546,7 @@ void AddGameplayMappingContext() const;
     bool TryHandleIVStandCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleOxygenMachineCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleLabAnalyzerCancelInput(EAbilityInputID AbilityInputID);
+    bool TryHandleAnchoredCarryItemCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleToiletCleanerCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleUltrasoundSliderSelect(EAbilityInputID AbilityInputID);
     bool TryHandleCTScanButtonSelect(EAbilityInputID AbilityInputID);

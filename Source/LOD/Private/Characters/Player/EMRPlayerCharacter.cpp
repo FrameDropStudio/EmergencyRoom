@@ -32,6 +32,8 @@
 #include "Interaction/EMROxygenMachine.h"
 #include "Interaction/EMROxygenMask.h"
 #include "Interaction/EMRToiletCleaner.h"
+#include "Interfaces/EMRAnchoredCarryItemInterface.h"
+#include "Interfaces/EMRCarriedWorldWidgetInteractionInterface.h"
 #include "Interfaces/EMRFirstPersonCarryViewInterface.h"
 #include "EMRLabAnalyzerLog.h"
 #include "GAS/Abilities/EMRGameplayAbility_PerformXRay.h"
@@ -1272,9 +1274,33 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
             FHitResult WidgetHit;
             if (HasWorldWidgetUnderCrosshair(WidgetHit))
             {
-                EMR_CONFIRM_LOG(Warning, "Consumed by carried-item widget block player=%s widgetActor=%s component=%s dist=%.2f",
-                    *GetNameSafe(this), *GetNameSafe(WidgetHit.GetActor()), *GetNameSafe(WidgetHit.GetComponent()), WidgetHit.Distance);
-                return;
+                const bool bCanUseWorldWidgetsWhileCarried =
+                    CarriedActor->GetClass()->ImplementsInterface(UEMRCarriedWorldWidgetInteractionInterface::StaticClass()) &&
+                    IEMRCarriedWorldWidgetInteractionInterface::Execute_CanInteractWithWorldWidgetsWhileCarried(CarriedActor);
+
+                if (bCanUseWorldWidgetsWhileCarried)
+                {
+                    if (TryHandleWorldWidgetClick(EAbilityInputID::Confirm))
+                    {
+                        EMR_CONFIRM_LOG(Warning, "Consumed by carried-item world widget click player=%s carried=%s widgetActor=%s component=%s dist=%.2f",
+                            *GetNameSafe(this),
+                            *GetNameSafe(CarriedActor),
+                            *GetNameSafe(WidgetHit.GetActor()),
+                            *GetNameSafe(WidgetHit.GetComponent()),
+                            WidgetHit.Distance);
+                        return;
+                    }
+                }
+                else
+                {
+                    EMR_CONFIRM_LOG(Warning, "Consumed by carried-item widget block player=%s carried=%s widgetActor=%s component=%s dist=%.2f",
+                        *GetNameSafe(this),
+                        *GetNameSafe(CarriedActor),
+                        *GetNameSafe(WidgetHit.GetActor()),
+                        *GetNameSafe(WidgetHit.GetComponent()),
+                        WidgetHit.Distance);
+                    return;
+                }
             }
 
             EMR_CONFIRM_LOG(Warning, "Sending Server_HandleConfirmInteraction for carried item player=%s carried=%s",
@@ -1388,7 +1414,7 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
         return;
     }
 
-    if (TryHandleToiletCleanerCancelInput(AbilityInputID))
+    if (TryHandleAnchoredCarryItemCancelInput(AbilityInputID))
     {
         return;
     }
@@ -1573,19 +1599,23 @@ bool AEMRPlayerCharacter::TryHandleLabAnalyzerCancelInput(EAbilityInputID Abilit
 
 bool AEMRPlayerCharacter::TryHandleToiletCleanerCancelInput(EAbilityInputID AbilityInputID)
 {
+    return TryHandleAnchoredCarryItemCancelInput(AbilityInputID);
+}
+
+bool AEMRPlayerCharacter::TryHandleAnchoredCarryItemCancelInput(EAbilityInputID AbilityInputID)
+{
     if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Cancel)
     {
         return false;
     }
 
     AActor* CarriedActor = FindCarriedActor();
-    AEMRToiletCleaner* Cleaner = CarriedActor ? Cast<AEMRToiletCleaner>(CarriedActor) : nullptr;
-    if (!Cleaner)
+    if (!CarriedActor || !CarriedActor->GetClass()->ImplementsInterface(UEMRAnchoredCarryItemInterface::StaticClass()))
     {
         return false;
     }
 
-    Server_RequestToiletCleanerReturn(Cleaner);
+    Server_RequestAnchoredCarryItemReturn(CarriedActor);
     return true;
 }
 
@@ -1775,6 +1805,21 @@ void AEMRPlayerCharacter::Server_RequestToiletCleanerReturn_Implementation(AEMRT
     }
 
     Cleaner->ReturnToAnchor();
+}
+
+void AEMRPlayerCharacter::Server_RequestAnchoredCarryItemReturn_Implementation(AActor* AnchoredItemActor)
+{
+    if (!HasAuthority() || !AnchoredItemActor || !AnchoredItemActor->GetClass()->ImplementsInterface(UEMRAnchoredCarryItemInterface::StaticClass()))
+    {
+        return;
+    }
+
+    if (!IEMRAnchoredCarryItemInterface::Execute_EMRIsCarriedBy(AnchoredItemActor, this))
+    {
+        return;
+    }
+
+    IEMRAnchoredCarryItemInterface::Execute_EMRReturnToAnchor(AnchoredItemActor);
 }
 
 void AEMRPlayerCharacter::Server_HandleCTScanButtonPressed_Implementation(AEMRCTScanMachine* Machine, int32 ButtonIndex)
@@ -2011,7 +2056,7 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
             return;
         }
 
-        if (AEMRToiletCleaner* Cleaner = Cast<AEMRToiletCleaner>(CarriedActor))
+        if (CarriedActor->GetClass()->ImplementsInterface(UEMRAnchoredCarryItemInterface::StaticClass()))
         {
             float TraceDistance = 900.f;
             if (InteractableDetectionComponent)
@@ -2019,7 +2064,7 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
                 TraceDistance = InteractableDetectionComponent->TraceDistance;
             }
 
-            if (Cleaner->TryReturnToAnchorFromTrace(this, ViewLocation, SafeViewDirection, TraceDistance))
+            if (IEMRAnchoredCarryItemInterface::Execute_EMRReturnToAnchorFromTrace(CarriedActor, this, ViewLocation, SafeViewDirection, TraceDistance))
             {
                 return;
             }
@@ -3205,7 +3250,9 @@ void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
     AActor* CarriedActor = FindCarriedActor();
     CachedCarriedActor = CarriedActor;
 
-	const bool bWantsPlacementPreview = IsLocallyControlled() && Cast<AEMRItemActor>(CarriedActor) != nullptr;
+	const bool bWantsPlacementPreview = IsLocallyControlled()
+		&& Cast<AEMRItemActor>(CarriedActor) != nullptr
+		&& (!CarriedActor || !CarriedActor->GetClass()->ImplementsInterface(UEMRAnchoredCarryItemInterface::StaticClass()));
 	if (bPlacementPreviewActive != bWantsPlacementPreview)
 	{
 		bPlacementPreviewActive = bWantsPlacementPreview;
@@ -3443,7 +3490,7 @@ void AEMRPlayerCharacter::UpdatePlacementPreview()
 		return;
 	}
 
-	if (CarriedActor->IsA<AEMRToiletCleaner>())
+	if (CarriedActor->GetClass()->ImplementsInterface(UEMRAnchoredCarryItemInterface::StaticClass()))
 	{
 		SetPlacementPreviewVisible(false);
 		return;

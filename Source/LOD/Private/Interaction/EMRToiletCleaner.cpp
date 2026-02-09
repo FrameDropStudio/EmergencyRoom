@@ -219,3 +219,18 @@ bool AEMRToiletCleaner::IsCarriedBy(const AActor* Actor) const
 
     return GetAttachParentActor() == Actor;
 }
+
+bool AEMRToiletCleaner::EMRReturnToAnchorFromTrace_Implementation(const AActor* RequestingActor, const FVector& ViewLocation, const FVector& ViewDirection, float TraceDistance)
+{
+    return TryReturnToAnchorFromTrace(RequestingActor, ViewLocation, ViewDirection, TraceDistance);
+}
+
+void AEMRToiletCleaner::EMRReturnToAnchor_Implementation()
+{
+    ReturnToAnchor();
+}
+
+bool AEMRToiletCleaner::EMRIsCarriedBy_Implementation(const AActor* Actor) const
+{
+    return IsCarriedBy(Actor);
+}

@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
+#include "Interfaces/EMRAnchoredCarryItemInterface.h"
 #include "Shop/EMRItemActor.h"
 #include "EMRToiletCleaner.generated.h"
 
@@ -9,7 +10,7 @@ class UEMRFixedPlacementComponent;
 class UPrimitiveComponent;
 
 UCLASS()
-class LOD_API AEMRToiletCleaner : public AEMRItemActor
+class LOD_API AEMRToiletCleaner : public AEMRItemActor, public IEMRAnchoredCarryItemInterface
 {
     GENERATED_BODY()
 
@@ -30,6 +31,10 @@ public:
 
     bool TryReturnToAnchorFromTrace(const AActor* RequestingActor, const FVector& ViewLocation, const FVector& ViewDirection, float TraceDistance);
     bool IsCarriedBy(const AActor* Actor) const;
+
+    virtual bool EMRReturnToAnchorFromTrace_Implementation(const AActor* RequestingActor, const FVector& ViewLocation, const FVector& ViewDirection, float TraceDistance) override;
+    virtual void EMRReturnToAnchor_Implementation() override;
+    virtual bool EMRIsCarriedBy_Implementation(const AActor* Actor) const override;
 
 private:
     void UpdateAnchorTraceCollision(bool bEnableBlocking);
