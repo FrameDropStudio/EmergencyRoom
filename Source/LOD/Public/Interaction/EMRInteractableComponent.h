@@ -12,6 +12,14 @@ class UEMRInteractableNameWidget;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnInteractableHoverChanged, bool, bNowHighlighted);
 
+UENUM(BlueprintType)
+enum class EEMRInteractableOutlineProfile : uint8
+{
+    None UMETA(DisplayName = "None"),
+    GAInteract UMETA(DisplayName = "GA Interact"),
+    ConfirmInput UMETA(DisplayName = "Confirm Input")
+};
+
 /**
  * Lightweight component to expose interaction metadata and optional highlighting.
  */
@@ -54,8 +62,14 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Interaction")
     void SetDisplayName(const FText& InDisplayName);
 
-        UFUNCTION(BlueprintPure, Category = "EMR|Interaction")
-        int32 GetCustomDepthStencilValue() const { return CustomDepthStencilValue; }
+    UFUNCTION(BlueprintPure, Category = "EMR|Interaction|Outline")
+    EEMRInteractableOutlineProfile GetOutlineProfile() const { return OutlineProfile; }
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Interaction|Outline")
+    void SetOutlineProfile(EEMRInteractableOutlineProfile InOutlineProfile) { OutlineProfile = InOutlineProfile; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Interaction|Outline")
+    int32 GetCustomDepthStencilValue() const;
 
     UFUNCTION(BlueprintPure, Category = "EMR|Interaction")
     bool IsEnabled() const { return bIsEnabled; }
@@ -81,10 +95,17 @@ protected:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
     bool bIsEnabled = true;
 
-        UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction")
-        int32 CustomDepthStencilValue = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction|Outline")
+    EEMRInteractableOutlineProfile OutlineProfile = EEMRInteractableOutlineProfile::GAInteract;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction|Outline")
+    bool bOverrideOutlineStencil = false;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Interaction|Outline", meta = (ClampMin = "0", ClampMax = "255", EditCondition = "bOverrideOutlineStencil"))
+    int32 CustomDepthStencilValue = 1;
 
 private:
+    int32 ResolveOutlineStencilValue() const;
     void CacheNameWidget();
     void RefreshNameWidgetText();
 
