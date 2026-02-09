@@ -1271,13 +1271,13 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
 
         if (bHasCarriedItem)
         {
+            const bool bCanUseWorldWidgetsWhileCarried =
+                CarriedActor->GetClass()->ImplementsInterface(UEMRCarriedWorldWidgetInteractionInterface::StaticClass()) &&
+                IEMRCarriedWorldWidgetInteractionInterface::Execute_CanInteractWithWorldWidgetsWhileCarried(CarriedActor);
+
             FHitResult WidgetHit;
             if (HasWorldWidgetUnderCrosshair(WidgetHit))
             {
-                const bool bCanUseWorldWidgetsWhileCarried =
-                    CarriedActor->GetClass()->ImplementsInterface(UEMRCarriedWorldWidgetInteractionInterface::StaticClass()) &&
-                    IEMRCarriedWorldWidgetInteractionInterface::Execute_CanInteractWithWorldWidgetsWhileCarried(CarriedActor);
-
                 if (bCanUseWorldWidgetsWhileCarried)
                 {
                     if (TryHandleWorldWidgetClick(EAbilityInputID::Confirm))
@@ -1303,10 +1303,16 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
                 }
             }
 
-            EMR_CONFIRM_LOG(Warning, "Sending Server_HandleConfirmInteraction for carried item player=%s carried=%s",
+            if (!bCanUseWorldWidgetsWhileCarried)
+            {
+                EMR_CONFIRM_LOG(Warning, "Sending Server_HandleConfirmInteraction for carried item player=%s carried=%s",
+                    *GetNameSafe(this), *GetNameSafe(CarriedActor));
+                Server_HandleConfirmInteraction(ViewLocation, ViewDirection);
+                return;
+            }
+
+            EMR_CONFIRM_LOG(Warning, "Carried item allows confirm passthrough player=%s carried=%s",
                 *GetNameSafe(this), *GetNameSafe(CarriedActor));
-            Server_HandleConfirmInteraction(ViewLocation, ViewDirection);
-            return;
         }
 
         if (ActiveUltrasoundMachine.IsValid())
