@@ -62,7 +62,7 @@ protected:
     UPROPERTY(VisibleAnywhere, Category = "EMR|Reference")
     TObjectPtr<USphereComponent> AnchorTraceComponent = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Reference")
+    UPROPERTY(EditAnywhere, Category = "EMR|Reference")
     EEMRPathologyReferencePaperType PaperType = EEMRPathologyReferencePaperType::Exams;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Reference")

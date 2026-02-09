@@ -37,7 +37,6 @@ public:
 
 private:
 	void LoadLocalizationTable();
-	void RegisterRuntimeStringTableEntries() const;
 	FGameplayTag ResolveLocalizationTag(const FGameplayTag& Tag) const;
 
 	/** Cache Tag → Localization Key */
