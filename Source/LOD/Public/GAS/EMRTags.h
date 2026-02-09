@@ -5,7 +5,6 @@
 
 namespace EMRTags
 {
-
     // ------------------------------------------------------------------------
     // Components
     // ------------------------------------------------------------------------
@@ -152,7 +151,7 @@ namespace EMRTags
 		{
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Triage);
 			
-                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(None);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(None);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(CTScan);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(XRay);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ultrasound);
