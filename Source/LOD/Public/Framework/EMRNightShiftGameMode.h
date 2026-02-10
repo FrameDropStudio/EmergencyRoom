@@ -54,6 +54,8 @@ public:
     AEMRNightShiftGameMode();
 
     virtual void BeginPlay() override;
+    virtual void PostLogin(APlayerController* NewPlayer) override;
+    virtual void Logout(AController* Exiting) override;
     bool ShouldUseSeamlessTravel() const;
 
     virtual UClass* GetDefaultPawnClassForController_Implementation(AController* InController) override;

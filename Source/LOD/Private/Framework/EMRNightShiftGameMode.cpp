@@ -1,7 +1,5 @@
 #include "Framework/EMRNightShiftGameMode.h"
 
-
-
 #include "GameMapsSettings.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Player/EMRPlayerController.h"
@@ -127,6 +125,16 @@ void AEMRNightShiftGameMode::BeginPlay()
     HandleRestoredRunState();
 }
 
+void AEMRNightShiftGameMode::PostLogin(APlayerController* NewPlayer)
+{
+    Super::PostLogin(NewPlayer);
+}
+
+void AEMRNightShiftGameMode::Logout(AController* Exiting)
+{
+    Super::Logout(Exiting);
+}
+
 
 bool AEMRNightShiftGameMode::ShouldUseSeamlessTravel() const
 {
@@ -249,25 +257,8 @@ bool AEMRNightShiftGameMode::TravelToHubLevel()
 
 void AEMRNightShiftGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
 {
-        if (TravelURL.IsEmpty())
-        {
-                return;
-        }
-
-        for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
-        {
-                if (AEMRPlayerController* EMRPC = Cast<AEMRPlayerController>(It->Get()))
-                {
-                        if (EMRPC->IsLocalController())
-                        {
-                                UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] Local controller %s already travelling with ServerTravel"), *EMRPC->GetName());
-                                continue;
-                        }
-
-                        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] Notifying remote controller %s of travel %s"), *EMRPC->GetName(), *TravelURL);
-                        EMRPC->ClientTravel(TravelURL, TRAVEL_Relative, true, FGuid());
-                }
-        }
+        // ServerTravel is the authoritative travel path; this hook exists for UI/status notifications only.
+        (void)TravelURL;
 }
 
 void AEMRNightShiftGameMode::HandleNightShiftOvertimeStarted()

@@ -30,6 +30,7 @@ public class LOD : ModuleRules
                         "Niagara",
                         "GameplayMessageRuntime",
                         "EngineSettings",
+                        "RenderCore",
                         "Networking",
                         "Sockets",
                         "NavigationSystem",

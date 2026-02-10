@@ -228,6 +228,59 @@ void UEMRUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWi
 			));
 }
 
+void UEMRUIManagerSubsystem::PushOrReplaceSoftWidgetToStackAsync(const FGameplayTag& InWidgetStackTag, TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> InSoftWidgetClass, TFunction<void(EAsyncPushWidgetState, UEMRFrontendCommonActivatableWidgetBase*)> AsyncPushStateCallback)
+{
+	if (InSoftWidgetClass.IsNull())
+	{
+		return;
+	}
+
+	UEMRCommonPrimaryLayoutWidget* PrimaryLayout = GetPrimaryLayoutWidget();
+	if (!PrimaryLayout)
+	{
+		PushSoftWidgetToStackAsync(InWidgetStackTag, InSoftWidgetClass, AsyncPushStateCallback);
+		return;
+	}
+
+	UCommonActivatableWidgetContainerBase* WidgetStack = PrimaryLayout->FindWidgetStackByTag(InWidgetStackTag);
+	if (!WidgetStack)
+	{
+		PushSoftWidgetToStackAsync(InWidgetStackTag, InSoftWidgetClass, AsyncPushStateCallback);
+		return;
+	}
+
+	const FSoftObjectPath TargetPath = InSoftWidgetClass.ToSoftObjectPath();
+	UCommonActivatableWidget* ExistingTarget = nullptr;
+
+	TArray<UCommonActivatableWidget*> ExistingWidgets = WidgetStack->GetWidgetList();
+	for (UCommonActivatableWidget* ExistingWidget : ExistingWidgets)
+	{
+		if (!ExistingWidget)
+		{
+			continue;
+		}
+
+		if (ExistingWidget->GetClass()->GetPathName() == TargetPath.ToString())
+		{
+			ExistingTarget = ExistingWidget;
+			continue;
+		}
+
+		WidgetStack->RemoveWidget(*ExistingWidget);
+	}
+
+	if (ExistingTarget)
+	{
+		if (UEMRFrontendCommonActivatableWidgetBase* ExistingFrontendWidget = Cast<UEMRFrontendCommonActivatableWidgetBase>(ExistingTarget))
+		{
+			AsyncPushStateCallback(EAsyncPushWidgetState::AfterPush, ExistingFrontendWidget);
+		}
+		return;
+	}
+
+	PushSoftWidgetToStackAsync(InWidgetStackTag, InSoftWidgetClass, AsyncPushStateCallback);
+}
+
 void UEMRUIManagerSubsystem::RemoveWidgetFromStack(const FGameplayTag& InWidgetStackTag, UEMRFrontendCommonActivatableWidgetBase* WidgetToRemove)
 {
 	if (!WidgetToRemove)
@@ -248,6 +301,32 @@ void UEMRUIManagerSubsystem::RemoveWidgetFromStack(const FGameplayTag& InWidgetS
 	
 	WidgetToRemove->DeactivateWidget();
 	FoundWidgetStack->RemoveWidget(*WidgetToRemove);
+}
+
+void UEMRUIManagerSubsystem::RemoveAllWidgetsFromStack(const FGameplayTag& InWidgetStackTag)
+{
+	if (!CreatedPrimaryLayout)
+	{
+		return;
+	}
+
+	UCommonActivatableWidgetContainerBase* WidgetStack = CreatedPrimaryLayout->FindWidgetStackByTag(InWidgetStackTag);
+	if (!WidgetStack)
+	{
+		return;
+	}
+
+	const TArray<UCommonActivatableWidget*> WidgetList = WidgetStack->GetWidgetList();
+	for (UCommonActivatableWidget* Widget : WidgetList)
+	{
+		if (!Widget)
+		{
+			continue;
+		}
+
+		Widget->DeactivateWidget();
+		WidgetStack->RemoveWidget(*Widget);
+	}
 }
 
 

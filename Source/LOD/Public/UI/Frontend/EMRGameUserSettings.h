@@ -23,6 +23,9 @@ public:
 	virtual void ApplyNonResolutionSettings() override;
 	virtual void SetOverallScalabilityLevel(int32 Value) override;
 	virtual int32 GetOverallScalabilityLevel() const override;
+
+	bool IsStartupShaderOptimizationCompleteForKey(const FString& RuntimeKey) const;
+	void MarkStartupShaderOptimizationComplete(const FString& RuntimeKey);
 	
 	//***** Gameplay Collection Tab *****//
 	UFUNCTION()
@@ -288,5 +291,11 @@ private:
 
 	UPROPERTY(Transient)
 	bool bAppliedShowFPSCounter = false;
+
+	UPROPERTY(Config)
+	FString StartupShaderOptimizationKey;
+
+	UPROPERTY(Config)
+	bool bStartupShaderOptimizationCompleted = false;
 	
 };

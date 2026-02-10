@@ -154,6 +154,8 @@ UEMRGameUserSettings::UEMRGameUserSettings()
 	ColorBlindMode = TEXT("Off");
 	MicrophoneMode = TEXT("PushToTalk");
 	PreferredMicrophoneInputDevice = TEXT("");
+	StartupShaderOptimizationKey = TEXT("");
+	bStartupShaderOptimizationCompleted = false;
 }
 
 
@@ -547,4 +549,21 @@ bool UEMRGameUserSettings::ApplySoundClassVolume(const TSoftObjectPtr<USoundClas
 	});
 
 	return true;
+}
+
+bool UEMRGameUserSettings::IsStartupShaderOptimizationCompleteForKey(const FString& RuntimeKey) const
+{
+	return bStartupShaderOptimizationCompleted && !RuntimeKey.IsEmpty() && StartupShaderOptimizationKey == RuntimeKey;
+}
+
+void UEMRGameUserSettings::MarkStartupShaderOptimizationComplete(const FString& RuntimeKey)
+{
+	if (RuntimeKey.IsEmpty())
+	{
+		return;
+	}
+
+	StartupShaderOptimizationKey = RuntimeKey;
+	bStartupShaderOptimizationCompleted = true;
+	SaveSettings();
 }

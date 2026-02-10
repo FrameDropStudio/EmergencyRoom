@@ -602,25 +602,8 @@ bool AEMRHubGameMode::TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShi
 
 void AEMRHubGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
 {
-        if (TravelURL.IsEmpty())
-        {
-                return;
-        }
-
-        for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
-        {
-                if (AEMRPlayerController* EMRPC = Cast<AEMRPlayerController>(It->Get()))
-                {
-                        if (EMRPC->IsLocalController())
-                        {
-                                UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Local controller %s already travelling with ServerTravel"), *EMRPC->GetName());
-                                continue;
-                        }
-
-                        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Notifying remote controller %s of travel %s"), *EMRPC->GetName(), *TravelURL);
-                        EMRPC->ClientTravel(TravelURL, TRAVEL_Relative, true, FGuid());
-                }
-        }
+        // ServerTravel is the authoritative travel path; this hook exists for UI/status notifications only.
+        (void)TravelURL;
 }
 
 void AEMRHubGameMode::HandleRestoredRunState()

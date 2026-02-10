@@ -739,8 +739,7 @@ void AEMRPlayerController::HandlePendingTravelUpdated()
     bIsTraveling = true;
     bIgnoreNightShiftWidgetPush = true;
     CleanupHubUI();
-    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][PlayerController] ClientTravel -> %s"), *TravelURL);
-    ClientTravel(TravelURL, TRAVEL_Relative, true, FGuid());
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][PlayerController] Pending travel signaled -> %s"), *TravelURL);
 }
 
 
