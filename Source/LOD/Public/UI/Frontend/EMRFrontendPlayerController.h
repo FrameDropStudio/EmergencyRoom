@@ -7,6 +7,7 @@
 #include "EMRFrontendPlayerController.generated.h"
 
 enum class ELobbyInviteJoinResult : uint8;
+class UEMRCommonPrimaryLayoutWidget;
 
 /**
  * 
@@ -17,6 +18,9 @@ class LOD_API AEMRFrontendPlayerController : public APlayerController
 	GENERATED_BODY()
 
 public:
+	AEMRFrontendPlayerController();
+
+	virtual void BeginPlay() override;
 	virtual void OnPossess(APawn* InPawn) override;
 
 	UFUNCTION(BlueprintCallable, Category = "Lobby")
@@ -29,8 +33,16 @@ public:
 	void RequestRegenerateLobbyInviteCode();
 
 private:
+	void TryBootstrapFrontendUI();
+	TSubclassOf<UEMRCommonPrimaryLayoutWidget> ResolveFrontendPrimaryLayoutWidgetClass() const;
+
 	UFUNCTION(Server, Reliable)
 	void Server_RegenerateLobbyInviteCode();
 
 	void HandleInviteJoinResult(enum class ELobbyInviteJoinResult Result);
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+	TSoftClassPtr<UEMRCommonPrimaryLayoutWidget> FrontendPrimaryLayoutWidgetClass;
+
+	bool bFrontendUIBootstrapped = false;
 };

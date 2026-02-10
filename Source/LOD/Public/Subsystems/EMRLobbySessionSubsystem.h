@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "OnlineSessionSettings.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "Interfaces/EMRLoadingProcessInterface.h"
 #include "Interfaces/OnlineSessionInterface.h"
 #include "EMRLobbySessionSubsystem.generated.h"
 
@@ -22,13 +23,14 @@ enum class ELobbySessionState : uint8
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnLobbySessionStateChanged, ELobbySessionState);
 
 UCLASS(Config = Game)
-class LOD_API UEMRLobbySessionSubsystem : public UGameInstanceSubsystem
+class LOD_API UEMRLobbySessionSubsystem : public UGameInstanceSubsystem, public IEMRLoadingProcessInterface
 {
 	GENERATED_BODY()
 
 public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
+	virtual bool ShouldShowLoadingScreen(FString& OutReason) const override;
 
 	UFUNCTION(BlueprintCallable, Category = "Lobby|Session")
 	void HostLobbySession(APlayerController* OwningPC);

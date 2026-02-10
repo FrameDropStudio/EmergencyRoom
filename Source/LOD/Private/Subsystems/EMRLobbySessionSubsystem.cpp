@@ -10,6 +10,7 @@
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
 #include "Kismet/GameplayStatics.h"
 #include "Framework/EMRFrontendGameState.h"
+#include "Subsystems/EMRLoadingScreenSubsystem.h"
 #include "Subsystems/EMRLobbyInviteCodeSubsystem.h"
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
@@ -24,6 +25,11 @@
 void UEMRLobbySessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+
+	if (UEMRLoadingScreenSubsystem* LoadingScreenSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLoadingScreenSubsystem>() : nullptr)
+	{
+		LoadingScreenSubsystem->RegisterLoadingProcessor(this);
+	}
 
 	FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &ThisClass::HandlePostLoadMap);
 
@@ -43,6 +49,11 @@ void UEMRLobbySessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 void UEMRLobbySessionSubsystem::Deinitialize()
 {
+	if (UEMRLoadingScreenSubsystem* LoadingScreenSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLoadingScreenSubsystem>() : nullptr)
+	{
+		LoadingScreenSubsystem->UnregisterLoadingProcessor(this);
+	}
+
 	FCoreUObjectDelegates::PostLoadMapWithWorld.RemoveAll(this);
 
 	IOnlineSubsystem* Subsystem = Online::GetSubsystem(GetWorld());
@@ -56,6 +67,41 @@ void UEMRLobbySessionSubsystem::Deinitialize()
 	}
 
 	Super::Deinitialize();
+}
+
+bool UEMRLobbySessionSubsystem::ShouldShowLoadingScreen(FString& OutReason) const
+{
+	if (CurrentState == ELobbySessionState::Creating)
+	{
+		OutReason = TEXT("Creating lobby session");
+		return true;
+	}
+
+	if (CurrentState == ELobbySessionState::Joining)
+	{
+		OutReason = TEXT("Joining lobby session");
+		return true;
+	}
+
+	if (bPendingHostListenTravel)
+	{
+		OutReason = TEXT("Pending host listen travel");
+		return true;
+	}
+
+	if (bPendingShowLobbyScreen)
+	{
+		OutReason = TEXT("Pending lobby presentation");
+		return true;
+	}
+
+	if (bPendingReturnToFrontend)
+	{
+		OutReason = TEXT("Pending return to frontend");
+		return true;
+	}
+
+	return false;
 }
 
 void UEMRLobbySessionSubsystem::HostLobbySession(APlayerController* OwningPC)
