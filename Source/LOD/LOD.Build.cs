@@ -17,6 +17,7 @@ public class LOD : ModuleRules
                         "OnlineSubsystem",
                         "OnlineSubsystemUtils",
                         "ProximityVoiceRuntime",
+                        "PreLoadScreen",
                 });
 
                 PrivateDependencyModuleNames.AddRange(new string[] { "EnhancedInput",
@@ -40,7 +41,8 @@ public class LOD : ModuleRules
                         "PropertyPath",
                         "OnlineSubsystemSteam",
                         "AdvancedSteamSessions",
-                        "AdvancedSessions",
+                        "AdvancedSessions", 
+                        "PreLoadScreen",
                 });
                 
 

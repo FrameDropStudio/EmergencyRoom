@@ -12,6 +12,7 @@ UEMRFrontendMainMenuScreenWidget::UEMRFrontendMainMenuScreenWidget(const FObject
     : Super(ObjectInitializer)
 {
     OptionsScreenStackTag = EMRTags::UI::WidgetStack::Frontend;
+    CreditsScreenStackTag = EMRTags::UI::WidgetStack::Frontend;
 }
 
 void UEMRFrontendMainMenuScreenWidget::NativeOnInitialized()
@@ -86,6 +87,20 @@ void UEMRFrontendMainMenuScreenWidget::HandleOptionsButtonClicked()
 
 void UEMRFrontendMainMenuScreenWidget::HandleCreditsButtonClicked()
 {
+    if (CreditsScreenWidgetClass.IsNull() || !CreditsScreenStackTag.IsValid())
+    {
+        return;
+    }
+
+    if (UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(this))
+    {
+        UIManagerSubsystem->PushSoftWidgetToStackAsync(
+            CreditsScreenStackTag,
+            CreditsScreenWidgetClass,
+            [](EAsyncPushWidgetState, UEMRFrontendCommonActivatableWidgetBase*)
+            {
+            });
+    }
 }
 
 void UEMRFrontendMainMenuScreenWidget::HandleReportBugButtonClicked()

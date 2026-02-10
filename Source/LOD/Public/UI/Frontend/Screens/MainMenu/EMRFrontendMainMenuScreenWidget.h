@@ -55,6 +55,12 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|MainMenu|Options")
     TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> OptionsScreenWidgetClass;
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|MainMenu|Credits", meta = (Categories = "EMR.UI.WidgetStack"))
+    FGameplayTag CreditsScreenStackTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|MainMenu|Credits")
+    TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> CreditsScreenWidgetClass;
+
     UPROPERTY(EditDefaultsOnly, Category = "EMR|MainMenu|Quit")
     FText QuitConfirmTitle;
 

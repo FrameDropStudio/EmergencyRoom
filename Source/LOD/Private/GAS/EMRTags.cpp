@@ -543,6 +543,7 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(MainMenu, "EMR.UI.Widgets.MainMenu", "MainMenu widget");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(PlayScreen, "EMR.UI.Widgets.PlayScreen", "PlayScreen widget");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(OptionsScreen, "EMR.UI.Widgets.OptionsScreen", "OptionsScreen widget");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(CreditsScreen, "EMR.UI.Widgets.CreditsScreen", "CreditsScreen widget");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(LobbyScreen, "EMR.UI.Widgets.LobbyScreen", "LobbyScreen widget");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(ConfirmScreen, "EMR.UI.Widgets.ConfirmScreen", "ConfirmScreen widget");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(KeyRemapScreen, "EMR.UI.Widgets.KeyRemapScreen", "KeyRemapScreen widget");
