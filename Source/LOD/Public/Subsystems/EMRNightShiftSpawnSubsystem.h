@@ -158,6 +158,7 @@ private:
     bool EnsureServerContext() const;
     float ApplySpawnRateMultipliers(float BaseRate) const;
     void LoadDifficultyTuningData();
+    void RefreshRuntimeTuningValues(bool bForceLog);
     int32 GetConnectedPlayerCount() const;
     void GenerateBaseRequests(float DeltaTime);
     void GenerateModifierRequests(float DeltaTime);
@@ -196,6 +197,8 @@ private:
     float DifficultySpawnRateMultiplier = 1.0f;
     float PlayerCountMultiplier = 1.0f;
     float SpecialEventSpawnRateMultiplier = 1.0f;
+    float TuningRefreshAccumulator = 0.0f;
+    bool bHasLoggedMissingDifficultyTuning = false;
 
     FNightShiftSpawnRequestNative SpawnRequestNativeDelegate;
 
@@ -203,6 +206,9 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Spawn", meta = (ClampMin = "1"))
     int32 MaxPendingSpawnRequests = 64;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Spawn", meta = (ClampMin = "0.1"))
+    float TuningRefreshIntervalSeconds = 1.0f;
 	
     float SpawnOffsetSpacing = 300.f;
 	

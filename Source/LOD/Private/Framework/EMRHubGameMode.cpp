@@ -313,6 +313,14 @@ void AEMRHubGameMode::PrepareNextNightShiftSelection()
                 {
                         LoadedNightShifts.Add(NightShift);
                 }
+                else if (!SoftNightShift.IsNull())
+                {
+                        UE_LOG(
+                                LogTemp,
+                                Warning,
+                                TEXT("[HubGameMode] PrepareNextNightShiftSelection - Failed to load NightShift asset '%s'"),
+                                *SoftNightShift.ToSoftObjectPath().ToString());
+                }
         }
 
         UE_LOG(LogTemp, Log, TEXT("[HubGameMode] PrepareNextNightShiftSelection - Loaded %d NightShifts from pool"), LoadedNightShifts.Num());

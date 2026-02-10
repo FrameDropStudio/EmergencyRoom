@@ -151,6 +151,7 @@ bool UEMRAssetManager::CollectLoadedEconomySystemGenerics(TArray<const UEMREcono
 
 void UEMRAssetManager::LoadSubsystemConfig(const FStreamableDelegate& LoadFinishedCallback)
 {
+	UE_LOG(LogTemp, Log, TEXT("[AssetManager] LoadSubsystemConfig requested."));
 	LoadPrimaryAssetsWithType(UEMRSubsystemConfig::GetSubsystemConfigAssetType(), TArray<FName>(), FStreamableDelegate::CreateUObject(this, &UEMRAssetManager::OnSubsystemConfigLoadFinished, LoadFinishedCallback));
 }
 
@@ -159,6 +160,11 @@ void UEMRAssetManager::OnSubsystemConfigLoadFinished(FStreamableDelegate Callbac
 {
 	LoadedSubsystemConfig.Reset();
 	CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
+	UE_LOG(LogTemp, Log, TEXT("[AssetManager] OnSubsystemConfigLoadFinished loaded=%d"), LoadedSubsystemConfig.Num());
+	if (LoadedSubsystemConfig.Num() == 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[AssetManager] No SubsystemConfig primary assets loaded."));
+	}
 	for (const UEMRSubsystemConfig* Config : LoadedSubsystemConfig)
 	{
 		if (Config)

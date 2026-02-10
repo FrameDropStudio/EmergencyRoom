@@ -522,6 +522,14 @@ void AEMRNightShiftGameMode::HandleRestoredRunState()
         return;
     }
 
+    UE_LOG(
+        LogTemp,
+        Log,
+        TEXT("[NightShiftFlow][NightShiftGameMode] HandleRestoredRunState Phase=%d CurrentDefinition=%s PendingTravel=%s"),
+        static_cast<int32>(RunGS->GetRunPhase()),
+        *GetNameSafe(RunGS->GetCurrentNightShiftDefinition()),
+        RunGS->GetPendingTravelURL().IsEmpty() ? TEXT("<none>") : *RunGS->GetPendingTravelURL());
+
     switch (RunGS->GetRunPhase())
     {
     case EER_RunPhase::InNightShift:
@@ -539,7 +547,13 @@ void AEMRNightShiftGameMode::HandleRestoredRunState()
         }
         else
         {
-            UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][NightShiftGameMode] Missing NightShiftDefinition while resuming"));
+            UE_LOG(
+                LogTemp,
+                Warning,
+                TEXT("[NightShiftFlow][NightShiftGameMode] Missing NightShiftDefinition while resuming InNightShift (RemainingTime=%.2f, Overtime=%s, PendingTravel=%s)"),
+                RunGS->GetRemainingTimeInNightShift(),
+                RunGS->IsInNightShiftOvertime() ? TEXT("true") : TEXT("false"),
+                RunGS->GetPendingTravelURL().IsEmpty() ? TEXT("<none>") : *RunGS->GetPendingTravelURL());
         }
         break;
     }
@@ -554,51 +568,90 @@ void AEMRNightShiftGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinit
 {
     if (!NightShiftDefinition)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][NightShiftGameMode] StartNightShiftRuntimeSystems called with null definition."));
         return;
     }
 
-    if (UWorld* World = GetWorld())
+    UE_LOG(
+        LogTemp,
+        Log,
+        TEXT("[NightShiftFlow][NightShiftGameMode] StartNightShiftRuntimeSystems Definition=%s Difficulty=%s Hospital=%s"),
+        *NightShiftDefinition->GetName(),
+        *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(NightShiftDefinition->DifficultyTier),
+        *NightShiftDefinition->HospitalLevel.ToSoftObjectPath().ToString());
+
+    UWorld* World = GetWorld();
+    if (!World)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][NightShiftGameMode] StartNightShiftRuntimeSystems aborted: World is null."));
+        return;
+    }
+
+    if (AEMRNightShiftGameState* RunGS = GetNightShiftGameState())
+    {
+        const bool bShouldResetEndState = RunGS->GetRunPhase() == EER_RunPhase::InNightShift
+            && !RunGS->IsInNightShiftOvertime()
+            && RunGS->GetRemainingTimeInNightShift() > 0.f;
+        if (bShouldResetEndState)
+        {
+            RunGS->ResetNightShiftEndState();
+        }
+    }
+
+    if (UEMRPatientPoolSubsystem* PatientPoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
+    {
+        TArray<TSubclassOf<AEMRPatient>> PatientClasses;
+
         if (AEMRNightShiftGameState* RunGS = GetNightShiftGameState())
         {
-            const bool bShouldResetEndState = RunGS->GetRunPhase() == EER_RunPhase::InNightShift
-                && !RunGS->IsInNightShiftOvertime()
-                && RunGS->GetRemainingTimeInNightShift() > 0.f;
-            if (bShouldResetEndState)
-            {
-                RunGS->ResetNightShiftEndState();
-            }
+            PatientClasses = RunGS->GetPatientBlueprintClasses();
         }
 
-        if (UEMRPatientPoolSubsystem* PatientPoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
+        if (PatientClasses.Num() == 0 && DefaultPatientBlueprintClass)
         {
-            TArray<TSubclassOf<AEMRPatient>> PatientClasses;
-
-            if (AEMRNightShiftGameState* RunGS = GetNightShiftGameState())
-            {
-                PatientClasses = RunGS->GetPatientBlueprintClasses();
-            }
-
-            if (PatientClasses.Num() == 0 && DefaultPatientBlueprintClass)
-            {
-                PatientClasses.Add(DefaultPatientBlueprintClass);
-            }
-
-            PatientPoolSubsystem->SetPatientClasses(PatientClasses);
-
-            PatientPoolSubsystem->PrewarmForNightShift(NightShiftDefinition);
+            PatientClasses.Add(DefaultPatientBlueprintClass);
+            UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] Using DefaultPatientBlueprintClass fallback: %s"), *GetNameSafe(DefaultPatientBlueprintClass));
         }
-
-        if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+        else if (PatientClasses.Num() == 0)
         {
-            if (!SpawnSubsystem->StartNightShiftSpawning(NightShiftDefinition))
-            {
-                UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][NightShiftGameMode] Failed to start spawn subsystem for %s"), *NightShiftDefinition->GetName());
-            }
+            UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][NightShiftGameMode] No configured patient classes in GameState and no DefaultPatientBlueprintClass fallback."));
         }
 
-        ScheduleSpecialEvent(NightShiftDefinition);
+        TArray<FString> PatientClassNames;
+        PatientClassNames.Reserve(PatientClasses.Num());
+        for (const TSubclassOf<AEMRPatient>& PatientClass : PatientClasses)
+        {
+            PatientClassNames.Add(GetNameSafe(PatientClass.Get()));
+        }
+
+        UE_LOG(
+            LogTemp,
+            Log,
+            TEXT("[NightShiftFlow][NightShiftGameMode] Configuring PatientPool classes=%d [%s]"),
+            PatientClasses.Num(),
+            PatientClassNames.Num() > 0 ? *FString::Join(PatientClassNames, TEXT(", ")) : TEXT("<none>"));
+
+        PatientPoolSubsystem->SetPatientClasses(PatientClasses);
+        PatientPoolSubsystem->PrewarmForNightShift(NightShiftDefinition);
     }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][NightShiftGameMode] PatientPoolSubsystem missing."));
+    }
+
+    if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+    {
+        if (!SpawnSubsystem->StartNightShiftSpawning(NightShiftDefinition))
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][NightShiftGameMode] Failed to start spawn subsystem for %s"), *NightShiftDefinition->GetName());
+        }
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[NightShiftFlow][NightShiftGameMode] SpawnSubsystem missing."));
+    }
+
+    ScheduleSpecialEvent(NightShiftDefinition);
 }
 
 bool AEMRNightShiftGameMode::IsSpecialEventDifficultyEligible(const EEMRNightShiftDifficultyTier DifficultyTier) const

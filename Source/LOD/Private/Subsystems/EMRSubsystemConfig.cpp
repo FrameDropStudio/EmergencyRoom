@@ -20,7 +20,7 @@ FPrimaryAssetType UEMRSubsystemConfig::GetSubsystemConfigAssetType()
 const UEMRDifficultyTuningData* UEMRSubsystemConfig::GetDifficultyTuning() const
 {
     PreloadRuntimeAssets();
-    return CachedDifficultyTuningAsset.Get();
+    return CachedDifficultyTuningAsset;
 }
 
 const UEMRToiletConfig* UEMRSubsystemConfig::GetToiletConfig() const
@@ -30,33 +30,68 @@ const UEMRToiletConfig* UEMRSubsystemConfig::GetToiletConfig() const
 
 void UEMRSubsystemConfig::PreloadRuntimeAssets() const
 {
-    if (bRuntimeAssetsPreloaded)
+    if (bRuntimeAssetsPreloaded && CachedDifficultyTuningAsset)
     {
         return;
     }
 
+    if (bRuntimeAssetsPreloaded && !CachedDifficultyTuningAsset)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[SubsystemConfig] Runtime assets were marked preloaded but DifficultyTuning is null. Retrying load for %s."),
+            *GetName());
+    }
+
+    const FString DifficultyTuningPath = DifficultyTuning.ToSoftObjectPath().ToString();
+    if (DifficultyTuningPath.IsEmpty())
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[SubsystemConfig] DifficultyTuning soft reference is empty on %s."),
+            *GetName());
+    }
+
     CachedDifficultyTuningAsset = DifficultyTuning.LoadSynchronous();
+    UE_LOG(
+        LogTemp,
+        Log,
+        TEXT("[SubsystemConfig] DifficultyTuning load on %s path='%s' result=%s"),
+        *GetName(),
+        DifficultyTuningPath.IsEmpty() ? TEXT("<empty>") : *DifficultyTuningPath,
+        *GetNameSafe(CachedDifficultyTuningAsset.Get()));
 
     CachedSpecialEventDefinitions.Reset();
     CachedSpecialEventDefinitions.Reserve(SpecialEventDefinitions.Num());
     for (const TSoftObjectPtr<UEMRSpecialEventDefinition>& DefinitionPtr : SpecialEventDefinitions)
     {
-        if (const UEMRSpecialEventDefinition* Definition = DefinitionPtr.LoadSynchronous())
+        if (UEMRSpecialEventDefinition* Definition = DefinitionPtr.LoadSynchronous())
         {
             CachedSpecialEventDefinitions.Add(Definition);
         }
+        else if (!DefinitionPtr.IsNull())
+        {
+            UE_LOG(
+                LogTemp,
+                Warning,
+                TEXT("[SubsystemConfig] Failed to load SpecialEvent '%s' from %s"),
+                *DefinitionPtr.ToSoftObjectPath().ToString(),
+                *GetName());
+        }
     }
 
-    bRuntimeAssetsPreloaded = true;
+    bRuntimeAssetsPreloaded = CachedDifficultyTuningAsset != nullptr || DifficultyTuning.IsNull();
 }
 
 void UEMRSubsystemConfig::GetSpecialEventDefinitions(TArray<const UEMRSpecialEventDefinition*>& OutSpecialEventDefinitions) const
 {
     PreloadRuntimeAssets();
 
-    for (const TWeakObjectPtr<const UEMRSpecialEventDefinition>& DefinitionPtr : CachedSpecialEventDefinitions)
+    for (const UEMRSpecialEventDefinition* Definition : CachedSpecialEventDefinitions)
     {
-        if (const UEMRSpecialEventDefinition* Definition = DefinitionPtr.Get())
+        if (Definition)
         {
             OutSpecialEventDefinitions.AddUnique(Definition);
         }

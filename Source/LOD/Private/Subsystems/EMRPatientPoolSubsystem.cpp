@@ -145,6 +145,14 @@ AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient(bool bActivate)
         return Patient;
     }
 
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("[PatientPool] AcquirePatient failed: could not reuse or spawn patient (Inactive=%d, TargetPoolSize=%d, PatientClasses=%d)."),
+        InactivePatients.Num(),
+        TargetPoolSize,
+        PatientClasses.Num());
+
     return nullptr;
 }
 
@@ -456,15 +464,36 @@ const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientDataWeighted() con
 AEMRPatient* UEMRPatientPoolSubsystem::SpawnPatient() const
 {
     const TSubclassOf<AEMRPatient> PatientClassToSpawn = SelectPatientClass();
+    UWorld* World = GetWorld();
 
-    if (!PatientClassToSpawn || !GetWorld())
+    if (!World)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[PatientPool] SpawnPatient failed: World is null."));
+        return nullptr;
+    }
+
+    if (!PatientClassToSpawn)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[PatientPool] SpawnPatient failed: selected patient class is null."));
         return nullptr;
     }
 
     FActorSpawnParameters SpawnParams;
     SpawnParams.SpawnCollisionHandlingOverride = SpawnCollisionHandling;
-    return GetWorld()->SpawnActor<AEMRPatient>(PatientClassToSpawn, FTransform(StorageLocation), SpawnParams);
+    AEMRPatient* SpawnedPatient = World->SpawnActor<AEMRPatient>(PatientClassToSpawn, FTransform(StorageLocation), SpawnParams);
+    if (!SpawnedPatient)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[PatientPool] SpawnActor failed for class %s at Loc=(%.1f, %.1f, %.1f)."),
+            *GetNameSafe(PatientClassToSpawn.Get()),
+            StorageLocation.X,
+            StorageLocation.Y,
+            StorageLocation.Z);
+    }
+
+    return SpawnedPatient;
 }
 
 void UEMRPatientPoolSubsystem::DeactivatePatient(AEMRPatient& Patient) const
@@ -504,7 +533,23 @@ void UEMRPatientPoolSubsystem::SetPatientClasses(const TArray<TSubclassOf<AEMRPa
     if (PatientClasses.Num() == 0)
     {
         PatientClasses.Add(AEMRPatient::StaticClass());
+        UE_LOG(LogTemp, Warning, TEXT("[PatientPool] SetPatientClasses received no valid classes, falling back to AEMRPatient."));
     }
+
+    TArray<FString> PatientClassNames;
+    PatientClassNames.Reserve(PatientClasses.Num());
+    for (const TSubclassOf<AEMRPatient>& PatientClass : PatientClasses)
+    {
+        PatientClassNames.Add(GetNameSafe(PatientClass.Get()));
+    }
+
+    UE_LOG(
+        LogTemp,
+        Log,
+        TEXT("[PatientPool] SetPatientClasses Input=%d Resolved=%d [%s]"),
+        InClasses.Num(),
+        PatientClasses.Num(),
+        PatientClassNames.Num() > 0 ? *FString::Join(PatientClassNames, TEXT(", ")) : TEXT("<none>"));
 }
 
 TSubclassOf<AEMRPatient> UEMRPatientPoolSubsystem::SelectPatientClass() const

@@ -114,8 +114,11 @@ private:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true"))
     TArray<TSoftObjectPtr<UEMRSpecialEventDefinition>> SpecialEventDefinitions;
 
-    mutable TWeakObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuningAsset;
-    mutable TArray<TWeakObjectPtr<const UEMRSpecialEventDefinition>> CachedSpecialEventDefinitions;
+    UPROPERTY(Transient)
+    mutable TObjectPtr<UEMRDifficultyTuningData> CachedDifficultyTuningAsset = nullptr;
+
+    UPROPERTY(Transient)
+    mutable TArray<TObjectPtr<UEMRSpecialEventDefinition>> CachedSpecialEventDefinitions;
     mutable bool bRuntimeAssetsPreloaded = false;
 };
 

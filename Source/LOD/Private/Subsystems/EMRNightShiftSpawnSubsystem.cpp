@@ -99,6 +99,16 @@ void UEMRNightShiftSpawnSubsystem::Tick(float DeltaTime)
 
     ElapsedSeconds += DeltaTime;
 
+    if (!CachedDifficultyTuning || BaseSpawnRatePerSecond <= 0.f)
+    {
+        TuningRefreshAccumulator += DeltaTime;
+        if (TuningRefreshAccumulator >= FMath::Max(TuningRefreshIntervalSeconds, 0.1f))
+        {
+            TuningRefreshAccumulator = 0.0f;
+            RefreshRuntimeTuningValues(true);
+        }
+    }
+
     GenerateBaseRequests(DeltaTime);
     GenerateModifierRequests(DeltaTime);
 
@@ -114,25 +124,24 @@ void UEMRNightShiftSpawnSubsystem::Tick(float DeltaTime)
 
 bool UEMRNightShiftSpawnSubsystem::StartNightShiftSpawning(const UEMRNightShiftDefinition* Definition)
 {
-    if (!Definition || !EnsureServerContext())
+    const bool bServerContext = EnsureServerContext();
+    if (!Definition || !bServerContext)
     {
-        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Start] Failed to start spawning (Definition=%p, ServerContext=%d)."), Definition, EnsureServerContext());
+        const UWorld* World = GetWorld();
+        const int32 NetModeValue = World ? static_cast<int32>(World->GetNetMode()) : -1;
+        UE_LOG(
+            LogNightShiftSpawn,
+            Warning,
+            TEXT("[Start] Failed to start spawning (Definition=%p, ServerContext=%d, NetMode=%d)."),
+            Definition,
+            bServerContext ? 1 : 0,
+            NetModeValue);
         return false;
     }
 
     ActiveDefinition = Definition;
     ActiveProfile = Definition->SpawnProfile;
-    LoadDifficultyTuningData();
-    DifficultySpawnRateMultiplier = (CachedDifficultyTuning && Definition)
-        ? CachedDifficultyTuning->GetSpawnRateMultiplier(Definition->DifficultyTier)
-        : 1.0f;
-    const int32 PlayerCount = FMath::Max(GetConnectedPlayerCount(), 1);
-    PlayerCountMultiplier = CachedDifficultyTuning
-        ? CachedDifficultyTuning->GetPlayerCountMultiplier(PlayerCount)
-        : 1.0f;
-    BaseSpawnRatePerSecond = CachedDifficultyTuning
-        ? CachedDifficultyTuning->GetBaseSpawnRatePerSecond()
-        : 0.0f;
+    RefreshRuntimeTuningValues(true);
     SpecialEventSpawnRateMultiplier = 1.0f;
 
     UE_LOG(LogNightShiftSpawn, Log, TEXT("[Start] Starting NightShift \"%s\" | Difficulty=%s"),
@@ -246,6 +255,8 @@ void UEMRNightShiftSpawnSubsystem::ResetRuntimeState()
     ActivePatientCount = 0;
     SpawnOffsetCounter = 0;
     SpecialEventSpawnRateMultiplier = 1.0f;
+    TuningRefreshAccumulator = 0.0f;
+    bHasLoggedMissingDifficultyTuning = false;
 }
 
 bool UEMRNightShiftSpawnSubsystem::EnsureServerContext() const
@@ -275,13 +286,96 @@ void UEMRNightShiftSpawnSubsystem::LoadDifficultyTuningData()
     TArray<const UEMRSubsystemConfig*> Configs;
     if (!UEMRAssetManager::Get().CollectLoadedSubsystemConfig(Configs) || Configs.Num() == 0)
     {
+        static const TSoftObjectPtr<UEMRSubsystemConfig> FallbackSubsystemConfig(
+            FSoftObjectPath(TEXT("/Game/EmergencyRoom/Framework/DA_SubsystemConfig.DA_SubsystemConfig")));
+        if (UEMRSubsystemConfig* LoadedFallbackConfig = FallbackSubsystemConfig.LoadSynchronous())
+        {
+            LoadedFallbackConfig->PreloadRuntimeAssets();
+            CachedDifficultyTuning = LoadedFallbackConfig->GetDifficultyTuning();
+            UE_LOG(
+                LogNightShiftSpawn,
+                Log,
+                TEXT("[Tuning] Fallback-loaded SubsystemConfig '%s' (DifficultyTuning=%s)."),
+                *LoadedFallbackConfig->GetName(),
+                *GetNameSafe(CachedDifficultyTuning));
+        }
+        else
+        {
+            UE_LOG(
+                LogNightShiftSpawn,
+                Warning,
+                TEXT("[Tuning] Failed to fallback-load SubsystemConfig from '%s'."),
+                *FallbackSubsystemConfig.ToSoftObjectPath().ToString());
+        }
         return;
     }
 
     if (const UEMRSubsystemConfig* Config = Configs[0])
     {
+        Config->PreloadRuntimeAssets();
         CachedDifficultyTuning = Config->GetDifficultyTuning();
+        UE_LOG(
+            LogNightShiftSpawn,
+            Log,
+            TEXT("[Tuning] Using loaded SubsystemConfig '%s' (DifficultyTuning=%s)."),
+            *Config->GetName(),
+            *GetNameSafe(CachedDifficultyTuning));
     }
+}
+
+void UEMRNightShiftSpawnSubsystem::RefreshRuntimeTuningValues(const bool bForceLog)
+{
+    const float PreviousBaseRate = BaseSpawnRatePerSecond;
+    const float PreviousPlayerMultiplier = PlayerCountMultiplier;
+    const float PreviousDifficultyMultiplier = DifficultySpawnRateMultiplier;
+
+    LoadDifficultyTuningData();
+
+    const UEMRNightShiftDefinition* Definition = ActiveDefinition.Get();
+    DifficultySpawnRateMultiplier = (CachedDifficultyTuning && Definition)
+        ? CachedDifficultyTuning->GetSpawnRateMultiplier(Definition->DifficultyTier)
+        : 1.0f;
+
+    const int32 PlayerCount = FMath::Max(GetConnectedPlayerCount(), 1);
+    PlayerCountMultiplier = CachedDifficultyTuning
+        ? CachedDifficultyTuning->GetPlayerCountMultiplier(PlayerCount)
+        : 1.0f;
+
+    BaseSpawnRatePerSecond = CachedDifficultyTuning
+        ? CachedDifficultyTuning->GetBaseSpawnRatePerSecond()
+        : 0.0f;
+
+    if (!CachedDifficultyTuning)
+    {
+        if (bForceLog || !bHasLoggedMissingDifficultyTuning)
+        {
+            UE_LOG(
+                LogNightShiftSpawn,
+                Warning,
+                TEXT("[Tuning] Difficulty tuning unavailable; spawn base rate is %.2f. Waiting for SubsystemConfig load."),
+                BaseSpawnRatePerSecond);
+        }
+        bHasLoggedMissingDifficultyTuning = true;
+        return;
+    }
+
+    const bool bTuningChanged =
+        !FMath::IsNearlyEqual(PreviousBaseRate, BaseSpawnRatePerSecond, KINDA_SMALL_NUMBER)
+        || !FMath::IsNearlyEqual(PreviousPlayerMultiplier, PlayerCountMultiplier, KINDA_SMALL_NUMBER)
+        || !FMath::IsNearlyEqual(PreviousDifficultyMultiplier, DifficultySpawnRateMultiplier, KINDA_SMALL_NUMBER);
+
+    if (bForceLog || bTuningChanged || bHasLoggedMissingDifficultyTuning)
+    {
+        UE_LOG(
+            LogNightShiftSpawn,
+            Log,
+            TEXT("[Tuning] Applied BaseRate=%.2f/s | PlayerCountMult=%.2f | DifficultySpawnMult=%.2f"),
+            BaseSpawnRatePerSecond,
+            PlayerCountMultiplier,
+            DifficultySpawnRateMultiplier);
+    }
+
+    bHasLoggedMissingDifficultyTuning = false;
 }
 
 int32 UEMRNightShiftSpawnSubsystem::GetConnectedPlayerCount() const
@@ -357,7 +451,13 @@ void UEMRNightShiftSpawnSubsystem::PumpQueue()
         UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Pump] Trying spawn | Seq=%d | Pending=%d"), Request.SequenceId, PendingSpawnRequests.Num());
         if (!TrySpawnPatient(Request))
         {
-            UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Pump] Spawn failed, requeue Seq=%d"), Request.SequenceId);
+            UE_LOG(
+                LogNightShiftSpawn,
+                Warning,
+                TEXT("[Pump] Spawn failed, requeue Seq=%d | ActivePatients=%d | PendingAfterRequeue=%d"),
+                Request.SequenceId,
+                ActivePatientCount,
+                PendingSpawnRequests.Num() + 1);
             PendingSpawnRequests.HeapPush(Request);
             break;
         }
@@ -394,6 +494,15 @@ void UEMRNightShiftSpawnSubsystem::EnqueueSpawnRequest(const FGameplayTagContain
 
 bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequest& Request)
 {
+    UE_LOG(
+        LogNightShiftSpawn,
+        Verbose,
+        TEXT("[Spawn] Try Seq=%d | Tags=%s | Pending=%d | Active=%d"),
+        Request.SequenceId,
+        *Request.SourceTags.ToStringSimple(),
+        PendingSpawnRequests.Num(),
+        ActivePatientCount);
+
     UWorld* World = GetWorld();
     if (!World)
     {
@@ -415,7 +524,12 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
         AssignedSeat = FindAvailableSeat(*WaitingRoomManager);
         if (!AssignedSeat)
         {
-            UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Spawn] No free seats available for Seq=%d"), Request.SequenceId);
+            UE_LOG(
+                LogNightShiftSpawn,
+                Verbose,
+                TEXT("[Spawn] No free seats available for Seq=%d (HasFreeSeat=%d)"),
+                Request.SequenceId,
+                WaitingRoomManager->HasFreeSeat() ? 1 : 0);
             return false;
         }
     }
@@ -423,7 +537,16 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
     AEMRPatient* Patient = PoolSubsystem->AcquirePatient(false);
     if (!Patient)
     {
-        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn] AcquirePatient returned null for Seq=%d"), Request.SequenceId);
+        const FEMRPatientPoolDebugInfo PoolDebug = PoolSubsystem->GetDebugInfo();
+        UE_LOG(
+            LogNightShiftSpawn,
+            Warning,
+            TEXT("[Spawn] AcquirePatient returned null for Seq=%d | PoolTarget=%d Inactive=%d ActiveTracked=%d Classes=%s"),
+            Request.SequenceId,
+            PoolDebug.TargetPoolSize,
+            PoolDebug.InactivePatients,
+            PoolDebug.ActiveTrackedPatients,
+            *PoolDebug.PatientClassName);
         return false;
     }
 
@@ -443,6 +566,14 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
     }
 
     PoolSubsystem->ActivatePatient(*Patient, SpawnTransform);
+    UE_LOG(
+        LogNightShiftSpawn,
+        Verbose,
+        TEXT("[Spawn] Activated patient %s at Loc=(%.1f, %.1f, %.1f)"),
+        *Patient->GetName(),
+        SpawnTransform.GetLocation().X,
+        SpawnTransform.GetLocation().Y,
+        SpawnTransform.GetLocation().Z);
 
     if (WaitingRoomManager)
     {
@@ -462,6 +593,14 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
     }
 
     ++ActivePatientCount;
+    UE_LOG(
+        LogNightShiftSpawn,
+        Log,
+        TEXT("[Spawn] Success Seq=%d Patient=%s ActivePatients=%d Pending=%d"),
+        Request.SequenceId,
+        *Patient->GetName(),
+        ActivePatientCount,
+        PendingSpawnRequests.Num());
     SpawnRequestNativeDelegate.Broadcast(Request);
     OnSpawnRequestReady_BP.Broadcast(Request);
     return true;

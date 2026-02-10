@@ -86,6 +86,14 @@ bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRNightShiftGameState* Nigh
     NightShiftGameState->SetLastNightShiftSummary(CachedState.LastNightShiftSummary);
 
     UEMRNightShiftDefinition* CurrentNightShift = ResolveNightShiftDefinition(CachedState.CurrentNightShiftDefinition);
+    if (!CurrentNightShift && !CachedState.CurrentNightShiftDefinition.IsNull())
+    {
+        UE_LOG(
+            LogEMRRunProgression,
+            Warning,
+            TEXT("[ApplyToGameState] Failed to resolve CurrentNightShiftDefinition from '%s'"),
+            *CachedState.CurrentNightShiftDefinition.ToSoftObjectPath().ToString());
+    }
     NightShiftGameState->SetCurrentNightShiftDefinition(CurrentNightShift);
 
     TArray<UEMRNightShiftDefinition*> NextNightShifts;
@@ -95,8 +103,24 @@ bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRNightShiftGameState* Nigh
         {
             NextNightShifts.Add(Loaded);
         }
+        else if (!Entry.IsNull())
+        {
+            UE_LOG(
+                LogEMRRunProgression,
+                Warning,
+                TEXT("[ApplyToGameState] Failed to resolve offered NightShift from '%s'"),
+                *Entry.ToSoftObjectPath().ToString());
+        }
     }
     NightShiftGameState->SetAvailableNextNightShifts(NextNightShifts);
+
+    UE_LOG(
+        LogEMRRunProgression,
+        Log,
+        TEXT("[ApplyToGameState] Restored Current=%s Offers=%d/%d"),
+        *GetNameSafe(CurrentNightShift),
+        NextNightShifts.Num(),
+        CachedState.NextNightShiftsAvailable.Num());
 
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][Subsystem] ApplyToGameState - Restoring Phase=%d"), static_cast<int32>(CachedState.RunPhase));
 
@@ -152,16 +176,43 @@ UEMRNightShiftDefinition* UEMRRunProgressionSubsystem::ResolveNightShiftDefiniti
         return nullptr;
     }
 
+    const FString NightShiftPath = NightShiftRef.ToSoftObjectPath().ToString();
+
     if (TWeakObjectPtr<UEMRNightShiftDefinition>* CachedPtr = ResolvedNightShiftDefinitions.Find(NightShiftRef))
     {
         if (CachedPtr->IsValid())
         {
             return CachedPtr->Get();
         }
+
+        UE_LOG(
+            LogEMRRunProgression,
+            Verbose,
+            TEXT("[ResolveNightShiftDefinition] Cached pointer invalid for '%s', reloading."),
+            *NightShiftPath);
     }
 
     UEMRNightShiftDefinition* Loaded = NightShiftRef.LoadSynchronous();
     ResolvedNightShiftDefinitions.Add(NightShiftRef, Loaded);
+
+    if (!Loaded)
+    {
+        UE_LOG(
+            LogEMRRunProgression,
+            Warning,
+            TEXT("[ResolveNightShiftDefinition] LoadSynchronous failed for '%s'"),
+            *NightShiftPath);
+    }
+    else
+    {
+        UE_LOG(
+            LogEMRRunProgression,
+            Verbose,
+            TEXT("[ResolveNightShiftDefinition] Resolved '%s' -> %s"),
+            *NightShiftPath,
+            *Loaded->GetName());
+    }
+
     return Loaded;
 }
 
