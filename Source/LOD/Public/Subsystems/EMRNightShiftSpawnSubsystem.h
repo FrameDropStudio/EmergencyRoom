@@ -8,6 +8,7 @@ class UCurveFloat;
 class UEMRDifficultyTuningData;
 class AEMRPatientEntryPoint;
 class AEMRPatient;
+class UEMRPatientData;
 class UEMRWaitingRoomManagerComponent;
 class UEMRWaitingSeatComponent;
 
@@ -28,6 +29,9 @@ struct FEMRNightShiftSpawnRequest
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
     FGameplayTagContainer SourceTags;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    bool bIsImmediateRequest = false;
 
 	bool operator<(const FEMRNightShiftSpawnRequest& Other) const
 	{
@@ -90,6 +94,15 @@ struct FEMRNightShiftSpawnDebugInfo
     float SpecialEventSpawnRateMultiplier = 1.0f;
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    int32 DeferredAutomaticSpawnCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    int32 WarmReadyPatientCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
+    float OldestDeferredAutomaticSpawnSeconds = 0.0f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
     FEMRNightShiftSpawnProfile ActiveProfile;
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|NightShift|Spawning")
@@ -149,6 +162,27 @@ public:
     FEMRNightShiftSpawnDebugInfo GetDebugInfo() const;
 
 private:
+    enum class EEMRAutomaticSpawnStage : uint8
+    {
+        HiddenSpawn = 0,
+        ApplyPatientData,
+        MeshAnimInit,
+        GroomClothEnable,
+        CollisionAIEnable,
+        Reveal
+    };
+
+    struct FAutomaticSpawnWorkItem
+    {
+        FEMRNightShiftSpawnRequest SourceRequest;
+        TWeakObjectPtr<AEMRPatient> Patient;
+        const UEMRPatientData* PatientData = nullptr;
+        TWeakObjectPtr<UEMRWaitingSeatComponent> ReservedSeat;
+        FTransform SpawnTransform = FTransform::Identity;
+        float TimeSinceQueuedSeconds = 0.0f;
+        EEMRAutomaticSpawnStage Stage = EEMRAutomaticSpawnStage::HiddenSpawn;
+    };
+
     struct FSpawnModifierState
     {
         FEMRNightShiftSpawnModifier ModifierDefinition;
@@ -167,9 +201,15 @@ private:
     void GenerateBaseRequests(float DeltaTime);
     void GenerateModifierRequests(float DeltaTime);
     void PumpQueue();
+    void ProcessAutomaticSpawnWorkItems(float DeltaTime);
+    bool TryAdvanceAutomaticSpawnWorkItem(FAutomaticSpawnWorkItem& WorkItem);
     bool TrySpawnPatient(const FEMRNightShiftSpawnRequest& Request);
+    bool TrySpawnPatientImmediate(const FEMRNightShiftSpawnRequest& Request);
+    bool TryStartAutomaticSpawnWorkItem(const FEMRNightShiftSpawnRequest& Request);
+    void ReleaseAutomaticSpawnWorkItem(FAutomaticSpawnWorkItem& WorkItem, bool bReturnPatientToPool);
+    void DispatchMoveToSeatEvent(AEMRPatient& Patient, UEMRWaitingSeatComponent* Seat) const;
     FTransform BuildSpawnTransform() const;
-    void EnqueueSpawnRequest(const FGameplayTagContainer& SourceTags);
+    void EnqueueSpawnRequest(const FGameplayTagContainer& SourceTags, bool bIsImmediateRequest);
     void EnqueueImmediateRequest(const FGameplayTagContainer& SourceTags);
     AEMRNightShiftGameState* GetNightShiftGameState() const;
     UEMRWaitingRoomManagerComponent* GetWaitingRoomManager() const;
@@ -178,6 +218,7 @@ private:
     void HandleSeatReleased(UEMRWaitingSeatComponent* Seat);
 
     FVector ComputeSpawnOffset() const;
+    float GetOldestAutomaticSpawnWorkItemAgeSeconds() const;
 
     TWeakObjectPtr<const UEMRNightShiftDefinition> ActiveDefinition;
     FEMRNightShiftSpawnProfile ActiveProfile;
@@ -194,6 +235,8 @@ private:
     int32 SpawnSequenceCounter = 0;
 
     TArray<FEMRNightShiftSpawnRequest> PendingSpawnRequests;
+
+    TArray<FAutomaticSpawnWorkItem> AutomaticSpawnWorkItems;
 
     UPROPERTY()
     TObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuning = nullptr;
@@ -222,6 +265,12 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Spawn", meta = (ClampMin = "0.1"))
     float TuningRefreshIntervalSeconds = 1.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Spawn|Automatic", meta = (ClampMin = "0.1"))
+    float AutomaticSpawnWorkBudgetMs = 2.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Spawn|Automatic", meta = (ClampMin = "0.0"))
+    float AutomaticSpawnMinimumRevealDelaySeconds = 1.0f;
 	
     float SpawnOffsetSpacing = 300.f;
 	

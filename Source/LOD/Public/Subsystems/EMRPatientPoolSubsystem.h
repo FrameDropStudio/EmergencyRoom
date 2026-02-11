@@ -53,6 +53,18 @@ public:
     /** Acquire (or spawn) a patient actor. Activation is optional for seat-gated spawns. */
     AEMRPatient* AcquirePatient(bool bActivate = true);
 
+    /** Acquire a hidden pooled shell for staged automatic spawn preparation. */
+    AEMRPatient* AcquirePatientShell();
+
+    /** Selects patient data for automatic spawn preparation using current weighting rules. */
+    const UEMRPatientData* SelectPatientDataForAutomaticSpawn() const;
+
+    /** Applies patient data and runtime effects for automatic staged spawn. */
+    bool ApplyPatientDataForAutomaticSpawn(AEMRPatient& Patient, const UEMRPatientData& PatientData);
+
+    /** Restarts patient AI state for staged automatic spawn. */
+    void EnablePatientAIForAutomaticSpawn(AEMRPatient& Patient) const;
+
     /** Activate a pooled patient for use in the world. */
     void ActivatePatient(AEMRPatient& Patient, const FTransform& SpawnTransform);
 
@@ -61,6 +73,11 @@ public:
 
     /** Prepares the pool for the provided NightShift definition. */
     void PrewarmForNightShift(const UEMRNightShiftDefinition* Definition);
+
+    /** Kicks class and data warmup for automatic NightShift arrivals. */
+    void PrewarmAutomaticSpawnResources();
+
+    int32 GetAutomaticWarmActorTarget() const { return FMath::Max(AutomaticWarmActorTarget, 1); }
 
     /** (Server) Refresh patience drain effect on all active patients using the provided multiplier. */
     void ApplyPatienceDrainMultiplier(float Multiplier);
@@ -86,6 +103,8 @@ private:
     AEMRPatient* SpawnPatient() const;
     void DeactivatePatient(AEMRPatient& Patient) const;
     void ApplyPatienceDrainMultiplierToPatient(AEMRPatient& Patient);
+    void WarmConfiguredPatientClassesAsync();
+    void WarmPatientDataAssets();
 
 	
 
@@ -122,6 +141,12 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Spawn", meta = (ClampMin = "0"))
     int32 DefaultPrewarmPoolSize = 12;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Spawn|Warmup", meta = (ClampMin = "1"))
+    int32 AutomaticWarmActorTarget = 12;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Spawn|Warmup", meta = (ClampMin = "1"))
+    int32 AutomaticWarmClassBatchSize = 8;
 
 	FVector StorageLocation = FVector(-20000.f, -20000.f, -20000.f);
 };

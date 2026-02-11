@@ -26,6 +26,8 @@ namespace
 #include "Net/UnrealNetwork.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/PrimitiveComponent.h"
 
 
 AEMRPatient::AEMRPatient()
@@ -518,6 +520,65 @@ void AEMRPatient::RefreshPatienceDrainEffect(float OvertimeMultiplier)
                 SpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::PatienceDrain, -BasePatienceDrainPerSecond * OvertimeMultiplier);
                 ActivePatienceDrainEffectHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
         }
+}
+
+void AEMRPatient::PrimeMeshAndAnimationForSpawn()
+{
+    TArray<USkeletalMeshComponent*> SkeletalMeshComponents;
+    GetComponents(SkeletalMeshComponents);
+
+    for (USkeletalMeshComponent* SkeletalMeshComponent : SkeletalMeshComponents)
+    {
+        if (!SkeletalMeshComponent)
+        {
+            continue;
+        }
+
+        SkeletalMeshComponent->SetComponentTickEnabled(true);
+        SkeletalMeshComponent->SetVisibility(true, true);
+        SkeletalMeshComponent->SetHiddenInGame(false, true);
+        SkeletalMeshComponent->UpdateBounds();
+    }
+}
+
+void AEMRPatient::SetSpawnVisualSimulationEnabled(const bool bEnabled)
+{
+    TArray<USkeletalMeshComponent*> SkeletalMeshComponents;
+    GetComponents(SkeletalMeshComponents);
+
+    for (USkeletalMeshComponent* SkeletalMeshComponent : SkeletalMeshComponents)
+    {
+        if (!SkeletalMeshComponent)
+        {
+            continue;
+        }
+
+        SkeletalMeshComponent->SetComponentTickEnabled(bEnabled);
+        SkeletalMeshComponent->SetVisibility(bEnabled, true);
+        SkeletalMeshComponent->SetHiddenInGame(!bEnabled, true);
+        if (bEnabled)
+        {
+            SkeletalMeshComponent->ResumeClothingSimulation();
+        }
+        else
+        {
+            SkeletalMeshComponent->SuspendClothingSimulation();
+        }
+    }
+
+    TArray<UPrimitiveComponent*> PrimitiveComponents;
+    GetComponents(PrimitiveComponents);
+    for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
+    {
+        if (!PrimitiveComponent)
+        {
+            continue;
+        }
+
+        PrimitiveComponent->SetComponentTickEnabled(bEnabled);
+        PrimitiveComponent->SetVisibility(bEnabled, true);
+        PrimitiveComponent->SetHiddenInGame(!bEnabled, true);
+    }
 }
 
 

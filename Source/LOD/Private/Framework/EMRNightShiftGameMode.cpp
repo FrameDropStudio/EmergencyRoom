@@ -1017,6 +1017,7 @@ void AEMRNightShiftGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinit
             PatientClassNames.Num() > 0 ? *FString::Join(PatientClassNames, TEXT(", ")) : TEXT("<none>"));
 
         PatientPoolSubsystem->SetPatientClasses(PatientClasses);
+        PatientPoolSubsystem->PrewarmAutomaticSpawnResources();
         PatientPoolSubsystem->PrewarmForNightShift(NightShiftDefinition);
     }
     else

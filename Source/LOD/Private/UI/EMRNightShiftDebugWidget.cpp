@@ -162,6 +162,11 @@ void UEMRNightShiftDebugWidget::AppendSpawnSubsystemSection(FStringBuilderBase& 
         DebugInfo.DifficultySpawnRateMultiplier,
         DebugInfo.PlayerCountMultiplier);
 
+    Builder.Appendf(TEXT("DeferredAuto: %d | OldestDeferred: %.2fs | WarmReady: %d\n"),
+        DebugInfo.DeferredAutomaticSpawnCount,
+        DebugInfo.OldestDeferredAutomaticSpawnSeconds,
+        DebugInfo.WarmReadyPatientCount);
+
     if (DebugInfo.ActiveProfile.SpawnModifiers.Num() > 0)
     {
         Builder.Append(TEXT("Modifiers:\n"));

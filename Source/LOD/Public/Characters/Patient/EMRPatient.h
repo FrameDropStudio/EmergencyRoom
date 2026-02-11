@@ -43,6 +43,12 @@ public:
     /** (Server) Applies or refreshes the patience drain effect with the provided overtime multiplier. */
     void RefreshPatienceDrainEffect(float OvertimeMultiplier);
 
+    /** Prepares skeletal mesh/animation state while the patient is still hidden for staged reveal. */
+    void PrimeMeshAndAnimationForSpawn();
+
+    /** Enables/disables visual simulation for staged spawn preparation. */
+    void SetSpawnVisualSimulationEnabled(bool bEnabled);
+
 
     UFUNCTION(BlueprintPure, Category = "EMR|Patient")
     const UEMRPatientData* GetPatientData() const { return PatientData; }

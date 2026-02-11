@@ -1,6 +1,7 @@
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 
 #include "Characters/Patient/EMRPatient.h"
+#include "Characters/Patient/EMRPatientData.h"
 #include "GAS/EMRTags.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "Curves/CurveFloat.h"
@@ -20,6 +21,7 @@
 #include "GameplayEffectTypes.h"
 #include "GameFramework/GameStateBase.h"
 #include "EngineUtils.h"
+#include "HAL/PlatformTime.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogNightShiftSpawn, Log, All);
 
@@ -62,6 +64,17 @@ FEMRNightShiftSpawnDebugInfo UEMRNightShiftSpawnSubsystem::GetDebugInfo() const
     Info.DifficultySpawnRateMultiplier = DifficultySpawnRateMultiplier;
     Info.PlayerCountMultiplier = PlayerCountMultiplier;
     Info.SpecialEventSpawnRateMultiplier = SpecialEventSpawnRateMultiplier;
+    Info.DeferredAutomaticSpawnCount = AutomaticSpawnWorkItems.Num();
+    Info.OldestDeferredAutomaticSpawnSeconds = GetOldestAutomaticSpawnWorkItemAgeSeconds();
+
+    if (const UWorld* World = GetWorld())
+    {
+        if (const UEMRPatientPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
+        {
+            Info.WarmReadyPatientCount = PoolSubsystem->GetDebugInfo().InactivePatients;
+        }
+    }
+
     Info.ActiveProfile = ActiveProfile;
 
     Info.Modifiers.Reserve(ModifierStates.Num());
@@ -122,7 +135,7 @@ void UEMRNightShiftSpawnSubsystem::Tick(float DeltaTime)
 
     if (!bInitialAutomaticSpawnDelayActive && !bInitialAutomaticSpawnRequestIssued)
     {
-        EnqueueSpawnRequest({});
+        EnqueueSpawnRequest({}, false);
         bInitialAutomaticSpawnRequestIssued = true;
         bIssuedInitialRequestThisTick = true;
         UE_LOG(LogNightShiftSpawn, Log, TEXT("[StartDelay] Issued first automatic spawn request at elapsed %.2fs."), ElapsedSeconds);
@@ -133,6 +146,8 @@ void UEMRNightShiftSpawnSubsystem::Tick(float DeltaTime)
         GenerateBaseRequests(DeltaTime);
         GenerateModifierRequests(DeltaTime);
     }
+
+    ProcessAutomaticSpawnWorkItems(DeltaTime);
 
     if (bImmediateRequestPending)
     {
@@ -225,6 +240,13 @@ void UEMRNightShiftSpawnSubsystem::StopNightShiftSpawning()
     DelayAppliedCycleIndex = INDEX_NONE;
     DelayAppliedNightShiftIndex = INDEX_NONE;
     DelayAppliedDifficultyTuning.Reset();
+
+    for (FAutomaticSpawnWorkItem& WorkItem : AutomaticSpawnWorkItems)
+    {
+        ReleaseAutomaticSpawnWorkItem(WorkItem, true);
+    }
+    AutomaticSpawnWorkItems.Reset();
+
     if (UEMRWaitingRoomManagerComponent* Manager = CachedWaitingRoomManager.Get())
     {
         Manager->OnSeatReleased.RemoveDynamic(this, &ThisClass::HandleSeatReleased);
@@ -281,6 +303,7 @@ void UEMRNightShiftSpawnSubsystem::ResetRuntimeState()
     BaseAccumulator = 0.f;
     ElapsedSeconds = 0.f;
     PendingSpawnRequests.Reset();
+    AutomaticSpawnWorkItems.Reset();
     SpawnSequenceCounter = 0;
     ActivePatientCount = 0;
     SpawnOffsetCounter = 0;
@@ -518,7 +541,7 @@ void UEMRNightShiftSpawnSubsystem::GenerateBaseRequests(float DeltaTime)
     {
         BaseAccumulator -= 1.f;
         UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Base] Enqueue request | Rate=%.2f | Pending=%d"), RatePerSecond, PendingSpawnRequests.Num());
-        EnqueueSpawnRequest({});
+        EnqueueSpawnRequest({}, false);
     }
 }
 
@@ -543,7 +566,7 @@ void UEMRNightShiftSpawnSubsystem::GenerateModifierRequests(float DeltaTime)
         {
             ModifierState.Accumulator -= 1.f;
             UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Modifier] %s enqueued request | Rate=%.2f"), *ModifierState.ModifierDefinition.ModifierTag.ToString(), RatePerSecond);
-            EnqueueSpawnRequest(FGameplayTagContainer(ModifierState.ModifierDefinition.ModifierTag));
+            EnqueueSpawnRequest(FGameplayTagContainer(ModifierState.ModifierDefinition.ModifierTag), false);
         }
     }
 }
@@ -573,8 +596,165 @@ void UEMRNightShiftSpawnSubsystem::PumpQueue()
     bImmediateRequestPending = false;
 }
 
+void UEMRNightShiftSpawnSubsystem::ProcessAutomaticSpawnWorkItems(const float DeltaTime)
+{
+    if (AutomaticSpawnWorkItems.Num() == 0)
+    {
+        return;
+    }
 
-void UEMRNightShiftSpawnSubsystem::EnqueueSpawnRequest(const FGameplayTagContainer& SourceTags)
+    for (FAutomaticSpawnWorkItem& WorkItem : AutomaticSpawnWorkItems)
+    {
+        WorkItem.TimeSinceQueuedSeconds += DeltaTime;
+    }
+
+    const double BudgetDeadlineSeconds = FPlatformTime::Seconds() + FMath::Max(AutomaticSpawnWorkBudgetMs, 0.1f) / 1000.0;
+    int32 WorkIndex = 0;
+    while (WorkIndex < AutomaticSpawnWorkItems.Num())
+    {
+        FAutomaticSpawnWorkItem& WorkItem = AutomaticSpawnWorkItems[WorkIndex];
+        if (TryAdvanceAutomaticSpawnWorkItem(WorkItem))
+        {
+            AutomaticSpawnWorkItems.RemoveAtSwap(WorkIndex);
+            continue;
+        }
+
+        ++WorkIndex;
+        if (FPlatformTime::Seconds() >= BudgetDeadlineSeconds)
+        {
+            break;
+        }
+    }
+}
+
+bool UEMRNightShiftSpawnSubsystem::TryAdvanceAutomaticSpawnWorkItem(FAutomaticSpawnWorkItem& WorkItem)
+{
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        ReleaseAutomaticSpawnWorkItem(WorkItem, true);
+        return true;
+    }
+
+    UEMRPatientPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>();
+    if (!PoolSubsystem)
+    {
+        ReleaseAutomaticSpawnWorkItem(WorkItem, true);
+        return true;
+    }
+
+    AEMRPatient* Patient = WorkItem.Patient.Get();
+    if (!Patient)
+    {
+        ReleaseAutomaticSpawnWorkItem(WorkItem, false);
+        return true;
+    }
+
+    switch (WorkItem.Stage)
+    {
+    case EEMRAutomaticSpawnStage::HiddenSpawn:
+        Patient->SetActorTransform(WorkItem.SpawnTransform, false, nullptr, ETeleportType::TeleportPhysics);
+        Patient->SetActorHiddenInGame(true);
+        Patient->SetActorEnableCollision(false);
+        Patient->SetSpawnVisualSimulationEnabled(false);
+        WorkItem.Stage = EEMRAutomaticSpawnStage::ApplyPatientData;
+        return false;
+
+    case EEMRAutomaticSpawnStage::ApplyPatientData:
+        if (WorkItem.PatientData)
+        {
+            PoolSubsystem->ApplyPatientDataForAutomaticSpawn(*Patient, *WorkItem.PatientData);
+        }
+        WorkItem.Stage = EEMRAutomaticSpawnStage::MeshAnimInit;
+        return false;
+
+    case EEMRAutomaticSpawnStage::MeshAnimInit:
+        Patient->PrimeMeshAndAnimationForSpawn();
+        WorkItem.Stage = EEMRAutomaticSpawnStage::GroomClothEnable;
+        return false;
+
+    case EEMRAutomaticSpawnStage::GroomClothEnable:
+        Patient->SetSpawnVisualSimulationEnabled(true);
+        WorkItem.Stage = EEMRAutomaticSpawnStage::CollisionAIEnable;
+        return false;
+
+    case EEMRAutomaticSpawnStage::CollisionAIEnable:
+        PoolSubsystem->EnablePatientAIForAutomaticSpawn(*Patient);
+        WorkItem.Stage = EEMRAutomaticSpawnStage::Reveal;
+        return false;
+
+    case EEMRAutomaticSpawnStage::Reveal:
+        if (WorkItem.TimeSinceQueuedSeconds < AutomaticSpawnMinimumRevealDelaySeconds)
+        {
+            return false;
+        }
+
+        PoolSubsystem->ActivatePatient(*Patient, WorkItem.SpawnTransform);
+        DispatchMoveToSeatEvent(*Patient, WorkItem.ReservedSeat.Get());
+
+        ++ActivePatientCount;
+        PatientSpawnedNativeDelegate.Broadcast(Patient);
+        SpawnRequestNativeDelegate.Broadcast(WorkItem.SourceRequest);
+        OnSpawnRequestReady_BP.Broadcast(WorkItem.SourceRequest);
+        return true;
+
+    default:
+        break;
+    }
+
+    return true;
+}
+
+void UEMRNightShiftSpawnSubsystem::ReleaseAutomaticSpawnWorkItem(FAutomaticSpawnWorkItem& WorkItem, const bool bReturnPatientToPool)
+{
+    if (UEMRWaitingSeatComponent* Seat = WorkItem.ReservedSeat.Get())
+    {
+        if (UEMRWaitingRoomManagerComponent* WaitingRoomManager = GetWaitingRoomManager())
+        {
+            WaitingRoomManager->ReleaseSeat(Seat, Seat->GetReservedActor());
+        }
+        else
+        {
+            Seat->ClearSeat();
+        }
+    }
+
+    if (!bReturnPatientToPool)
+    {
+        return;
+    }
+
+    if (AEMRPatient* Patient = WorkItem.Patient.Get())
+    {
+        if (UWorld* World = GetWorld())
+        {
+            if (UEMRPatientPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
+            {
+                PoolSubsystem->ReleasePatient(Patient);
+            }
+        }
+    }
+}
+
+void UEMRNightShiftSpawnSubsystem::DispatchMoveToSeatEvent(AEMRPatient& Patient, UEMRWaitingSeatComponent* Seat) const
+{
+    if (!Seat)
+    {
+        return;
+    }
+
+    if (UAbilitySystemComponent* ASC = Patient.GetAbilitySystemComponent())
+    {
+        FGameplayEventData EventData;
+        EventData.EventTag = EMRTags::Abilities::MoveToSeat;
+        EventData.Target = &Patient;
+        EventData.OptionalObject = Seat;
+        ASC->HandleGameplayEvent(EventData.EventTag, &EventData);
+    }
+}
+
+
+void UEMRNightShiftSpawnSubsystem::EnqueueSpawnRequest(const FGameplayTagContainer& SourceTags, const bool bIsImmediateRequest)
 {
     const int32 MaxPending = GetMaxPendingRequestCount();
     if (MaxPending > 0 && PendingSpawnRequests.Num() >= MaxPending)
@@ -588,6 +768,7 @@ void UEMRNightShiftSpawnSubsystem::EnqueueSpawnRequest(const FGameplayTagContain
     NewRequest.RequestTimestamp = ElapsedSeconds;
     NewRequest.RequestedDifficulty = ActiveDefinition.IsValid() ? ActiveDefinition->DifficultyTier : EEMRNightShiftDifficultyTier::Standard;
     NewRequest.SourceTags = SourceTags;
+    NewRequest.bIsImmediateRequest = bIsImmediateRequest;
 
     UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Queue] Enqueued Seq=%d | Difficulty=%s | Tags=%s | Pending=%d"),
         NewRequest.SequenceId,
@@ -601,10 +782,20 @@ void UEMRNightShiftSpawnSubsystem::EnqueueSpawnRequest(const FGameplayTagContain
 
 bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequest& Request)
 {
+    if (Request.bIsImmediateRequest)
+    {
+        return TrySpawnPatientImmediate(Request);
+    }
+
+    return TryStartAutomaticSpawnWorkItem(Request);
+}
+
+bool UEMRNightShiftSpawnSubsystem::TrySpawnPatientImmediate(const FEMRNightShiftSpawnRequest& Request)
+{
     UE_LOG(
         LogNightShiftSpawn,
         Verbose,
-        TEXT("[Spawn] Try Seq=%d | Tags=%s | Pending=%d | Active=%d"),
+        TEXT("[Spawn][Immediate] Try Seq=%d | Tags=%s | Pending=%d | Active=%d"),
         Request.SequenceId,
         *Request.SourceTags.ToStringSimple(),
         PendingSpawnRequests.Num(),
@@ -613,14 +804,14 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
     UWorld* World = GetWorld();
     if (!World)
     {
-        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn] World missing for Seq=%d"), Request.SequenceId);
+        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn][Immediate] World missing for Seq=%d"), Request.SequenceId);
         return false;
     }
 
     UEMRPatientPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>();
     if (!PoolSubsystem)
     {
-        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn] PatientPoolSubsystem missing for Seq=%d"), Request.SequenceId);
+        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn][Immediate] PatientPoolSubsystem missing for Seq=%d"), Request.SequenceId);
         return false;
     }
 
@@ -634,7 +825,7 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
             UE_LOG(
                 LogNightShiftSpawn,
                 Verbose,
-                TEXT("[Spawn] No free seats available for Seq=%d (HasFreeSeat=%d)"),
+                TEXT("[Spawn][Immediate] No free seats available for Seq=%d (HasFreeSeat=%d)"),
                 Request.SequenceId,
                 WaitingRoomManager->HasFreeSeat() ? 1 : 0);
             return false;
@@ -648,7 +839,7 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
         UE_LOG(
             LogNightShiftSpawn,
             Warning,
-            TEXT("[Spawn] AcquirePatient returned null for Seq=%d | PoolTarget=%d Inactive=%d ActiveTracked=%d Classes=%s"),
+            TEXT("[Spawn][Immediate] AcquirePatient returned null for Seq=%d | PoolTarget=%d Inactive=%d ActiveTracked=%d Classes=%s"),
             Request.SequenceId,
             PoolDebug.TargetPoolSize,
             PoolDebug.InactivePatients,
@@ -664,19 +855,19 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
     {
         if (!AssignedSeat || !WaitingRoomManager->AssignSpecificSeatToPatient(AssignedSeat, Patient))
         {
-            UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn] Seat reservation failed for patient %s (Seq=%d)"), *Patient->GetName(), Request.SequenceId);
+            UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn][Immediate] Seat reservation failed for patient %s (Seq=%d)"), *Patient->GetName(), Request.SequenceId);
             PoolSubsystem->ReleasePatient(Patient);
             return false;
         }
 
-        UE_LOG(LogNightShiftSpawn, Log, TEXT("[Spawn] Seat %s reserved for patient %s"), *AssignedSeat->GetName(), *Patient->GetName());
+        UE_LOG(LogNightShiftSpawn, Log, TEXT("[Spawn][Immediate] Seat %s reserved for patient %s"), *AssignedSeat->GetName(), *Patient->GetName());
     }
 
     PoolSubsystem->ActivatePatient(*Patient, SpawnTransform);
     UE_LOG(
         LogNightShiftSpawn,
         Verbose,
-        TEXT("[Spawn] Activated patient %s at Loc=(%.1f, %.1f, %.1f)"),
+        TEXT("[Spawn][Immediate] Activated patient %s at Loc=(%.1f, %.1f, %.1f)"),
         *Patient->GetName(),
         SpawnTransform.GetLocation().X,
         SpawnTransform.GetLocation().Y,
@@ -684,26 +875,18 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
 
     if (WaitingRoomManager)
     {
-
-        if (UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent())
-        {
-            FGameplayEventData EventData;
-            EventData.EventTag = EMRTags::Abilities::MoveToSeat;
-            EventData.Target = Patient;
-            EventData.OptionalObject = AssignedSeat;
-            ASC->HandleGameplayEvent(EventData.EventTag, &EventData);
-        }
+        DispatchMoveToSeatEvent(*Patient, AssignedSeat);
     }
     else
     {
-        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn] No WaitingRoomManager found; patient %s will remain unmanaged."), *Patient->GetName());
+        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn][Immediate] No WaitingRoomManager found; patient %s will remain unmanaged."), *Patient->GetName());
     }
 
     ++ActivePatientCount;
     UE_LOG(
         LogNightShiftSpawn,
         Log,
-        TEXT("[Spawn] Success Seq=%d Patient=%s ActivePatients=%d Pending=%d"),
+        TEXT("[Spawn][Immediate] Success Seq=%d Patient=%s ActivePatients=%d Pending=%d"),
         Request.SequenceId,
         *Patient->GetName(),
         ActivePatientCount,
@@ -711,6 +894,81 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
     PatientSpawnedNativeDelegate.Broadcast(Patient);
     SpawnRequestNativeDelegate.Broadcast(Request);
     OnSpawnRequestReady_BP.Broadcast(Request);
+    return true;
+}
+
+bool UEMRNightShiftSpawnSubsystem::TryStartAutomaticSpawnWorkItem(const FEMRNightShiftSpawnRequest& Request)
+{
+    UE_LOG(
+        LogNightShiftSpawn,
+        Verbose,
+        TEXT("[Spawn][Auto] Queue staged spawn Seq=%d | Tags=%s | Pending=%d | Deferred=%d"),
+        Request.SequenceId,
+        *Request.SourceTags.ToStringSimple(),
+        PendingSpawnRequests.Num(),
+        AutomaticSpawnWorkItems.Num());
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn][Auto] World missing for Seq=%d"), Request.SequenceId);
+        return false;
+    }
+
+    UEMRPatientPoolSubsystem* PoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>();
+    if (!PoolSubsystem)
+    {
+        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn][Auto] PatientPoolSubsystem missing for Seq=%d"), Request.SequenceId);
+        return false;
+    }
+
+    UEMRWaitingRoomManagerComponent* WaitingRoomManager = GetWaitingRoomManager();
+    UEMRWaitingSeatComponent* AssignedSeat = nullptr;
+    if (WaitingRoomManager)
+    {
+        AssignedSeat = FindAvailableSeat(*WaitingRoomManager);
+        if (!AssignedSeat)
+        {
+            UE_LOG(
+                LogNightShiftSpawn,
+                Verbose,
+                TEXT("[Spawn][Auto] No free seats available for Seq=%d (HasFreeSeat=%d)"),
+                Request.SequenceId,
+                WaitingRoomManager->HasFreeSeat() ? 1 : 0);
+            return false;
+        }
+    }
+
+    AEMRPatient* Patient = PoolSubsystem->AcquirePatientShell();
+    if (!Patient)
+    {
+        UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn][Auto] AcquirePatientShell failed for Seq=%d"), Request.SequenceId);
+        return false;
+    }
+
+    const UEMRPatientData* PatientData = PoolSubsystem->SelectPatientDataForAutomaticSpawn();
+
+    FTransform SpawnTransform = BuildSpawnTransform();
+    SpawnTransform.AddToTranslation(ComputeSpawnOffset());
+
+    if (WaitingRoomManager)
+    {
+        if (!AssignedSeat || !WaitingRoomManager->AssignSpecificSeatToPatient(AssignedSeat, Patient))
+        {
+            UE_LOG(LogNightShiftSpawn, Warning, TEXT("[Spawn][Auto] Seat reservation failed for patient %s (Seq=%d)"), *Patient->GetName(), Request.SequenceId);
+            PoolSubsystem->ReleasePatient(Patient);
+            return false;
+        }
+    }
+
+    FAutomaticSpawnWorkItem& WorkItem = AutomaticSpawnWorkItems.AddDefaulted_GetRef();
+    WorkItem.SourceRequest = Request;
+    WorkItem.Patient = Patient;
+    WorkItem.PatientData = PatientData;
+    WorkItem.ReservedSeat = AssignedSeat;
+    WorkItem.SpawnTransform = SpawnTransform;
+    WorkItem.TimeSinceQueuedSeconds = 0.0f;
+    WorkItem.Stage = EEMRAutomaticSpawnStage::HiddenSpawn;
     return true;
 }
 
@@ -778,7 +1036,7 @@ FTransform UEMRNightShiftSpawnSubsystem::BuildSpawnTransform() const
 
 void UEMRNightShiftSpawnSubsystem::EnqueueImmediateRequest(const FGameplayTagContainer& SourceTags)
 {
-    EnqueueSpawnRequest(SourceTags);
+    EnqueueSpawnRequest(SourceTags, true);
     bImmediateRequestPending = true;
     UE_LOG(LogNightShiftSpawn, Verbose, TEXT("[Immediate] Flag set, queue size=%d"), PendingSpawnRequests.Num());
 }
@@ -860,4 +1118,15 @@ FVector UEMRNightShiftSpawnSubsystem::ComputeSpawnOffset() const
     const float OffsetY = static_cast<float>(Column) * SpawnOffsetSpacing;
 
     return FVector(OffsetX, OffsetY, 0.f);
+}
+
+float UEMRNightShiftSpawnSubsystem::GetOldestAutomaticSpawnWorkItemAgeSeconds() const
+{
+    float OldestSeconds = 0.0f;
+    for (const FAutomaticSpawnWorkItem& WorkItem : AutomaticSpawnWorkItems)
+    {
+        OldestSeconds = FMath::Max(OldestSeconds, WorkItem.TimeSinceQueuedSeconds);
+    }
+
+    return OldestSeconds;
 }

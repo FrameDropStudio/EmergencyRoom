@@ -12,6 +12,7 @@
 #include "Environment/EMRWaitingRoomArea.h"
 #include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "Framework/EMRNightShiftGameState.h"
+#include "Engine/AssetManager.h"
 #include "EngineUtils.h"
 
 
@@ -78,61 +79,17 @@ AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient(bool bActivate)
         UE_LOG(LogTemp, Warning, TEXT("[PatientPool] No patient data assets are loaded; patients will spawn without data until assets are available."));
     }
 
-    while (InactivePatients.Num() > 0)
+    AEMRPatient* Patient = AcquirePatientShell();
+    if (Patient)
     {
-        TWeakObjectPtr<AEMRPatient> Candidate = InactivePatients.Pop();
-        if (!Candidate.IsValid())
-        {
-            continue;
-        }
-
-        AEMRPatient* Patient = Candidate.Get();
-        const UEMRPatientData* PatientData = SelectPatientDataWeighted();
-        if (Patient && PatientData)
-        {
-            Patient->InitializeFromPatientData(PatientData);
-            PatientDataByPatient.Add(Patient, PatientData);
-            bHasWarnedMissingPatientData = false;
-            ApplyPatienceDrainMultiplierToPatient(*Patient);
-        }
-
-        if (Patient)
-        {
-            if (AAIController* AIController = Cast<AAIController>(Patient->GetController()))
-            {
-                if (AEMRAIController* EMRController = Cast<AEMRAIController>(AIController))
-                {
-                    EMRController->RestartBehaviorTree();
-                }
-            }
-
-            if (bActivate)
-            {
-                ActivatePatient(*Patient, Patient->GetActorTransform());
-            }
-
-            return Patient;
-        }
-    }
-
-	
-    if (AEMRPatient* Patient = SpawnPatient())
-    {
-        const UEMRPatientData* PatientData = SelectPatientDataWeighted();
+        const UEMRPatientData* PatientData = SelectPatientDataForAutomaticSpawn();
         if (PatientData)
         {
-            Patient->InitializeFromPatientData(PatientData);
-            PatientDataByPatient.Add(Patient, PatientData);
-            ApplyPatienceDrainMultiplierToPatient(*Patient);
+            ApplyPatientDataForAutomaticSpawn(*Patient, *PatientData);
+            bHasWarnedMissingPatientData = false;
         }
 
-        if (AAIController* AIController = Cast<AAIController>(Patient->GetController()))
-        {
-            if (AEMRAIController* EMRController = Cast<AEMRAIController>(AIController))
-            {
-                EMRController->RestartBehaviorTree();
-            }
-        }
+        EnablePatientAIForAutomaticSpawn(*Patient);
 
         if (bActivate)
         {
@@ -154,6 +111,57 @@ AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient(bool bActivate)
         PatientClasses.Num());
 
     return nullptr;
+}
+
+AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatientShell()
+{
+    while (InactivePatients.Num() > 0)
+    {
+        TWeakObjectPtr<AEMRPatient> Candidate = InactivePatients.Pop();
+        if (!Candidate.IsValid())
+        {
+            continue;
+        }
+
+        if (AEMRPatient* Patient = Candidate.Get())
+        {
+            DeactivatePatient(*Patient);
+            return Patient;
+        }
+    }
+
+    if (AEMRPatient* SpawnedPatient = SpawnPatient())
+    {
+        DeactivatePatient(*SpawnedPatient);
+        return SpawnedPatient;
+    }
+
+    return nullptr;
+}
+
+const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientDataForAutomaticSpawn() const
+{
+    const_cast<UEMRPatientPoolSubsystem*>(this)->RefreshPatientDataCache();
+    return SelectPatientDataWeighted();
+}
+
+bool UEMRPatientPoolSubsystem::ApplyPatientDataForAutomaticSpawn(AEMRPatient& Patient, const UEMRPatientData& PatientData)
+{
+    Patient.InitializeFromPatientData(&PatientData);
+    PatientDataByPatient.Add(&Patient, &PatientData);
+    ApplyPatienceDrainMultiplierToPatient(Patient);
+    return true;
+}
+
+void UEMRPatientPoolSubsystem::EnablePatientAIForAutomaticSpawn(AEMRPatient& Patient) const
+{
+    if (AAIController* AIController = Cast<AAIController>(Patient.GetController()))
+    {
+        if (AEMRAIController* EMRController = Cast<AEMRAIController>(AIController))
+        {
+            EMRController->RestartBehaviorTree();
+        }
+    }
 }
 
 void UEMRPatientPoolSubsystem::UpdateStorageLocationFromGameState()
@@ -223,17 +231,19 @@ void UEMRPatientPoolSubsystem::PrewarmForNightShift(const UEMRNightShiftDefiniti
         BasePatienceDrainMultiplier = CachedDifficultyTuning->GetPatienceDrainMultiplier(Definition->DifficultyTier);
     }
 
-    if (Definition)
-    {
-        InitializePool(DefaultPrewarmPoolSize);
-    }
-    else
-    {
-        InitializePool(TargetPoolSize);
-    }
+    PrewarmAutomaticSpawnResources();
+
+    const int32 WarmTarget = Definition ? GetAutomaticWarmActorTarget() : FMath::Max(TargetPoolSize, 0);
+    InitializePool(WarmTarget);
 
     RefreshPatientDataCache();
     ApplyPatienceDrainMultiplier(1.0f);
+}
+
+void UEMRPatientPoolSubsystem::PrewarmAutomaticSpawnResources()
+{
+    WarmConfiguredPatientClassesAsync();
+    WarmPatientDataAssets();
 }
 
 void UEMRPatientPoolSubsystem::SetSpecialEventPathologyWeights(
@@ -344,6 +354,53 @@ void UEMRPatientPoolSubsystem::RefreshPatientDataCache()
     {
         CachedPatientData.Add(PatientData);
     }
+}
+
+void UEMRPatientPoolSubsystem::WarmConfiguredPatientClassesAsync()
+{
+    if (PatientClasses.Num() == 0)
+    {
+        return;
+    }
+
+    const int32 BatchSize = FMath::Max(AutomaticWarmClassBatchSize, 1);
+    FStreamableManager& StreamableManager = UAssetManager::GetStreamableManager();
+
+    for (int32 StartIndex = 0; StartIndex < PatientClasses.Num(); StartIndex += BatchSize)
+    {
+        TArray<FSoftObjectPath> BatchPaths;
+        const int32 EndIndex = FMath::Min(StartIndex + BatchSize, PatientClasses.Num());
+        BatchPaths.Reserve(EndIndex - StartIndex);
+
+        for (int32 ClassIndex = StartIndex; ClassIndex < EndIndex; ++ClassIndex)
+        {
+            const TSubclassOf<AEMRPatient> PatientClass = PatientClasses[ClassIndex];
+            if (!PatientClass)
+            {
+                continue;
+            }
+
+            if (const UClass* PatientClassObject = PatientClass.Get())
+            {
+                const FSoftObjectPath ClassPath(PatientClassObject);
+                if (ClassPath.IsValid())
+                {
+                    BatchPaths.Add(ClassPath);
+                }
+            }
+        }
+
+        if (BatchPaths.Num() > 0)
+        {
+            StreamableManager.RequestAsyncLoad(BatchPaths, FStreamableDelegate());
+        }
+    }
+}
+
+void UEMRPatientPoolSubsystem::WarmPatientDataAssets()
+{
+    UEMRAssetManager::Get().LoadPatients(FStreamableDelegate::CreateUObject(this, &ThisClass::RefreshPatientDataCache));
+    RefreshPatientDataCache();
 }
 
 
