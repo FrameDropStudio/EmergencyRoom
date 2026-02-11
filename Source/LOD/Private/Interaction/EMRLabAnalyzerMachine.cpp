@@ -869,8 +869,6 @@ void AEMRLabAnalyzerMachine::HandleSpinCompleted()
             continue;
         }
 
-        QueueSubsystem->ApplyExamCostForPatient(Patient, EMRTags::Abilities::Exam::LabAnalyzer::Root);
-
         const FGameplayTagContainer& RequiredTests = Tube->GetRequiredTests();
         for (const FGameplayTag& TestTag : RequiredTests)
         {

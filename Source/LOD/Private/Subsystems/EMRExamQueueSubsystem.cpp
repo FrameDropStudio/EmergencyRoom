@@ -21,10 +21,7 @@
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "Data/EMRNightShiftDefinition.h"
-#include "Data/EMREconomySystemGenerics.h"
 #include "EngineUtils.h"
-#include "GAS/Attributes/EMRTeamAttributeSet.h"
-#include "Data/EMRDifficultyTuningData.h"
 
 namespace
 {
@@ -321,13 +318,6 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
         return;
     }
 
-    if (bSuccess && !ExamType.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root))
-    {
-        ApplyExamCostForPatient(Patient, ExamType);
-    }
-
-
-
     if (ExamType.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
     {
         UE_LOG(LogTemp, Log, TEXT("[XRayFlow] CompleteExamForPatient start patient=%s success=%s"),
@@ -468,94 +458,6 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
             *GetNameSafe(Patient), HasAnyQueueTags(Patient) ? TEXT("true") : TEXT("false"));
     }
 }
-
-bool UEMRExamQueueSubsystem::ApplyExamCostForPatient(AEMRPatient* Patient, const FGameplayTag& ExamTag)
-{
-    if (!Patient || !ExamTag.IsValid())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[ExamCost] ApplyExamCostForPatient invalid args patient=%s exam=%s"),
-            *GetNameSafe(Patient), *ExamTag.ToString());
-        return false;
-    }
-
-    UWorld* World = GetWorld();
-    if (!World)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[ExamCost] No World for exam=%s patient=%s"),
-            *ExamTag.ToString(), *GetNameSafe(Patient));
-        return false;
-    }
-
-    AEMRNightShiftGameState* GameState = World->GetGameState<AEMRNightShiftGameState>();
-    if (!GameState)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[ExamCost] No GameState for exam=%s patient=%s"),
-            *ExamTag.ToString(), *GetNameSafe(Patient));
-        return false;
-    }
-
-    const UEMRDifficultyTuningData* DifficultyTuning = GameState->GetDifficultyTuning();
-    if (!DifficultyTuning)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[ExamCost] DifficultyTuning missing for exam=%s patient=%s"),
-            *ExamTag.ToString(), *GetNameSafe(Patient));
-        return false;
-    }
-
-    const float ExamCost = DifficultyTuning->GetExamMoneyCost(ExamTag);
-    if (ExamCost <= 0.f)
-    {
-        UE_LOG(LogTemp, Log, TEXT("[ExamCost] No spend applied (cost=%.2f) exam=%s patient=%s"),
-            ExamCost, *ExamTag.ToString(), *GetNameSafe(Patient));
-        return true;
-    }
-
-    UAbilitySystemComponent* TeamASC = GameState->GetAbilitySystemComponent();
-    if (!TeamASC)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[ExamCost] TeamASC missing for exam=%s patient=%s"),
-            *ExamTag.ToString(), *GetNameSafe(Patient));
-        return false;
-    }
-
-    TArray<const UEMREconomySystemGenerics*> LoadedEconomy;
-    if (!UEMRAssetManager::Get().CollectLoadedEconomySystemGenerics(LoadedEconomy) || LoadedEconomy.IsEmpty())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[ExamCost] EconomySystemGenerics missing for exam=%s patient=%s"),
-            *ExamTag.ToString(), *GetNameSafe(Patient));
-        return false;
-    }
-
-    const UEMREconomySystemGenerics* EconomyConfig = LoadedEconomy[0];
-    if (!EconomyConfig || !EconomyConfig->GetSpendMoneyEffect())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[ExamCost] SpendMoneyEffect missing for exam=%s patient=%s"),
-            *ExamTag.ToString(), *GetNameSafe(Patient));
-        return false;
-    }
-
-    const float PreRevenue = TeamASC->GetNumericAttribute(UEMRTeamAttributeSet::GetTotalRevenueAttribute());
-
-    FGameplayEffectContextHandle EffectContext = TeamASC->MakeEffectContext();
-    EffectContext.AddSourceObject(this);
-
-    FGameplayEffectSpecHandle SpecHandle = TeamASC->MakeOutgoingSpec(EconomyConfig->GetSpendMoneyEffect(), 1.0f, EffectContext);
-    if (!SpecHandle.IsValid())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[ExamCost] Failed to build GE spec exam=%s patient=%s"),
-            *ExamTag.ToString(), *GetNameSafe(Patient));
-        return false;
-    }
-
-    SpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::SpendMoney, -ExamCost);
-    TeamASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
-
-    const float PostRevenue = TeamASC->GetNumericAttribute(UEMRTeamAttributeSet::GetTotalRevenueAttribute());
-    UE_LOG(LogTemp, Log, TEXT("[ExamCost] Applied spend exam=%s patient=%s cost=%.2f revenue %.2f -> %.2f"),
-        *ExamTag.ToString(), *GetNameSafe(Patient), ExamCost, PreRevenue, PostRevenue);
-    return true;
-}
-
 
 FGameplayTagContainer UEMRExamQueueSubsystem::GetMissingRequiredExamsForPatient(AEMRPatient* Patient) const
 {

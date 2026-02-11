@@ -106,9 +106,6 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Exam")
     void CompleteExamForPatient(AEMRPatient* Patient, FGameplayTag ExamType, bool bSuccess);
 
-    UFUNCTION(BlueprintCallable, Category = "EMR|Exam")
-    bool ApplyExamCostForPatient(AEMRPatient* Patient, const FGameplayTag& ExamTag);
-
     UFUNCTION(BlueprintPure, Category = "EMR|Exam")
     FGameplayTagContainer GetMissingRequiredExamsForPatient(AEMRPatient* Patient) const;
 
