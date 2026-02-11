@@ -48,6 +48,7 @@ public:
 protected:
     virtual void BeginPlay() override;
     void InitializePaperWidget();
+    void SyncAnchorTraceToFixedAnchor(bool bForce);
     void UpdateAnchorTraceCollision(bool bEnableBlocking);
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|Reference")

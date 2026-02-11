@@ -70,11 +70,16 @@ void AEMRPathologyReferencePaperActor::BeginPlay()
         SetReturnTraceComponent(AnchorTraceComponent);
         ReturnToAnchor();
     }
+
+    SyncAnchorTraceToFixedAnchor(true);
 }
 
 void AEMRPathologyReferencePaperActor::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+
+    // Keep the confirm trace target pinned to the fixed world anchor.
+    SyncAnchorTraceToFixedAnchor(false);
 
     if (!HasAuthority())
     {
@@ -100,12 +105,9 @@ void AEMRPathologyReferencePaperActor::SetAnchorTransform(const FTransform& InTr
     if (FixedPlacementComponent)
     {
         FixedPlacementComponent->SetAnchorTransform(InTransform);
-
-        if (AnchorTraceComponent)
-        {
-            AnchorTraceComponent->SetWorldTransform(InTransform);
-        }
     }
+
+    SyncAnchorTraceToFixedAnchor(true);
 }
 
 void AEMRPathologyReferencePaperActor::ReturnToAnchor()
@@ -289,6 +291,21 @@ void AEMRPathologyReferencePaperActor::InitializePaperWidget()
     if (UEMRPathologyReferencePaperWidget* PaperWidget = Cast<UEMRPathologyReferencePaperWidget>(PaperWidgetComponent->GetUserWidgetObject()))
     {
         PaperWidget->InitializePaper(PaperType);
+    }
+}
+
+void AEMRPathologyReferencePaperActor::SyncAnchorTraceToFixedAnchor(bool bForce)
+{
+    if (!FixedPlacementComponent || !FixedPlacementComponent->HasAnchor() || !AnchorTraceComponent)
+    {
+        return;
+    }
+
+    const FTransform AnchorTransform = FixedPlacementComponent->GetAnchorTransform();
+    const bool bNeedsSync = bForce || !AnchorTraceComponent->GetComponentTransform().Equals(AnchorTransform, 0.1f);
+    if (bNeedsSync)
+    {
+        AnchorTraceComponent->SetWorldTransform(AnchorTransform);
     }
 }
 
