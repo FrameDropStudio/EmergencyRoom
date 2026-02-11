@@ -199,6 +199,12 @@ public:
         return OxygenTreatmentCompletionDelaySeconds.GetValue(Difficulty, 0.0f);
     }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetInitialAutomaticSpawnDelaySeconds(const EEMRNightShiftDifficultyTier Difficulty) const
+    {
+        return InitialAutomaticSpawnDelaySeconds.GetValue(Difficulty, 0.0f);
+    }
+
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
     float GetPlayerCountMultiplier(const int32 PlayerCount) const
@@ -276,6 +282,10 @@ public:
     /** Difficulty -> delay before oxygen treatment completion after success. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap OxygenTreatmentCompletionDelaySeconds;
+
+    /** Difficulty -> delay before first automatic patient spawn at shift start. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRDifficultyScalarMap InitialAutomaticSpawnDelaySeconds;
 
 
 

@@ -109,8 +109,30 @@ void UEMRNightShiftSpawnSubsystem::Tick(float DeltaTime)
         }
     }
 
-    GenerateBaseRequests(DeltaTime);
-    GenerateModifierRequests(DeltaTime);
+    bool bIssuedInitialRequestThisTick = false;
+    if (bInitialAutomaticSpawnDelayActive)
+    {
+        InitialAutomaticSpawnDelayRemainingSeconds = FMath::Max(InitialAutomaticSpawnDelayRemainingSeconds - DeltaTime, 0.0f);
+        if (InitialAutomaticSpawnDelayRemainingSeconds <= 0.0f)
+        {
+            bInitialAutomaticSpawnDelayActive = false;
+            UE_LOG(LogNightShiftSpawn, Log, TEXT("[StartDelay] Automatic spawn delay elapsed; enabling automatic generation."));
+        }
+    }
+
+    if (!bInitialAutomaticSpawnDelayActive && !bInitialAutomaticSpawnRequestIssued)
+    {
+        EnqueueSpawnRequest({});
+        bInitialAutomaticSpawnRequestIssued = true;
+        bIssuedInitialRequestThisTick = true;
+        UE_LOG(LogNightShiftSpawn, Log, TEXT("[StartDelay] Issued first automatic spawn request at elapsed %.2fs."), ElapsedSeconds);
+    }
+
+    if (!bInitialAutomaticSpawnDelayActive && !bIssuedInitialRequestThisTick)
+    {
+        GenerateBaseRequests(DeltaTime);
+        GenerateModifierRequests(DeltaTime);
+    }
 
     if (bImmediateRequestPending)
     {
@@ -148,6 +170,7 @@ bool UEMRNightShiftSpawnSubsystem::StartNightShiftSpawning(const UEMRNightShiftD
         *Definition->GetName(), *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(Definition->DifficultyTier));
 
     ResetRuntimeState();
+    RefreshInitialAutomaticSpawnDelay();
     CachedWaitingRoomManager.Reset();
     CachedEntryPoint.Reset();
 
@@ -195,6 +218,13 @@ void UEMRNightShiftSpawnSubsystem::StopNightShiftSpawning()
     PendingSpawnRequests.Reset();
     BaseSpawnRatePerSecond = 0.f;
     SpecialEventSpawnRateMultiplier = 1.0f;
+    InitialAutomaticSpawnDelayRemainingSeconds = 0.0f;
+    bInitialAutomaticSpawnDelayActive = false;
+    bInitialAutomaticSpawnRequestIssued = false;
+    DelayAppliedDefinition.Reset();
+    DelayAppliedCycleIndex = INDEX_NONE;
+    DelayAppliedNightShiftIndex = INDEX_NONE;
+    DelayAppliedDifficultyTuning.Reset();
     if (UEMRWaitingRoomManagerComponent* Manager = CachedWaitingRoomManager.Get())
     {
         Manager->OnSeatReleased.RemoveDynamic(this, &ThisClass::HandleSeatReleased);
@@ -376,6 +406,83 @@ void UEMRNightShiftSpawnSubsystem::RefreshRuntimeTuningValues(const bool bForceL
     }
 
     bHasLoggedMissingDifficultyTuning = false;
+}
+
+void UEMRNightShiftSpawnSubsystem::RefreshInitialAutomaticSpawnDelay()
+{
+    const UEMRNightShiftDefinition* Definition = ActiveDefinition.Get();
+    if (!Definition)
+    {
+        return;
+    }
+
+    const AEMRNightShiftGameState* NightShiftGameState = GetNightShiftGameState();
+    const int32 CurrentCycleIndex = NightShiftGameState ? NightShiftGameState->GetCurrentCycleIndex() : INDEX_NONE;
+    const int32 CurrentNightShiftIndex = NightShiftGameState ? NightShiftGameState->GetNightShiftIndexInCycle() : INDEX_NONE;
+
+    const bool bAlreadyAppliedForThisShift =
+        DelayAppliedDefinition.Get() == Definition
+        && DelayAppliedCycleIndex == CurrentCycleIndex
+        && DelayAppliedNightShiftIndex == CurrentNightShiftIndex;
+
+    if (bAlreadyAppliedForThisShift && bInitialAutomaticSpawnRequestIssued)
+    {
+        UE_LOG(
+            LogNightShiftSpawn,
+            Verbose,
+            TEXT("[StartDelay] First automatic request already issued for this shift. Remaining=%.2f Active=%s"),
+            InitialAutomaticSpawnDelayRemainingSeconds,
+            bInitialAutomaticSpawnDelayActive ? TEXT("true") : TEXT("false"));
+        return;
+    }
+
+    const bool bHasSameTuningAsset = DelayAppliedDifficultyTuning.Get() == CachedDifficultyTuning;
+    if (bAlreadyAppliedForThisShift && bHasSameTuningAsset)
+    {
+        UE_LOG(
+            LogNightShiftSpawn,
+            Verbose,
+            TEXT("[StartDelay] Delay already initialized for this shift. Remaining=%.2f Active=%s"),
+            InitialAutomaticSpawnDelayRemainingSeconds,
+            bInitialAutomaticSpawnDelayActive ? TEXT("true") : TEXT("false"));
+        return;
+    }
+
+    const float ConfiguredDelaySeconds = CachedDifficultyTuning
+        ? CachedDifficultyTuning->GetInitialAutomaticSpawnDelaySeconds(Definition->DifficultyTier)
+        : 0.0f;
+
+    InitialAutomaticSpawnDelayRemainingSeconds = FMath::Max(ConfiguredDelaySeconds, 0.0f);
+    bInitialAutomaticSpawnDelayActive = InitialAutomaticSpawnDelayRemainingSeconds > 0.0f;
+    if (!bAlreadyAppliedForThisShift)
+    {
+        bInitialAutomaticSpawnRequestIssued = false;
+    }
+
+    DelayAppliedDefinition = Definition;
+    DelayAppliedCycleIndex = CurrentCycleIndex;
+    DelayAppliedNightShiftIndex = CurrentNightShiftIndex;
+    DelayAppliedDifficultyTuning = CachedDifficultyTuning;
+
+    UE_LOG(
+        LogNightShiftSpawn,
+        Log,
+        TEXT("[StartDelay] Configured delay=%.2fs | Difficulty=%s | Tuning=%s | Shift=(Cycle=%d NightShift=%d)."),
+        ConfiguredDelaySeconds,
+        *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(Definition->DifficultyTier),
+        *GetNameSafe(CachedDifficultyTuning),
+        CurrentCycleIndex,
+        CurrentNightShiftIndex);
+
+    if (bInitialAutomaticSpawnDelayActive)
+    {
+        UE_LOG(
+            LogNightShiftSpawn,
+            Log,
+            TEXT("[StartDelay] Automatic generation delayed by %.2fs for %s."),
+            InitialAutomaticSpawnDelayRemainingSeconds,
+            *StaticEnum<EEMRNightShiftDifficultyTier>()->GetValueAsString(Definition->DifficultyTier));
+    }
 }
 
 int32 UEMRNightShiftSpawnSubsystem::GetConnectedPlayerCount() const

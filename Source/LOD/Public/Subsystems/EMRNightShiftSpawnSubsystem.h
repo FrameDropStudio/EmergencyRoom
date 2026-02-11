@@ -159,6 +159,7 @@ private:
     float ApplySpawnRateMultipliers(float BaseRate) const;
     void LoadDifficultyTuningData();
     void RefreshRuntimeTuningValues(bool bForceLog);
+    void RefreshInitialAutomaticSpawnDelay();
     int32 GetConnectedPlayerCount() const;
     void GenerateBaseRequests(float DeltaTime);
     void GenerateModifierRequests(float DeltaTime);
@@ -197,8 +198,16 @@ private:
     float DifficultySpawnRateMultiplier = 1.0f;
     float PlayerCountMultiplier = 1.0f;
     float SpecialEventSpawnRateMultiplier = 1.0f;
+    float InitialAutomaticSpawnDelayRemainingSeconds = 0.0f;
+    bool bInitialAutomaticSpawnDelayActive = false;
+    bool bInitialAutomaticSpawnRequestIssued = false;
     float TuningRefreshAccumulator = 0.0f;
     bool bHasLoggedMissingDifficultyTuning = false;
+
+    TWeakObjectPtr<const UEMRNightShiftDefinition> DelayAppliedDefinition;
+    int32 DelayAppliedCycleIndex = INDEX_NONE;
+    int32 DelayAppliedNightShiftIndex = INDEX_NONE;
+    TWeakObjectPtr<const UEMRDifficultyTuningData> DelayAppliedDifficultyTuning;
 
     FNightShiftSpawnRequestNative SpawnRequestNativeDelegate;
 
