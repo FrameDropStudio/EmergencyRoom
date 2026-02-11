@@ -7,6 +7,7 @@
 #include "Engine/LocalPlayer.h"
 #include "GAS/EMRTags.h"
 #include "GameFramework/PlayerController.h"
+#include "Characters/Player/EMRPlayerController.h"
 #include "ICommonInputModule.h"
 #include "ProximityVoiceLocalPlayerSubsystem.h"
 #include "Input/CommonUIInputTypes.h"
@@ -277,9 +278,14 @@ void UEMRGameplayMenuWidget::HandleMainMenuClicked()
                     return;
                 }
 
-                if (UEMRLobbySessionSubsystem* LobbySessionSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLobbySessionSubsystem>() : nullptr)
+                if (AEMRPlayerController* EMRPlayerController = Cast<AEMRPlayerController>(GetOwningPlayer()))
                 {
-                    UE_LOG(LogTemp, Log, TEXT("[GameMenu] Returning to frontend via LobbySessionSubsystem."));
+                    UE_LOG(LogTemp, Log, TEXT("[GameMenu] Requesting ReturnToFrontend with telemetry flush."));
+                    EMRPlayerController->RequestReturnToFrontendWithNightShiftTelemetry();
+                }
+                else if (UEMRLobbySessionSubsystem* LobbySessionSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLobbySessionSubsystem>() : nullptr)
+                {
+                    UE_LOG(LogTemp, Log, TEXT("[GameMenu] Returning to frontend via LobbySessionSubsystem (fallback path)."));
                     LobbySessionSubsystem->ReturnToFrontend(GetOwningPlayer());
                 }
                 else

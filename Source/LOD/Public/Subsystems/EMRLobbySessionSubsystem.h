@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/EngineBaseTypes.h"
 #include "OnlineSessionSettings.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Interfaces/EMRLoadingProcessInterface.h"
@@ -8,6 +9,8 @@
 #include "EMRLobbySessionSubsystem.generated.h"
 
 class APlayerController;
+class UWorld;
+class UNetDriver;
 
 UENUM(BlueprintType)
 enum class ELobbySessionState : uint8
@@ -69,7 +72,10 @@ private:
 	void HandleJoinSessionComplete(FName SessionName, EOnJoinSessionCompleteResult::Type Result);
 	void HandleSessionUserInviteAccepted(bool bWasSuccessful, int32 LocalUserNum, FUniqueNetIdPtr PersonInvited, const FOnlineSessionSearchResult& SearchResult);
 	void HandlePostLoadMap(UWorld* LoadedWorld);
+	void HandleNetworkFailure(UWorld* World, UNetDriver* NetDriver, ENetworkFailure::Type FailureType, const FString& ErrorString);
+	void HandleTravelFailure(UWorld* World, ETravelFailure::Type FailureType, const FString& ErrorString);
 	void TryShowPendingKickedMessage(UWorld* LoadedWorld);
+	void ResetLocalSessionFlowState(const TCHAR* Context);
 
 	UPROPERTY(Config)
 	FName LobbySessionName;
@@ -102,6 +108,8 @@ private:
 	FDelegateHandle DestroySessionCompleteHandle;
 	FDelegateHandle JoinSessionCompleteHandle;
 	FDelegateHandle SessionInviteAcceptedHandle;
+	FDelegateHandle NetworkFailureHandle;
+	FDelegateHandle TravelFailureHandle;
 
 	FTimerHandle LobbyScreenRetryHandle;
 	int32 LobbyScreenRetryCount = 0;

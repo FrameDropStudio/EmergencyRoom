@@ -54,6 +54,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientAddedToExamQueue, FGamepla
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnPatientQueuedForExam, AEMRPatient*, Patient, FGameplayTag, ExamTag);
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnExamCompleted, FGameplayTag, ExamTag);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnExamCompletedNative, FGameplayTag);
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientSentBackToReception, AEMRPatient*, Patient);
 
@@ -80,6 +81,8 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "EMR|ExamQueue")
 	FOnExamCompleted OnExamCompleted;
+
+    FOnExamCompletedNative& OnExamCompletedNative() { return ExamCompletedNativeDelegate; }
 	
     UPROPERTY(BlueprintAssignable, Category = "EMR|ExamQueue")
     FOnPatientSentBackToReception OnPatientSentBackToReception;
@@ -208,4 +211,6 @@ private:
 
         mutable TMap<FGameplayTag, FGameplayTagContainer> CachedRequiredExamsByPathology;
         mutable TMap<FGameplayTag, FGameplayTagContainer> CachedRequiredCompletionsByPathology;
+
+    FOnExamCompletedNative ExamCompletedNativeDelegate;
 };

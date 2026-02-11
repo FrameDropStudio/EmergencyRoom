@@ -6,6 +6,7 @@
 #include "GenericTeamAgentInterface.h"
 #include "Interfaces/EMRGameplayEventInterface.h"
 #include "Framework/EMRNightShiftGameState.h"
+#include "TimerManager.h"
 #include "EMRPlayerController.generated.h"
 
 
@@ -46,6 +47,7 @@ public:
         virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 
         void ToggleGameplayMenu();
+        void RequestReturnToFrontendWithNightShiftTelemetry();
 
 	
         UFUNCTION(Server, Reliable)
@@ -54,6 +56,15 @@ public:
         UFUNCTION(Client, Reliable)
         void Client_NotifyReceptionValidationResult(AEMRPatient* Patient, bool bSuccess);
 
+        UFUNCTION(Client, Reliable)
+        void Client_ReceiveNightShiftTelemetry(const FEMRNightShiftTelemetryRecord& Record);
+
+        UFUNCTION(Server, Reliable)
+        void Server_RequestNightShiftTelemetryOnLeave();
+
+        UFUNCTION(Client, Reliable)
+        void Client_ConfirmReturnToFrontendAfterTelemetry();
+
         FOnReceptionValidationResult OnReceptionValidationResult;
 
         UFUNCTION(Server, Reliable)
@@ -61,6 +72,9 @@ public:
 
 private:
         bool DoesReceptionSelectionMatchRequiredExams(UEMRExamQueueSubsystem* ExamQueue, AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded) const;
+        void HandleNightShiftTelemetryPublished(const FEMRNightShiftTelemetryRecord& Record);
+        void ContinueReturnToFrontendAfterTelemetry();
+        void HandleReturnToFrontendTelemetryTimeout();
 
         void SpawnHUDWidgets();
         void CleanupHubUI();
@@ -136,6 +150,7 @@ private:
         bool bIsTraveling = false;
         bool bNightShiftWidgetPushPending = false;
         bool bIgnoreNightShiftWidgetPush = false;
+        bool bPendingReturnToFrontendAfterTelemetry = false;
         int32 NightShiftWidgetPushId = 0;
 
         mutable TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
@@ -162,6 +177,8 @@ private:
     void HandlePendingTravelUpdated();
 
     FDelegateHandle PendingTravelDelegateHandle;
+    FDelegateHandle NightShiftTelemetryPublishedHandle;
+    FTimerHandle ReturnToFrontendTelemetryTimeoutHandle;
 
 public:
     UFUNCTION(Server, Reliable)

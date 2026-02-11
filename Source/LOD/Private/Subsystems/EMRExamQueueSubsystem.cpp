@@ -379,6 +379,7 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
         if (bPatientIsLeaving)
         {
             OnExamCompleted.Broadcast(ExamType);
+            ExamCompletedNativeDelegate.Broadcast(ExamType);
             if (ExamType.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
             {
                 UE_LOG(LogTemp, Log, TEXT("[XRayFlow] CompleteExamForPatient finished patient=%s leaving=true"),
@@ -451,6 +452,7 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
     }
 
     OnExamCompleted.Broadcast(ExamType);
+    ExamCompletedNativeDelegate.Broadcast(ExamType);
 
     if (ExamType.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
     {

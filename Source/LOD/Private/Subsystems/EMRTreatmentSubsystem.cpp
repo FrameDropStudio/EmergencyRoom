@@ -306,8 +306,10 @@ void UEMRTreatmentSubsystem::CompleteTreatmentForPatient(AEMRPatient* Patient, F
         UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Removed pathology tags for %s"), *GetNameSafe(Patient));
     }
 
+    const bool bPatientFullyCured = !ASC->HasMatchingGameplayTag(EMRTags::Patient::Pathology::Root);
+
     // Handle payout and exit if no more pathologies
-    if (!ASC->HasMatchingGameplayTag(EMRTags::Patient::Pathology::Root))
+    if (bPatientFullyCured)
     {
         const float FinalMoneyReward = ComputePatientMoneyReward(Patient, ASC);
         const float FinalReputationReward = ComputePatientReputationReward(Patient, ASC);
@@ -328,6 +330,8 @@ void UEMRTreatmentSubsystem::CompleteTreatmentForPatient(AEMRPatient* Patient, F
 
         SendPatientToExit(Patient);
     }
+
+    TreatmentResolvedNativeDelegate.Broadcast(Patient, TreatmentCompleted, bPatientFullyCured);
 }
 
 

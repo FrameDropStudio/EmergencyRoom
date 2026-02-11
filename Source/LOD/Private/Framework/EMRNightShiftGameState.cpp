@@ -207,6 +207,7 @@ void AEMRNightShiftGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
     DOREPLIFETIME(ThisClass, bHasReplicatedSpawnDebugInfo);
     DOREPLIFETIME(ThisClass, bHasReplicatedPatientPoolDebugInfo);
     DOREPLIFETIME(ThisClass, LastNightShiftSummary);
+    DOREPLIFETIME(ThisClass, LastNightShiftTelemetryRecord);
 }
 
 
@@ -356,6 +357,17 @@ void AEMRNightShiftGameState::SetLastNightShiftSummary(const FEMRNightShiftSumma
 
     LastNightShiftSummary = Summary;
     OnRep_LastNightShiftSummary();
+}
+
+void AEMRNightShiftGameState::SetLastNightShiftTelemetryRecord(const FEMRNightShiftTelemetryRecord& Record)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    LastNightShiftTelemetryRecord = Record;
+    OnRep_LastNightShiftTelemetryRecord();
 }
 
 
@@ -820,6 +832,11 @@ void AEMRNightShiftGameState::OnRep_PendingTravelURL()
 void AEMRNightShiftGameState::OnRep_LastNightShiftSummary()
 {
         NightShiftSummaryChangedDelegate.Broadcast(LastNightShiftSummary);
+}
+
+void AEMRNightShiftGameState::OnRep_LastNightShiftTelemetryRecord()
+{
+    NightShiftTelemetryPublishedDelegate.Broadcast(LastNightShiftTelemetryRecord);
 }
 
 float AEMRNightShiftGameState::GetDifficultySpecificOvertimeScalar(const TFunction<float(const UEMRDifficultyTuningData&, EEMRNightShiftDifficultyTier)>& Getter) const

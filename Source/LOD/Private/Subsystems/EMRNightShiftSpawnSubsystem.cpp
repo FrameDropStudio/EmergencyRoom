@@ -708,6 +708,7 @@ bool UEMRNightShiftSpawnSubsystem::TrySpawnPatient(const FEMRNightShiftSpawnRequ
         *Patient->GetName(),
         ActivePatientCount,
         PendingSpawnRequests.Num());
+    PatientSpawnedNativeDelegate.Broadcast(Patient);
     SpawnRequestNativeDelegate.Broadcast(Request);
     OnSpawnRequestReady_BP.Broadcast(Request);
     return true;

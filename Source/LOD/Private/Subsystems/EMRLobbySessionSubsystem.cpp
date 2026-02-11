@@ -18,8 +18,10 @@
 #include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
 #include "GAS/EMRTags.h"
 #include "Framework/EMRLobbyGameState.h"
+#include "Subsystems/EMRGameplayTelemetrySubsystem.h"
 #include "Misc/PackageName.h"
 #include "Camera/CameraActor.h"
+#include "Subsystems/EMRRunProgressionSubsystem.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
 
 void UEMRLobbySessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -32,6 +34,12 @@ void UEMRLobbySessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	}
 
 	FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &ThisClass::HandlePostLoadMap);
+
+	if (GEngine)
+	{
+		NetworkFailureHandle = GEngine->OnNetworkFailure().AddUObject(this, &ThisClass::HandleNetworkFailure);
+		TravelFailureHandle = GEngine->OnTravelFailure().AddUObject(this, &ThisClass::HandleTravelFailure);
+	}
 
 	IOnlineSubsystem* Subsystem = Online::GetSubsystem(GetWorld());
 	if (!Subsystem)
@@ -63,6 +71,19 @@ void UEMRLobbySessionSubsystem::Deinitialize()
 		if (SessionInterface.IsValid() && SessionInviteAcceptedHandle.IsValid())
 		{
 			SessionInterface->ClearOnSessionUserInviteAcceptedDelegate_Handle(SessionInviteAcceptedHandle);
+		}
+	}
+
+	if (GEngine)
+	{
+		if (NetworkFailureHandle.IsValid())
+		{
+			GEngine->OnNetworkFailure().Remove(NetworkFailureHandle);
+		}
+
+		if (TravelFailureHandle.IsValid())
+		{
+			GEngine->OnTravelFailure().Remove(TravelFailureHandle);
 		}
 	}
 
@@ -445,6 +466,29 @@ void UEMRLobbySessionSubsystem::HandlePostLoadMap(UWorld* LoadedWorld)
 {
 	TryShowPendingKickedMessage(LoadedWorld);
 
+	const FName FrontendMap = GetFrontendMapName();
+	const FString CurrentMapName = LoadedWorld ? UGameplayStatics::GetCurrentLevelName(LoadedWorld, true) : FString();
+	const FString FrontendMapShortName = FPackageName::GetShortName(FrontendMap.ToString());
+	const bool bIsFrontendMapLoaded = LoadedWorld && !FrontendMap.IsNone() && CurrentMapName == FrontendMapShortName;
+	const bool bLikelyActiveSession = CurrentState == ELobbySessionState::Joined
+		|| CurrentState == ELobbySessionState::Hosting
+		|| bPendingReturnToFrontend;
+	if (bIsFrontendMapLoaded && bLikelyActiveSession)
+	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[TempFlowReset] Frontend map post-load fallback triggered. Map=%s State=%d PendingReturn=%d"),
+			*CurrentMapName,
+			static_cast<int32>(CurrentState),
+			bPendingReturnToFrontend ? 1 : 0);
+
+		ResetLocalSessionFlowState(TEXT("PostLoadMapFrontendFallback"));
+		bPendingReturnToFrontend = false;
+		PendingReturnPlayerController.Reset();
+		SetState(ELobbySessionState::Idle);
+	}
+
 	if (bPendingHostListenTravel)
 	{
 		bPendingHostListenTravel = false;
@@ -681,6 +725,8 @@ void UEMRLobbySessionSubsystem::ReturnToFrontend(APlayerController* OwningPC)
 		*GetNameSafe(OwningPC),
 		*GetNameSafe(GetWorld()));
 
+	ResetLocalSessionFlowState(TEXT("ReturnToFrontend"));
+
 	PendingReturnPlayerController = OwningPC;
 	bPendingReturnToFrontend = true;
 
@@ -726,4 +772,84 @@ void UEMRLobbySessionSubsystem::TravelToFrontend(APlayerController* OwningPC)
 
 	UE_LOG(LogTemp, Log, TEXT("[LobbySession] TravelToFrontend: OpenLevel %s."), *FrontendMap.ToString());
 	UGameplayStatics::OpenLevel(World, FrontendMap);
+}
+
+void UEMRLobbySessionSubsystem::HandleNetworkFailure(UWorld* World, UNetDriver* NetDriver, ENetworkFailure::Type FailureType, const FString& ErrorString)
+{
+	(void)World;
+	(void)NetDriver;
+
+	const bool bLikelyActiveSession = CurrentState == ELobbySessionState::Joined
+		|| CurrentState == ELobbySessionState::Hosting
+		|| bPendingReturnToFrontend;
+	if (!bLikelyActiveSession)
+	{
+		return;
+	}
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[TempFlowReset] Network failure detected. FailureType=%d Error=%s"),
+		static_cast<int32>(FailureType),
+		*ErrorString);
+	ResetLocalSessionFlowState(TEXT("NetworkFailure"));
+}
+
+void UEMRLobbySessionSubsystem::HandleTravelFailure(UWorld* World, ETravelFailure::Type FailureType, const FString& ErrorString)
+{
+	(void)World;
+
+	const bool bLikelyActiveSession = CurrentState == ELobbySessionState::Joined
+		|| CurrentState == ELobbySessionState::Hosting
+		|| bPendingReturnToFrontend;
+	if (!bLikelyActiveSession)
+	{
+		return;
+	}
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[TempFlowReset] Travel failure detected. FailureType=%d Error=%s"),
+		static_cast<int32>(FailureType),
+		*ErrorString);
+	ResetLocalSessionFlowState(TEXT("TravelFailure"));
+}
+
+void UEMRLobbySessionSubsystem::ResetLocalSessionFlowState(const TCHAR* Context)
+{
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[TempFlowReset] Begin local flow reset. Context=%s State=%d PendingReturn=%d"),
+		Context ? Context : TEXT("Unknown"),
+		static_cast<int32>(CurrentState),
+		bPendingReturnToFrontend ? 1 : 0);
+
+	UGameInstance* GI = GetGameInstance();
+	if (!GI)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[TempFlowReset] Skip local flow reset: GameInstance is null."));
+		return;
+	}
+
+	if (UEMRRunProgressionSubsystem* RunProgressionSubsystem = GI->GetSubsystem<UEMRRunProgressionSubsystem>())
+	{
+		RunProgressionSubsystem->ResetCachedState();
+		UE_LOG(LogTemp, Warning, TEXT("[TempFlowReset] Run progression cache reset."));
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[TempFlowReset] Run progression subsystem missing; cache reset skipped."));
+	}
+
+	if (UEMRGameplayTelemetrySubsystem* TelemetrySubsystem = GI->GetSubsystem<UEMRGameplayTelemetrySubsystem>())
+	{
+		TelemetrySubsystem->ResetRuntimeState();
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[TempFlowReset] Telemetry subsystem missing; runtime reset skipped."));
+	}
 }

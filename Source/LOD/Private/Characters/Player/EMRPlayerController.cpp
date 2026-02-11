@@ -10,7 +10,10 @@
 #include "Blueprint/UserWidget.h"
 #include "Components/Widget.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
+#include "Subsystems/EMRGameplayTelemetrySubsystem.h"
+#include "Subsystems/EMRLobbySessionSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
+#include "Framework/EMRNightShiftGameMode.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "UI/Hub/EMRCommonHubNightShiftSelectionWidget.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
@@ -53,6 +56,7 @@ void AEMRPlayerController::OnPossess(APawn* InPawn)
 
 	bIsTraveling = false;
 	bIgnoreNightShiftWidgetPush = false;
+    bPendingReturnToFrontendAfterTelemetry = false;
 
 	AEMRPlayerState* PS = GetPlayerState<AEMRPlayerState>();
 	PlayerCharacter = Cast<AEMRPlayerCharacter>(InPawn);
@@ -73,6 +77,7 @@ void AEMRPlayerController::AcknowledgePossession(class APawn* InPawn)
 	
 	bIsTraveling = false;
 	bIgnoreNightShiftWidgetPush = false;
+    bPendingReturnToFrontendAfterTelemetry = false;
 
 	PlayerCharacter = Cast<AEMRPlayerCharacter>(InPawn);
 	AEMRPlayerState* PS = GetPlayerState<AEMRPlayerState>();
@@ -97,6 +102,7 @@ void AEMRPlayerController::BeginPlay()
     {
         bIsTraveling = false;
         bIgnoreNightShiftWidgetPush = false;
+        bPendingReturnToFrontendAfterTelemetry = false;
 		EnsureReticleWidget();
 
         if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
@@ -117,6 +123,7 @@ void AEMRPlayerController::BeginPlay()
         if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
         {
             PendingTravelDelegateHandle = RunGS->OnPendingTravelChanged().AddUObject(this, &ThisClass::HandlePendingTravelUpdated);
+            NightShiftTelemetryPublishedHandle = RunGS->OnNightShiftTelemetryPublished().AddUObject(this, &ThisClass::HandleNightShiftTelemetryPublished);
             HandlePendingTravelUpdated();
         }
     }
@@ -138,6 +145,10 @@ void AEMRPlayerController::OnRep_PlayerState()
             {
                 PendingTravelDelegateHandle = RunGS->OnPendingTravelChanged().AddUObject(this, &ThisClass::HandlePendingTravelUpdated);
             }
+            if (!NightShiftTelemetryPublishedHandle.IsValid())
+            {
+                NightShiftTelemetryPublishedHandle = RunGS->OnNightShiftTelemetryPublished().AddUObject(this, &ThisClass::HandleNightShiftTelemetryPublished);
+            }
             HandlePendingTravelUpdated();
         }
     }
@@ -148,8 +159,14 @@ void AEMRPlayerController::OnRep_PlayerState()
 
 void AEMRPlayerController::PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel)
 {
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(ReturnToFrontendTelemetryTimeoutHandle);
+    }
+
     bIsTraveling = true;
     bIgnoreNightShiftWidgetPush = true;
+    bPendingReturnToFrontendAfterTelemetry = false;
     CleanupHubUI();
 
     Super::PreClientTravel(PendingURL, TravelType, bIsSeamlessTravel);
@@ -158,6 +175,11 @@ void AEMRPlayerController::PreClientTravel(const FString& PendingURL, ETravelTyp
 
 void AEMRPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(ReturnToFrontendTelemetryTimeoutHandle);
+    }
+
     if (PendingTravelDelegateHandle.IsValid())
     {
         if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
@@ -165,6 +187,15 @@ void AEMRPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
             RunGS->OnPendingTravelChanged().Remove(PendingTravelDelegateHandle);
         }
         PendingTravelDelegateHandle.Reset();
+    }
+
+    if (NightShiftTelemetryPublishedHandle.IsValid())
+    {
+        if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
+        {
+            RunGS->OnNightShiftTelemetryPublished().Remove(NightShiftTelemetryPublishedHandle);
+        }
+        NightShiftTelemetryPublishedHandle.Reset();
     }
 
     CleanupHubUI();
@@ -366,6 +397,53 @@ void AEMRPlayerController::Client_NotifyReceptionValidationResult_Implementation
     OnReceptionValidationResult.Broadcast(Patient, bSuccess);
 }
 
+void AEMRPlayerController::Client_ReceiveNightShiftTelemetry_Implementation(const FEMRNightShiftTelemetryRecord& Record)
+{
+    HandleNightShiftTelemetryPublished(Record);
+}
+
+void AEMRPlayerController::Server_RequestNightShiftTelemetryOnLeave_Implementation()
+{
+    bool bTelemetrySent = false;
+    if (UWorld* World = GetWorld())
+    {
+        if (AEMRNightShiftGameMode* NightShiftGameMode = World->GetAuthGameMode<AEMRNightShiftGameMode>())
+        {
+            bTelemetrySent = NightShiftGameMode->SendNightShiftTelemetrySnapshotToController(this);
+        }
+    }
+
+    UE_LOG(
+        LogTemp,
+        Log,
+        TEXT("[Telemetry][PlayerController] Leave request telemetry snapshot sent=%s player=%s"),
+        bTelemetrySent ? TEXT("true") : TEXT("false"),
+        *GetNameSafe(this));
+
+    Client_ConfirmReturnToFrontendAfterTelemetry();
+}
+
+void AEMRPlayerController::Client_ConfirmReturnToFrontendAfterTelemetry_Implementation()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    if (!bPendingReturnToFrontendAfterTelemetry)
+    {
+        return;
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(ReturnToFrontendTelemetryTimeoutHandle);
+    }
+
+    bPendingReturnToFrontendAfterTelemetry = false;
+    ContinueReturnToFrontendAfterTelemetry();
+}
+
 bool AEMRPlayerController::DoesReceptionSelectionMatchRequiredExams(UEMRExamQueueSubsystem* ExamQueue, AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded) const
 {
     if (!ExamQueue || !Patient)
@@ -528,6 +606,65 @@ void AEMRPlayerController::EnsureReticleWidget()
 	}
 
 	ReticleWidget->AddToViewport(ReticleZOrder);
+}
+
+void AEMRPlayerController::RequestReturnToFrontendWithNightShiftTelemetry()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    if (bPendingReturnToFrontendAfterTelemetry)
+    {
+        return;
+    }
+
+    const AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr;
+    const bool bShouldRequestTelemetry = RunGS && RunGS->GetRunPhase() == EER_RunPhase::InNightShift;
+    if (bShouldRequestTelemetry)
+    {
+        bPendingReturnToFrontendAfterTelemetry = true;
+        if (UWorld* World = GetWorld())
+        {
+            World->GetTimerManager().SetTimer(
+                ReturnToFrontendTelemetryTimeoutHandle,
+                this,
+                &ThisClass::HandleReturnToFrontendTelemetryTimeout,
+                1.0f,
+                false);
+        }
+        Server_RequestNightShiftTelemetryOnLeave();
+        return;
+    }
+
+    ContinueReturnToFrontendAfterTelemetry();
+}
+
+void AEMRPlayerController::ContinueReturnToFrontendAfterTelemetry()
+{
+    UGameInstance* GameInstance = GetGameInstance();
+    if (!GameInstance)
+    {
+        return;
+    }
+
+    if (UEMRLobbySessionSubsystem* LobbySessionSubsystem = GameInstance->GetSubsystem<UEMRLobbySessionSubsystem>())
+    {
+        LobbySessionSubsystem->ReturnToFrontend(this);
+    }
+}
+
+void AEMRPlayerController::HandleReturnToFrontendTelemetryTimeout()
+{
+    if (!IsLocalController() || !bPendingReturnToFrontendAfterTelemetry)
+    {
+        return;
+    }
+
+    UE_LOG(LogTemp, Warning, TEXT("[Telemetry][PlayerController] Leave telemetry request timed out, proceeding with ReturnToFrontend."));
+    bPendingReturnToFrontendAfterTelemetry = false;
+    ContinueReturnToFrontendAfterTelemetry();
 }
 
 
@@ -742,6 +879,25 @@ void AEMRPlayerController::HandlePendingTravelUpdated()
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][PlayerController] Pending travel signaled -> %s"), *TravelURL);
 }
 
+void AEMRPlayerController::HandleNightShiftTelemetryPublished(const FEMRNightShiftTelemetryRecord& Record)
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    UGameInstance* GameInstance = GetGameInstance();
+    if (!GameInstance)
+    {
+        return;
+    }
+
+    if (UEMRGameplayTelemetrySubsystem* TelemetrySubsystem = GameInstance->GetSubsystem<UEMRGameplayTelemetrySubsystem>())
+    {
+        TelemetrySubsystem->WriteNightShiftTelemetryLocal(Record);
+    }
+}
+
 
 void AEMRPlayerController::BindToRunState()
 {
@@ -761,6 +917,10 @@ void AEMRPlayerController::BindToRunState()
         {
             RunPhaseChangedHandle = RunGS->OnRunPhaseChanged().AddUObject(this, &ThisClass::HandleRunPhaseChanged);
         }
+        if (!NightShiftTelemetryPublishedHandle.IsValid())
+        {
+            NightShiftTelemetryPublishedHandle = RunGS->OnNightShiftTelemetryPublished().AddUObject(this, &ThisClass::HandleNightShiftTelemetryPublished);
+        }
 
         if (RunGS->GetRunPhase() == EER_RunPhase::Hub)
         {
@@ -777,6 +937,12 @@ void AEMRPlayerController::UnbindFromRunState()
         {
             RunGS->OnRunPhaseChanged().Remove(RunPhaseChangedHandle);
             RunPhaseChangedHandle.Reset();
+        }
+
+        if (NightShiftTelemetryPublishedHandle.IsValid())
+        {
+            RunGS->OnNightShiftTelemetryPublished().Remove(NightShiftTelemetryPublishedHandle);
+            NightShiftTelemetryPublishedHandle.Reset();
         }
     }
 

@@ -7,6 +7,7 @@ class AEMRNightShiftGameState;
 class UCurveFloat;
 class UEMRDifficultyTuningData;
 class AEMRPatientEntryPoint;
+class AEMRPatient;
 class UEMRWaitingRoomManagerComponent;
 class UEMRWaitingSeatComponent;
 
@@ -100,6 +101,7 @@ struct FEMRNightShiftSpawnDebugInfo
 
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FNightShiftSpawnRequestNative, const FEMRNightShiftSpawnRequest&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnPatientSpawnedNative, AEMRPatient*);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FNightShiftSpawnRequestBP, const FEMRNightShiftSpawnRequest&, Request);
 
 UCLASS()
@@ -138,6 +140,7 @@ public:
     bool IsSpawning() const { return bSpawningEnabled; }
 
     FNightShiftSpawnRequestNative& OnSpawnRequestReady() { return SpawnRequestNativeDelegate; }
+    FOnPatientSpawnedNative& OnPatientSpawnedNative() { return PatientSpawnedNativeDelegate; }
 
     UPROPERTY(BlueprintAssignable, Category = "EMR|NightShift|Spawning")
     FNightShiftSpawnRequestBP OnSpawnRequestReady_BP;
@@ -210,6 +213,7 @@ private:
     TWeakObjectPtr<const UEMRDifficultyTuningData> DelayAppliedDifficultyTuning;
 
     FNightShiftSpawnRequestNative SpawnRequestNativeDelegate;
+    FOnPatientSpawnedNative PatientSpawnedNativeDelegate;
 
     int32 GetMaxPendingRequestCount() const;
 

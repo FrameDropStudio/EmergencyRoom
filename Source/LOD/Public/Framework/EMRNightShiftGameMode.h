@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "GameFramework/GameModeBase.h"
+#include "Telemetry/EMRGameplayTelemetryTypes.h"
 #include "TimerManager.h"
 #include "EMRNightShiftGameMode.generated.h"
 
@@ -54,6 +55,7 @@ public:
     AEMRNightShiftGameMode();
 
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void PostLogin(APlayerController* NewPlayer) override;
     virtual void Logout(AController* Exiting) override;
     bool ShouldUseSeamlessTravel() const;
@@ -62,6 +64,8 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="EMR|Server")
     void NotifyNightShiftFinished();
+
+    bool SendNightShiftTelemetrySnapshotToController(AEMRPlayerController* TargetController) const;
 
     /** Test hook used by automation/MCP scenarios to deterministically trigger the reputation-failure branch. */
     UFUNCTION(BlueprintCallable, Category="EMR|Tests")
@@ -98,6 +102,25 @@ protected:
     void ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient);
     const UEMRDifficultyTuningData* GetDifficultyTuning() const;
     void BuildAndPublishNightShiftSummary();
+
+    UFUNCTION()
+    void HandleTelemetryPatientSpawned(AEMRPatient* Patient);
+
+    UFUNCTION()
+    void HandleTelemetryExamCompleted(FGameplayTag ExamTag);
+
+    UFUNCTION()
+    void HandleTelemetryTreatmentResolved(AEMRPatient* Patient, FGameplayTag TreatmentTag, bool bPatientFullyCured);
+
+    void HandleTelemetryRevenueChanged(const FOnAttributeChangeData& Data);
+    void HandleTelemetryReputationChanged(const FOnAttributeChangeData& Data);
+    FEMRNightShiftTelemetryRecord BuildNightShiftTelemetryRecord() const;
+    void BroadcastNightShiftTelemetryToClients(const FEMRNightShiftTelemetryRecord& Record) const;
+    void ResetTelemetryAccumulator();
+    void RegisterTelemetryListeners();
+    void UnregisterTelemetryListeners();
+    bool IsTelemetrySplitInOvertime() const;
+
     bool IsSpecialEventDifficultyEligible(EEMRNightShiftDifficultyTier DifficultyTier) const;
     void ScheduleSpecialEvent(UEMRNightShiftDefinition* NightShiftDefinition);
     void ClearSpecialEventRuntimeState();
@@ -127,6 +150,47 @@ protected:
     TSubclassOf<AEMRPatient> DefaultPatientBlueprintClass;
 
 private:
+    struct FEMRNightShiftTelemetryAccumulator
+    {
+        float RevenueBeforeOvertime = 0.0f;
+        float RevenueAfterOvertime = 0.0f;
+        float ReputationLostBeforeOvertime = 0.0f;
+        float ReputationLostAfterOvertime = 0.0f;
+
+        int32 PatientsSpawnedBeforeOvertime = 0;
+        int32 PatientsSpawnedAfterOvertime = 0;
+        int32 PatientsFullyCuredBeforeOvertime = 0;
+        int32 PatientsFullyCuredAfterOvertime = 0;
+        int32 PatientsLeftByPatienceBeforeOvertime = 0;
+        int32 PatientsLeftByPatienceAfterOvertime = 0;
+
+        TMap<FGameplayTag, int32> ExamCounts;
+        TMap<FGameplayTag, int32> TreatmentCounts;
+        TMap<TWeakObjectPtr<AEMRPatient>, double> SpawnTimestampByPatient;
+
+        double TotalSpawnToCureSeconds = 0.0;
+        int32 SpawnToCureSampleCount = 0;
+
+        void Reset()
+        {
+            RevenueBeforeOvertime = 0.0f;
+            RevenueAfterOvertime = 0.0f;
+            ReputationLostBeforeOvertime = 0.0f;
+            ReputationLostAfterOvertime = 0.0f;
+            PatientsSpawnedBeforeOvertime = 0;
+            PatientsSpawnedAfterOvertime = 0;
+            PatientsFullyCuredBeforeOvertime = 0;
+            PatientsFullyCuredAfterOvertime = 0;
+            PatientsLeftByPatienceBeforeOvertime = 0;
+            PatientsLeftByPatienceAfterOvertime = 0;
+            ExamCounts.Reset();
+            TreatmentCounts.Reset();
+            SpawnTimestampByPatient.Reset();
+            TotalSpawnToCureSeconds = 0.0;
+            SpawnToCureSampleCount = 0;
+        }
+    };
+
     const UEMRLobbyCharacterCatalog* GetPlayerCharacterCatalog() const;
 
     UPROPERTY()
@@ -139,6 +203,12 @@ private:
     mutable TWeakObjectPtr<const UEMRLobbyCharacterCatalog> CachedPlayerCharacterCatalog;
 
     FDelegateHandle TeamReputationChangedHandle;
+    FDelegateHandle TeamRevenueChangedHandle;
+    FDelegateHandle SpawnedPatientDelegateHandle;
+    FDelegateHandle ExamCompletedDelegateHandle;
+    FDelegateHandle TreatmentResolvedDelegateHandle;
+    bool bTelemetryAccumulatorActive = false;
+    FEMRNightShiftTelemetryAccumulator NightShiftTelemetryAccumulator;
 	
     bool bNightShiftEndedByReputation = false;
     bool bNightShiftFinishPending = false;

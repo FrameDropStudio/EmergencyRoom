@@ -29,11 +29,57 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
+#include "Misc/DateTime.h"
 #include "TimerManager.h"
 
 namespace
 {
     constexpr float DefaultReputationPenalty = 5.0f;
+
+    void AddCountForSplit(const bool bOvertimeSplit, int32& BeforeOvertimeCounter, int32& AfterOvertimeCounter)
+    {
+        if (bOvertimeSplit)
+        {
+            ++AfterOvertimeCounter;
+        }
+        else
+        {
+            ++BeforeOvertimeCounter;
+        }
+    }
+
+    void AddFloatForSplit(const bool bOvertimeSplit, const float Value, float& BeforeOvertimeValue, float& AfterOvertimeValue)
+    {
+        if (bOvertimeSplit)
+        {
+            AfterOvertimeValue += Value;
+        }
+        else
+        {
+            BeforeOvertimeValue += Value;
+        }
+    }
+
+    TArray<FEMRGameplayTelemetryTagCount> BuildSortedTagCounts(const TMap<FGameplayTag, int32>& CountByTag)
+    {
+        TArray<FGameplayTag> SortedTags;
+        CountByTag.GetKeys(SortedTags);
+        SortedTags.Sort([](const FGameplayTag& A, const FGameplayTag& B)
+        {
+            return A.ToString() < B.ToString();
+        });
+
+        TArray<FEMRGameplayTelemetryTagCount> Result;
+        Result.Reserve(SortedTags.Num());
+        for (const FGameplayTag& Tag : SortedTags)
+        {
+            FEMRGameplayTelemetryTagCount& TagCount = Result.AddDefaulted_GetRef();
+            TagCount.Tag = Tag;
+            TagCount.Count = CountByTag.FindRef(Tag);
+        }
+
+        return Result;
+    }
 }
 
 AEMRNightShiftGameMode::AEMRNightShiftGameMode()
@@ -123,6 +169,32 @@ void AEMRNightShiftGameMode::BeginPlay()
     RegisterReputationListener();
 
     HandleRestoredRunState();
+}
+
+void AEMRNightShiftGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    UnregisterTelemetryListeners();
+
+    if (AEMRNightShiftGameState* RunGS = GetNightShiftGameState())
+    {
+        if (UAbilitySystemComponent* TeamASC = RunGS->GetAbilitySystemComponent())
+        {
+            if (TeamReputationChangedHandle.IsValid())
+            {
+                TeamASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetReputationAttribute()).Remove(TeamReputationChangedHandle);
+            }
+
+            if (TeamRevenueChangedHandle.IsValid())
+            {
+                TeamASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetTotalRevenueAttribute()).Remove(TeamRevenueChangedHandle);
+            }
+        }
+    }
+
+    TeamReputationChangedHandle.Reset();
+    TeamRevenueChangedHandle.Reset();
+
+    Super::EndPlay(EndPlayReason);
 }
 
 void AEMRNightShiftGameMode::PostLogin(APlayerController* NewPlayer)
@@ -330,6 +402,7 @@ void AEMRNightShiftGameMode::BeginNightShiftFinish()
     bNightShiftFinishPending = true;
 
     ClearSpecialEventRuntimeState();
+    UnregisterTelemetryListeners();
 
     if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = GetWorld()->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
     {
@@ -374,6 +447,9 @@ void AEMRNightShiftGameMode::HandleNightShiftFinished()
         return;
     }
 
+    const FEMRNightShiftTelemetryRecord TelemetryRecord = BuildNightShiftTelemetryRecord();
+    BroadcastNightShiftTelemetryToClients(TelemetryRecord);
+
     RunGS->SetNightShiftOvertimeActive(false);
 
     RunGS->ClearPendingTravelURL();
@@ -410,12 +486,20 @@ void AEMRNightShiftGameMode::RegisterReputationListener()
         TeamASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetReputationAttribute()).Remove(TeamReputationChangedHandle);
     }
 
+    if (TeamRevenueChangedHandle.IsValid())
+    {
+        TeamASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetTotalRevenueAttribute()).Remove(TeamRevenueChangedHandle);
+    }
+
     TeamReputationChangedHandle = TeamASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetReputationAttribute()).AddUObject(this, &ThisClass::HandleTeamReputationChanged);
+    TeamRevenueChangedHandle = TeamASC->GetGameplayAttributeValueChangeDelegate(UEMRTeamAttributeSet::GetTotalRevenueAttribute()).AddUObject(this, &ThisClass::HandleTelemetryRevenueChanged);
 }
 
 
 void AEMRNightShiftGameMode::HandleTeamReputationChanged(const FOnAttributeChangeData& Data)
 {
+    HandleTelemetryReputationChanged(Data);
+
     if (!HasAuthority() || bNightShiftEndedByReputation)
     {
         return;
@@ -514,6 +598,304 @@ void AEMRNightShiftGameMode::BuildAndPublishNightShiftSummary()
     RunGS->SetLastNightShiftSummary(Summary);
 }
 
+void AEMRNightShiftGameMode::HandleTelemetryPatientSpawned(AEMRPatient* Patient)
+{
+    if (!HasAuthority() || !bTelemetryAccumulatorActive || !Patient)
+    {
+        return;
+    }
+
+    AddCountForSplit(
+        IsTelemetrySplitInOvertime(),
+        NightShiftTelemetryAccumulator.PatientsSpawnedBeforeOvertime,
+        NightShiftTelemetryAccumulator.PatientsSpawnedAfterOvertime);
+
+    const TWeakObjectPtr<AEMRPatient> PatientKey(Patient);
+    const double SpawnTimestamp = GetWorld() ? static_cast<double>(GetWorld()->GetTimeSeconds()) : 0.0;
+    NightShiftTelemetryAccumulator.SpawnTimestampByPatient.FindOrAdd(PatientKey) = SpawnTimestamp;
+}
+
+void AEMRNightShiftGameMode::HandleTelemetryExamCompleted(const FGameplayTag ExamTag)
+{
+    if (!HasAuthority() || !bTelemetryAccumulatorActive || !ExamTag.IsValid())
+    {
+        return;
+    }
+
+    NightShiftTelemetryAccumulator.ExamCounts.FindOrAdd(ExamTag) += 1;
+}
+
+void AEMRNightShiftGameMode::HandleTelemetryTreatmentResolved(AEMRPatient* Patient, const FGameplayTag TreatmentTag, const bool bPatientFullyCured)
+{
+    if (!HasAuthority() || !bTelemetryAccumulatorActive)
+    {
+        return;
+    }
+
+    if (TreatmentTag.IsValid())
+    {
+        NightShiftTelemetryAccumulator.TreatmentCounts.FindOrAdd(TreatmentTag) += 1;
+    }
+
+    if (!Patient || !bPatientFullyCured)
+    {
+        return;
+    }
+
+    AddCountForSplit(
+        IsTelemetrySplitInOvertime(),
+        NightShiftTelemetryAccumulator.PatientsFullyCuredBeforeOvertime,
+        NightShiftTelemetryAccumulator.PatientsFullyCuredAfterOvertime);
+
+    const TWeakObjectPtr<AEMRPatient> PatientKey(Patient);
+    if (const double* SpawnTimestamp = NightShiftTelemetryAccumulator.SpawnTimestampByPatient.Find(PatientKey))
+    {
+        const double CureTimestamp = GetWorld() ? static_cast<double>(GetWorld()->GetTimeSeconds()) : *SpawnTimestamp;
+        if (CureTimestamp >= *SpawnTimestamp)
+        {
+            NightShiftTelemetryAccumulator.TotalSpawnToCureSeconds += (CureTimestamp - *SpawnTimestamp);
+            ++NightShiftTelemetryAccumulator.SpawnToCureSampleCount;
+        }
+
+        NightShiftTelemetryAccumulator.SpawnTimestampByPatient.Remove(PatientKey);
+    }
+}
+
+void AEMRNightShiftGameMode::HandleTelemetryRevenueChanged(const FOnAttributeChangeData& Data)
+{
+    if (!HasAuthority() || !bTelemetryAccumulatorActive)
+    {
+        return;
+    }
+
+    const float RevenueDelta = FMath::Max(Data.NewValue - Data.OldValue, 0.0f);
+    if (RevenueDelta <= KINDA_SMALL_NUMBER)
+    {
+        return;
+    }
+
+    AddFloatForSplit(
+        IsTelemetrySplitInOvertime(),
+        RevenueDelta,
+        NightShiftTelemetryAccumulator.RevenueBeforeOvertime,
+        NightShiftTelemetryAccumulator.RevenueAfterOvertime);
+}
+
+void AEMRNightShiftGameMode::HandleTelemetryReputationChanged(const FOnAttributeChangeData& Data)
+{
+    if (!HasAuthority() || !bTelemetryAccumulatorActive)
+    {
+        return;
+    }
+
+    const float ReputationLoss = FMath::Max(Data.OldValue - Data.NewValue, 0.0f);
+    if (ReputationLoss <= KINDA_SMALL_NUMBER)
+    {
+        return;
+    }
+
+    AddFloatForSplit(
+        IsTelemetrySplitInOvertime(),
+        ReputationLoss,
+        NightShiftTelemetryAccumulator.ReputationLostBeforeOvertime,
+        NightShiftTelemetryAccumulator.ReputationLostAfterOvertime);
+}
+
+FEMRNightShiftTelemetryRecord AEMRNightShiftGameMode::BuildNightShiftTelemetryRecord() const
+{
+    FEMRNightShiftTelemetryRecord Record;
+    Record.RecordId = FGuid::NewGuid();
+    Record.UtcTimestampIso8601 = FDateTime::UtcNow().ToIso8601();
+
+    const AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        return Record;
+    }
+
+    Record.CycleNumber = FMath::Max(0, RunGS->GetCurrentCycleIndex() + 1);
+    Record.NightShiftNumberInCycle = FMath::Max(0, RunGS->GetNightShiftIndexInCycle() + 1);
+    Record.CycleQuota = RunGS->GetCurrentCycleQuota();
+
+    if (const UEMRNightShiftDefinition* CurrentDefinition = RunGS->GetCurrentNightShiftDefinition())
+    {
+        Record.DifficultyTier = CurrentDefinition->DifficultyTier;
+    }
+
+    const float OvertimeSeconds = FMath::Max(RunGS->GetNightShiftOvertimeElapsedSeconds(), 0.0f);
+    Record.OvertimeSeconds = OvertimeSeconds;
+
+    const UEMRRunRulesSubsystem* RunRulesSub = GetRunRulesSubsystem();
+    const float BaseNightShiftDuration = RunRulesSub ? FMath::Max(RunRulesSub->GetNightShiftDurationSeconds(), 0.0f) : 0.0f;
+    if (OvertimeSeconds > KINDA_SMALL_NUMBER)
+    {
+        Record.TotalNightShiftSeconds = BaseNightShiftDuration + OvertimeSeconds;
+    }
+    else
+    {
+        Record.TotalNightShiftSeconds = FMath::Max(BaseNightShiftDuration - RunGS->GetRemainingTimeInNightShift(), 0.0f);
+    }
+
+    Record.RevenueCollectedBeforeOvertime = FMath::Max(NightShiftTelemetryAccumulator.RevenueBeforeOvertime, 0.0f);
+    Record.RevenueCollectedAfterOvertime = FMath::Max(NightShiftTelemetryAccumulator.RevenueAfterOvertime, 0.0f);
+    Record.RevenueCollectedTotal = Record.RevenueCollectedBeforeOvertime + Record.RevenueCollectedAfterOvertime;
+
+    Record.ReputationLostBeforeOvertime = FMath::Max(NightShiftTelemetryAccumulator.ReputationLostBeforeOvertime, 0.0f);
+    Record.ReputationLostAfterOvertime = FMath::Max(NightShiftTelemetryAccumulator.ReputationLostAfterOvertime, 0.0f);
+    Record.ReputationLostTotal = Record.ReputationLostBeforeOvertime + Record.ReputationLostAfterOvertime;
+
+    Record.PatientsSpawnedBeforeOvertime = NightShiftTelemetryAccumulator.PatientsSpawnedBeforeOvertime;
+    Record.PatientsSpawnedAfterOvertime = NightShiftTelemetryAccumulator.PatientsSpawnedAfterOvertime;
+    Record.PatientsSpawnedTotal = Record.PatientsSpawnedBeforeOvertime + Record.PatientsSpawnedAfterOvertime;
+
+    Record.PatientsFullyCuredBeforeOvertime = NightShiftTelemetryAccumulator.PatientsFullyCuredBeforeOvertime;
+    Record.PatientsFullyCuredAfterOvertime = NightShiftTelemetryAccumulator.PatientsFullyCuredAfterOvertime;
+    Record.PatientsFullyCuredTotal = Record.PatientsFullyCuredBeforeOvertime + Record.PatientsFullyCuredAfterOvertime;
+
+    Record.PatientsLeftByPatienceBeforeOvertime = NightShiftTelemetryAccumulator.PatientsLeftByPatienceBeforeOvertime;
+    Record.PatientsLeftByPatienceAfterOvertime = NightShiftTelemetryAccumulator.PatientsLeftByPatienceAfterOvertime;
+    Record.PatientsLeftByPatienceTotal = Record.PatientsLeftByPatienceBeforeOvertime + Record.PatientsLeftByPatienceAfterOvertime;
+
+    if (NightShiftTelemetryAccumulator.SpawnToCureSampleCount > 0)
+    {
+        Record.AverageSpawnToCureSeconds = static_cast<float>(
+            NightShiftTelemetryAccumulator.TotalSpawnToCureSeconds / static_cast<double>(NightShiftTelemetryAccumulator.SpawnToCureSampleCount));
+    }
+    else
+    {
+        Record.AverageSpawnToCureSeconds = 0.0f;
+    }
+
+    Record.ExamCounts = BuildSortedTagCounts(NightShiftTelemetryAccumulator.ExamCounts);
+    Record.TreatmentCounts = BuildSortedTagCounts(NightShiftTelemetryAccumulator.TreatmentCounts);
+
+    return Record;
+}
+
+void AEMRNightShiftGameMode::BroadcastNightShiftTelemetryToClients(const FEMRNightShiftTelemetryRecord& Record) const
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (AEMRNightShiftGameState* RunGS = GetNightShiftGameState())
+    {
+        RunGS->SetLastNightShiftTelemetryRecord(Record);
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+    {
+        if (AEMRPlayerController* EMRPlayerController = Cast<AEMRPlayerController>(It->Get()))
+        {
+            EMRPlayerController->Client_ReceiveNightShiftTelemetry(Record);
+        }
+    }
+}
+
+bool AEMRNightShiftGameMode::SendNightShiftTelemetrySnapshotToController(AEMRPlayerController* TargetController) const
+{
+    if (!HasAuthority() || !TargetController)
+    {
+        return false;
+    }
+
+    const AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS || RunGS->GetRunPhase() != EER_RunPhase::InNightShift || !bTelemetryAccumulatorActive)
+    {
+        return false;
+    }
+
+    const FEMRNightShiftTelemetryRecord TelemetryRecord = BuildNightShiftTelemetryRecord();
+    TargetController->Client_ReceiveNightShiftTelemetry(TelemetryRecord);
+    return true;
+}
+
+void AEMRNightShiftGameMode::ResetTelemetryAccumulator()
+{
+    NightShiftTelemetryAccumulator.Reset();
+    bTelemetryAccumulatorActive = false;
+}
+
+void AEMRNightShiftGameMode::RegisterTelemetryListeners()
+{
+    UnregisterTelemetryListeners();
+
+    UWorld* World = GetWorld();
+    UGameInstance* GameInstance = GetGameInstance();
+    if (!World || !GameInstance)
+    {
+        return;
+    }
+
+    if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+    {
+        SpawnedPatientDelegateHandle = SpawnSubsystem->OnPatientSpawnedNative().AddUObject(this, &ThisClass::HandleTelemetryPatientSpawned);
+    }
+
+    if (UEMRExamQueueSubsystem* ExamQueueSubsystem = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
+    {
+        ExamCompletedDelegateHandle = ExamQueueSubsystem->OnExamCompletedNative().AddUObject(this, &ThisClass::HandleTelemetryExamCompleted);
+    }
+
+    if (UEMRTreatmentSubsystem* TreatmentSubsystem = GameInstance->GetSubsystem<UEMRTreatmentSubsystem>())
+    {
+        TreatmentResolvedDelegateHandle = TreatmentSubsystem->OnTreatmentResolvedNative().AddUObject(this, &ThisClass::HandleTelemetryTreatmentResolved);
+    }
+
+    bTelemetryAccumulatorActive = true;
+}
+
+void AEMRNightShiftGameMode::UnregisterTelemetryListeners()
+{
+    if (UWorld* World = GetWorld())
+    {
+        if (SpawnedPatientDelegateHandle.IsValid())
+        {
+            if (UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>())
+            {
+                SpawnSubsystem->OnPatientSpawnedNative().Remove(SpawnedPatientDelegateHandle);
+            }
+            SpawnedPatientDelegateHandle.Reset();
+        }
+    }
+
+    if (UGameInstance* GameInstance = GetGameInstance())
+    {
+        if (ExamCompletedDelegateHandle.IsValid())
+        {
+            if (UEMRExamQueueSubsystem* ExamQueueSubsystem = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
+            {
+                ExamQueueSubsystem->OnExamCompletedNative().Remove(ExamCompletedDelegateHandle);
+            }
+            ExamCompletedDelegateHandle.Reset();
+        }
+
+        if (TreatmentResolvedDelegateHandle.IsValid())
+        {
+            if (UEMRTreatmentSubsystem* TreatmentSubsystem = GameInstance->GetSubsystem<UEMRTreatmentSubsystem>())
+            {
+                TreatmentSubsystem->OnTreatmentResolvedNative().Remove(TreatmentResolvedDelegateHandle);
+            }
+            TreatmentResolvedDelegateHandle.Reset();
+        }
+    }
+
+    bTelemetryAccumulatorActive = false;
+}
+
+bool AEMRNightShiftGameMode::IsTelemetrySplitInOvertime() const
+{
+    const AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    return RunGS && RunGS->IsInNightShiftOvertime();
+}
+
 void AEMRNightShiftGameMode::HandleRestoredRunState()
 {
     AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
@@ -597,6 +979,9 @@ void AEMRNightShiftGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinit
             RunGS->ResetNightShiftEndState();
         }
     }
+
+    ResetTelemetryAccumulator();
+    RegisterTelemetryListeners();
 
     if (UEMRPatientPoolSubsystem* PatientPoolSubsystem = World->GetSubsystem<UEMRPatientPoolSubsystem>())
     {
@@ -1044,7 +1429,21 @@ void AEMRNightShiftGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
             NightShiftGameState->RegisterPatientLeftWithoutPay();
         }
 
+        if (bTelemetryAccumulatorActive)
+        {
+            AddCountForSplit(
+                IsTelemetrySplitInOvertime(),
+                NightShiftTelemetryAccumulator.PatientsLeftByPatienceBeforeOvertime,
+                NightShiftTelemetryAccumulator.PatientsLeftByPatienceAfterOvertime);
+            NightShiftTelemetryAccumulator.SpawnTimestampByPatient.Remove(Patient);
+        }
+
         ApplyReputationPenaltyForPatientLeaving(Patient);
+    }
+
+    if (bTelemetryAccumulatorActive)
+    {
+        NightShiftTelemetryAccumulator.SpawnTimestampByPatient.Remove(Patient);
     }
 
     if (UWorld* World = GetWorld())

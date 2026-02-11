@@ -7,6 +7,7 @@
 #include "GameFramework/GameState.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
+#include "Telemetry/EMRGameplayTelemetryTypes.h"
 #include "EMRNightShiftGameState.generated.h"
 
 
@@ -31,6 +32,7 @@ DECLARE_MULTICAST_DELEGATE(FOnNightShiftTimeExpired);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftFailedByReputation);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnRunPhaseChanged, EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnNightShiftSummaryChanged, const struct FEMRNightShiftSummary&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnNightShiftTelemetryPublished, const FEMRNightShiftTelemetryRecord&);
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnCycleInfoUpdated, int32 /*CycleIndex*/, float /*CycleQuota*/, float /*CycleStartRevenue*/);
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnSpecialEventPhaseChanged, EEMRSpecialEventPhase /*NewPhase*/, FName /*EventId*/, float /*PhaseServerTimestamp*/);
 
@@ -127,6 +129,8 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift|Summary")
     bool HasLastNightShiftSummary() const { return LastNightShiftSummary.bIsValid; }
 
+    const FEMRNightShiftTelemetryRecord& GetLastNightShiftTelemetryRecord() const { return LastNightShiftTelemetryRecord; }
+
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     float GetRemainingTimeInNightShift() const { return RemainingTimeInNightShift; }
 
@@ -136,6 +140,10 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     bool IsInNightShiftOvertime() const { return bIsInNightShiftOvertime; }
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
+    float GetNightShiftOvertimeElapsedSeconds() const { return NightShiftOvertimeElapsedSeconds; }
+
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     float GetOvertimeDifficultyMultiplier() const;
 
@@ -235,7 +243,9 @@ public:
     void RegisterPatientPaid();
     void RegisterPatientLeftWithoutPay();
     void SetLastNightShiftSummary(const FEMRNightShiftSummary& Summary);
+    void SetLastNightShiftTelemetryRecord(const FEMRNightShiftTelemetryRecord& Record);
     FOnNightShiftSummaryChanged& OnNightShiftSummaryChanged() { return NightShiftSummaryChangedDelegate; }
+    FOnNightShiftTelemetryPublished& OnNightShiftTelemetryPublished() { return NightShiftTelemetryPublishedDelegate; }
     FOnCycleInfoUpdated& OnCycleInfoUpdated() { return CycleInfoUpdatedDelegate; }
 
 	UPROPERTY(ReplicatedUsing = OnRep_NightShiftSelectionLocked, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
@@ -249,6 +259,9 @@ public:
 
     UPROPERTY(ReplicatedUsing=OnRep_LastNightShiftSummary, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     FEMRNightShiftSummary LastNightShiftSummary;
+
+    UPROPERTY(ReplicatedUsing=OnRep_LastNightShiftTelemetryRecord, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+    FEMRNightShiftTelemetryRecord LastNightShiftTelemetryRecord;
 
 protected:
     virtual void BeginPlay() override;
@@ -366,6 +379,7 @@ private:
     FOnNightShiftTimeExpired NightShiftTimeExpiredDelegate;
     FOnNightShiftFailedByReputation NightShiftFailedByReputationDelegate;
     FOnNightShiftSummaryChanged NightShiftSummaryChangedDelegate;
+    FOnNightShiftTelemetryPublished NightShiftTelemetryPublishedDelegate;
     FOnSpecialEventPhaseChanged SpecialEventPhaseChangedDelegate;
 
     /*-------------------------
@@ -408,6 +422,9 @@ public:
 
     UFUNCTION()
     void OnRep_LastNightShiftSummary();
+
+    UFUNCTION()
+    void OnRep_LastNightShiftTelemetryRecord();
 
     /*-------------------------
       Debug Info
