@@ -239,6 +239,7 @@ void AEMRHubPlayerSlot::SeatPawn(APawn* Pawn)
             IEMRSeatedAnimationInterface::Execute_SetSeatedAnimationTag(Pawn, SeatAnimationTag);
         }
 
+        PlayerCharacter->RequestInstantSeatedCameraTransition();
         PlayerCharacter->SetIsSeated(true);
 
         if (UCharacterMovementComponent* MovementComponent = PlayerCharacter->GetCharacterMovement())
@@ -259,6 +260,7 @@ void AEMRHubPlayerSlot::UnseatPawn(APawn* Pawn)
 
     if (AEMRPlayerCharacter* PlayerCharacter = Cast<AEMRPlayerCharacter>(Pawn))
     {
+        PlayerCharacter->RequestInstantSeatedCameraTransition();
         PlayerCharacter->SetIsSeated(false);
 
         if (Pawn->GetClass()->ImplementsInterface(UEMRSeatedAnimationInterface::StaticClass()))

@@ -107,6 +107,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Movement")
     void SetIsSeated(bool bInIsSeated);
 
+    UFUNCTION(BlueprintCallable, Category = "EMR|View")
+    void RequestInstantSeatedCameraTransition();
+
     UFUNCTION(BlueprintCallable, Category = "EMR|Movement")
     void SetSeatedRotateBodyWithCamera(bool bEnable);
 
@@ -348,6 +351,9 @@ private:
 	FTransform CameraTransitionTargetWorld;
 
 	UPROPERTY()
+	float ActiveSeatedCameraBlendDuration = 0.f;
+
+	UPROPERTY()
 	float CameraTransitionElapsed = 0.f;
 
 	UPROPERTY()
@@ -358,6 +364,9 @@ private:
 
     UPROPERTY()
     bool bCameraAttachedToSeat = false;
+
+    UPROPERTY(Transient)
+    bool bInstantSeatedCameraTransitionRequested = false;
 
     UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category = "EMR|View", meta = (AllowPrivateAccess = "true"))
     FVector LookTargetLocation = FVector::ZeroVector;
@@ -375,6 +384,7 @@ private:
     USkeletalMeshComponent* ResolvePlayerMeshComponent() const;
     bool CanUseSeatedCameraSocket(const USkeletalMeshComponent* InMesh) const;
     void HandleSeatedCameraStateChanged();
+    float ResolveSeatedCameraBlendDuration();
     void UpdateLookTargetLocation(bool bForceReplication);
     void UpdateTickState();
 	void StartCameraTransition(bool bToSeated);

@@ -712,6 +712,16 @@ void AEMRPlayerCharacter::SetIsSeated(bool bInIsSeated)
     RefreshCurrentTargetInteractionFeedback();
 }
 
+void AEMRPlayerCharacter::RequestInstantSeatedCameraTransition()
+{
+    if (!IsLocallyControlled())
+    {
+        return;
+    }
+
+    bInstantSeatedCameraTransitionRequested = true;
+}
+
 void AEMRPlayerCharacter::ServerSetIsSeated_Implementation(bool bInIsSeated)    
 {
     SetIsSeated(bInIsSeated);
@@ -895,6 +905,13 @@ void AEMRPlayerCharacter::HandleSeatedCameraStateChanged()
         StartCameraTransition(bIsSeated);
 }
 
+float AEMRPlayerCharacter::ResolveSeatedCameraBlendDuration()
+{
+    const float Duration = bInstantSeatedCameraTransitionRequested ? 0.f : SeatedCameraBlendDuration;
+    bInstantSeatedCameraTransitionRequested = false;
+    return Duration;
+}
+
 void AEMRPlayerCharacter::StartCameraTransition(bool bToSeated)
 {
     if (!CameraBoom)
@@ -921,11 +938,13 @@ void AEMRPlayerCharacter::StartCameraTransition(bool bToSeated)
 
         CameraTransitionStartWorld = CameraBoom->GetComponentTransform();
     CameraTransitionElapsed = 0.f;
+    const float EffectiveBlendDuration = ResolveSeatedCameraBlendDuration();
+    ActiveSeatedCameraBlendDuration = EffectiveBlendDuration;
     bCameraTransitionActive = true;
     bCameraTransitionToSeated = bToSeated;
     UpdateTickState();
 
-        if (SeatedCameraBlendDuration <= 0.f)
+        if (EffectiveBlendDuration <= 0.f)
         {
                 UpdateCameraTransition(0.f);
         }
@@ -939,7 +958,7 @@ void AEMRPlayerCharacter::UpdateCameraTransition(float DeltaSeconds)
         }
 
         CameraTransitionElapsed += DeltaSeconds;
-        const float Duration = FMath::Max(SeatedCameraBlendDuration, 0.f);
+        const float Duration = FMath::Max(ActiveSeatedCameraBlendDuration, 0.f);
         const float Alpha = Duration > 0.f ? FMath::Clamp(CameraTransitionElapsed / Duration, 0.f, 1.f) : 1.f;
 
         const FVector StartLocation = CameraTransitionStartWorld.GetLocation();

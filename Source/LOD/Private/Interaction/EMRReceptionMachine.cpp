@@ -159,6 +159,7 @@ void AEMRReceptionMachine::SeatPlayer(AEMRPlayerCharacter* Player)
         IEMRSeatedAnimationInterface::Execute_SetSeatedAnimationTag(Player, SeatAnimationTag);
     }
 
+    Player->RequestInstantSeatedCameraTransition();
     Player->SetIsSeated(true);
     Player->SetSeatedRotateBodyWithCamera(true);
 
@@ -200,6 +201,7 @@ void AEMRReceptionMachine::UnseatPlayer(AEMRPlayerCharacter* Player)
             ETeleportType::TeleportPhysics);
     }
 
+    Player->RequestInstantSeatedCameraTransition();
     Player->SetIsSeated(false);
 
     if (Player->GetClass()->ImplementsInterface(UEMRSeatedAnimationInterface::StaticClass()))
