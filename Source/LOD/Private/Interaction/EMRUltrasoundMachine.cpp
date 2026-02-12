@@ -134,6 +134,20 @@ void AEMRUltrasoundMachine::BeginPlay()
 {
     Super::BeginPlay();
 
+    // Use the placed/editor knob transforms as runtime base rotations.
+    if (SliderKnob1Mesh)
+    {
+        SliderKnob1BaseRotation = SliderKnob1Mesh->GetRelativeRotation();
+    }
+    if (SliderKnob2Mesh)
+    {
+        SliderKnob2BaseRotation = SliderKnob2Mesh->GetRelativeRotation();
+    }
+    if (SliderKnob3Mesh)
+    {
+        SliderKnob3BaseRotation = SliderKnob3Mesh->GetRelativeRotation();
+    }
+
     InitializeScreenMaterial();
     InitializeSliderIndicatorMaterials();
     UpdateSliderIndicatorState();
@@ -1911,7 +1925,10 @@ bool AEMRUltrasoundMachine::IsSliderLocked(int32 Index) const
 
 void AEMRUltrasoundMachine::UpdateSliderWidgetState()
 {
-    UpdateKnobRotations();
+    if (CurrentOperator)
+    {
+        UpdateKnobRotations();
+    }
     UpdateSliderIndicatorState();
 }
 
@@ -2150,6 +2167,13 @@ void AEMRUltrasoundMachine::PlayLocalSliderTargetReachedSound() const
 
 void AEMRUltrasoundMachine::UpdateKnobRotations()
 {
+    const auto BuildKnobRelativeRotation = [](const FRotator& BaseRotation, float LocalYawDegrees) -> FQuat
+    {
+        const FQuat BaseQuat = BaseRotation.Quaternion();
+        const FQuat LocalYawDelta(FVector::UpVector, FMath::DegreesToRadians(LocalYawDegrees));
+        return (BaseQuat * LocalYawDelta).GetNormalized();
+    };
+
     const float Range = SliderMaxValue - SliderMinValue;
     if (Range <= KINDA_SMALL_NUMBER)
     {
@@ -2157,7 +2181,8 @@ void AEMRUltrasoundMachine::UpdateKnobRotations()
         {
             if (UStaticMeshComponent* Knob = GetKnobComponentByIndex(Index))
             {
-                Knob->SetRelativeRotation(GetKnobBaseRotationByIndex(Index));
+                const FRotator BaseRotation = GetKnobBaseRotationByIndex(Index);
+                Knob->SetRelativeRotation(BuildKnobRelativeRotation(BaseRotation, 0.0f));
             }
         }
         return;
@@ -2175,7 +2200,7 @@ void AEMRUltrasoundMachine::UpdateKnobRotations()
         const float Alpha = FMath::Clamp((Value - SliderMinValue) / Range, 0.0f, 1.0f);
         const float Degrees = Alpha * KnobRotationMaxDegrees;
         const FRotator BaseRotation = GetKnobBaseRotationByIndex(Index);
-        Knob->SetRelativeRotation(BaseRotation + FRotator(0.0f, Degrees, 0.0f));
+        Knob->SetRelativeRotation(BuildKnobRelativeRotation(BaseRotation, Degrees));
     }
 }
 
