@@ -32,6 +32,7 @@
 #include "Interaction/EMROxygenMachine.h"
 #include "Interaction/EMROxygenMask.h"
 #include "Interaction/EMRToiletCleaner.h"
+#include "Interaction/EMRTreatmentBedFolder.h"
 #include "Interfaces/EMRAnchoredCarryItemInterface.h"
 #include "Interfaces/EMRCarriedWorldWidgetInteractionInterface.h"
 #include "Interfaces/EMRFirstPersonCarryViewInterface.h"
@@ -3284,7 +3285,8 @@ void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
 
 	const bool bWantsPlacementPreview = IsLocallyControlled()
 		&& Cast<AEMRItemActor>(CarriedActor) != nullptr
-		&& (!CarriedActor || !CarriedActor->GetClass()->ImplementsInterface(UEMRAnchoredCarryItemInterface::StaticClass()));
+		&& (!CarriedActor || !CarriedActor->GetClass()->ImplementsInterface(UEMRAnchoredCarryItemInterface::StaticClass()))
+		&& Cast<AEMRTreatmentBedFolder>(CarriedActor) == nullptr;
 	if (bPlacementPreviewActive != bWantsPlacementPreview)
 	{
 		bPlacementPreviewActive = bWantsPlacementPreview;
@@ -3517,6 +3519,12 @@ void AEMRPlayerCharacter::UpdatePlacementPreview()
 
 	AEMRItemActor* CarriedItem = Cast<AEMRItemActor>(CarriedActor);
 	if (!CarriedItem)
+	{
+		SetPlacementPreviewVisible(false);
+		return;
+	}
+
+	if (Cast<AEMRTreatmentBedFolder>(CarriedActor))
 	{
 		SetPlacementPreviewVisible(false);
 		return;

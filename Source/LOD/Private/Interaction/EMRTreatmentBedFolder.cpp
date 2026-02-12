@@ -9,11 +9,15 @@
 #include "Interaction/EMRInteractableComponent.h"
 #include "Interaction/EMRCarryableComponent.h"
 #include "GAS/EMRTags.h"
+#include "Components/PrimitiveComponent.h"
+#include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Containers/Array.h"
 
 AEMRTreatmentBedFolder::AEMRTreatmentBedFolder()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = true;
 	bReplicates = true;
 
 	PatientCardWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("PatientCardWidget"));
@@ -25,6 +29,15 @@ AEMRTreatmentBedFolder::AEMRTreatmentBedFolder()
 	PatientCardWidgetComponent->SetHiddenInGame(true);
 
 	FixedPlacementComponent = CreateDefaultSubobject<UEMRFixedPlacementComponent>(TEXT("FixedPlacementComponent"));
+
+	AnchorTraceComponent = CreateDefaultSubobject<USphereComponent>(TEXT("AnchorTraceComponent"));
+	AnchorTraceComponent->SetupAttachment(GetRootComponent());
+	AnchorTraceComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	AnchorTraceComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
+	AnchorTraceComponent->SetGenerateOverlapEvents(false);
+	AnchorTraceComponent->SetUsingAbsoluteLocation(true);
+	AnchorTraceComponent->SetUsingAbsoluteRotation(true);
+	AnchorTraceComponent->SetUsingAbsoluteScale(true);
 }
 
 void AEMRTreatmentBedFolder::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -45,11 +58,42 @@ void AEMRTreatmentBedFolder::BeginPlay()
 
 	if (UEMRCarryableComponent* Carryable = GetCarryableComponent())
 	{
-		Carryable->SetPlaceObjectEventTag(EMRTags::Event::Item::Place);
+		Carryable->SetPlaceObjectEventTag(FGameplayTag());
 		Carryable->SetLockedInPlace(true);
+		bWasCarried = Carryable->IsCarried();
 	}
 
+	UpdateAnchorTraceCollision(bWasCarried);
+
+	if (HasAuthority())
+	{
+		SetReturnTraceComponent(AnchorTraceComponent);
+	}
+
+	SyncAnchorTraceToFixedAnchor(true);
+
 	RefreshPatientCardWidget();
+}
+
+void AEMRTreatmentBedFolder::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	// Keep the confirm trace target pinned to the fixed world anchor.
+	SyncAnchorTraceToFixedAnchor(false);
+
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	const UEMRCarryableComponent* Carryable = GetCarryableComponent();
+	const bool bIsCarriedNow = Carryable && Carryable->IsCarried();
+	if (bIsCarriedNow != bWasCarried)
+	{
+		bWasCarried = bIsCarriedNow;
+		UpdateAnchorTraceCollision(bIsCarriedNow);
+	}
 }
 
 void AEMRTreatmentBedFolder::SetAssignedPatient(AEMRPatient* Patient)
@@ -85,6 +129,8 @@ void AEMRTreatmentBedFolder::SetAnchorTransform(const FTransform& InTransform)
 	{
 		FixedPlacementComponent->SetAnchorTransform(InTransform);
 	}
+
+	SyncAnchorTraceToFixedAnchor(true);
 }
 
 void AEMRTreatmentBedFolder::ReturnToAnchor()
@@ -108,6 +154,128 @@ void AEMRTreatmentBedFolder::ReturnToAnchor()
 	}
 
 	SetActorRotation(AnchorTransform.GetRotation());
+	UpdateAnchorTraceCollision(false);
+}
+
+void AEMRTreatmentBedFolder::SetReturnTraceComponent(UPrimitiveComponent* InComponent)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	ReturnTraceComponent = InComponent;
+	UpdateAnchorTraceCollision(bWasCarried);
+}
+
+bool AEMRTreatmentBedFolder::TryReturnToAnchorFromTrace(const AActor* RequestingActor, const FVector& ViewLocation, const FVector& ViewDirection, float TraceDistance)
+{
+	if (!HasAuthority() || !FixedPlacementComponent || !FixedPlacementComponent->HasAnchor() || !ReturnTraceComponent.IsValid() || !RequestingActor)
+	{
+		return false;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+
+	const FVector SafeViewDirection = ViewDirection.GetSafeNormal();
+	if (SafeViewDirection.IsNearlyZero())
+	{
+		return false;
+	}
+
+	const FVector TraceEnd = ViewLocation + (SafeViewDirection * TraceDistance);
+	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(TreatmentFolderReturnTrace), false, RequestingActor);
+	QueryParams.AddIgnoredActor(RequestingActor);
+	QueryParams.AddIgnoredActor(this);
+
+	TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(this);
+	for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
+	{
+		if (!PrimitiveComponent || PrimitiveComponent == ReturnTraceComponent.Get())
+		{
+			continue;
+		}
+
+		QueryParams.AddIgnoredComponent(PrimitiveComponent);
+	}
+
+	FHitResult Hit;
+	const bool bHit = World->LineTraceSingleByChannel(Hit, ViewLocation, TraceEnd, ECC_Visibility, QueryParams);
+	const UPrimitiveComponent* HitComponent = Hit.GetComponent();
+	const bool bHitAnchor = bHit && HitComponent && HitComponent == ReturnTraceComponent.Get();
+	if (!bHitAnchor)
+	{
+		return false;
+	}
+
+	ReturnToAnchor();
+	return true;
+}
+
+bool AEMRTreatmentBedFolder::IsCarriedBy(const AActor* Actor) const
+{
+	if (!Actor)
+	{
+		return false;
+	}
+
+	return GetAttachParentActor() == Actor;
+}
+
+bool AEMRTreatmentBedFolder::EMRReturnToAnchorFromTrace_Implementation(const AActor* RequestingActor, const FVector& ViewLocation, const FVector& ViewDirection, float TraceDistance)
+{
+	return TryReturnToAnchorFromTrace(RequestingActor, ViewLocation, ViewDirection, TraceDistance);
+}
+
+void AEMRTreatmentBedFolder::EMRReturnToAnchor_Implementation()
+{
+	ReturnToAnchor();
+}
+
+bool AEMRTreatmentBedFolder::EMRIsCarriedBy_Implementation(const AActor* Actor) const
+{
+	return IsCarriedBy(Actor);
+}
+
+void AEMRTreatmentBedFolder::SyncAnchorTraceToFixedAnchor(bool bForce)
+{
+	if (!FixedPlacementComponent || !FixedPlacementComponent->HasAnchor() || !AnchorTraceComponent)
+	{
+		return;
+	}
+
+	const FTransform AnchorTransform = FixedPlacementComponent->GetAnchorTransform();
+	const bool bNeedsSync = bForce || !AnchorTraceComponent->GetComponentTransform().Equals(AnchorTransform, 0.1f);
+	if (bNeedsSync)
+	{
+		AnchorTraceComponent->SetWorldTransform(AnchorTransform);
+	}
+}
+
+void AEMRTreatmentBedFolder::UpdateAnchorTraceCollision(bool bEnableBlocking)
+{
+	if (!HasAuthority() || !ReturnTraceComponent.IsValid())
+	{
+		return;
+	}
+
+	UPrimitiveComponent* TraceComponent = ReturnTraceComponent.Get();
+	TraceComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
+	TraceComponent->SetGenerateOverlapEvents(false);
+
+	if (bEnableBlocking)
+	{
+		TraceComponent->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		TraceComponent->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	}
+	else
+	{
+		TraceComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
 }
 
 void AEMRTreatmentBedFolder::OnRep_AssignedPatient()
