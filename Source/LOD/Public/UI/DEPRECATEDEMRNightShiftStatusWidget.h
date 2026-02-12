@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "EMRNightShiftStatusWidget.generated.h"
+#include "DEPRECATEDEMRNightShiftStatusWidget.generated.h"
 
 struct FOnAttributeChangeData;
 class UTextBlock;
@@ -13,7 +13,7 @@ class AEMRNightShiftGameState;
  * Displays the key information for the active NightShift (timer, quota, revenue, reputation).
  */
 UCLASS()
-class LOD_API UEMRNightShiftStatusWidget : public UUserWidget
+class LOD_API UDEPRECATEDEMRNightShiftStatusWidget : public UUserWidget
 {
     GENERATED_BODY()
 

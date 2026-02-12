@@ -1,4 +1,4 @@
-#include "UI/EMRNightShiftDebugWidget.h"
+#include "UI/DEPRECATEDEMRNightShiftDebugWidget.h"
 
 #include "Components/ScrollBox.h"
 #include "Components/TextBlock.h"
@@ -9,12 +9,12 @@
 #include "Subsystems/EMRPatientPoolSubsystem.h"
 #include "Blueprint/WidgetTree.h"
 
-UEMRNightShiftDebugWidget::UEMRNightShiftDebugWidget(const FObjectInitializer& ObjectInitializer)
+UDEPRECATEDEMRNightShiftDebugWidget::UDEPRECATEDEMRNightShiftDebugWidget(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer)
 {
 }
 
-void UEMRNightShiftDebugWidget::NativeConstruct()
+void UDEPRECATEDEMRNightShiftDebugWidget::NativeConstruct()
 {
     Super::NativeConstruct();
     RefreshAccumulator = 0.f;
@@ -22,7 +22,7 @@ void UEMRNightShiftDebugWidget::NativeConstruct()
     RefreshDebugInfo();
 }
 
-void UEMRNightShiftDebugWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+void UDEPRECATEDEMRNightShiftDebugWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
     Super::NativeTick(MyGeometry, InDeltaTime);
 
@@ -34,7 +34,7 @@ void UEMRNightShiftDebugWidget::NativeTick(const FGeometry& MyGeometry, float In
     }
 }
 
-void UEMRNightShiftDebugWidget::RefreshDebugInfo()
+void UDEPRECATEDEMRNightShiftDebugWidget::RefreshDebugInfo()
 {
     TStringBuilder<2048> Builder;
 
@@ -55,7 +55,7 @@ void UEMRNightShiftDebugWidget::RefreshDebugInfo()
     }
 }
 
-void UEMRNightShiftDebugWidget::EnsureWidgetHierarchy()
+void UDEPRECATEDEMRNightShiftDebugWidget::EnsureWidgetHierarchy()
 {
     if (!WidgetTree)
     {
@@ -81,7 +81,7 @@ void UEMRNightShiftDebugWidget::EnsureWidgetHierarchy()
     }
 }
 
-void UEMRNightShiftDebugWidget::AppendNightShiftSection(FStringBuilderBase& Builder, const AEMRNightShiftGameState* NightShiftGameState) const
+void UDEPRECATEDEMRNightShiftDebugWidget::AppendNightShiftSection(FStringBuilderBase& Builder, const AEMRNightShiftGameState* NightShiftGameState) const
 {
     Builder.Append(TEXT("=== NightShift ===\n"));
 
@@ -122,7 +122,7 @@ void UEMRNightShiftDebugWidget::AppendNightShiftSection(FStringBuilderBase& Buil
     }
 }
 
-void UEMRNightShiftDebugWidget::AppendSpawnSubsystemSection(FStringBuilderBase& Builder, const AEMRNightShiftGameState* NightShiftGameState, const UEMRNightShiftSpawnSubsystem* SpawnSubsystem) const
+void UDEPRECATEDEMRNightShiftDebugWidget::AppendSpawnSubsystemSection(FStringBuilderBase& Builder, const AEMRNightShiftGameState* NightShiftGameState, const UEMRNightShiftSpawnSubsystem* SpawnSubsystem) const
 {
     Builder.Append(TEXT("=== Spawn Subsystem ===\n"));
 
@@ -202,7 +202,7 @@ void UEMRNightShiftDebugWidget::AppendSpawnSubsystemSection(FStringBuilderBase& 
     }
 }
 
-void UEMRNightShiftDebugWidget::AppendPatientPoolSection(FStringBuilderBase& Builder, const AEMRNightShiftGameState* NightShiftGameState, const UEMRPatientPoolSubsystem* PoolSubsystem) const
+void UDEPRECATEDEMRNightShiftDebugWidget::AppendPatientPoolSection(FStringBuilderBase& Builder, const AEMRNightShiftGameState* NightShiftGameState, const UEMRPatientPoolSubsystem* PoolSubsystem) const
 {
     Builder.Append(TEXT("=== Patient Pool ===\n"));
 

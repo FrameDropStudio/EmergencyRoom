@@ -17,7 +17,7 @@ class UInputAction;
 class UInputMappingContext;
 class AEMRPlayerCharacter;
 class UEMRNightShiftDefinition;
-class UEMRNightShiftStatusWidget;
+class UDEPRECATEDEMRNightShiftStatusWidget;
 class UEMRCommonHubNightShiftSelectionWidget;
 class UDEPRECATEDEMRNightShiftSummaryWidget;
 class AEMRNightShiftGameState;

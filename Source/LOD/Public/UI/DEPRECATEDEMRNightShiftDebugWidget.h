@@ -3,7 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "EMRNightShiftDebugWidget.generated.h"
+#include "DEPRECATEDEMRNightShiftDebugWidget.generated.h"
 
 class UTextBlock;
 class UScrollBox;
@@ -15,12 +15,12 @@ class AEMRNightShiftGameState;
  * Debug widget that dumps the current NightShift definition and patient spawn runtime state.
  */
 UCLASS()
-class LOD_API UEMRNightShiftDebugWidget : public UUserWidget
+class LOD_API UDEPRECATEDEMRNightShiftDebugWidget : public UUserWidget
 {
     GENERATED_BODY()
 
 public:
-    UEMRNightShiftDebugWidget(const FObjectInitializer& ObjectInitializer);
+    UDEPRECATEDEMRNightShiftDebugWidget(const FObjectInitializer& ObjectInitializer);
 
     virtual void NativeConstruct() override;
     virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
