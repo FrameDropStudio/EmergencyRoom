@@ -3,8 +3,11 @@
 
 #include "GameFramework/Actor.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/Pawn.h"
+#include "Components/MeshComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/WidgetComponent.h"
 #include "Abilities/GameplayAbilityTypes.h"
 #include "LOD/EMRCollisionChannels.h"
 #include "Net/UnrealNetwork.h"
@@ -118,6 +121,8 @@ void UEMRCarryableComponent::AttachToMesh(USkeletalMeshComponent* TargetMesh, co
         *GetNameSafe(TargetMesh),
         *SocketName.ToString(),
         bAttached ? 1 : 0);
+
+    ApplyLocalCarrierMeshVisibility();
 }
 
 
@@ -138,6 +143,7 @@ void UEMRCarryableComponent::DropAtLocation(const FVector& TargetLocation)
     }
 
     bIsCarried = false;
+    RestoreLocalCarrierMeshVisibility();
 
     OwnerActor->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
     OwnerActor->SetActorLocation(TargetLocation, false, nullptr, ETeleportType::TeleportPhysics);
@@ -245,6 +251,7 @@ void UEMRCarryableComponent::UpdateCollisionResponses() const
 void UEMRCarryableComponent::OnRep_Carried()
 {
     ApplyCarryState();
+    RestoreLocalCarrierMeshVisibility();
 
     if (!bIsCarried)
     {
@@ -302,6 +309,8 @@ void UEMRCarryableComponent::OnRep_Carried()
         UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][Carryable] OnRep_Carried attached owner=%s carrier=%s mesh=%s socket=%s attached=%d"),
             *GetNameSafe(OwnerActor), *GetNameSafe(CurrentCarrierActor), *GetNameSafe(CarrierMesh), *CurrentCarrierSocketName.ToString(), bAttached ? 1 : 0);
     }
+
+    ApplyLocalCarrierMeshVisibility();
 }
 
 void UEMRCarryableComponent::OnRep_LockedInPlace()
@@ -310,4 +319,58 @@ void UEMRCarryableComponent::OnRep_LockedInPlace()
     UpdateCollisionResponses();
     UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][Carryable] OnRep_LockedInPlace owner=%s locked=%d carried=%d"),
         *GetNameSafe(GetOwner()), bLockedInPlace ? 1 : 0, bIsCarried ? 1 : 0);
+}
+
+void UEMRCarryableComponent::ApplyLocalCarrierMeshVisibility()
+{
+    RestoreLocalCarrierMeshVisibility();
+
+    if (!bIsCarried || !CurrentCarrierActor)
+    {
+        return;
+    }
+
+    const APawn* CarrierPawn = Cast<APawn>(CurrentCarrierActor.Get());
+    if (!CarrierPawn || !CarrierPawn->IsLocallyControlled())
+    {
+        return;
+    }
+
+    AActor* OwnerActor = GetOwner();
+    if (!OwnerActor)
+    {
+        return;
+    }
+
+    TArray<UMeshComponent*> MeshComponents;
+    OwnerActor->GetComponents(MeshComponents);
+    for (UMeshComponent* MeshComponent : MeshComponents)
+    {
+        if (!MeshComponent || MeshComponent->IsA<UWidgetComponent>())
+        {
+            continue;
+        }
+
+        LocallyHiddenMeshComponents.Add(MeshComponent);
+        LocallyHiddenMeshPreviousHiddenState.Add(MeshComponent->bHiddenInGame ? 1 : 0);
+        MeshComponent->SetHiddenInGame(true);
+    }
+}
+
+void UEMRCarryableComponent::RestoreLocalCarrierMeshVisibility()
+{
+    const int32 StateCount = FMath::Min(LocallyHiddenMeshComponents.Num(), LocallyHiddenMeshPreviousHiddenState.Num());
+    for (int32 Index = 0; Index < StateCount; ++Index)
+    {
+        UMeshComponent* MeshComponent = LocallyHiddenMeshComponents[Index].Get();
+        if (!MeshComponent)
+        {
+            continue;
+        }
+
+        MeshComponent->SetHiddenInGame(LocallyHiddenMeshPreviousHiddenState[Index] != 0);
+    }
+
+    LocallyHiddenMeshComponents.Reset();
+    LocallyHiddenMeshPreviousHiddenState.Reset();
 }

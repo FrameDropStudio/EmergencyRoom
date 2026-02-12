@@ -7,6 +7,7 @@
 
 class UPrimitiveComponent;
 class USkeletalMeshComponent;
+class UMeshComponent;
 class AActor;
 struct FGameplayEventData;
 
@@ -78,6 +79,8 @@ protected:
 private:
     void ApplyCarryState();
     void UpdateCollisionResponses() const;
+    void ApplyLocalCarrierMeshVisibility();
+    void RestoreLocalCarrierMeshVisibility();
 
     UFUNCTION()
     void OnRep_Carried();
@@ -95,4 +98,7 @@ private:
 
     UPROPERTY(ReplicatedUsing = OnRep_LockedInPlace)
     bool bLockedInPlace = false;
+
+    TArray<TWeakObjectPtr<UMeshComponent>> LocallyHiddenMeshComponents;
+    TArray<uint8> LocallyHiddenMeshPreviousHiddenState;
 };
