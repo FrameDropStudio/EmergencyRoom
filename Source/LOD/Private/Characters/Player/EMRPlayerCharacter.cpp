@@ -38,6 +38,7 @@
 #include "Interfaces/EMRFirstPersonCarryViewInterface.h"
 #include "EMRLabAnalyzerLog.h"
 #include "GAS/Abilities/EMRGameplayAbility_PerformXRay.h"
+#include "GAS/Abilities/EMRGameplayAbility_Interact.h"
 #include "GAS/Abilities/EMRGameplayAbility_PickItem.h"
 #include "GAS/EMRTags.h"
 #include "Shop/EMRItemActor.h"
@@ -1318,6 +1319,66 @@ void AEMRPlayerCharacter::RefreshCurrentTargetInteractionFeedback()
     HandleInteractableTargetChanged(InteractableDetectionComponent->GetCurrentTarget());
 }
 
+bool AEMRPlayerCharacter::IsGAInteractInput(EAbilityInputID AbilityInputID) const
+{
+    const TSubclassOf<UGameplayAbility>* AbilityClass = StartupAbilities.Find(AbilityInputID);
+    return AbilityClass
+        && AbilityClass->Get()
+        && AbilityClass->Get()->IsChildOf(UEMRGameplayAbility_Interact::StaticClass());
+}
+
+bool AEMRPlayerCharacter::TryHandleActiveGAInteractCancel()
+{
+    constexpr EAbilityInputID CancelInput = EAbilityInputID::Cancel;
+
+    if (ActiveXRayMachine.IsValid())
+    {
+        return TryHandleXRayCancelInput(CancelInput);
+    }
+
+    if (ActiveUltrasoundMachine.IsValid())
+    {
+        return TryHandleUltrasoundCancelInput(CancelInput);
+    }
+
+    if (ActiveCTScanMachine.IsValid())
+    {
+        return TryHandleCTScanCancelInput(CancelInput);
+    }
+
+    if (ActiveIVStand.IsValid())
+    {
+        return TryHandleIVStandCancelInput(CancelInput);
+    }
+
+    if (ActiveOxygenMachine.IsValid())
+    {
+        return TryHandleOxygenMachineCancelInput(CancelInput);
+    }
+
+    if (ActiveLabAnalyzerMachine.IsValid())
+    {
+        return TryHandleLabAnalyzerCancelInput(CancelInput);
+    }
+
+    if (bIsSeated && FindSeatedReceptionMachine())
+    {
+        return TryHandleReceptionCancelInput(CancelInput);
+    }
+
+    return false;
+}
+
+bool AEMRPlayerCharacter::TryHandleGAInteractStopInput(EAbilityInputID AbilityInputID)
+{
+    if (!IsLocallyControlled() || !IsGAInteractInput(AbilityInputID))
+    {
+        return false;
+    }
+
+    return TryHandleActiveGAInteractCancel();
+}
+
 
 void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)    
 {
@@ -1327,6 +1388,16 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
         UE_LOG(LogTemp, Warning, TEXT("[PlayerCharacter] HandleAbilityInput - ASC not available"));
         return;
         }
+
+    if (TryHandleGAInteractStopInput(AbilityInputID))
+    {
+        return;
+    }
+
+    if (AbilityInputID == EAbilityInputID::Cancel && TryHandleActiveGAInteractCancel())
+    {
+        return;
+    }
 
     if (AbilityInputID == EAbilityInputID::Confirm)
     {
@@ -1489,47 +1560,12 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
         return;
     }
 
-    if (TryHandleXRayCancelInput(AbilityInputID))
-    {
-        return;
-    }
-
-    if (TryHandleUltrasoundCancelInput(AbilityInputID))
-    {
-        return;
-    }
-
-    if (TryHandleCTScanCancelInput(AbilityInputID))
-    {
-        return;
-    }
-
-    if (TryHandleIVStandCancelInput(AbilityInputID))
-    {
-        return;
-    }
-
     if (TryHandleOxygenMaskCancelInput(AbilityInputID))
     {
         return;
     }
 
     if (TryHandleAnchoredCarryItemCancelInput(AbilityInputID))
-    {
-        return;
-    }
-
-    if (TryHandleOxygenMachineCancelInput(AbilityInputID))
-    {
-        return;
-    }
-
-    if (TryHandleLabAnalyzerCancelInput(AbilityInputID))
-    {
-        return;
-    }
-
-    if (TryHandleReceptionCancelInput(AbilityInputID))
     {
         return;
     }
