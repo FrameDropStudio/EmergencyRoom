@@ -38,6 +38,8 @@ public:
     void EndLocalMoveDriver(AEMRPlayerCharacter* Player);
 
     bool TryAttachMaskToPatient(AEMRPlayerCharacter* Player, AEMRPatient* Patient, const FHitResult& HitResult);
+    bool IsMaskWithinDistanceLimit(const FVector& MaskWorldLocation) const;
+    bool IsMaskPlacementSocketAimed(const AEMRPatient* Patient, const FHitResult& HitResult) const;
 
     bool IsMoving() const { return CurrentMover != nullptr; }
     bool IsMaskInUse() const;
@@ -86,6 +88,9 @@ protected:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Mask", meta = (ClampMin = "0.0"))
     float MaskPlacementToleranceRadius = 8.0f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Oxygen|Mask", meta = (ClampMin = "0.0"))
+    float MaxMaskDistanceFromMachine = 350.0f;
 
     UPROPERTY(EditAnywhere, Category = "EMR|Oxygen|Movement", meta = (ClampMin = "0.0", ClampMax = "1.0"))
     float MoveSpeedMultiplier = 0.5f;

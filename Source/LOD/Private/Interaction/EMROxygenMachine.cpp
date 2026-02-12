@@ -345,6 +345,16 @@ bool AEMROxygenMachine::TryAttachMaskToPatient(AEMRPlayerCharacter* Player, AEMR
         return false;
     }
 
+    if (!IsMaskWithinDistanceLimit(MaskActor->GetActorLocation()))
+    {
+        OXY_LOG("TryAttachMaskToPatient: Mask is too far from machine. Machine=%s Mask=%s Limit=%.2f Distance=%.2f.",
+            *GetNameSafe(this),
+            *GetNameSafe(MaskActor),
+            MaxMaskDistanceFromMachine,
+            FVector::Dist(GetActorLocation(), MaskActor->GetActorLocation()));
+        return false;
+    }
+
     if (CurrentMover)
     {
         OXY_LOG("TryAttachMaskToPatient: Machine is moving. Mover=%s Player=%s.",
@@ -588,6 +598,33 @@ bool AEMROxygenMachine::IsMaskPlacementValid(const USkeletalMeshComponent* Patie
     const FVector HitLocation = HitResult.ImpactPoint;
     const float Distance = FVector::Dist(SocketLocation, HitLocation);
     return Distance <= MaskPlacementToleranceRadius;
+}
+
+bool AEMROxygenMachine::IsMaskWithinDistanceLimit(const FVector& MaskWorldLocation) const
+{
+    if (MaxMaskDistanceFromMachine <= 0.0f)
+    {
+        return true;
+    }
+
+    const float DistanceSq = FVector::DistSquared(GetActorLocation(), MaskWorldLocation);
+    return DistanceSq <= FMath::Square(MaxMaskDistanceFromMachine);
+}
+
+bool AEMROxygenMachine::IsMaskPlacementSocketAimed(const AEMRPatient* Patient, const FHitResult& HitResult) const
+{
+    if (!Patient || !HitResult.bBlockingHit)
+    {
+        return false;
+    }
+
+    USkeletalMeshComponent* PatientMesh = ResolvePatientMeshFor(Patient);
+    if (!PatientMesh || !PatientMesh->DoesSocketExist(PatientMaskSocketName))
+    {
+        return false;
+    }
+
+    return IsMaskPlacementValid(PatientMesh, HitResult);
 }
 
 bool AEMROxygenMachine::DoesPatientNeedOxygen(const AEMRPatient* Patient) const

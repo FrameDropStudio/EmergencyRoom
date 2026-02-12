@@ -3668,6 +3668,15 @@ void AEMRPlayerCharacter::UpdatePlacementPreview()
 		return;
 	}
 
+	bool bForceOutOfRangeInvalidPreview = false;
+	const AEMROxygenMask* OxygenMask = Cast<AEMROxygenMask>(CarriedItem);
+	if (OxygenMask)
+	{
+		const AEMROxygenMachine* OxygenMachine = OxygenMask->OwningMachine;
+		bForceOutOfRangeInvalidPreview = !OxygenMachine
+			|| !OxygenMachine->IsMaskWithinDistanceLimit(OxygenMask->GetActorLocation());
+	}
+
 	FVector ViewLocation = Camera ? Camera->GetComponentLocation() : GetPawnViewLocation();
 	FRotator ViewRotation = Camera ? Camera->GetComponentRotation() : GetViewRotation();
 	if (APlayerController* PlayerController = CachedPlayerController.Get())
@@ -3676,19 +3685,44 @@ void AEMRPlayerCharacter::UpdatePlacementPreview()
 	}
 	const FVector ViewDirection = ViewRotation.Vector();
 
+	FEMRItemPlacementResult PlacementResult;
 	FHitResult UsableTargetHit;
-	if (FindBestUsableTargetHit(ViewLocation, ViewDirection, CarriedActor, UsableTargetHit))
+	const bool bHasUsableTargetHit = FindBestUsableTargetHit(ViewLocation, ViewDirection, CarriedActor, UsableTargetHit);
+	if (OxygenMask)
+	{
+		const AEMROxygenMachine* OxygenMachine = OxygenMask->OwningMachine;
+		const AEMRPatient* TargetPatient = bHasUsableTargetHit ? Cast<AEMRPatient>(UsableTargetHit.GetActor()) : nullptr;
+		if (!OxygenMachine || !TargetPatient || !OxygenMachine->IsMaskPlacementSocketAimed(TargetPatient, UsableTargetHit))
+		{
+			SetPlacementPreviewVisible(false);
+			return;
+		}
+	}
+	else if (bHasUsableTargetHit && !bForceOutOfRangeInvalidPreview)
 	{
 		SetPlacementPreviewVisible(false);
 		return;
 	}
 
-	FEMRItemPlacementResult PlacementResult;
-	const bool bQuerySucceeded = ItemPlacementComponent->QueryPlacement(*this, *CarriedItem, ViewLocation, ViewDirection, PlacementResult);
-	if (!bQuerySucceeded || !PlacementResult.bHasHit)
+	bool bHasPlacementResult = false;
+	if (bHasUsableTargetHit && bForceOutOfRangeInvalidPreview)
+	{
+		bHasPlacementResult = ItemPlacementComponent->BuildPlacementFromHit(*this, *CarriedItem, UsableTargetHit, PlacementResult);
+	}
+	else
+	{
+		bHasPlacementResult = ItemPlacementComponent->QueryPlacement(*this, *CarriedItem, ViewLocation, ViewDirection, PlacementResult);
+	}
+
+	if (!bHasPlacementResult || !PlacementResult.bHasHit)
 	{
 		SetPlacementPreviewVisible(false);
 		return;
+	}
+
+	if (bForceOutOfRangeInvalidPreview)
+	{
+		PlacementResult.bIsValid = false;
 	}
 
 	UStaticMesh* DesiredMesh = nullptr;
