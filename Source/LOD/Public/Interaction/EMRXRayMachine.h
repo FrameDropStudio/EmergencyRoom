@@ -111,9 +111,6 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor", meta = (ClampMin = "1.0"))
     float MonitorOrthoWidth = 200.0f;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor")
-    FVector MonitorCaptureOffset = FVector(0.0f, 0.0f, 200.0f);
-
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor", meta = (ClampMin = "0.0"))
     float MonitorAimDotSize = 8.0f;
 
@@ -244,8 +241,6 @@ private:
     void InitializeMonitorCapture();
     void RefreshMonitorCaptureTargets();
     void UpdateMonitorOverlay();
-    void CacheMonitorCaptureBase();
-    void UpdateMonitorCaptureTransform();
     FVector2D ComputeMonitorUV(const FVector& WorldLocation) const;
     void DrawMonitorDot(UCanvas* Canvas, const FVector2D& UV, float Size, const FLinearColor& Color, int32 Width, int32 Height) const;
     void RefreshPatientCardWidget();
@@ -350,12 +345,6 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> MonitorScreenMID = nullptr;
-
-    UPROPERTY(Transient)
-    FVector MonitorCaptureBaseRelativeLocation = FVector::ZeroVector;
-
-    UPROPERTY(Transient)
-    bool bMonitorCaptureBaseCached = false;
 
     UPROPERTY(Transient)
     TWeakObjectPtr<AEMRPatient> LastAttachedPatient;

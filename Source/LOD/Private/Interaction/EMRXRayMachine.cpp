@@ -114,7 +114,6 @@ AEMRXRayMachine::AEMRXRayMachine()
 
     MonitorCaptureRoot = CreateDefaultSubobject<USceneComponent>(TEXT("MonitorCaptureRoot"));
     MonitorCaptureRoot->SetupAttachment(YAxisMesh);
-    MonitorCaptureRoot->SetRelativeRotation(FRotator(-90.0f, 0.0f, 0.0f));
 
     MonitorCapture = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("MonitorCapture"));
     MonitorCapture->SetupAttachment(MonitorCaptureRoot);
@@ -154,11 +153,6 @@ void AEMRXRayMachine::BeginPlay()
         SeatMesh->SetUsingAbsoluteLocation(false);
         SeatMesh->SetUsingAbsoluteRotation(false);
         SeatMesh->SetUsingAbsoluteScale(false);
-    }
-
-    if (MonitorCaptureRoot)
-    {
-        MonitorCaptureRoot->SetRelativeLocation(MonitorCaptureOffset);
     }
 
     if (GetNetMode() != NM_DedicatedServer)
@@ -380,7 +374,6 @@ void AEMRXRayMachine::ApplyAxisOffsets()
         YAxisMesh->SetWorldLocation(YAxisBaseWorldLocation + FVector(XAxisOffset, YAxisOffset, 0.0f));
     }
 
-    UpdateMonitorCaptureTransform();
 }
 
 void AEMRXRayMachine::TryAttachPatient()
@@ -1167,14 +1160,6 @@ void AEMRXRayMachine::InitializeMonitorCapture()
         return;
     }
 
-    if (MonitorCaptureRoot)
-    {
-        MonitorCaptureRoot->SetRelativeLocation(MonitorCaptureOffset);
-    }
-
-    bMonitorCaptureBaseCached = false;
-    CacheMonitorCaptureBase();
-
     if (!MonitorRenderTarget && MonitorRenderTargetSize > 0)
     {
         MonitorRenderTarget = UKismetRenderingLibrary::CreateRenderTarget2D(
@@ -1276,28 +1261,6 @@ void AEMRXRayMachine::UpdateMonitorOverlay()
     }
 
     MonitorOverlayRenderTarget->UpdateResource();
-}
-
-void AEMRXRayMachine::CacheMonitorCaptureBase()
-{
-    if (bMonitorCaptureBaseCached || !MonitorCaptureRoot)
-    {
-        return;
-    }
-
-    MonitorCaptureBaseRelativeLocation = MonitorCaptureRoot->GetRelativeLocation();
-    bMonitorCaptureBaseCached = true;
-}
-
-void AEMRXRayMachine::UpdateMonitorCaptureTransform()
-{
-    if (!MonitorCaptureRoot)
-    {
-        return;
-    }
-
-    CacheMonitorCaptureBase();
-    MonitorCaptureRoot->SetRelativeLocation(MonitorCaptureBaseRelativeLocation);
 }
 
 void AEMRXRayMachine::RefreshPatientCardWidget()
