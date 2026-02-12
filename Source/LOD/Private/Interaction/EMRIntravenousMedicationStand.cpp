@@ -655,8 +655,9 @@ void AEMRIntravenousMedicationStand::ApplyCannulaOffset(const FVector& Offset)
         return;
     }
 
-    USkeletalMeshComponent* PatientMesh = ResolvePatientMeshFor(CurrentPatient);
-    if (!PatientMesh || !PatientMesh->DoesSocketExist(TargetSocketName))
+    USkeletalMeshComponent* PatientMesh = nullptr;
+    FName TargetSocketName = NAME_None;
+    if (!ResolveTargetSocket(CurrentPatient, PatientMesh, TargetSocketName))
     {
         CannulaMesh->SetVisibility(false, true);
         CannulaMesh->SetHiddenInGame(true);
@@ -821,11 +822,12 @@ void AEMRIntravenousMedicationStand::DebugDrawCannulaPoints() const
         return;
     }
 
-    const USkeletalMeshComponent* PatientMesh = ResolvePatientMeshFor(CurrentPatient);
+    USkeletalMeshComponent* PatientMesh = nullptr;
+    FName TargetSocketName = NAME_None;
     FVector SocketLocation = FVector::ZeroVector;
     FQuat SocketRotation = FQuat::Identity;
     bool bHasSocket = false;
-    if (PatientMesh && TargetSocketName != NAME_None && PatientMesh->DoesSocketExist(TargetSocketName))
+    if (ResolveTargetSocket(CurrentPatient, PatientMesh, TargetSocketName))
     {
         const FTransform SocketWorld = PatientMesh->GetSocketTransform(TargetSocketName);
         SocketLocation = SocketWorld.GetLocation();
@@ -889,24 +891,89 @@ bool AEMRIntravenousMedicationStand::IsPatientLeaving(const AEMRPatient* Patient
 
 bool AEMRIntravenousMedicationStand::HasValidSocket(const AEMRPatient* Patient) const
 {
-    USkeletalMeshComponent* PatientMesh = ResolvePatientMeshFor(Patient);
-    if (!PatientMesh)
+    USkeletalMeshComponent* PatientMesh = nullptr;
+    FName TargetSocketName = NAME_None;
+    return ResolveTargetSocket(Patient, PatientMesh, TargetSocketName);
+}
+
+FName AEMRIntravenousMedicationStand::GetConfiguredTargetSocketName() const
+{
+    return CannulaTargetSide == EEMRIVStandCannulaSide::Right
+        ? RightTargetSocketName
+        : LeftTargetSocketName;
+}
+
+bool AEMRIntravenousMedicationStand::ResolveTargetSocket(
+    const AEMRPatient* Patient,
+    USkeletalMeshComponent*& OutPatientMesh,
+    FName& OutSocketName) const
+{
+    OutPatientMesh = ResolvePatientMeshFor(Patient);
+    OutSocketName = NAME_None;
+
+    if (!OutPatientMesh)
     {
-        if (HasAuthority())
+        if (HasAuthority() && !bLoggedMissingSocket)
         {
             UE_LOG(LogTemp, Warning, TEXT("[IVStand] Patient %s missing mesh"), *GetNameSafe(Patient));
+            bLoggedMissingSocket = true;
         }
         return false;
     }
 
-    const bool bHasSocket = PatientMesh->DoesSocketExist(TargetSocketName);
-    if (!bHasSocket && HasAuthority() && !bLoggedMissingSocket)
+    if (LeftTargetSocketName.IsNone() || RightTargetSocketName.IsNone())
     {
-        UE_LOG(LogTemp, Warning, TEXT("[IVStand] Patient %s missing socket %s"), *GetNameSafe(Patient), *TargetSocketName.ToString());
-        bLoggedMissingSocket = true;
+        if (HasAuthority() && !bLoggedMissingSocket)
+        {
+            UE_LOG(
+                LogTemp,
+                Warning,
+                TEXT("[IVStand] Stand %s has invalid socket config. Left=%s Right=%s"),
+                *GetNameSafe(this),
+                *LeftTargetSocketName.ToString(),
+                *RightTargetSocketName.ToString());
+            bLoggedMissingSocket = true;
+        }
+        return false;
     }
 
-    return bHasSocket;
+    const bool bHasLeftSocket = OutPatientMesh->DoesSocketExist(LeftTargetSocketName);
+    const bool bHasRightSocket = OutPatientMesh->DoesSocketExist(RightTargetSocketName);
+    if (!bHasLeftSocket || !bHasRightSocket)
+    {
+        if (HasAuthority() && !bLoggedMissingSocket)
+        {
+            UE_LOG(
+                LogTemp,
+                Warning,
+                TEXT("[IVStand] Patient %s missing required IV sockets. Left=%s (%d) Right=%s (%d)"),
+                *GetNameSafe(Patient),
+                *LeftTargetSocketName.ToString(),
+                bHasLeftSocket ? 1 : 0,
+                *RightTargetSocketName.ToString(),
+                bHasRightSocket ? 1 : 0);
+            bLoggedMissingSocket = true;
+        }
+        return false;
+    }
+
+    OutSocketName = GetConfiguredTargetSocketName();
+    if (!OutPatientMesh->DoesSocketExist(OutSocketName))
+    {
+        if (HasAuthority() && !bLoggedMissingSocket)
+        {
+            UE_LOG(
+                LogTemp,
+                Warning,
+                TEXT("[IVStand] Patient %s missing selected IV socket %s"),
+                *GetNameSafe(Patient),
+                *OutSocketName.ToString());
+            bLoggedMissingSocket = true;
+        }
+        return false;
+    }
+
+    return true;
 }
 
 bool AEMRIntravenousMedicationStand::HasFullBag() const

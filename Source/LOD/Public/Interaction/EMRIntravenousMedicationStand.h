@@ -19,6 +19,13 @@ class AEMRItemActor;
 class AEMRTreatmentBed;
 class USkeletalMeshComponent;
 
+UENUM(BlueprintType)
+enum class EEMRIVStandCannulaSide : uint8
+{
+    Left UMETA(DisplayName = "Left"),
+    Right UMETA(DisplayName = "Right"),
+};
+
 UCLASS()
 class LOD_API AEMRIntravenousMedicationStand : public AActor, public IEMRInteractableInterface
 {
@@ -83,8 +90,14 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Patient")
     FName PatientMeshComponentTag = NAME_None;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|IV|Patient")
-    FName TargetSocketName = TEXT("iv_socket");
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Patient")
+    EEMRIVStandCannulaSide CannulaTargetSide = EEMRIVStandCannulaSide::Left;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Patient")
+    FName LeftTargetSocketName = TEXT("iv_socket");
+
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Patient")
+    FName RightTargetSocketName = TEXT("iv_socket");
 
     UPROPERTY(EditAnywhere, Category = "EMR|IV|Cannula")
     FVector CannulaBounds = FVector(15.0f, 15.0f, 0.0f);
@@ -230,6 +243,11 @@ private:
     bool DoesPatientNeedTreatment(const AEMRPatient* Patient) const;
     bool IsPatientLeaving(const AEMRPatient* Patient) const;
     bool HasValidSocket(const AEMRPatient* Patient) const;
+    FName GetConfiguredTargetSocketName() const;
+    bool ResolveTargetSocket(
+        const AEMRPatient* Patient,
+        USkeletalMeshComponent*& OutPatientMesh,
+        FName& OutSocketName) const;
     USkeletalMeshComponent* ResolvePatientMeshFor(const AEMRPatient* Patient) const;
     bool HasFullBag() const;
 
