@@ -11,6 +11,7 @@
 #include "GAS/EMRTags.h"
 #include "Interaction/EMRCarryableComponent.h"
 #include "Interaction/EMRInteractableComponent.h"
+#include "Interaction/EMRLabAnalyzerLid.h"
 #include "Interaction/EMRLabAnalyzerTube.h"
 #include "Interaction/EMRLabAnalyzerTubeSpawnPoint.h"
 #include "Interfaces/EMRSeatedAnimationInterface.h"
@@ -122,6 +123,30 @@ void AEMRLabAnalyzerMachine::BeginPlay()
     if (InteractableComponent)
     {
         InteractableComponent->SetInteractionEventTag(EMRTags::Machine::LabAnalyzer);
+    }
+
+    if (!LidActor)
+    {
+        TArray<AActor*> AttachedActors;
+        GetAttachedActors(AttachedActors);
+        for (AActor* AttachedActor : AttachedActors)
+        {
+            if (AEMRLabAnalyzerLid* AttachedLidActor = Cast<AEMRLabAnalyzerLid>(AttachedActor))
+            {
+                LidActor = AttachedLidActor;
+                break;
+            }
+        }
+    }
+
+    if (LidActor)
+    {
+        LidActor->SetOwningMachine(this);
+
+        if (LidMesh)
+        {
+            LidMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        }
     }
 
     if (SeatMesh)
@@ -428,7 +453,12 @@ bool AEMRLabAnalyzerMachine::IsStartButtonComponent(const UPrimitiveComponent* C
 
 bool AEMRLabAnalyzerMachine::IsLidComponent(const UPrimitiveComponent* Component) const
 {
-    return Component && LidMesh && Component == LidMesh;
+    if (Component && LidMesh && Component == LidMesh)
+    {
+        return true;
+    }
+
+    return LidActor && LidActor->IsLidComponent(Component);
 }
 
 bool AEMRLabAnalyzerMachine::GetTestTagForComponent(const UPrimitiveComponent* Component, FGameplayTag& OutTag) const
@@ -1115,17 +1145,31 @@ void AEMRLabAnalyzerMachine::ApplyTestButtonColors()
     }
 }
 
+UStaticMeshComponent* AEMRLabAnalyzerMachine::ResolveLidMesh() const
+{
+    if (LidActor)
+    {
+        if (UStaticMeshComponent* ExternalLidMesh = LidActor->GetLidMeshComponent())
+        {
+            return ExternalLidMesh;
+        }
+    }
+
+    return LidMesh;
+}
+
 void AEMRLabAnalyzerMachine::ApplyLidRotation()
 {
-    if (!LidMesh)
+    UStaticMeshComponent* ActiveLidMesh = ResolveLidMesh();
+    if (!ActiveLidMesh)
     {
         return;
     }
 
     TargetLidRotation = bLidClosed ? LidClosedRotation : LidOpenRotation;
-    if (LidInterpSpeed <= 0.0f || LidMesh->GetRelativeRotation().Equals(TargetLidRotation, 0.1f))
+    if (LidInterpSpeed <= 0.0f || ActiveLidMesh->GetRelativeRotation().Equals(TargetLidRotation, 0.1f))
     {
-        LidMesh->SetRelativeRotation(TargetLidRotation, false, nullptr, ETeleportType::None);
+        ActiveLidMesh->SetRelativeRotation(TargetLidRotation, false, nullptr, ETeleportType::None);
         bIsLidAnimating = false;
         UpdateTickEnabled();
         return;
@@ -1137,20 +1181,21 @@ void AEMRLabAnalyzerMachine::ApplyLidRotation()
 
 void AEMRLabAnalyzerMachine::UpdateLidRotation(float DeltaSeconds)
 {
-    if (!LidMesh)
+    UStaticMeshComponent* ActiveLidMesh = ResolveLidMesh();
+    if (!ActiveLidMesh)
     {
         bIsLidAnimating = false;
         UpdateTickEnabled();
         return;
     }
 
-    const FRotator CurrentRotation = LidMesh->GetRelativeRotation();
+    const FRotator CurrentRotation = ActiveLidMesh->GetRelativeRotation();
     const FRotator NewRotation = FMath::RInterpTo(CurrentRotation, TargetLidRotation, DeltaSeconds, LidInterpSpeed);
-    LidMesh->SetRelativeRotation(NewRotation, false, nullptr, ETeleportType::None);
+    ActiveLidMesh->SetRelativeRotation(NewRotation, false, nullptr, ETeleportType::None);
 
     if (NewRotation.Equals(TargetLidRotation, 0.1f))
     {
-        LidMesh->SetRelativeRotation(TargetLidRotation, false, nullptr, ETeleportType::None);
+        ActiveLidMesh->SetRelativeRotation(TargetLidRotation, false, nullptr, ETeleportType::None);
         bIsLidAnimating = false;
         UpdateTickEnabled();
     }

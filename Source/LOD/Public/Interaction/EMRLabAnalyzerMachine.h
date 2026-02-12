@@ -18,6 +18,7 @@ class AEMRPlayerCharacter;
 class AEMRPatient;
 class AEMRLabAnalyzerTube;
 class AEMRLabAnalyzerTubeSpawnPoint;
+class AEMRLabAnalyzerLid;
 
 USTRUCT(BlueprintType)
 struct FEMRLabAnalyzerTestButtonDef
@@ -72,6 +73,9 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "EMR|LabAnalyzer|State")
     AEMRPlayerCharacter* GetCurrentOperator() const { return CurrentOperator; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|LabAnalyzer|Lid")
+    AEMRLabAnalyzerLid* GetLidActor() const { return LidActor; }
 
     void HandleTubePickedUp(AEMRLabAnalyzerTube* Tube);
 
@@ -162,6 +166,9 @@ protected:
 
     UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Lid")
     FRotator LidClosedRotation = FRotator::ZeroRotator;
+
+    UPROPERTY(EditInstanceOnly, Category = "EMR|LabAnalyzer|Lid")
+    TObjectPtr<AEMRLabAnalyzerLid> LidActor = nullptr;
 
     UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Lid", meta = (ClampMin = "0.0"))
     float LidInterpSpeed = 6.0f;
@@ -259,6 +266,7 @@ private:
     void RemoveTubeFromSlot(AEMRLabAnalyzerTube* Tube);
     void PlayCue(AEMRPlayerCharacter* Player, const FGameplayTag& CueTag);
     void ApplyTestButtonColors();
+    UStaticMeshComponent* ResolveLidMesh() const;
     void ApplyLidRotation();
     void UpdateLidRotation(float DeltaSeconds);
     void RotateRotor(float DeltaSeconds);

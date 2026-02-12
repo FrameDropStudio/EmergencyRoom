@@ -26,6 +26,7 @@
 #include "Interaction/EMRCTScanMachine.h"
 #include "Interaction/EMRIntravenousMedicationStand.h"
 #include "Interaction/EMRLabAnalyzerMachine.h"
+#include "Interaction/EMRLabAnalyzerLid.h"
 #include "Interaction/EMRLabAnalyzerTube.h"
 #include "Interaction/EMRItemDispenser.h"
 #include "Interaction/EMRLabAnalyzerTrash.h"
@@ -113,7 +114,22 @@ namespace
 
     AEMRLabAnalyzerMachine* ResolveLabAnalyzerFromHit(const UPrimitiveComponent* HitComponent)
     {
-        return HitComponent ? Cast<AEMRLabAnalyzerMachine>(HitComponent->GetOwner()) : nullptr;
+        if (!HitComponent)
+        {
+            return nullptr;
+        }
+
+        if (AEMRLabAnalyzerMachine* Machine = Cast<AEMRLabAnalyzerMachine>(HitComponent->GetOwner()))
+        {
+            return Machine;
+        }
+
+        if (const AEMRLabAnalyzerLid* LidActor = Cast<AEMRLabAnalyzerLid>(HitComponent->GetOwner()))
+        {
+            return LidActor->GetOwningMachine();
+        }
+
+        return nullptr;
     }
 
     bool IsLabAnalyzerOperator(const AEMRPlayerCharacter* Player, AEMRLabAnalyzerMachine*& OutMachine)
