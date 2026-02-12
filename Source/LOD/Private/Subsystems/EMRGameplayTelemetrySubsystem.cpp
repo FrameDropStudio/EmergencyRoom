@@ -9,7 +9,7 @@
 
 namespace
 {
-    constexpr int32 TelemetrySchemaVersion = 2;
+    constexpr int32 TelemetrySchemaVersion = 3;
     constexpr TCHAR TelemetryFileName[] = TEXT("nightshift_metrics.csv");
     constexpr TCHAR TelemetryFolderName[] = TEXT("Telemetry");
 
@@ -292,6 +292,7 @@ FString UEMRGameplayTelemetrySubsystem::BuildCsvRow(const FEMRNightShiftTelemetr
     Columns.Add(FString::FromInt(SessionGameNumber));
     Columns.Add(FString::FromInt(Record.CycleNumber));
     Columns.Add(FString::FromInt(Record.NightShiftNumberInCycle));
+    Columns.Add(Record.bSkippedRemainingNightShiftsInCycle ? TEXT("1") : TEXT("0"));
     Columns.Add(FormatMetricFloat(Record.CycleQuota));
     Columns.Add(DifficultyName);
     Columns.Add(FormatMetricFloat(Record.TotalNightShiftSeconds));
@@ -393,6 +394,7 @@ FString UEMRGameplayTelemetrySubsystem::BuildCsvHeader()
         TEXT("session_game_number"),
         TEXT("cycle_number"),
         TEXT("nightshift_number_in_cycle"),
+        TEXT("skipped_remaining_nightshifts_in_cycle"),
         TEXT("cycle_quota"),
         TEXT("difficulty_tier"),
         TEXT("total_nightshift_seconds"),

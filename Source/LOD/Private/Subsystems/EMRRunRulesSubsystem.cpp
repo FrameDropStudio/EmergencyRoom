@@ -203,6 +203,14 @@ EER_RunPhase UEMRRunRulesSubsystem::HandleNightShiftCompletion(AEMRNightShiftGam
 
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunRules] NightShift index advanced to %d"), NewNightShiftIndex);
 
+    const bool bReachedCycleQuota = RunState->GetTotalRevenue() >= RunState->GetCurrentCycleQuota();
+    if (bReachedCycleQuota)
+    {
+        RunState->SetRunPhase(EER_RunPhase::EndOfCycle);
+        EvaluateEndOfCycle(RunState);
+        return RunState->GetRunPhase();
+    }
+
     if (NewNightShiftIndex < NightShiftsPerCycle)
     {
         RunState->SetRunPhase(EER_RunPhase::Hub);

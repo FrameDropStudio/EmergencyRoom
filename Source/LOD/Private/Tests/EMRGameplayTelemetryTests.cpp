@@ -74,6 +74,7 @@ bool FEMRGameplayTelemetryCsvSchemaTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Schema should include schema_version"), ColumnIndex.Contains(TEXT("schema_version")));
     TestTrue(TEXT("Schema should include session_game_number"), ColumnIndex.Contains(TEXT("session_game_number")));
     TestTrue(TEXT("Schema should include cycle_number"), ColumnIndex.Contains(TEXT("cycle_number")));
+    TestTrue(TEXT("Schema should include skipped_remaining_nightshifts_in_cycle"), ColumnIndex.Contains(TEXT("skipped_remaining_nightshifts_in_cycle")));
     TestTrue(TEXT("Schema should include overtime_seconds"), ColumnIndex.Contains(TEXT("overtime_seconds")));
     TestTrue(TEXT("Schema should include exam_other_count"), ColumnIndex.Contains(TEXT("exam_other_count")));
     TestTrue(TEXT("Schema should include treatment_other_count"), ColumnIndex.Contains(TEXT("treatment_other_count")));
@@ -98,6 +99,7 @@ bool FEMRGameplayTelemetryCsvRowSerializationTest::RunTest(const FString& Parame
     Record.UtcTimestampIso8601 = TEXT("2026-02-11T12:34:56Z,UTC");
     Record.CycleNumber = 2;
     Record.NightShiftNumberInCycle = 3;
+    Record.bSkippedRemainingNightShiftsInCycle = true;
     Record.CycleQuota = 25000.0f;
     Record.DifficultyTier = EEMRNightShiftDifficultyTier::Critical;
     Record.TotalNightShiftSeconds = 820.5f;
@@ -147,6 +149,7 @@ bool FEMRGameplayTelemetryCsvRowSerializationTest::RunTest(const FString& Parame
     };
 
     TestEqual(TEXT("Session game number should serialize"), GetValue(TEXT("session_game_number")), FString(TEXT("42")));
+    TestEqual(TEXT("Skip flag should serialize"), GetValue(TEXT("skipped_remaining_nightshifts_in_cycle")), FString(TEXT("1")));
     TestEqual(TEXT("Timestamp should preserve comma via escaping"), GetValue(TEXT("utc_timestamp_iso8601")), FString(TEXT("2026-02-11T12:34:56Z,UTC")));
     TestEqual(TEXT("Revenue before overtime should serialize"), GetValue(TEXT("revenue_collected_before_overtime")), FString(TEXT("4000.000")));
     TestEqual(TEXT("Revenue after overtime should serialize"), GetValue(TEXT("revenue_collected_after_overtime")), FString(TEXT("500.000")));

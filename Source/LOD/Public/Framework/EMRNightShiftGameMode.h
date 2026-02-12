@@ -114,7 +114,7 @@ protected:
 
     void HandleTelemetryRevenueChanged(const FOnAttributeChangeData& Data);
     void HandleTelemetryReputationChanged(const FOnAttributeChangeData& Data);
-    FEMRNightShiftTelemetryRecord BuildNightShiftTelemetryRecord() const;
+    FEMRNightShiftTelemetryRecord BuildNightShiftTelemetryRecord(bool bSkippedRemainingNightShiftsInCycle) const;
     void BroadcastNightShiftTelemetryToClients(const FEMRNightShiftTelemetryRecord& Record) const;
     void ResetTelemetryAccumulator();
     void RegisterTelemetryListeners();

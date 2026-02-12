@@ -447,14 +447,25 @@ void AEMRNightShiftGameMode::HandleNightShiftFinished()
         return;
     }
 
-    const FEMRNightShiftTelemetryRecord TelemetryRecord = BuildNightShiftTelemetryRecord();
+    UEMRRunRulesSubsystem* RunRules = GetRunRulesSubsystem();
+
+    bool bSkippedRemainingNightShiftsInCycle = false;
+    if (RunRules)
+    {
+        const int32 CompletedNightShiftIndex = RunGS->GetNightShiftIndexInCycle() + 1;
+        bSkippedRemainingNightShiftsInCycle =
+            RunGS->GetTotalRevenue() >= RunGS->GetCurrentCycleQuota()
+            && CompletedNightShiftIndex < RunRules->GetNightShiftsPerCycle();
+    }
+
+    const FEMRNightShiftTelemetryRecord TelemetryRecord = BuildNightShiftTelemetryRecord(bSkippedRemainingNightShiftsInCycle);
     BroadcastNightShiftTelemetryToClients(TelemetryRecord);
 
     RunGS->SetNightShiftOvertimeActive(false);
 
     RunGS->ClearPendingTravelURL();
 
-    if (UEMRRunRulesSubsystem* RunRules = GetRunRulesSubsystem())
+    if (RunRules)
     {
         RunRules->HandleNightShiftCompletion(RunGS);
     }
@@ -701,7 +712,7 @@ void AEMRNightShiftGameMode::HandleTelemetryReputationChanged(const FOnAttribute
         NightShiftTelemetryAccumulator.ReputationLostAfterOvertime);
 }
 
-FEMRNightShiftTelemetryRecord AEMRNightShiftGameMode::BuildNightShiftTelemetryRecord() const
+FEMRNightShiftTelemetryRecord AEMRNightShiftGameMode::BuildNightShiftTelemetryRecord(const bool bSkippedRemainingNightShiftsInCycle) const
 {
     FEMRNightShiftTelemetryRecord Record;
     Record.RecordId = FGuid::NewGuid();
@@ -715,6 +726,7 @@ FEMRNightShiftTelemetryRecord AEMRNightShiftGameMode::BuildNightShiftTelemetryRe
 
     Record.CycleNumber = FMath::Max(0, RunGS->GetCurrentCycleIndex() + 1);
     Record.NightShiftNumberInCycle = FMath::Max(0, RunGS->GetNightShiftIndexInCycle() + 1);
+    Record.bSkippedRemainingNightShiftsInCycle = bSkippedRemainingNightShiftsInCycle;
     Record.CycleQuota = RunGS->GetCurrentCycleQuota();
 
     if (const UEMRNightShiftDefinition* CurrentDefinition = RunGS->GetCurrentNightShiftDefinition())
@@ -812,7 +824,7 @@ bool AEMRNightShiftGameMode::SendNightShiftTelemetrySnapshotToController(AEMRPla
         return false;
     }
 
-    const FEMRNightShiftTelemetryRecord TelemetryRecord = BuildNightShiftTelemetryRecord();
+    const FEMRNightShiftTelemetryRecord TelemetryRecord = BuildNightShiftTelemetryRecord(false);
     TargetController->Client_ReceiveNightShiftTelemetry(TelemetryRecord);
     return true;
 }

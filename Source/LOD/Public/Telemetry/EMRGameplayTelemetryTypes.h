@@ -35,6 +35,9 @@ struct FEMRNightShiftTelemetryRecord
     int32 NightShiftNumberInCycle = 0;
 
     UPROPERTY(BlueprintReadOnly, Category="EMR|Telemetry")
+    bool bSkippedRemainingNightShiftsInCycle = false;
+
+    UPROPERTY(BlueprintReadOnly, Category="EMR|Telemetry")
     float CycleQuota = 0.0f;
 
     UPROPERTY(BlueprintReadOnly, Category="EMR|Telemetry")
