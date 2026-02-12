@@ -302,6 +302,8 @@ private:
 	void HandleInteractableTargetChanged(AActor* NewTarget);
 
 	TWeakObjectPtr<AActor> PreviousInteractableTarget;
+	bool IsGAInteractTargetCurrentlyActiveInteraction(const AActor* Target) const;
+	void RefreshCurrentTargetInteractionFeedback();
 	
 	
 	

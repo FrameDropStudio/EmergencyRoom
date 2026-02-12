@@ -708,6 +708,8 @@ void AEMRPlayerCharacter::SetIsSeated(bool bInIsSeated)
     {
         SeatedAnimationTag = FGameplayTag();
     }
+
+    RefreshCurrentTargetInteractionFeedback();
 }
 
 void AEMRPlayerCharacter::ServerSetIsSeated_Implementation(bool bInIsSeated)    
@@ -800,6 +802,7 @@ void AEMRPlayerCharacter::OnRep_IsSeated()
     }
     UpdateTickState();
 	RefreshThirdPersonWatchMesh();
+    RefreshCurrentTargetInteractionFeedback();
 }
 
 void AEMRPlayerCharacter::OnRep_SeatedAnimationTag()
@@ -1236,6 +1239,16 @@ void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
 
     if (UEMRInteractableComponent* InteractableComponent = NewTarget->FindComponentByClass<UEMRInteractableComponent>())
     {
+        if (InteractableComponent->GetOutlineProfile() == EEMRInteractableOutlineProfile::GAInteract
+            && IsGAInteractTargetCurrentlyActiveInteraction(NewTarget))
+        {
+            EMR_OUTLINE_LOG("HandleInteractableTargetChanged suppress_feedback_for_active_ga_interact_target target=%s",
+                *GetNameSafe(NewTarget));
+            InteractableComponent->ClearHighlight();
+            InteractableComponent->HideNameWidget();
+            return;
+        }
+
         EMR_OUTLINE_LOG("HandleInteractableTargetChanged applying_highlight target=%s",
             *GetNameSafe(NewTarget));
         InteractableComponent->ApplyHighlight();
@@ -1248,6 +1261,42 @@ void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
         EMR_OUTLINE_LOG("HandleInteractableTargetChanged end reason=missing_interactable_component target=%s",
             *GetNameSafe(NewTarget));
     }
+}
+
+bool AEMRPlayerCharacter::IsGAInteractTargetCurrentlyActiveInteraction(const AActor* Target) const
+{
+    if (!Target)
+    {
+        return false;
+    }
+
+    if (bIsSeated)
+    {
+        if (const AEMRReceptionMachine* SeatedReceptionMachine = FindSeatedReceptionMachine())
+        {
+            if (Target == SeatedReceptionMachine)
+            {
+                return true;
+            }
+        }
+    }
+
+    return Target == ActiveXRayMachine.Get()
+        || Target == ActiveUltrasoundMachine.Get()
+        || Target == ActiveCTScanMachine.Get()
+        || Target == ActiveIVStand.Get()
+        || Target == ActiveOxygenMachine.Get()
+        || Target == ActiveLabAnalyzerMachine.Get();
+}
+
+void AEMRPlayerCharacter::RefreshCurrentTargetInteractionFeedback()
+{
+    if (!IsLocallyControlled() || !InteractableDetectionComponent)
+    {
+        return;
+    }
+
+    HandleInteractableTargetChanged(InteractableDetectionComponent->GetCurrentTarget());
 }
 
 
@@ -2234,6 +2283,7 @@ void AEMRPlayerCharacter::Client_BeginXRayExam_Implementation(AEMRXRayMachine* M
 {
     ActiveXRayMachine = Machine;
     ActiveXRayInputMappingContext = ExamIMC;
+    RefreshCurrentTargetInteractionFeedback();
 
     ResetXRayMoveInput();
 
@@ -2328,12 +2378,14 @@ void AEMRPlayerCharacter::Client_EndXRayExam_Implementation(AEMRXRayMachine* Mac
 
     ActiveXRayMachine.Reset();
     ActiveXRayInputMappingContext = nullptr;
+    RefreshCurrentTargetInteractionFeedback();
 }
 
 void AEMRPlayerCharacter::Client_BeginUltrasoundExam_Implementation(AEMRUltrasoundMachine* Machine, UInputMappingContext* ExamIMC)
 {
     ActiveUltrasoundMachine = Machine;
     ActiveUltrasoundInputMappingContext = ExamIMC;
+    RefreshCurrentTargetInteractionFeedback();
 
     ResetUltrasoundMoveInput();
     ResetUltrasoundAdjustInput();
@@ -2430,12 +2482,14 @@ void AEMRPlayerCharacter::Client_EndUltrasoundExam_Implementation(AEMRUltrasound
 
     ActiveUltrasoundMachine.Reset();
     ActiveUltrasoundInputMappingContext = nullptr;
+    RefreshCurrentTargetInteractionFeedback();
 }
 
 void AEMRPlayerCharacter::Client_BeginCTScanExam_Implementation(AEMRCTScanMachine* Machine, UInputMappingContext* ExamIMC)
 {
     ActiveCTScanMachine = Machine;
     ActiveCTScanInputMappingContext = ExamIMC;
+    RefreshCurrentTargetInteractionFeedback();
 
     if (!IsLocallyControlled())
     {
@@ -2517,12 +2571,14 @@ void AEMRPlayerCharacter::Client_EndCTScanExam_Implementation(AEMRCTScanMachine*
 
     ActiveCTScanMachine.Reset();
     ActiveCTScanInputMappingContext = nullptr;
+    RefreshCurrentTargetInteractionFeedback();
 }
 
 void AEMRPlayerCharacter::Client_BeginIVTreatment_Implementation(AEMRIntravenousMedicationStand* Stand, UInputMappingContext* ExamIMC)
 {
     ActiveIVStand = Stand;
     ActiveIVInputMappingContext = ExamIMC;
+    RefreshCurrentTargetInteractionFeedback();
 
     if (!IsLocallyControlled())
     {
@@ -2604,11 +2660,13 @@ void AEMRPlayerCharacter::Client_EndIVTreatment_Implementation(AEMRIntravenousMe
 
     ActiveIVStand.Reset();
     ActiveIVInputMappingContext = nullptr;
+    RefreshCurrentTargetInteractionFeedback();
 }
 
 void AEMRPlayerCharacter::Client_BeginOxygenMove_Implementation(AEMROxygenMachine* Machine)
 {
     ActiveOxygenMachine = Machine;
+    RefreshCurrentTargetInteractionFeedback();
 
     // Keep autonomous client prediction aligned with server speed reduction to avoid rollback corrections.
     if (Machine && IsLocallyControlled() && !HasAuthority())
@@ -2650,12 +2708,14 @@ void AEMRPlayerCharacter::Client_EndOxygenMove_Implementation(AEMROxygenMachine*
     {
         ActiveOxygenMachine.Reset();
     }
+    RefreshCurrentTargetInteractionFeedback();
 }
 
 void AEMRPlayerCharacter::Client_BeginLabAnalyzerExam_Implementation(AEMRLabAnalyzerMachine* Machine, UInputMappingContext* ExamIMC)
 {
     ActiveLabAnalyzerMachine = Machine;
     ActiveLabAnalyzerInputMappingContext = ExamIMC;
+    RefreshCurrentTargetInteractionFeedback();
 
     EMR_LAB_LOG(Log, "Client_BeginLabAnalyzerExam player=%s machine=%s", *GetNameSafe(this), *GetNameSafe(Machine));
     if (!IsLocallyControlled())
@@ -2739,6 +2799,7 @@ void AEMRPlayerCharacter::Client_EndLabAnalyzerExam_Implementation(AEMRLabAnalyz
 
     ActiveLabAnalyzerMachine.Reset();
     ActiveLabAnalyzerInputMappingContext = nullptr;
+    RefreshCurrentTargetInteractionFeedback();
 }
 
 void AEMRPlayerCharacter::HandleXRayMoveLeftStarted(const FInputActionValue& InputActionValue)
