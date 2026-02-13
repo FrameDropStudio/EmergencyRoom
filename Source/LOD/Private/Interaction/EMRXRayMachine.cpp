@@ -829,7 +829,7 @@ void AEMRXRayMachine::HandleTargetFound(const FName& SocketName, const FVector& 
         {
             FGameplayCueParameters CueParameters;
             CueParameters.Location = SocketLocation;
-            ASC->AddGameplayCue(TargetFoundCueTag, CueParameters);
+            ASC->ExecuteGameplayCue(TargetFoundCueTag, CueParameters);
         }
     }
 
@@ -850,14 +850,6 @@ void AEMRXRayMachine::HandleCueFinished()
 {
     PendingCueCount = FMath::Max(0, PendingCueCount - 1);
     UE_LOG(LogTemp, Log, TEXT("[XRayMachine] Target cue finished. Pending cues: %d"), PendingCueCount);
-
-    if (TargetFoundCueTag.IsValid())
-    {
-        if (UAbilitySystemComponent* ASC = CurrentPatient ? CurrentPatient->GetAbilitySystemComponent() : nullptr)
-        {
-            ASC->RemoveGameplayCue(TargetFoundCueTag);
-        }
-    }
 
     if (PendingCueCount == 0 && FoundSocketNames.Num() == RequiredSocketNames.Num())
     {
@@ -977,14 +969,6 @@ void AEMRXRayMachine::ResetExamState(bool bKeepOperator)
     if (bPatientOnTable && CachedAssignedPatient.IsValid())
     {
         DetachPatient(CachedAssignedPatient.Get());
-    }
-
-    if (TargetFoundCueTag.IsValid())
-    {
-        if (UAbilitySystemComponent* ASC = CachedAssignedPatient.IsValid() ? CachedAssignedPatient->GetAbilitySystemComponent() : nullptr)
-        {
-            ASC->RemoveGameplayCue(TargetFoundCueTag);
-        }
     }
 
     for (FTimerHandle TimerHandle : ActiveCueTimers)
