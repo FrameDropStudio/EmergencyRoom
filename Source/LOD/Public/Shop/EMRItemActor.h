@@ -61,7 +61,10 @@ public:
     UEMRCarryableComponent* GetCarryableComponent() const { return CarryableComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Item")
-	FName GetHandSocketName() const { return HandSocketName; }
+	FName GetHandSocketName() const;
+
+	UFUNCTION(BlueprintPure, Category = "EMR|Item")
+	FName GetCarrySocketName() const { return GetHandSocketName(); }
 
 protected:
     virtual void BeginPlay() override;
@@ -69,9 +72,6 @@ protected:
 
     UPROPERTY(EditAnywhere, ReplicatedUsing = OnRep_ItemData, BlueprintReadOnly, Category = "EMR|Item", meta = (AllowPrivateAccess = "true"))
     TObjectPtr<const UEMRItemData> ItemData = nullptr;
-
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Carry")
-    FName HandSocketName = TEXT("hand_rSocket");
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Carry")
     FTransform HandOffset;

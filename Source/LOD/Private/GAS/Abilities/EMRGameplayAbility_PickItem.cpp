@@ -136,16 +136,24 @@ void UEMRGameplayAbility_PickItem::HandleClinicItem(AEMRItemActor& Item, ACharac
                         }
                 }
 
-                if (USkeletalMeshComponent* HandMesh = UEMRCarryableComponent::FindCarrierMesh(Character, Item.GetHandSocketName()))
+		const FName CarrySocketName = Item.GetHandSocketName();
+		if (CarrySocketName.IsNone())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][GA_PickItem] Pickup failed: item socket is none item=%s"),
+				*GetNameSafe(&Item));
+			return;
+		}
+
+                if (USkeletalMeshComponent* HandMesh = UEMRCarryableComponent::FindCarrierMesh(Character, CarrySocketName))
                 {
 					UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][GA_PickItem] Pickup success path item=%s handMesh=%s socket=%s"),
-						*GetNameSafe(&Item), *GetNameSafe(HandMesh), *Item.GetHandSocketName().ToString());
+						*GetNameSafe(&Item), *GetNameSafe(HandMesh), *CarrySocketName.ToString());
                         Item.Pickup(HandMesh);
                 }
 			else
 			{
 				UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][GA_PickItem] Pickup failed: no hand mesh item=%s socket=%s character=%s"),
-					*GetNameSafe(&Item), *Item.GetHandSocketName().ToString(), *GetNameSafe(&Character));
+					*GetNameSafe(&Item), *CarrySocketName.ToString(), *GetNameSafe(&Character));
 			}
         }
 }

@@ -145,6 +145,11 @@ void AEMRItemActor::OnRep_ItemData()
     ApplyItemDataToActor();
 }
 
+FName AEMRItemActor::GetHandSocketName() const
+{
+    return ItemData ? ItemData->GetCarrySocketName() : NAME_None;
+}
+
 
 bool AEMRItemActor::Pickup(USkeletalMeshComponent* HandMesh)
 {
@@ -161,10 +166,18 @@ bool AEMRItemActor::Pickup(USkeletalMeshComponent* HandMesh)
 			*GetNameSafe(this), *GetNameSafe(GetAttachParentActor()));
 		return false;
 	}
+
+	const FName CarrySocketName = GetHandSocketName();
+	if (CarrySocketName.IsNone())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][ItemActor] Pickup aborted item=%s reason=invalid_socket"),
+			*GetNameSafe(this));
+		return false;
+	}
 	
 	UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][ItemActor] Pickup begin item=%s handMesh=%s socket=%s"),
-		*GetNameSafe(this), *GetNameSafe(HandMesh), *HandSocketName.ToString());
-	CarryableComponent->AttachToHand(HandMesh, HandSocketName);
+		*GetNameSafe(this), *GetNameSafe(HandMesh), *CarrySocketName.ToString());
+	CarryableComponent->AttachToHand(HandMesh, CarrySocketName);
 
 	if (StaticMeshComponent)
 	{
