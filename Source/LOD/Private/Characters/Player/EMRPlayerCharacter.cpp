@@ -4205,6 +4205,11 @@ bool AEMRPlayerCharacter::TryHandleUltrasoundSliderSelect(EAbilityInputID Abilit
             Hit.Distance);
         if (SliderIndex != INDEX_NONE)
         {
+            if (SliderIndex == Machine->GetActiveSliderIndex())
+            {
+                Machine->PlayLocalSliderSelectFeedback();
+            }
+
             UE_LOG(LogTemp, Log, TEXT("[UltrasoundSliderSelect] Sending slider select to server player=%s machine=%s sliderIndex=%d"),
                 *GetNameSafe(this),
                 *GetNameSafe(Machine),

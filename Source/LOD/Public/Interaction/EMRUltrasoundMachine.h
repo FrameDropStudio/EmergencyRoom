@@ -8,6 +8,7 @@
 class UInputMappingContext;
 class UArrowComponent;
 class USceneComponent;
+class UAudioComponent;
 class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
@@ -60,6 +61,7 @@ public:
     int32 GetActiveSliderIndex() const { return ActiveSliderIndex; }
 
     int32 GetSliderKnobIndexForComponent(const UPrimitiveComponent* Component) const;
+    void PlayLocalSliderSelectFeedback() const;
 
     UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound|Cue")
     bool IsCompletionCueActive() const { return bCompletionCueActive; }
@@ -200,6 +202,24 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Audio")
     TObjectPtr<USoundBase> SliderTargetReachedSound = nullptr;
 
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Ultrasound|Audio")
+    TObjectPtr<UAudioComponent> MovementLoopAudioComponent = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Audio")
+    TObjectPtr<USoundBase> MovementLoopSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Audio", meta = (ClampMin = "0.0"))
+    float MovementLoopFadeInSeconds = 0.08f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Audio", meta = (ClampMin = "0.0"))
+    float MovementLoopFadeOutSeconds = 0.15f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Audio", meta = (ClampMin = "0.0"))
+    float MovementLoopHearRadius = 2000.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Audio", meta = (ClampMin = "0.0"))
+    float MovementLoopStopGraceSeconds = 0.06f;
+
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Screen")
     TObjectPtr<UMaterialInterface> UltrasoundScreenMaterial = nullptr;
 
@@ -289,6 +309,9 @@ protected:
     UPROPERTY(ReplicatedUsing = OnRep_ActiveFlipbook, VisibleAnywhere, Category = "EMR|Ultrasound|State")
     TObjectPtr<UTexture2D> ActiveFlipbookTexture = nullptr;
 
+    UPROPERTY(ReplicatedUsing = OnRep_MovementLoopActive, VisibleAnywhere, Category = "EMR|Ultrasound|State")
+    bool bMovementLoopActive = false;
+
     UFUNCTION()
     void OnRep_CurrentOperator();
 
@@ -321,6 +344,9 @@ protected:
 
     UFUNCTION()
     void OnRep_ActiveFlipbook();
+
+    UFUNCTION()
+    void OnRep_MovementLoopActive();
 
 private:
     bool BeginCompletionCue(AEMRPlayerCharacter* Operator);
@@ -360,6 +386,9 @@ private:
     void HandleLocalSliderTargetReachedSounds();
     void PlayLocalSliderSelectSound() const;
     void PlayLocalSliderTargetReachedSound() const;
+    void UpdateMovementLoopState(bool bProbeMovedThisTick, float DeltaSeconds);
+    void SetMovementLoopActive(bool bNewActive);
+    void RefreshMovementLoopAudioPlayback();
     void UpdateOperatorHandTarget();
     void PlayPatientEnterMontageFor(AEMRPatient* Patient);
     void StopPatientEnterMontageFor(AEMRPatient* Patient);
@@ -389,6 +418,7 @@ private:
     FVector LastProbeSurfaceNormal = FVector::UpVector;
     bool bHasProbeSurfaceHit = false;
     bool bHasWarnedMissingProxy = false;
+    float MovementLoopIdleElapsedSeconds = 0.0f;
 
     bool bPatientOnTable = false;
     bool bHasCachedPatientTransform = false;

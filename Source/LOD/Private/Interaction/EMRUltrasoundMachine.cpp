@@ -8,6 +8,7 @@
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Patient/EMRPatientData.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
+#include "Components/AudioComponent.h"
 #include "Components/ArrowComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -15,6 +16,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/WidgetComponent.h"
 #include "Data/EMRUltrasoundTargetData.h"
+#include "Engine/Attenuation.h"
 #include "Engine/DataTable.h"
 #include "Framework/EMRAssetManager.h"
 #include "GAS/EMRTags.h"
@@ -78,6 +80,12 @@ AEMRUltrasoundMachine::AEMRUltrasoundMachine()
     ProbeMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     ProbeMesh->SetMobility(EComponentMobility::Movable);
 
+    MovementLoopAudioComponent = CreateDefaultSubobject<UAudioComponent>(TEXT("MovementLoopAudioComponent"));
+    MovementLoopAudioComponent->SetupAttachment(ProbeMesh);
+    MovementLoopAudioComponent->bAutoActivate = false;
+    MovementLoopAudioComponent->bAllowSpatialization = true;
+    MovementLoopAudioComponent->bOverrideAttenuation = true;
+
     MonitorScreenMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MonitorScreenMesh"));
     MonitorScreenMesh->SetupAttachment(GetRootComponent());
 
@@ -134,6 +142,16 @@ void AEMRUltrasoundMachine::BeginPlay()
 {
     Super::BeginPlay();
 
+    if (MovementLoopAudioComponent)
+    {
+        MovementLoopAudioComponent->SetSound(MovementLoopSound);
+        MovementLoopAudioComponent->bOverrideAttenuation = true;
+        MovementLoopAudioComponent->AttenuationOverrides.bAttenuate = true;
+        MovementLoopAudioComponent->AttenuationOverrides.AttenuationShape = EAttenuationShape::Sphere;
+        MovementLoopAudioComponent->AttenuationOverrides.AttenuationShapeExtents = FVector(MovementLoopHearRadius);
+        MovementLoopAudioComponent->AttenuationOverrides.FalloffDistance = 0.0f;
+    }
+
     // Use the placed/editor knob transforms as runtime base rotations.
     if (SliderKnob1Mesh)
     {
@@ -156,6 +174,8 @@ void AEMRUltrasoundMachine::BeginPlay()
     {
         RefreshPatientCardWidget();
     }
+
+    RefreshMovementLoopAudioPlayback();
 }
 
 void AEMRUltrasoundMachine::Tick(float DeltaSeconds)
@@ -203,13 +223,25 @@ void AEMRUltrasoundMachine::Tick(float DeltaSeconds)
 
     if (CurrentOperator)
     {
+        bool bProbeMovedThisTick = false;
         if (!bProbeLocked)
         {
+            const FVector PreviousProbeWorldLocation = ProbeWorldLocation;
+            const FRotator PreviousProbeWorldRotation = ProbeWorldRotation;
             UpdateProbePosition(DeltaSeconds);
             ValidateProbeTarget();
+            bProbeMovedThisTick =
+                !ProbeWorldLocation.Equals(PreviousProbeWorldLocation, KINDA_SMALL_NUMBER)
+                || !ProbeWorldRotation.Equals(PreviousProbeWorldRotation, KINDA_SMALL_NUMBER);
         }
 
+        UpdateMovementLoopState(bProbeMovedThisTick, DeltaSeconds);
         UpdateSliderPhase(DeltaSeconds);
+    }
+    else
+    {
+        MovementLoopIdleElapsedSeconds = 0.0f;
+        SetMovementLoopActive(false);
     }
 
     if (bCompletionPending)
@@ -235,6 +267,7 @@ void AEMRUltrasoundMachine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>
     DOREPLIFETIME(AEMRUltrasoundMachine, ActivePathologyTag);
     DOREPLIFETIME(AEMRUltrasoundMachine, ActiveFlipbookTexture);
     DOREPLIFETIME(AEMRUltrasoundMachine, bCompletionCueActive);
+    DOREPLIFETIME(AEMRUltrasoundMachine, bMovementLoopActive);
 }
 
 bool AEMRUltrasoundMachine::ShouldReleasePatientOnExamCompleted(FGameplayTag ExamTag) const
@@ -311,6 +344,8 @@ void AEMRUltrasoundMachine::StopExam(AEMRPlayerCharacter* Player, bool bFromCanc
     CurrentOperator = nullptr;
     ProbeInputAxis = FVector2D::ZeroVector;
     SliderAdjustInput = 0.0f;
+    MovementLoopIdleElapsedSeconds = 0.0f;
+    SetMovementLoopActive(false);
 }
 
 void AEMRUltrasoundMachine::SetMoveInput(AEMRPlayerCharacter* Player, float InputX, float InputY)
@@ -432,6 +467,63 @@ void AEMRUltrasoundMachine::OnRep_ActivePathology()
 void AEMRUltrasoundMachine::OnRep_ActiveFlipbook()
 {
     UpdateScreenMaterial();
+}
+
+void AEMRUltrasoundMachine::OnRep_MovementLoopActive()
+{
+    RefreshMovementLoopAudioPlayback();
+}
+
+void AEMRUltrasoundMachine::UpdateMovementLoopState(bool bProbeMovedThisTick, float DeltaSeconds)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (bProbeMovedThisTick)
+    {
+        MovementLoopIdleElapsedSeconds = 0.0f;
+        SetMovementLoopActive(true);
+        return;
+    }
+
+    MovementLoopIdleElapsedSeconds += DeltaSeconds;
+    if (MovementLoopIdleElapsedSeconds >= MovementLoopStopGraceSeconds)
+    {
+        SetMovementLoopActive(false);
+    }
+}
+
+void AEMRUltrasoundMachine::SetMovementLoopActive(bool bNewActive)
+{
+    if (!HasAuthority() || bMovementLoopActive == bNewActive)
+    {
+        return;
+    }
+
+    bMovementLoopActive = bNewActive;
+    ForceNetUpdate();
+    RefreshMovementLoopAudioPlayback();
+}
+
+void AEMRUltrasoundMachine::RefreshMovementLoopAudioPlayback()
+{
+    if (GetNetMode() == NM_DedicatedServer || !MovementLoopAudioComponent)
+    {
+        return;
+    }
+
+    MovementLoopAudioComponent->SetSound(MovementLoopSound);
+
+    if (bMovementLoopActive && MovementLoopSound)
+    {
+        MovementLoopAudioComponent->FadeIn(MovementLoopFadeInSeconds, 1.0f, 0.0f);
+    }
+    else if (MovementLoopAudioComponent->IsPlaying())
+    {
+        MovementLoopAudioComponent->FadeOut(MovementLoopFadeOutSeconds, 0.0f);
+    }
 }
 
 void AEMRUltrasoundMachine::LockOperator(AEMRPlayerCharacter* Player)
@@ -1341,7 +1433,7 @@ bool AEMRUltrasoundMachine::BeginCompletionCue(AEMRPlayerCharacter* Operator)
     CueParams.Location = CurrentPatient ? CurrentPatient->GetActorLocation() : GetActorLocation();
     CueParams.SourceObject = this;
     CueParams.EffectCauser = this;
-    PatientASC->AddGameplayCue(CompletionCueTag, CueParams);
+    PatientASC->ExecuteGameplayCue(CompletionCueTag, CueParams);
 
     if (CompletionCueDuration <= KINDA_SMALL_NUMBER)
     {
@@ -1445,6 +1537,8 @@ void AEMRUltrasoundMachine::ResetExamState(bool bKeepOperator)
     SliderNoiseAmount = ComputeSliderNoise();
     bSliderNoiseSmoothingActive = false;
     ActiveSliderIndex = 0;
+    MovementLoopIdleElapsedSeconds = 0.0f;
+    SetMovementLoopActive(false);
     ResetSliderTargetReachedState();
 
     if (HasAuthority())
@@ -1665,6 +1759,8 @@ void AEMRUltrasoundMachine::ResetExamForNextPathology()
     RandomizeSliderValues();
     ActiveSliderIndex = 0;
     ActiveFlipbookTexture = SelectRandomFlipbook();
+    MovementLoopIdleElapsedSeconds = 0.0f;
+    SetMovementLoopActive(false);
 
     RefreshTargetSocketForActivePathology();
     UpdateSliderWidgetState();
@@ -2060,6 +2156,11 @@ int32 AEMRUltrasoundMachine::GetSliderKnobIndexForComponent(const UPrimitiveComp
     }
 
     return INDEX_NONE;
+}
+
+void AEMRUltrasoundMachine::PlayLocalSliderSelectFeedback() const
+{
+    PlayLocalSliderSelectSound();
 }
 
 void AEMRUltrasoundMachine::InitializeSliderIndicatorMaterials()
