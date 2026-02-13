@@ -276,9 +276,7 @@ void UEMRTriagePatientDetailWidget::UpdateExamButtonSelectionState()
 		{
 			const bool bIsNoneTag = Pair.Key.MatchesTagExact(EMRTags::Abilities::Exam::None);
 			const bool bHasExamSelection = SelectedExamTags.Num() > 0;
-			const bool bIsSelected = bIsNoneTag ? bNoExamNeeded : SelectedExamTags.Contains(Pair.Key);
 			const bool bEnabled = bIsNoneTag ? !bHasExamSelection : !bNoExamNeeded;
-			Pair.Value->SetIsSelected(bIsSelected);
 			Pair.Value->SetIsEnabled(bEnabled);
 		}
 	}
@@ -329,6 +327,14 @@ void UEMRTriagePatientDetailWidget::HandleReceptionValidationResult(AEMRPatient*
 	{
 		OnCloseRequested.Broadcast();
 		return;
+	}
+
+	for (const TPair<FGameplayTag, TObjectPtr<UEMRFrontendCommonButtonBase>>& Pair : ExamButtonMap)
+	{
+		if (Pair.Value)
+		{
+			Pair.Value->ClearSelection();
+		}
 	}
 
 	ResetExamSelection();
