@@ -13,8 +13,10 @@ class USceneComponent;
 class USceneCaptureComponent2D;
 class UTextureRenderTarget2D;
 class UCanvasRenderTarget2D;
+class UAudioComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
+class USoundBase;
 class UTexture2D;
 class UCanvas;
 class UStaticMeshComponent;
@@ -171,6 +173,24 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Cue", meta = (ClampMin = "0.0"))
     float TargetFoundCueDuration = 0.75f;
 
+    UPROPERTY(VisibleAnywhere, Category = "EMR|XRay|Audio")
+    TObjectPtr<UAudioComponent> MovementLoopAudioComponent = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Audio")
+    TObjectPtr<USoundBase> MovementLoopSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Audio", meta = (ClampMin = "0.0"))
+    float MovementLoopFadeInSeconds = 0.08f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Audio", meta = (ClampMin = "0.0"))
+    float MovementLoopFadeOutSeconds = 0.15f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Audio", meta = (ClampMin = "0.0"))
+    float MovementLoopHearRadius = 2000.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Audio", meta = (ClampMin = "0.0"))
+    float MovementLoopStopGraceSeconds = 0.06f;
+
     UPROPERTY(ReplicatedUsing = OnRep_CurrentOperator, VisibleAnywhere, Category = "EMR|XRay|State")
     TObjectPtr<AEMRPlayerCharacter> CurrentOperator = nullptr;
 
@@ -189,6 +209,9 @@ protected:
     UPROPERTY(ReplicatedUsing = OnRep_AttachedPatient, VisibleAnywhere, Category = "EMR|XRay|State")
     TObjectPtr<AEMRPatient> AttachedPatient = nullptr;
 
+    UPROPERTY(ReplicatedUsing = OnRep_MovementLoopActive, VisibleAnywhere, Category = "EMR|XRay|State")
+    bool bMovementLoopActive = false;
+
     UFUNCTION()
     void OnRep_CurrentOperator();
 
@@ -203,6 +226,9 @@ protected:
 
     UFUNCTION()
     void OnRep_AttachedPatient();
+
+    UFUNCTION()
+    void OnRep_MovementLoopActive();
 
     UFUNCTION(NetMulticast, Reliable)
     void Multicast_PlayPatientEnterMontage(AEMRPatient* Patient);
@@ -238,6 +264,9 @@ private:
     void HandleAttachedPatientChanged();
     bool TryPlayAttachedPatientMontage();
     void CacheAxisBaseLocations();
+    void UpdateMovementLoopState(bool bHeadMovedThisTick, float DeltaSeconds);
+    void SetMovementLoopActive(bool bNewActive);
+    void RefreshMovementLoopAudioPlayback();
     void InitializeMonitorCapture();
     void RefreshMonitorCaptureTargets();
     void UpdateMonitorOverlay();
@@ -297,6 +326,9 @@ private:
 
     UPROPERTY(Transient)
     bool bAxisBaseCached = false;
+
+    UPROPERTY(Transient)
+    float MovementLoopIdleElapsedSeconds = 0.0f;
 
     UPROPERTY(Transient)
     TObjectPtr<USceneComponent> SeatMeshOriginalAttachParent = nullptr;

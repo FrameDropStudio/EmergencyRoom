@@ -8,6 +8,7 @@
 #include "Characters/Patient/EMRPatientData.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
 #include "Characters/Player/EMRPlayerController.h"
+#include "Components/AudioComponent.h"
 #include "Components/ArrowComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
@@ -28,6 +29,7 @@
 #include "Components/SphereComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/CanvasRenderTarget2D.h"
+#include "Engine/Attenuation.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "UI/Machines/Triage/EMRTriagePatientCard.h"
 #include "UI/Patient/EMRPatientUIController.h"
@@ -84,6 +86,12 @@ AEMRXRayMachine::AEMRXRayMachine()
     YAxisMesh->SetupAttachment(XAxisMesh);
     YAxisMesh->SetMobility(EComponentMobility::Movable);
 
+    MovementLoopAudioComponent = CreateDefaultSubobject<UAudioComponent>(TEXT("MovementLoopAudioComponent"));
+    MovementLoopAudioComponent->SetupAttachment(YAxisMesh);
+    MovementLoopAudioComponent->bAutoActivate = false;
+    MovementLoopAudioComponent->bAllowSpatialization = true;
+    MovementLoopAudioComponent->bOverrideAttenuation = true;
+
     SeatMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SeatMesh"));
     SeatMesh->SetupAttachment(GetRootComponent());
     SeatMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -138,6 +146,16 @@ void AEMRXRayMachine::BeginPlay()
 {
     Super::BeginPlay();
 
+    if (MovementLoopAudioComponent)
+    {
+        MovementLoopAudioComponent->SetSound(MovementLoopSound);
+        MovementLoopAudioComponent->bOverrideAttenuation = true;
+        MovementLoopAudioComponent->AttenuationOverrides.bAttenuate = true;
+        MovementLoopAudioComponent->AttenuationOverrides.AttenuationShape = EAttenuationShape::Sphere;
+        MovementLoopAudioComponent->AttenuationOverrides.AttenuationShapeExtents = FVector(MovementLoopHearRadius);
+        MovementLoopAudioComponent->AttenuationOverrides.FalloffDistance = 0.0f;
+    }
+
     CacheAxisBaseLocations();
     ApplyAxisOffsets();
 
@@ -161,6 +179,8 @@ void AEMRXRayMachine::BeginPlay()
         RefreshMonitorCaptureTargets();
         RefreshPatientCardWidget();
     }
+
+    RefreshMovementLoopAudioPlayback();
 }
 
 void AEMRXRayMachine::Tick(float DeltaSeconds)
@@ -210,6 +230,11 @@ void AEMRXRayMachine::Tick(float DeltaSeconds)
         UpdateHeadOffsets(DeltaSeconds);
         ValidateTargetSockets();
     }
+    else
+    {
+        MovementLoopIdleElapsedSeconds = 0.0f;
+        SetMovementLoopActive(false);
+    }
 
     if (bCompletionPending && PendingCueCount == 0 && RequiredSocketNames.Num() > 0
         && FoundSocketNames.Num() == RequiredSocketNames.Num())
@@ -228,6 +253,7 @@ void AEMRXRayMachine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
     DOREPLIFETIME(AEMRXRayMachine, YAxisOffset);
     DOREPLIFETIME(AEMRXRayMachine, FoundSocketNamesReplicated);
     DOREPLIFETIME(AEMRXRayMachine, AttachedPatient);
+    DOREPLIFETIME(AEMRXRayMachine, bMovementLoopActive);
 }
 
 bool AEMRXRayMachine::ShouldReleasePatientOnExamCompleted(FGameplayTag ExamTag) const
@@ -324,6 +350,8 @@ void AEMRXRayMachine::StopExam(AEMRPlayerCharacter* Player, bool bFromCancel)
 
     CurrentOperator = nullptr;
     MoveInputAxis = FVector2D::ZeroVector;
+    MovementLoopIdleElapsedSeconds = 0.0f;
+    SetMovementLoopActive(false);
 
     if (!bFromCancel)
     {
@@ -344,8 +372,11 @@ void AEMRXRayMachine::SetMoveInput(AEMRPlayerCharacter* Player, float InputX, fl
 
 void AEMRXRayMachine::UpdateHeadOffsets(float DeltaSeconds)
 {
+    bool bHeadMovedThisTick = false;
+
     if (MoveInputAxis.IsNearlyZero())
     {
+        UpdateMovementLoopState(false, DeltaSeconds);
         return;
     }
 
@@ -357,6 +388,61 @@ void AEMRXRayMachine::UpdateHeadOffsets(float DeltaSeconds)
         XAxisOffset = NewX;
         YAxisOffset = NewY;
         ApplyAxisOffsets();
+        bHeadMovedThisTick = true;
+    }
+
+    UpdateMovementLoopState(bHeadMovedThisTick, DeltaSeconds);
+}
+
+void AEMRXRayMachine::UpdateMovementLoopState(bool bHeadMovedThisTick, float DeltaSeconds)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (bHeadMovedThisTick)
+    {
+        MovementLoopIdleElapsedSeconds = 0.0f;
+        SetMovementLoopActive(true);
+        return;
+    }
+
+    MovementLoopIdleElapsedSeconds += DeltaSeconds;
+    if (MovementLoopIdleElapsedSeconds >= MovementLoopStopGraceSeconds)
+    {
+        SetMovementLoopActive(false);
+    }
+}
+
+void AEMRXRayMachine::SetMovementLoopActive(bool bNewActive)
+{
+    if (!HasAuthority() || bMovementLoopActive == bNewActive)
+    {
+        return;
+    }
+
+    bMovementLoopActive = bNewActive;
+    ForceNetUpdate();
+    RefreshMovementLoopAudioPlayback();
+}
+
+void AEMRXRayMachine::RefreshMovementLoopAudioPlayback()
+{
+    if (GetNetMode() == NM_DedicatedServer || !MovementLoopAudioComponent)
+    {
+        return;
+    }
+
+    MovementLoopAudioComponent->SetSound(MovementLoopSound);
+
+    if (bMovementLoopActive && MovementLoopSound)
+    {
+        MovementLoopAudioComponent->FadeIn(MovementLoopFadeInSeconds, 1.0f, 0.0f);
+    }
+    else if (MovementLoopAudioComponent->IsPlaying())
+    {
+        MovementLoopAudioComponent->FadeOut(MovementLoopFadeOutSeconds, 0.0f);
     }
 }
 
@@ -927,6 +1013,8 @@ void AEMRXRayMachine::ResetExamState(bool bKeepOperator)
     ApplyAxisOffsets();
 
     MoveInputAxis = FVector2D::ZeroVector;
+    MovementLoopIdleElapsedSeconds = 0.0f;
+    SetMovementLoopActive(false);
     CachedOperatorController.Reset();
 }
 
@@ -1076,6 +1164,11 @@ void AEMRXRayMachine::OnRep_FoundSocketNames()
 void AEMRXRayMachine::OnRep_AttachedPatient()
 {
     HandleAttachedPatientChanged();
+}
+
+void AEMRXRayMachine::OnRep_MovementLoopActive()
+{
+    RefreshMovementLoopAudioPlayback();
 }
 
 void AEMRXRayMachine::HandleAttachedPatientChanged()
