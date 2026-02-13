@@ -8,25 +8,6 @@
 #include "Components/WidgetComponent.h"
 #include "UI/Interaction/EMRInteractableNameWidget.h"
 
-namespace
-{
-    static constexpr TCHAR OutlineLogPrefix[] = TEXT("[OutlineDebug]");
-
-    const TCHAR* OutlineProfileToString(const EEMRInteractableOutlineProfile Profile)
-    {
-        switch (Profile)
-        {
-        case EEMRInteractableOutlineProfile::GAInteract:
-            return TEXT("GAInteract");
-        case EEMRInteractableOutlineProfile::ConfirmInput:
-            return TEXT("ConfirmInput");
-        case EEMRInteractableOutlineProfile::None:
-        default:
-            return TEXT("None");
-        }
-    }
-}
-
 UEMRInteractableComponent::UEMRInteractableComponent()
 {
     PrimaryComponentTick.bCanEverTick = false;
@@ -38,13 +19,6 @@ UEMRInteractableComponent::UEMRInteractableComponent()
 void UEMRInteractableComponent::BeginPlay()
 {
     Super::BeginPlay();
-
-    UE_LOG(LogTemp, Warning, TEXT("%s BeginPlay owner=%s profile=%s override=%d customStencil=%d"),
-        OutlineLogPrefix,
-        *GetNameSafe(GetOwner()),
-        OutlineProfileToString(OutlineProfile),
-        bOverrideOutlineStencil ? 1 : 0,
-        CustomDepthStencilValue);
 
     if (DisplayName.IsEmpty() && GetOwner())
     {
@@ -72,34 +46,15 @@ void UEMRInteractableComponent::SetDisplayName(const FText& InDisplayName)
 
 int32 UEMRInteractableComponent::GetCustomDepthStencilValue() const
 {
-    const int32 ResolvedStencil = ResolveOutlineStencilValue();
-    UE_LOG(LogTemp, Warning, TEXT("%s GetCustomDepthStencilValue owner=%s resolvedStencil=%d profile=%s override=%d customStencil=%d"),
-        OutlineLogPrefix,
-        *GetNameSafe(GetOwner()),
-        ResolvedStencil,
-        OutlineProfileToString(OutlineProfile),
-        bOverrideOutlineStencil ? 1 : 0,
-        CustomDepthStencilValue);
-    return ResolvedStencil;
+    return ResolveOutlineStencilValue();
 }
 
 
 void UEMRInteractableComponent::ApplyHighlight()
 {
-    UE_LOG(LogTemp, Warning, TEXT("%s ApplyHighlight begin owner=%s profile=%s override=%d customStencil=%d"),
-        OutlineLogPrefix,
-        *GetNameSafe(GetOwner()),
-        OutlineProfileToString(OutlineProfile),
-        bOverrideOutlineStencil ? 1 : 0,
-        CustomDepthStencilValue);
-
     const int32 StencilValue = ResolveOutlineStencilValue();
     if (StencilValue <= 0)
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s ApplyHighlight skip owner=%s reason=resolved_stencil_non_positive stencil=%d"),
-            OutlineLogPrefix,
-            *GetNameSafe(GetOwner()),
-            StencilValue);
         ClearHighlight();
         return;
     }
@@ -107,11 +62,6 @@ void UEMRInteractableComponent::ApplyHighlight()
     if (AActor* Owner = GetOwner())
     {
         TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(Owner);
-        UE_LOG(LogTemp, Warning, TEXT("%s ApplyHighlight owner=%s primitiveCount=%d stencil=%d"),
-            OutlineLogPrefix,
-            *GetNameSafe(Owner),
-            PrimitiveComponents.Num(),
-            StencilValue);
 
         for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
         {
@@ -122,35 +72,18 @@ void UEMRInteractableComponent::ApplyHighlight()
 
             PrimitiveComponent->SetRenderCustomDepth(true);
             PrimitiveComponent->SetCustomDepthStencilValue(StencilValue);
-
-            UE_LOG(LogTemp, Warning, TEXT("%s ApplyHighlight component=%s renderCustomDepth=%d stencil=%d"),
-                OutlineLogPrefix,
-                *GetNameSafe(PrimitiveComponent),
-                PrimitiveComponent->bRenderCustomDepth ? 1 : 0,
-                PrimitiveComponent->CustomDepthStencilValue);
         }
-    }
-    else
-    {
-        UE_LOG(LogTemp, Warning, TEXT("%s ApplyHighlight skip reason=no_owner"), OutlineLogPrefix);
     }
 
     OnInteractableHoverChanged.Broadcast(true);
-    UE_LOG(LogTemp, Warning, TEXT("%s ApplyHighlight end owner=%s"), OutlineLogPrefix, *GetNameSafe(GetOwner()));
 }
 
 
 void UEMRInteractableComponent::ClearHighlight()
 {
-    UE_LOG(LogTemp, Warning, TEXT("%s ClearHighlight begin owner=%s"), OutlineLogPrefix, *GetNameSafe(GetOwner()));
-
     if (AActor* Owner = GetOwner())
     {
         TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(Owner);
-        UE_LOG(LogTemp, Warning, TEXT("%s ClearHighlight owner=%s primitiveCount=%d"),
-            OutlineLogPrefix,
-            *GetNameSafe(Owner),
-            PrimitiveComponents.Num());
 
         for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
         {
@@ -160,19 +93,10 @@ void UEMRInteractableComponent::ClearHighlight()
             }
 
             PrimitiveComponent->SetRenderCustomDepth(false);
-            UE_LOG(LogTemp, Warning, TEXT("%s ClearHighlight component=%s renderCustomDepth=%d"),
-                OutlineLogPrefix,
-                *GetNameSafe(PrimitiveComponent),
-                PrimitiveComponent->bRenderCustomDepth ? 1 : 0);
         }
-    }
-    else
-    {
-        UE_LOG(LogTemp, Warning, TEXT("%s ClearHighlight skip reason=no_owner"), OutlineLogPrefix);
     }
 
     OnInteractableHoverChanged.Broadcast(false);
-    UE_LOG(LogTemp, Warning, TEXT("%s ClearHighlight end owner=%s"), OutlineLogPrefix, *GetNameSafe(GetOwner()));
 }
 
 
@@ -259,21 +183,9 @@ void UEMRInteractableComponent::RefreshNameWidgetText()
 
 int32 UEMRInteractableComponent::ResolveOutlineStencilValue() const
 {
-    UE_LOG(LogTemp, Warning, TEXT("%s ResolveOutlineStencilValue begin owner=%s profile=%s override=%d customStencil=%d"),
-        OutlineLogPrefix,
-        *GetNameSafe(GetOwner()),
-        OutlineProfileToString(OutlineProfile),
-        bOverrideOutlineStencil ? 1 : 0,
-        CustomDepthStencilValue);
-
     if (bOverrideOutlineStencil)
     {
-        const int32 ClampedValue = FMath::Clamp(CustomDepthStencilValue, 0, 255);
-        UE_LOG(LogTemp, Warning, TEXT("%s ResolveOutlineStencilValue result owner=%s source=override stencil=%d"),
-            OutlineLogPrefix,
-            *GetNameSafe(GetOwner()),
-            ClampedValue);
-        return ClampedValue;
+        return FMath::Clamp(CustomDepthStencilValue, 0, 255);
     }
 
     int32 ResolvedValue = 0;
@@ -291,9 +203,5 @@ int32 UEMRInteractableComponent::ResolveOutlineStencilValue() const
         break;
     }
 
-    UE_LOG(LogTemp, Warning, TEXT("%s ResolveOutlineStencilValue result owner=%s source=profile stencil=%d"),
-        OutlineLogPrefix,
-        *GetNameSafe(GetOwner()),
-        ResolvedValue);
     return ResolvedValue;
 }

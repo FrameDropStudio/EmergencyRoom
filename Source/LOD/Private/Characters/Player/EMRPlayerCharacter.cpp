@@ -75,8 +75,7 @@
 #include "LOD/EMRCollisionChannels.h"
 #include "ProximityVoiceLocalPlayerSubsystem.h"
 
-#define EMR_CONFIRM_LOG(Verbosity, Format, ...) UE_CLOG(false, LogTemp, Verbosity, TEXT("[ConfirmDebug] " Format), ##__VA_ARGS__)
-#define EMR_OUTLINE_LOG(Format, ...) UE_LOG(LogTemp, Warning, TEXT("[OutlineDebug] " Format), ##__VA_ARGS__)
+#define EMR_CONFIRM_LOG(...)
 
 namespace
 {
@@ -1237,24 +1236,12 @@ void AEMRPlayerCharacter::HandlePushToTalkCompleted(const FInputActionValue& Inp
 
 void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
 {
-    EMR_OUTLINE_LOG("HandleInteractableTargetChanged begin player=%s previous=%s new=%s",
-        *GetNameSafe(this),
-        *GetNameSafe(PreviousInteractableTarget.Get()),
-        *GetNameSafe(NewTarget));
-
     if (PreviousInteractableTarget.IsValid())
     {
         if (UEMRInteractableComponent* PreviousInteractableComponent = PreviousInteractableTarget->FindComponentByClass<UEMRInteractableComponent>())
         {
-            EMR_OUTLINE_LOG("HandleInteractableTargetChanged clearing_previous target=%s",
-                *GetNameSafe(PreviousInteractableTarget.Get()));
             PreviousInteractableComponent->ClearHighlight();
             PreviousInteractableComponent->HideNameWidget();
-        }
-        else
-        {
-            EMR_OUTLINE_LOG("HandleInteractableTargetChanged previous_missing_component target=%s",
-                *GetNameSafe(PreviousInteractableTarget.Get()));
         }
     }
 
@@ -1262,14 +1249,11 @@ void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
 
     if (!IsValid(NewTarget))
     {
-        EMR_OUTLINE_LOG("HandleInteractableTargetChanged end reason=new_target_invalid");
         return;
     }
 
     if (!NewTarget->GetClass()->ImplementsInterface(UEMRInteractableInterface::StaticClass()))
     {
-        EMR_OUTLINE_LOG("HandleInteractableTargetChanged end reason=target_not_interactable_interface target=%s",
-            *GetNameSafe(NewTarget));
         return;
     }
 
@@ -1278,24 +1262,13 @@ void AEMRPlayerCharacter::HandleInteractableTargetChanged(AActor* NewTarget)
         if (InteractableComponent->GetOutlineProfile() == EEMRInteractableOutlineProfile::GAInteract
             && IsGAInteractTargetCurrentlyActiveInteraction(NewTarget))
         {
-            EMR_OUTLINE_LOG("HandleInteractableTargetChanged suppress_feedback_for_active_ga_interact_target target=%s",
-                *GetNameSafe(NewTarget));
             InteractableComponent->ClearHighlight();
             InteractableComponent->HideNameWidget();
             return;
         }
 
-        EMR_OUTLINE_LOG("HandleInteractableTargetChanged applying_highlight target=%s",
-            *GetNameSafe(NewTarget));
         InteractableComponent->ApplyHighlight();
         InteractableComponent->ShowNameWidget();
-        EMR_OUTLINE_LOG("HandleInteractableTargetChanged end success target=%s",
-            *GetNameSafe(NewTarget));
-    }
-    else
-    {
-        EMR_OUTLINE_LOG("HandleInteractableTargetChanged end reason=missing_interactable_component target=%s",
-            *GetNameSafe(NewTarget));
     }
 }
 

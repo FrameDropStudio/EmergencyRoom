@@ -81,16 +81,12 @@ void UEMRCarryableComponent::AttachToMesh(USkeletalMeshComponent* TargetMesh, co
 {
     if (!GetOwner() || !TargetMesh)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][Carryable] AttachToMesh aborted owner=%s targetMesh=%s socket=%s"),
-            *GetNameSafe(GetOwner()), *GetNameSafe(TargetMesh), *SocketName.ToString());
-        return;
+                return;
     }
 
     if (!TargetMesh->DoesSocketExist(SocketName))
     {
-        UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][Carryable] AttachToMesh missing socket owner=%s targetMesh=%s socket=%s"),
-            *GetNameSafe(GetOwner()), *GetNameSafe(TargetMesh), *SocketName.ToString());
-        return;
+                return;
     }
 
     CurrentCarrierActor = TargetMesh->GetOwner();
@@ -115,13 +111,7 @@ void UEMRCarryableComponent::AttachToMesh(USkeletalMeshComponent* TargetMesh, co
     OwnerActor->SetReplicateMovement(false);
 
     UE_LOG(LogTemp, Verbose, TEXT("[Carryable] AttachToMesh result: %s"), bAttached ? TEXT("Success") : TEXT("Fail"));
-    UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][Carryable] AttachToMesh owner=%s carrier=%s mesh=%s socket=%s attached=%d"),
-        *GetNameSafe(OwnerActor),
-        *GetNameSafe(CurrentCarrierActor),
-        *GetNameSafe(TargetMesh),
-        *SocketName.ToString(),
-        bAttached ? 1 : 0);
-
+    
     ApplyLocalCarrierMeshVisibility();
 }
 
@@ -131,8 +121,7 @@ void UEMRCarryableComponent::DropAtLocation(const FVector& TargetLocation)
     AActor* OwnerActor = GetOwner();
     if (!OwnerActor)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][Carryable] DropAtLocation aborted: no owner"));
-        return;
+                return;
     }
 
     if (SimulatedComponent)
@@ -155,9 +144,7 @@ void UEMRCarryableComponent::DropAtLocation(const FVector& TargetLocation)
     CurrentCarrierActor = nullptr;
     CurrentCarrierSocketName = NAME_None;
 
-    UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][Carryable] DropAtLocation owner=%s target=%s locked=%d"),
-        *GetNameSafe(OwnerActor), *TargetLocation.ToCompactString(), bLockedInPlace ? 1 : 0);
-    OwnerActor->ForceNetUpdate();
+        OwnerActor->ForceNetUpdate();
 }
 
 void UEMRCarryableComponent::SetLockedInPlace(bool bLocked)
@@ -170,9 +157,7 @@ void UEMRCarryableComponent::SetLockedInPlace(bool bLocked)
     bLockedInPlace = bLocked;
     ApplyCarryState();
     UpdateCollisionResponses();
-    UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][Carryable] SetLockedInPlace owner=%s locked=%d carried=%d"),
-        *GetNameSafe(GetOwner()), bLockedInPlace ? 1 : 0, bIsCarried ? 1 : 0);
-}
+    }
 
 
 bool UEMRCarryableComponent::BuildPlaceObjectEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData) const
@@ -266,17 +251,13 @@ void UEMRCarryableComponent::OnRep_Carried()
         CurrentCarrierActor = nullptr;
         CurrentCarrierSocketName = NAME_None;
         UpdateCollisionResponses();
-        UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][Carryable] OnRep_Carried dropped owner=%s locked=%d"),
-            *GetNameSafe(GetOwner()), bLockedInPlace ? 1 : 0);
-        return;
+                return;
     }
 
     if (!CurrentCarrierActor || CurrentCarrierSocketName.IsNone())
     {
         UE_LOG(LogTemp, Warning, TEXT("[Carryable] OnRep_Carried missing carrier info"));
-        UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][Carryable] OnRep_Carried missing carrier owner=%s carrier=%s socket=%s"),
-            *GetNameSafe(GetOwner()), *GetNameSafe(CurrentCarrierActor), *CurrentCarrierSocketName.ToString());
-        return;
+                return;
     }
 
     USkeletalMeshComponent* CarrierMesh = FindCarrierMesh(*CurrentCarrierActor, CurrentCarrierSocketName);
@@ -284,17 +265,13 @@ void UEMRCarryableComponent::OnRep_Carried()
     if (!CarrierMesh)
     {
         UE_LOG(LogTemp, Warning, TEXT("[Carryable] OnRep_Carried missing carrier mesh"));
-        UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][Carryable] OnRep_Carried missing mesh owner=%s carrier=%s socket=%s"),
-            *GetNameSafe(GetOwner()), *GetNameSafe(CurrentCarrierActor), *CurrentCarrierSocketName.ToString());
-        return;
+                return;
     }
 
     if (!CarrierMesh->DoesSocketExist(CurrentCarrierSocketName))
     {
         UE_LOG(LogTemp, Warning, TEXT("[Carryable] OnRep_Carried missing socket %s"), *CurrentCarrierSocketName.ToString());
-        UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][Carryable] OnRep_Carried socket missing owner=%s carrier=%s mesh=%s socket=%s"),
-            *GetNameSafe(GetOwner()), *GetNameSafe(CurrentCarrierActor), *GetNameSafe(CarrierMesh), *CurrentCarrierSocketName.ToString());
-        return;
+                return;
     }
 
 	if (SimulatedComponent)
@@ -306,9 +283,7 @@ void UEMRCarryableComponent::OnRep_Carried()
     {
         const bool bAttached = OwnerActor->AttachToComponent(CarrierMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, CurrentCarrierSocketName);
         OwnerActor->SetReplicateMovement(false);
-        UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][Carryable] OnRep_Carried attached owner=%s carrier=%s mesh=%s socket=%s attached=%d"),
-            *GetNameSafe(OwnerActor), *GetNameSafe(CurrentCarrierActor), *GetNameSafe(CarrierMesh), *CurrentCarrierSocketName.ToString(), bAttached ? 1 : 0);
-    }
+            }
 
     ApplyLocalCarrierMeshVisibility();
 }
@@ -317,9 +292,7 @@ void UEMRCarryableComponent::OnRep_LockedInPlace()
 {
     ApplyCarryState();
     UpdateCollisionResponses();
-    UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][Carryable] OnRep_LockedInPlace owner=%s locked=%d carried=%d"),
-        *GetNameSafe(GetOwner()), bLockedInPlace ? 1 : 0, bIsCarried ? 1 : 0);
-}
+    }
 
 void UEMRCarryableComponent::ApplyLocalCarrierMeshVisibility()
 {

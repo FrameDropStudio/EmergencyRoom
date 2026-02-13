@@ -155,38 +155,28 @@ bool AEMRItemActor::Pickup(USkeletalMeshComponent* HandMesh)
 {
 	if (!HasAuthority() || !CarryableComponent || !HandMesh)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][ItemActor] Pickup aborted item=%s authority=%d carryable=%d handMesh=%s"),
-			*GetNameSafe(this), HasAuthority() ? 1 : 0, CarryableComponent ? 1 : 0, *GetNameSafe(HandMesh));
-		return false;
+				return false;
 	}
 
 	if (CarryableComponent->IsCarried())
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][ItemActor] Pickup ignored already carried item=%s parent=%s"),
-			*GetNameSafe(this), *GetNameSafe(GetAttachParentActor()));
-		return false;
+				return false;
 	}
 
 	const FName CarrySocketName = GetHandSocketName();
 	if (CarrySocketName.IsNone())
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][ItemActor] Pickup aborted item=%s reason=invalid_socket"),
-			*GetNameSafe(this));
-		return false;
+				return false;
 	}
 	
-	UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][ItemActor] Pickup begin item=%s handMesh=%s socket=%s"),
-		*GetNameSafe(this), *GetNameSafe(HandMesh), *CarrySocketName.ToString());
-	CarryableComponent->AttachToHand(HandMesh, CarrySocketName);
+		CarryableComponent->AttachToHand(HandMesh, CarrySocketName);
 
 	if (StaticMeshComponent)
 	{
 		StaticMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	}
 
-	UE_LOG(LogTemp, Warning, TEXT("[ConfirmDebug][ItemActor] Pickup end item=%s nowParent=%s"),
-		*GetNameSafe(this), *GetNameSafe(GetAttachParentActor()));
-
+	
 	return true;
 }
 

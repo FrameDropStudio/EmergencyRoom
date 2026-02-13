@@ -132,6 +132,14 @@ public:
 private:
     TMap<FGameplayTag, TArray<AEMRPatient*>> ExamQueueMap;
 
+    TArray<FGameplayTag> GetQueuedExamTagsForPatient(AEMRPatient* Patient) const;
+    FGameplayTag ResolveDeterministicNextMachineQueuedExam(AEMRPatient* Patient) const;
+    void ClearStaleMachineAssignmentsForPatient(AEMRPatient* Patient, const FGameplayTag& PreserveMachineTag) const;
+    void DispatchNextQueuedExamIntent(AEMRPatient* Patient, const FGameplayTag& CompletedExamTag, bool bLabOnlyRemaining);
+    bool IsMachineTypeCurrentlyAvailable(const FGameplayTag& MachineTypeTag, const AEMRPatient* Patient = nullptr) const;
+    AEMRBaseMachine* FindMachineAssignedToPatient(const FGameplayTag& MachineTypeTag, const AEMRPatient* Patient) const;
+    bool IsLabAnalyzerExamTag(const FGameplayTag& ExamTag) const;
+
     void ApplyQueueTagToPatient(AEMRPatient* Patient, FGameplayTag ExamTag);
 
     void RemoveQueueTagFromPatient(AEMRPatient* Patient, FGameplayTag ExamTag);
