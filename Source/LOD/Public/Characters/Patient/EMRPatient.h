@@ -16,6 +16,7 @@ class UEMRPatientData;
 class UEMRDifficultyTuningData;
 class UStaticMesh;
 class UStaticMeshComponent;
+class AEMRBaseMachine;
 
 UCLASS()
 class AEMRPatient : public ACharacter, public IAbilitySystemInterface, public IEMRInteractableInterface
@@ -74,6 +75,15 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
     UStaticMeshComponent* GetUltrasoundSkinProxyComponent() const { return UltrasoundSkinProxyComponent; }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient|Routing")
+    AEMRBaseMachine* GetCurrentAssignedMachine() const { return CurrentAssignedMachine; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient|Routing")
+    AEMRBaseMachine* GetNextMachineOnList() const { return NextMachineOnList; }
+
+    void SetCurrentAssignedMachine(AEMRBaseMachine* InMachine);
+    void SetNextMachineOnList(AEMRBaseMachine* InMachine);
+
     float GetCachedMoneyReward() const { return CachedMoneyReward; }
     float GetCachedReputationReward() const { return CachedReputationReward; }
     bool HasCachedRewards() const { return bHasCachedRewards; }
@@ -127,6 +137,12 @@ private:
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
     TObjectPtr<UEMRInteractableComponent> InteractableComponent;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Replicated, Category = "EMR|Patient|Routing", meta = (AllowPrivateAccess = "true"))
+    TObjectPtr<AEMRBaseMachine> CurrentAssignedMachine = nullptr;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Replicated, Category = "EMR|Patient|Routing", meta = (AllowPrivateAccess = "true"))
+    TObjectPtr<AEMRBaseMachine> NextMachineOnList = nullptr;
 
 	UPROPERTY(Replicated)
 	bool bCanReceiveTreatment = false;

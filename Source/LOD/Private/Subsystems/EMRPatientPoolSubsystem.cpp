@@ -8,10 +8,12 @@
 #include "Framework/EMRAssetManager.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "Subsystems/EMRSubsystemConfig.h"
+#include "Subsystems/EMRExamQueueSubsystem.h"
 #include "GameFramework/Actor.h"
 #include "Environment/EMRWaitingRoomArea.h"
 #include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "Framework/EMRNightShiftGameState.h"
+#include "Interaction/EMRBaseMachine.h"
 #include "Engine/AssetManager.h"
 #include "EngineUtils.h"
 
@@ -202,6 +204,39 @@ void UEMRPatientPoolSubsystem::ReleasePatient(AEMRPatient* Patient)
                 {
                     Manager->RemovePatientFromQueue(Patient);
                     break;
+                }
+            }
+        }
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        if (UGameInstance* GameInstance = World->GetGameInstance())
+        {
+            if (UEMRExamQueueSubsystem* ExamQueueSubsystem = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
+            {
+                UE_LOG(LogTemp, Warning, TEXT("[ExamRoutingDebug] Pool release queue cleanup: patient=%s"), *GetNameSafe(Patient));
+                ExamQueueSubsystem->RemovePatientFromAllQueues(Patient);
+            }
+        }
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        for (TActorIterator<AEMRBaseMachine> It(World); It; ++It)
+        {
+            if (AEMRBaseMachine* Machine = *It)
+            {
+                if (Machine->GetAssignedPatient() == Patient)
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("[ExamRoutingDebug] Pool release machine cleanup: patient=%s machine=%s machineTag=%s"),
+                        *GetNameSafe(Patient),
+                        *GetNameSafe(Machine),
+                        *Machine->GetMachineTypeTag().ToString());
+                    Machine->ClearOccupiedPatient(Patient);
                 }
             }
         }

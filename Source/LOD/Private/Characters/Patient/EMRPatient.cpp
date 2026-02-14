@@ -70,6 +70,8 @@ void AEMRPatient::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& Ou
         DOREPLIFETIME(ThisClass, FullName);
         DOREPLIFETIME(ThisClass, Age);
         DOREPLIFETIME(ThisClass, BloodType);
+        DOREPLIFETIME(ThisClass, CurrentAssignedMachine);
+        DOREPLIFETIME(ThisClass, NextMachineOnList);
 }
 
 
@@ -581,6 +583,26 @@ void AEMRPatient::SetSpawnVisualSimulationEnabled(const bool bEnabled)
     }
 }
 
+void AEMRPatient::SetCurrentAssignedMachine(AEMRBaseMachine* InMachine)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    CurrentAssignedMachine = InMachine;
+}
+
+void AEMRPatient::SetNextMachineOnList(AEMRBaseMachine* InMachine)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    NextMachineOnList = InMachine;
+}
+
 
 void AEMRPatient::ResetForPooling()
 {
@@ -620,6 +642,8 @@ void AEMRPatient::ResetForPooling()
         FullName = FText();
         Age = 0;
         BloodType = FGameplayTag::EmptyTag;
+        CurrentAssignedMachine = nullptr;
+        NextMachineOnList = nullptr;
         bHasCachedRewards = false;
         CachedMoneyReward = 0.0f;
         CachedReputationReward = 0.0f;

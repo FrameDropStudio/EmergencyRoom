@@ -10,6 +10,7 @@
 #include "Subsystems/EMRTreatmentSubsystem.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Patient/EMRPatientData.h"
+#include "Interaction/EMRBaseMachine.h"
 #include "Interaction/EMRTreatmentBed.h"
 #include "Data/EMRExamRequirementsForPathologyMapping.h"
 #include "Data/EMRExamQueueMapping.h"
@@ -374,7 +375,7 @@ namespace EMRPatientFlowAllActionsTests
 		return false;
 	}
 
-	static AEMRPatient* SpawnAndInitializePatient(UWorld* World, const UEMRPatientData* PatientData, FAutomationTestBase& Test)
+	static AEMRPatient* SpawnAndInitializePatient(UWorld* World, const UEMRPatientData* PatientData, FAutomationTestBase& Test, const FVector& SpawnLocation = FVector::ZeroVector)
 	{
 		if (!World || !PatientData)
 		{
@@ -384,7 +385,7 @@ namespace EMRPatientFlowAllActionsTests
 		FActorSpawnParameters SpawnParams;
 		SpawnParams.ObjectFlags = RF_Transient;
 		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		AEMRPatient* Patient = World->SpawnActor<AEMRPatient>(AEMRPatient::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+		AEMRPatient* Patient = World->SpawnActor<AEMRPatient>(AEMRPatient::StaticClass(), SpawnLocation, FRotator::ZeroRotator, SpawnParams);
 		if (!Patient)
 		{
 			Test.AddError(TEXT("Failed to spawn AEMRPatient."));
@@ -393,6 +394,62 @@ namespace EMRPatientFlowAllActionsTests
 
 		Patient->InitializeFromPatientData(PatientData);
 		return Patient;
+	}
+
+	static bool SetMachineTypeTagOnMachine(AEMRBaseMachine* Machine, const FGameplayTag& MachineTag, FAutomationTestBase& Test)
+	{
+		if (!Machine || !MachineTag.IsValid())
+		{
+			return false;
+		}
+
+		FProperty* MachineTypeTagProperty = AEMRBaseMachine::StaticClass()->FindPropertyByName(TEXT("MachineTypeTag"));
+		FStructProperty* MachineTypeTagStructProperty = CastField<FStructProperty>(MachineTypeTagProperty);
+		if (!MachineTypeTagStructProperty)
+		{
+			Test.AddError(TEXT("AEMRBaseMachine.MachineTypeTag property was not found through reflection."));
+			return false;
+		}
+
+		FGameplayTag* MachineTypeTagValue = MachineTypeTagStructProperty->ContainerPtrToValuePtr<FGameplayTag>(Machine);
+		if (!MachineTypeTagValue)
+		{
+			Test.AddError(TEXT("Could not access AEMRBaseMachine.MachineTypeTag value."));
+			return false;
+		}
+
+		*MachineTypeTagValue = MachineTag;
+		return true;
+	}
+
+	static AEMRBaseMachine* SpawnMachineWithTag(
+		UWorld* World,
+		const FGameplayTag& MachineTag,
+		const FVector& SpawnLocation,
+		FAutomationTestBase& Test)
+	{
+		if (!World || !MachineTag.IsValid())
+		{
+			return nullptr;
+		}
+
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.ObjectFlags = RF_Transient;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AEMRBaseMachine* Machine = World->SpawnActor<AEMRBaseMachine>(AEMRBaseMachine::StaticClass(), SpawnLocation, FRotator::ZeroRotator, SpawnParams);
+		if (!Machine)
+		{
+			Test.AddError(TEXT("Failed to spawn test machine actor."));
+			return nullptr;
+		}
+
+		if (!SetMachineTypeTagOnMachine(Machine, MachineTag, Test))
+		{
+			Machine->Destroy();
+			return nullptr;
+		}
+
+		return Machine;
 	}
 }
 
@@ -877,6 +934,320 @@ bool FEMRPatientFlowAllActionsNegativeInvalidTreatmentTest::RunTest(const FStrin
 		PatientASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving));
 
 	TreatmentSubsystem->HandlePatientAbandonment(Patient);
+	Patient->Destroy();
+	WorldWrapper.ForwardErrorMessages(this);
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FEMRPatientFlowAllActionsRoutingCompleteExamAvailableAlternativeTest,
+	"Project.PatientFlow.AllActions.Routing.CompleteExamUsesAvailableAlternative",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEMRPatientFlowAllActionsRoutingCompleteExamAvailableAlternativeTest::RunTest(const FString& Parameters)
+{
+	(void)Parameters;
+	AddExpectedError(TEXT("String Table not found"), EAutomationExpectedErrorFlags::Contains, 1);
+
+	const UEMRSubsystemConfig* SubsystemConfig = nullptr;
+	TArray<const UEMRPatientData*> Patients;
+	if (!EMRPatientFlowAllActionsTests::LoadCoreAssets(*this, SubsystemConfig, Patients))
+	{
+		return false;
+	}
+
+	const UEMRPatientData* TemplatePatientData = EMRPatientFlowAllActionsTests::GetAnyPatientData(Patients);
+	if (!TemplatePatientData)
+	{
+		AddError(TEXT("No patient template available for routing test."));
+		return false;
+	}
+
+	FTestWorldWrapper WorldWrapper;
+	if (!WorldWrapper.CreateTestWorld(EWorldType::Game))
+	{
+		AddError(TEXT("Failed to create test world."));
+		return false;
+	}
+
+	UWorld* World = WorldWrapper.GetTestWorld();
+	if (!World || !World->GetGameInstance())
+	{
+		AddError(TEXT("Test world or game instance is invalid."));
+		return false;
+	}
+
+	UEMRExamQueueSubsystem* ExamQueueSubsystem = World->GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
+	if (!ExamQueueSubsystem)
+	{
+		AddError(TEXT("Exam queue subsystem is missing."));
+		return false;
+	}
+
+	const FGameplayTag UltrasoundMachineTag = ExamQueueSubsystem->GetMachineTagForExam(EMRTags::Abilities::Exam::Ultrasound);
+	const FGameplayTag CTMachineTag = ExamQueueSubsystem->GetMachineTagForExam(EMRTags::Abilities::Exam::CTScan);
+	const FGameplayTag XRayMachineTag = ExamQueueSubsystem->GetMachineTagForExam(EMRTags::Abilities::Exam::XRay);
+	if (!UltrasoundMachineTag.IsValid() || !CTMachineTag.IsValid() || !XRayMachineTag.IsValid())
+	{
+		AddError(TEXT("Could not resolve one or more machine tags for exam routing test."));
+		return false;
+	}
+
+	AEMRBaseMachine* UltrasoundMachine = EMRPatientFlowAllActionsTests::SpawnMachineWithTag(World, UltrasoundMachineTag, FVector(100.f, 0.f, 0.f), *this);
+	AEMRBaseMachine* CTMachine = EMRPatientFlowAllActionsTests::SpawnMachineWithTag(World, CTMachineTag, FVector(300.f, 0.f, 0.f), *this);
+	AEMRBaseMachine* XRayMachine = EMRPatientFlowAllActionsTests::SpawnMachineWithTag(World, XRayMachineTag, FVector(600.f, 0.f, 0.f), *this);
+	if (!UltrasoundMachine || !CTMachine || !XRayMachine)
+	{
+		return false;
+	}
+
+	if (!WorldWrapper.BeginPlayInTestWorld())
+	{
+		WorldWrapper.ForwardErrorMessages(this);
+		AddError(TEXT("Failed to begin play for routing test world."));
+		return false;
+	}
+
+	AEMRPatient* CTBlocker = EMRPatientFlowAllActionsTests::SpawnAndInitializePatient(World, TemplatePatientData, *this, FVector(900.f, 0.f, 0.f));
+	AEMRPatient* XRayBlocker = EMRPatientFlowAllActionsTests::SpawnAndInitializePatient(World, TemplatePatientData, *this, FVector(950.f, 0.f, 0.f));
+	AEMRPatient* Patient = EMRPatientFlowAllActionsTests::SpawnAndInitializePatient(World, TemplatePatientData, *this, FVector::ZeroVector);
+	if (!CTBlocker || !XRayBlocker || !Patient)
+	{
+		AddError(TEXT("Failed to spawn one or more patients for routing test."));
+		return false;
+	}
+
+	CTMachine->SetOccupiedByPatient(CTBlocker);
+	XRayMachine->SetOccupiedByPatient(XRayBlocker);
+
+	TArray<FGameplayTag> ExamSequence;
+	ExamSequence.Add(EMRTags::Abilities::Exam::Ultrasound);
+	ExamSequence.Add(EMRTags::Abilities::Exam::CTScan);
+	ExamSequence.Add(EMRTags::Abilities::Exam::XRay);
+
+	ExamQueueSubsystem->AddPatientToExamQueue(Patient, ExamSequence);
+	WorldWrapper.TickTestWorld();
+
+	TestTrue(TEXT("Patient should initially be assigned to Ultrasound machine."), UltrasoundMachine->GetAssignedPatient() == Patient);
+
+	XRayMachine->ClearOccupiedPatient(XRayBlocker);
+	ExamQueueSubsystem->CompleteExamForPatient(Patient, EMRTags::Abilities::Exam::Ultrasound, true);
+	WorldWrapper.TickTestWorld();
+
+	TestTrue(TEXT("Patient should be assigned to XRay when CTScan is occupied and XRay is free."), XRayMachine->GetAssignedPatient() == Patient);
+	TestTrue(TEXT("CTScan should remain occupied by blocker patient."), CTMachine->GetAssignedPatient() == CTBlocker);
+
+	ExamQueueSubsystem->RemovePatientFromAllQueues(Patient);
+	CTMachine->ClearOccupiedPatient(CTBlocker);
+	XRayMachine->ClearOccupiedPatient(Patient);
+	UltrasoundMachine->ClearOccupiedPatient(Patient);
+
+	Patient->Destroy();
+	CTBlocker->Destroy();
+	XRayBlocker->Destroy();
+	WorldWrapper.ForwardErrorMessages(this);
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FEMRPatientFlowAllActionsRoutingNearestAvailableExamTest,
+	"Project.PatientFlow.AllActions.Routing.ChoosesNearestAvailableExam",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEMRPatientFlowAllActionsRoutingNearestAvailableExamTest::RunTest(const FString& Parameters)
+{
+	(void)Parameters;
+	AddExpectedError(TEXT("String Table not found"), EAutomationExpectedErrorFlags::Contains, 1);
+
+	const UEMRSubsystemConfig* SubsystemConfig = nullptr;
+	TArray<const UEMRPatientData*> Patients;
+	if (!EMRPatientFlowAllActionsTests::LoadCoreAssets(*this, SubsystemConfig, Patients))
+	{
+		return false;
+	}
+
+	const UEMRPatientData* TemplatePatientData = EMRPatientFlowAllActionsTests::GetAnyPatientData(Patients);
+	if (!TemplatePatientData)
+	{
+		AddError(TEXT("No patient template available for nearest routing test."));
+		return false;
+	}
+
+	FTestWorldWrapper WorldWrapper;
+	if (!WorldWrapper.CreateTestWorld(EWorldType::Game))
+	{
+		AddError(TEXT("Failed to create test world."));
+		return false;
+	}
+
+	UWorld* World = WorldWrapper.GetTestWorld();
+	if (!World || !World->GetGameInstance())
+	{
+		AddError(TEXT("Test world or game instance is invalid."));
+		return false;
+	}
+
+	UEMRExamQueueSubsystem* ExamQueueSubsystem = World->GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
+	if (!ExamQueueSubsystem)
+	{
+		AddError(TEXT("Exam queue subsystem is missing."));
+		return false;
+	}
+
+	const FGameplayTag UltrasoundMachineTag = ExamQueueSubsystem->GetMachineTagForExam(EMRTags::Abilities::Exam::Ultrasound);
+	const FGameplayTag CTMachineTag = ExamQueueSubsystem->GetMachineTagForExam(EMRTags::Abilities::Exam::CTScan);
+	const FGameplayTag XRayMachineTag = ExamQueueSubsystem->GetMachineTagForExam(EMRTags::Abilities::Exam::XRay);
+	if (!UltrasoundMachineTag.IsValid() || !CTMachineTag.IsValid() || !XRayMachineTag.IsValid())
+	{
+		AddError(TEXT("Could not resolve one or more machine tags for nearest routing test."));
+		return false;
+	}
+
+	AEMRBaseMachine* UltrasoundMachine = EMRPatientFlowAllActionsTests::SpawnMachineWithTag(World, UltrasoundMachineTag, FVector(100.f, 0.f, 0.f), *this);
+	AEMRBaseMachine* CTMachine = EMRPatientFlowAllActionsTests::SpawnMachineWithTag(World, CTMachineTag, FVector(250.f, 0.f, 0.f), *this);
+	AEMRBaseMachine* XRayMachine = EMRPatientFlowAllActionsTests::SpawnMachineWithTag(World, XRayMachineTag, FVector(1400.f, 0.f, 0.f), *this);
+	if (!UltrasoundMachine || !CTMachine || !XRayMachine)
+	{
+		return false;
+	}
+
+	if (!WorldWrapper.BeginPlayInTestWorld())
+	{
+		WorldWrapper.ForwardErrorMessages(this);
+		AddError(TEXT("Failed to begin play for nearest routing test world."));
+		return false;
+	}
+
+	AEMRPatient* CTBlocker = EMRPatientFlowAllActionsTests::SpawnAndInitializePatient(World, TemplatePatientData, *this, FVector(900.f, 0.f, 0.f));
+	AEMRPatient* XRayBlocker = EMRPatientFlowAllActionsTests::SpawnAndInitializePatient(World, TemplatePatientData, *this, FVector(950.f, 0.f, 0.f));
+	AEMRPatient* Patient = EMRPatientFlowAllActionsTests::SpawnAndInitializePatient(World, TemplatePatientData, *this, FVector::ZeroVector);
+	if (!CTBlocker || !XRayBlocker || !Patient)
+	{
+		AddError(TEXT("Failed to spawn one or more patients for nearest routing test."));
+		return false;
+	}
+
+	CTMachine->SetOccupiedByPatient(CTBlocker);
+	XRayMachine->SetOccupiedByPatient(XRayBlocker);
+
+	TArray<FGameplayTag> ExamSequence;
+	ExamSequence.Add(EMRTags::Abilities::Exam::Ultrasound);
+	ExamSequence.Add(EMRTags::Abilities::Exam::CTScan);
+	ExamSequence.Add(EMRTags::Abilities::Exam::XRay);
+
+	ExamQueueSubsystem->AddPatientToExamQueue(Patient, ExamSequence);
+	WorldWrapper.TickTestWorld();
+
+	TestTrue(TEXT("Patient should initially be assigned to Ultrasound machine."), UltrasoundMachine->GetAssignedPatient() == Patient);
+
+	CTMachine->ClearOccupiedPatient(CTBlocker);
+	XRayMachine->ClearOccupiedPatient(XRayBlocker);
+	ExamQueueSubsystem->CompleteExamForPatient(Patient, EMRTags::Abilities::Exam::Ultrasound, true);
+	WorldWrapper.TickTestWorld();
+
+	TestTrue(TEXT("Patient should be assigned to nearest available machine (CTScan)."), CTMachine->GetAssignedPatient() == Patient);
+	TestFalse(TEXT("Patient should not be assigned to farther XRay machine when CTScan is available and closer."), XRayMachine->GetAssignedPatient() == Patient);
+
+	ExamQueueSubsystem->RemovePatientFromAllQueues(Patient);
+	CTMachine->ClearOccupiedPatient(Patient);
+	UltrasoundMachine->ClearOccupiedPatient(Patient);
+
+	Patient->Destroy();
+	CTBlocker->Destroy();
+	XRayBlocker->Destroy();
+	WorldWrapper.ForwardErrorMessages(this);
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FEMRPatientFlowAllActionsRoutingNoMidPathRerouteTest,
+	"Project.PatientFlow.AllActions.Routing.NoMidPathReroute",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEMRPatientFlowAllActionsRoutingNoMidPathRerouteTest::RunTest(const FString& Parameters)
+{
+	(void)Parameters;
+	AddExpectedError(TEXT("String Table not found"), EAutomationExpectedErrorFlags::Contains, 1);
+
+	const UEMRSubsystemConfig* SubsystemConfig = nullptr;
+	TArray<const UEMRPatientData*> Patients;
+	if (!EMRPatientFlowAllActionsTests::LoadCoreAssets(*this, SubsystemConfig, Patients))
+	{
+		return false;
+	}
+
+	const UEMRPatientData* TemplatePatientData = EMRPatientFlowAllActionsTests::GetAnyPatientData(Patients);
+	if (!TemplatePatientData)
+	{
+		AddError(TEXT("No patient template available for no-reroute test."));
+		return false;
+	}
+
+	FTestWorldWrapper WorldWrapper;
+	if (!WorldWrapper.CreateTestWorld(EWorldType::Game))
+	{
+		AddError(TEXT("Failed to create test world."));
+		return false;
+	}
+
+	UWorld* World = WorldWrapper.GetTestWorld();
+	if (!World || !World->GetGameInstance())
+	{
+		AddError(TEXT("Test world or game instance is invalid."));
+		return false;
+	}
+
+	UEMRExamQueueSubsystem* ExamQueueSubsystem = World->GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>();
+	if (!ExamQueueSubsystem)
+	{
+		AddError(TEXT("Exam queue subsystem is missing."));
+		return false;
+	}
+
+	const FGameplayTag CTMachineTag = ExamQueueSubsystem->GetMachineTagForExam(EMRTags::Abilities::Exam::CTScan);
+	const FGameplayTag XRayMachineTag = ExamQueueSubsystem->GetMachineTagForExam(EMRTags::Abilities::Exam::XRay);
+	if (!CTMachineTag.IsValid() || !XRayMachineTag.IsValid())
+	{
+		AddError(TEXT("Could not resolve one or more machine tags for no-reroute test."));
+		return false;
+	}
+
+	AEMRBaseMachine* XRayMachine = EMRPatientFlowAllActionsTests::SpawnMachineWithTag(World, XRayMachineTag, FVector(120.f, 0.f, 0.f), *this);
+	AEMRBaseMachine* CTMachine = EMRPatientFlowAllActionsTests::SpawnMachineWithTag(World, CTMachineTag, FVector(1000.f, 0.f, 0.f), *this);
+	if (!XRayMachine || !CTMachine)
+	{
+		return false;
+	}
+
+	if (!WorldWrapper.BeginPlayInTestWorld())
+	{
+		WorldWrapper.ForwardErrorMessages(this);
+		AddError(TEXT("Failed to begin play for no-reroute test world."));
+		return false;
+	}
+
+	AEMRPatient* Patient = EMRPatientFlowAllActionsTests::SpawnAndInitializePatient(World, TemplatePatientData, *this, FVector::ZeroVector);
+	if (!Patient)
+	{
+		AddError(TEXT("Failed to spawn patient for no-reroute test."));
+		return false;
+	}
+
+	TArray<FGameplayTag> ExamSequence;
+	ExamSequence.Add(EMRTags::Abilities::Exam::XRay);
+	ExamSequence.Add(EMRTags::Abilities::Exam::CTScan);
+	ExamQueueSubsystem->AddPatientToExamQueue(Patient, ExamSequence);
+	WorldWrapper.TickTestWorld();
+
+	TestTrue(TEXT("Patient should be assigned to XRay machine first."), XRayMachine->GetAssignedPatient() == Patient);
+
+	AEMRPatient* NextForCT = ExamQueueSubsystem->GetNextPatientForMachine(CTMachineTag);
+	TestNull(TEXT("CT machine should not pull patient already assigned to a different machine."), NextForCT);
+	TestTrue(TEXT("Patient assignment should remain on XRay machine after CT dequeue attempt."), XRayMachine->GetAssignedPatient() == Patient);
+
+	ExamQueueSubsystem->RemovePatientFromAllQueues(Patient);
+	XRayMachine->ClearOccupiedPatient(Patient);
+	CTMachine->ClearOccupiedPatient(Patient);
 	Patient->Destroy();
 	WorldWrapper.ForwardErrorMessages(this);
 	return !HasAnyErrors();
