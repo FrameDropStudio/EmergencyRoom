@@ -370,7 +370,7 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
         {
             ReceptionMachine->PlayValidationCueForNearbyPlayers(false, GetPawn());
         }
-        Client_NotifyReceptionValidationResult(Patient, false);
+        Client_NotifyReceptionValidationResult(Patient, EEMRReceptionValidationResult::WrongExamSelection);
         return;
     }
 
@@ -386,7 +386,7 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
         {
             ReceptionMachine->PlayValidationCueForNearbyPlayers(false, GetPawn());
         }
-        Client_NotifyReceptionValidationResult(Patient, false);
+        Client_NotifyReceptionValidationResult(Patient, EEMRReceptionValidationResult::NoExamWaitingSeatAvailable);
         return;
     }
 
@@ -405,12 +405,12 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
         ReceptionMachine->PlayValidationCueForNearbyPlayers(true, GetPawn());
     }
 
-    Client_NotifyReceptionValidationResult(Patient, true);
+    Client_NotifyReceptionValidationResult(Patient, EEMRReceptionValidationResult::Success);
 }
 
-void AEMRPlayerController::Client_NotifyReceptionValidationResult_Implementation(AEMRPatient* Patient, bool bSuccess)
+void AEMRPlayerController::Client_NotifyReceptionValidationResult_Implementation(AEMRPatient* Patient, EEMRReceptionValidationResult Result)
 {
-    OnReceptionValidationResult.Broadcast(Patient, bSuccess);
+    OnReceptionValidationResult.Broadcast(Patient, Result);
 }
 
 void AEMRPlayerController::Client_ReceiveNightShiftTelemetry_Implementation(const FEMRNightShiftTelemetryRecord& Record)

@@ -10,9 +10,11 @@ class UEMRFrontendCommonButtonBase;
 class UEMRPatientUIController;
 class UEMRExamWaitingManagerComponent;
 class UEMRWaitingSeatComponent;
+class UEMRTriageValidationErrorWidget;
 class AEMRPatient;
 class AEMRPlayerController;
 class AActor;
+enum class EEMRReceptionValidationResult : uint8;
 
 DECLARE_MULTICAST_DELEGATE(FOnTriagePatientDetailClosed);
 
@@ -41,12 +43,15 @@ private:
 	void HandleXRayClicked();
 	void HandleUltrasoundClicked();
 	void HandleLabAnalyzerClicked();
-	void HandleReceptionValidationResult(AEMRPatient* Patient, bool bSuccess);
+	void HandleReceptionValidationResult(AEMRPatient* Patient, EEMRReceptionValidationResult Result);
+	void HandleValidationErrorDismissRequested();
 
 	void ToggleExamSelection(const FGameplayTag& ExamTag);
 	void ResetExamSelection();
 	void UpdateExamButtonSelectionState();
 	void UpdateValidateButtonState();
+	void ShowValidationError(EEMRReceptionValidationResult Result);
+	void HideValidationError();
 	void BindToOwningPlayerController();
 	void UnbindFromOwningPlayerController();
 	void BindToExamWaitingManagers();
@@ -82,6 +87,18 @@ private:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_LabAnalyzer = nullptr;
 
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UEMRTriageValidationErrorWidget> Widget_ValidationError = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI|Triage")
+	FText WrongExamValidationErrorText;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI|Triage")
+	FText WaitingSeatUnavailableValidationErrorText;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI|Triage")
+	FText GenericValidationErrorText;
+
 	UPROPERTY()
 	TMap<FGameplayTag, TObjectPtr<UEMRFrontendCommonButtonBase>> ExamButtonMap;
 
@@ -98,6 +115,7 @@ private:
 	TArray<TWeakObjectPtr<UEMRExamWaitingManagerComponent>> BoundExamWaitingManagers;
 
 	bool bWaitingValidationResult = false;
+	bool bValidationErrorVisible = false;
 
 	TWeakObjectPtr<AEMRPatient> ActivePatient;
 };

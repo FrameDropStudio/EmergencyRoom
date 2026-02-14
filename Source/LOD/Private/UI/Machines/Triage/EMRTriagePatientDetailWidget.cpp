@@ -1,6 +1,7 @@
 #include "UI/Machines/Triage/EMRTriagePatientDetailWidget.h"
 
 #include "UI/Machines/Triage/EMRTriagePatientCard.h"
+#include "UI/Machines/Triage/EMRTriageValidationErrorWidget.h"
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
 #include "UI/Patient/EMRPatientUIController.h"
 #include "Characters/Patient/EMRPatient.h"
@@ -10,7 +11,6 @@
 #include "Environment/EMRExamWaitingManagerComponent.h"
 #include "Environment/EMRWaitingSeatComponent.h"
 #include "GAS/EMRTags.h"
-#include "Subsystems/EMRExamQueueSubsystem.h"
 
 void UEMRTriagePatientDetailWidget::NativeConstruct()
 {
@@ -18,6 +18,7 @@ void UEMRTriagePatientDetailWidget::NativeConstruct()
 
 	ExamButtonMap.Reset();
 	bNoExamNeeded = false;
+	bValidationErrorVisible = false;
 	if (CommonButton_NoExam)
 	{
 		CommonButton_NoExam->OnClicked().RemoveAll(this);
@@ -65,7 +66,14 @@ void UEMRTriagePatientDetailWidget::NativeConstruct()
 		CommonButton_Close->OnClicked().AddUObject(this, &ThisClass::HandleCloseClicked);
 	}
 
+	if (Widget_ValidationError)
+	{
+		Widget_ValidationError->OnDismissRequested.RemoveAll(this);
+		Widget_ValidationError->OnDismissRequested.AddUObject(this, &ThisClass::HandleValidationErrorDismissRequested);
+	}
+
 	ResetExamSelection();
+	HideValidationError();
 	BindToOwningPlayerController();
 	BindToExamWaitingManagers();
 	UpdateValidateButtonState();
@@ -108,6 +116,11 @@ void UEMRTriagePatientDetailWidget::NativeDestruct()
 		CommonButton_Close->OnClicked().RemoveAll(this);
 	}
 
+	if (Widget_ValidationError)
+	{
+		Widget_ValidationError->OnDismissRequested.RemoveAll(this);
+	}
+
 	UnbindFromOwningPlayerController();
 	UnbindFromExamWaitingManagers();
 
@@ -115,6 +128,7 @@ void UEMRTriagePatientDetailWidget::NativeDestruct()
 	SelectedExamTags.Reset();
 	bNoExamNeeded = false;
 	bWaitingValidationResult = false;
+	bValidationErrorVisible = false;
 
 	ClearPatient();
 
@@ -138,6 +152,7 @@ void UEMRTriagePatientDetailWidget::SetPatient(AEMRPatient* InPatient)
 
 	ActivePatient = InPatient;
 	ResetExamSelection();
+	HideValidationError();
 	ActiveUIController = NewObject<UEMRPatientUIController>(this);
 	if (ActiveUIController)
 	{
@@ -164,6 +179,7 @@ void UEMRTriagePatientDetailWidget::ClearPatient()
 	ActivePatient = nullptr;
 	bWaitingValidationResult = false;
 	ResetExamSelection();
+	HideValidationError();
 	UpdateValidateButtonState();
 }
 
@@ -203,24 +219,11 @@ void UEMRTriagePatientDetailWidget::HandleValidateClicked()
 		BindToOwningPlayerController();
 	}
 
-	if (!bNoExamNeeded)
-	{
-		if (const UGameInstance* GameInstance = GetGameInstance())
-		{
-			if (const UEMRExamQueueSubsystem* ExamQueue = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
-			{
-				if (ExamQueue->AreAllExamWaitingSeatsFull())
-				{
-					UpdateValidateButtonState();
-					return;
-				}
-			}
-		}
-	}
-
 	const TArray<FGameplayTag> ExamTags = bNoExamNeeded
 		? TArray<FGameplayTag>{EMRTags::Abilities::Exam::None}
 		: SelectedExamTags.Array();
+
+	HideValidationError();
 	bWaitingValidationResult = true;
 	UpdateValidateButtonState();
 	PC->Server_CompleteReceptionTask(ActivePatient.Get(), ExamTags, bNoExamNeeded);
@@ -228,6 +231,11 @@ void UEMRTriagePatientDetailWidget::HandleValidateClicked()
 
 void UEMRTriagePatientDetailWidget::HandleNoExamClicked()
 {
+	if (bValidationErrorVisible)
+	{
+		return;
+	}
+
 	bNoExamNeeded = !bNoExamNeeded;
 	if (bNoExamNeeded)
 	{
@@ -265,7 +273,7 @@ void UEMRTriagePatientDetailWidget::ToggleExamSelection(const FGameplayTag& Exam
 		return;
 	}
 
-	if (bNoExamNeeded)
+	if (bNoExamNeeded || bValidationErrorVisible)
 	{
 		return;
 	}
@@ -307,7 +315,7 @@ void UEMRTriagePatientDetailWidget::UpdateExamButtonSelectionState()
 		{
 			const bool bIsNoneTag = Pair.Key.MatchesTagExact(EMRTags::Abilities::Exam::None);
 			const bool bHasExamSelection = SelectedExamTags.Num() > 0;
-			const bool bEnabled = bIsNoneTag ? !bHasExamSelection : !bNoExamNeeded;
+			const bool bEnabled = !bValidationErrorVisible && (bIsNoneTag ? !bHasExamSelection : !bNoExamNeeded);
 			Pair.Value->SetIsEnabled(bEnabled);
 		}
 	}
@@ -319,21 +327,62 @@ void UEMRTriagePatientDetailWidget::UpdateValidateButtonState()
 	{
 		const bool bHasSelection = bNoExamNeeded || SelectedExamTags.Num() > 0;
 		const bool bHasPatient = ActivePatient.IsValid();
-		bool bCanAssignExamQueue = true;
-
-		if (!bNoExamNeeded && bHasSelection && bHasPatient)
-		{
-			if (const UGameInstance* GameInstance = GetGameInstance())
-			{
-				if (const UEMRExamQueueSubsystem* ExamQueue = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
-				{
-					bCanAssignExamQueue = !ExamQueue->AreAllExamWaitingSeatsFull();
-				}
-			}
-		}
-
-		CommonButton_Validate->SetIsEnabled(bHasSelection && bHasPatient && !bWaitingValidationResult && bCanAssignExamQueue);
+		CommonButton_Validate->SetIsEnabled(bHasSelection && bHasPatient && !bWaitingValidationResult);
 	}
+}
+
+void UEMRTriagePatientDetailWidget::ShowValidationError(EEMRReceptionValidationResult Result)
+{
+	if (!Widget_ValidationError)
+	{
+		return;
+	}
+
+	FText Message;
+	switch (Result)
+	{
+	case EEMRReceptionValidationResult::WrongExamSelection:
+		Message = WrongExamValidationErrorText;
+		break;
+	case EEMRReceptionValidationResult::NoExamWaitingSeatAvailable:
+		Message = WaitingSeatUnavailableValidationErrorText;
+		break;
+	default:
+		Message = GenericValidationErrorText;
+		break;
+	}
+
+	if (Message.IsEmpty())
+	{
+		Message = GenericValidationErrorText;
+	}
+
+	if (Message.IsEmpty())
+	{
+		HideValidationError();
+		return;
+	}
+
+	bValidationErrorVisible = true;
+	Widget_ValidationError->ShowMessage(Message);
+	UpdateExamButtonSelectionState();
+}
+
+void UEMRTriagePatientDetailWidget::HideValidationError()
+{
+	bValidationErrorVisible = false;
+
+	if (Widget_ValidationError)
+	{
+		Widget_ValidationError->ClearMessage();
+	}
+
+	UpdateExamButtonSelectionState();
+}
+
+void UEMRTriagePatientDetailWidget::HandleValidationErrorDismissRequested()
+{
+	HideValidationError();
 }
 
 void UEMRTriagePatientDetailWidget::BindToOwningPlayerController()
@@ -409,7 +458,7 @@ void UEMRTriagePatientDetailWidget::HandleExamWaitingSeatReleased(UEMRWaitingSea
 	UpdateValidateButtonState();
 }
 
-void UEMRTriagePatientDetailWidget::HandleReceptionValidationResult(AEMRPatient* Patient, bool bSuccess)
+void UEMRTriagePatientDetailWidget::HandleReceptionValidationResult(AEMRPatient* Patient, EEMRReceptionValidationResult Result)
 {
 	if (!ActivePatient.IsValid() || ActivePatient.Get() != Patient)
 	{
@@ -417,12 +466,18 @@ void UEMRTriagePatientDetailWidget::HandleReceptionValidationResult(AEMRPatient*
 	}
 
 	bWaitingValidationResult = false;
-	if (bSuccess)
+	if (Result == EEMRReceptionValidationResult::Success)
 	{
+		HideValidationError();
 		OnCloseRequested.Broadcast();
 		return;
 	}
 
-	ResetExamSelection();
+	if (Result == EEMRReceptionValidationResult::WrongExamSelection)
+	{
+		ResetExamSelection();
+	}
+
+	ShowValidationError(Result);
 	UpdateValidateButtonState();
 }

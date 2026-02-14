@@ -27,7 +27,16 @@ class UWidget;
 class UUserWidget;
 class UEMRExamQueueSubsystem;
 
-DECLARE_MULTICAST_DELEGATE_TwoParams(FOnReceptionValidationResult, AEMRPatient*, bool);
+UENUM(BlueprintType)
+enum class EEMRReceptionValidationResult : uint8
+{
+	Success,
+	WrongExamSelection,
+	NoExamWaitingSeatAvailable,
+	UnknownFailure
+};
+
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnReceptionValidationResult, AEMRPatient*, EEMRReceptionValidationResult);
 
 UCLASS()
 class AEMRPlayerController : public APlayerController, public IGenericTeamAgentInterface, public IEMRGameplayEventInterface
@@ -54,7 +63,7 @@ public:
         void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded);
 
         UFUNCTION(Client, Reliable)
-        void Client_NotifyReceptionValidationResult(AEMRPatient* Patient, bool bSuccess);
+        void Client_NotifyReceptionValidationResult(AEMRPatient* Patient, EEMRReceptionValidationResult Result);
 
         UFUNCTION(Client, Reliable)
         void Client_ReceiveNightShiftTelemetry(const FEMRNightShiftTelemetryRecord& Record);
