@@ -41,6 +41,7 @@ public:
     int32 GetRegisteredSlotCount() const;
 
 private:
+    bool IsRunPhaseEligibleForHubSlotAssignment(EER_RunPhase InRunPhase) const;
     void RebuildSlotCache();
     void SortSlotCache();
 

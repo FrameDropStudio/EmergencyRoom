@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
 #include "Kismet/GameplayStatics.h"
 #include "Framework/EMRFrontendGameState.h"
@@ -22,7 +23,104 @@
 #include "Misc/PackageName.h"
 #include "Camera/CameraActor.h"
 #include "Subsystems/EMRRunProgressionSubsystem.h"
+#include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyPlayerController.h"
+#include "CommonActivatableWidget.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
+#include "Utils/EMREndSessionTrace.h"
+
+namespace
+{
+	APlayerController* ResolvePreferredLocalPresentationController(UWorld* World)
+	{
+		if (!World)
+		{
+			return nullptr;
+		}
+
+		APlayerController* FirstLocalController = nullptr;
+		APlayerController* LobbyLocalControllerWithoutState = nullptr;
+
+		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+		{
+			APlayerController* Candidate = It->Get();
+			if (!Candidate || !Candidate->IsLocalController())
+			{
+				continue;
+			}
+
+			if (!FirstLocalController)
+			{
+				FirstLocalController = Candidate;
+			}
+
+			AEMRFrontendLobbyPlayerController* LobbyController = Cast<AEMRFrontendLobbyPlayerController>(Candidate);
+			if (!LobbyController)
+			{
+				continue;
+			}
+
+			if (Candidate->PlayerState)
+			{
+				return Candidate;
+			}
+
+			if (!LobbyLocalControllerWithoutState)
+			{
+				LobbyLocalControllerWithoutState = Candidate;
+			}
+		}
+
+		return LobbyLocalControllerWithoutState ? LobbyLocalControllerWithoutState : FirstLocalController;
+	}
+
+	void LogFrontendStackState(UEMRLobbySessionSubsystem* SessionSubsystem, UEMRCommonPrimaryLayoutWidget* PrimaryLayout, APlayerController* PrimaryPC, const TCHAR* Context)
+	{
+		EMR_END_SESSION_TRACE(SessionSubsystem, TEXT("[EndSessionLobbyTrace] LobbySession.StackState context=%s layout=%s layoutInViewport=%d pc=%s"),
+			Context ? Context : TEXT("<null>"),
+			*GetNameSafe(PrimaryLayout),
+			(PrimaryLayout && PrimaryLayout->IsInViewport()) ? 1 : 0,
+			*GetNameSafe(PrimaryPC));
+
+		if (!PrimaryLayout)
+		{
+			return;
+		}
+
+		UCommonActivatableWidgetContainerBase* Stack = PrimaryLayout->FindWidgetStackByTag(EMRTags::UI::WidgetStack::Frontend);
+		if (!Stack)
+		{
+			EMR_END_SESSION_TRACE(SessionSubsystem, TEXT("[EndSessionLobbyTrace] LobbySession.StackState context=%s missing Frontend stack"),
+				Context ? Context : TEXT("<null>"));
+			return;
+		}
+
+		UCommonActivatableWidget* ActiveWidget = Stack->GetActiveWidget();
+		EMR_END_SESSION_TRACE(SessionSubsystem, TEXT("[EndSessionLobbyTrace] LobbySession.StackState context=%s activeWidget=%s activeClass=%s activeOwner=%s activeActivated=%d activeVisibility=%d activeInViewport=%d totalWidgets=%d"),
+			Context ? Context : TEXT("<null>"),
+			*GetNameSafe(ActiveWidget),
+			ActiveWidget ? *GetNameSafe(ActiveWidget->GetClass()) : TEXT("<null>"),
+			ActiveWidget ? *GetNameSafe(ActiveWidget->GetOwningPlayer()) : TEXT("<null>"),
+			(ActiveWidget && ActiveWidget->IsActivated()) ? 1 : 0,
+			ActiveWidget ? static_cast<int32>(ActiveWidget->GetVisibility()) : -1,
+			(ActiveWidget && ActiveWidget->IsInViewport()) ? 1 : 0,
+			Stack->GetWidgetList().Num());
+
+		const TArray<UCommonActivatableWidget*> Widgets = Stack->GetWidgetList();
+		for (int32 Index = 0; Index < Widgets.Num(); ++Index)
+		{
+			const UCommonActivatableWidget* Widget = Widgets[Index];
+			EMR_END_SESSION_TRACE(SessionSubsystem, TEXT("[EndSessionLobbyTrace] LobbySession.StackState context=%s entry[%d]=%s class=%s owner=%s activated=%d visibility=%d inViewport=%d"),
+				Context ? Context : TEXT("<null>"),
+				Index,
+				*GetNameSafe(Widget),
+				Widget ? *GetNameSafe(Widget->GetClass()) : TEXT("<null>"),
+				Widget ? *GetNameSafe(Widget->GetOwningPlayer()) : TEXT("<null>"),
+				(Widget && Widget->IsActivated()) ? 1 : 0,
+				Widget ? static_cast<int32>(Widget->GetVisibility()) : -1,
+				(Widget && Widget->IsInViewport()) ? 1 : 0);
+		}
+	}
+}
 
 void UEMRLobbySessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -464,6 +562,23 @@ void UEMRLobbySessionSubsystem::JoinSessionInternal(const FOnlineSessionSearchRe
 
 void UEMRLobbySessionSubsystem::HandlePostLoadMap(UWorld* LoadedWorld)
 {
+	if (LobbyScreenPushWorld.IsValid() && LobbyScreenPushWorld.Get() != LoadedWorld)
+	{
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.HandlePostLoadMap reset stale push-in-flight oldWorld=%s newWorld=%s"),
+			*GetNameSafe(LobbyScreenPushWorld.Get()),
+			*GetNameSafe(LoadedWorld));
+		bLobbyScreenPushInFlight = false;
+		LobbyScreenPushWorld.Reset();
+	}
+
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.HandlePostLoadMap world=%s netmode=%d state=%d pendingShow=%d pendingHostTravel=%d pendingReturn=%d"),
+		*GetNameSafe(LoadedWorld),
+		LoadedWorld ? static_cast<int32>(LoadedWorld->GetNetMode()) : -1,
+		static_cast<int32>(CurrentState),
+		bPendingShowLobbyScreen ? 1 : 0,
+		bPendingHostListenTravel ? 1 : 0,
+		bPendingReturnToFrontend ? 1 : 0);
+
 	TryShowPendingKickedMessage(LoadedWorld);
 
 	const FName FrontendMap = GetFrontendMapName();
@@ -475,10 +590,8 @@ void UEMRLobbySessionSubsystem::HandlePostLoadMap(UWorld* LoadedWorld)
 		|| bPendingReturnToFrontend;
 	if (bIsFrontendMapLoaded && bLikelyActiveSession)
 	{
-		UE_LOG(
-			LogTemp,
-			Warning,
-			TEXT("[TempFlowReset] Frontend map post-load fallback triggered. Map=%s State=%d PendingReturn=%d"),
+		EMR_END_SESSION_TRACE(this,
+			TEXT("[EndSessionLobbyTrace] LobbySession.HandlePostLoadMap frontend fallback map=%s state=%d pendingReturn=%d"),
 			*CurrentMapName,
 			static_cast<int32>(CurrentState),
 			bPendingReturnToFrontend ? 1 : 0);
@@ -512,14 +625,23 @@ void UEMRLobbySessionSubsystem::HandlePostLoadMap(UWorld* LoadedWorld)
 		return;
 	}
 
-	if (!bPendingShowLobbyScreen || !LoadedWorld)
+	if (!LoadedWorld)
 	{
+		return;
+	}
+
+	const bool bShouldEnsureLobbyPresentation = bPendingShowLobbyScreen || IsLobbyMapLoaded(LoadedWorld);
+	if (!bShouldEnsureLobbyPresentation)
+	{
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.HandlePostLoadMap no presentation needed map=%s"), *CurrentMapName);
 		return;
 	}
 
 	bPendingShowLobbyScreen = false;
 
-	EnsureLobbyPresentation();
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.HandlePostLoadMap ensuring lobby presentation map=%s"),
+		*CurrentMapName);
+	EnsureLobbyPresentationForWorld(LoadedWorld);
 }
 
 void UEMRLobbySessionSubsystem::QueueKickedFromLobbyMessage(const FText& Title, const FText& Message)
@@ -566,66 +688,141 @@ void UEMRLobbySessionSubsystem::TryShowPendingKickedMessage(UWorld* LoadedWorld)
 
 void UEMRLobbySessionSubsystem::EnsureLobbyPresentation()
 {
-	UWorld* World = GetWorld();
-	if (!World)
+	EnsureLobbyPresentationForWorld(GetWorld());
+}
+
+void UEMRLobbySessionSubsystem::EnsureLobbyPresentationForWorld(UWorld* PresentationWorld)
+{
+	if (!PresentationWorld)
 	{
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.EnsureLobbyPresentationForWorld aborted: null world"));
 		return;
 	}
 
-	if (APlayerController* PrimaryPC = World->GetFirstPlayerController())
+	APlayerController* PrimaryPC = ResolvePreferredLocalPresentationController(PresentationWorld);
+	if (!PrimaryPC || !PrimaryPC->IsLocalController())
 	{
-		if (PrimaryPC->IsLocalController())
-		{
-			TArray<AActor*> FoundCameras;
-			UGameplayStatics::GetAllActorsOfClassWithTag(World, ACameraActor::StaticClass(), FName("Default"), FoundCameras);
-			if (!FoundCameras.IsEmpty())
-			{
-				PrimaryPC->SetViewTarget(FoundCameras[0]);
-			}
-		}
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.EnsureLobbyPresentationForWorld skipped local controller check PC=%s IsLocal=%d"),
+			*GetNameSafe(PrimaryPC),
+			PrimaryPC && PrimaryPC->IsLocalController() ? 1 : 0);
+		return;
 	}
 
-	TryPushLobbyScreen();
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.EnsureLobbyPresentationForWorld begin world=%s pc=%s authority=%d"),
+		*GetNameSafe(PresentationWorld),
+		*GetNameSafe(PrimaryPC),
+		PrimaryPC->HasAuthority() ? 1 : 0);
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.EnsureLobbyPresentationForWorld controller details class=%s playerState=%s pawn=%s local=%d"),
+		*GetNameSafe(PrimaryPC->GetClass()),
+		*GetNameSafe(PrimaryPC->PlayerState.Get()),
+		*GetNameSafe(PrimaryPC->GetPawn()),
+		PrimaryPC->IsLocalController() ? 1 : 0);
+
+	TArray<AActor*> FoundCameras;
+	UGameplayStatics::GetAllActorsOfClassWithTag(PresentationWorld, ACameraActor::StaticClass(), FName("Default"), FoundCameras);
+	if (!FoundCameras.IsEmpty())
+	{
+		PrimaryPC->SetViewTarget(FoundCameras[0]);
+	}
+
+	TryPushLobbyScreenForWorld(PresentationWorld);
 }
 
 void UEMRLobbySessionSubsystem::TryPushLobbyScreen()
 {
-	UWorld* World = GetWorld();
+	TryPushLobbyScreenForWorld(GetWorld());
+}
+
+void UEMRLobbySessionSubsystem::TryPushLobbyScreenForWorld(UWorld* PresentationWorld)
+{
+	UWorld* World = PresentationWorld;
 	if (!World)
 	{
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.TryPushLobbyScreenForWorld aborted: null world"));
 		return;
 	}
 
-	UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(World);
+	APlayerController* PrimaryPC = ResolvePreferredLocalPresentationController(World);
+	if (!PrimaryPC || !PrimaryPC->IsLocalController())
+	{
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.TryPushLobbyScreenForWorld aborted missing local controller pc=%s"),
+			*GetNameSafe(PrimaryPC));
+		return;
+	}
+
+	UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(PrimaryPC);
 	if (!UIManagerSubsystem)
 	{
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.TryPushLobbyScreenForWorld missing UIManager world=%s"),
+			*GetNameSafe(World));
 		return;
+	}
+
+	if (IsLobbyMapLoaded(World) && !World->GetGameState<AEMRLobbyGameState>())
+	{
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.TryPushLobbyScreenForWorld proceeding without LobbyGameState (widget will retry bind)"));
 	}
 
 	UEMRCommonPrimaryLayoutWidget* PrimaryLayout = UIManagerSubsystem->GetPrimaryLayoutWidget();
-	APlayerController* PrimaryPC = World->GetFirstPlayerController();
-	if (PrimaryLayout && !PrimaryLayout->IsInViewport() && PrimaryPC)
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.TryPushLobbyScreenForWorld pre-ensure layout=%s pc=%s pcClass=%s pcPlayerState=%s"),
+		*GetNameSafe(PrimaryLayout),
+		*GetNameSafe(PrimaryPC),
+		PrimaryPC ? *GetNameSafe(PrimaryPC->GetClass()) : TEXT("<null>"),
+		PrimaryPC ? *GetNameSafe(PrimaryPC->PlayerState.Get()) : TEXT("<null>"));
+
+	if (PrimaryLayout && PrimaryPC)
 	{
 		PrimaryLayout = UIManagerSubsystem->EnsurePrimaryLayout(PrimaryPC, PrimaryLayout->GetClass());
 	}
 
+	if (!PrimaryLayout)
+	{
+		const int32 MaxRetries = 20;
+		if (LobbyScreenRetryCount < MaxRetries)
+		{
+			++LobbyScreenRetryCount;
+			EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.TryPushLobbyScreenForWorld waiting PrimaryLayout retry=%d"),
+				LobbyScreenRetryCount);
+			TWeakObjectPtr<UWorld> WeakWorld = World;
+			FTimerDelegate RetryDelegate;
+			RetryDelegate.BindWeakLambda(this, [this, WeakWorld]()
+			{
+				TryPushLobbyScreenForWorld(WeakWorld.Get());
+			});
+			World->GetTimerManager().SetTimer(LobbyScreenRetryHandle, RetryDelegate, 0.1f, false);
+		}
+		else
+		{
+			EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.TryPushLobbyScreenForWorld timeout waiting PrimaryLayout instance"));
+		}
+		return;
+	}
+
+	LogFrontendStackState(this, PrimaryLayout, PrimaryPC, TEXT("BeforePushDecision"));
+
 	const bool bLayoutReady = PrimaryLayout && PrimaryLayout->IsInViewport();
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.TryPushLobbyScreenForWorld layout state world=%s layout=%s inViewport=%d retryCount=%d"),
+		*GetNameSafe(World),
+		*GetNameSafe(PrimaryLayout),
+		bLayoutReady ? 1 : 0,
+		LobbyScreenRetryCount);
 	if (!bLayoutReady)
 	{
 		const int32 MaxRetries = 20;
 		if (LobbyScreenRetryCount < MaxRetries)
 		{
 			++LobbyScreenRetryCount;
-			World->GetTimerManager().SetTimer(
-				LobbyScreenRetryHandle,
-				this,
-				&ThisClass::TryPushLobbyScreen,
-				0.1f,
-				false);
+			TWeakObjectPtr<UWorld> WeakWorld = World;
+			FTimerDelegate RetryDelegate;
+			RetryDelegate.BindWeakLambda(this, [this, WeakWorld]()
+			{
+				TryPushLobbyScreenForWorld(WeakWorld.Get());
+			});
+			World->GetTimerManager().SetTimer(LobbyScreenRetryHandle, RetryDelegate, 0.1f, false);
 		}
 		else
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[LobbySessionHost] Lobby screen push timed out waiting for PrimaryLayout."));
+			EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.TryPushLobbyScreenForWorld timeout waiting primary layout"));
 		}
 		return;
 	}
@@ -635,33 +832,77 @@ void UEMRLobbySessionSubsystem::TryPushLobbyScreen()
 
 	const TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> LobbyScreenClass =
 		UEMRFrontendFunctionLibrary::GetFrontendSoftWidgetClassByTag(EMRTags::UI::Widgets::LobbyScreen);
-	const FSoftObjectPath LobbyScreenPath = LobbyScreenClass.ToSoftObjectPath();
-	if (LobbyScreenPath.IsValid())
+	if (LobbyScreenClass.IsNull())
 	{
-		if (UCommonActivatableWidgetContainerBase* FoundWidgetStack = PrimaryLayout->FindWidgetStackByTag(EMRTags::UI::WidgetStack::Frontend))
-		{
-			if (UCommonActivatableWidget* ActiveWidget = FoundWidgetStack->GetActiveWidget())
-			{
-				if (ActiveWidget->GetClass()->GetPathName() == LobbyScreenPath.ToString())
-				{
-					return;
-				}
-			}
-
-			for (UCommonActivatableWidget* ExistingWidget : FoundWidgetStack->GetWidgetList())
-			{
-				if (ExistingWidget && ExistingWidget->GetClass()->GetPathName() == LobbyScreenPath.ToString())
-				{
-					return;
-				}
-			}
-		}
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.TryPushLobbyScreenForWorld aborted missing LobbyScreen class"));
+		return;
 	}
 
-	UIManagerSubsystem->PushSoftWidgetToStackAsync(
+	if (bLobbyScreenPushInFlight && LobbyScreenPushWorld.Get() == World)
+	{
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.TryPushLobbyScreenForWorld skip push already in-flight world=%s"),
+			*GetNameSafe(World));
+		LogFrontendStackState(this, PrimaryLayout, PrimaryPC, TEXT("SkipInFlight"));
+		return;
+	}
+
+	bLobbyScreenPushInFlight = true;
+	LobbyScreenPushWorld = World;
+	TWeakObjectPtr<UWorld> WeakWorld = World;
+
+	UIManagerSubsystem->PushOrReplaceSoftWidgetToStackAsync(
 		EMRTags::UI::WidgetStack::Frontend,
 		LobbyScreenClass,
-		[](EAsyncPushWidgetState, UEMRFrontendCommonActivatableWidgetBase*) {});
+		[this, WeakWorld](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+		{
+			EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.TryPushLobbyScreenForWorld push callback state=%d widget=%s owner=%s activated=%d visibility=%d inViewport=%d"),
+				static_cast<int32>(PushState),
+				*GetNameSafe(PushedWidget),
+				PushedWidget ? *GetNameSafe(PushedWidget->GetOwningPlayer()) : TEXT("<null>"),
+				(PushedWidget && PushedWidget->IsActivated()) ? 1 : 0,
+				PushedWidget ? static_cast<int32>(PushedWidget->GetVisibility()) : -1,
+				(PushedWidget && PushedWidget->IsInViewport()) ? 1 : 0);
+
+			if (PushState == EAsyncPushWidgetState::AfterPush)
+			{
+				if (PushedWidget && !PushedWidget->IsActivated())
+				{
+					PushedWidget->ActivateWidget();
+					EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.TryPushLobbyScreenForWorld activated lobby widget after replace widget=%s"),
+						*GetNameSafe(PushedWidget));
+				}
+
+				bLobbyScreenPushInFlight = false;
+				LobbyScreenPushWorld.Reset();
+				EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.TryPushLobbyScreenForWorld push completed widget=%s world=%s"),
+					*GetNameSafe(PushedWidget),
+					*GetNameSafe(WeakWorld.Get()));
+
+				if (UWorld* CallbackWorld = WeakWorld.Get())
+				{
+					if (UEMRUIManagerSubsystem* CallbackUIManager = UEMRUIManagerSubsystem::Get(CallbackWorld))
+					{
+						LogFrontendStackState(this, CallbackUIManager->GetPrimaryLayoutWidget(), CallbackWorld->GetFirstPlayerController(), TEXT("AfterPushCallback"));
+					}
+
+					TWeakObjectPtr<UWorld> PostPushWorld = CallbackWorld;
+					FTimerHandle PostPushInspectHandle;
+					FTimerDelegate PostPushInspectDelegate;
+					PostPushInspectDelegate.BindWeakLambda(this, [this, PostPushWorld]()
+					{
+						if (UWorld* InspectWorld = PostPushWorld.Get())
+						{
+							if (UEMRUIManagerSubsystem* InspectUIManager = UEMRUIManagerSubsystem::Get(InspectWorld))
+							{
+								LogFrontendStackState(this, InspectUIManager->GetPrimaryLayoutWidget(), InspectWorld->GetFirstPlayerController(), TEXT("AfterPushDelay"));
+							}
+						}
+					});
+					CallbackWorld->GetTimerManager().SetTimer(PostPushInspectHandle, PostPushInspectDelegate, 0.15f, false);
+				}
+			}
+		});
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.TryPushLobbyScreenForWorld requested push of LobbyScreen"));
 }
 
 void UEMRLobbySessionSubsystem::SetState(ELobbySessionState NewState)
@@ -671,6 +912,9 @@ void UEMRLobbySessionSubsystem::SetState(ELobbySessionState NewState)
 		return;
 	}
 
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.SetState old=%d new=%d"),
+		static_cast<int32>(CurrentState),
+		static_cast<int32>(NewState));
 	CurrentState = NewState;
 	OnLobbySessionStateChanged.Broadcast(CurrentState);
 }
@@ -714,6 +958,19 @@ FName UEMRLobbySessionSubsystem::GetFrontendMapName() const
 	return FName(TEXT("/Game/EmergencyRoom/Maps/FrontEndTestMap"));
 }
 
+bool UEMRLobbySessionSubsystem::IsLobbyMapLoaded(const UWorld* LoadedWorld) const
+{
+	const FName LobbyMap = GetLobbyMapName();
+	if (!LoadedWorld || LobbyMap.IsNone())
+	{
+		return false;
+	}
+
+	const FString CurrentMapName = UGameplayStatics::GetCurrentLevelName(LoadedWorld, true);
+	const FString LobbyMapShortName = FPackageName::GetShortName(LobbyMap.ToString());
+	return !CurrentMapName.IsEmpty() && CurrentMapName == LobbyMapShortName;
+}
+
 int32 UEMRLobbySessionSubsystem::GetPublicConnections() const
 {
 	return DefaultPublicConnections > 0 ? DefaultPublicConnections : 8;
@@ -721,7 +978,7 @@ int32 UEMRLobbySessionSubsystem::GetPublicConnections() const
 
 void UEMRLobbySessionSubsystem::ReturnToFrontend(APlayerController* OwningPC)
 {
-	UE_LOG(LogTemp, Log, TEXT("[LobbySession] ReturnToFrontend called. OwningPC=%s World=%s"),
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbySession.ReturnToFrontend owningPC=%s world=%s"),
 		*GetNameSafe(OwningPC),
 		*GetNameSafe(GetWorld()));
 
@@ -844,6 +1101,14 @@ void UEMRLobbySessionSubsystem::ResetLocalSessionFlowState(const TCHAR* Context)
 		UE_LOG(LogTemp, Warning, TEXT("[TempFlowReset] Run progression subsystem missing; cache reset skipped."));
 	}
 
+	bLobbyScreenPushInFlight = false;
+	LobbyScreenPushWorld.Reset();
+	LobbyScreenRetryCount = 0;
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(LobbyScreenRetryHandle);
+	}
+
 	if (UEMRGameplayTelemetrySubsystem* TelemetrySubsystem = GI->GetSubsystem<UEMRGameplayTelemetrySubsystem>())
 	{
 		TelemetrySubsystem->ResetRuntimeState();
@@ -853,3 +1118,4 @@ void UEMRLobbySessionSubsystem::ResetLocalSessionFlowState(const TCHAR* Context)
 		UE_LOG(LogTemp, Warning, TEXT("[TempFlowReset] Telemetry subsystem missing; runtime reset skipped."));
 	}
 }
+

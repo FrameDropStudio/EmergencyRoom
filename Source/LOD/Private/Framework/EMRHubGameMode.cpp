@@ -154,7 +154,7 @@ void AEMRHubGameMode::PostLogin(APlayerController* NewPlayer)
     }
 
     AEMRHubGameState* HubGameState = GetHubGameState();
-    if (!HubGameState || HubGameState->GetRunPhase() != EER_RunPhase::Hub)
+    if (!HubGameState || !IsRunPhaseEligibleForHubSlotAssignment(HubGameState->GetRunPhase()))
     {
         UE_LOG(LogTemp, Log, TEXT("[HubGameMode] PostLogin - Hub seating skipped (RunPhase=%d)"), HubGameState ? static_cast<int32>(HubGameState->GetRunPhase()) : -1);
         return;
@@ -608,10 +608,123 @@ bool AEMRHubGameMode::TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShi
     return true;
 }
 
+bool AEMRHubGameMode::TravelToEndSessionLobbyLevel()
+{
+    FString LevelLongName;
+    if (EndSessionLobbyLevel.IsNull())
+    {
+        LevelLongName = TEXT("/Game/EmergencyRoom/Maps/NewLobbyMap");
+    }
+    else
+    {
+        const FSoftObjectPath LevelPath = EndSessionLobbyLevel.ToSoftObjectPath();
+        LevelLongName = LevelPath.GetLongPackageName();
+    }
+
+    if (LevelLongName.IsEmpty())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[HubGameMode] TravelToEndSessionLobbyLevel aborted: invalid map"));
+        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] HubGameMode.TravelToEndSessionLobbyLevel aborted invalid map"));
+        return false;
+    }
+
+    UWorld* World = GetWorld();
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!World || !RunGS)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] HubGameMode.TravelToEndSessionLobbyLevel aborted World=%s RunGS=%s"),
+            *GetNameSafe(World),
+            *GetNameSafe(RunGS));
+        return false;
+    }
+
+    if (!RunGS->GetPendingTravelURL().IsEmpty())
+    {
+        UE_LOG(LogTemp, Log, TEXT("[HubGameMode] End-session Lobby travel skipped because a pending travel already exists."));
+        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] HubGameMode.TravelToEndSessionLobbyLevel skipped due to existing pending travel=%s"),
+            *RunGS->GetPendingTravelURL());
+        return false;
+    }
+
+    const FString SanitizedLevelLongName = UWorld::RemovePIEPrefix(LevelLongName);
+    const FString EndSessionTraceOption = TEXT("EndSessionTrace=1");
+    const FString ClientTravelURL = SanitizedLevelLongName.Contains(TEXT("?"))
+        ? SanitizedLevelLongName + TEXT("&") + EndSessionTraceOption
+        : SanitizedLevelLongName + TEXT("?") + EndSessionTraceOption;
+    const FString ServerTravelURL = ClientTravelURL.Contains(TEXT("?"))
+        ? ClientTravelURL + TEXT("&listen")
+        : ClientTravelURL + TEXT("?listen");
+
+    RunGS->SetPendingTravelURL(ClientTravelURL);
+    NotifyControllersOfPendingTravel(ClientTravelURL);
+
+    UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] HubGameMode.TravelToEndSessionLobbyLevel ServerTravelURL=%s ClientTravelURL=%s Phase=%d Revenue=%.2f Quota=%.2f"),
+        *ServerTravelURL,
+        *ClientTravelURL,
+        static_cast<int32>(RunGS->GetRunPhase()),
+        RunGS->GetTotalRevenue(),
+        RunGS->GetCurrentCycleQuota());
+    UE_LOG(LogTemp, Log, TEXT("[HubGameMode] ServerTravel end-session Lobby -> %s"), *ServerTravelURL);
+    World->ServerTravel(ServerTravelURL, true);
+    return true;
+}
+
 void AEMRHubGameMode::NotifyControllersOfPendingTravel(const FString& TravelURL)
 {
         // ServerTravel is the authoritative travel path; this hook exists for UI/status notifications only.
         (void)TravelURL;
+}
+
+void AEMRHubGameMode::ScheduleEndSessionReturnIfNeeded()
+{
+    if (!HasAuthority() || bEndSessionReturnPending)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] HubGameMode.ScheduleEndSessionReturnIfNeeded skip Auth=%d Pending=%d"),
+            HasAuthority() ? 1 : 0,
+            bEndSessionReturnPending ? 1 : 0);
+        return;
+    }
+
+    const AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] HubGameMode.ScheduleEndSessionReturnIfNeeded skip RunGS null"));
+        return;
+    }
+
+    const bool bIsEndOfSession = RunGS->GetRunPhase() == EER_RunPhase::MissionFinal
+        || RunGS->GetRunPhase() == EER_RunPhase::RunFinished;
+    if (!bIsEndOfSession)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] HubGameMode.ScheduleEndSessionReturnIfNeeded skip non-end phase=%d"),
+            static_cast<int32>(RunGS->GetRunPhase()));
+        return;
+    }
+
+    bEndSessionReturnPending = true;
+    UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] HubGameMode.ScheduleEndSessionReturnIfNeeded scheduled delay=%.2f phase=%d"),
+        EndSessionReturnDelaySeconds,
+        static_cast<int32>(RunGS->GetRunPhase()));
+
+    if (EndSessionReturnDelaySeconds <= 0.0f)
+    {
+        HandleEndSessionReturnDelayElapsed();
+        return;
+    }
+
+    GetWorldTimerManager().SetTimer(
+        EndSessionReturnTimerHandle,
+        this,
+        &ThisClass::HandleEndSessionReturnDelayElapsed,
+        EndSessionReturnDelaySeconds,
+        false);
+}
+
+void AEMRHubGameMode::HandleEndSessionReturnDelayElapsed()
+{
+    bEndSessionReturnPending = false;
+    UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] HubGameMode.HandleEndSessionReturnDelayElapsed firing travel"));
+    TravelToEndSessionLobbyLevel();
 }
 
 void AEMRHubGameMode::HandleRestoredRunState()
@@ -619,8 +732,17 @@ void AEMRHubGameMode::HandleRestoredRunState()
     AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
     if (!RunGS)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] HubGameMode.HandleRestoredRunState aborted RunGS null"));
         return;
     }
+
+    UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] HubGameMode.HandleRestoredRunState phase=%d cycle=%d nightShift=%d revenue=%.2f quota=%.2f pendingTravel=%s"),
+        static_cast<int32>(RunGS->GetRunPhase()),
+        RunGS->GetCurrentCycleIndex(),
+        RunGS->GetNightShiftIndexInCycle(),
+        RunGS->GetTotalRevenue(),
+        RunGS->GetCurrentCycleQuota(),
+        RunGS->GetPendingTravelURL().IsEmpty() ? TEXT("<none>") : *RunGS->GetPendingTravelURL());
 
     switch (RunGS->GetRunPhase())
     {
@@ -636,6 +758,12 @@ void AEMRHubGameMode::HandleRestoredRunState()
         {
             PrepareNextNightShiftSelection();
         }
+        break;
+
+    case EER_RunPhase::MissionFinal:
+    case EER_RunPhase::RunFinished:
+        UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Resuming end-of-session phase %d"), static_cast<int32>(RunGS->GetRunPhase()));
+        ScheduleEndSessionReturnIfNeeded();
         break;
 
     default:
@@ -667,7 +795,7 @@ void AEMRHubGameMode::AssignSlotsForExistingPlayers()
     }
 
     AEMRHubGameState* HubGameState = GetHubGameState();
-    if (!HubGameState || HubGameState->GetRunPhase() != EER_RunPhase::Hub)
+    if (!HubGameState || !IsRunPhaseEligibleForHubSlotAssignment(HubGameState->GetRunPhase()))
     {
         return;
     }
@@ -713,7 +841,7 @@ void AEMRHubGameMode::TryAssignPendingPlayers()
     }
 
     AEMRHubGameState* HubGameState = GetHubGameState();
-    if (!HubGameState || HubGameState->GetRunPhase() != EER_RunPhase::Hub)
+    if (!HubGameState || !IsRunPhaseEligibleForHubSlotAssignment(HubGameState->GetRunPhase()))
     {
         return;
     }
@@ -732,4 +860,11 @@ void AEMRHubGameMode::TryAssignPendingPlayers()
             PendingPlayerStates.RemoveAt(Index);
         }
     }
+}
+
+bool AEMRHubGameMode::IsRunPhaseEligibleForHubSlotAssignment(const EER_RunPhase InRunPhase) const
+{
+    return InRunPhase == EER_RunPhase::Hub
+        || InRunPhase == EER_RunPhase::MissionFinal
+        || InRunPhase == EER_RunPhase::RunFinished;
 }

@@ -3954,21 +3954,30 @@ void AEMRPlayerCharacter::UpdateHubTabletState()
 	UpdateHubRotationBehavior(RunGS);
 
 	const bool bInHubPhase = RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub;
+	const bool bIsEndOfSession = RunGS
+		&& (RunGS->GetRunPhase() == EER_RunPhase::MissionFinal || RunGS->GetRunPhase() == EER_RunPhase::RunFinished);
 	const bool bHasPendingTravel = RunGS && !RunGS->GetPendingTravelURL().IsEmpty();
 	const bool bSelectionCommitted = RunGS && RunGS->IsNightShiftSelectionCommitted();
-	const bool bShouldShowTablet = bInHubPhase && !bHasPendingTravel;
+	const bool bShouldShowTabletActor = (bInHubPhase && !bHasPendingTravel) || (bIsEndOfSession && !bHasPendingTravel);
+	const bool bShouldShowTabletWidget = bInHubPhase && !bHasPendingTravel && !bIsEndOfSession;
 
 	if (AEMRHubTabletActor* TabletActor = ResolveOwnedHubTablet())
 	{
-		TabletActor->SetActorHiddenInGame(!bShouldShowTablet);
-		TabletActor->SetTabletInteractionEnabled(bShouldShowTablet && !bSelectionCommitted);
+		TabletActor->SetActorHiddenInGame(!bShouldShowTabletActor);
+		TabletActor->SetTabletInteractionEnabled(bShouldShowTabletWidget && !bSelectionCommitted);
+
+		if (UWidgetComponent* TabletWidgetComponent = TabletActor->GetTabletWidgetComponent())
+		{
+			TabletWidgetComponent->SetHiddenInGame(!bShouldShowTabletWidget);
+			TabletWidgetComponent->SetVisibility(bShouldShowTabletWidget);
+		}
 	}
 
 	UpdateWatchAvailability(RunGS);
 
         if (WorldWidgetInteraction)
         {
-                const bool bEnableInteraction = IsLocallyControlled() && bShouldShowTablet && !bSelectionCommitted;
+                const bool bEnableInteraction = IsLocallyControlled() && bShouldShowTabletWidget && !bSelectionCommitted;
                 WorldWidgetInteraction->SetActive(bEnableInteraction);
                 WorldWidgetInteraction->bEnableHitTesting = false;
         }

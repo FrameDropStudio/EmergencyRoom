@@ -1,6 +1,7 @@
 #include "UI/Hub/EMRHubSummaryWorldWidget.h"
 
 #include "AbilitySystemComponent.h"
+#include "Components/Border.h"
 #include "Components/TextBlock.h"
 #include "Engine/GameInstance.h"
 #include "Framework/EMRNightShiftGameState.h"
@@ -156,8 +157,11 @@ void UEMRHubSummaryWorldWidget::RefreshSummary()
     const int32 DisplayedNextNightShift = RunGS
         ? FMath::Clamp(RunGS->GetNightShiftIndexInCycle() + 1, 1, MaxNightShiftsInCycle)
         : 1;
+    const bool bIsRunWon = RunGS && RunGS->GetRunPhase() == EER_RunPhase::MissionFinal && RunGS->IsFinalMissionUnlocked();
+    const bool bIsRunLost = RunGS && RunGS->GetRunPhase() == EER_RunPhase::RunFinished && RunGS->HasRunFailed();
+    const bool bIsEndOfSession = bIsRunWon || bIsRunLost;
     const int32 DisplayedCycleRevenue = RunGS
-        ? FMath::Max(0, FMath::RoundToInt(RunGS->GetCurrentCycleRevenue()))
+        ? FMath::Max(0, FMath::RoundToInt(bIsEndOfSession ? RunGS->GetTotalRevenue() : RunGS->GetCurrentCycleRevenue()))
         : 0;
     const int32 DisplayedCycleQuota = RunGS
         ? FMath::Max(0, FMath::FloorToInt(RunGS->GetCurrentCycleQuota()))
@@ -204,6 +208,33 @@ void UEMRHubSummaryWorldWidget::RefreshSummary()
         bCachedQuotaWarning = bQuotaWarning;
         Text_CurrentCycleQuota->SetColorAndOpacity(bQuotaWarning ? QuotaWarningColor : DefaultQuotaColor);
     }
+
+    SetOptionalTextVisibility(Text_CurrentCycleNumber, bIsEndOfSession ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+    SetOptionalTextVisibility(Text_CurrentNightShiftNumber, bIsEndOfSession ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+    SetOptionalTextVisibility(Text_MaxNightShiftInCycle, bIsEndOfSession ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+    SetOptionalTextVisibility(Text_CurrentCycleRevenue, ESlateVisibility::HitTestInvisible);
+    SetOptionalTextVisibility(Text_CurrentCycleQuota, ESlateVisibility::HitTestInvisible);
+
+    ESlateVisibility EndOfSessionResultVisibility = ESlateVisibility::Collapsed;
+    if (bIsRunWon)
+    {
+        EndOfSessionResultVisibility = ESlateVisibility::HitTestInvisible;
+        if (Text_EndOfSessionResult)
+        {
+            Text_EndOfSessionResult->SetText(EndOfSessionWonText);
+        }
+    }
+    else if (bIsRunLost)
+    {
+        EndOfSessionResultVisibility = ESlateVisibility::HitTestInvisible;
+        if (Text_EndOfSessionResult)
+        {
+            Text_EndOfSessionResult->SetText(EndOfSessionLostText);
+        }
+    }
+
+    SetOptionalTextVisibility(Text_EndOfSessionResult, EndOfSessionResultVisibility);
+    SetOptionalBorderVisibility(Border_EndOfSessionResult, EndOfSessionResultVisibility);
 }
 
 int32 UEMRHubSummaryWorldWidget::ResolveMaxNightShiftsInCycle() const
@@ -233,6 +264,26 @@ void UEMRHubSummaryWorldWidget::SetOptionalIntegerText(UTextBlock* TextBlock, co
     }
 
     TextBlock->SetText(FText::AsNumber(Value));
+}
+
+void UEMRHubSummaryWorldWidget::SetOptionalTextVisibility(UTextBlock* TextBlock, ESlateVisibility NewVisibility) const
+{
+    if (!TextBlock)
+    {
+        return;
+    }
+
+    TextBlock->SetVisibility(NewVisibility);
+}
+
+void UEMRHubSummaryWorldWidget::SetOptionalBorderVisibility(UBorder* Border, const ESlateVisibility NewVisibility) const
+{
+    if (!Border)
+    {
+        return;
+    }
+
+    Border->SetVisibility(NewVisibility);
 }
 
 void UEMRHubSummaryWorldWidget::OnTotalRevenueChanged(const FOnAttributeChangeData& ChangeData)

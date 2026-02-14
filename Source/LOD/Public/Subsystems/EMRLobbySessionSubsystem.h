@@ -54,12 +54,15 @@ public:
 	FOnLobbySessionStateChanged OnLobbySessionStateChanged;
 
 private:
+	void EnsureLobbyPresentationForWorld(UWorld* PresentationWorld);
 	void SetState(ELobbySessionState NewState);
 	FName GetLobbySessionName() const;
 	FName GetLobbyMapName() const;
 	FName GetFrontendMapName() const;
+	bool IsLobbyMapLoaded(const UWorld* LoadedWorld) const;
 	int32 GetPublicConnections() const;
 	void TryPushLobbyScreen();
+	void TryPushLobbyScreenForWorld(UWorld* PresentationWorld);
 	void TravelToFrontend(APlayerController* OwningPC);
 
 	void CreateSessionInternal();
@@ -113,4 +116,6 @@ private:
 
 	FTimerHandle LobbyScreenRetryHandle;
 	int32 LobbyScreenRetryCount = 0;
+	bool bLobbyScreenPushInFlight = false;
+	TWeakObjectPtr<UWorld> LobbyScreenPushWorld;
 };

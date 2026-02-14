@@ -2,11 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Components/SlateWrapperTypes.h"
 #include "EMRHubSummaryWorldWidget.generated.h"
 
 class AEMRNightShiftGameState;
 class UAbilitySystemComponent;
 class UTextBlock;
+class UBorder;
 struct FOnAttributeChangeData;
 enum class EER_RunPhase : uint8;
 
@@ -30,11 +32,13 @@ private:
     int32 ResolveMaxNightShiftsInCycle() const;
     bool ShouldUseQuotaWarningColor(int32 NextNightShiftDisplay, int32 MaxNightShiftsInCycle, EER_RunPhase RunPhase, bool bHasReachedCycleQuota) const;
     void SetOptionalIntegerText(UTextBlock* TextBlock, int32 Value) const;
+    void SetOptionalBorderVisibility(UBorder* Border, ESlateVisibility NewVisibility) const;
 
     void OnTotalRevenueChanged(const FOnAttributeChangeData& ChangeData);
 
     void HandleCycleInfoUpdated(int32 CycleIndex, float CycleQuota, float CycleStartRevenue);
     void HandleRunPhaseChanged(EER_RunPhase NewPhase, EER_RunPhase PreviousPhase);
+    void SetOptionalTextVisibility(UTextBlock* TextBlock, ESlateVisibility NewVisibility) const;
 
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> Text_CurrentCycleNumber = nullptr;
@@ -50,6 +54,18 @@ private:
 
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> Text_CurrentCycleQuota = nullptr;
+
+    UPROPERTY(meta = (BindWidgetOptional))
+    TObjectPtr<UTextBlock> Text_EndOfSessionResult = nullptr;
+
+    UPROPERTY(meta = (BindWidgetOptional))
+    TObjectPtr<UBorder> Border_EndOfSessionResult = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Hub|Summary")
+    FText EndOfSessionWonText;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Hub|Summary")
+    FText EndOfSessionLostText;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Hub|Summary")
     FSlateColor QuotaWarningColor = FSlateColor(FLinearColor::Red);

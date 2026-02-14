@@ -32,6 +32,8 @@ public:
 
 protected:
 	virtual void NativeOnInitialized() override;
+	virtual void NativeOnActivated() override;
+	virtual void NativeOnDeactivated() override;
 	virtual void NativeDestruct() override;
 	virtual UWidget* NativeGetDesiredFocusTarget() const override;
 
@@ -66,6 +68,7 @@ private:
 	void HandleLobbyPlayerStateAdded(APlayerState* PlayerState);
 	void HandleLobbyPlayerStateRemoved(APlayerState* PlayerState);
 	void BindToLobbyGameState();
+	void ScheduleBindToLobbyGameStateRetry();
 	void RefreshStartGameState();
 	bool AreNonHostPlayersReady() const;
 
@@ -130,4 +133,6 @@ private:
 
 	FUIActionBindingHandle BackActionHandle;
 	mutable TWeakObjectPtr<UWidget> PendingFocusWidget;
+	FTimerHandle LobbyGameStateBindRetryHandle;
+	int32 LobbyGameStateBindRetryCount = 0;
 };

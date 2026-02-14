@@ -191,8 +191,19 @@ EER_RunPhase UEMRRunRulesSubsystem::HandleNightShiftCompletion(AEMRNightShiftGam
 {
     if (!RunState || !RunState->HasAuthority())
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] RunRules.HandleNightShiftCompletion aborted (RunState=%s HasAuthority=%d)"),
+            *GetNameSafe(RunState),
+            RunState && RunState->HasAuthority() ? 1 : 0);
         return EER_RunPhase::RunFinished;
     }
+
+    UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] RunRules.HandleNightShiftCompletion begin Phase=%d Cycle=%d NightShiftIndex=%d Revenue=%.2f Quota=%.2f NightShiftsPerCycle=%d"),
+        static_cast<int32>(RunState->GetRunPhase()),
+        RunState->GetCurrentCycleIndex(),
+        RunState->GetNightShiftIndexInCycle(),
+        RunState->GetTotalRevenue(),
+        RunState->GetCurrentCycleQuota(),
+        NightShiftsPerCycle);
 
     RunState->SetRunPhase(EER_RunPhase::InterNightShift);
     RunState->SetRemainingTimeInNightShift(0.f);
@@ -206,6 +217,7 @@ EER_RunPhase UEMRRunRulesSubsystem::HandleNightShiftCompletion(AEMRNightShiftGam
     const bool bReachedCycleQuota = RunState->GetTotalRevenue() >= RunState->GetCurrentCycleQuota();
     if (bReachedCycleQuota)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] RunRules.HandleNightShiftCompletion reached cycle quota -> EvaluateEndOfCycle"));
         RunState->SetRunPhase(EER_RunPhase::EndOfCycle);
         EvaluateEndOfCycle(RunState);
         return RunState->GetRunPhase();
@@ -213,10 +225,12 @@ EER_RunPhase UEMRRunRulesSubsystem::HandleNightShiftCompletion(AEMRNightShiftGam
 
     if (NewNightShiftIndex < NightShiftsPerCycle)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] RunRules.HandleNightShiftCompletion continue run -> Hub (NewNightShiftIndex=%d)"), NewNightShiftIndex);
         RunState->SetRunPhase(EER_RunPhase::Hub);
         return EER_RunPhase::Hub;
     }
 
+    UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] RunRules.HandleNightShiftCompletion last night shift without quota -> EvaluateEndOfCycle"));
     RunState->SetRunPhase(EER_RunPhase::EndOfCycle);
     EvaluateEndOfCycle(RunState);
     return RunState->GetRunPhase();
@@ -227,8 +241,17 @@ void UEMRRunRulesSubsystem::EvaluateEndOfCycle(AEMRNightShiftGameState* RunState
 {
     if (!RunState || !RunState->HasAuthority())
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] RunRules.EvaluateEndOfCycle aborted (RunState=%s HasAuthority=%d)"),
+            *GetNameSafe(RunState),
+            RunState && RunState->HasAuthority() ? 1 : 0);
         return;
     }
+
+    UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] RunRules.EvaluateEndOfCycle start Cycle=%d Revenue=%.2f Quota=%.2f MaxCycles=%d"),
+        RunState->GetCurrentCycleIndex(),
+        RunState->GetTotalRevenue(),
+        RunState->GetCurrentCycleQuota(),
+        MaxCycles);
 
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][RunRules] EvaluateEndOfCycle"));
 
@@ -265,6 +288,10 @@ void UEMRRunRulesSubsystem::HandleRunFailed(AEMRNightShiftGameState* RunState) c
         return;
     }
 
+    UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] RunRules.HandleRunFailed setting RunFinished Cycle=%d Revenue=%.2f Quota=%.2f"),
+        RunState->GetCurrentCycleIndex(),
+        RunState->GetTotalRevenue(),
+        RunState->GetCurrentCycleQuota());
     RunState->SetRunFailed(true);
     RunState->SetRunPhase(EER_RunPhase::RunFinished);
 }
@@ -277,6 +304,10 @@ void UEMRRunRulesSubsystem::HandleFinalMissionUnlocked(AEMRNightShiftGameState* 
         return;
     }
 
+    UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] RunRules.HandleFinalMissionUnlocked setting MissionFinal Cycle=%d Revenue=%.2f Quota=%.2f"),
+        RunState->GetCurrentCycleIndex(),
+        RunState->GetTotalRevenue(),
+        RunState->GetCurrentCycleQuota());
     RunState->SetFinalMissionUnlocked(true);
     RunState->SetRunPhase(EER_RunPhase::MissionFinal);
 }

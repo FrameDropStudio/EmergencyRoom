@@ -32,6 +32,7 @@ private:
     void AssignSlotsForExistingPlayers();
     void RemovePendingPlayerState(APlayerState* PlayerState);
     void TryAssignPendingPlayers();
+    void ResetRunProgressionForFreshSession() const;
     bool TravelToHubLevel();
     void NotifyControllersOfPendingTravel(const FString& TravelURL);
 

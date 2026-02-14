@@ -12,6 +12,9 @@ void UEMRRunProgressionSubsystem::CacheFromGameState(const AEMRNightShiftGameSta
 {
     if (!NightShiftGameState || !NightShiftGameState->HasAuthority())
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] RunProgression.CacheFromGameState skip GameState=%s auth=%d"),
+            *GetNameSafe(NightShiftGameState),
+            NightShiftGameState && NightShiftGameState->HasAuthority() ? 1 : 0);
         return;
     }
 
@@ -52,6 +55,14 @@ void UEMRRunProgressionSubsystem::CacheFromGameState(const AEMRNightShiftGameSta
     }
 
     bHasCachedState = true;
+    UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] RunProgression.CacheFromGameState cached phase=%d failed=%d finalUnlocked=%d cycle=%d nightShift=%d revenue=%.2f quota=%.2f"),
+        static_cast<int32>(CachedState.RunPhase),
+        CachedState.bRunFailed ? 1 : 0,
+        CachedState.bFinalMissionUnlocked ? 1 : 0,
+        CachedState.CurrentCycleIndex,
+        CachedState.NightShiftIndexInCycle,
+        CachedState.CachedTotalRevenue,
+        CachedState.CurrentCycleQuota);
 
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][Subsystem] CacheFromGameState - Phase=%d, Cycle=%d, NightShift=%d"),
         static_cast<int32>(CachedState.RunPhase), CachedState.CurrentCycleIndex, CachedState.NightShiftIndexInCycle);
@@ -66,8 +77,22 @@ bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRNightShiftGameState* Nigh
             *GetNameSafe(NightShiftGameState),
             NightShiftGameState && NightShiftGameState->HasAuthority() ? TEXT("true") : TEXT("false"),
             bHasCachedState ? TEXT("true") : TEXT("false"));
+        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] RunProgression.ApplyToGameState skip GameState=%s auth=%d hasCache=%d"),
+            *GetNameSafe(NightShiftGameState),
+            NightShiftGameState && NightShiftGameState->HasAuthority() ? 1 : 0,
+            bHasCachedState ? 1 : 0);
         return false;
     }
+
+    UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] RunProgression.ApplyToGameState begin GameState=%s phase=%d failed=%d finalUnlocked=%d cycle=%d nightShift=%d revenue=%.2f quota=%.2f"),
+        *GetNameSafe(NightShiftGameState),
+        static_cast<int32>(CachedState.RunPhase),
+        CachedState.bRunFailed ? 1 : 0,
+        CachedState.bFinalMissionUnlocked ? 1 : 0,
+        CachedState.CurrentCycleIndex,
+        CachedState.NightShiftIndexInCycle,
+        CachedState.CachedTotalRevenue,
+        CachedState.CurrentCycleQuota);
 
     UE_LOG(LogTemp, Log, TEXT("[RunPhaseDebug] ApplyToGameState start - GameState=%s CachedPhase=%d"),
         *GetNameSafe(NightShiftGameState),
@@ -130,6 +155,14 @@ bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRNightShiftGameState* Nigh
 
 void UEMRRunProgressionSubsystem::ResetCachedState()
 {
+    UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] RunProgression.ResetCachedState hadCache=%d phase=%d failed=%d finalUnlocked=%d cycle=%d nightShift=%d"),
+        bHasCachedState ? 1 : 0,
+        static_cast<int32>(CachedState.RunPhase),
+        CachedState.bRunFailed ? 1 : 0,
+        CachedState.bFinalMissionUnlocked ? 1 : 0,
+        CachedState.CurrentCycleIndex,
+        CachedState.NightShiftIndexInCycle);
+
     CachedState = FEMRRunProgressionState();
     bHasCachedState = false;
     PendingNightShiftForTravel.Reset();

@@ -17,6 +17,7 @@ class AEMRHubGameState;
 class AEMRHubPlayerSlot;
 class AController;
 class APlayerState;
+enum class EER_RunPhase : uint8;
 
 /**
  * GameMode used in the Hub level to manage the run loop (cycle setup, mission selection,
@@ -57,7 +58,10 @@ protected:
 
     void StartNightShift(UEMRNightShiftDefinition* NightShiftDefinition);
     bool TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftDefinition);
+    bool TravelToEndSessionLobbyLevel();
     void NotifyControllersOfPendingTravel(const FString& TravelURL);
+    void ScheduleEndSessionReturnIfNeeded();
+    void HandleEndSessionReturnDelayElapsed();
 
     void HandleRestoredRunState();
 
@@ -65,6 +69,7 @@ protected:
     void AssignSlotsForExistingPlayers();
     void RemovePendingPlayerState(APlayerState* PlayerState);
     void TryAssignPendingPlayers();
+    bool IsRunPhaseEligibleForHubSlotAssignment(EER_RunPhase InRunPhase) const;
 
     AEMRHubGameState* GetHubGameState() const;
 
@@ -88,6 +93,12 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Players")
     TSoftObjectPtr<UEMRLobbyCharacterCatalog> PlayerCharacterCatalog;
 
+    UPROPERTY(EditDefaultsOnly, Category="EMR|Travel")
+    TSoftObjectPtr<UWorld> EndSessionLobbyLevel;
+
+    UPROPERTY(EditDefaultsOnly, Category="EMR|Travel", meta=(ClampMin="0.0"))
+    float EndSessionReturnDelaySeconds = 4.0f;
+
 private:
     const UEMRLobbyCharacterCatalog* GetPlayerCharacterCatalog() const;
 
@@ -102,5 +113,8 @@ private:
 
     UPROPERTY()
     mutable TWeakObjectPtr<const UEMRLobbyCharacterCatalog> CachedPlayerCharacterCatalog;
+
+    FTimerHandle EndSessionReturnTimerHandle;
+    bool bEndSessionReturnPending = false;
 };
 

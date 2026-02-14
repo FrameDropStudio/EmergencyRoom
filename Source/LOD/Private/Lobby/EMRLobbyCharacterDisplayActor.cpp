@@ -1,4 +1,4 @@
-﻿#include "Lobby/EMRLobbyCharacterDisplayActor.h"
+#include "Lobby/EMRLobbyCharacterDisplayActor.h"
 
 #include "Characters/Player/EMRPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
@@ -93,6 +93,7 @@ namespace
 #include "Framework/EMRLobbyGameState.h"
 #include "Lobby/EMRLobbyCharacterCatalog.h"
 #include "Net/UnrealNetwork.h"
+#include "Utils/EMREndSessionTrace.h"
 
 AEMRLobbyCharacterDisplayActor::AEMRLobbyCharacterDisplayActor()
 {
@@ -108,20 +109,51 @@ void AEMRLobbyCharacterDisplayActor::SetCharacterIndex(int32 NewIndex)
 {
     if (!HasAuthority())
     {
+        EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyCharacterDisplay.SetCharacterIndex skip no authority actor=%s requested=%d"),
+            *GetNameSafe(this),
+            NewIndex);
         return;
     }
 
     if (CharacterIndex == NewIndex)
     {
+        EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyCharacterDisplay.SetCharacterIndex unchanged actor=%s index=%d hasSpawned=%d hasMesh=%d"),
+            *GetNameSafe(this),
+            CharacterIndex,
+            SpawnedCharacterActor.IsValid() ? 1 : 0,
+            (MeshComponent && MeshComponent->GetSkeletalMeshAsset() != nullptr) ? 1 : 0);
+        // Ensure initial/default character data is still applied when index doesn't change.
+        if (!SpawnedCharacterActor.IsValid()
+            && MeshComponent
+            && MeshComponent->GetSkeletalMeshAsset() == nullptr)
+        {
+            OnRep_CharacterIndex();
+        }
         return;
     }
 
     CharacterIndex = NewIndex;
+    EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyCharacterDisplay.SetCharacterIndex actor=%s index=%d"),
+        *GetNameSafe(this),
+        CharacterIndex);
     OnRep_CharacterIndex();
+}
+
+void AEMRLobbyCharacterDisplayActor::BeginPlay()
+{
+    Super::BeginPlay();
+    EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyCharacterDisplay.BeginPlay actor=%s auth=%d netmode=%d"),
+        *GetNameSafe(this),
+        HasAuthority() ? 1 : 0,
+        static_cast<int32>(GetNetMode()));
+    ApplyCharacterDefinition();
 }
 
 void AEMRLobbyCharacterDisplayActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyCharacterDisplay.EndPlay actor=%s reason=%d"),
+        *GetNameSafe(this),
+        static_cast<int32>(EndPlayReason));
     DestroyCharacterActor();
     Super::EndPlay(EndPlayReason);
 }
@@ -129,6 +161,9 @@ void AEMRLobbyCharacterDisplayActor::EndPlay(const EEndPlayReason::Type EndPlayR
 
 void AEMRLobbyCharacterDisplayActor::OnRep_CharacterIndex()
 {
+    EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyCharacterDisplay.OnRep_CharacterIndex actor=%s index=%d"),
+        *GetNameSafe(this),
+        CharacterIndex);
     ApplyCharacterDefinition();
 }
 
@@ -137,6 +172,8 @@ void AEMRLobbyCharacterDisplayActor::ApplyCharacterDefinition()
 {
     if (!MeshComponent)
     {
+        EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyCharacterDisplay.ApplyCharacterDefinition aborted actor=%s missing MeshComponent"),
+            *GetNameSafe(this));
         return;
     }
 
@@ -147,7 +184,7 @@ void AEMRLobbyCharacterDisplayActor::ApplyCharacterDefinition()
         static bool bWarnedMissingCatalog = false;
         if (!bWarnedMissingCatalog)
         {
-            UE_LOG(LogTemp, Warning, TEXT("[LobbyCharacterDisplay] Missing or empty lobby character catalog."));
+            EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyCharacterDisplay.ApplyCharacterDefinition missing or empty catalog"));
             bWarnedMissingCatalog = true;
         }
         MeshComponent->SetSkeletalMesh(nullptr);
@@ -163,10 +200,20 @@ void AEMRLobbyCharacterDisplayActor::ApplyCharacterDefinition()
     const FLobbyCharacterDefinition* Definition = Catalog->GetCharacterDefinition(ResolvedIndex);
     if (!Definition)
     {
+        EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyCharacterDisplay.ApplyCharacterDefinition missing definition actor=%s index=%d resolvedIndex=%d"),
+            *GetNameSafe(this),
+            CharacterIndex,
+            ResolvedIndex);
         DestroyCharacterActor();
         MeshComponent->SetSkeletalMesh(nullptr);
         return;
     }
+
+    EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyCharacterDisplay.ApplyCharacterDefinition actor=%s index=%d resolvedIndex=%d hasClass=%d"),
+        *GetNameSafe(this),
+        CharacterIndex,
+        ResolvedIndex,
+        Definition->PlayerCharacterClass ? 1 : 0);
 
     if (Definition->PlayerCharacterClass)
     {
@@ -192,6 +239,14 @@ void AEMRLobbyCharacterDisplayActor::ApplyCharacterDefinition()
                         SpawnedActor->SetActorTickEnabled(true);
 
                         SpawnedCharacterActor = SpawnedActor;
+                        EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyCharacterDisplay.ApplyCharacterDefinition spawned actor=%s class=%s"),
+                            *GetNameSafe(SpawnedActor),
+                            *GetNameSafe(DesiredClass));
+                    }
+                    else
+                    {
+                        EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyCharacterDisplay.ApplyCharacterDefinition failed to spawn class=%s"),
+                            *GetNameSafe(DesiredClass));
                     }
                 }
             }
@@ -246,6 +301,8 @@ void AEMRLobbyCharacterDisplayActor::DestroyCharacterActor()
 {
     if (AActor* SpawnedActor = SpawnedCharacterActor.Get())
     {
+        EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyCharacterDisplay.DestroyCharacterActor destroying actor=%s"),
+            *GetNameSafe(SpawnedActor));
         SpawnedActor->Destroy();
     }
 
@@ -318,3 +375,4 @@ void AEMRLobbyCharacterDisplayActor::GetLifetimeReplicatedProps(TArray<FLifetime
 
     DOREPLIFETIME(AEMRLobbyCharacterDisplayActor, CharacterIndex);
 }
+

@@ -279,6 +279,9 @@ void AEMRNightShiftGameMode::SyncRunStateToSubsystem()
 bool AEMRNightShiftGameMode::TravelToHubLevel()
 {
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] TravelToHubLevel requested"));
+    UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] NightShiftGameMode.TravelToHubLevel requested Auth=%d NetMode=%d"),
+        HasAuthority() ? 1 : 0,
+        static_cast<int32>(GetNetMode()));
 
     UWorld* World = GetWorld();
     AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
@@ -322,6 +325,12 @@ bool AEMRNightShiftGameMode::TravelToHubLevel()
     RunGS->SetPendingTravelURL(ClientTravelURL);
     NotifyControllersOfPendingTravel(ClientTravelURL);
 
+    UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] NightShiftGameMode.TravelToHubLevel ServerTravelURL=%s ClientTravelURL=%s RunPhase=%d Revenue=%.2f Quota=%.2f"),
+        *ServerTravelURL,
+        *ClientTravelURL,
+        static_cast<int32>(RunGS->GetRunPhase()),
+        RunGS->GetTotalRevenue(),
+        RunGS->GetCurrentCycleQuota());
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] ServerTravel -> %s"), *ServerTravelURL);
     World->ServerTravel(ServerTravelURL, true);
     return true;
@@ -444,8 +453,17 @@ void AEMRNightShiftGameMode::HandleNightShiftFinished()
     AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
     if (!RunGS)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] NightShiftGameMode.HandleNightShiftFinished aborted: RunGS null"));
         return;
     }
+
+    UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] NightShiftGameMode.HandleNightShiftFinished begin Phase=%d Cycle=%d NightShiftIndex=%d Revenue=%.2f Quota=%.2f PendingTravel=%s"),
+        static_cast<int32>(RunGS->GetRunPhase()),
+        RunGS->GetCurrentCycleIndex(),
+        RunGS->GetNightShiftIndexInCycle(),
+        RunGS->GetTotalRevenue(),
+        RunGS->GetCurrentCycleQuota(),
+        RunGS->GetPendingTravelURL().IsEmpty() ? TEXT("<none>") : *RunGS->GetPendingTravelURL());
 
     UEMRRunRulesSubsystem* RunRules = GetRunRulesSubsystem();
 
@@ -468,6 +486,10 @@ void AEMRNightShiftGameMode::HandleNightShiftFinished()
     if (RunRules)
     {
         RunRules->HandleNightShiftCompletion(RunGS);
+        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] NightShiftGameMode.HandleNightShiftFinished after RunRules Phase=%d RunFailed=%d FinalUnlocked=%d"),
+            static_cast<int32>(RunGS->GetRunPhase()),
+            RunGS->HasRunFailed() ? 1 : 0,
+            RunGS->IsFinalMissionUnlocked() ? 1 : 0);
     }
 
     BuildAndPublishNightShiftSummary();
@@ -475,6 +497,9 @@ void AEMRNightShiftGameMode::HandleNightShiftFinished()
 
     const bool bTravelTriggered = TravelToHubLevel();
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameMode] Travel to Hub triggered: %s"), bTravelTriggered ? TEXT("YES") : TEXT("NO"));
+    UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] NightShiftGameMode.HandleNightShiftFinished end TravelTriggered=%d PendingTravel=%s"),
+        bTravelTriggered ? 1 : 0,
+        RunGS->GetPendingTravelURL().IsEmpty() ? TEXT("<none>") : *RunGS->GetPendingTravelURL());
 }
 
 

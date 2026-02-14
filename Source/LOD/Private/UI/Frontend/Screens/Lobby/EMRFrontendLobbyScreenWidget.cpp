@@ -4,6 +4,8 @@
 #include "Characters/Player/EMRPlayerState.h"
 #include "Components/EditableTextBox.h"
 #include "Framework/EMRLobbyGameState.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
 #include "GameFramework/PlayerState.h"
 #include "GAS/EMRTags.h"
 #include "ICommonInputModule.h"
@@ -13,6 +15,7 @@
 #include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyPlayerController.h"
 #include "Subsystems/EMRLobbySessionSubsystem.h"
 #include "Subsystems/EMRLobbyCharacterSelectionSubsystem.h"
+#include "Utils/EMREndSessionTrace.h"
 
 
 UEMRFrontendLobbyScreenWidget::UEMRFrontendLobbyScreenWidget(const FObjectInitializer& ObjectInitializer)
@@ -42,6 +45,16 @@ void UEMRFrontendLobbyScreenWidget::FocusInviteFriendsButton()
 void UEMRFrontendLobbyScreenWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
+
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.NativeOnInitialized widget=%s world=%s owningPlayer=%s local=%d authority=%d"),
+		*GetNameSafe(this),
+		GetWorld() ? *GetWorld()->GetMapName() : TEXT("<null>"),
+		*GetNameSafe(GetOwningPlayer()),
+		(GetOwningPlayer() && GetOwningPlayer()->IsLocalController()) ? 1 : 0,
+		(GetOwningPlayer() && GetOwningPlayer()->HasAuthority()) ? 1 : 0);
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.NativeOnInitialized controllerClass=%s playerState=%s"),
+		GetOwningPlayer() ? *GetNameSafe(GetOwningPlayer()->GetClass()) : TEXT("<null>"),
+		GetOwningPlayer() ? *GetNameSafe(GetOwningPlayer()->PlayerState) : TEXT("<null>"));
 
 	BackActionHandle = RegisterUIActionBinding(FBindUIActionArgs(ICommonInputModule::GetSettings().GetDefaultBackAction(),
 		true,
@@ -103,6 +116,36 @@ void UEMRFrontendLobbyScreenWidget::NativeOnInitialized()
 	{
 		SelectionSubsystem->ApplySavedSelectionToPlayerState();
 	}
+
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.NativeOnInitialized completed widget=%s active=%d visibility=%d inViewport=%d"),
+		*GetNameSafe(this),
+		IsActivated() ? 1 : 0,
+		static_cast<int32>(GetVisibility()),
+		IsInViewport() ? 1 : 0);
+}
+
+void UEMRFrontendLobbyScreenWidget::NativeOnActivated()
+{
+	Super::NativeOnActivated();
+
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.NativeOnActivated widget=%s owningPlayer=%s active=%d visibility=%d inViewport=%d"),
+		*GetNameSafe(this),
+		*GetNameSafe(GetOwningPlayer()),
+		IsActivated() ? 1 : 0,
+		static_cast<int32>(GetVisibility()),
+		IsInViewport() ? 1 : 0);
+}
+
+void UEMRFrontendLobbyScreenWidget::NativeOnDeactivated()
+{
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.NativeOnDeactivated widget=%s owningPlayer=%s active=%d visibility=%d inViewport=%d"),
+		*GetNameSafe(this),
+		*GetNameSafe(GetOwningPlayer()),
+		IsActivated() ? 1 : 0,
+		static_cast<int32>(GetVisibility()),
+		IsInViewport() ? 1 : 0);
+
+	Super::NativeOnDeactivated();
 }
 
 UWidget* UEMRFrontendLobbyScreenWidget::NativeGetDesiredFocusTarget() const
@@ -124,6 +167,16 @@ UWidget* UEMRFrontendLobbyScreenWidget::NativeGetDesiredFocusTarget() const
 
 void UEMRFrontendLobbyScreenWidget::NativeDestruct()
 {
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.NativeDestruct widget=%s world=%s"),
+		*GetNameSafe(this),
+		GetWorld() ? *GetWorld()->GetMapName() : TEXT("<null>"));
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(LobbyGameStateBindRetryHandle);
+	}
+	LobbyGameStateBindRetryCount = 0;
+
 	if (BoundLobbyGameState.IsValid())
 	{
 		BoundLobbyGameState->OnLobbyPlayerStateAdded.RemoveAll(this);
@@ -306,15 +359,22 @@ void UEMRFrontendLobbyScreenWidget::HandleLobbyPlayerStateAdded(APlayerState* Pl
 	AEMRPlayerState* EMRPlayerState = Cast<AEMRPlayerState>(PlayerState);
 	if (!EMRPlayerState)
 	{
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.HandleLobbyPlayerStateAdded ignored non-EMR player=%s"),
+			*GetNameSafe(PlayerState));
 		return;
 	}
 
 	if (BoundLobbyPlayerStates.Contains(EMRPlayerState))
 	{
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.HandleLobbyPlayerStateAdded duplicate player=%s"),
+			*GetNameSafe(EMRPlayerState));
 		return;
 	}
 
 	BoundLobbyPlayerStates.Add(EMRPlayerState);
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.HandleLobbyPlayerStateAdded player=%s trackedPlayers=%d"),
+		*GetNameSafe(EMRPlayerState),
+		BoundLobbyPlayerStates.Num());
 	EMRPlayerState->OnLobbyPlayerInfoChanged.AddDynamic(this, &ThisClass::HandleLobbyPlayerInfoChanged);
 	RefreshStartGameState();
 }
@@ -324,11 +384,16 @@ void UEMRFrontendLobbyScreenWidget::HandleLobbyPlayerStateRemoved(APlayerState* 
 	AEMRPlayerState* EMRPlayerState = Cast<AEMRPlayerState>(PlayerState);
 	if (!EMRPlayerState)
 	{
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.HandleLobbyPlayerStateRemoved ignored non-EMR player=%s"),
+			*GetNameSafe(PlayerState));
 		return;
 	}
 
 	EMRPlayerState->OnLobbyPlayerInfoChanged.RemoveDynamic(this, &ThisClass::HandleLobbyPlayerInfoChanged);
 	BoundLobbyPlayerStates.Remove(EMRPlayerState);
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.HandleLobbyPlayerStateRemoved player=%s trackedPlayers=%d"),
+		*GetNameSafe(EMRPlayerState),
+		BoundLobbyPlayerStates.Num());
 	RefreshStartGameState();
 }
 
@@ -337,8 +402,17 @@ void UEMRFrontendLobbyScreenWidget::BindToLobbyGameState()
 	AEMRLobbyGameState* LobbyGameState = GetWorld() ? GetWorld()->GetGameState<AEMRLobbyGameState>() : nullptr;
 	if (!LobbyGameState)
 	{
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.BindToLobbyGameState missing LobbyGameState world=%s"),
+			GetWorld() ? *GetWorld()->GetMapName() : TEXT("<null>"));
+		ScheduleBindToLobbyGameStateRetry();
 		return;
 	}
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(LobbyGameStateBindRetryHandle);
+	}
+	LobbyGameStateBindRetryCount = 0;
 
 	if (BoundLobbyGameState.Get() != LobbyGameState)
 	{
@@ -351,6 +425,9 @@ void UEMRFrontendLobbyScreenWidget::BindToLobbyGameState()
 		BoundLobbyGameState = LobbyGameState;
 		LobbyGameState->OnLobbyPlayerStateAdded.AddUObject(this, &ThisClass::HandleLobbyPlayerStateAdded);
 		LobbyGameState->OnLobbyPlayerStateRemoved.AddUObject(this, &ThisClass::HandleLobbyPlayerStateRemoved);
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.BindToLobbyGameState bound GameState=%s players=%d"),
+			*GetNameSafe(LobbyGameState),
+			LobbyGameState->PlayerArray.Num());
 	}
 
 	for (APlayerState* PlayerState : LobbyGameState->PlayerArray)
@@ -359,15 +436,53 @@ void UEMRFrontendLobbyScreenWidget::BindToLobbyGameState()
 	}
 }
 
+void UEMRFrontendLobbyScreenWidget::ScheduleBindToLobbyGameStateRetry()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	constexpr int32 MaxRetries = 100;
+	if (LobbyGameStateBindRetryCount >= MaxRetries)
+	{
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.BindToLobbyGameState retry timeout"));
+		return;
+	}
+
+	++LobbyGameStateBindRetryCount;
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.BindToLobbyGameState retry scheduled count=%d"),
+		LobbyGameStateBindRetryCount);
+	World->GetTimerManager().SetTimer(
+		LobbyGameStateBindRetryHandle,
+		this,
+		&ThisClass::BindToLobbyGameState,
+		0.1f,
+		false);
+}
+
 void UEMRFrontendLobbyScreenWidget::RefreshStartGameState()
 {
 	if (!CommonButton_StartGame)
 	{
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.RefreshStartGameState missing StartGame button"));
 		return;
 	}
 
 	const bool bIsHost = GetOwningPlayer() && GetOwningPlayer()->HasAuthority();
 	CommonButton_StartGame->SetVisibility(bIsHost ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.RefreshStartGameState host=%d visibility=%d world=%s"),
+		bIsHost ? 1 : 0,
+		static_cast<int32>(CommonButton_StartGame->GetVisibility()),
+		GetWorld() ? *GetWorld()->GetMapName() : TEXT("<null>"));
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.RefreshStartGameState owner=%s ownerClass=%s ownerState=%s widgetVisible=%d widgetInViewport=%d active=%d"),
+		*GetNameSafe(GetOwningPlayer()),
+		GetOwningPlayer() ? *GetNameSafe(GetOwningPlayer()->GetClass()) : TEXT("<null>"),
+		GetOwningPlayer() ? *GetNameSafe(GetOwningPlayer()->PlayerState) : TEXT("<null>"),
+		static_cast<int32>(GetVisibility()),
+		IsInViewport() ? 1 : 0,
+		IsActivated() ? 1 : 0);
 
 	if (!bIsHost)
 	{
@@ -379,7 +494,11 @@ void UEMRFrontendLobbyScreenWidget::RefreshStartGameState()
 		BindToLobbyGameState();
 	}
 
-	CommonButton_StartGame->SetIsEnabled(AreNonHostPlayersReady());
+	const bool bReadyToStart = AreNonHostPlayersReady();
+	CommonButton_StartGame->SetIsEnabled(bReadyToStart);
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyScreen.RefreshStartGameState host enabled=%d trackedPlayers=%d"),
+		bReadyToStart ? 1 : 0,
+		BoundLobbyPlayerStates.Num());
 }
 
 bool UEMRFrontendLobbyScreenWidget::AreNonHostPlayersReady() const
@@ -421,3 +540,4 @@ void UEMRFrontendLobbyScreenWidget::RefreshInviteCodeDisplay(const FString& NewC
 
 	CommonTextBlock_InviteCode->SetText(FText::FromString(NewCode));
 }
+

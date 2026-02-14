@@ -51,7 +51,7 @@ bool AEMRHubGameState::AssignSlotToPlayer(APlayerState* PlayerState)
         return false;
     }
 
-    if (GetRunPhase() != EER_RunPhase::Hub)
+    if (!IsRunPhaseEligibleForHubSlotAssignment(GetRunPhase()))
     {
         return false;
     }
@@ -113,6 +113,13 @@ AEMRHubPlayerSlot* AEMRHubGameState::FindSlotForPlayer(APlayerState* PlayerState
 int32 AEMRHubGameState::GetRegisteredSlotCount() const
 {
     return HubSlots.Num();
+}
+
+bool AEMRHubGameState::IsRunPhaseEligibleForHubSlotAssignment(const EER_RunPhase InRunPhase) const
+{
+    return InRunPhase == EER_RunPhase::Hub
+        || InRunPhase == EER_RunPhase::MissionFinal
+        || InRunPhase == EER_RunPhase::RunFinished;
 }
 
 void AEMRHubGameState::RebuildSlotCache()

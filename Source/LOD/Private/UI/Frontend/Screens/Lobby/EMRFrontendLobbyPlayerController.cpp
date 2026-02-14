@@ -1,4 +1,4 @@
-﻿// 
+// 
 
 
 #include "UI/Frontend/Screens/Lobby/EMRFrontendLobbyPlayerController.h"
@@ -14,11 +14,18 @@
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
+#include "Utils/EMREndSessionTrace.h"
 
 
 void AEMRFrontendLobbyPlayerController::OnPossess(APawn* InPawn)
 {
         Super::OnPossess(InPawn);
+
+        EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyPC.OnPossess pc=%s pawn=%s local=%d authority=%d"),
+                *GetNameSafe(this),
+                *GetNameSafe(InPawn),
+                IsLocalController() ? 1 : 0,
+                HasAuthority() ? 1 : 0);
 
         if (IsLocalController())
         {
@@ -27,6 +34,12 @@ void AEMRFrontendLobbyPlayerController::OnPossess(APawn* InPawn)
                 if (!FoundCameras.IsEmpty())
                 {
                         SetViewTarget(FoundCameras[0]);
+                }
+
+                if (UEMRLobbySessionSubsystem* LobbySessionSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLobbySessionSubsystem>() : nullptr)
+                {
+                        EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyPC.OnPossess requesting EnsureLobbyPresentation"));
+                        LobbySessionSubsystem->EnsureLobbyPresentation();
                 }
         }
 	
@@ -39,6 +52,12 @@ void AEMRFrontendLobbyPlayerController::AcknowledgePossession(class APawn* P)
 {
 	Super::AcknowledgePossession(P);
 
+        EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyPC.AcknowledgePossession pc=%s pawn=%s local=%d authority=%d"),
+                *GetNameSafe(this),
+                *GetNameSafe(P),
+                IsLocalController() ? 1 : 0,
+                HasAuthority() ? 1 : 0);
+
         if (IsLocalController())
         {
                 TArray<AActor*> FoundCameras;
@@ -46,6 +65,12 @@ void AEMRFrontendLobbyPlayerController::AcknowledgePossession(class APawn* P)
                 if (!FoundCameras.IsEmpty())
                 {
                         SetViewTarget(FoundCameras[0]);
+                }
+
+                if (UEMRLobbySessionSubsystem* LobbySessionSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLobbySessionSubsystem>() : nullptr)
+                {
+                        EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyPC.AcknowledgePossession requesting EnsureLobbyPresentation"));
+                        LobbySessionSubsystem->EnsureLobbyPresentation();
                 }
         }
 }
@@ -122,6 +147,12 @@ void AEMRFrontendLobbyPlayerController::Server_RegenerateLobbyInviteCode_Impleme
 
 void AEMRFrontendLobbyPlayerController::PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel)
 {
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyPC.PreClientTravel pc=%s url=%s travelType=%d seamless=%d"),
+		*GetNameSafe(this),
+		*PendingURL,
+		static_cast<int32>(TravelType),
+		bIsSeamlessTravel ? 1 : 0);
+
 	if (UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(this))
 	{
 		UIManagerSubsystem->ClearPrimaryLayoutWidgets();
@@ -140,12 +171,20 @@ void AEMRFrontendLobbyPlayerController::Server_RequestStartGame_Implementation()
 {
 	if (!HasAuthority() || !IsLocalController())
 	{
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyPC.Server_RequestStartGame rejected authority=%d local=%d"),
+			HasAuthority() ? 1 : 0,
+			IsLocalController() ? 1 : 0);
 		return;
 	}
 
+	EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyPC.Server_RequestStartGame accepted pc=%s"), *GetNameSafe(this));
 	if (AEMRLobbyGameMode* LobbyGameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AEMRLobbyGameMode>() : nullptr)
 	{
 		LobbyGameMode->StartLobbyGame();
+	}
+	else
+	{
+		EMR_END_SESSION_TRACE(this, TEXT("[EndSessionLobbyTrace] LobbyPC.Server_RequestStartGame missing LobbyGameMode"));
 	}
 }
 
@@ -212,3 +251,4 @@ void AEMRFrontendLobbyPlayerController::HandleInviteJoinResult(ELobbyInviteJoinR
 			[](EConfirmScreenButtonType ClickedButtonType) {});
 	}
 }
+
