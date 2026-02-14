@@ -7,6 +7,7 @@
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Patient/EMRPatientData.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
+#include "Characters/Player/EMRPlayerController.h"
 #include "Components/ArrowComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/DecalComponent.h"
@@ -252,8 +253,9 @@ void AEMRCTScanMachine::TryStartExam(AEMRPlayerCharacter* Player)
     }
 
     CurrentOperator = Player;
+    CachedOperatorController = Cast<AEMRPlayerController>(Player->GetController());
     LockOperator(Player);
-    ResetButtonState();
+    // Keep CT progression machine/patient-owned across operator swaps.
     Player->Client_BeginCTScanExam(this, ExamInputMappingContext);
 
     if (CurrentPatient)
@@ -278,6 +280,10 @@ void AEMRCTScanMachine::StopExam(AEMRPlayerCharacter* Player, bool bFromCancel)
     Player->Client_EndCTScanExam(this);
 
     CurrentOperator = nullptr;
+    if (!bFromCancel)
+    {
+        CachedOperatorController.Reset();
+    }
 }
 
 void AEMRCTScanMachine::HandleStartButtonPressed(AEMRPlayerCharacter* Player)
@@ -968,6 +974,7 @@ void AEMRCTScanMachine::ResetExamState(bool bKeepOperator)
     bTableReturning = FMath::Abs(TableOffset) > KINDA_SMALL_NUMBER;
     TableDirection = 1;
     ResetButtonState();
+    CachedOperatorController.Reset();
     ForceNetUpdate();
 }
 
@@ -1314,6 +1321,16 @@ void AEMRCTScanMachine::TryCompleteExam()
     }
 
     AEMRPatient* CompletedPatient = CurrentPatient;
+    AEMRPlayerController* PlayerController = nullptr;
+    if (CurrentOperator)
+    {
+        PlayerController = Cast<AEMRPlayerController>(CurrentOperator->GetController());
+    }
+
+    if (!PlayerController)
+    {
+        PlayerController = CachedOperatorController.Get();
+    }
 
     FGameplayEventData EventData;
     EventData.EventTag = EMRTags::Abilities::Exam::CTScan;
@@ -1321,7 +1338,13 @@ void AEMRCTScanMachine::TryCompleteExam()
     EventData.OptionalObject = this;
     EventData.EventMagnitude = 1.0f;
 
-    if (!TrySendExamGameplayEvent(CurrentOperator.Get(), EventData))
+    AEMRPlayerCharacter* DispatchOperator = CurrentOperator.Get();
+    if (!DispatchOperator && PlayerController)
+    {
+        DispatchOperator = Cast<AEMRPlayerCharacter>(PlayerController->GetPawn());
+    }
+
+    if (!TrySendExamGameplayEvent(DispatchOperator, EventData))
     {
         bCompletionPending = true;
         return;

@@ -934,10 +934,24 @@ void AEMRXRayMachine::TryCompleteExam()
     EventData.OptionalObject = this;
     EventData.EventMagnitude = 1.0f;
 
-    if (!TrySendExamGameplayEvent(CurrentOperator.Get(), EventData))
+    AEMRPlayerCharacter* DispatchOperator = CurrentOperator.Get();
+    if (!DispatchOperator && PlayerController)
+    {
+        DispatchOperator = Cast<AEMRPlayerCharacter>(PlayerController->GetPawn());
+    }
+
+    if (!DispatchOperator)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[XRayFlow] TryCompleteExam pending: no operator actor for dispatch controller=%s patient=%s"),
+            *GetNameSafe(PlayerController), *GetNameSafe(CurrentPatient));
+        bCompletionPending = true;
+        return;
+    }
+
+    if (!TrySendExamGameplayEvent(DispatchOperator, EventData))
     {
         UE_LOG(LogTemp, Warning, TEXT("[XRayFlow] TryCompleteExam pending: dispatch failed operator=%s patient=%s"),
-            *GetNameSafe(CurrentOperator.Get()), *GetNameSafe(CurrentPatient));
+            *GetNameSafe(DispatchOperator), *GetNameSafe(CurrentPatient));
         bCompletionPending = true;
         return;
     }

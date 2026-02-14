@@ -22,6 +22,7 @@ class UEMRPatientUIController;
 class UEMRTriagePatientCard;
 struct FGameplayEventData;
 struct FTimerHandle;
+class AEMRPlayerController;
 
 UCLASS()
 class LOD_API AEMRCTScanMachine : public AEMRBaseMachine
@@ -259,6 +260,8 @@ private:
     bool bHasCachedBaseLocation = false;
     FVector TableBaseWorldLocation = FVector::ZeroVector;
     TWeakObjectPtr<AEMRPatient> CachedAssignedPatient;
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRPlayerController> CachedOperatorController;
     UPROPERTY(Transient)
     mutable TWeakObjectPtr<USkeletalMeshComponent> CachedTargetMesh;
     bool bPatientOnTable = false;

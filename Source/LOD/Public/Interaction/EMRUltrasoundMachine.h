@@ -23,6 +23,7 @@ class UEMRTriagePatientCard;
 struct FGameplayEventData;
 class AEMRPlayerCharacter;
 class AEMRPatient;
+class AEMRPlayerController;
 
 UCLASS()
 class LOD_API AEMRUltrasoundMachine : public AEMRBaseMachine
@@ -430,6 +431,8 @@ private:
     FTransform CachedPatientTransform;
     TWeakObjectPtr<AEMRPatient> CachedPatientTransformOwner;
     TWeakObjectPtr<AEMRPatient> CachedAssignedPatient;
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRPlayerController> CachedOperatorController;
     UPROPERTY(Transient)
     TObjectPtr<UEMRPatientUIController> PatientCardUIController = nullptr;
     UPROPERTY(Transient)

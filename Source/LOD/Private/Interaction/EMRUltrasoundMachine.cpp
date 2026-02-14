@@ -8,6 +8,7 @@
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Patient/EMRPatientData.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
+#include "Characters/Player/EMRPlayerController.h"
 #include "Components/AudioComponent.h"
 #include "Components/ArrowComponent.h"
 #include "Components/SceneComponent.h"
@@ -316,6 +317,7 @@ void AEMRUltrasoundMachine::TryStartExam(AEMRPlayerCharacter* Player)
     }
 
     CurrentOperator = Player;
+    CachedOperatorController = Cast<AEMRPlayerController>(Player->GetController());
     LockOperator(Player);
     Player->Client_BeginUltrasoundExam(this, ExamInputMappingContext);
 
@@ -346,6 +348,10 @@ void AEMRUltrasoundMachine::StopExam(AEMRPlayerCharacter* Player, bool bFromCanc
     SliderAdjustInput = 0.0f;
     MovementLoopIdleElapsedSeconds = 0.0f;
     SetMovementLoopActive(false);
+    if (!bFromCancel)
+    {
+        CachedOperatorController.Reset();
+    }
 }
 
 void AEMRUltrasoundMachine::SetMoveInput(AEMRPlayerCharacter* Player, float InputX, float InputY)
@@ -1383,7 +1389,24 @@ void AEMRUltrasoundMachine::TryCompleteExam()
     EventData.OptionalObject = this;
     EventData.EventMagnitude = 1.0f;
 
-    if (!TrySendExamGameplayEvent(CurrentOperator.Get(), EventData))
+    AEMRPlayerController* PlayerController = nullptr;
+    if (CurrentOperator)
+    {
+        PlayerController = Cast<AEMRPlayerController>(CurrentOperator->GetController());
+    }
+
+    if (!PlayerController)
+    {
+        PlayerController = CachedOperatorController.Get();
+    }
+
+    AEMRPlayerCharacter* DispatchOperator = CurrentOperator.Get();
+    if (!DispatchOperator && PlayerController)
+    {
+        DispatchOperator = Cast<AEMRPlayerCharacter>(PlayerController->GetPawn());
+    }
+
+    if (!TrySendExamGameplayEvent(DispatchOperator, EventData))
     {
         bCompletionPending = true;
         return;
@@ -1545,6 +1568,8 @@ void AEMRUltrasoundMachine::ResetExamState(bool bKeepOperator)
     {
         ForceNetUpdate();
     }
+
+    CachedOperatorController.Reset();
 }
 
 void AEMRUltrasoundMachine::BuildRemainingUltrasoundPathologies()
