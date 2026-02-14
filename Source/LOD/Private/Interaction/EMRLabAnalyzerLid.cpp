@@ -19,7 +19,6 @@ AEMRLabAnalyzerLid::AEMRLabAnalyzerLid()
     LidMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     LidMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
     LidMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
-    LidMesh->SetCollisionResponseToChannel(ECC_GameTraceChannel3, ECR_Block);
     LidMesh->SetMobility(EComponentMobility::Movable);
 
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));

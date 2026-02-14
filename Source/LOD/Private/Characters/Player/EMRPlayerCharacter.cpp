@@ -1378,6 +1378,11 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
         return;
         }
 
+    if (AbilityInputID == EAbilityInputID::Cancel && TryHandleAnchoredCarryItemCancelInput(AbilityInputID))
+    {
+        return;
+    }
+
     if (TryHandleGAInteractStopInput(AbilityInputID))
     {
         return;
@@ -1550,11 +1555,6 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
     }
 
     if (TryHandleOxygenMaskCancelInput(AbilityInputID))
-    {
-        return;
-    }
-
-    if (TryHandleAnchoredCarryItemCancelInput(AbilityInputID))
     {
         return;
     }
@@ -4459,6 +4459,37 @@ bool AEMRPlayerCharacter::TryHandleLabAnalyzerButtonSelect(EAbilityInputID Abili
     EMR_LAB_LOG(Log, "LabAnalyzer confirm input trace");
     const FVector TraceStart = Camera->GetComponentLocation();
     const FVector TraceEnd = TraceStart + (Camera->GetForwardVector() * WorldWidgetInteractionDistance);
+
+    // Lid selection intentionally uses visibility so it follows regular world-hit behavior.
+    FCollisionQueryParams LidTraceQueryParams(SCENE_QUERY_STAT(LabAnalyzerLidSelectTrace), false, this);
+    LidTraceQueryParams.AddIgnoredActor(this);
+
+    TArray<FHitResult> LidHitResults;
+    const bool bLidHit = GetWorld()->LineTraceMultiByChannel(LidHitResults, TraceStart, TraceEnd, ECC_Visibility, LidTraceQueryParams);
+    if (bLidHit)
+    {
+        for (const FHitResult& Hit : LidHitResults)
+        {
+            const UPrimitiveComponent* HitComponent = Hit.GetComponent();
+            if (!HitComponent)
+            {
+                continue;
+            }
+
+            AEMRLabAnalyzerMachine* Machine = ResolveLabAnalyzerFromHit(HitComponent);
+            if (!Machine || Machine != ActiveLabAnalyzerMachine.Get())
+            {
+                continue;
+            }
+
+            if (Machine->IsLidComponent(HitComponent))
+            {
+                Server_HandleLabAnalyzerLidPressed(Machine);
+                return true;
+            }
+        }
+    }
+
     FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(LabAnalyzerButtonSelectTrace), false, this);
     QueryParams.AddIgnoredActor(this);
 
@@ -4494,12 +4525,6 @@ bool AEMRPlayerCharacter::TryHandleLabAnalyzerButtonSelect(EAbilityInputID Abili
         if (Machine->IsStartButtonComponent(HitComponent))
         {
             Server_HandleLabAnalyzerStartPressed(Machine);
-            return true;
-        }
-
-        if (Machine->IsLidComponent(HitComponent))
-        {
-            Server_HandleLabAnalyzerLidPressed(Machine);
             return true;
         }
 
