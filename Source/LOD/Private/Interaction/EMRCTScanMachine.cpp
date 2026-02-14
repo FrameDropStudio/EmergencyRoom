@@ -8,6 +8,7 @@
 #include "Characters/Patient/EMRPatientData.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
 #include "Components/ArrowComponent.h"
+#include "Components/AudioComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
@@ -17,13 +18,17 @@
 #include "Components/WidgetComponent.h"
 #include "Data/EMRCTScanTargetData.h"
 #include "Engine/DataTable.h"
+#include "Engine/World.h"
 #include "Framework/EMRAssetManager.h"
 #include "GAS/EMRTags.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "NavigationSystem.h"
+#include "Sound/SoundBase.h"
 #include "Subsystems/EMRSubsystemConfig.h"
+#include "TimerManager.h"
 #include "UI/Machines/Triage/EMRTriagePatientCard.h"
 #include "UI/Patient/EMRPatientUIController.h"
 
@@ -66,6 +71,11 @@ AEMRCTScanMachine::AEMRCTScanMachine()
     TableMesh->SetupAttachment(GetRootComponent());
     TableMesh->SetMobility(EComponentMobility::Movable);
     TableMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+    TableMovementAudioComponent = CreateDefaultSubobject<UAudioComponent>(TEXT("TableMovementAudioComponent"));
+    TableMovementAudioComponent->SetupAttachment(TableMesh ? TableMesh : GetRootComponent());
+    TableMovementAudioComponent->bAutoActivate = false;
+    TableMovementAudioComponent->bAllowSpatialization = true;
 
     LaserZoneDecal = CreateDefaultSubobject<UDecalComponent>(TEXT("LaserZoneDecal"));
     LaserZoneDecal->SetupAttachment(GetRootComponent());
@@ -117,6 +127,24 @@ void AEMRCTScanMachine::BeginPlay()
 
     CacheTableBaseLocation();
     ApplyTableOffset();
+    CacheButtonBaseTransforms();
+    EnsureButtonMaterialInstances();
+    ApplyButtonTransforms();
+    ApplyButtonColors();
+    if (TableMovementAudioComponent)
+    {
+        TableMovementAudioComponent->SetSound(TableMovementLoopSound);
+        UE_LOG(
+            LogTemp,
+            Log,
+            TEXT("[CTScanAudio] BeginPlay configured audio component machine=%s sound=%s"),
+            *GetNameSafe(this),
+            *GetNameSafe(TableMovementLoopSound));
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[CTScanAudio] Missing TableMovementAudioComponent on machine=%s"), *GetNameSafe(this));
+    }
 
     if (LaserZoneDecal)
     {
@@ -129,6 +157,7 @@ void AEMRCTScanMachine::BeginPlay()
         RefreshPatientCardWidget();
     }
 
+    RefreshTableMovementAudioPlayback();
 }
 
 void AEMRCTScanMachine::Tick(float DeltaSeconds)
@@ -142,6 +171,8 @@ void AEMRCTScanMachine::Tick(float DeltaSeconds)
             CachedAssignedPatient = CurrentPatient;
             RefreshPatientCardWidget();
         }
+        RefreshTableMovementAudioPlayback();
+        UpdateButtons(DeltaSeconds);
         return;
     }
 
@@ -171,6 +202,9 @@ void AEMRCTScanMachine::Tick(float DeltaSeconds)
     {
         TryCompleteExam();
     }
+
+    RefreshTableMovementAudioPlayback();
+    UpdateButtons(DeltaSeconds);
 }
 
 void AEMRCTScanMachine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -184,6 +218,11 @@ void AEMRCTScanMachine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
     DOREPLIFETIME(AEMRCTScanMachine, bTableMoving);
     DOREPLIFETIME(AEMRCTScanMachine, bTableReturning);
     DOREPLIFETIME(AEMRCTScanMachine, bLaserActive);
+    DOREPLIFETIME(AEMRCTScanMachine, bStartButtonEnabled);
+    DOREPLIFETIME(AEMRCTScanMachine, bValidateButtonEnabled);
+    DOREPLIFETIME(AEMRCTScanMachine, bStartButtonPressed);
+    DOREPLIFETIME(AEMRCTScanMachine, bValidateButtonPressed);
+    DOREPLIFETIME(AEMRCTScanMachine, ValidateFailurePulseCounter);
 }
 
 bool AEMRCTScanMachine::ShouldReleasePatientOnExamCompleted(FGameplayTag ExamTag) const
@@ -214,6 +253,7 @@ void AEMRCTScanMachine::TryStartExam(AEMRPlayerCharacter* Player)
 
     CurrentOperator = Player;
     LockOperator(Player);
+    ResetButtonState();
     Player->Client_BeginCTScanExam(this, ExamInputMappingContext);
 
     if (CurrentPatient)
@@ -247,6 +287,11 @@ void AEMRCTScanMachine::HandleStartButtonPressed(AEMRPlayerCharacter* Player)
         return;
     }
 
+    if (!IsStartButtonInteractable())
+    {
+        return;
+    }
+
     if (!CurrentPatient || bTableMoving || bTableReturning)
     {
         return;
@@ -273,6 +318,10 @@ void AEMRCTScanMachine::HandleStartButtonPressed(AEMRPlayerCharacter* Player)
     {
         TableDirection = 1;
     }
+    bStartButtonEnabled = false;
+    bValidateButtonEnabled = true;
+    bStartButtonPressed = true;
+    bValidateButtonPressed = false;
     ForceNetUpdate();
 }
 
@@ -283,9 +332,28 @@ void AEMRCTScanMachine::HandleValidateButtonPressed(AEMRPlayerCharacter* Player)
         return;
     }
 
+    if (!IsValidateButtonInteractable())
+    {
+        return;
+    }
+
     if (!bTableMoving || bTableReturning)
     {
         return;
+    }
+
+    bDeferredValidateSuccess = false;
+    bValidateButtonPressed = true;
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(ValidateFailureResumeTimerHandle);
+        World->GetTimerManager().ClearTimer(ValidatePressReleaseTimerHandle);
+        World->GetTimerManager().SetTimer(
+            ValidatePressReleaseTimerHandle,
+            this,
+            &ThisClass::HandleValidatePressRelease,
+            ValidatePressHoldSeconds,
+            false);
     }
 
     bTableMoving = false;
@@ -295,7 +363,22 @@ void AEMRCTScanMachine::HandleValidateButtonPressed(AEMRPlayerCharacter* Player)
 
     if (bSuccess)
     {
-        TryCompleteExam();
+        bDeferredValidateSuccess = true;
+        if (UWorld* World = GetWorld())
+        {
+            World->GetTimerManager().ClearTimer(ValidateSuccessTimerHandle);
+            World->GetTimerManager().SetTimer(
+                ValidateSuccessTimerHandle,
+                this,
+                &ThisClass::HandleDeferredValidateSuccess,
+                ValidateSuccessDelaySeconds,
+                false);
+        }
+        else
+        {
+            HandleDeferredValidateSuccess();
+        }
+        ForceNetUpdate();
         return;
     }
 
@@ -305,8 +388,23 @@ void AEMRCTScanMachine::HandleValidateButtonPressed(AEMRPlayerCharacter* Player)
         LaserZoneDecal->SetVisibility(bLaserActive, true);
         LaserZoneDecal->SetHiddenInGame(!bLaserActive);
     }
-    bTableReturning = true;
-    TableDirection = 1;
+    bTableReturning = false;
+
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().SetTimer(
+            ValidateFailureResumeTimerHandle,
+            this,
+            &ThisClass::HandleValidateFailureResume,
+            ValidateFailurePauseSeconds,
+            false);
+    }
+    else
+    {
+        HandleValidateFailureResume();
+    }
+
+    TriggerValidateFailurePulse();
     ForceNetUpdate();
 }
 
@@ -351,6 +449,18 @@ void AEMRCTScanMachine::OnRep_TableState()
         LaserZoneDecal->SetVisibility(bLaserActive, true);
         LaserZoneDecal->SetHiddenInGame(!bLaserActive);
     }
+
+    RefreshTableMovementAudioPlayback();
+}
+
+void AEMRCTScanMachine::OnRep_ButtonState()
+{
+    ApplyButtonColors();
+}
+
+void AEMRCTScanMachine::OnRep_ValidateFailurePulseCounter()
+{
+    StartValidateFailureFlicker();
 }
 
 void AEMRCTScanMachine::Multicast_PlayPatientEnterMontage_Implementation(AEMRPatient* Patient)
@@ -841,6 +951,12 @@ void AEMRCTScanMachine::ResetExamState(bool bKeepOperator)
     }
 
     bCompletionPending = false;
+    bDeferredValidateSuccess = false;
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(ValidateSuccessTimerHandle);
+        World->GetTimerManager().ClearTimer(ValidateFailureResumeTimerHandle);
+    }
     TargetSocketName = NAME_None;
     bLaserActive = false;
     if (LaserZoneDecal)
@@ -851,7 +967,300 @@ void AEMRCTScanMachine::ResetExamState(bool bKeepOperator)
     bTableMoving = false;
     bTableReturning = FMath::Abs(TableOffset) > KINDA_SMALL_NUMBER;
     TableDirection = 1;
+    ResetButtonState();
     ForceNetUpdate();
+}
+
+void AEMRCTScanMachine::ResetButtonState()
+{
+    bStartButtonEnabled = true;
+    bValidateButtonEnabled = false;
+    bStartButtonPressed = false;
+    bValidateButtonPressed = false;
+    bValidateFailureFlickerActive = false;
+    ValidateFailureFlickerElapsed = 0.0f;
+    bDeferredValidateSuccess = false;
+
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(ValidatePressReleaseTimerHandle);
+        World->GetTimerManager().ClearTimer(ValidateSuccessTimerHandle);
+        World->GetTimerManager().ClearTimer(ValidateFailureResumeTimerHandle);
+    }
+}
+
+bool AEMRCTScanMachine::IsStartButtonInteractable() const
+{
+    return bStartButtonEnabled;
+}
+
+bool AEMRCTScanMachine::IsValidateButtonInteractable() const
+{
+    return bValidateButtonEnabled;
+}
+
+void AEMRCTScanMachine::TriggerValidateFailurePulse()
+{
+    ValidateFailurePulseCounter++;
+    StartValidateFailureFlicker();
+}
+
+void AEMRCTScanMachine::HandleValidatePressRelease()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    bValidateButtonPressed = false;
+    ForceNetUpdate();
+}
+
+void AEMRCTScanMachine::HandleDeferredValidateSuccess()
+{
+    if (!HasAuthority() || !bDeferredValidateSuccess)
+    {
+        return;
+    }
+
+    bDeferredValidateSuccess = false;
+    TryCompleteExam();
+    ForceNetUpdate();
+}
+
+void AEMRCTScanMachine::HandleValidateFailureResume()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (!CurrentOperator || !CurrentPatient || !bValidateButtonEnabled || bDeferredValidateSuccess || bTableReturning)
+    {
+        return;
+    }
+
+    bTableMoving = true;
+    bLaserActive = true;
+    if (LaserZoneDecal)
+    {
+        LaserZoneDecal->SetVisibility(bLaserActive, true);
+        LaserZoneDecal->SetHiddenInGame(!bLaserActive);
+    }
+
+    if (TableDirection == 0)
+    {
+        TableDirection = 1;
+    }
+
+    ForceNetUpdate();
+}
+
+void AEMRCTScanMachine::CacheButtonBaseTransforms()
+{
+    if (bButtonTransformsCached)
+    {
+        return;
+    }
+
+    if (StartButtonMesh)
+    {
+        StartButtonBaseRelativeTransform = StartButtonMesh->GetRelativeTransform();
+    }
+
+    if (ValidateButtonMesh)
+    {
+        ValidateButtonBaseRelativeTransform = ValidateButtonMesh->GetRelativeTransform();
+    }
+
+    bButtonTransformsCached = true;
+}
+
+void AEMRCTScanMachine::EnsureButtonMaterialInstances()
+{
+    if (!StartButtonMID && StartButtonMesh)
+    {
+        StartButtonMID = StartButtonMesh->CreateDynamicMaterialInstance(0);
+    }
+
+    if (!ValidateButtonMID && ValidateButtonMesh)
+    {
+        ValidateButtonMID = ValidateButtonMesh->CreateDynamicMaterialInstance(0);
+    }
+}
+
+void AEMRCTScanMachine::UpdateButtons(float DeltaSeconds)
+{
+    CacheButtonBaseTransforms();
+    EnsureButtonMaterialInstances();
+
+    const float TargetStartAlpha = bStartButtonPressed ? 1.0f : 0.0f;
+    const float TargetValidateAlpha = bValidateButtonPressed ? 1.0f : 0.0f;
+
+    StartButtonPressAlpha = FMath::FInterpTo(StartButtonPressAlpha, TargetStartAlpha, DeltaSeconds, ButtonPressInterpSpeed);
+    ValidateButtonPressAlpha = FMath::FInterpTo(ValidateButtonPressAlpha, TargetValidateAlpha, DeltaSeconds, ButtonPressInterpSpeed);
+    ApplyButtonTransforms();
+
+    if (bValidateFailureFlickerActive)
+    {
+        ValidateFailureFlickerElapsed += DeltaSeconds;
+        if (ValidateFailureFlickerElapsed >= ValidateFailureFlickerDuration)
+        {
+            bValidateFailureFlickerActive = false;
+            ValidateFailureFlickerElapsed = 0.0f;
+        }
+    }
+
+    ApplyButtonColors();
+}
+
+void AEMRCTScanMachine::ApplyButtonTransforms()
+{
+    if (!bButtonTransformsCached)
+    {
+        return;
+    }
+
+    if (StartButtonMesh)
+    {
+        FTransform StartTransform = StartButtonBaseRelativeTransform;
+        StartTransform.AddToTranslation(ButtonPressOffset * StartButtonPressAlpha);
+        StartButtonMesh->SetRelativeTransform(StartTransform);
+    }
+
+    if (ValidateButtonMesh)
+    {
+        FTransform ValidateTransform = ValidateButtonBaseRelativeTransform;
+        ValidateTransform.AddToTranslation(ButtonPressOffset * ValidateButtonPressAlpha);
+        ValidateButtonMesh->SetRelativeTransform(ValidateTransform);
+    }
+}
+
+void AEMRCTScanMachine::ApplyButtonColors()
+{
+    if (ButtonColorParameterName.IsNone())
+    {
+        return;
+    }
+
+    EnsureButtonMaterialInstances();
+
+    if (StartButtonMID)
+    {
+        const FLinearColor StartColor = bStartButtonEnabled ? StartEnabledColor : StartDisabledColor;
+        StartButtonMID->SetVectorParameterValue(ButtonColorParameterName, StartColor);
+    }
+
+    if (ValidateButtonMID)
+    {
+        const FLinearColor ValidateBaseColor = bValidateButtonEnabled ? ValidateEnabledColor : ValidateDisabledColor;
+        const FLinearColor ValidateColor = IsValidateFailureFlickerVisible() ? ValidateFailureColor : ValidateBaseColor;
+        ValidateButtonMID->SetVectorParameterValue(ButtonColorParameterName, ValidateColor);
+    }
+}
+
+bool AEMRCTScanMachine::IsTableMovementAudioActive() const
+{
+    return bTableMoving || bTableReturning;
+}
+
+void AEMRCTScanMachine::RefreshTableMovementAudioPlayback()
+{
+    if (GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    if (!TableMovementAudioComponent)
+    {
+        if (!bHasLoggedMissingTableMovementAudioComponent)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[CTScanAudio] Refresh skipped: no audio component machine=%s"), *GetNameSafe(this));
+            bHasLoggedMissingTableMovementAudioComponent = true;
+        }
+        return;
+    }
+
+    const bool bShouldPlay = IsTableMovementAudioActive() && (TableMovementLoopSound != nullptr);
+    const int8 DesiredStateInt = bShouldPlay ? 1 : 0;
+    if (LastLoggedTableMovementAudioDesiredState != DesiredStateInt)
+    {
+        LastLoggedTableMovementAudioDesiredState = DesiredStateInt;
+        UE_LOG(
+            LogTemp,
+            Log,
+            TEXT("[CTScanAudio] Desired playback changed machine=%s shouldPlay=%d moving=%d returning=%d sound=%s currentlyPlaying=%d"),
+            *GetNameSafe(this),
+            bShouldPlay ? 1 : 0,
+            bTableMoving ? 1 : 0,
+            bTableReturning ? 1 : 0,
+            *GetNameSafe(TableMovementLoopSound),
+            bIsTableMovementAudioPlaying ? 1 : 0);
+    }
+
+    if (!TableMovementLoopSound && IsTableMovementAudioActive() && !bHasLoggedMissingTableMovementLoopSound)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[CTScanAudio] Movement active but TableMovementLoopSound is null machine=%s"),
+            *GetNameSafe(this));
+        bHasLoggedMissingTableMovementLoopSound = true;
+    }
+    else if (TableMovementLoopSound)
+    {
+        bHasLoggedMissingTableMovementLoopSound = false;
+    }
+
+    if (bShouldPlay)
+    {
+        if (!bIsTableMovementAudioPlaying)
+        {
+            TableMovementAudioComponent->FadeIn(TableMovementLoopFadeInSeconds, 1.0f, 0.0f);
+            bIsTableMovementAudioPlaying = true;
+            UE_LOG(
+                LogTemp,
+                Log,
+                TEXT("[CTScanAudio] FadeIn machine=%s fadeIn=%.2f"),
+                *GetNameSafe(this),
+                TableMovementLoopFadeInSeconds);
+        }
+    }
+    else if (bIsTableMovementAudioPlaying)
+    {
+        TableMovementAudioComponent->FadeOut(TableMovementLoopFadeOutSeconds, 0.0f);
+        bIsTableMovementAudioPlaying = false;
+        UE_LOG(
+            LogTemp,
+            Log,
+            TEXT("[CTScanAudio] FadeOut machine=%s fadeOut=%.2f"),
+            *GetNameSafe(this),
+            TableMovementLoopFadeOutSeconds);
+    }
+}
+
+void AEMRCTScanMachine::StartValidateFailureFlicker()
+{
+    bValidateFailureFlickerActive = true;
+    ValidateFailureFlickerElapsed = 0.0f;
+}
+
+bool AEMRCTScanMachine::IsValidateFailureFlickerVisible() const
+{
+    if (!bValidateFailureFlickerActive || ValidateFailureFlickerDuration <= KINDA_SMALL_NUMBER)
+    {
+        return false;
+    }
+
+    const int32 FlickerToggles = FMath::Max(1, ValidateFailureFlickerToggleCount);
+    const float FlickerSlice = ValidateFailureFlickerDuration / static_cast<float>(FlickerToggles);
+    if (FlickerSlice <= KINDA_SMALL_NUMBER)
+    {
+        return false;
+    }
+
+    const int32 SliceIndex = FMath::FloorToInt(ValidateFailureFlickerElapsed / FlickerSlice);
+    return (SliceIndex % 2) == 0;
 }
 
 bool AEMRCTScanMachine::IsLaserOnTarget() const
@@ -926,6 +1335,7 @@ void AEMRCTScanMachine::TryCompleteExam()
         LaserZoneDecal->SetHiddenInGame(!bLaserActive);
     }
     bTableReturning = FMath::Abs(TableOffset) > KINDA_SMALL_NUMBER;
+    ResetButtonState();
 
     if (bPatientOnTable && CurrentPatient)
     {

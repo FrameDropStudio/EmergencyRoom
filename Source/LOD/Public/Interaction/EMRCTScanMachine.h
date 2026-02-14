@@ -9,7 +9,10 @@ class UInputMappingContext;
 class UArrowComponent;
 class USceneComponent;
 class UStaticMeshComponent;
+class UAudioComponent;
+class USoundBase;
 class UDecalComponent;
+class UMaterialInstanceDynamic;
 class UAnimMontage;
 class UPrimitiveComponent;
 class AEMRPlayerCharacter;
@@ -18,6 +21,7 @@ class UWidgetComponent;
 class UEMRPatientUIController;
 class UEMRTriagePatientCard;
 struct FGameplayEventData;
+struct FTimerHandle;
 
 UCLASS()
 class LOD_API AEMRCTScanMachine : public AEMRBaseMachine
@@ -82,6 +86,57 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|Movement")
     float TableMaxOffset = 80.0f;
 
+    UPROPERTY(VisibleAnywhere, Category = "EMR|CTScan|Audio")
+    TObjectPtr<UAudioComponent> TableMovementAudioComponent = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|Audio")
+    TObjectPtr<USoundBase> TableMovementLoopSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|Audio", meta = (ClampMin = "0.0"))
+    float TableMovementLoopFadeInSeconds = 0.08f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|Audio", meta = (ClampMin = "0.0"))
+    float TableMovementLoopFadeOutSeconds = 0.15f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|CTScan|Buttons")
+    FVector ButtonPressOffset = FVector(0.0f, 0.0f, -2.0f);
+
+    UPROPERTY(EditAnywhere, Category = "EMR|CTScan|Buttons", meta = (ClampMin = "0.0"))
+    float ButtonPressInterpSpeed = 18.0f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|CTScan|Buttons", meta = (ClampMin = "0.0"))
+    float ValidatePressHoldSeconds = 0.14f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|CTScan|Buttons", meta = (ClampMin = "0.0"))
+    float ValidateSuccessDelaySeconds = 0.14f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|CTScan|Buttons", meta = (ClampMin = "0.0"))
+    float ValidateFailureFlickerDuration = 0.12f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|CTScan|Buttons", meta = (ClampMin = "0.0"))
+    float ValidateFailurePauseSeconds = 0.5f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|CTScan|Buttons", meta = (ClampMin = "1"))
+    int32 ValidateFailureFlickerToggleCount = 2;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|CTScan|Buttons")
+    FName ButtonColorParameterName = TEXT("Color");
+
+    UPROPERTY(EditAnywhere, Category = "EMR|CTScan|Buttons")
+    FLinearColor StartEnabledColor = FLinearColor(0.1f, 0.9f, 0.2f, 1.0f);
+
+    UPROPERTY(EditAnywhere, Category = "EMR|CTScan|Buttons")
+    FLinearColor StartDisabledColor = FLinearColor(0.25f, 0.25f, 0.25f, 1.0f);
+
+    UPROPERTY(EditAnywhere, Category = "EMR|CTScan|Buttons")
+    FLinearColor ValidateEnabledColor = FLinearColor(0.95f, 0.78f, 0.12f, 1.0f);
+
+    UPROPERTY(EditAnywhere, Category = "EMR|CTScan|Buttons")
+    FLinearColor ValidateDisabledColor = FLinearColor(0.2f, 0.2f, 0.2f, 1.0f);
+
+    UPROPERTY(EditAnywhere, Category = "EMR|CTScan|Buttons")
+    FLinearColor ValidateFailureColor = FLinearColor(1.0f, 0.1f, 0.1f, 1.0f);
+
     UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|Targets", meta = (ClampMin = "0.0"))
     float TargetSocketToleranceRadius = 20.0f;
 
@@ -124,6 +179,21 @@ protected:
     UPROPERTY(ReplicatedUsing = OnRep_TableState, VisibleAnywhere, Category = "EMR|CTScan|State")
     bool bLaserActive = false;
 
+    UPROPERTY(ReplicatedUsing = OnRep_ButtonState, VisibleAnywhere, Category = "EMR|CTScan|State")
+    bool bStartButtonEnabled = true;
+
+    UPROPERTY(ReplicatedUsing = OnRep_ButtonState, VisibleAnywhere, Category = "EMR|CTScan|State")
+    bool bValidateButtonEnabled = false;
+
+    UPROPERTY(ReplicatedUsing = OnRep_ButtonState, VisibleAnywhere, Category = "EMR|CTScan|State")
+    bool bStartButtonPressed = false;
+
+    UPROPERTY(ReplicatedUsing = OnRep_ButtonState, VisibleAnywhere, Category = "EMR|CTScan|State")
+    bool bValidateButtonPressed = false;
+
+    UPROPERTY(ReplicatedUsing = OnRep_ValidateFailurePulseCounter, VisibleAnywhere, Category = "EMR|CTScan|State")
+    uint8 ValidateFailurePulseCounter = 0;
+
     UFUNCTION()
     void OnRep_CurrentOperator();
 
@@ -135,6 +205,12 @@ protected:
 
     UFUNCTION()
     void OnRep_TableState();
+
+    UFUNCTION()
+    void OnRep_ButtonState();
+
+    UFUNCTION()
+    void OnRep_ValidateFailurePulseCounter();
 
     UFUNCTION(NetMulticast, Reliable)
     void Multicast_PlayPatientEnterMontage(AEMRPatient* Patient);
@@ -154,6 +230,22 @@ private:
     void ApplyTableOffset();
     void CacheTableBaseLocation();
     void ResetExamState(bool bKeepOperator);
+    void ResetButtonState();
+    bool IsStartButtonInteractable() const;
+    bool IsValidateButtonInteractable() const;
+    void TriggerValidateFailurePulse();
+    void HandleValidatePressRelease();
+    void HandleDeferredValidateSuccess();
+    void HandleValidateFailureResume();
+    void CacheButtonBaseTransforms();
+    void EnsureButtonMaterialInstances();
+    void UpdateButtons(float DeltaSeconds);
+    void ApplyButtonTransforms();
+    void ApplyButtonColors();
+    bool IsTableMovementAudioActive() const;
+    void RefreshTableMovementAudioPlayback();
+    void StartValidateFailureFlicker();
+    bool IsValidateFailureFlickerVisible() const;
     bool IsLaserOnTarget() const;
     void TriggerResultCue(bool bSuccess);
     void TryCompleteExam();
@@ -183,4 +275,27 @@ private:
     TWeakObjectPtr<UEMRTriagePatientCard> CachedPatientCardWidget;
     UPROPERTY(Transient)
     TWeakObjectPtr<AEMRPatient> CachedPatientCardPatient;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> StartButtonMID = nullptr;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> ValidateButtonMID = nullptr;
+
+    bool bButtonTransformsCached = false;
+    FTransform StartButtonBaseRelativeTransform = FTransform::Identity;
+    FTransform ValidateButtonBaseRelativeTransform = FTransform::Identity;
+    float StartButtonPressAlpha = 0.0f;
+    float ValidateButtonPressAlpha = 0.0f;
+    bool bValidateFailureFlickerActive = false;
+    float ValidateFailureFlickerElapsed = 0.0f;
+    bool bIsTableMovementAudioPlaying = false;
+    bool bHasLoggedMissingTableMovementAudioComponent = false;
+    bool bHasLoggedMissingTableMovementLoopSound = false;
+    int8 LastLoggedTableMovementAudioDesiredState = -1;
+
+    FTimerHandle ValidatePressReleaseTimerHandle;
+    FTimerHandle ValidateSuccessTimerHandle;
+    FTimerHandle ValidateFailureResumeTimerHandle;
+    bool bDeferredValidateSuccess = false;
 };
