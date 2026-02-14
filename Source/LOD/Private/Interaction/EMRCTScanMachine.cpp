@@ -1313,9 +1313,11 @@ void AEMRCTScanMachine::TryCompleteExam()
         return;
     }
 
+    AEMRPatient* CompletedPatient = CurrentPatient;
+
     FGameplayEventData EventData;
     EventData.EventTag = EMRTags::Abilities::Exam::CTScan;
-    EventData.Target = CurrentPatient;
+    EventData.Target = CompletedPatient;
     EventData.OptionalObject = this;
     EventData.EventMagnitude = 1.0f;
 
@@ -1337,12 +1339,25 @@ void AEMRCTScanMachine::TryCompleteExam()
     bTableReturning = FMath::Abs(TableOffset) > KINDA_SMALL_NUMBER;
     ResetButtonState();
 
-    if (bPatientOnTable && CurrentPatient)
+    if (bPatientOnTable && CompletedPatient)
     {
-        DetachPatient(CurrentPatient);
+        DetachPatient(CompletedPatient);
     }
 
-    ReleasePatient();
+    if (CurrentPatient == CompletedPatient)
+    {
+        ReleasePatient();
+    }
+    else
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[CTScanFlow] TryCompleteExam ownership changed during completion. machine=%s completedPatient=%s currentPatient=%s"),
+            *GetNameSafe(this),
+            *GetNameSafe(CompletedPatient),
+            *GetNameSafe(CurrentPatient));
+    }
 }
 
 bool AEMRCTScanMachine::TrySendExamGameplayEvent(AEMRPlayerCharacter* Operator, const FGameplayEventData& EventData)

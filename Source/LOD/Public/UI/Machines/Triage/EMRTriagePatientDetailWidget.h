@@ -8,8 +8,11 @@
 class UEMRTriagePatientCard;
 class UEMRFrontendCommonButtonBase;
 class UEMRPatientUIController;
+class UEMRExamWaitingManagerComponent;
+class UEMRWaitingSeatComponent;
 class AEMRPatient;
 class AEMRPlayerController;
+class AActor;
 
 DECLARE_MULTICAST_DELEGATE(FOnTriagePatientDetailClosed);
 
@@ -46,6 +49,14 @@ private:
 	void UpdateValidateButtonState();
 	void BindToOwningPlayerController();
 	void UnbindFromOwningPlayerController();
+	void BindToExamWaitingManagers();
+	void UnbindFromExamWaitingManagers();
+
+	UFUNCTION()
+	void HandleExamWaitingSeatAssigned(UEMRWaitingSeatComponent* Seat, AActor* PatientActor);
+
+	UFUNCTION()
+	void HandleExamWaitingSeatReleased(UEMRWaitingSeatComponent* Seat);
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRTriagePatientCard> Widget_TriagePatientCard = nullptr;
@@ -84,6 +95,7 @@ private:
 	TObjectPtr<UEMRPatientUIController> ActiveUIController = nullptr;
 
 	TWeakObjectPtr<AEMRPlayerController> CachedPlayerController;
+	TArray<TWeakObjectPtr<UEMRExamWaitingManagerComponent>> BoundExamWaitingManagers;
 
 	bool bWaitingValidationResult = false;
 

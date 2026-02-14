@@ -223,6 +223,73 @@ UEMRWaitingSeatComponent* UEMRExamWaitingManagerComponent::GetSeatForPatient(con
     return nullptr;
 }
 
+bool UEMRExamWaitingManagerComponent::HasFreeSeat() const
+{
+    for (UEMRWaitingSeatComponent* Seat : RegisteredSeats)
+    {
+        if (Seat && Seat->IsFree())
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool UEMRExamWaitingManagerComponent::GetOverflowWaitTarget(AActor* Patient, UEMRWaitingSeatComponent*& OutSeat, FTransform& OutTransform) const
+{
+    OutSeat = nullptr;
+    OutTransform = FTransform::Identity;
+
+    if (RegisteredSeats.Num() <= 0)
+    {
+        return false;
+    }
+
+    // Prefer an actually assigned seat when one exists.
+    if (Patient)
+    {
+        if (UEMRWaitingSeatComponent* AssignedSeat = GetSeatForPatient(Patient))
+        {
+            OutSeat = AssignedSeat;
+            OutTransform = AssignedSeat->GetApproachTransform();
+            return true;
+        }
+    }
+
+    UEMRWaitingSeatComponent* BestSeat = nullptr;
+    float BestDistSq = TNumericLimits<float>::Max();
+    const AActor* OwnerActor = GetOwner();
+    const FVector Origin = Patient
+        ? Patient->GetActorLocation()
+        : (OwnerActor ? OwnerActor->GetActorLocation() : FVector::ZeroVector);
+
+    for (UEMRWaitingSeatComponent* Seat : RegisteredSeats)
+    {
+        if (!Seat)
+        {
+            continue;
+        }
+
+        const FVector CandidateLocation = Seat->GetApproachTransform().GetLocation();
+        const float DistSq = FVector::DistSquared(Origin, CandidateLocation);
+        if (DistSq < BestDistSq)
+        {
+            BestDistSq = DistSq;
+            BestSeat = Seat;
+        }
+    }
+
+    if (!BestSeat)
+    {
+        return false;
+    }
+
+    OutSeat = BestSeat;
+    OutTransform = BestSeat->GetApproachTransform();
+    return true;
+}
+
 FEMRExamWaitingEntry* UEMRExamWaitingManagerComponent::FindEntryBySeat(const UEMRWaitingSeatComponent* Seat)
 {
     return WaitingPatients.FindByPredicate([Seat](const FEMRExamWaitingEntry& Entry)

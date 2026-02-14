@@ -5,7 +5,12 @@
 #include "UI/Patient/EMRPatientUIController.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Player/EMRPlayerController.h"
+#include "EngineUtils.h"
+#include "Environment/EMRExamWaitingArea.h"
+#include "Environment/EMRExamWaitingManagerComponent.h"
+#include "Environment/EMRWaitingSeatComponent.h"
 #include "GAS/EMRTags.h"
+#include "Subsystems/EMRExamQueueSubsystem.h"
 
 void UEMRTriagePatientDetailWidget::NativeConstruct()
 {
@@ -62,6 +67,7 @@ void UEMRTriagePatientDetailWidget::NativeConstruct()
 
 	ResetExamSelection();
 	BindToOwningPlayerController();
+	BindToExamWaitingManagers();
 	UpdateValidateButtonState();
 }
 
@@ -103,6 +109,7 @@ void UEMRTriagePatientDetailWidget::NativeDestruct()
 	}
 
 	UnbindFromOwningPlayerController();
+	UnbindFromExamWaitingManagers();
 
 	ExamButtonMap.Reset();
 	SelectedExamTags.Reset();
@@ -194,6 +201,21 @@ void UEMRTriagePatientDetailWidget::HandleValidateClicked()
 	if (CachedPlayerController.Get() != PC)
 	{
 		BindToOwningPlayerController();
+	}
+
+	if (!bNoExamNeeded)
+	{
+		if (const UGameInstance* GameInstance = GetGameInstance())
+		{
+			if (const UEMRExamQueueSubsystem* ExamQueue = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
+			{
+				if (ExamQueue->AreAllExamWaitingSeatsFull())
+				{
+					UpdateValidateButtonState();
+					return;
+				}
+			}
+		}
 	}
 
 	const TArray<FGameplayTag> ExamTags = bNoExamNeeded
@@ -297,7 +319,20 @@ void UEMRTriagePatientDetailWidget::UpdateValidateButtonState()
 	{
 		const bool bHasSelection = bNoExamNeeded || SelectedExamTags.Num() > 0;
 		const bool bHasPatient = ActivePatient.IsValid();
-		CommonButton_Validate->SetIsEnabled(bHasSelection && bHasPatient && !bWaitingValidationResult);
+		bool bCanAssignExamQueue = true;
+
+		if (!bNoExamNeeded && bHasSelection && bHasPatient)
+		{
+			if (const UGameInstance* GameInstance = GetGameInstance())
+			{
+				if (const UEMRExamQueueSubsystem* ExamQueue = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
+				{
+					bCanAssignExamQueue = !ExamQueue->AreAllExamWaitingSeatsFull();
+				}
+			}
+		}
+
+		CommonButton_Validate->SetIsEnabled(bHasSelection && bHasPatient && !bWaitingValidationResult && bCanAssignExamQueue);
 	}
 }
 
@@ -322,6 +357,56 @@ void UEMRTriagePatientDetailWidget::UnbindFromOwningPlayerController()
 	}
 
 	CachedPlayerController = nullptr;
+}
+
+void UEMRTriagePatientDetailWidget::BindToExamWaitingManagers()
+{
+	UnbindFromExamWaitingManagers();
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	for (TActorIterator<AEMRExamWaitingArea> It(World); It; ++It)
+	{
+		if (AEMRExamWaitingArea* WaitingArea = *It)
+		{
+			if (UEMRExamWaitingManagerComponent* Manager = WaitingArea->GetManagerComponent())
+			{
+				Manager->OnSeatAssigned.RemoveDynamic(this, &ThisClass::HandleExamWaitingSeatAssigned);
+				Manager->OnSeatReleased.RemoveDynamic(this, &ThisClass::HandleExamWaitingSeatReleased);
+				Manager->OnSeatAssigned.AddDynamic(this, &ThisClass::HandleExamWaitingSeatAssigned);
+				Manager->OnSeatReleased.AddDynamic(this, &ThisClass::HandleExamWaitingSeatReleased);
+				BoundExamWaitingManagers.Add(Manager);
+			}
+		}
+	}
+}
+
+void UEMRTriagePatientDetailWidget::UnbindFromExamWaitingManagers()
+{
+	for (TWeakObjectPtr<UEMRExamWaitingManagerComponent>& ManagerPtr : BoundExamWaitingManagers)
+	{
+		if (UEMRExamWaitingManagerComponent* Manager = ManagerPtr.Get())
+		{
+			Manager->OnSeatAssigned.RemoveDynamic(this, &ThisClass::HandleExamWaitingSeatAssigned);
+			Manager->OnSeatReleased.RemoveDynamic(this, &ThisClass::HandleExamWaitingSeatReleased);
+		}
+	}
+
+	BoundExamWaitingManagers.Reset();
+}
+
+void UEMRTriagePatientDetailWidget::HandleExamWaitingSeatAssigned(UEMRWaitingSeatComponent* Seat, AActor* PatientActor)
+{
+	UpdateValidateButtonState();
+}
+
+void UEMRTriagePatientDetailWidget::HandleExamWaitingSeatReleased(UEMRWaitingSeatComponent* Seat)
+{
+	UpdateValidateButtonState();
 }
 
 void UEMRTriagePatientDetailWidget::HandleReceptionValidationResult(AEMRPatient* Patient, bool bSuccess)

@@ -374,6 +374,22 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
         return;
     }
 
+    if (!bNoExamNeeded && ExamQueue->AreAllExamWaitingSeatsFull())
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[PlayerController::Server_CompleteReceptionTask] Rejecting exam assignment because all exam waiting seats are full. patient=%s"),
+            *GetNameSafe(Patient));
+
+        if (ReceptionMachine)
+        {
+            ReceptionMachine->PlayValidationCueForNearbyPlayers(false, GetPawn());
+        }
+        Client_NotifyReceptionValidationResult(Patient, false);
+        return;
+    }
+
     if (bNoExamNeeded)
     {
             ExamQueue->BypassExamQueueToTreatment(Patient);

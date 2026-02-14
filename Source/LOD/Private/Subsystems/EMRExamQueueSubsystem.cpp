@@ -922,6 +922,49 @@ void UEMRExamQueueSubsystem::AssignExamWaitingSeat(AEMRPatient* Patient, const F
             *GetNameSafe(Manager),
             bSeatAssigned ? TEXT("true") : TEXT("false"),
             *GetNameSafe(AssignedSeat));
+
+        if (!bSeatAssigned)
+        {
+            UEMRWaitingSeatComponent* OverflowSeat = nullptr;
+            FTransform OverflowTransform = FTransform::Identity;
+            const bool bHasOverflowTarget = Manager->GetOverflowWaitTarget(Patient, OverflowSeat, OverflowTransform);
+
+            UE_LOG(
+                LogExamRoutingDebug,
+                Warning,
+                TEXT("[ExamRoutingDebug] AssignExamWaitingSeat overflow fallback: patient=%s machineTag=%s hasTarget=%s seat=%s"),
+                *GetNameSafe(Patient),
+                *MachineTag.ToString(),
+                bHasOverflowTarget ? TEXT("true") : TEXT("false"),
+                *GetNameSafe(OverflowSeat));
+
+            if (bHasOverflowTarget)
+            {
+                if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+                {
+                    const FGameplayTag NavigationTag = NavigationSubsystem->GetNavigationMessageTagForMachine(MachineTag);
+                    AActor* OverflowTargetActor = OverflowSeat ? OverflowSeat->GetOwner() : nullptr;
+
+                    NavigationSubsystem->BroadcastNavigationIntent(
+                        Patient,
+                        NavigationTag,
+                        OverflowTargetActor,
+                        OverflowTransform.GetLocation(),
+                        OverflowTransform.GetRotation().Rotator(),
+                        MachineTag);
+
+                    UE_LOG(
+                        LogExamRoutingDebug,
+                        Warning,
+                        TEXT("[ExamRoutingDebug] AssignExamWaitingSeat overflow navigation: patient=%s machineTag=%s navTag=%s targetActor=%s location=%s"),
+                        *GetNameSafe(Patient),
+                        *MachineTag.ToString(),
+                        *NavigationTag.ToString(),
+                        *GetNameSafe(OverflowTargetActor),
+                        *OverflowTransform.GetLocation().ToCompactString());
+                }
+            }
+        }
     }
     else
     {
@@ -961,6 +1004,54 @@ void UEMRExamQueueSubsystem::ReleaseExamWaitingSeat(AEMRPatient* Patient, const 
             *GetNameSafe(Patient),
             *MachineTag.ToString());
     }
+}
+
+bool UEMRExamQueueSubsystem::AreAllExamWaitingSeatsFull() const
+{
+    const UWorld* World = GetWorld();
+    if (!World)
+    {
+        UE_LOG(LogExamRoutingDebug, Warning, TEXT("[ExamRoutingDebug] AreAllExamWaitingSeatsFull: no world."));
+        return false;
+    }
+
+    bool bFoundAnyExamWaitingManager = false;
+
+    for (TActorIterator<AEMRExamWaitingArea> It(World); It; ++It)
+    {
+        const AEMRExamWaitingArea* WaitingArea = *It;
+        if (!WaitingArea)
+        {
+            continue;
+        }
+
+        const UEMRExamWaitingManagerComponent* Manager = WaitingArea->GetManagerComponent();
+        if (!Manager)
+        {
+            continue;
+        }
+
+        bFoundAnyExamWaitingManager = true;
+        if (Manager->HasFreeSeat())
+        {
+            UE_LOG(
+                LogExamRoutingDebug,
+                Warning,
+                TEXT("[ExamRoutingDebug] AreAllExamWaitingSeatsFull: found free seat in manager=%s machineTag=%s"),
+                *GetNameSafe(Manager),
+                *Manager->GetMachineTypeTag().ToString());
+            return false;
+        }
+    }
+
+    if (!bFoundAnyExamWaitingManager)
+    {
+        UE_LOG(LogExamRoutingDebug, Warning, TEXT("[ExamRoutingDebug] AreAllExamWaitingSeatsFull: no exam waiting manager found."));
+        return false;
+    }
+
+    UE_LOG(LogExamRoutingDebug, Warning, TEXT("[ExamRoutingDebug] AreAllExamWaitingSeatsFull: all seats are occupied."));
+    return true;
 }
 
 bool UEMRExamQueueSubsystem::TryAssignLabAnalyzerWaitingPatientToBed()

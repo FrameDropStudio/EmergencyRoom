@@ -127,6 +127,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|ExamQueue")
     void ReleaseExamWaitingSeat(AEMRPatient* Patient, const FGameplayTag& MachineTag);
 
+    UFUNCTION(BlueprintPure, Category = "EMR|ExamQueue")
+    bool AreAllExamWaitingSeatsFull() const;
+
     bool TryAssignLabAnalyzerWaitingPatientToBed();
 
 private:
