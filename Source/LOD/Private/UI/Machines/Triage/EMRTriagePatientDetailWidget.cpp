@@ -265,6 +265,15 @@ void UEMRTriagePatientDetailWidget::ResetExamSelection()
 {
 	SelectedExamTags.Reset();
 	bNoExamNeeded = false;
+
+	for (const TPair<FGameplayTag, TObjectPtr<UEMRFrontendCommonButtonBase>>& Pair : ExamButtonMap)
+	{
+		if (Pair.Value)
+		{
+			Pair.Value->ClearSelection();
+		}
+	}
+
 	UpdateExamButtonSelectionState();
 }
 
@@ -327,14 +336,6 @@ void UEMRTriagePatientDetailWidget::HandleReceptionValidationResult(AEMRPatient*
 	{
 		OnCloseRequested.Broadcast();
 		return;
-	}
-
-	for (const TPair<FGameplayTag, TObjectPtr<UEMRFrontendCommonButtonBase>>& Pair : ExamButtonMap)
-	{
-		if (Pair.Value)
-		{
-			Pair.Value->ClearSelection();
-		}
 	}
 
 	ResetExamSelection();
