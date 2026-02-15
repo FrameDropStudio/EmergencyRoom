@@ -12,6 +12,7 @@ class UStaticMeshComponent;
 class USceneComponent;
 class UPrimitiveComponent;
 class UArrowComponent;
+class UWidgetComponent;
 class UEMRInteractableComponent;
 class UMaterialInterface;
 class AEMRPlayerCharacter;
@@ -19,6 +20,14 @@ class AEMRPatient;
 class AEMRLabAnalyzerTube;
 class AEMRLabAnalyzerTubeSpawnPoint;
 class AEMRLabAnalyzerLid;
+
+UENUM()
+enum class EEMRLabAnalyzerStartValidationError : uint8
+{
+    None,
+    LidOpen,
+    Unbalanced
+};
 
 USTRUCT(BlueprintType)
 struct FEMRLabAnalyzerTestButtonDef
@@ -59,6 +68,7 @@ public:
 
     bool IsStartButtonComponent(const UPrimitiveComponent* Component) const;
     bool IsLidComponent(const UPrimitiveComponent* Component) const;
+    void PlayTrashAttemptCue(AEMRPlayerCharacter* Player, bool bBalanceTubeAttempt);
 
     UFUNCTION(BlueprintPure, Category = "EMR|LabAnalyzer|State")
     bool IsSpinning() const { return bIsSpinning; }
@@ -195,6 +205,21 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
     FGameplayTag RunningCueTag;
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag TrashPatientTubeCueTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
+    FGameplayTag TrashBalanceTubeRejectedCueTag;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|LabAnalyzer|Components")
+    TObjectPtr<UWidgetComponent> StartValidationErrorWidgetComponent = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|UI")
+    FText LidOpenValidationErrorText;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|UI")
+    FText UnbalancedValidationErrorText;
+
     UPROPERTY(ReplicatedUsing = OnRep_LidState, VisibleAnywhere, Category = "EMR|LabAnalyzer|State")
     bool bLidClosed = false;
 
@@ -206,6 +231,12 @@ protected:
 
     UPROPERTY(ReplicatedUsing = OnRep_SeatMeshYawOffset, VisibleAnywhere, Category = "EMR|LabAnalyzer|State")
     float SeatMeshYawOffset = 0.0f;
+
+    UPROPERTY(ReplicatedUsing = OnRep_StartValidationFeedback, VisibleAnywhere, Category = "EMR|LabAnalyzer|State")
+    EEMRLabAnalyzerStartValidationError StartValidationError = EEMRLabAnalyzerStartValidationError::None;
+
+    UPROPERTY(ReplicatedUsing = OnRep_StartValidationFeedback, VisibleAnywhere, Category = "EMR|LabAnalyzer|State")
+    uint8 StartValidationFeedbackRevision = 0;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Seat", meta = (ClampMin = "0.0"))
     float SeatYawInterpSpeed = 12.0f;
@@ -230,6 +261,9 @@ protected:
 
     UFUNCTION()
     void OnRep_SeatMeshYawOffset();
+
+    UFUNCTION()
+    void OnRep_StartValidationFeedback();
 
     UFUNCTION(BlueprintImplementableEvent, Category = "EMR|LabAnalyzer")
     void HandleLidStateChanged(bool bNowClosed);
@@ -272,6 +306,8 @@ private:
     void UpdateSeatMeshYawFromPlayer(float DeltaSeconds);
     void ApplySeatMeshYawOffset();
     void PlayCueForNearbyPlayers(const FGameplayTag& CueTag);
+    void SetStartValidationError(EEMRLabAnalyzerStartValidationError NewError);
+    void RefreshStartValidationErrorWidget();
     FGameplayTagContainer GetLabTestsForPatient(AEMRPatient* Patient, const FGameplayTag& ExamTag) const;
     void UpdateTickEnabled();
 

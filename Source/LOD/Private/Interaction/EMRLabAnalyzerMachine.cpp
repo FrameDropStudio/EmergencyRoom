@@ -6,6 +6,7 @@
 #include "Components/ArrowComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/WidgetComponent.h"
 #include "EngineUtils.h"
 #include "EMRLabAnalyzerLog.h"
 #include "GAS/EMRTags.h"
@@ -19,6 +20,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
+#include "UI/Machines/LabAnalyzer/EMRLabAnalyzerValidationErrorWidget.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -82,6 +84,14 @@ AEMRLabAnalyzerMachine::AEMRLabAnalyzerMachine()
 
     BalanceTubeSpawnPoint = CreateDefaultSubobject<USceneComponent>(TEXT("BalanceTubeSpawnPoint"));
     BalanceTubeSpawnPoint->SetupAttachment(GetRootComponent());
+
+    StartValidationErrorWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("StartValidationErrorWidget"));
+    StartValidationErrorWidgetComponent->SetupAttachment(GetRootComponent());
+    StartValidationErrorWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
+    StartValidationErrorWidgetComponent->SetDrawAtDesiredSize(true);
+    StartValidationErrorWidgetComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    StartValidationErrorWidgetComponent->SetGenerateOverlapEvents(false);
+    StartValidationErrorWidgetComponent->SetWindowFocusable(false);
 
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
     if (InteractableComponent)
@@ -155,6 +165,11 @@ void AEMRLabAnalyzerMachine::BeginPlay()
         QueueSubsystem->OnPatientQueuedForExam.AddDynamic(this, &ThisClass::HandlePatientQueuedForExam);
     }
 
+    if (GetNetMode() != NM_DedicatedServer)
+    {
+        RefreshStartValidationErrorWidget();
+    }
+
     CacheSpawnPoint();
     SpawnBalanceTube();
 }
@@ -174,6 +189,8 @@ void AEMRLabAnalyzerMachine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
     DOREPLIFETIME(AEMRLabAnalyzerMachine, SelectedTests);
     DOREPLIFETIME(AEMRLabAnalyzerMachine, CurrentOperator);
     DOREPLIFETIME(AEMRLabAnalyzerMachine, SeatMeshYawOffset);
+    DOREPLIFETIME(AEMRLabAnalyzerMachine, StartValidationError);
+    DOREPLIFETIME(AEMRLabAnalyzerMachine, StartValidationFeedbackRevision);
 }
 
 FGameplayEventData AEMRLabAnalyzerMachine::GetInteractionEventData_Implementation(AActor* InterActor) const
@@ -252,9 +269,16 @@ void AEMRLabAnalyzerMachine::HandleStartButtonPressed(AEMRPlayerCharacter* Playe
         return;
     }
 
+    // Requirement: clear any previous Start validation message on each new click.
+    SetStartValidationError(EEMRLabAnalyzerStartValidationError::None);
+
     if (bIsSpinning || !bLidClosed)
     {
         EMR_LAB_LOG(Log, "StartButton ignored: spinning=%s lidClosed=%s", bIsSpinning ? TEXT("true") : TEXT("false"), bLidClosed ? TEXT("true") : TEXT("false"));
+        if (!bLidClosed)
+        {
+            SetStartValidationError(EEMRLabAnalyzerStartValidationError::LidOpen);
+        }
         PlayCueForNearbyPlayers(StartRejectedCueTag);
         return;
     }
@@ -267,8 +291,8 @@ void AEMRLabAnalyzerMachine::HandleStartButtonPressed(AEMRPlayerCharacter* Playe
             bBalanced ? TEXT("true") : TEXT("false"),
             bHasPatientTube ? TEXT("true") : TEXT("false"),
             InsertedTubes.Num());
+        SetStartValidationError(EEMRLabAnalyzerStartValidationError::Unbalanced);
         PlayCueForNearbyPlayers(StartRejectedCueTag);
-        PlayCueForNearbyPlayers(UnbalancedCueTag);
         return;
     }
 
@@ -376,6 +400,11 @@ bool AEMRLabAnalyzerMachine::TryTrashTube(AEMRLabAnalyzerTube* Tube, AEMRPlayerC
     return true;
 }
 
+void AEMRLabAnalyzerMachine::PlayTrashAttemptCue(AEMRPlayerCharacter* Player, bool bBalanceTubeAttempt)
+{
+    PlayCue(Player, bBalanceTubeAttempt ? TrashBalanceTubeRejectedCueTag : TrashPatientTubeCueTag);
+}
+
 bool AEMRLabAnalyzerMachine::IsStartButtonComponent(const UPrimitiveComponent* Component) const
 {
     return Component && StartButtonMesh && Component == StartButtonMesh;
@@ -461,6 +490,11 @@ void AEMRLabAnalyzerMachine::OnRep_SeatMeshYawOffset()
         bSeatMeshYawInitialized = true;
     }
     ApplySeatMeshYawOffset();
+}
+
+void AEMRLabAnalyzerMachine::OnRep_StartValidationFeedback()
+{
+    RefreshStartValidationErrorWidget();
 }
 
 void AEMRLabAnalyzerMachine::HandlePatientQueuedForExam(AEMRPatient* Patient, FGameplayTag ExamTag)
@@ -1372,6 +1406,60 @@ void AEMRLabAnalyzerMachine::ApplySeatMeshYawOffset()
     FRotator NewRotation = SeatMeshBaseWorldRotation;
     NewRotation.Yaw = FMath::UnwindDegrees(SeatMeshBaseWorldRotation.Yaw + SeatMeshYawOffsetSmoothed);
     SeatMesh->SetWorldRotation(NewRotation, false, nullptr, ETeleportType::None);
+}
+
+void AEMRLabAnalyzerMachine::SetStartValidationError(EEMRLabAnalyzerStartValidationError NewError)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    StartValidationError = NewError;
+    ++StartValidationFeedbackRevision;
+    OnRep_StartValidationFeedback();
+    ForceNetUpdate();
+}
+
+void AEMRLabAnalyzerMachine::RefreshStartValidationErrorWidget()
+{
+    if (GetNetMode() == NM_DedicatedServer || !StartValidationErrorWidgetComponent)
+    {
+        return;
+    }
+
+    if (!StartValidationErrorWidgetComponent->GetUserWidgetObject())
+    {
+        StartValidationErrorWidgetComponent->InitWidget();
+    }
+
+    UEMRLabAnalyzerValidationErrorWidget* ValidationWidget =
+        Cast<UEMRLabAnalyzerValidationErrorWidget>(StartValidationErrorWidgetComponent->GetUserWidgetObject());
+    if (!ValidationWidget)
+    {
+        return;
+    }
+
+    FText Message;
+    switch (StartValidationError)
+    {
+    case EEMRLabAnalyzerStartValidationError::LidOpen:
+        Message = LidOpenValidationErrorText;
+        break;
+    case EEMRLabAnalyzerStartValidationError::Unbalanced:
+        Message = UnbalancedValidationErrorText;
+        break;
+    default:
+        break;
+    }
+
+    if (Message.IsEmpty())
+    {
+        ValidationWidget->ClearMessage();
+        return;
+    }
+
+    ValidationWidget->ShowMessage(Message);
 }
 
 void AEMRLabAnalyzerMachine::PlayCueForNearbyPlayers(const FGameplayTag& CueTag)

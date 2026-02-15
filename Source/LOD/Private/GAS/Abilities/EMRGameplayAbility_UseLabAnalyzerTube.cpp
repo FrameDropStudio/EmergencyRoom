@@ -111,6 +111,17 @@ void UEMRGameplayAbility_UseLabAnalyzerTube::ActivateAbility(
 
     if (Cast<AEMRLabAnalyzerTrash>(TargetActor))
     {
+        if (Tube->IsBalanceTube())
+        {
+            if (OperatorMachine)
+            {
+                OperatorMachine->PlayTrashAttemptCue(Player, true);
+            }
+            EMR_LAB_LOG(Log, "UseTube -> Trash rejected balance tube=%s", *GetNameSafe(Tube));
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+        }
+
         if (!Tube->CanBeTrashed())
         {
             EMR_LAB_LOG(Log, "UseTube -> Trash rejected tube=%s", *GetNameSafe(Tube));
@@ -122,6 +133,11 @@ void UEMRGameplayAbility_UseLabAnalyzerTube::ActivateAbility(
         if (!Patient || Tube->IsAbandoned())
         {
             EMR_LAB_LOG(Log, "UseTube -> Trash abandoned or no patient tube=%s", *GetNameSafe(Tube));
+        }
+
+        if (OperatorMachine)
+        {
+            OperatorMachine->PlayTrashAttemptCue(Player, false);
         }
 
         Tube->Destroy();
