@@ -81,11 +81,6 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
     TArray<TSoftObjectPtr<UEMRNightShiftDefinition>> NightShiftDefinitionsPool;
 
-    /** Hub offers this many NightShifts per selection. */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
-    int32 NightShiftsOfferedPerSelection = 3;
-
-	
     /** Avoid immediately re-offering the same NightShifts between two consecutive selections. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Config")
     bool bAvoidRepeatingLastSelection = true;

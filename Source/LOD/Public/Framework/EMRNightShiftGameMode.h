@@ -23,6 +23,12 @@ class UWorld;
 struct FOnAttributeChangeData;
 class UEMRLobbyCharacterCatalog;
 
+enum class EEMRPatientLeaveReason : uint8
+{
+    OutOfPatience,
+    OvertimeStopShutdown
+};
+
 USTRUCT()
 struct FEMRSpecialEventRuntimeState
 {
@@ -99,6 +105,9 @@ protected:
     void HandleRestoredRunState();
 
     void StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* NightShiftDefinition);
+    void ScheduleOvertimeStopPatientDepartures();
+    void DispatchNextOvertimeStopPatientDeparture();
+    void HandlePatientDeparture(AEMRPatient* Patient, EEMRPatientLeaveReason Reason);
     void ApplyReputationPenaltyForPatientLeaving(AEMRPatient* Patient);
     const UEMRDifficultyTuningData* GetDifficultyTuning() const;
     void BuildAndPublishNightShiftSummary();
@@ -213,6 +222,9 @@ private:
     bool bNightShiftEndedByReputation = false;
     bool bNightShiftFinishPending = false;
     FTimerHandle NightShiftEndDelayHandle;
+    FTimerHandle OvertimeStopDepartureTimerHandle;
+    TArray<TWeakObjectPtr<AEMRPatient>> OvertimeStopDepartureQueue;
+    int32 OvertimeStopDepartureIndex = 0;
     FEMRSpecialEventRuntimeState SpecialEventRuntimeState;
     TWeakObjectPtr<const UEMRNightShiftDefinition> ActiveNightShiftForSpecialEvent;
     TWeakObjectPtr<const UEMRSpecialEventDefinition> ActiveSpecialEventDefinition;

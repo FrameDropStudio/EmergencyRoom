@@ -174,6 +174,13 @@ void AEMRNightShiftGameMode::BeginPlay()
 void AEMRNightShiftGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     UnregisterTelemetryListeners();
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(NightShiftEndDelayHandle);
+        World->GetTimerManager().ClearTimer(OvertimeStopDepartureTimerHandle);
+    }
+    OvertimeStopDepartureQueue.Reset();
+    OvertimeStopDepartureIndex = 0;
 
     if (AEMRNightShiftGameState* RunGS = GetNightShiftGameState())
     {
@@ -422,6 +429,8 @@ void AEMRNightShiftGameMode::BeginNightShiftFinish()
         PoolSubsystem->InitializePool(0);
     }
 
+    ScheduleOvertimeStopPatientDepartures();
+
     if (NightShiftEndDelaySeconds <= 0.f)
     {
         CompleteNightShiftFinish();
@@ -441,6 +450,13 @@ void AEMRNightShiftGameMode::BeginNightShiftFinish()
 
 void AEMRNightShiftGameMode::CompleteNightShiftFinish()
 {
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(OvertimeStopDepartureTimerHandle);
+    }
+    OvertimeStopDepartureQueue.Reset();
+    OvertimeStopDepartureIndex = 0;
+
     bNightShiftFinishPending = false;
     HandleNightShiftFinished();
 }
@@ -1419,6 +1435,97 @@ void AEMRNightShiftGameMode::ClearSpecialEventRuntimeEffects()
     }
 }
 
+void AEMRNightShiftGameMode::ScheduleOvertimeStopPatientDepartures()
+{
+    UWorld* World = GetWorld();
+    if (!World || !HasAuthority())
+    {
+        return;
+    }
+
+    World->GetTimerManager().ClearTimer(OvertimeStopDepartureTimerHandle);
+    OvertimeStopDepartureQueue.Reset();
+    OvertimeStopDepartureIndex = 0;
+
+    for (TActorIterator<AEMRPatient> It(World); It; ++It)
+    {
+        AEMRPatient* Patient = *It;
+        if (!IsValid(Patient) || !Patient->GetPatientData())
+        {
+            continue;
+        }
+
+        const UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+        if (ASC && ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving))
+        {
+            continue;
+        }
+
+        OvertimeStopDepartureQueue.Add(Patient);
+    }
+
+    if (OvertimeStopDepartureQueue.IsEmpty())
+    {
+        return;
+    }
+
+    const float StagingWindowSeconds = FMath::Max(NightShiftEndDelaySeconds * 0.5f, 0.0f);
+    if (StagingWindowSeconds <= KINDA_SMALL_NUMBER)
+    {
+        while (OvertimeStopDepartureIndex < OvertimeStopDepartureQueue.Num())
+        {
+            DispatchNextOvertimeStopPatientDeparture();
+        }
+        return;
+    }
+
+    DispatchNextOvertimeStopPatientDeparture();
+
+    if (OvertimeStopDepartureIndex < OvertimeStopDepartureQueue.Num())
+    {
+        const int32 RemainingDispatchCount = OvertimeStopDepartureQueue.Num() - 1;
+        const float DispatchIntervalSeconds = RemainingDispatchCount > 0
+            ? (StagingWindowSeconds / static_cast<float>(RemainingDispatchCount))
+            : StagingWindowSeconds;
+        const float ClampedDispatchIntervalSeconds = FMath::Max(DispatchIntervalSeconds, 0.05f);
+
+        World->GetTimerManager().SetTimer(
+            OvertimeStopDepartureTimerHandle,
+            this,
+            &ThisClass::DispatchNextOvertimeStopPatientDeparture,
+            ClampedDispatchIntervalSeconds,
+            true);
+    }
+}
+
+void AEMRNightShiftGameMode::DispatchNextOvertimeStopPatientDeparture()
+{
+    if (OvertimeStopDepartureIndex >= OvertimeStopDepartureQueue.Num())
+    {
+        if (UWorld* World = GetWorld())
+        {
+            World->GetTimerManager().ClearTimer(OvertimeStopDepartureTimerHandle);
+        }
+        return;
+    }
+
+    AEMRPatient* Patient = OvertimeStopDepartureQueue[OvertimeStopDepartureIndex].Get();
+    ++OvertimeStopDepartureIndex;
+
+    if (Patient)
+    {
+        HandlePatientDeparture(Patient, EEMRPatientLeaveReason::OvertimeStopShutdown);
+    }
+
+    if (OvertimeStopDepartureIndex >= OvertimeStopDepartureQueue.Num())
+    {
+        if (UWorld* World = GetWorld())
+        {
+            World->GetTimerManager().ClearTimer(OvertimeStopDepartureTimerHandle);
+        }
+    }
+}
+
 float AEMRNightShiftGameMode::GetPatienceReputationPenalty() const
 {
     const AEMRNightShiftGameState* NightShiftGameState = GetNightShiftGameState();
@@ -1438,6 +1545,11 @@ float AEMRNightShiftGameMode::GetPatienceReputationPenalty() const
 
 void AEMRNightShiftGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
 {
+    HandlePatientDeparture(Patient, EEMRPatientLeaveReason::OutOfPatience);
+}
+
+void AEMRNightShiftGameMode::HandlePatientDeparture(AEMRPatient* Patient, const EEMRPatientLeaveReason Reason)
+{
     if (!Patient || !HasAuthority())
     {
         UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] OutOfPatience ignored. Patient=%s HasAuthority=%s"),
@@ -1446,37 +1558,49 @@ void AEMRNightShiftGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
         return;
     }
 
+    const bool bCountAsPatienceLeave = Reason == EEMRPatientLeaveReason::OutOfPatience;
+    const bool bApplyReputationPenalty = Reason == EEMRPatientLeaveReason::OutOfPatience;
+    const TCHAR* ReasonText = bCountAsPatienceLeave ? TEXT("OutOfPatience") : TEXT("OvertimeStop");
+
     UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
     const bool bAlreadyLeaving = ASC && ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving);
-    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] OutOfPatience start. Patient=%s AlreadyLeaving=%s"),
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] PatientDeparture start. Reason=%s Patient=%s AlreadyLeaving=%s"),
+        ReasonText,
         *GetNameSafe(Patient),
         bAlreadyLeaving ? TEXT("true") : TEXT("false"));
 
     UGameInstance* GameInstance = GetGameInstance();
     if (!GameInstance)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] OutOfPatience aborted. Patient=%s Missing GameInstance"),
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] PatientDeparture aborted. Reason=%s Patient=%s Missing GameInstance"),
+            ReasonText,
             *GetNameSafe(Patient));
         return;
     }
 
     if (!bAlreadyLeaving)
     {
-        if (AEMRNightShiftGameState* NightShiftGameState = GetNightShiftGameState())
+        if (bCountAsPatienceLeave)
         {
-            NightShiftGameState->RegisterPatientLeftWithoutPay();
+            if (AEMRNightShiftGameState* NightShiftGameState = GetNightShiftGameState())
+            {
+                NightShiftGameState->RegisterPatientLeftWithoutPay();
+            }
+
+            if (bTelemetryAccumulatorActive)
+            {
+                AddCountForSplit(
+                    IsTelemetrySplitInOvertime(),
+                    NightShiftTelemetryAccumulator.PatientsLeftByPatienceBeforeOvertime,
+                    NightShiftTelemetryAccumulator.PatientsLeftByPatienceAfterOvertime);
+                NightShiftTelemetryAccumulator.SpawnTimestampByPatient.Remove(Patient);
+            }
         }
 
-        if (bTelemetryAccumulatorActive)
+        if (bApplyReputationPenalty)
         {
-            AddCountForSplit(
-                IsTelemetrySplitInOvertime(),
-                NightShiftTelemetryAccumulator.PatientsLeftByPatienceBeforeOvertime,
-                NightShiftTelemetryAccumulator.PatientsLeftByPatienceAfterOvertime);
-            NightShiftTelemetryAccumulator.SpawnTimestampByPatient.Remove(Patient);
+            ApplyReputationPenaltyForPatientLeaving(Patient);
         }
-
-        ApplyReputationPenaltyForPatientLeaving(Patient);
     }
 
     if (bTelemetryAccumulatorActive)
@@ -1535,7 +1659,7 @@ void AEMRNightShiftGameMode::HandlePatientOutOfPatience(AEMRPatient* Patient)
         }
     }
 
-    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] OutOfPatience end. Patient=%s"), *GetNameSafe(Patient));
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] PatientDeparture end. Reason=%s Patient=%s"), ReasonText, *GetNameSafe(Patient));
 }
 
 

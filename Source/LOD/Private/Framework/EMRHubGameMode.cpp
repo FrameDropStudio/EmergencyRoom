@@ -360,7 +360,7 @@ void AEMRHubGameMode::PrepareNextNightShiftSelection()
         }
 
         const int32 RequiredByPotential = UniquePotentials.Num();
-        const int32 TargetSelectionCount = FMath::Clamp(FMath::Max(NightShiftsOfferedPerSelection, RequiredByPotential), 1, LoadedNightShifts.Num());
+        const int32 TargetSelectionCount = FMath::Clamp(RequiredByPotential, 1, LoadedNightShifts.Num());
 
         auto BuildBuckets = [](const TArray<UEMRNightShiftDefinition*>& Source)
         {
