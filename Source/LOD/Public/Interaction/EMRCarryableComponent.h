@@ -77,6 +77,8 @@ protected:
     bool bIsCarried = false;
 
 private:
+    void NotifyCarrierLocalItemInteractionSound() const;
+
     void ApplyCarryState();
     void UpdateCollisionResponses() const;
     void ApplyLocalCarrierMeshVisibility();

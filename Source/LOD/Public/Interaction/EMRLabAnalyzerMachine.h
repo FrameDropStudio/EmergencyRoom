@@ -186,9 +186,6 @@ protected:
     FGameplayTag LidCloseCueTag;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag TubeInsertedCueTag;
-
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
     FGameplayTag TestButtonCueTag;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))

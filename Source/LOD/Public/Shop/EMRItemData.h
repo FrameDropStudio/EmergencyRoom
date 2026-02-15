@@ -8,6 +8,7 @@
 class UEMRItemData;
 class UStaticMesh;
 class UGameplayEffect;
+class USoundBase;
 class AActor;
 
 USTRUCT()
@@ -53,9 +54,10 @@ public:
     TSubclassOf<UGameplayEffect> GetItemConsumedEffect() const { return ItemConsumedEffect; }
     int32 GetItemPrice() const { return ItemPrice; }
     FGameplayTag GetItemType() const { return ItemType; }
-	FGameplayTag GetUseItemTag() const { return UseItemTag; }
+    FGameplayTag GetUseItemTag() const { return UseItemTag; }
     TSubclassOf<AActor> GetWorldItemClass() const { return WorldItemClass; }
     UStaticMesh* GetWorldItemMesh() const;
+    USoundBase* GetInteractionSound() const;
     FName GetCarrySocketName() const { return CarrySocketName; }
     FVector GetFirstPersonMeshRelativeLocation() const { return FirstPersonMeshRelativeLocation; }
     FRotator GetFirstPersonMeshRelativeRotation() const { return FirstPersonMeshRelativeRotation; }
@@ -91,6 +93,9 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
     TSoftObjectPtr<UStaticMesh> WorldItemMesh = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem|Audio")
+    TSoftObjectPtr<USoundBase> InteractionSound = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry")
     FName CarrySocketName = NAME_None;

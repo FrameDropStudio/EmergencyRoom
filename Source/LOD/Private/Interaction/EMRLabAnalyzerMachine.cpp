@@ -421,7 +421,6 @@ bool AEMRLabAnalyzerMachine::TryInsertTube(AEMRLabAnalyzerTube* Tube)
 
     AssignTubeToSlot(Tube, SlotIndex);
     EMR_LAB_LOG(Log, "InsertTube ok: tube=%s slot=%d", *GetNameSafe(Tube), SlotIndex);
-    PlayCueForNearbyPlayers(TubeInsertedCueTag);
     return true;
 }
 

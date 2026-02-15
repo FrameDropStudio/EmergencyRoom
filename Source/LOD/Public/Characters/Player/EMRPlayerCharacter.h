@@ -73,6 +73,7 @@ class AEMRCTScanMachine;
 class AEMRIntravenousMedicationStand;
 class AEMRLabAnalyzerMachine;
 class AEMRLabAnalyzerTube;
+class AEMRItemActor;
 class AEMRItemDispenser;
 class AEMRHubTabletActor;
 class AEMROxygenMachine;
@@ -256,6 +257,9 @@ public:
 
     UFUNCTION(Client, Reliable)
     void Client_EndLabAnalyzerExam(AEMRLabAnalyzerMachine* Machine);
+
+    UFUNCTION(Client, Reliable)
+    void Client_PlayItemInteractionSound(AEMRItemActor* ItemActor);
 
 
     UFUNCTION()

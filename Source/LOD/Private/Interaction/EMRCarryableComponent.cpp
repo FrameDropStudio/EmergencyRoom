@@ -1,6 +1,7 @@
 
 #include "Interaction/EMRCarryableComponent.h"
 
+#include "Characters/Player/EMRPlayerCharacter.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/Pawn.h"
@@ -12,6 +13,7 @@
 #include "LOD/EMRCollisionChannels.h"
 #include "Net/UnrealNetwork.h"
 #include "Engine/EngineTypes.h"
+#include "Shop/EMRItemActor.h"
 
 UEMRCarryableComponent::UEMRCarryableComponent()
 {
@@ -110,6 +112,11 @@ void UEMRCarryableComponent::AttachToMesh(USkeletalMeshComponent* TargetMesh, co
 
     OwnerActor->SetReplicateMovement(false);
 
+    if (bAttached)
+    {
+        NotifyCarrierLocalItemInteractionSound();
+    }
+
     UE_LOG(LogTemp, Verbose, TEXT("[Carryable] AttachToMesh result: %s"), bAttached ? TEXT("Success") : TEXT("Fail"));
     
     ApplyLocalCarrierMeshVisibility();
@@ -132,6 +139,7 @@ void UEMRCarryableComponent::DropAtLocation(const FVector& TargetLocation)
     }
 
     bIsCarried = false;
+    NotifyCarrierLocalItemInteractionSound();
     RestoreLocalCarrierMeshVisibility();
 
     OwnerActor->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
@@ -145,6 +153,29 @@ void UEMRCarryableComponent::DropAtLocation(const FVector& TargetLocation)
     CurrentCarrierSocketName = NAME_None;
 
         OwnerActor->ForceNetUpdate();
+}
+
+void UEMRCarryableComponent::NotifyCarrierLocalItemInteractionSound() const
+{
+    AActor* OwnerActor = GetOwner();
+    if (!OwnerActor || !OwnerActor->HasAuthority())
+    {
+        return;
+    }
+
+    AEMRPlayerCharacter* CarrierCharacter = Cast<AEMRPlayerCharacter>(CurrentCarrierActor.Get());
+    if (!CarrierCharacter)
+    {
+        return;
+    }
+
+    AEMRItemActor* ItemActor = Cast<AEMRItemActor>(OwnerActor);
+    if (!ItemActor)
+    {
+        return;
+    }
+
+    CarrierCharacter->Client_PlayItemInteractionSound(ItemActor);
 }
 
 void UEMRCarryableComponent::SetLockedInPlace(bool bLocked)

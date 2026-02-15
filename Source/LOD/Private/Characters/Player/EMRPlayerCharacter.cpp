@@ -74,6 +74,7 @@
 #include "EngineUtils.h"
 #include "LOD/EMRCollisionChannels.h"
 #include "ProximityVoiceLocalPlayerSubsystem.h"
+#include "Kismet/GameplayStatics.h"
 
 #define EMR_CONFIRM_LOG(...)
 
@@ -2325,6 +2326,25 @@ void AEMRPlayerCharacter::Server_NotifyUltrasoundCompletionCueFinished_Implement
     }
 
     Machine->HandleCompletionCueFinished(this, bCanceled);
+}
+
+void AEMRPlayerCharacter::Client_PlayItemInteractionSound_Implementation(AEMRItemActor* ItemActor)
+{
+    if (!IsLocallyControlled() || !ItemActor)
+    {
+        return;
+    }
+
+    const UEMRItemData* ItemData = ItemActor->GetItemData();
+    if (!ItemData)
+    {
+        return;
+    }
+
+    if (USoundBase* InteractionSound = ItemData->GetInteractionSound())
+    {
+        UGameplayStatics::PlaySound2D(this, InteractionSound);
+    }
 }
 
 
