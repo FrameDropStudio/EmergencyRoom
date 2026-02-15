@@ -23,25 +23,6 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 
-namespace
-{
-    bool AddFallbackLabTest(const TArray<FEMRLabAnalyzerTestButtonDef>& Buttons, FGameplayTagContainer& OutTests)
-    {
-        for (const FEMRLabAnalyzerTestButtonDef& ButtonDef : Buttons)
-        {
-            if (ButtonDef.TestTag.IsValid()
-                && ButtonDef.TestTag.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root)
-                && !ButtonDef.TestTag.MatchesTagExact(EMRTags::Abilities::Exam::LabAnalyzer::Root))
-            {
-                OutTests.AddTag(ButtonDef.TestTag);
-                return true;
-            }
-        }
-
-        return false;
-    }
-}
-
 AEMRLabAnalyzerMachine::AEMRLabAnalyzerMachine()
 {
     PrimaryActorTick.bCanEverTick = true;
@@ -156,17 +137,7 @@ void AEMRLabAnalyzerMachine::BeginPlay()
         SeatMesh->SetUsingAbsoluteScale(false);
     }
 
-    for (const FEMRLabAnalyzerTestButtonDef& ButtonDef : TestButtons)
-    {
-        UPrimitiveComponent* ButtonComponent = Cast<UPrimitiveComponent>(ButtonDef.ButtonMesh.GetComponent(this));
-        if (!ButtonComponent || !ButtonDef.TestTag.IsValid())
-        {
-            EMR_LAB_LOG(Warning, "Invalid test button entry on %s (component=%s tag=%s)",
-                *GetNameSafe(this),
-                *GetNameSafe(ButtonComponent),
-                *ButtonDef.TestTag.ToString());
-        }
-    }
+    ApplyTestButtonColors();
 
     CacheTubeSlotAnchors();
     if (TubeSlots.IsEmpty() && CachedTubeSlotAnchors.Num() > 0)
@@ -301,7 +272,7 @@ void AEMRLabAnalyzerMachine::HandleStartButtonPressed(AEMRPlayerCharacter* Playe
         return;
     }
 
-    EMR_LAB_LOG(Log, "StartButton accepted: tests=%s", *SelectedTests.ToStringSimple());
+    EMR_LAB_LOG(Log, "StartButton accepted");
     CurrentOperator = Player;
     bIsSpinning = true;
     OnRep_SpinState();
@@ -339,45 +310,6 @@ void AEMRLabAnalyzerMachine::HandleLidTogglePressed(AEMRPlayerCharacter* Player)
     OnRep_LidState();
     PlayCueForNearbyPlayers(bLidClosed ? LidCloseCueTag : LidOpenCueTag);
     UpdateTubeInteractionLocks();
-    ForceNetUpdate();
-}
-
-void AEMRLabAnalyzerMachine::HandleTestButtonPressed(AEMRPlayerCharacter* Player, const FGameplayTag& TestTag)
-{
-    if (!HasAuthority() || !Player)
-    {
-        return;
-    }
-
-    if (CurrentOperator != Player)
-    {
-        return;
-    }
-
-    if (bIsSpinning)
-    {
-        EMR_LAB_LOG(Log, "TestButton ignored: spinning");
-        return;
-    }
-
-    if (!TestTag.IsValid() || !TestTag.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root))
-    {
-        return;
-    }
-
-    if (SelectedTests.HasTagExact(TestTag))
-    {
-        SelectedTests.RemoveTag(TestTag);
-        EMR_LAB_LOG(Log, "TestButton deselected %s", *TestTag.ToString());
-    }
-    else
-    {
-        SelectedTests.AddTag(TestTag);
-        EMR_LAB_LOG(Log, "TestButton selected %s", *TestTag.ToString());
-    }
-
-    OnRep_SelectedTests();
-    PlayCueForNearbyPlayers(TestButtonCueTag);
     ForceNetUpdate();
 }
 
@@ -457,26 +389,6 @@ bool AEMRLabAnalyzerMachine::IsLidComponent(const UPrimitiveComponent* Component
     }
 
     return LidActor && LidActor->IsLidComponent(Component);
-}
-
-bool AEMRLabAnalyzerMachine::GetTestTagForComponent(const UPrimitiveComponent* Component, FGameplayTag& OutTag) const
-{
-    if (!Component)
-    {
-        return false;
-    }
-
-    for (const FEMRLabAnalyzerTestButtonDef& ButtonDef : TestButtons)
-    {
-        UPrimitiveComponent* ButtonComponent = Cast<UPrimitiveComponent>(ButtonDef.ButtonMesh.GetComponent(const_cast<AEMRLabAnalyzerMachine*>(this)));
-        if (ButtonComponent && Component == ButtonComponent)
-        {
-            OutTag = ButtonDef.TestTag;
-            return OutTag.IsValid();
-        }
-    }
-
-    return false;
 }
 
 void AEMRLabAnalyzerMachine::HandleTubePickedUp(AEMRLabAnalyzerTube* Tube)
@@ -871,7 +783,7 @@ void AEMRLabAnalyzerMachine::HandleSpinCompleted()
         }
     }
 
-    EMR_LAB_LOG(Log, "SpinCompleted tests=%s tubes=%d", *SelectedTests.ToStringSimple(), InsertedTubes.Num());
+    EMR_LAB_LOG(Log, "SpinCompleted tubes=%d", InsertedTubes.Num());
     for (AEMRLabAnalyzerTube* Tube : InsertedTubes)
     {
         if (!Tube || Tube->IsBalanceTube())
@@ -879,14 +791,15 @@ void AEMRLabAnalyzerMachine::HandleSpinCompleted()
             continue;
         }
 
-        Tube->MarkTestsCompleted(SelectedTests);
-
-        if (!QueueSubsystem || Tube->HasTriggeredExamCompletion() || Tube->IsAbandoned())
+        FGameplayTagContainer CompletionExamTags = Tube->GetRequiredTests();
+        if (CompletionExamTags.IsEmpty())
         {
-            continue;
+            CompletionExamTags.AddTag(EMRTags::Abilities::Exam::LabAnalyzer::Root);
         }
 
-        if (!Tube->AreAllTestsCompleted())
+        Tube->MarkTestsCompleted(CompletionExamTags);
+
+        if (!QueueSubsystem || Tube->HasTriggeredExamCompletion() || Tube->IsAbandoned())
         {
             continue;
         }
@@ -897,8 +810,7 @@ void AEMRLabAnalyzerMachine::HandleSpinCompleted()
             continue;
         }
 
-        const FGameplayTagContainer& RequiredTests = Tube->GetRequiredTests();
-        for (const FGameplayTag& TestTag : RequiredTests)
+        for (const FGameplayTag& TestTag : CompletionExamTags)
         {
             if (!TestTag.IsValid())
             {
@@ -1112,11 +1024,6 @@ void AEMRLabAnalyzerMachine::PlayCue(AEMRPlayerCharacter* Player, const FGamepla
 
 void AEMRLabAnalyzerMachine::ApplyTestButtonColors()
 {
-    if (TestButtons.IsEmpty())
-    {
-        return;
-    }
-
     for (const FEMRLabAnalyzerTestButtonDef& ButtonDef : TestButtons)
     {
         UPrimitiveComponent* ButtonComponent = Cast<UPrimitiveComponent>(ButtonDef.ButtonMesh.GetComponent(this));
@@ -1125,21 +1032,9 @@ void AEMRLabAnalyzerMachine::ApplyTestButtonColors()
             continue;
         }
 
-        if (TestButtonMaterial)
-        {
-            ButtonComponent->SetMaterial(0, TestButtonMaterial);
-        }
-
-        if (TestButtonColorParameterName.IsNone())
-        {
-            continue;
-        }
-
-        UMaterialInstanceDynamic* MID = ButtonComponent->CreateDynamicMaterialInstance(0);
-        if (MID)
-        {
-            MID->SetVectorParameterValue(TestButtonColorParameterName, ButtonDef.ButtonColor);
-        }
+        ButtonComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        ButtonComponent->SetVisibility(false, true);
+        ButtonComponent->SetHiddenInGame(true, true);
     }
 }
 
@@ -1544,20 +1439,12 @@ FGameplayTagContainer AEMRLabAnalyzerMachine::GetLabTestsForPatient(AEMRPatient*
         }
     }
 
-    const bool bExamIsSpecificLabTest = ExamTag.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root)
-        && !ExamTag.MatchesTagExact(EMRTags::Abilities::Exam::LabAnalyzer::Root);
-    if (bExamIsSpecificLabTest)
-    {
-        Result.AddTag(ExamTag);
-        return Result;
-    }
-
     if (Result.IsEmpty() && ExamTag.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root))
     {
-        if (!AddFallbackLabTest(TestButtons, Result))
-        {
-            EMR_LAB_LOG(Warning, "GetLabTestsForPatient: no fallback lab test available (patient=%s)", *GetNameSafe(Patient));
-        }
+        Result.AddTag(
+            ExamTag.MatchesTagExact(EMRTags::Abilities::Exam::LabAnalyzer::Root)
+                ? EMRTags::Abilities::Exam::LabAnalyzer::Root
+                : ExamTag);
     }
 
     return Result;

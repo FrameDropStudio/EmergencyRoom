@@ -2040,22 +2040,6 @@ void AEMRPlayerCharacter::Server_HandleLabAnalyzerLidPressed_Implementation(AEMR
     Machine->HandleLidTogglePressed(this);
 }
 
-void AEMRPlayerCharacter::Server_HandleLabAnalyzerTestButtonPressed_Implementation(AEMRLabAnalyzerMachine* Machine, FGameplayTag TestTag)
-{
-    if (!HasAuthority() || !Machine)
-    {
-        return;
-    }
-
-    if (Machine->GetCurrentOperator() != this)
-    {
-        return;
-    }
-
-    EMR_LAB_LOG(Log, "Server_TestButtonPressed player=%s machine=%s tag=%s", *GetNameSafe(this), *GetNameSafe(Machine), *TestTag.ToString());
-    Machine->HandleTestButtonPressed(this, TestTag);
-}
-
 void AEMRPlayerCharacter::Server_HandleItemDispenserButtonPressed_Implementation(AEMRItemDispenser* Dispenser, EEMRItemDispenserButtonType ButtonType, int32 Digit)
 {
     if (!HasAuthority() || !Dispenser)
@@ -4559,13 +4543,6 @@ bool AEMRPlayerCharacter::TryHandleLabAnalyzerButtonSelect(EAbilityInputID Abili
         if (Machine->IsStartButtonComponent(HitComponent))
         {
             Server_HandleLabAnalyzerStartPressed(Machine);
-            return true;
-        }
-
-        FGameplayTag TestTag;
-        if (Machine->GetTestTagForComponent(HitComponent, TestTag))
-        {
-            Server_HandleLabAnalyzerTestButtonPressed(Machine, TestTag);
             return true;
         }
     }

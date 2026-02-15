@@ -212,9 +212,6 @@ public:
     void Server_HandleLabAnalyzerLidPressed(AEMRLabAnalyzerMachine* Machine);
 
     UFUNCTION(Server, Reliable)
-    void Server_HandleLabAnalyzerTestButtonPressed(AEMRLabAnalyzerMachine* Machine, FGameplayTag TestTag);
-
-    UFUNCTION(Server, Reliable)
     void Server_HandleItemDispenserButtonPressed(AEMRItemDispenser* Dispenser, EEMRItemDispenserButtonType ButtonType, int32 Digit);
 
     UFUNCTION(Server, Reliable)

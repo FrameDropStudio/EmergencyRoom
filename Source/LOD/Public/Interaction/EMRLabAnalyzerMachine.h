@@ -53,14 +53,12 @@ public:
     void StopExam(AEMRPlayerCharacter* Player, bool bFromCancel);
     void HandleStartButtonPressed(AEMRPlayerCharacter* Player);
     void HandleLidTogglePressed(AEMRPlayerCharacter* Player);
-    void HandleTestButtonPressed(AEMRPlayerCharacter* Player, const FGameplayTag& TestTag);
 
     bool TryInsertTube(AEMRLabAnalyzerTube* Tube);
     bool TryTrashTube(AEMRLabAnalyzerTube* Tube, AEMRPlayerCharacter* Player);
 
     bool IsStartButtonComponent(const UPrimitiveComponent* Component) const;
     bool IsLidComponent(const UPrimitiveComponent* Component) const;
-    bool GetTestTagForComponent(const UPrimitiveComponent* Component, FGameplayTag& OutTag) const;
 
     UFUNCTION(BlueprintPure, Category = "EMR|LabAnalyzer|State")
     bool IsSpinning() const { return bIsSpinning; }

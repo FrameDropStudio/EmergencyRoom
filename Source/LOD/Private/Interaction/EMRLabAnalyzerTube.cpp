@@ -357,17 +357,6 @@ void AEMRLabAnalyzerTube::CacheTestDecals()
 void AEMRLabAnalyzerTube::GetTestDecalComponents(TArray<UDecalComponent*>& OutDecals) const
 {
     OutDecals.Reset();
-
-    if (CachedTestDecals.IsEmpty())
-    {
-        const_cast<AEMRLabAnalyzerTube*>(this)->CacheTestDecals();
-    }
-
-    OutDecals.Reserve(CachedTestDecals.Num());
-    for (UDecalComponent* Decal : CachedTestDecals)
-    {
-        OutDecals.Add(Decal);
-    }
 }
 
 int32 AEMRLabAnalyzerTube::GetSortOrderForTag(const FGameplayTag& TestTag) const
@@ -397,89 +386,10 @@ void AEMRLabAnalyzerTube::UpdateDecalMarkers()
 
 void AEMRLabAnalyzerTube::UpdateDecalMarkersForComponents(const TArray<UDecalComponent*>& Decals, TArray<TObjectPtr<UMaterialInstanceDynamic>>& InOutMIDs)
 {
-    if (Decals.IsEmpty())
+    InOutMIDs.Reset();
+    for (UDecalComponent* Decal : Decals)
     {
-        return;
-    }
-
-    if (bIsBalanceTube || bIsAbandoned)
-    {
-        for (UDecalComponent* Decal : Decals)
-        {
-            if (Decal)
-            {
-                Decal->SetVisibility(false, true);
-                Decal->SetHiddenInGame(true, true);
-            }
-        }
-        return;
-    }
-
-    if (CachedTestDefinitions.IsEmpty() && TestDefinitionsTable)
-    {
-        BuildTestDefinitionCache();
-    }
-
-    TArray<FGameplayTag> PendingTests;
-    for (const FGameplayTag& TestTag : RequiredTests)
-    {
-        if (!CompletedTests.HasTagExact(TestTag))
-        {
-            PendingTests.Add(TestTag);
-        }
-    }
-
-    PendingTests.Sort([this](const FGameplayTag& A, const FGameplayTag& B)
-    {
-        const int32 AOrder = GetSortOrderForTag(A);
-        const int32 BOrder = GetSortOrderForTag(B);
-        if (AOrder != BOrder)
-        {
-            return AOrder < BOrder;
-        }
-
-        return A.GetTagName().LexicalLess(B.GetTagName());
-    });
-
-    if (PendingTests.Num() > Decals.Num())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[LabAnalyzer] Tube has more pending tests (%d) than decals (%d) on %s"),
-            PendingTests.Num(), Decals.Num(), *GetNameSafe(this));
-    }
-
-    if (InOutMIDs.Num() != Decals.Num())
-    {
-        InOutMIDs.SetNum(Decals.Num());
-    }
-
-    for (int32 Index = 0; Index < Decals.Num(); ++Index)
-    {
-        UDecalComponent* Decal = Decals[Index];
-        if (!Decal)
-        {
-            continue;
-        }
-
-        if (PendingTests.IsValidIndex(Index))
-        {
-            if (DecalColorParameterName != NAME_None)
-            {
-                if (!InOutMIDs[Index])
-                {
-                    InOutMIDs[Index] = Decal->CreateDynamicMaterialInstance();
-                }
-
-                if (InOutMIDs[Index])
-                {
-                    const FLinearColor Color = GetColorForTag(PendingTests[Index]);
-                    InOutMIDs[Index]->SetVectorParameterValue(DecalColorParameterName, Color);
-                }
-            }
-
-            Decal->SetHiddenInGame(false, true);
-            Decal->SetVisibility(true, true);
-        }
-        else if (bHideUnusedDecals)
+        if (Decal)
         {
             Decal->SetVisibility(false, true);
             Decal->SetHiddenInGame(true, true);
