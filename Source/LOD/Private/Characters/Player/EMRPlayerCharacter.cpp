@@ -813,6 +813,11 @@ void AEMRPlayerCharacter::ServerSetLookTargetLocationUnreliable_Implementation(c
 
 void AEMRPlayerCharacter::OnRep_IsSeated()
 {
+    if (IsLocallyControlled())
+    {
+        bInstantSeatedCameraTransitionRequested = true;
+    }
+
 	CancelActiveMontagesForSeatedChange();
     RefreshSeatedRenderState();
     HandleSeatedCameraStateChanged();
