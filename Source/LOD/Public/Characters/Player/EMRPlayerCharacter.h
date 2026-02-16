@@ -258,6 +258,9 @@ public:
     UFUNCTION(Client, Reliable)
     void Client_PlayItemInteractionSound(AEMRItemActor* ItemActor);
 
+    UFUNCTION(Client, Reliable)
+    void Client_PlayItemDispenserButtonPressSound(AEMRItemDispenser* Dispenser, EEMRItemDispenserButtonType ButtonType);
+
 
     UFUNCTION()
     void OnRep_IsSeated();

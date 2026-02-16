@@ -15,6 +15,7 @@ class UEMRInteractableComponent;
 class AEMRPlayerCharacter;
 class UEMRItemData;
 class UEMRItemDispenserSlotWidget;
+class USoundBase;
 struct FTimerHandle;
 
 USTRUCT(BlueprintType)
@@ -69,6 +70,7 @@ class LOD_API AEMRItemDispenser : public AActor, public IEMRInteractableInterfac
 
 public:
     AEMRItemDispenser();
+    virtual void Tick(float DeltaSeconds) override;
 
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
@@ -78,14 +80,17 @@ public:
     void HandleDigitPressed(int32 Digit, AEMRPlayerCharacter* InInstigator);
     void HandleConfirmPressed(AEMRPlayerCharacter* InInstigator);
     void HandleResetPressed(AEMRPlayerCharacter* InInstigator);
-    void HandleIncreasePressed();
-    void HandleDecreasePressed();
+    void HandleIncreasePressed(AEMRPlayerCharacter* InInstigator);
+    void HandleDecreasePressed(AEMRPlayerCharacter* InInstigator);
 
     bool GetDigitForComponent(const UPrimitiveComponent* Component, int32& OutDigit) const;
     bool IsConfirmButtonComponent(const UPrimitiveComponent* Component) const;
     bool IsResetButtonComponent(const UPrimitiveComponent* Component) const;
     bool IsIncreaseButtonComponent(const UPrimitiveComponent* Component) const;
     bool IsDecreaseButtonComponent(const UPrimitiveComponent* Component) const;
+    USoundBase* GetDigitButtonPressSound() const { return DigitButtonPressSound; }
+    USoundBase* GetIncreaseButtonPressSound() const { return IncreaseButtonPressSound; }
+    USoundBase* GetDecreaseButtonPressSound() const { return DecreaseButtonPressSound; }
 
 protected:
     virtual void BeginPlay() override;
@@ -145,6 +150,30 @@ protected:
     UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Keypad")
     FVector DigitButtonPressOffset = FVector(0.f, 0.f, -2.f);
 
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Keypad")
+    FVector QuantityButtonPressOffset = FVector(0.f, 0.f, -2.f);
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Keypad", meta = (ClampMin = "0.0"))
+    float DigitButtonLerpSpeed = 18.0f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Keypad", meta = (ClampMin = "0.0"))
+    float QuantityButtonPressHoldDuration = 0.08f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Dispenser|Audio")
+    TObjectPtr<USoundBase> DigitButtonPressSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Dispenser|Audio")
+    TObjectPtr<USoundBase> IncreaseButtonPressSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Dispenser|Audio")
+    TObjectPtr<USoundBase> DecreaseButtonPressSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Dispenser|Audio")
+    TObjectPtr<USoundBase> DispenseStartSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Dispenser|Audio", meta = (ClampMin = "0.0"))
+    float DispenseStartSoundDelay = 0.08f;
+
     UPROPERTY(ReplicatedUsing = OnRep_SlotCodes)
     TArray<int32> SlotCodes;
 
@@ -159,6 +188,12 @@ protected:
 
     UPROPERTY(ReplicatedUsing = OnRep_SelectedQuantity)
     int32 SelectedQuantity = 1;
+
+    UPROPERTY(ReplicatedUsing = OnRep_IncreaseButtonPressed)
+    bool bIncreaseButtonPressed = false;
+
+    UPROPERTY(ReplicatedUsing = OnRep_DecreaseButtonPressed)
+    bool bDecreaseButtonPressed = false;
 
     UFUNCTION()
     void OnRep_SlotCodes();
@@ -175,16 +210,40 @@ protected:
     UFUNCTION()
     void OnRep_SelectedQuantity();
 
+    UFUNCTION()
+    void OnRep_IncreaseButtonPressed();
+
+    UFUNCTION()
+    void OnRep_DecreaseButtonPressed();
+
+    UFUNCTION(NetMulticast, Unreliable)
+    void Multicast_PlayDispenseStartSound();
+
 private:
     TArray<int32> CurrentInputDigits;
     TMap<int32, FTransform> DigitButtonStartTransforms;
+    TMap<int32, FVector> DigitButtonTargetLocations;
+    FTransform IncreaseButtonStartTransform = FTransform::Identity;
+    FTransform DecreaseButtonStartTransform = FTransform::Identity;
+    FVector IncreaseButtonTargetLocation = FVector::ZeroVector;
+    FVector DecreaseButtonTargetLocation = FVector::ZeroVector;
+    bool bHasIncreaseButtonStartTransform = false;
+    bool bHasDecreaseButtonStartTransform = false;
+    bool bHasIncreaseButtonTargetLocation = false;
+    bool bHasDecreaseButtonTargetLocation = false;
     FTimerHandle DispenseTimerHandle;
+    FTimerHandle DispenseStartSoundTimerHandle;
+    FTimerHandle IncreaseButtonReleaseTimerHandle;
+    FTimerHandle DecreaseButtonReleaseTimerHandle;
     int32 RemainingSpawnCount = 0;
     TWeakObjectPtr<const UEMRItemData> ActiveItemData;
 
     void CacheButtonTransforms();
-    void ApplyDigitButtonState(int32 Digit, bool bPressed);
+    void ApplyDigitButtonState(int32 Digit, bool bPressed, bool bImmediate = false);
+    void ApplyIncreaseButtonState(bool bPressed, bool bImmediate = false);
+    void ApplyDecreaseButtonState(bool bPressed, bool bImmediate = false);
     void ResetAllDigitButtons();
+    void UpdateDigitButtonLerp(float DeltaSeconds);
     void ConfigureButtonCollision(UPrimitiveComponent* Component) const;
 
     void GenerateSlotCodes();
@@ -198,4 +257,8 @@ private:
     void HandleDispenseTick();
     void FinishOrder();
     void PlayResultCue(bool bSuccess, AEMRPlayerCharacter* InInstigator);
+    void HandleIncreaseButtonRelease();
+    void HandleDecreaseButtonRelease();
+    void ResetInputDigits();
+    void HandleDispenseStartSoundDelay();
 };

@@ -2076,12 +2076,12 @@ void AEMRPlayerCharacter::Server_HandleItemDispenserButtonPressed_Implementation
     case EEMRItemDispenserButtonType::Increase:
         UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] Server button press Increase player=%s dispenser=%s"),
             *GetNameSafe(this), *GetNameSafe(Dispenser));
-        Dispenser->HandleIncreasePressed();
+        Dispenser->HandleIncreasePressed(this);
         break;
     case EEMRItemDispenserButtonType::Decrease:
         UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] Server button press Decrease player=%s dispenser=%s"),
             *GetNameSafe(this), *GetNameSafe(Dispenser));
-        Dispenser->HandleDecreasePressed();
+        Dispenser->HandleDecreasePressed(this);
         break;
     default:
         break;
@@ -2328,6 +2328,37 @@ void AEMRPlayerCharacter::Client_PlayItemInteractionSound_Implementation(AEMRIte
     if (USoundBase* InteractionSound = ItemData->GetInteractionSound())
     {
         UGameplayStatics::PlaySound2D(this, InteractionSound);
+    }
+}
+
+void AEMRPlayerCharacter::Client_PlayItemDispenserButtonPressSound_Implementation(
+    AEMRItemDispenser* Dispenser,
+    EEMRItemDispenserButtonType ButtonType)
+{
+    if (!IsLocallyControlled() || !Dispenser)
+    {
+        return;
+    }
+
+    USoundBase* ButtonPressSound = nullptr;
+    switch (ButtonType)
+    {
+    case EEMRItemDispenserButtonType::Digit:
+        ButtonPressSound = Dispenser->GetDigitButtonPressSound();
+        break;
+    case EEMRItemDispenserButtonType::Increase:
+        ButtonPressSound = Dispenser->GetIncreaseButtonPressSound();
+        break;
+    case EEMRItemDispenserButtonType::Decrease:
+        ButtonPressSound = Dispenser->GetDecreaseButtonPressSound();
+        break;
+    default:
+        break;
+    }
+
+    if (ButtonPressSound)
+    {
+        UGameplayStatics::PlaySound2D(this, ButtonPressSound);
     }
 }
 
