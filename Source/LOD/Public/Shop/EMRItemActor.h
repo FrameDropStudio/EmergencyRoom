@@ -10,6 +10,7 @@ class UCapsuleComponent;
 class UEMRItemData;
 class UEMRInteractableComponent;
 class UEMRCarryableComponent;
+class USoundBase;
 
 /**
  * World representation of a clinic item that can be picked up / dropped.
@@ -65,6 +66,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Item")
 	FName GetCarrySocketName() const { return GetHandSocketName(); }
+
+    virtual USoundBase* GetPickupInteractionSound() const;
+    virtual USoundBase* GetPutDownInteractionSound() const;
 
 protected:
     virtual void BeginPlay() override;

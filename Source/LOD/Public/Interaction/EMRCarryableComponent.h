@@ -77,7 +77,7 @@ protected:
     bool bIsCarried = false;
 
 private:
-    void NotifyCarrierLocalItemInteractionSound() const;
+    void NotifyCarrierLocalItemInteractionSound(bool bPickup) const;
 
     void ApplyCarryState();
     void UpdateCollisionResponses() const;

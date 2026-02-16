@@ -8,10 +8,12 @@
 class AEMROxygenMask;
 class AEMRPatient;
 class AEMRPlayerCharacter;
+class UAudioComponent;
 class UCableComponent;
 class UEMRInteractableComponent;
 class USceneComponent;
 class USkeletalMeshComponent;
+class USoundBase;
 class UStaticMeshComponent;
 struct FHitResult;
 
@@ -65,6 +67,9 @@ protected:
     UPROPERTY(VisibleAnywhere, Category = "EMR|Oxygen|Components")
     TObjectPtr<UEMRInteractableComponent> InteractableComponent = nullptr;
 
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Oxygen|Audio")
+    TObjectPtr<UAudioComponent> TreatmentLoopAudioComponent = nullptr;
+
     UPROPERTY(EditInstanceOnly, Category = "EMR|Oxygen")
     TObjectPtr<AEMROxygenMask> MaskActor = nullptr;
 
@@ -95,24 +100,47 @@ protected:
     UPROPERTY(EditAnywhere, Category = "EMR|Oxygen|Movement", meta = (ClampMin = "0.0", ClampMax = "1.0"))
     float MoveSpeedMultiplier = 0.5f;
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Audio")
+    TObjectPtr<USoundBase> TreatmentLoopSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Audio", meta = (ClampMin = "0.0"))
+    float TreatmentLoopFadeInSeconds = 0.08f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Audio", meta = (ClampMin = "0.0"))
+    float TreatmentLoopFadeOutSeconds = 0.15f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Audio", meta = (ClampMin = "0.0"))
+    float TreatmentLoopHearRadius = 1500.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Audio")
+    TObjectPtr<USoundBase> TreatmentCompletedSound = nullptr;
+
     UPROPERTY(ReplicatedUsing = OnRep_CurrentMover)
     TObjectPtr<AEMRPlayerCharacter> CurrentMover = nullptr;
 
     UPROPERTY(Replicated)
     TObjectPtr<AEMRPatient> CurrentPatient = nullptr;
 
-    UPROPERTY(Replicated)
+    UPROPERTY(ReplicatedUsing = OnRep_TreatmentActive)
     bool bTreatmentActive = false;
 
 private:
     UFUNCTION()
     void OnRep_CurrentMover();
 
+    UFUNCTION()
+    void OnRep_TreatmentActive();
+
+    UFUNCTION(NetMulticast, Reliable)
+    void Multicast_PlayTreatmentCompletedSound();
+
     void AttachToMover(AEMRPlayerCharacter* Player);
     void DetachFromMover();
 
     void UpdateMaskCable();
     void RefreshInteractableState();
+    void SetTreatmentActive(bool bNewActive);
+    void RefreshTreatmentLoopAudioPlayback();
     void StartTreatmentTimer();
     void ClearTreatmentTimer();
     void HandleTreatmentComplete();

@@ -4,17 +4,20 @@
 #include "CableComponent.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
+#include "Components/AudioComponent.h"
 #include "Components/SceneComponent.h"
-#include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Data/EMRDifficultyTuningData.h"
 #include "Data/EMRNightShiftDefinition.h"
+#include "Engine/Attenuation.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GAS/EMRTags.h"
 #include "Interaction/EMRInteractableComponent.h"
-#include "Interaction/EMROxygenMask.h"
 #include "Interaction/EMRCarryableComponent.h"
+#include "Interaction/EMROxygenMask.h"
+#include "Kismet/GameplayStatics.h"
 #include "DrawDebugHelpers.h"
 #include "Net/UnrealNetwork.h"
 #include "Subsystems/EMRTreatmentSubsystem.h"
@@ -56,6 +59,12 @@ AEMROxygenMachine::AEMROxygenMachine()
     MaskCable->SetHiddenInGame(false);
 
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
+
+    TreatmentLoopAudioComponent = CreateDefaultSubobject<UAudioComponent>(TEXT("TreatmentLoopAudioComponent"));
+    TreatmentLoopAudioComponent->SetupAttachment(GetRootComponent());
+    TreatmentLoopAudioComponent->bAutoActivate = false;
+    TreatmentLoopAudioComponent->bAllowSpatialization = true;
+    TreatmentLoopAudioComponent->bOverrideAttenuation = true;
 }
 
 void AEMROxygenMachine::BeginPlay()
@@ -84,8 +93,19 @@ void AEMROxygenMachine::BeginPlay()
         UE_LOG(LogTemp, Warning, TEXT("[OxygenMachine] Missing MaskActor on %s"), *GetNameSafe(this));
     }
 
+    if (TreatmentLoopAudioComponent)
+    {
+        TreatmentLoopAudioComponent->SetSound(TreatmentLoopSound);
+        TreatmentLoopAudioComponent->bOverrideAttenuation = true;
+        TreatmentLoopAudioComponent->AttenuationOverrides.bAttenuate = true;
+        TreatmentLoopAudioComponent->AttenuationOverrides.AttenuationShape = EAttenuationShape::Sphere;
+        TreatmentLoopAudioComponent->AttenuationOverrides.AttenuationShapeExtents = FVector(TreatmentLoopHearRadius);
+        TreatmentLoopAudioComponent->AttenuationOverrides.FalloffDistance = 0.0f;
+    }
+
     UpdateMaskCable();
     RefreshInteractableState();
+    RefreshTreatmentLoopAudioPlayback();
 }
 
 void AEMROxygenMachine::Tick(float DeltaSeconds)
@@ -283,6 +303,11 @@ void AEMROxygenMachine::OnRep_CurrentMover()
     }
 }
 
+void AEMROxygenMachine::OnRep_TreatmentActive()
+{
+    RefreshTreatmentLoopAudioPlayback();
+}
+
 void AEMROxygenMachine::AttachToMover(AEMRPlayerCharacter* Player)
 {
     if (!Player)
@@ -415,7 +440,7 @@ bool AEMROxygenMachine::TryAttachMaskToPatient(AEMRPlayerCharacter* Player, AEMR
 
     MaskActor->AttachToPatient(PatientMesh, PatientMaskSocketName, MaskAttachOffset);
     CurrentPatient = Patient;
-    bTreatmentActive = true;
+    SetTreatmentActive(true);
     StartTreatmentTimer();
     OXY_LOG("TryAttachMaskToPatient: Success. Player=%s Patient=%s Mask=%s.",
         *GetNameSafe(Player),
@@ -547,7 +572,8 @@ void AEMROxygenMachine::HandleTreatmentComplete()
 
     TreatmentSubsystem->CompleteTreatmentForPatient(CurrentPatient, EMRTags::Abilities::Treatment::Oxygen, true);
 
-    bTreatmentActive = false;
+    Multicast_PlayTreatmentCompletedSound();
+    SetTreatmentActive(false);
     CurrentPatient = nullptr;
     ClearTreatmentTimer();
 
@@ -566,7 +592,7 @@ void AEMROxygenMachine::CancelTreatment()
         return;
     }
 
-    bTreatmentActive = false;
+    SetTreatmentActive(false);
     CurrentPatient = nullptr;
     ClearTreatmentTimer();
 
@@ -576,6 +602,51 @@ void AEMROxygenMachine::CancelTreatment()
     }
 
     ForceNetUpdate();
+}
+
+void AEMROxygenMachine::SetTreatmentActive(bool bNewActive)
+{
+    if (bTreatmentActive == bNewActive)
+    {
+        return;
+    }
+
+    bTreatmentActive = bNewActive;
+    RefreshTreatmentLoopAudioPlayback();
+
+    if (HasAuthority())
+    {
+        ForceNetUpdate();
+    }
+}
+
+void AEMROxygenMachine::RefreshTreatmentLoopAudioPlayback()
+{
+    if (GetNetMode() == NM_DedicatedServer || !TreatmentLoopAudioComponent)
+    {
+        return;
+    }
+
+    TreatmentLoopAudioComponent->SetSound(TreatmentLoopSound);
+
+    if (bTreatmentActive && TreatmentLoopSound)
+    {
+        TreatmentLoopAudioComponent->FadeIn(TreatmentLoopFadeInSeconds, 1.0f, 0.0f);
+    }
+    else if (TreatmentLoopAudioComponent->IsPlaying())
+    {
+        TreatmentLoopAudioComponent->FadeOut(TreatmentLoopFadeOutSeconds, 0.0f);
+    }
+}
+
+void AEMROxygenMachine::Multicast_PlayTreatmentCompletedSound_Implementation()
+{
+    if (GetNetMode() == NM_DedicatedServer || !TreatmentCompletedSound)
+    {
+        return;
+    }
+
+    UGameplayStatics::PlaySoundAtLocation(this, TreatmentCompletedSound, GetActorLocation());
 }
 
 bool AEMROxygenMachine::IsMaskPlacementValid(const USkeletalMeshComponent* PatientMesh, const FHitResult& HitResult) const

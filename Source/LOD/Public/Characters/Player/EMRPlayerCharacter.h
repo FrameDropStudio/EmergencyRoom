@@ -256,7 +256,7 @@ public:
     void Client_EndLabAnalyzerExam(AEMRLabAnalyzerMachine* Machine);
 
     UFUNCTION(Client, Reliable)
-    void Client_PlayItemInteractionSound(AEMRItemActor* ItemActor);
+    void Client_PlayItemInteractionSound(AEMRItemActor* ItemActor, bool bPickup);
 
     UFUNCTION(Client, Reliable)
     void Client_PlayItemDispenserButtonPressSound(AEMRItemDispenser* Dispenser, EEMRItemDispenserButtonType ButtonType);

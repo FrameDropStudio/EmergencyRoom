@@ -2312,20 +2312,17 @@ void AEMRPlayerCharacter::Server_NotifyUltrasoundCompletionCueFinished_Implement
     Machine->HandleCompletionCueFinished(this, bCanceled);
 }
 
-void AEMRPlayerCharacter::Client_PlayItemInteractionSound_Implementation(AEMRItemActor* ItemActor)
+void AEMRPlayerCharacter::Client_PlayItemInteractionSound_Implementation(AEMRItemActor* ItemActor, bool bPickup)
 {
     if (!IsLocallyControlled() || !ItemActor)
     {
         return;
     }
 
-    const UEMRItemData* ItemData = ItemActor->GetItemData();
-    if (!ItemData)
-    {
-        return;
-    }
-
-    if (USoundBase* InteractionSound = ItemData->GetInteractionSound())
+    USoundBase* InteractionSound = bPickup
+        ? ItemActor->GetPickupInteractionSound()
+        : ItemActor->GetPutDownInteractionSound();
+    if (InteractionSound)
     {
         UGameplayStatics::PlaySound2D(this, InteractionSound);
     }

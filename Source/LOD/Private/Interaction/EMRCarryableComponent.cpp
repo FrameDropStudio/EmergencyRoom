@@ -114,7 +114,7 @@ void UEMRCarryableComponent::AttachToMesh(USkeletalMeshComponent* TargetMesh, co
 
     if (bAttached)
     {
-        NotifyCarrierLocalItemInteractionSound();
+        NotifyCarrierLocalItemInteractionSound(true);
     }
 
     UE_LOG(LogTemp, Verbose, TEXT("[Carryable] AttachToMesh result: %s"), bAttached ? TEXT("Success") : TEXT("Fail"));
@@ -139,7 +139,7 @@ void UEMRCarryableComponent::DropAtLocation(const FVector& TargetLocation)
     }
 
     bIsCarried = false;
-    NotifyCarrierLocalItemInteractionSound();
+    NotifyCarrierLocalItemInteractionSound(false);
     RestoreLocalCarrierMeshVisibility();
 
     OwnerActor->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
@@ -155,7 +155,7 @@ void UEMRCarryableComponent::DropAtLocation(const FVector& TargetLocation)
         OwnerActor->ForceNetUpdate();
 }
 
-void UEMRCarryableComponent::NotifyCarrierLocalItemInteractionSound() const
+void UEMRCarryableComponent::NotifyCarrierLocalItemInteractionSound(bool bPickup) const
 {
     AActor* OwnerActor = GetOwner();
     if (!OwnerActor || !OwnerActor->HasAuthority())
@@ -175,7 +175,7 @@ void UEMRCarryableComponent::NotifyCarrierLocalItemInteractionSound() const
         return;
     }
 
-    CarrierCharacter->Client_PlayItemInteractionSound(ItemActor);
+    CarrierCharacter->Client_PlayItemInteractionSound(ItemActor, bPickup);
 }
 
 void UEMRCarryableComponent::SetLockedInPlace(bool bLocked)

@@ -150,6 +150,16 @@ FName AEMRItemActor::GetHandSocketName() const
     return ItemData ? ItemData->GetCarrySocketName() : NAME_None;
 }
 
+USoundBase* AEMRItemActor::GetPickupInteractionSound() const
+{
+    return ItemData ? ItemData->GetInteractionSound() : nullptr;
+}
+
+USoundBase* AEMRItemActor::GetPutDownInteractionSound() const
+{
+    return ItemData ? ItemData->GetInteractionSound() : nullptr;
+}
+
 
 bool AEMRItemActor::Pickup(USkeletalMeshComponent* HandMesh)
 {
