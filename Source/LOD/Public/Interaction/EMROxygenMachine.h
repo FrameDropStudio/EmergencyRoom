@@ -13,6 +13,7 @@ class UCableComponent;
 class UEMRInteractableComponent;
 class USceneComponent;
 class USkeletalMeshComponent;
+class USphereComponent;
 class USoundBase;
 class UStaticMeshComponent;
 struct FHitResult;
@@ -40,6 +41,7 @@ public:
     void EndLocalMoveDriver(AEMRPlayerCharacter* Player);
 
     bool TryAttachMaskToPatient(AEMRPlayerCharacter* Player, AEMRPatient* Patient, const FHitResult& HitResult);
+    bool TryReturnMaskFromTrace(AEMRPlayerCharacter* Player, const FVector& ViewLocation, const FVector& ViewDirection, float TraceDistance);
     bool IsMaskWithinDistanceLimit(const FVector& MaskWorldLocation) const;
     bool IsMaskPlacementSocketAimed(const AEMRPatient* Patient, const FHitResult& HitResult) const;
 
@@ -48,11 +50,8 @@ public:
 
     AEMRPlayerCharacter* GetCurrentMover() const { return CurrentMover; }
     USceneComponent* GetMaskHomeAnchor() const { return MaskHomeAnchor; }
+    const USphereComponent* GetMaskReturnTraceComponent() const { return MaskReturnTraceSphere.Get(); }
     float GetMoveSpeedMultiplier() const { return MoveSpeedMultiplier; }
-
-#if !(UE_BUILD_SHIPPING)
-    void DebugDrawMaskTargetsForPatient(const AEMRPatient* Patient) const;
-#endif
 
 protected:
     UPROPERTY(BlueprintReadOnly, VisibleAnywhere, Category = "EMR|Oxygen|Components")
@@ -63,6 +62,9 @@ protected:
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|Oxygen|Components")
     TObjectPtr<UCableComponent> MaskCable = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Oxygen|Components")
+    TObjectPtr<USphereComponent> MaskReturnTraceSphere = nullptr;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|Oxygen|Components")
     TObjectPtr<UEMRInteractableComponent> InteractableComponent = nullptr;
@@ -109,11 +111,11 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Audio", meta = (ClampMin = "0.0"))
     float TreatmentLoopFadeOutSeconds = 0.15f;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Audio", meta = (ClampMin = "0.0"))
-    float TreatmentLoopHearRadius = 1500.0f;
-
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Audio")
     TObjectPtr<USoundBase> TreatmentCompletedSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Audio")
+    TObjectPtr<USoundBase> MaskPlacementBlockedSound = nullptr;
 
     UPROPERTY(ReplicatedUsing = OnRep_CurrentMover)
     TObjectPtr<AEMRPlayerCharacter> CurrentMover = nullptr;
@@ -144,6 +146,7 @@ private:
     void StartTreatmentTimer();
     void ClearTreatmentTimer();
     void HandleTreatmentComplete();
+    void PlayBlockedMaskPlacementFeedback(AEMRPlayerCharacter* Player) const;
     void CancelTreatment();
     bool IsMaskPlacementValid(const USkeletalMeshComponent* PatientMesh, const FHitResult& HitResult) const;
     bool DoesPatientNeedOxygen(const AEMRPatient* Patient) const;

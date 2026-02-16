@@ -338,36 +338,6 @@ void AEMRPlayerCharacter::Tick(float DeltaSeconds)
 		UpdatePlacementPreview();
 	}
 
-#if !(UE_BUILD_SHIPPING)
-    if (IsLocallyControlled())
-    {
-        AActor* CarriedActor = FindCarriedActor();
-        AEMROxygenMask* OxygenMask = Cast<AEMROxygenMask>(CarriedActor);
-        if (OxygenMask && OxygenMask->IsMaskCarried())
-        {
-            if (AEMROxygenMachine* OxygenMachine = OxygenMask->OwningMachine)
-            {
-                FVector ViewLocation = Camera ? Camera->GetComponentLocation() : GetPawnViewLocation();
-                FRotator ViewRotation = Camera ? Camera->GetComponentRotation() : GetViewRotation();
-                if (APlayerController* PlayerController = CachedPlayerController.Get())
-                {
-                    PlayerController->GetPlayerViewPoint(ViewLocation, ViewRotation);
-                }
-
-                const FVector ViewDirection = ViewRotation.Vector();
-                FHitResult UsableTargetHit;
-                if (FindBestUsableTargetHit(ViewLocation, ViewDirection, CarriedActor, UsableTargetHit))
-                {
-                    if (const AEMRPatient* Patient = Cast<AEMRPatient>(UsableTargetHit.GetActor()))
-                    {
-                        OxygenMachine->DebugDrawMaskTargetsForPatient(Patient);
-                    }
-                }
-            }
-        }
-
-    }
-#endif
 }
 
 
@@ -2133,6 +2103,23 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
         EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction carried path player=%s carried=%s",
             *GetNameSafe(this), *GetNameSafe(CarriedActor));
 
+        if (AEMROxygenMask* OxygenMask = Cast<AEMROxygenMask>(CarriedActor))
+        {
+            if (AEMROxygenMachine* OxygenMachine = OxygenMask->OwningMachine)
+            {
+                float TraceDistance = 900.f;
+                if (InteractableDetectionComponent)
+                {
+                    TraceDistance = InteractableDetectionComponent->TraceDistance;
+                }
+
+                if (OxygenMachine->TryReturnMaskFromTrace(this, ViewLocation, SafeViewDirection, TraceDistance))
+                {
+                    return;
+                }
+            }
+        }
+
         // Prioritize explicit anchored return for anchored carry items before generic use-target handling.
         if (CarriedActor->GetClass()->ImplementsInterface(UEMRAnchoredCarryItemInterface::StaticClass()))
         {
@@ -2363,6 +2350,16 @@ void AEMRPlayerCharacter::Client_PlayItemDispenserButtonPressSound_Implementatio
     {
         UGameplayStatics::PlaySound2D(this, ButtonPressSound);
     }
+}
+
+void AEMRPlayerCharacter::Client_PlayWorldSoundAtLocation_Implementation(USoundBase* Sound, FVector_NetQuantize Location)
+{
+    if (!IsLocallyControlled() || !Sound)
+    {
+        return;
+    }
+
+    UGameplayStatics::PlaySoundAtLocation(this, Sound, Location);
 }
 
 

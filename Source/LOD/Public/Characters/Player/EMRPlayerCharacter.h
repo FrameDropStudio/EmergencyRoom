@@ -63,6 +63,7 @@ class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UDecalComponent;
 class UEMRItemPlacementComponent;
+class USoundBase;
 class UUserWidget;
 struct FTimerHandle;
 class AActor;
@@ -260,6 +261,9 @@ public:
 
     UFUNCTION(Client, Reliable)
     void Client_PlayItemDispenserButtonPressSound(AEMRItemDispenser* Dispenser, EEMRItemDispenserButtonType ButtonType);
+
+    UFUNCTION(Client, Reliable)
+    void Client_PlayWorldSoundAtLocation(USoundBase* Sound, FVector_NetQuantize Location);
 
 
     UFUNCTION()

@@ -5,12 +5,13 @@
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
 #include "Components/AudioComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/EMRDifficultyTuningData.h"
 #include "Data/EMRNightShiftDefinition.h"
-#include "Engine/Attenuation.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GAS/EMRTags.h"
@@ -18,7 +19,6 @@
 #include "Interaction/EMRCarryableComponent.h"
 #include "Interaction/EMROxygenMask.h"
 #include "Kismet/GameplayStatics.h"
-#include "DrawDebugHelpers.h"
 #include "Net/UnrealNetwork.h"
 #include "Subsystems/EMRTreatmentSubsystem.h"
 #include "TimerManager.h"
@@ -58,13 +58,18 @@ AEMROxygenMachine::AEMROxygenMachine()
     MaskCable->SetVisibility(true, true);
     MaskCable->SetHiddenInGame(false);
 
+    MaskReturnTraceSphere = CreateDefaultSubobject<USphereComponent>(TEXT("MaskReturnTraceSphere"));
+    MaskReturnTraceSphere->SetupAttachment(MaskHomeAnchor);
+    MaskReturnTraceSphere->SetSphereRadius(20.0f);
+    MaskReturnTraceSphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    MaskReturnTraceSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
+    MaskReturnTraceSphere->SetGenerateOverlapEvents(false);
+
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
 
     TreatmentLoopAudioComponent = CreateDefaultSubobject<UAudioComponent>(TEXT("TreatmentLoopAudioComponent"));
     TreatmentLoopAudioComponent->SetupAttachment(GetRootComponent());
     TreatmentLoopAudioComponent->bAutoActivate = false;
-    TreatmentLoopAudioComponent->bAllowSpatialization = true;
-    TreatmentLoopAudioComponent->bOverrideAttenuation = true;
 }
 
 void AEMROxygenMachine::BeginPlay()
@@ -96,11 +101,6 @@ void AEMROxygenMachine::BeginPlay()
     if (TreatmentLoopAudioComponent)
     {
         TreatmentLoopAudioComponent->SetSound(TreatmentLoopSound);
-        TreatmentLoopAudioComponent->bOverrideAttenuation = true;
-        TreatmentLoopAudioComponent->AttenuationOverrides.bAttenuate = true;
-        TreatmentLoopAudioComponent->AttenuationOverrides.AttenuationShape = EAttenuationShape::Sphere;
-        TreatmentLoopAudioComponent->AttenuationOverrides.AttenuationShapeExtents = FVector(TreatmentLoopHearRadius);
-        TreatmentLoopAudioComponent->AttenuationOverrides.FalloffDistance = 0.0f;
     }
 
     UpdateMaskCable();
@@ -114,6 +114,27 @@ void AEMROxygenMachine::Tick(float DeltaSeconds)
 
     UpdateMaskCable();
     RefreshInteractableState();
+
+    if (MaskReturnTraceSphere)
+    {
+        const bool bEnableReturnTrace =
+            HasAuthority()
+            && MaskActor
+            && MaskActor->IsMaskCarried()
+            && !MaskActor->IsMaskAttached();
+
+        MaskReturnTraceSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
+        MaskReturnTraceSphere->SetGenerateOverlapEvents(false);
+        if (bEnableReturnTrace)
+        {
+            MaskReturnTraceSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+            MaskReturnTraceSphere->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+        }
+        else
+        {
+            MaskReturnTraceSphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        }
+    }
 
     if (!HasAuthority())
     {
@@ -400,6 +421,7 @@ bool AEMROxygenMachine::TryAttachMaskToPatient(AEMRPlayerCharacter* Player, AEMR
     if (!DoesPatientNeedOxygen(Patient))
     {
         OXY_LOG("TryAttachMaskToPatient: Patient does not need oxygen. Patient=%s.", *GetNameSafe(Patient));
+        PlayBlockedMaskPlacementFeedback(Player);
         return false;
     }
 
@@ -418,10 +440,6 @@ bool AEMROxygenMachine::TryAttachMaskToPatient(AEMRPlayerCharacter* Player, AEMR
             *PatientMaskSocketName.ToString());
         return false;
     }
-
-#if !(UE_BUILD_SHIPPING)
-    DebugDrawMaskTargetsForPatient(Patient);
-#endif
 
     if (!IsMaskPlacementValid(PatientMesh, HitResult))
     {
@@ -447,6 +465,62 @@ bool AEMROxygenMachine::TryAttachMaskToPatient(AEMRPlayerCharacter* Player, AEMR
         *GetNameSafe(Patient),
         *GetNameSafe(MaskActor));
     ForceNetUpdate();
+    return true;
+}
+
+bool AEMROxygenMachine::TryReturnMaskFromTrace(AEMRPlayerCharacter* Player, const FVector& ViewLocation, const FVector& ViewDirection, float TraceDistance)
+{
+    if (!HasAuthority() || !Player || !MaskActor || !MaskReturnTraceSphere)
+    {
+        return false;
+    }
+
+    if (MaskActor->IsMaskAttached() || !MaskActor->IsCarriedBy(Player))
+    {
+        return false;
+    }
+
+    const FVector SafeViewDirection = ViewDirection.GetSafeNormal();
+    if (SafeViewDirection.IsNearlyZero() || TraceDistance <= 0.0f)
+    {
+        return false;
+    }
+
+    if (MaskReturnTraceSphere->GetScaledSphereRadius() <= 0.0f)
+    {
+        return false;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return false;
+    }
+
+    const FVector TraceEnd = ViewLocation + (SafeViewDirection * TraceDistance);
+    FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(OxygenMaskReturnTrace), false, Player);
+    QueryParams.AddIgnoredActor(Player);
+    QueryParams.AddIgnoredActor(MaskActor);
+
+    TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(this);
+    for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
+    {
+        if (!PrimitiveComponent || PrimitiveComponent == MaskReturnTraceSphere)
+        {
+            continue;
+        }
+
+        QueryParams.AddIgnoredComponent(PrimitiveComponent);
+    }
+
+    FHitResult Hit;
+    const bool bHit = World->LineTraceSingleByChannel(Hit, ViewLocation, TraceEnd, ECC_Visibility, QueryParams);
+    if (!bHit || Hit.GetComponent() != MaskReturnTraceSphere)
+    {
+        return false;
+    }
+
+    MaskActor->ReturnToMachine();
     return true;
 }
 
@@ -585,6 +659,16 @@ void AEMROxygenMachine::HandleTreatmentComplete()
     ForceNetUpdate();
 }
 
+void AEMROxygenMachine::PlayBlockedMaskPlacementFeedback(AEMRPlayerCharacter* Player) const
+{
+    if (!Player || !MaskPlacementBlockedSound)
+    {
+        return;
+    }
+
+    Player->Client_PlayWorldSoundAtLocation(MaskPlacementBlockedSound, GetActorLocation());
+}
+
 void AEMROxygenMachine::CancelTreatment()
 {
     if (!HasAuthority())
@@ -705,6 +789,11 @@ bool AEMROxygenMachine::DoesPatientNeedOxygen(const AEMRPatient* Patient) const
         return false;
     }
 
+    if (const UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent())
+    {
+        return ASC->HasMatchingGameplayTag(EMRTags::Patient::TreatmentQueue::WaitForOxygenTreatment);
+    }
+
     UWorld* World = GetWorld();
     if (!World || !World->GetGameInstance())
     {
@@ -772,43 +861,5 @@ USkeletalMeshComponent* AEMROxygenMachine::ResolvePatientMeshFor(const AEMRPatie
 
     return Patient->GetMesh();
 }
-
-#if !(UE_BUILD_SHIPPING)
-void AEMROxygenMachine::DebugDrawMaskTargetsForPatient(const AEMRPatient* Patient) const
-{
-    if (!Patient)
-    {
-        return;
-    }
-
-    UWorld* World = GetWorld();
-    if (!World)
-    {
-        return;
-    }
-
-    USkeletalMeshComponent* PatientMesh = ResolvePatientMeshFor(Patient);
-    if (!PatientMesh)
-    {
-        return;
-    }
-
-    const FName InteractionSocketName = PatientMaskInteractSocketName.IsNone()
-        ? PatientMaskSocketName
-        : PatientMaskInteractSocketName;
-
-    if (InteractionSocketName != NAME_None && PatientMesh->DoesSocketExist(InteractionSocketName))
-    {
-        const FVector InteractionSocketLocation = PatientMesh->GetSocketLocation(InteractionSocketName);
-        DrawDebugSphere(World, InteractionSocketLocation, MaskPlacementToleranceRadius, 16, FColor::Yellow, false, 0.0f, 0, 0.5f);
-    }
-
-    if (PatientMaskSocketName != NAME_None && PatientMesh->DoesSocketExist(PatientMaskSocketName))
-    {
-        const FVector MaskSocketLocation = PatientMesh->GetSocketLocation(PatientMaskSocketName);
-        DrawDebugSphere(World, MaskSocketLocation, 3.0f, 12, FColor::Cyan, false, 0.0f, 0, 0.4f);
-    }
-}
-#endif
 
 #undef OXY_LOG
