@@ -33,6 +33,7 @@
 #include "Interaction/EMROxygenMachine.h"
 #include "Interaction/EMROxygenMask.h"
 #include "Interaction/EMRToiletCleaner.h"
+#include "Interaction/EMROvertimeStopTerminal.h"
 #include "Interaction/EMRTreatmentBedFolder.h"
 #include "Interfaces/EMRAnchoredCarryItemInterface.h"
 #include "Interfaces/EMRCarriedWorldWidgetInteractionInterface.h"
@@ -1507,6 +1508,11 @@ void AEMRPlayerCharacter::HandleAbilityInput(EAbilityInputID AbilityInputID)
             return;
         }
 
+        if (TryHandleOvertimeStopTerminalButtonSelect(EAbilityInputID::Confirm))
+        {
+            return;
+        }
+
         FHitResult ItemHit;
         if (FindBestItemHit(ViewLocation, ViewDirection, ItemHit))
         {
@@ -2056,6 +2062,28 @@ void AEMRPlayerCharacter::Server_HandleItemDispenserButtonPressed_Implementation
     default:
         break;
     }
+}
+
+void AEMRPlayerCharacter::Server_HandleOvertimeStopTerminalButtonPressed_Implementation(AEMROvertimeStopTerminal* Terminal)
+{
+    if (!HasAuthority() || !Terminal || !Terminal->IsConfirmButtonInteractionEnabled())
+    {
+        return;
+    }
+
+    APlayerController* PlayerController = Cast<APlayerController>(GetController());
+    IEMRGameplayEventInterface* GameplayEventInterface = Cast<IEMRGameplayEventInterface>(PlayerController);
+    if (!GameplayEventInterface)
+    {
+        return;
+    }
+
+    FGameplayEventData InteractionData;
+    InteractionData.EventTag = EMRTags::Machine::OvertimeStopTerminal;
+    InteractionData.Instigator = this;
+    InteractionData.Target = Terminal;
+    InteractionData.OptionalObject = Terminal;
+    GameplayEventInterface->SendGameplayEvent(InteractionData.EventTag, InteractionData);
 }
 
 void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const FVector_NetQuantize& ViewLocation, const FVector_NetQuantizeNormal& ViewDirection)
@@ -4485,6 +4513,63 @@ bool AEMRPlayerCharacter::TryHandleItemDispenserButtonSelect(EAbilityInputID Abi
         ClosestButtonDigit,
         ClosestButtonDistance);
     Server_HandleItemDispenserButtonPressed(ClosestButtonDispenser.Get(), ClosestButtonType, ClosestButtonDigit);
+    return true;
+}
+
+bool AEMRPlayerCharacter::TryHandleOvertimeStopTerminalButtonSelect(EAbilityInputID AbilityInputID)
+{
+    if (!IsLocallyControlled() || AbilityInputID != EAbilityInputID::Confirm)
+    {
+        return false;
+    }
+
+    if (!GetWorld() || !Camera)
+    {
+        return false;
+    }
+
+    const FVector TraceStart = Camera->GetComponentLocation();
+    const FVector TraceEnd = TraceStart + (Camera->GetForwardVector() * WorldWidgetInteractionDistance);
+    FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(OvertimeTerminalButtonSelectTrace), false, this);
+    QueryParams.AddIgnoredActor(this);
+
+    TArray<FHitResult> HitResults;
+    const bool bHit = GetWorld()->LineTraceMultiByChannel(HitResults, TraceStart, TraceEnd, WorldWidgetInteractionTraceChannel, QueryParams);
+    if (!bHit || HitResults.IsEmpty())
+    {
+        return false;
+    }
+
+    float ClosestButtonDistance = TNumericLimits<float>::Max();
+    TWeakObjectPtr<AEMROvertimeStopTerminal> ClosestTerminal = nullptr;
+    for (const FHitResult& Hit : HitResults)
+    {
+        const UPrimitiveComponent* HitComponent = Hit.GetComponent();
+        AEMROvertimeStopTerminal* Terminal = HitComponent ? Cast<AEMROvertimeStopTerminal>(HitComponent->GetOwner()) : nullptr;
+        if (!Terminal || !Terminal->IsButtonComponent(HitComponent) || !Terminal->IsConfirmButtonInteractionEnabled())
+        {
+            continue;
+        }
+
+        if (Hit.Distance < ClosestButtonDistance)
+        {
+            ClosestButtonDistance = Hit.Distance;
+            ClosestTerminal = Terminal;
+        }
+    }
+
+    if (!ClosestTerminal.IsValid())
+    {
+        return false;
+    }
+
+    FHitResult ItemHit;
+    if (FindBestItemHit(TraceStart, Camera->GetForwardVector(), ItemHit) && ItemHit.Distance <= ClosestButtonDistance)
+    {
+        return false;
+    }
+
+    Server_HandleOvertimeStopTerminalButtonPressed(ClosestTerminal.Get());
     return true;
 }
 

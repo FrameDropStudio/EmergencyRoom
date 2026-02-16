@@ -4,13 +4,16 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "Framework/EMRNightShiftGameState.h"
-#include "GAS/EMRTags.h"
 #include "Interaction/EMRInteractableComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "LOD/EMRCollisionChannels.h"
 #include "Net/UnrealNetwork.h"
+#include "Sound/SoundBase.h"
 
 namespace
 {
     constexpr float CoverRotationToleranceDegrees = 0.1f;
+    constexpr float ButtonLocationTolerance = 0.01f;
 }
 
 
@@ -31,6 +34,14 @@ AEMROvertimeStopTerminal::AEMROvertimeStopTerminal()
     CoverMesh->SetupAttachment(TerminalMesh);
     CoverMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
+    ButtonMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ButtonMesh"));
+    ButtonMesh->SetupAttachment(TerminalMesh);
+    ButtonMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    ButtonMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+    ButtonMesh->SetCollisionResponseToChannel(ECC_InteractableWidgets, ECR_Block);
+    ButtonMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+    ButtonMesh->SetMobility(EComponentMobility::Movable);
+
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
     InteractableComponent->SetDisplayName(FText::FromString(TEXT("Stop Overtime")));
 }
@@ -41,6 +52,7 @@ void AEMROvertimeStopTerminal::GetLifetimeReplicatedProps(TArray<class FLifetime
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
     DOREPLIFETIME(ThisClass, bInteractionEnabled);
+    DOREPLIFETIME(ThisClass, bInteractionConsumed);
 }
 
 
@@ -48,6 +60,8 @@ void AEMROvertimeStopTerminal::BeginPlay()
 {
     Super::BeginPlay();
 
+    CacheButtonLocations();
+    ApplyButtonPressedState(bInteractionConsumed);
     ApplyInteractionEnabledState(IsNightShiftInOvertime());
 
     if (UWorld* World = GetWorld())
@@ -83,16 +97,15 @@ void AEMROvertimeStopTerminal::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void AEMROvertimeStopTerminal::ApplyInteractionEnabledState(bool bEnable)
 {
+    const bool bWasEnabled = bInteractionEnabled;
     bInteractionEnabled = bEnable;
-
-    if (InteractableComponent)
-    {
-        const FGameplayTag EventTag = bInteractionEnabled ? EMRTags::Machine::OvertimeStopTerminal : FGameplayTag();
-        InteractableComponent->SetInteractionEventTag(EventTag);
-        InteractableComponent->SetEnabled(bInteractionEnabled);
-    }
-
+    RefreshInteractionAvailability();
     ApplyCoverRotation(bInteractionEnabled);
+
+    if (HasAuthority() && !bWasEnabled && bInteractionEnabled)
+    {
+        PlayTerminalSound(LidOpenSound);
+    }
 }
 
 
@@ -121,6 +134,12 @@ void AEMROvertimeStopTerminal::OnRep_InteractionEnabled()
     ApplyInteractionEnabledState(bInteractionEnabled);
 }
 
+void AEMROvertimeStopTerminal::OnRep_InteractionConsumed()
+{
+    RefreshInteractionAvailability();
+    ApplyButtonPressedState(bInteractionConsumed);
+}
+
 
 void AEMROvertimeStopTerminal::Tick(float DeltaSeconds)
 {
@@ -129,6 +148,11 @@ void AEMROvertimeStopTerminal::Tick(float DeltaSeconds)
     if (bIsCoverAnimating)
     {
         UpdateCoverRotation(DeltaSeconds);
+    }
+
+    if (bIsButtonAnimating)
+    {
+        UpdateButtonLocation(DeltaSeconds);
     }
 }
 
@@ -184,17 +208,134 @@ void AEMROvertimeStopTerminal::UpdateCoverRotation(float DeltaSeconds)
 
 void AEMROvertimeStopTerminal::UpdateTickEnabled()
 {
-    SetActorTickEnabled(bIsCoverAnimating);
+    SetActorTickEnabled(bIsCoverAnimating || bIsButtonAnimating);
 }
+
+void AEMROvertimeStopTerminal::RefreshInteractionAvailability()
+{
+    if (InteractableComponent)
+    {
+        InteractableComponent->SetInteractionEventTag(FGameplayTag());
+        InteractableComponent->SetEnabled(false);
+    }
+}
+
+void AEMROvertimeStopTerminal::CacheButtonLocations()
+{
+    if (!ButtonMesh)
+    {
+        return;
+    }
+
+    ButtonRestRelativeLocation = ButtonMesh->GetRelativeLocation();
+    ButtonPressedRelativeLocation = ButtonRestRelativeLocation + ButtonPressedOffset;
+    TargetButtonRelativeLocation = ButtonRestRelativeLocation;
+    bButtonLocationsCached = true;
+}
+
+void AEMROvertimeStopTerminal::ApplyButtonPressedState(bool bPressed)
+{
+    if (!ButtonMesh)
+    {
+        return;
+    }
+
+    if (!bButtonLocationsCached)
+    {
+        CacheButtonLocations();
+    }
+
+    TargetButtonRelativeLocation = bPressed ? ButtonPressedRelativeLocation : ButtonRestRelativeLocation;
+
+    const FVector CurrentLocation = ButtonMesh->GetRelativeLocation();
+    if (ButtonInterpSpeed <= 0.0f || CurrentLocation.Equals(TargetButtonRelativeLocation, ButtonLocationTolerance))
+    {
+        ButtonMesh->SetRelativeLocation(TargetButtonRelativeLocation, false, nullptr, ETeleportType::None);
+        bIsButtonAnimating = false;
+        UpdateTickEnabled();
+        return;
+    }
+
+    bIsButtonAnimating = true;
+    UpdateTickEnabled();
+}
+
+void AEMROvertimeStopTerminal::UpdateButtonLocation(float DeltaSeconds)
+{
+    if (!ButtonMesh)
+    {
+        bIsButtonAnimating = false;
+        UpdateTickEnabled();
+        return;
+    }
+
+    const FVector CurrentLocation = ButtonMesh->GetRelativeLocation();
+    const FVector NewLocation = FMath::VInterpTo(CurrentLocation, TargetButtonRelativeLocation, DeltaSeconds, ButtonInterpSpeed);
+    ButtonMesh->SetRelativeLocation(NewLocation, false, nullptr, ETeleportType::None);
+
+    if (NewLocation.Equals(TargetButtonRelativeLocation, ButtonLocationTolerance))
+    {
+        ButtonMesh->SetRelativeLocation(TargetButtonRelativeLocation, false, nullptr, ETeleportType::None);
+        bIsButtonAnimating = false;
+        UpdateTickEnabled();
+    }
+}
+
+void AEMROvertimeStopTerminal::PlayTerminalSound(USoundBase* Sound)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    Multicast_PlayTerminalSound(Sound);
+}
+
+void AEMROvertimeStopTerminal::Multicast_PlayTerminalSound_Implementation(USoundBase* Sound)
+{
+    if (GetNetMode() == NM_DedicatedServer || !Sound)
+    {
+        return;
+    }
+
+    UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation());
+}
+
+bool AEMROvertimeStopTerminal::ConsumeTerminalInteraction()
+{
+    if (!HasAuthority() || !bInteractionEnabled || bInteractionConsumed)
+    {
+        return false;
+    }
+
+    bInteractionConsumed = true;
+    OnRep_InteractionConsumed();
+    PlayTerminalSound(InteractionSound);
+    ForceNetUpdate();
+    return true;
+}
+
+bool AEMROvertimeStopTerminal::TryConsumeTerminalInteraction()
+{
+    return ConsumeTerminalInteraction();
+}
+
+bool AEMROvertimeStopTerminal::IsButtonComponent(const UPrimitiveComponent* Component) const
+{
+    return Component && ButtonMesh && Component == ButtonMesh;
+}
+
+bool AEMROvertimeStopTerminal::IsConfirmButtonInteractionEnabled() const
+{
+    return bInteractionEnabled && !bInteractionConsumed;
+}
+
 FGameplayEventData AEMROvertimeStopTerminal::GetInteractionEventData_Implementation(AActor* InterActor) const
 {
     if (InteractableComponent)
     {
         FGameplayEventData EventData = InteractableComponent->BuildInteractionEventData(InterActor);
-        if (!bInteractionEnabled)
-        {
-            EventData.EventTag = FGameplayTag();
-        }
+        EventData.EventTag = FGameplayTag();
         return EventData;
     }
 
@@ -208,7 +349,7 @@ FText AEMROvertimeStopTerminal::GetInteractableDisplayName_Implementation() cons
 
 bool AEMROvertimeStopTerminal::IsInteractableEnabled_Implementation() const
 {
-        return bInteractionEnabled && (InteractableComponent ? InteractableComponent->IsEnabled() : true);
+        return false;
 }
 
 

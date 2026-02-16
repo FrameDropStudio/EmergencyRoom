@@ -80,6 +80,7 @@ class AEMRHubTabletActor;
 class AEMROxygenMachine;
 class AEMROxygenMask;
 class AEMRToiletCleaner;
+class AEMROvertimeStopTerminal;
 class AEMRNightShiftGameState;
 struct FHitResult;
 enum class EEMRItemDispenserButtonType : uint8;
@@ -214,6 +215,9 @@ public:
 
     UFUNCTION(Server, Reliable)
     void Server_HandleItemDispenserButtonPressed(AEMRItemDispenser* Dispenser, EEMRItemDispenserButtonType ButtonType, int32 Digit);
+
+    UFUNCTION(Server, Reliable)
+    void Server_HandleOvertimeStopTerminalButtonPressed(AEMROvertimeStopTerminal* Terminal);
 
     UFUNCTION(Server, Reliable)
     void Server_HandleConfirmInteraction(const FVector_NetQuantize& ViewLocation,
@@ -576,6 +580,7 @@ void AddGameplayMappingContext() const;
     bool TryHandleIVStandConfirm(EAbilityInputID AbilityInputID);
     bool TryHandleOxygenMaskCancelInput(EAbilityInputID AbilityInputID);
     bool TryHandleItemDispenserButtonSelect(EAbilityInputID AbilityInputID);
+    bool TryHandleOvertimeStopTerminalButtonSelect(EAbilityInputID AbilityInputID);
     bool TryHandleLabAnalyzerButtonSelect(EAbilityInputID AbilityInputID);
     bool FindBestItemHit(const FVector& ViewLocation, const FVector& ViewDirection, FHitResult& OutBestHit) const;
     bool FindBestUsableTargetHit(const FVector& ViewLocation, const FVector& ViewDirection, const AActor* CarriedActor, FHitResult& OutBestHit) const;
