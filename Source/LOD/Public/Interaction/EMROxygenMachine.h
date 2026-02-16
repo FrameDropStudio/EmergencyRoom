@@ -29,6 +29,7 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+    virtual void OnRep_ReplicatedMovement() override;
 
     virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
     virtual FText GetInteractableDisplayName_Implementation() const override;
@@ -102,6 +103,21 @@ protected:
     UPROPERTY(EditAnywhere, Category = "EMR|Oxygen|Movement", meta = (ClampMin = "0.0", ClampMax = "1.0"))
     float MoveSpeedMultiplier = 0.5f;
 
+    UPROPERTY(EditAnywhere, Category = "EMR|Oxygen|Movement")
+    FVector MoveFollowOffset = FVector(85.0f, 45.0f, 0.0f);
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Oxygen|Movement", meta = (ClampMin = "0.0"))
+    float MoveFollowCatchupSpeed = 14.0f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Oxygen|Movement", meta = (ClampMin = "0.0"))
+    float MoveMaxStepPerSecond = 350.0f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Oxygen|Movement", meta = (ClampMin = "0.0"))
+    float MoveSlideFriction = 0.0f;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Oxygen|Movement|Collision")
+    FName MoveCollisionProfileOverride = NAME_None;
+
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Audio")
     TObjectPtr<USoundBase> TreatmentLoopSound = nullptr;
 
@@ -138,6 +154,10 @@ private:
 
     void AttachToMover(AEMRPlayerCharacter* Player);
     void DetachFromMover();
+    void TickMoverFollow(float DeltaSeconds);
+    FVector ComputeMoverFollowTarget(const AEMRPlayerCharacter* Player) const;
+    void ApplySweepMoveWithSlide(const FVector& DesiredDelta);
+    void SetMoverCollisionIgnore(AEMRPlayerCharacter* Player, bool bIgnore);
 
     void UpdateMaskCable();
     void RefreshInteractableState();
@@ -155,6 +175,15 @@ private:
 
     UPROPERTY(Transient)
     TWeakObjectPtr<AEMRPlayerCharacter> LocalMoveDriver;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRPlayerCharacter> LastIgnoredMover;
+
+    UPROPERTY(Transient)
+    FVector CachedMoverRelativeOffset = FVector::ZeroVector;
+
+    UPROPERTY(Transient)
+    bool bHasCachedMoverRelativeOffset = false;
 
     FTimerHandle TreatmentTimerHandle;
     float CachedMoverMaxWalkSpeed = 0.0f;

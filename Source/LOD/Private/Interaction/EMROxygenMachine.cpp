@@ -30,12 +30,16 @@ AEMROxygenMachine::AEMROxygenMachine()
     PrimaryActorTick.bCanEverTick = true;
     bReplicates = true;
     SetReplicateMovement(true);
+    SetNetUpdateFrequency(60.0f);
+    SetMinNetUpdateFrequency(30.0f);
+
+    FRepMovement& ReplicatedMovementConfig = GetReplicatedMovement_Mutable();
+    ReplicatedMovementConfig.LocationQuantizationLevel = EVectorQuantization::RoundTwoDecimals;
+    ReplicatedMovementConfig.VelocityQuantizationLevel = EVectorQuantization::RoundTwoDecimals;
 
     MachineMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MachineMesh"));
     SetRootComponent(MachineMesh);
     MachineMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-    MachineMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
-    MachineMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 
     MaskHomeAnchor = CreateDefaultSubobject<USceneComponent>(TEXT("MaskHomeAnchor"));
     MaskHomeAnchor->SetupAttachment(GetRootComponent());
@@ -75,6 +79,17 @@ AEMROxygenMachine::AEMROxygenMachine()
 void AEMROxygenMachine::BeginPlay()
 {
     Super::BeginPlay();
+
+    if (MachineMesh && !MoveCollisionProfileOverride.IsNone())
+    {
+        MachineMesh->SetCollisionProfileName(MoveCollisionProfileOverride);
+        if (MachineMesh->GetCollisionProfileName() != MoveCollisionProfileOverride)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[OxygenMachine] Invalid MoveCollisionProfileOverride '%s' on %s. Using existing mesh collision profile."),
+                *MoveCollisionProfileOverride.ToString(),
+                *GetNameSafe(this));
+        }
+    }
 
     if (InteractableComponent)
     {
@@ -138,12 +153,20 @@ void AEMROxygenMachine::Tick(float DeltaSeconds)
 
     if (!HasAuthority())
     {
+        if (LocalMoveDriver.IsValid())
+        {
+            TickMoverFollow(DeltaSeconds);
+        }
         return;
     }
 
     if (CurrentMover && !IsValid(CurrentMover))
     {
         StopMove(nullptr);
+    }
+    else if (CurrentMover)
+    {
+        TickMoverFollow(DeltaSeconds);
     }
 
     if (bTreatmentActive && (!CurrentPatient || IsPatientLeaving(CurrentPatient)))
@@ -246,6 +269,8 @@ void AEMROxygenMachine::TryStartMove(AEMRPlayerCharacter* Player)
     }
 
     CurrentMover = Player;
+    CachedMoverRelativeOffset = Player->GetTransform().InverseTransformPositionNoScale(GetActorLocation());
+    bHasCachedMoverRelativeOffset = true;
     AttachToMover(Player);
 
     if (UCharacterMovementComponent* MovementComponent = Player->GetCharacterMovement())
@@ -287,6 +312,8 @@ void AEMROxygenMachine::StopMove(AEMRPlayerCharacter* Player)
     }
 
     CachedMoverMaxWalkSpeed = 0.0f;
+    bHasCachedMoverRelativeOffset = false;
+    CachedMoverRelativeOffset = FVector::ZeroVector;
     ForceNetUpdate();
 }
 
@@ -298,6 +325,8 @@ void AEMROxygenMachine::BeginLocalMoveDriver(AEMRPlayerCharacter* Player)
     }
 
     LocalMoveDriver = Player;
+    CachedMoverRelativeOffset = Player->GetTransform().InverseTransformPositionNoScale(GetActorLocation());
+    bHasCachedMoverRelativeOffset = true;
     AttachToMover(Player);
 }
 
@@ -309,6 +338,8 @@ void AEMROxygenMachine::EndLocalMoveDriver(AEMRPlayerCharacter* Player)
     }
 
     LocalMoveDriver.Reset();
+    bHasCachedMoverRelativeOffset = false;
+    CachedMoverRelativeOffset = FVector::ZeroVector;
     DetachFromMover();
 }
 
@@ -320,8 +351,21 @@ void AEMROxygenMachine::OnRep_CurrentMover()
     }
     else
     {
+        bHasCachedMoverRelativeOffset = false;
+        CachedMoverRelativeOffset = FVector::ZeroVector;
         DetachFromMover();
     }
+}
+
+void AEMROxygenMachine::OnRep_ReplicatedMovement()
+{
+    const bool bIsLocalMoveDriverActive = LocalMoveDriver.IsValid() && LocalMoveDriver->IsLocallyControlled();
+    if (bIsLocalMoveDriverActive)
+    {
+        return;
+    }
+
+    Super::OnRep_ReplicatedMovement();
 }
 
 void AEMROxygenMachine::OnRep_TreatmentActive()
@@ -336,22 +380,132 @@ void AEMROxygenMachine::AttachToMover(AEMRPlayerCharacter* Player)
         return;
     }
 
-    if (GetAttachParentActor() != Player)
-    {
-        DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-        const bool bAttached = AttachToActor(Player, FAttachmentTransformRules::KeepWorldTransform);
-        if (!bAttached)
-        {
-            return;
-        }
-    }
+    SetMoverCollisionIgnore(Player, true);
 }
 
 void AEMROxygenMachine::DetachFromMover()
 {
+    SetMoverCollisionIgnore(nullptr, false);
+
     if (GetAttachParentActor())
     {
         DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+    }
+}
+
+void AEMROxygenMachine::TickMoverFollow(float DeltaSeconds)
+{
+    AEMRPlayerCharacter* MoveDriver = HasAuthority()
+        ? CurrentMover.Get()
+        : LocalMoveDriver.Get();
+    if (!MoveDriver || DeltaSeconds <= KINDA_SMALL_NUMBER)
+    {
+        return;
+    }
+
+    SetMoverCollisionIgnore(MoveDriver, true);
+
+    const FVector TargetLocation = ComputeMoverFollowTarget(MoveDriver);
+    FVector DesiredDelta = TargetLocation - GetActorLocation();
+    if (DesiredDelta.IsNearlyZero(1.0f))
+    {
+        return;
+    }
+
+    if (MoveFollowCatchupSpeed > KINDA_SMALL_NUMBER)
+    {
+        const float CatchupAlpha = FMath::Clamp(MoveFollowCatchupSpeed * DeltaSeconds, 0.0f, 1.0f);
+        DesiredDelta *= CatchupAlpha;
+    }
+
+    if (MoveMaxStepPerSecond > KINDA_SMALL_NUMBER)
+    {
+        const float MaxStepDistance = MoveMaxStepPerSecond * DeltaSeconds;
+        const float DesiredDistance = DesiredDelta.Size();
+        if (DesiredDistance > MaxStepDistance)
+        {
+            DesiredDelta = DesiredDelta.GetSafeNormal() * MaxStepDistance;
+        }
+    }
+
+    ApplySweepMoveWithSlide(DesiredDelta);
+}
+
+FVector AEMROxygenMachine::ComputeMoverFollowTarget(const AEMRPlayerCharacter* Player) const
+{
+    if (!Player)
+    {
+        return GetActorLocation();
+    }
+
+    const FVector RelativeOffset = bHasCachedMoverRelativeOffset
+        ? CachedMoverRelativeOffset
+        : MoveFollowOffset;
+    return Player->GetTransform().TransformPositionNoScale(RelativeOffset);
+}
+
+void AEMROxygenMachine::ApplySweepMoveWithSlide(const FVector& DesiredDelta)
+{
+    UPrimitiveComponent* RootPrimitive = Cast<UPrimitiveComponent>(GetRootComponent());
+    if (!RootPrimitive || DesiredDelta.IsNearlyZero())
+    {
+        return;
+    }
+
+    FHitResult BlockingHit;
+    RootPrimitive->MoveComponent(DesiredDelta, GetActorQuat(), true, &BlockingHit, MOVECOMP_NoFlags, ETeleportType::None);
+    if (!BlockingHit.IsValidBlockingHit())
+    {
+        return;
+    }
+
+    FVector SlideDelta = FVector::VectorPlaneProject(DesiredDelta * (1.0f - BlockingHit.Time), BlockingHit.Normal);
+    if (MoveSlideFriction > 0.0f)
+    {
+        const float FrictionAlpha = FMath::Clamp(1.0f - MoveSlideFriction, 0.0f, 1.0f);
+        SlideDelta *= FrictionAlpha;
+    }
+
+    if (SlideDelta.IsNearlyZero())
+    {
+        return;
+    }
+
+    FHitResult SlideHit;
+    RootPrimitive->MoveComponent(SlideDelta, GetActorQuat(), true, &SlideHit, MOVECOMP_NoFlags, ETeleportType::None);
+}
+
+void AEMROxygenMachine::SetMoverCollisionIgnore(AEMRPlayerCharacter* Player, bool bIgnore)
+{
+    if (!MachineMesh)
+    {
+        return;
+    }
+
+    if (bIgnore)
+    {
+        if (LastIgnoredMover.IsValid() && LastIgnoredMover.Get() != Player)
+        {
+            MachineMesh->IgnoreActorWhenMoving(LastIgnoredMover.Get(), false);
+        }
+
+        if (Player)
+        {
+            MachineMesh->IgnoreActorWhenMoving(Player, true);
+            LastIgnoredMover = Player;
+        }
+        return;
+    }
+
+    if (Player)
+    {
+        MachineMesh->IgnoreActorWhenMoving(Player, false);
+    }
+
+    if (LastIgnoredMover.IsValid())
+    {
+        MachineMesh->IgnoreActorWhenMoving(LastIgnoredMover.Get(), false);
+        LastIgnoredMover.Reset();
     }
 }
 
