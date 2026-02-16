@@ -128,6 +128,7 @@ void UEMRGameplayAbility_UseOralTreatment::ActivateAbility(const FGameplayAbilit
 		if (PatientTreatmentsNeeded.HasTagExact(IncomingTag))
 		{
 			TreatmentSubsystem->CompleteTreatmentForPatient(Patient, IncomingTag, true);
+			TryPlayTriggerItemUseSoundForInstigator(TriggerEventData, ActivationInfo);
 		}
 	}
 	

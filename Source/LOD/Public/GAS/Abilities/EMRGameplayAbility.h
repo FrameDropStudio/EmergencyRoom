@@ -8,6 +8,7 @@
 class UAnimInstance;
 class AEMRPatient;
 class AEMRItemActor;
+class USoundBase;
 struct FGameplayEventData;
 
 UCLASS()
@@ -24,6 +25,7 @@ protected:
 	ACharacter* GetAvatarCharacter();
 	AEMRItemActor* GetTriggerItemActor(const FGameplayEventData* TriggerEventData) const;
 	bool TryConsumeTriggerItemForWaitingPatient(const FGameplayEventData* TriggerEventData, const AEMRPatient* Patient, const FGameplayAbilityActivationInfo& ActivationInfo) const;
+	bool TryPlayTriggerItemUseSoundForInstigator(const FGameplayEventData* TriggerEventData, const FGameplayAbilityActivationInfo& ActivationInfo) const;
 	
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "EMR|Debug")
 	bool bDrawDebug = false;

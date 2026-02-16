@@ -41,7 +41,7 @@ public:
     void TryStartTreatment(AEMRPlayerCharacter* Player);
     void StopTreatment(AEMRPlayerCharacter* Player, bool bFromCancel);
     void HandleConfirmPressed(AEMRPlayerCharacter* Player);
-    void TryInstallBag(AEMRPlayerCharacter* Player, AEMRItemActor* BagActor);
+    bool TryInstallBag(AEMRPlayerCharacter* Player, AEMRItemActor* BagActor);
 
     UFUNCTION(BlueprintPure, Category = "EMR|IV|State")
     AEMRPlayerCharacter* GetCurrentOperator() const { return CurrentOperator; }

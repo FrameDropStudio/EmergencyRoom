@@ -3,10 +3,12 @@
 
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
+#include "Characters/Player/EMRPlayerCharacter.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "GameFramework/Character.h"
 #include "Shop/EMRItemActor.h"
 #include "Shop/EMRItemData.h"
+#include "Sound/SoundBase.h"
 
 
 UEMRGameplayAbility::UEMRGameplayAbility()
@@ -73,4 +75,48 @@ bool UEMRGameplayAbility::TryConsumeTriggerItemForWaitingPatient(const FGameplay
 	}
 
 	return ItemActor->Destroy();
+}
+
+bool UEMRGameplayAbility::TryPlayTriggerItemUseSoundForInstigator(
+	const FGameplayEventData* TriggerEventData,
+	const FGameplayAbilityActivationInfo& ActivationInfo) const
+{
+	if (!HasAuthority(&ActivationInfo))
+	{
+		return false;
+	}
+
+	const AEMRItemActor* ItemActor = GetTriggerItemActor(TriggerEventData);
+	if (!ItemActor)
+	{
+		return false;
+	}
+
+	const UEMRItemData* ItemData = ItemActor->GetItemData();
+	if (!ItemData)
+	{
+		return false;
+	}
+
+	USoundBase* UseSound = ItemData->GetUseInteractionSound();
+	if (!UseSound)
+	{
+		return false;
+	}
+
+	AEMRPlayerCharacter* InstigatorCharacter = TriggerEventData
+		? const_cast<AEMRPlayerCharacter*>(Cast<AEMRPlayerCharacter>(TriggerEventData->Instigator))
+		: nullptr;
+	if (!InstigatorCharacter)
+	{
+		InstigatorCharacter = Cast<AEMRPlayerCharacter>(GetAvatarActorFromActorInfo());
+	}
+
+	if (!InstigatorCharacter)
+	{
+		return false;
+	}
+
+	InstigatorCharacter->Client_PlayItemUseSound(UseSound);
+	return true;
 }

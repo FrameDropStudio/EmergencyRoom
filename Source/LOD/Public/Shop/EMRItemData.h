@@ -58,6 +58,7 @@ public:
     TSubclassOf<AActor> GetWorldItemClass() const { return WorldItemClass; }
     UStaticMesh* GetWorldItemMesh() const;
     USoundBase* GetInteractionSound() const;
+    USoundBase* GetUseInteractionSound() const;
     FName GetCarrySocketName() const { return CarrySocketName; }
     FVector GetFirstPersonMeshRelativeLocation() const { return FirstPersonMeshRelativeLocation; }
     FRotator GetFirstPersonMeshRelativeRotation() const { return FirstPersonMeshRelativeRotation; }
@@ -96,6 +97,9 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem|Audio")
     TSoftObjectPtr<USoundBase> InteractionSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem|Audio")
+    TSoftObjectPtr<USoundBase> UseInteractionSound = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry")
     FName CarrySocketName = NAME_None;

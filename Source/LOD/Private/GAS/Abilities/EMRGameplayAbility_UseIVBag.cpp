@@ -50,6 +50,10 @@ void UEMRGameplayAbility_UseIVBag::ActivateAbility(
         return;
     }
 
-    Stand->TryInstallBag(Player, BagActor);
+    if (Stand->TryInstallBag(Player, BagActor))
+    {
+        TryPlayTriggerItemUseSoundForInstigator(TriggerEventData, ActivationInfo);
+    }
+
     EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }

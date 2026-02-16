@@ -143,6 +143,7 @@ void UEMRGameplayAbility_UseCastTreatment::ActivateAbility(const FGameplayAbilit
             if (PatientTreatmentsNeeded.HasTagExact(TriggerEventData->EventTag))
             {
                     TreatmentSubsystem->CompleteTreatmentForPatient(Patient, TriggerEventData->EventTag, true);
+                    TryPlayTriggerItemUseSoundForInstigator(TriggerEventData, ActivationInfo);
             }
     }
 

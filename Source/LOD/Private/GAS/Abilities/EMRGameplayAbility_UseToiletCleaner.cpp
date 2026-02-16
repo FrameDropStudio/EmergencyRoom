@@ -52,6 +52,7 @@ void UEMRGameplayAbility_UseToiletCleaner::ActivateAbility(const FGameplayAbilit
     if (UEMRToiletSubsystem* ToiletSubsystem = GetWorld()->GetSubsystem<UEMRToiletSubsystem>())
     {
         ToiletSubsystem->CleanSlot(const_cast<AEMRToiletSlotActor*>(Slot));
+        TryPlayTriggerItemUseSoundForInstigator(TriggerEventData, ActivationInfo);
     }
 
     if (AEMRItemActor* ItemActor = GetTriggerItemActor(TriggerEventData))

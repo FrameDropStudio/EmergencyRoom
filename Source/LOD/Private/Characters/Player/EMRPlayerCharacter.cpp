@@ -2343,6 +2343,16 @@ void AEMRPlayerCharacter::Client_PlayItemInteractionSound_Implementation(AEMRIte
     }
 }
 
+void AEMRPlayerCharacter::Client_PlayItemUseSound_Implementation(USoundBase* Sound)
+{
+    if (!IsLocallyControlled() || !Sound)
+    {
+        return;
+    }
+
+    UGameplayStatics::PlaySound2D(this, Sound);
+}
+
 void AEMRPlayerCharacter::Client_PlayItemDispenserButtonPressSound_Implementation(
     AEMRItemDispenser* Dispenser,
     EEMRItemDispenserButtonType ButtonType)

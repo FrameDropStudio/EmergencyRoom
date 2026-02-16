@@ -72,3 +72,8 @@ USoundBase* UEMRItemData::GetInteractionSound() const
 {
 	return InteractionSound.LoadSynchronous();
 }
+
+USoundBase* UEMRItemData::GetUseInteractionSound() const
+{
+	return UseInteractionSound.LoadSynchronous();
+}

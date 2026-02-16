@@ -142,6 +142,7 @@ void UEMRGameplayAbility_UseSplintTreatment::ActivateAbility(const FGameplayAbil
             if (PatientTreatmentsNeeded.HasTagExact(TriggerEventData->EventTag))
             {
                     TreatmentSubsystem->CompleteTreatmentForPatient(Patient, TriggerEventData->EventTag, true);
+                    TryPlayTriggerItemUseSoundForInstigator(TriggerEventData, ActivationInfo);
             }
     }
 

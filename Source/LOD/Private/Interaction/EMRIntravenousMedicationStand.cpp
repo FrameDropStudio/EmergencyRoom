@@ -415,23 +415,23 @@ void AEMRIntravenousMedicationStand::HandleConfirmPressed(AEMRPlayerCharacter* P
     StartMissPause();
 }
 
-void AEMRIntravenousMedicationStand::TryInstallBag(AEMRPlayerCharacter* Player, AEMRItemActor* BagActor)
+bool AEMRIntravenousMedicationStand::TryInstallBag(AEMRPlayerCharacter* Player, AEMRItemActor* BagActor)
 {
     if (!HasAuthority() || !Player || !BagActor)
     {
-        return;
+        return false;
     }
 
     if (CurrentOperator || bCompletionPending)
     {
-        return;
+        return false;
     }
 
     if (UEMRCarryableComponent* Carryable = BagActor->FindComponentByClass<UEMRCarryableComponent>())
     {
         if (!Carryable->IsCarried() || BagActor->GetAttachParentActor() != Player)
         {
-            return;
+            return false;
         }
     }
 
@@ -449,6 +449,7 @@ void AEMRIntravenousMedicationStand::TryInstallBag(AEMRPlayerCharacter* Player, 
     ForceNetUpdate();
 
     BagActor->Destroy();
+    return true;
 }
 
 void AEMRIntravenousMedicationStand::OnRep_CurrentPatient()

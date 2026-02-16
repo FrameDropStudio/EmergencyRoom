@@ -264,6 +264,9 @@ public:
     void Client_PlayItemInteractionSound(AEMRItemActor* ItemActor, bool bPickup);
 
     UFUNCTION(Client, Reliable)
+    void Client_PlayItemUseSound(USoundBase* Sound);
+
+    UFUNCTION(Client, Reliable)
     void Client_PlayItemDispenserButtonPressSound(AEMRItemDispenser* Dispenser, EEMRItemDispenserButtonType ButtonType);
 
     UFUNCTION(Client, Reliable)
