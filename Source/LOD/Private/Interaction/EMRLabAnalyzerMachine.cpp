@@ -402,7 +402,12 @@ bool AEMRLabAnalyzerMachine::TryTrashTube(AEMRLabAnalyzerTube* Tube, AEMRPlayerC
 
 void AEMRLabAnalyzerMachine::PlayTrashAttemptCue(AEMRPlayerCharacter* Player, bool bBalanceTubeAttempt)
 {
-    PlayCue(Player, bBalanceTubeAttempt ? TrashBalanceTubeRejectedCueTag : TrashPatientTubeCueTag);
+    const FGameplayTag CueTag = bBalanceTubeAttempt ? TrashBalanceTubeRejectedCueTag : TrashPatientTubeCueTag;
+    EMR_LAB_LOG(Log, "PlayTrashAttemptCue player=%s balanceAttempt=%s tag=%s",
+        *GetNameSafe(Player),
+        bBalanceTubeAttempt ? TEXT("true") : TEXT("false"),
+        CueTag.IsValid() ? *CueTag.ToString() : TEXT("<invalid>"));
+    PlayCue(Player, CueTag);
 }
 
 bool AEMRLabAnalyzerMachine::IsStartButtonComponent(const UPrimitiveComponent* Component) const
@@ -1041,8 +1046,15 @@ void AEMRLabAnalyzerMachine::RemoveTubeFromSlot(AEMRLabAnalyzerTube* Tube)
 
 void AEMRLabAnalyzerMachine::PlayCue(AEMRPlayerCharacter* Player, const FGameplayTag& CueTag)
 {
-    if (!Player || !CueTag.IsValid())
+    if (!Player)
     {
+        EMR_LAB_LOG(Warning, "PlayCue skipped: invalid player tag=%s", CueTag.IsValid() ? *CueTag.ToString() : TEXT("<invalid>"));
+        return;
+    }
+
+    if (!CueTag.IsValid())
+    {
+        EMR_LAB_LOG(Warning, "PlayCue skipped: invalid cue tag player=%s", *GetNameSafe(Player));
         return;
     }
 
@@ -1053,6 +1065,11 @@ void AEMRLabAnalyzerMachine::PlayCue(AEMRPlayerCharacter* Player, const FGamepla
         CueParams.SourceObject = this;
         CueParams.EffectCauser = this;
         ASC->ExecuteGameplayCue(CueTag, CueParams);
+        EMR_LAB_LOG(Log, "PlayCue executed player=%s tag=%s", *GetNameSafe(Player), *CueTag.ToString());
+    }
+    else
+    {
+        EMR_LAB_LOG(Warning, "PlayCue skipped: missing ASC player=%s tag=%s", *GetNameSafe(Player), *CueTag.ToString());
     }
 }
 

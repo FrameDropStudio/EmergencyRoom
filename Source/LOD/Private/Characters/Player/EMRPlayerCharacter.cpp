@@ -2157,10 +2157,10 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
                 {
                     AEMRLabAnalyzerMachine* OperatorMachine = nullptr;
                     const bool bIsOperator = IsLabAnalyzerOperator(this, OperatorMachine);
-                    if (!bIsOperator || !LabTube->CanBeTrashed())
+                    if (!bIsOperator)
                     {
-                        EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction blocked trashing tube player=%s tube=%s isOperator=%d canTrash=%d",
-                            *GetNameSafe(this), *GetNameSafe(LabTube), bIsOperator ? 1 : 0, LabTube->CanBeTrashed() ? 1 : 0);
+                        EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction blocked trashing tube player=%s tube=%s isOperator=%d",
+                            *GetNameSafe(this), *GetNameSafe(LabTube), bIsOperator ? 1 : 0);
                         return;
                     }
                 }
@@ -2208,10 +2208,10 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
                 {
                     AEMRLabAnalyzerMachine* OperatorMachine = nullptr;
                     const bool bIsOperator = IsLabAnalyzerOperator(this, OperatorMachine);
-                    if (!bIsOperator || !LabTube->CanBeTrashed())
+                    if (!bIsOperator)
                     {
-                        EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction blocked placement trashing tube player=%s tube=%s isOperator=%d canTrash=%d",
-                            *GetNameSafe(this), *GetNameSafe(LabTube), bIsOperator ? 1 : 0, LabTube->CanBeTrashed() ? 1 : 0);
+                        EMR_CONFIRM_LOG(Warning, "Server_HandleConfirmInteraction blocked placement trashing tube player=%s tube=%s isOperator=%d",
+                            *GetNameSafe(this), *GetNameSafe(LabTube), bIsOperator ? 1 : 0);
                         return;
                     }
 
