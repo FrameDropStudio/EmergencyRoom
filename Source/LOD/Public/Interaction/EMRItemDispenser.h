@@ -15,6 +15,7 @@ class UEMRInteractableComponent;
 class AEMRPlayerCharacter;
 class UEMRItemData;
 class UEMRItemDispenserSlotWidget;
+class UEMRItemDispenserOrderWidget;
 class USoundBase;
 struct FTimerHandle;
 
@@ -89,6 +90,8 @@ public:
     bool IsIncreaseButtonComponent(const UPrimitiveComponent* Component) const;
     bool IsDecreaseButtonComponent(const UPrimitiveComponent* Component) const;
     USoundBase* GetDigitButtonPressSound() const { return DigitButtonPressSound; }
+    USoundBase* GetConfirmButtonPressSound() const { return ConfirmButtonPressSound; }
+    USoundBase* GetResetButtonPressSound() const { return ResetButtonPressSound; }
     USoundBase* GetIncreaseButtonPressSound() const { return IncreaseButtonPressSound; }
     USoundBase* GetDecreaseButtonPressSound() const { return DecreaseButtonPressSound; }
 
@@ -107,6 +110,9 @@ protected:
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|Dispenser|Components")
     TObjectPtr<UEMRInteractableComponent> InteractableComponent = nullptr;
+
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Dispenser|Components")
+    TObjectPtr<UWidgetComponent> OrderSummaryWidget = nullptr;
 
     UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Slots")
     TArray<FEMRItemDispenserSlotDef> Slots;
@@ -163,6 +169,12 @@ protected:
     TObjectPtr<USoundBase> DigitButtonPressSound = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Dispenser|Audio")
+    TObjectPtr<USoundBase> ConfirmButtonPressSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Dispenser|Audio")
+    TObjectPtr<USoundBase> ResetButtonPressSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Dispenser|Audio")
     TObjectPtr<USoundBase> IncreaseButtonPressSound = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Dispenser|Audio")
@@ -189,11 +201,20 @@ protected:
     UPROPERTY(ReplicatedUsing = OnRep_SelectedQuantity)
     int32 SelectedQuantity = 1;
 
+    UPROPERTY(ReplicatedUsing = OnRep_DisplayedTotalCost)
+    int32 DisplayedTotalCost = 0;
+
     UPROPERTY(ReplicatedUsing = OnRep_IncreaseButtonPressed)
     bool bIncreaseButtonPressed = false;
 
     UPROPERTY(ReplicatedUsing = OnRep_DecreaseButtonPressed)
     bool bDecreaseButtonPressed = false;
+
+    UPROPERTY(ReplicatedUsing = OnRep_ConfirmButtonPressed)
+    bool bConfirmButtonPressed = false;
+
+    UPROPERTY(ReplicatedUsing = OnRep_ResetButtonPressed)
+    bool bResetButtonPressed = false;
 
     UFUNCTION()
     void OnRep_SlotCodes();
@@ -211,10 +232,19 @@ protected:
     void OnRep_SelectedQuantity();
 
     UFUNCTION()
+    void OnRep_DisplayedTotalCost();
+
+    UFUNCTION()
     void OnRep_IncreaseButtonPressed();
 
     UFUNCTION()
     void OnRep_DecreaseButtonPressed();
+
+    UFUNCTION()
+    void OnRep_ConfirmButtonPressed();
+
+    UFUNCTION()
+    void OnRep_ResetButtonPressed();
 
     UFUNCTION(NetMulticast, Unreliable)
     void Multicast_PlayDispenseStartSound();
@@ -223,16 +253,26 @@ private:
     TArray<int32> CurrentInputDigits;
     TMap<int32, FTransform> DigitButtonStartTransforms;
     TMap<int32, FVector> DigitButtonTargetLocations;
+    FTransform ConfirmButtonStartTransform = FTransform::Identity;
+    FTransform ResetButtonStartTransform = FTransform::Identity;
     FTransform IncreaseButtonStartTransform = FTransform::Identity;
     FTransform DecreaseButtonStartTransform = FTransform::Identity;
+    FVector ConfirmButtonTargetLocation = FVector::ZeroVector;
+    FVector ResetButtonTargetLocation = FVector::ZeroVector;
     FVector IncreaseButtonTargetLocation = FVector::ZeroVector;
     FVector DecreaseButtonTargetLocation = FVector::ZeroVector;
+    bool bHasConfirmButtonStartTransform = false;
+    bool bHasResetButtonStartTransform = false;
     bool bHasIncreaseButtonStartTransform = false;
     bool bHasDecreaseButtonStartTransform = false;
+    bool bHasConfirmButtonTargetLocation = false;
+    bool bHasResetButtonTargetLocation = false;
     bool bHasIncreaseButtonTargetLocation = false;
     bool bHasDecreaseButtonTargetLocation = false;
     FTimerHandle DispenseTimerHandle;
     FTimerHandle DispenseStartSoundTimerHandle;
+    FTimerHandle ConfirmButtonReleaseTimerHandle;
+    FTimerHandle ResetButtonReleaseTimerHandle;
     FTimerHandle IncreaseButtonReleaseTimerHandle;
     FTimerHandle DecreaseButtonReleaseTimerHandle;
     int32 RemainingSpawnCount = 0;
@@ -240,6 +280,8 @@ private:
 
     void CacheButtonTransforms();
     void ApplyDigitButtonState(int32 Digit, bool bPressed, bool bImmediate = false);
+    void ApplyConfirmButtonState(bool bPressed, bool bImmediate = false);
+    void ApplyResetButtonState(bool bPressed, bool bImmediate = false);
     void ApplyIncreaseButtonState(bool bPressed, bool bImmediate = false);
     void ApplyDecreaseButtonState(bool bPressed, bool bImmediate = false);
     void ResetAllDigitButtons();
@@ -248,6 +290,8 @@ private:
 
     void GenerateSlotCodes();
     void UpdateSlotWidgets();
+    void UpdateOrderSummaryWidget();
+    void RefreshDisplayedTotalCostFromInput();
     bool TryResolveSlotFromInput(int32& OutSlotIndex) const;
     bool TrySpendMoney(float Cost, UObject* SourceObject) const;
     void SpawnDispensedItem(const UEMRItemData* ItemData);
@@ -257,6 +301,8 @@ private:
     void HandleDispenseTick();
     void FinishOrder();
     void PlayResultCue(bool bSuccess, AEMRPlayerCharacter* InInstigator);
+    void HandleConfirmButtonRelease();
+    void HandleResetButtonRelease();
     void HandleIncreaseButtonRelease();
     void HandleDecreaseButtonRelease();
     void ResetInputDigits();

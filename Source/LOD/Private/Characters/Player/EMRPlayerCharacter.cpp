@@ -2346,6 +2346,12 @@ void AEMRPlayerCharacter::Client_PlayItemDispenserButtonPressSound_Implementatio
     case EEMRItemDispenserButtonType::Digit:
         ButtonPressSound = Dispenser->GetDigitButtonPressSound();
         break;
+    case EEMRItemDispenserButtonType::Confirm:
+        ButtonPressSound = Dispenser->GetConfirmButtonPressSound();
+        break;
+    case EEMRItemDispenserButtonType::Reset:
+        ButtonPressSound = Dispenser->GetResetButtonPressSound();
+        break;
     case EEMRItemDispenserButtonType::Increase:
         ButtonPressSound = Dispenser->GetIncreaseButtonPressSound();
         break;

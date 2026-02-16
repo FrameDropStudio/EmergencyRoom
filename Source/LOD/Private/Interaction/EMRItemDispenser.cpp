@@ -17,6 +17,7 @@
 #include "Shop/EMRItemActor.h"
 #include "Shop/EMRItemData.h"
 #include "Kismet/GameplayStatics.h"
+#include "UI/Interaction/EMRItemDispenserOrderWidget.h"
 #include "UI/Interaction/EMRItemDispenserSlotWidget.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
@@ -76,6 +77,14 @@ AEMRItemDispenser::AEMRItemDispenser()
     InteractableComponent->SetDisplayName(FText::FromString(TEXT("Item Dispenser")));
     InteractableComponent->SetInteractionEventTag(EMRTags::Machine::ItemDispenser);
 
+    OrderSummaryWidget = CreateDefaultSubobject<UWidgetComponent>(TEXT("OrderSummaryWidget"));
+    OrderSummaryWidget->SetupAttachment(MachineMesh);
+    OrderSummaryWidget->SetWidgetSpace(EWidgetSpace::World);
+    OrderSummaryWidget->SetDrawAtDesiredSize(true);
+    OrderSummaryWidget->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    OrderSummaryWidget->SetGenerateOverlapEvents(false);
+    OrderSummaryWidget->SetWindowFocusable(false);
+
     SuccessCueTag = EMRTags::GameplayCue::ItemDispenser::Success;
     FailureCueTag = EMRTags::GameplayCue::ItemDispenser::Failure;
 }
@@ -95,6 +104,9 @@ void AEMRItemDispenser::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
     DOREPLIFETIME(ThisClass, OrderState);
     DOREPLIFETIME(ThisClass, SelectedSlotIndex);
     DOREPLIFETIME(ThisClass, SelectedQuantity);
+    DOREPLIFETIME(ThisClass, DisplayedTotalCost);
+    DOREPLIFETIME(ThisClass, bConfirmButtonPressed);
+    DOREPLIFETIME(ThisClass, bResetButtonPressed);
     DOREPLIFETIME(ThisClass, bIncreaseButtonPressed);
     DOREPLIFETIME(ThisClass, bDecreaseButtonPressed);
 }
@@ -110,6 +122,8 @@ void AEMRItemDispenser::BeginPlay()
         GenerateSlotCodes();
         OnRep_SlotCodes();
     }
+
+    UpdateOrderSummaryWidget();
 }
 
 void AEMRItemDispenser::OnConstruction(const FTransform& Transform)
@@ -118,6 +132,7 @@ void AEMRItemDispenser::OnConstruction(const FTransform& Transform)
 
     CacheButtonTransforms();
     UpdateSlotWidgets();
+    UpdateOrderSummaryWidget();
 
     for (const FEMRItemDispenserDigitButtonDef& ButtonDef : DigitButtons)
     {
@@ -201,6 +216,7 @@ void AEMRItemDispenser::HandleDigitPressed(int32 Digit, AEMRPlayerCharacter* InI
     PressedDigitsMask |= DigitMask;
     CurrentInputDigits.Add(Digit);
     ApplyDigitButtonState(Digit, true);
+    RefreshDisplayedTotalCostFromInput();
 
     if (InInstigator)
     {
@@ -224,6 +240,33 @@ void AEMRItemDispenser::HandleConfirmPressed(AEMRPlayerCharacter* InInstigator)
     if (OrderState == EEMRItemDispenserOrderState::Dispensing)
     {
         return;
+    }
+
+    bConfirmButtonPressed = true;
+    ApplyConfirmButtonState(true);
+
+    if (UWorld* World = GetWorld())
+    {
+        FTimerManager& TimerManager = World->GetTimerManager();
+        TimerManager.ClearTimer(ConfirmButtonReleaseTimerHandle);
+        if (QuantityButtonPressHoldDuration > 0.f)
+        {
+            TimerManager.SetTimer(
+                ConfirmButtonReleaseTimerHandle,
+                this,
+                &ThisClass::HandleConfirmButtonRelease,
+                QuantityButtonPressHoldDuration,
+                false);
+        }
+        else
+        {
+            HandleConfirmButtonRelease();
+        }
+    }
+
+    if (InInstigator)
+    {
+        InInstigator->Client_PlayItemDispenserButtonPressSound(this, EEMRItemDispenserButtonType::Confirm);
     }
 
     int32 SlotIndex = INDEX_NONE;
@@ -276,6 +319,33 @@ void AEMRItemDispenser::HandleResetPressed(AEMRPlayerCharacter* InInstigator)
         return;
     }
 
+    bResetButtonPressed = true;
+    ApplyResetButtonState(true);
+
+    if (UWorld* World = GetWorld())
+    {
+        FTimerManager& TimerManager = World->GetTimerManager();
+        TimerManager.ClearTimer(ResetButtonReleaseTimerHandle);
+        if (QuantityButtonPressHoldDuration > 0.f)
+        {
+            TimerManager.SetTimer(
+                ResetButtonReleaseTimerHandle,
+                this,
+                &ThisClass::HandleResetButtonRelease,
+                QuantityButtonPressHoldDuration,
+                false);
+        }
+        else
+        {
+            HandleResetButtonRelease();
+        }
+    }
+
+    if (InInstigator)
+    {
+        InInstigator->Client_PlayItemDispenserButtonPressSound(this, EEMRItemDispenserButtonType::Reset);
+    }
+
     if (OrderState == EEMRItemDispenserOrderState::Selected)
     {
         UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Order cancelled"), *GetNameSafe(this));
@@ -283,6 +353,7 @@ void AEMRItemDispenser::HandleResetPressed(AEMRPlayerCharacter* InInstigator)
         return;
     }
 
+    SelectedQuantity = 1;
     ResetInputDigits();
 }
 
@@ -303,6 +374,7 @@ void AEMRItemDispenser::HandleIncreasePressed(AEMRPlayerCharacter* InInstigator)
     }
 
     SelectedQuantity = FMath::Clamp(SelectedQuantity + 1, 1, MaxOrderQuantity);
+    RefreshDisplayedTotalCostFromInput();
     bIncreaseButtonPressed = true;
     ApplyIncreaseButtonState(true);
 
@@ -349,6 +421,7 @@ void AEMRItemDispenser::HandleDecreasePressed(AEMRPlayerCharacter* InInstigator)
     }
 
     SelectedQuantity = FMath::Clamp(SelectedQuantity - 1, 1, MaxOrderQuantity);
+    RefreshDisplayedTotalCostFromInput();
     bDecreaseButtonPressed = true;
     ApplyDecreaseButtonState(true);
 
@@ -473,6 +546,12 @@ void AEMRItemDispenser::OnRep_SelectedSlotIndex()
 
 void AEMRItemDispenser::OnRep_SelectedQuantity()
 {
+    UpdateOrderSummaryWidget();
+}
+
+void AEMRItemDispenser::OnRep_DisplayedTotalCost()
+{
+    UpdateOrderSummaryWidget();
 }
 
 void AEMRItemDispenser::OnRep_IncreaseButtonPressed()
@@ -493,6 +572,24 @@ void AEMRItemDispenser::OnRep_DecreaseButtonPressed()
     ApplyDecreaseButtonState(bDecreaseButtonPressed);
 }
 
+void AEMRItemDispenser::OnRep_ConfirmButtonPressed()
+{
+    if (!bHasConfirmButtonStartTransform)
+    {
+        CacheButtonTransforms();
+    }
+    ApplyConfirmButtonState(bConfirmButtonPressed);
+}
+
+void AEMRItemDispenser::OnRep_ResetButtonPressed()
+{
+    if (!bHasResetButtonStartTransform)
+    {
+        CacheButtonTransforms();
+    }
+    ApplyResetButtonState(bResetButtonPressed);
+}
+
 void AEMRItemDispenser::Multicast_PlayDispenseStartSound_Implementation()
 {
     if (GetNetMode() == NM_DedicatedServer || !DispenseStartSound)
@@ -508,8 +605,12 @@ void AEMRItemDispenser::CacheButtonTransforms()
 {
     DigitButtonStartTransforms.Reset();
     DigitButtonTargetLocations.Reset();
+    bHasConfirmButtonStartTransform = false;
+    bHasResetButtonStartTransform = false;
     bHasIncreaseButtonStartTransform = false;
     bHasDecreaseButtonStartTransform = false;
+    bHasConfirmButtonTargetLocation = false;
+    bHasResetButtonTargetLocation = false;
     bHasIncreaseButtonTargetLocation = false;
     bHasDecreaseButtonTargetLocation = false;
 
@@ -521,6 +622,22 @@ void AEMRItemDispenser::CacheButtonTransforms()
             DigitButtonStartTransforms.FindOrAdd(ButtonDef.Digit) = StartTransform;
             DigitButtonTargetLocations.FindOrAdd(ButtonDef.Digit) = StartTransform.GetLocation();
         }
+    }
+
+    if (UPrimitiveComponent* ConfirmButtonComponent = Cast<UPrimitiveComponent>(ConfirmButtonMesh.GetComponent(this)))
+    {
+        ConfirmButtonStartTransform = ConfirmButtonComponent->GetRelativeTransform();
+        ConfirmButtonTargetLocation = ConfirmButtonStartTransform.GetLocation();
+        bHasConfirmButtonStartTransform = true;
+        bHasConfirmButtonTargetLocation = true;
+    }
+
+    if (UPrimitiveComponent* ResetButtonComponent = Cast<UPrimitiveComponent>(ResetButtonMesh.GetComponent(this)))
+    {
+        ResetButtonStartTransform = ResetButtonComponent->GetRelativeTransform();
+        ResetButtonTargetLocation = ResetButtonStartTransform.GetLocation();
+        bHasResetButtonStartTransform = true;
+        bHasResetButtonTargetLocation = true;
     }
 
     if (UPrimitiveComponent* IncreaseButtonComponent = Cast<UPrimitiveComponent>(IncreaseButtonMesh.GetComponent(this)))
@@ -575,6 +692,54 @@ void AEMRItemDispenser::ApplyDigitButtonState(int32 Digit, bool bPressed, bool b
     if (bImmediate || DigitButtonLerpSpeed <= 0.f)
     {
         ButtonComponent->SetRelativeLocation(TargetLocation);
+        return;
+    }
+
+    SetActorTickEnabled(true);
+}
+
+void AEMRItemDispenser::ApplyConfirmButtonState(bool bPressed, bool bImmediate)
+{
+    UPrimitiveComponent* ConfirmButtonComponent = Cast<UPrimitiveComponent>(ConfirmButtonMesh.GetComponent(this));
+    if (!ConfirmButtonComponent || !bHasConfirmButtonStartTransform)
+    {
+        return;
+    }
+
+    ConfirmButtonTargetLocation = ConfirmButtonStartTransform.GetLocation();
+    if (bPressed)
+    {
+        ConfirmButtonTargetLocation += QuantityButtonPressOffset;
+    }
+    bHasConfirmButtonTargetLocation = true;
+
+    if (bImmediate || DigitButtonLerpSpeed <= 0.f)
+    {
+        ConfirmButtonComponent->SetRelativeLocation(ConfirmButtonTargetLocation);
+        return;
+    }
+
+    SetActorTickEnabled(true);
+}
+
+void AEMRItemDispenser::ApplyResetButtonState(bool bPressed, bool bImmediate)
+{
+    UPrimitiveComponent* ResetButtonComponent = Cast<UPrimitiveComponent>(ResetButtonMesh.GetComponent(this));
+    if (!ResetButtonComponent || !bHasResetButtonStartTransform)
+    {
+        return;
+    }
+
+    ResetButtonTargetLocation = ResetButtonStartTransform.GetLocation();
+    if (bPressed)
+    {
+        ResetButtonTargetLocation += QuantityButtonPressOffset;
+    }
+    bHasResetButtonTargetLocation = true;
+
+    if (bImmediate || DigitButtonLerpSpeed <= 0.f)
+    {
+        ResetButtonComponent->SetRelativeLocation(ResetButtonTargetLocation);
         return;
     }
 
@@ -639,7 +804,11 @@ void AEMRItemDispenser::ResetAllDigitButtons()
 
 void AEMRItemDispenser::UpdateDigitButtonLerp(float DeltaSeconds)
 {
-    const bool bHasButtonTargets = !DigitButtonTargetLocations.IsEmpty() || bHasIncreaseButtonTargetLocation || bHasDecreaseButtonTargetLocation;
+    const bool bHasButtonTargets = !DigitButtonTargetLocations.IsEmpty()
+        || bHasConfirmButtonTargetLocation
+        || bHasResetButtonTargetLocation
+        || bHasIncreaseButtonTargetLocation
+        || bHasDecreaseButtonTargetLocation;
     if (!bHasButtonTargets || DigitButtonLerpSpeed <= 0.f)
     {
         SetActorTickEnabled(false);
@@ -667,6 +836,44 @@ void AEMRItemDispenser::UpdateDigitButtonLerp(float DeltaSeconds)
         else if (!CurrentLocation.Equals(*TargetLocation, 0.01f))
         {
             ButtonComponent->SetRelativeLocation(*TargetLocation);
+        }
+    }
+
+    if (bHasConfirmButtonTargetLocation)
+    {
+        if (UPrimitiveComponent* ConfirmButtonComponent = Cast<UPrimitiveComponent>(ConfirmButtonMesh.GetComponent(this)))
+        {
+            const FVector CurrentLocation = ConfirmButtonComponent->GetRelativeLocation();
+            const FVector NewLocation = FMath::VInterpTo(CurrentLocation, ConfirmButtonTargetLocation, DeltaSeconds, DigitButtonLerpSpeed);
+            ConfirmButtonComponent->SetRelativeLocation(NewLocation);
+
+            if (!NewLocation.Equals(ConfirmButtonTargetLocation, 0.01f))
+            {
+                bAnyButtonMoving = true;
+            }
+            else if (!CurrentLocation.Equals(ConfirmButtonTargetLocation, 0.01f))
+            {
+                ConfirmButtonComponent->SetRelativeLocation(ConfirmButtonTargetLocation);
+            }
+        }
+    }
+
+    if (bHasResetButtonTargetLocation)
+    {
+        if (UPrimitiveComponent* ResetButtonComponent = Cast<UPrimitiveComponent>(ResetButtonMesh.GetComponent(this)))
+        {
+            const FVector CurrentLocation = ResetButtonComponent->GetRelativeLocation();
+            const FVector NewLocation = FMath::VInterpTo(CurrentLocation, ResetButtonTargetLocation, DeltaSeconds, DigitButtonLerpSpeed);
+            ResetButtonComponent->SetRelativeLocation(NewLocation);
+
+            if (!NewLocation.Equals(ResetButtonTargetLocation, 0.01f))
+            {
+                bAnyButtonMoving = true;
+            }
+            else if (!CurrentLocation.Equals(ResetButtonTargetLocation, 0.01f))
+            {
+                ResetButtonComponent->SetRelativeLocation(ResetButtonTargetLocation);
+            }
         }
     }
 
@@ -797,6 +1004,44 @@ void AEMRItemDispenser::UpdateSlotWidgets()
         const int32 CostValue = SlotDef.ItemData ? SlotDef.ItemData->GetItemPrice() : 0;
         SlotWidget->SetCostText(FText::AsNumber(CostValue));
     }
+}
+
+void AEMRItemDispenser::UpdateOrderSummaryWidget()
+{
+    if (!OrderSummaryWidget)
+    {
+        return;
+    }
+
+    if (!OrderSummaryWidget->GetUserWidgetObject())
+    {
+        OrderSummaryWidget->InitWidget();
+    }
+
+    UEMRItemDispenserOrderWidget* SummaryWidget = Cast<UEMRItemDispenserOrderWidget>(OrderSummaryWidget->GetUserWidgetObject());
+    if (!SummaryWidget)
+    {
+        return;
+    }
+
+    SummaryWidget->SetQuantityText(FText::AsNumber(FMath::Max(1, SelectedQuantity)));
+    SummaryWidget->SetTotalCostText(FText::AsNumber(FMath::Max(0, DisplayedTotalCost)));
+}
+
+void AEMRItemDispenser::RefreshDisplayedTotalCostFromInput()
+{
+    int32 PreviewSlotIndex = INDEX_NONE;
+    int32 NewCost = 0;
+    if (TryResolveSlotFromInput(PreviewSlotIndex) && Slots.IsValidIndex(PreviewSlotIndex))
+    {
+        if (const UEMRItemData* PreviewItemData = Slots[PreviewSlotIndex].ItemData)
+        {
+            NewCost = FMath::Max(0, PreviewItemData->GetItemPrice() * FMath::Max(1, SelectedQuantity));
+        }
+    }
+
+    DisplayedTotalCost = NewCost;
+    UpdateOrderSummaryWidget();
 }
 
 bool AEMRItemDispenser::TryResolveSlotFromInput(int32& OutSlotIndex) const
@@ -953,6 +1198,7 @@ void AEMRItemDispenser::BeginOrderSelection(int32 SlotIndex)
     SelectedQuantity = FMath::Clamp(SelectedQuantity, 1, MaxOrderQuantity);
     OrderState = EEMRItemDispenserOrderState::Selected;
     UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s OrderState=Selected slot=%d"), *GetNameSafe(this), SlotIndex);
+    RefreshDisplayedTotalCostFromInput();
 }
 
 void AEMRItemDispenser::CancelOrderSelection()
@@ -998,8 +1244,12 @@ void AEMRItemDispenser::BeginDispensingOrder(AEMRPlayerCharacter* InInstigator)
         World->GetTimerManager().ClearTimer(DispenseTimerHandle);
     }
 
+    const int32 OrderedQuantity = FMath::Max(SelectedQuantity, 0);
+
     OrderState = EEMRItemDispenserOrderState::Dispensing;
-    RemainingSpawnCount = FMath::Max(SelectedQuantity, 0);
+    RemainingSpawnCount = OrderedQuantity;
+    SelectedQuantity = 1;
+    UpdateOrderSummaryWidget();
     UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s OrderState=Dispensing remaining=%d"), *GetNameSafe(this), RemainingSpawnCount);
 
     PlayResultCue(true, InInstigator);
@@ -1114,6 +1364,18 @@ void AEMRItemDispenser::HandleIncreaseButtonRelease()
     ApplyIncreaseButtonState(false);
 }
 
+void AEMRItemDispenser::HandleConfirmButtonRelease()
+{
+    bConfirmButtonPressed = false;
+    ApplyConfirmButtonState(false);
+}
+
+void AEMRItemDispenser::HandleResetButtonRelease()
+{
+    bResetButtonPressed = false;
+    ApplyResetButtonState(false);
+}
+
 void AEMRItemDispenser::HandleDecreaseButtonRelease()
 {
     bDecreaseButtonPressed = false;
@@ -1131,11 +1393,13 @@ void AEMRItemDispenser::ResetInputDigits()
 
     PressedDigitsMask = 0;
     CurrentInputDigits.Reset();
+    DisplayedTotalCost = 0;
     bIncreaseButtonPressed = false;
     bDecreaseButtonPressed = false;
     ResetAllDigitButtons();
     ApplyIncreaseButtonState(false);
     ApplyDecreaseButtonState(false);
+    UpdateOrderSummaryWidget();
 }
 
 void AEMRItemDispenser::HandleDispenseStartSoundDelay()
