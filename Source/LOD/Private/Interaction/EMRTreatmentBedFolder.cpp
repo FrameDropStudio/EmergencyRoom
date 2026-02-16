@@ -190,7 +190,6 @@ bool AEMRTreatmentBedFolder::TryReturnToAnchorFromTrace(const AActor* Requesting
 	const FVector TraceEnd = ViewLocation + (SafeViewDirection * TraceDistance);
 	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(TreatmentFolderReturnTrace), false, RequestingActor);
 	QueryParams.AddIgnoredActor(RequestingActor);
-	QueryParams.AddIgnoredActor(this);
 
 	TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(this);
 	for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
