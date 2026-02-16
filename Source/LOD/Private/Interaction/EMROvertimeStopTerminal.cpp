@@ -1,6 +1,7 @@
 
 #include "Interaction/EMROvertimeStopTerminal.h"
 
+#include "Components/AudioComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "Framework/EMRNightShiftGameState.h"
@@ -72,6 +73,11 @@ void AEMROvertimeStopTerminal::BeginPlay()
             {
                 OvertimeStartedHandle = NightShiftGameState->OnNightShiftOvertimeStarted().AddUObject(this, &ThisClass::HandleNightShiftOvertimeStarted);
             }
+
+            if (!PendingTravelChangedHandle.IsValid())
+            {
+                PendingTravelChangedHandle = NightShiftGameState->OnPendingTravelChanged().AddUObject(this, &ThisClass::HandlePendingTravelChanged);
+            }
         }
     }
 }
@@ -90,6 +96,20 @@ void AEMROvertimeStopTerminal::EndPlay(const EEndPlayReason::Type EndPlayReason)
         }
         OvertimeStartedHandle.Reset();
     }
+
+    if (PendingTravelChangedHandle.IsValid())
+    {
+        if (UWorld* World = GetWorld())
+        {
+            if (AEMRNightShiftGameState* NightShiftGameState = World->GetGameState<AEMRNightShiftGameState>())
+            {
+                NightShiftGameState->OnPendingTravelChanged().Remove(PendingTravelChangedHandle);
+            }
+        }
+        PendingTravelChangedHandle.Reset();
+    }
+
+    StopOvertimeStopAlertSound();
 
     Super::EndPlay(EndPlayReason);
 }
@@ -291,6 +311,41 @@ void AEMROvertimeStopTerminal::PlayTerminalSound(USoundBase* Sound)
     Multicast_PlayTerminalSound(Sound);
 }
 
+void AEMROvertimeStopTerminal::PlayOvertimeStopAlertSound()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    Multicast_PlayOvertimeStopAlertSound(OvertimeStopAlertSound);
+}
+
+void AEMROvertimeStopTerminal::StopOvertimeStopAlertSound()
+{
+    if (UAudioComponent* AudioComponent = ActiveOvertimeStopAlertAudio.Get())
+    {
+        AudioComponent->Stop();
+    }
+
+    ActiveOvertimeStopAlertAudio.Reset();
+}
+
+void AEMROvertimeStopTerminal::HandlePendingTravelChanged()
+{
+    const UWorld* World = GetWorld();
+    const AEMRNightShiftGameState* RunGS = World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
+    if (!RunGS)
+    {
+        return;
+    }
+
+    if (!RunGS->GetPendingTravelURL().IsEmpty())
+    {
+        StopOvertimeStopAlertSound();
+    }
+}
+
 void AEMROvertimeStopTerminal::Multicast_PlayTerminalSound_Implementation(USoundBase* Sound)
 {
     if (GetNetMode() == NM_DedicatedServer || !Sound)
@@ -299,6 +354,17 @@ void AEMROvertimeStopTerminal::Multicast_PlayTerminalSound_Implementation(USound
     }
 
     UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation());
+}
+
+void AEMROvertimeStopTerminal::Multicast_PlayOvertimeStopAlertSound_Implementation(USoundBase* Sound)
+{
+    if (GetNetMode() == NM_DedicatedServer || !Sound)
+    {
+        return;
+    }
+
+    StopOvertimeStopAlertSound();
+    ActiveOvertimeStopAlertAudio = UGameplayStatics::SpawnSound2D(this, Sound);
 }
 
 bool AEMROvertimeStopTerminal::ConsumeTerminalInteraction()
@@ -311,6 +377,7 @@ bool AEMROvertimeStopTerminal::ConsumeTerminalInteraction()
     bInteractionConsumed = true;
     OnRep_InteractionConsumed();
     PlayTerminalSound(InteractionSound);
+    PlayOvertimeStopAlertSound();
     ForceNetUpdate();
     return true;
 }

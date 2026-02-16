@@ -371,6 +371,7 @@ void AEMRNightShiftGameMode::HandleNightShiftOvertimeStarted()
 
     RunGS->SetNightShiftOvertimeActive(true);
     RunGS->SetNightShiftTimeExpired(true);
+    RunGS->Multicast_PlayGlobalSound2D(OvertimeStartedAlertSound);
 }
 
 void AEMRNightShiftGameMode::NotifyNightShiftFinished()
@@ -1344,6 +1345,7 @@ void AEMRNightShiftGameMode::HandleSpecialEventAlertStarted()
             EEMRSpecialEventPhase::Alert,
             SpecialEventRuntimeState.EventId,
             RunGS->GetServerWorldTimeSeconds());
+        RunGS->Multicast_PlayGlobalSound2D(SpecialEventAlertSound);
     }
 }
 

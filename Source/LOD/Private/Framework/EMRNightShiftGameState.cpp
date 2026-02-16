@@ -15,6 +15,8 @@
 #include "Data/EMRDifficultyTuningData.h"
 #include "Framework/EMRAssetManager.h"
 #include "GameplayEffectTypes.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 
 
 AEMRNightShiftGameState::AEMRNightShiftGameState()
@@ -795,6 +797,16 @@ void AEMRNightShiftGameState::OnRep_NightShiftFailedByReputation()
     {
         NightShiftFailedByReputationDelegate.Broadcast();
     }
+}
+
+void AEMRNightShiftGameState::Multicast_PlayGlobalSound2D_Implementation(USoundBase* Sound)
+{
+    if (GetNetMode() == NM_DedicatedServer || !Sound)
+    {
+        return;
+    }
+
+    UGameplayStatics::PlaySound2D(this, Sound);
 }
 
 void AEMRNightShiftGameState::OnRep_SpecialEventPhase(EEMRSpecialEventPhase PreviousPhase)

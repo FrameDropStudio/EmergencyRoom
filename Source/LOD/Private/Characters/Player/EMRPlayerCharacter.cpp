@@ -4091,12 +4091,8 @@ void AEMRPlayerCharacter::UpdateWatchAvailability(const AEMRNightShiftGameState*
 
 void AEMRPlayerCharacter::HandleWatchOvertimeStarted()
 {
-	if (!IsLocallyControlled() || !bLookingAtWatch)
-	{
-		return;
-	}
-
-	PlayWatchOvertimeCue();
+	// Overtime start alert is emitted from NightShift authoritative flow as a global 2D sound.
+	// Keep this callback as a no-op to avoid watch-look-state-dependent duplicates.
 }
 
 void AEMRPlayerCharacter::HandleWatchSpecialEventPhaseChanged(
@@ -4104,32 +4100,11 @@ void AEMRPlayerCharacter::HandleWatchSpecialEventPhaseChanged(
 	FName EventId,
 	float PhaseServerTimestamp)
 {
-	UE_LOG(
-		LogTemp,
-		Warning,
-		TEXT("[WatchSpecialEventCue] PhaseChanged Player=%s Phase=%d EventId=%s ServerTs=%.2f Local=%d NetMode=%s"),
-		*GetNameSafe(this),
-		static_cast<int32>(NewPhase),
-		*EventId.ToString(),
-		PhaseServerTimestamp,
-		IsLocallyControlled() ? 1 : 0,
-		GetNetModeLabel(GetNetMode()));
-
-	if (!IsLocallyControlled())
-	{
-		UE_LOG(
-			LogTemp,
-			Warning,
-			TEXT("[WatchSpecialEventCue] Ignored because player is not locally controlled (%s)."),
-			*GetNameSafe(this));
-		return;
-	}
-
-	if (NewPhase == EEMRSpecialEventPhase::Alert)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[WatchSpecialEventCue] Alert phase reached -> executing cue."));
-		PlayWatchSpecialEventAlertCue();
-	}
+	(void)NewPhase;
+	(void)EventId;
+	(void)PhaseServerTimestamp;
+	// Special-event alert audio is emitted from NightShift authoritative flow as global 2D sound.
+	// Keep this callback as a no-op to avoid watch-based alert playback.
 }
 
 void AEMRPlayerCharacter::PlayWatchOvertimeCue()

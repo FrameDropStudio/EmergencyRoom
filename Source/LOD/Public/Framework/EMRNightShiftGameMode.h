@@ -20,6 +20,7 @@ class AEMRPlayerController;
 class UEMRDifficultyTuningData;
 class UEMRSpecialEventDefinition;
 class UWorld;
+class USoundBase;
 struct FOnAttributeChangeData;
 class UEMRLobbyCharacterCatalog;
 
@@ -151,6 +152,12 @@ protected:
 
     UPROPERTY(EditDefaultsOnly, Category="EMR|NightShift", meta = (ClampMin = "0.0"))
     float NightShiftEndDelaySeconds = 10.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category="EMR|NightShift|Audio")
+    TObjectPtr<USoundBase> OvertimeStartedAlertSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category="EMR|NightShift|Audio")
+    TObjectPtr<USoundBase> SpecialEventAlertSound = nullptr;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Players")
     TSoftObjectPtr<UEMRLobbyCharacterCatalog> PlayerCharacterCatalog;

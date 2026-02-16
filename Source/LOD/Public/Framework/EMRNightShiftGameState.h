@@ -19,6 +19,7 @@ class UEMRNightShiftSpawnSubsystem;
 class UEMRPatientPoolSubsystem;
 class UCurveFloat;
 class UEMRDifficultyTuningData;
+class USoundBase;
 class AEMRPatient;
 struct FOnAttributeChangeData;
 enum class EEMRSpecialEventPhase : uint8;
@@ -247,6 +248,9 @@ public:
     FOnNightShiftSummaryChanged& OnNightShiftSummaryChanged() { return NightShiftSummaryChangedDelegate; }
     FOnNightShiftTelemetryPublished& OnNightShiftTelemetryPublished() { return NightShiftTelemetryPublishedDelegate; }
     FOnCycleInfoUpdated& OnCycleInfoUpdated() { return CycleInfoUpdatedDelegate; }
+
+    UFUNCTION(NetMulticast, Reliable)
+    void Multicast_PlayGlobalSound2D(USoundBase* Sound);
 
 	UPROPERTY(ReplicatedUsing = OnRep_NightShiftSelectionLocked, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
 	bool bNightShiftSelectionLocked = false;
