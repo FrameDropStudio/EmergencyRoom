@@ -8,6 +8,7 @@
 #include "Interaction/EMRInteractableComponent.h"
 #include "Interaction/EMRToiletCleaner.h"
 #include "Subsystems/EMRToiletSubsystem.h"
+#include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 
 AEMRToiletSlotActor::AEMRToiletSlotActor()
@@ -160,6 +161,16 @@ FTransform AEMRToiletSlotActor::GetApproachTransform() const
     return GetActorTransform();
 }
 
+void AEMRToiletSlotActor::PlayUseOutcomeSound(bool bBecameDirty)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    Multicast_PlayToiletUseOutcomeSound(bBecameDirty);
+}
+
 void AEMRToiletSlotActor::HandleUseTriggerOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
     UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
@@ -186,6 +197,22 @@ void AEMRToiletSlotActor::OnRep_Dirty()
 void AEMRToiletSlotActor::OnRep_Occupied()
 {
     UpdateInteractableState();
+}
+
+void AEMRToiletSlotActor::Multicast_PlayToiletUseOutcomeSound_Implementation(bool bBecameDirty)
+{
+    if (GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    USoundBase* SoundToPlay = bBecameDirty ? ToiletUseDirtySound : ToiletUseCleanSound;
+    if (!SoundToPlay)
+    {
+        return;
+    }
+
+    UGameplayStatics::PlaySoundAtLocation(this, SoundToPlay, GetActorLocation());
 }
 
 void AEMRToiletSlotActor::UpdateDirtDecal()

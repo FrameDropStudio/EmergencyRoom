@@ -12,6 +12,7 @@ class UEMRInteractableComponent;
 class AEMRPatient;
 class AEMRToiletCleaner;
 class USphereComponent;
+class USoundBase;
 
 UCLASS()
 class LOD_API AEMRToiletSlotActor : public AActor, public IEMRInteractableInterface
@@ -41,6 +42,7 @@ public:
     void SetCurrentDirtChance(float NewChance) { CurrentDirtChance = NewChance; }
 
     FTransform GetApproachTransform() const;
+    void PlayUseOutcomeSound(bool bBecameDirty);
 protected:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -70,6 +72,12 @@ private:
     UPROPERTY(EditInstanceOnly, Category="EMR|Toilet")
     TObjectPtr<AEMRToiletCleaner> ToiletCleaner = nullptr;
 
+    UPROPERTY(EditDefaultsOnly, Category="EMR|Toilet|Audio")
+    TObjectPtr<USoundBase> ToiletUseCleanSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category="EMR|Toilet|Audio")
+    TObjectPtr<USoundBase> ToiletUseDirtySound = nullptr;
+
     UPROPERTY(ReplicatedUsing=OnRep_Dirty, VisibleAnywhere, Category="EMR|Toilet")
     bool bIsDirty = false;
 
@@ -90,6 +98,9 @@ private:
 
     UFUNCTION()
     void OnRep_Occupied();
+
+    UFUNCTION(NetMulticast, Reliable)
+    void Multicast_PlayToiletUseOutcomeSound(bool bBecameDirty);
 
     void UpdateDirtDecal();
     void UpdateInteractableState();

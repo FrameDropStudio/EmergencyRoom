@@ -421,6 +421,7 @@ void UEMRToiletSubsystem::FinishToiletTrip(AEMRToiletSlotActor* Slot)
 
     Slot->SetOccupied(false);
 
+    bool bBecameDirty = false;
     const UEMRToiletConfig* Config = CachedConfig.Get();
     if (Config && !Slot->IsDirty())
     {
@@ -429,6 +430,7 @@ void UEMRToiletSubsystem::FinishToiletTrip(AEMRToiletSlotActor* Slot)
         if (Roll <= Chance)
         {
             Slot->SetDirty(true);
+            bBecameDirty = true;
             DirtySlotCount = FMath::Max(DirtySlotCount + 1, 1);
             ApplyReputationDrainIfNeeded();
         }
@@ -436,6 +438,11 @@ void UEMRToiletSubsystem::FinishToiletTrip(AEMRToiletSlotActor* Slot)
         {
             Slot->SetCurrentDirtChance(Chance + Config->GetDirtChanceIncrement());
         }
+    }
+
+    if (bBecameDirty || !Slot->IsDirty())
+    {
+        Slot->PlayUseOutcomeSound(bBecameDirty);
     }
 
     Slot->ClearAssignment();
