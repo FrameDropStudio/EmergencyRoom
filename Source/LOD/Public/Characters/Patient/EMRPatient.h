@@ -50,6 +50,9 @@ public:
     /** Enables/disables visual simulation for staged spawn preparation. */
     void SetSpawnVisualSimulationEnabled(bool bEnabled);
 
+    /** Enforces hidden capsule rendering while preserving capsule collision. */
+    void EnsureCapsuleRenderingHidden();
+
 
     UFUNCTION(BlueprintPure, Category = "EMR|Patient")
     const UEMRPatientData* GetPatientData() const { return PatientData; }

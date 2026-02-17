@@ -39,7 +39,7 @@ private:
 	UFUNCTION(Server, Reliable)
 	void Server_RegenerateLobbyInviteCode();
 
-	void HandleInviteJoinResult(enum class ELobbyInviteJoinResult Result);
+	void HandleInviteJoinResult(ELobbyInviteJoinResult Result);
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
 	TSoftClassPtr<UEMRCommonPrimaryLayoutWidget> FrontendPrimaryLayoutWidgetClass;

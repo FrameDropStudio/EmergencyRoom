@@ -10,10 +10,12 @@
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "GameFramework/Actor.h"
+#include "Environment/EMRPatientPoolAnchor.h"
 #include "Environment/EMRWaitingRoomArea.h"
 #include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "Interaction/EMRBaseMachine.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/AssetManager.h"
 #include "EngineUtils.h"
 
@@ -170,6 +172,22 @@ void UEMRPatientPoolSubsystem::UpdateStorageLocationFromGameState()
 {
     if (const UWorld* World = GetWorld())
     {
+        if (CachedPoolAnchor.IsValid())
+        {
+            StorageLocation = CachedPoolAnchor->GetPoolLocation();
+            return;
+        }
+
+        for (TActorIterator<AEMRPatientPoolAnchor> It(World); It; ++It)
+        {
+            if (AEMRPatientPoolAnchor* PoolAnchor = *It)
+            {
+                CachedPoolAnchor = PoolAnchor;
+                StorageLocation = PoolAnchor->GetPoolLocation();
+                return;
+            }
+        }
+
         if (const AEMRNightShiftGameState* NightShiftGameState = World->GetGameState<AEMRNightShiftGameState>())
         {
             StorageLocation = NightShiftGameState->GetPatientPoolLocation();
@@ -180,8 +198,14 @@ void UEMRPatientPoolSubsystem::UpdateStorageLocationFromGameState()
 void UEMRPatientPoolSubsystem::ActivatePatient(AEMRPatient& Patient, const FTransform& SpawnTransform)
 {
     Patient.SetActorTransform(SpawnTransform, false, nullptr, ETeleportType::TeleportPhysics);
+    if (UCharacterMovementComponent* PatientMovement = Patient.GetCharacterMovement())
+    {
+        PatientMovement->SetMovementMode(MOVE_Walking);
+        PatientMovement->StopMovementImmediately();
+    }
     Patient.SetActorHiddenInGame(false);
     Patient.SetActorEnableCollision(true);
+    Patient.EnsureCapsuleRenderingHidden();
     Patient.ForceNetUpdate();
     Patient.FlushNetDormancy();
 }
@@ -591,8 +615,14 @@ AEMRPatient* UEMRPatientPoolSubsystem::SpawnPatient() const
 void UEMRPatientPoolSubsystem::DeactivatePatient(AEMRPatient& Patient) const
 {
     Patient.SetActorLocation(StorageLocation);
+    if (UCharacterMovementComponent* PatientMovement = Patient.GetCharacterMovement())
+    {
+        PatientMovement->StopMovementImmediately();
+        PatientMovement->DisableMovement();
+    }
     Patient.SetActorHiddenInGame(true);
     Patient.SetActorEnableCollision(false);
+    Patient.EnsureCapsuleRenderingHidden();
     Patient.DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
     Patient.ForceNetUpdate();
 }

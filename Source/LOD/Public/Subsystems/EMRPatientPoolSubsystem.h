@@ -10,6 +10,7 @@ class AEMRPatient;
 class UEMRNightShiftDefinition;
 class UEMRPatientData;
 class UEMRDifficultyTuningData;
+class AEMRPatientPoolAnchor;
 
 USTRUCT(BlueprintType)
 struct FEMRPatientPoolDebugInfo
@@ -147,6 +148,8 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Spawn|Warmup", meta = (ClampMin = "1"))
     int32 AutomaticWarmClassBatchSize = 8;
+
+    mutable TWeakObjectPtr<AEMRPatientPoolAnchor> CachedPoolAnchor;
 
 	FVector StorageLocation = FVector(-20000.f, -20000.f, -20000.f);
 };

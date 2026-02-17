@@ -27,6 +27,8 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Locomotion")
 	float GroundSpeed;
 	UPROPERTY(BlueprintReadOnly, Category = "Locomotion")
+	float Direction;
+	UPROPERTY(BlueprintReadOnly, Category = "Locomotion")
 	bool IsMoving;
 	UPROPERTY(BlueprintReadOnly, Category = "Locomotion")
 	bool IsFalling;

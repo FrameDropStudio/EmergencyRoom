@@ -119,6 +119,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Movement")
     bool IsSeated() const { return bIsSeated; }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Movement")
+    FVector2D GetLastMoveInputAxis() const { return LastMoveInputAxis; }
+
     UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "EMR|Movement")
     void SetSeatedAnimationTag(const FGameplayTag& InTag);
 
@@ -293,6 +296,9 @@ private:
     void RefreshSeatedRenderState();
     UPROPERTY(VisibleAnywhere, Category = "EMR|Essential Variables")
     TWeakObjectPtr<APlayerController> CachedPlayerController;
+
+    UPROPERTY(Transient)
+    FVector2D LastMoveInputAxis = FVector2D::ZeroVector;
 	
 
     UPROPERTY(ReplicatedUsing = "OnRep_IsSeated", VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Movement", meta = (AllowPrivateAccess = "true"))

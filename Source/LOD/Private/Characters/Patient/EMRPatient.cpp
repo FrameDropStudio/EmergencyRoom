@@ -9,6 +9,7 @@ namespace
 #include "GAS/EMRTags.h"
 #include "Data/EMRAttributeToTagMapping.h"
 #include "Characters/Patient/EMRPatientData.h"
+#include "Components/ArrowComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/StreamableManager.h"
 #include "Framework/EMRAssetManager.h"
@@ -113,6 +114,7 @@ bool AEMRPatient::IsInteractableEnabled_Implementation() const
 void AEMRPatient::BeginPlay()
 {
     Super::BeginPlay();
+    EnsureCapsuleRenderingHidden();
 
     if (HasAuthority())
     {
@@ -526,6 +528,8 @@ void AEMRPatient::RefreshPatienceDrainEffect(float OvertimeMultiplier)
 
 void AEMRPatient::PrimeMeshAndAnimationForSpawn()
 {
+    EnsureCapsuleRenderingHidden();
+
     TArray<USkeletalMeshComponent*> SkeletalMeshComponents;
     GetComponents(SkeletalMeshComponents);
 
@@ -577,9 +581,40 @@ void AEMRPatient::SetSpawnVisualSimulationEnabled(const bool bEnabled)
             continue;
         }
 
+        if (PrimitiveComponent == GetCapsuleComponent()
+            || Cast<UCapsuleComponent>(PrimitiveComponent) != nullptr
+            || Cast<UArrowComponent>(PrimitiveComponent) != nullptr)
+        {
+            continue;
+        }
+
         PrimitiveComponent->SetComponentTickEnabled(bEnabled);
         PrimitiveComponent->SetVisibility(bEnabled, true);
         PrimitiveComponent->SetHiddenInGame(!bEnabled, true);
+    }
+
+    EnsureCapsuleRenderingHidden();
+}
+
+void AEMRPatient::EnsureCapsuleRenderingHidden()
+{
+    if (UCapsuleComponent* PatientCapsuleComponent = GetCapsuleComponent())
+    {
+        PatientCapsuleComponent->SetVisibility(false, false);
+        PatientCapsuleComponent->SetHiddenInGame(true, false);
+    }
+
+    TArray<UArrowComponent*> ArrowComponents;
+    GetComponents(ArrowComponents);
+    for (UArrowComponent* PatientArrowComponent : ArrowComponents)
+    {
+        if (!PatientArrowComponent)
+        {
+            continue;
+        }
+
+        PatientArrowComponent->SetVisibility(false, false);
+        PatientArrowComponent->SetHiddenInGame(true, false);
     }
 }
 

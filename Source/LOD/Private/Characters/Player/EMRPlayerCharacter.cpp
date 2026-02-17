@@ -431,6 +431,7 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
     EnhancedInputComponent->BindAction(JumpInputAction, ETriggerEvent::Triggered, this, &ACharacter::Jump);
     EnhancedInputComponent->BindAction(LookInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleLookInput);
     EnhancedInputComponent->BindAction(MoveInputAction, ETriggerEvent::Triggered, this, &ThisClass::HandleMoveInput);
+    EnhancedInputComponent->BindAction(MoveInputAction, ETriggerEvent::Completed, this, &ThisClass::HandleMoveInput);
 
     if (ToggleGameMenuInputAction)
     {
@@ -1140,12 +1141,15 @@ void AEMRPlayerCharacter::HandleLookInput(const FInputActionValue& InputActionVa
 
 void AEMRPlayerCharacter::HandleMoveInput(const FInputActionValue& InputActionValue)
 {
+    const FVector2D InputValue = InputActionValue.Get<FVector2D>();
+    LastMoveInputAxis = InputValue;
+
     if (bIsSeated)
     {
+        LastMoveInputAxis = FVector2D::ZeroVector;
         return;
     }
 
-    const FVector2D InputValue = InputActionValue.Get<FVector2D>();
     if (CachedPlayerController.IsValid() && !InputValue.IsNearlyZero())
     {
         const FRotator PlayerControllerRotation = CachedPlayerController->GetControlRotation();
