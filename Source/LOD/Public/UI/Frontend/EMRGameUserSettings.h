@@ -18,6 +18,7 @@ public:
 	UEMRGameUserSettings();
 	
 	static UEMRGameUserSettings* Get();
+	void ApplyImmediateSettingByDataID(const FName& DataID);
 
 	virtual void ApplySettings(bool bCheckForCommandLineOverrides) override;
 	virtual void ApplyNonResolutionSettings() override;

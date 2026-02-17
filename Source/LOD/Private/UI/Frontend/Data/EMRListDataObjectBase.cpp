@@ -82,7 +82,11 @@ void UEMRListDataObjectBase::NotifyListDataModified(UEMRListDataObjectBase* Modi
 	
 	if (bShouldApplySettingsImmediately && ModifiedReason != EOptionsListDataModifyReason::DependencyModified)
 	{
-		UEMRGameUserSettings::Get()->ApplySettings(true);
+		if (UEMRGameUserSettings* Settings = UEMRGameUserSettings::Get())
+		{
+			const FName ModifiedDataID = ModifiedListData ? ModifiedListData->GetDataID() : NAME_None;
+			Settings->ApplyImmediateSettingByDataID(ModifiedDataID);
+		}
 	}
 }
 

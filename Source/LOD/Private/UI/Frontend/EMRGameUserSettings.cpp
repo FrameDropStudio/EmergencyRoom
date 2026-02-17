@@ -32,8 +32,85 @@ namespace
 		int32 PostProcessQuality = 2;
 		int32 FoliageQuality = 2;
 		int32 ShadingQuality = 2;
-		float ResolutionScaleNormalized = 0.74f;
+		float ResolutionScaleNormalized = 1.0f;
 	};
+
+	void SetIntCVar(const TCHAR* Name, int32 Value)
+	{
+		if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(Name))
+		{
+			CVar->Set(Value, ECVF_SetByGameSetting);
+		}
+	}
+
+	void SetFloatCVar(const TCHAR* Name, float Value)
+	{
+		if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(Name))
+		{
+			CVar->Set(Value, ECVF_SetByGameSetting);
+		}
+	}
+
+	int32 ResolveEffectiveScalabilityLevel(const UEMRGameUserSettings& Settings)
+	{
+		const int32 OverallLevel = Settings.GetOverallScalabilityLevel();
+		if (OverallLevel >= 0 && OverallLevel <= 4)
+		{
+			return OverallLevel;
+		}
+
+		// Benchmark/autodetect can produce mixed group levels. Derive a conservative
+		// tier so runtime policies (TSR/DR ranges) still apply predictably.
+		int32 InferredLevel = 4;
+		InferredLevel = FMath::Min(InferredLevel, Settings.GetViewDistanceQuality());
+		InferredLevel = FMath::Min(InferredLevel, Settings.GetShadowQuality());
+		InferredLevel = FMath::Min(InferredLevel, Settings.GetGlobalIlluminationQuality());
+		InferredLevel = FMath::Min(InferredLevel, Settings.GetReflectionQuality());
+		InferredLevel = FMath::Min(InferredLevel, Settings.GetAntiAliasingQuality());
+		InferredLevel = FMath::Min(InferredLevel, Settings.GetTextureQuality());
+		InferredLevel = FMath::Min(InferredLevel, Settings.GetVisualEffectQuality());
+		InferredLevel = FMath::Min(InferredLevel, Settings.GetPostProcessingQuality());
+		InferredLevel = FMath::Min(InferredLevel, Settings.GetFoliageQuality());
+		InferredLevel = FMath::Min(InferredLevel, Settings.GetShadingQuality());
+		return FMath::Clamp(InferredLevel, 0, 4);
+	}
+
+	void ApplyScalabilityRuntimePolicy(UEMRGameUserSettings& Settings, int32 ScalabilityLevel)
+	{
+		if (ScalabilityLevel < 0 || ScalabilityLevel > 4)
+		{
+			return;
+		}
+
+		// Make dynamic resolution follow user settings, then apply project tier policy.
+		SetIntCVar(TEXT("r.DynamicRes.OperationMode"), 1);
+
+		if (ScalabilityLevel <= 1)
+		{
+			// Minimum hardware path: TSR + dynamic resolution safety net.
+			Settings.SetDynamicResolutionEnabled(true);
+			if (GEngine)
+			{
+				GEngine->SetDynamicResolutionUserSetting(Settings.IsDynamicResolutionEnabled());
+			}
+			SetIntCVar(TEXT("r.AntiAliasingMethod"), 4);
+			SetFloatCVar(TEXT("r.DynamicRes.MinScreenPercentage"), ScalabilityLevel == 0 ? 50.0f : 70.0f);
+			SetFloatCVar(TEXT("r.DynamicRes.MaxScreenPercentage"), 100.0f);
+			SetFloatCVar(TEXT("r.DynamicRes.FrameTimeBudget"), 16.67f);
+			return;
+		}
+
+		// Recommended / high-end defaults: native rendering and no dynamic resolution.
+		Settings.SetDynamicResolutionEnabled(false);
+		if (GEngine)
+		{
+			GEngine->SetDynamicResolutionUserSetting(Settings.IsDynamicResolutionEnabled());
+		}
+		SetIntCVar(TEXT("r.AntiAliasingMethod"), 2);
+		SetFloatCVar(TEXT("r.DynamicRes.MinScreenPercentage"), 85.0f);
+		SetFloatCVar(TEXT("r.DynamicRes.MaxScreenPercentage"), 100.0f);
+		SetFloatCVar(TEXT("r.DynamicRes.FrameTimeBudget"), ScalabilityLevel >= 3 ? 8.33f : 11.11f);
+	}
 
 	EColorVisionDeficiency ToColorVisionDeficiency(const FString& Mode)
 	{
@@ -77,8 +154,8 @@ namespace
 
 	FEMRScalabilityPresetProfile GetCustomPresetProfile(int32 PresetLevel)
 	{
-		// Keep Lumen + high-quality post processing behavior stable for all presets,
-		// then reduce cost with distance, shadows, foliage, texture quality, and resolution.
+		// Presets 0/1 intentionally map to custom low/medium tiers.
+		// Lumen stays enabled at all levels through project DefaultScalability.ini overrides.
 		switch (PresetLevel)
 		{
 		case 0:
@@ -86,30 +163,30 @@ namespace
 			{
 				0, // ViewDistanceQuality
 				0, // ShadowQuality
-				2, // GlobalIlluminationQuality
-				2, // ReflectionQuality
-				2, // AntiAliasingQuality
+				0, // GlobalIlluminationQuality
+				0, // ReflectionQuality
+				1, // AntiAliasingQuality
 				0, // TextureQuality
-				2, // VisualEffectQuality
-				2, // PostProcessQuality
+				0, // VisualEffectQuality
+				1, // PostProcessQuality
 				0, // FoliageQuality
-				2, // ShadingQuality
-				0.42f // ResolutionScaleNormalized
+				0, // ShadingQuality
+				1.0f // ResolutionScaleNormalized
 			};
 		case 1:
 			return FEMRScalabilityPresetProfile
 			{
 				1, // ViewDistanceQuality
 				1, // ShadowQuality
-				2, // GlobalIlluminationQuality
-				2, // ReflectionQuality
-				2, // AntiAliasingQuality
+				1, // GlobalIlluminationQuality
+				1, // ReflectionQuality
+				1, // AntiAliasingQuality
 				1, // TextureQuality
-				2, // VisualEffectQuality
-				2, // PostProcessQuality
+				1, // VisualEffectQuality
+				1, // PostProcessQuality
 				1, // FoliageQuality
-				2, // ShadingQuality
-				0.60f // ResolutionScaleNormalized
+				1, // ShadingQuality
+				1.0f // ResolutionScaleNormalized
 			};
 		default:
 			return FEMRScalabilityPresetProfile{};
@@ -174,9 +251,123 @@ void UEMRGameUserSettings::ApplySettings(bool bCheckForCommandLineOverrides)
 	Super::ApplySettings(bCheckForCommandLineOverrides);
 }
 
+void UEMRGameUserSettings::ApplyImmediateSettingByDataID(const FName& DataID)
+{
+	if (DataID.IsNone())
+	{
+		return;
+	}
+
+	const auto IsID = [&DataID](const TCHAR* IDText)
+	{
+		return DataID == FName(IDText);
+	};
+
+	if (IsID(TEXT("Language")) || IsID(TEXT("DisplayGamma")))
+	{
+		// Applied directly by their setters.
+		return;
+	}
+
+	if (IsID(TEXT("ShowFPSCounter")))
+	{
+		ApplyShowFPSCounter();
+		return;
+	}
+
+	if (IsID(TEXT("ColorBlindMode")))
+	{
+		ApplyColorBlindMode();
+		return;
+	}
+
+	if (IsID(TEXT("WindowMode")) || IsID(TEXT("ScreenResolution")))
+	{
+		ApplyResolutionSettings(true);
+		return;
+	}
+
+	if (IsID(TEXT("VerticalSync")))
+	{
+		if (IConsoleVariable* VSyncVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.VSync")))
+		{
+			VSyncVar->Set(IsVSyncEnabled() ? 1 : 0, ECVF_SetByGameSetting);
+		}
+		return;
+	}
+
+	if (IsID(TEXT("FrameRateLimit")))
+	{
+		SetFrameRateLimitCVar(GetEffectiveFrameRateLimit());
+		return;
+	}
+
+	if (IsID(TEXT("FieldOfView")))
+	{
+		ApplyFieldOfView();
+		return;
+	}
+
+	if (IsID(TEXT("MotionBlur")))
+	{
+		ApplyMotionBlur();
+		return;
+	}
+
+	if (IsID(TEXT("OverallQuality")) ||
+		IsID(TEXT("ResolutionScale")) ||
+		IsID(TEXT("GlobalIlluminationQuality")) ||
+		IsID(TEXT("ShadowQuality")) ||
+		IsID(TEXT("AntiAliasingQuality")) ||
+		IsID(TEXT("ViewDistanceQuality")) ||
+		IsID(TEXT("TextureQuality")) ||
+		IsID(TEXT("VisualEffectQuality")) ||
+		IsID(TEXT("ReflectionQuality")) ||
+		IsID(TEXT("PostProcessingQuality")))
+	{
+		if (GEngine && GEngine->IsInitialized())
+		{
+			Scalability::SetQualityLevels(ScalabilityQuality);
+			IConsoleManager::Get().CallAllConsoleVariableSinks();
+		}
+
+		if (IsID(TEXT("OverallQuality")))
+		{
+			ApplyScalabilityRuntimePolicy(*this, ResolveEffectiveScalabilityLevel(*this));
+		}
+		return;
+	}
+
+	if (IsID(TEXT("OverallVolume")) ||
+		IsID(TEXT("MusicVolume")) ||
+		IsID(TEXT("SFXVolume")) ||
+		IsID(TEXT("ProximityChatVolume")) ||
+		IsID(TEXT("MicrophoneVolume")) ||
+		IsID(TEXT("MicrophoneMode")) ||
+		IsID(TEXT("MicrophoneInputDevice")) ||
+		IsID(TEXT("MicMonitorPreview")) ||
+		IsID(TEXT("AllowBackgroundAudio")))
+	{
+		ApplyAudioSettings();
+		return;
+	}
+
+	if (IsID(TEXT("MouseSensitivity")) ||
+		IsID(TEXT("MouseInvertX")) ||
+		IsID(TEXT("MouseInvertY")) ||
+		IsID(TEXT("GamepadSensitivity")) ||
+		IsID(TEXT("GamepadInvertX")) ||
+		IsID(TEXT("GamepadInvertY")))
+	{
+		ApplyControlSettings();
+	}
+}
+
 void UEMRGameUserSettings::ApplyNonResolutionSettings()
 {
 	Super::ApplyNonResolutionSettings();
+
+	ApplyScalabilityRuntimePolicy(*this, ResolveEffectiveScalabilityLevel(*this));
 
 	ApplyGameplaySettings();
 	ApplyAudioSettings();
@@ -286,10 +477,13 @@ void UEMRGameUserSettings::SetOverallScalabilityLevel(int32 Value)
 	if (ClampedValue >= 2)
 	{
 		Super::SetOverallScalabilityLevel(ClampedValue);
+		SetResolutionScaleNormalized(1.0f);
+		ApplyScalabilityRuntimePolicy(*this, ClampedValue);
 		return;
 	}
 
 	ApplyCustomScalabilityPreset(ClampedValue);
+	ApplyScalabilityRuntimePolicy(*this, ClampedValue);
 }
 
 int32 UEMRGameUserSettings::GetOverallScalabilityLevel() const

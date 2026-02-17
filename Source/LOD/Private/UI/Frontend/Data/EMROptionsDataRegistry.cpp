@@ -433,7 +433,9 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 			ResolutionScale->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetResolutionScaleNormalized));
 			ResolutionScale->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetResolutionScaleNormalized));
 			
-			ResolutionScale->SetShouldApplySettingsImmediately(true);
+			// Resolution scale slider updates continuously while dragging.
+			// Apply full settings once at capture end to avoid stutter.
+			ResolutionScale->SetShouldApplySettingsImmediately(false);
 			ResolutionScale->AddEditDependencyData(CachedOverallQuality);
 			
 			GraphicsCategoryCollection->AddChildListData(ResolutionScale);
