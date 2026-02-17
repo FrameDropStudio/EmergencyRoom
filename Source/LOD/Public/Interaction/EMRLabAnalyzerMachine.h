@@ -15,6 +15,7 @@ class UArrowComponent;
 class UWidgetComponent;
 class UEMRInteractableComponent;
 class UMaterialInterface;
+class USoundBase;
 class AEMRPlayerCharacter;
 class AEMRPatient;
 class AEMRLabAnalyzerTube;
@@ -240,6 +241,12 @@ protected:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Seat", meta = (ClampMin = "0.0"))
     float SeatYawInterpSpeed = 12.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Audio")
+    TObjectPtr<USoundBase> SeatEnterSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Audio")
+    TObjectPtr<USoundBase> SeatExitSound = nullptr;
 
     UPROPERTY(Transient)
     float SeatMeshYawOffsetSmoothed = 0.0f;

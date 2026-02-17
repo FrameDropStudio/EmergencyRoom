@@ -9,6 +9,7 @@ class UWidgetComponent;
 class UArrowComponent;
 class USceneComponent;
 class UStaticMeshComponent;
+class USoundBase;
 class AEMRPlayerCharacter;
 class AActor;
 
@@ -125,6 +126,12 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine|Reception|Cue", meta = (Categories = "GameplayCue"))
     FGameplayTag ValidationFailureCueTag;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine|Reception|Audio")
+    TObjectPtr<USoundBase> SeatEnterSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine|Reception|Audio")
+    TObjectPtr<USoundBase> SeatExitSound = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine|Reception|Cue", meta = (ClampMin = "0.0"))
     float ValidationCueRadius = 2000.0f;

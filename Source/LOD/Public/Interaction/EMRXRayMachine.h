@@ -179,6 +179,12 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Audio")
     TObjectPtr<USoundBase> MovementLoopSound = nullptr;
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Audio")
+    TObjectPtr<USoundBase> SeatEnterSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Audio")
+    TObjectPtr<USoundBase> SeatExitSound = nullptr;
+
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Audio", meta = (ClampMin = "0.0"))
     float MovementLoopFadeInSeconds = 0.08f;
 

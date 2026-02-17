@@ -171,6 +171,11 @@ void AEMRReceptionMachine::SeatPlayer(AEMRPlayerCharacter* Player)
     SeatedPlayer = Player;
     UE_LOG(LogTemp, Log, TEXT("[ReceptionSeat] SeatedPlayer set to %s"), *GetNameSafe(SeatedPlayer.Get()));
     AttachSeatMeshToPlayer(Player);
+
+    if (SeatEnterSound)
+    {
+        Player->Client_PlayWorldSoundAtLocation(SeatEnterSound, SeatTransform.GetLocation());
+    }
 }
 
 void AEMRReceptionMachine::UnseatPlayer(AEMRPlayerCharacter* Player)
@@ -219,6 +224,12 @@ void AEMRReceptionMachine::UnseatPlayer(AEMRPlayerCharacter* Player)
     SeatedPlayer = nullptr;
     UE_LOG(LogTemp, Log, TEXT("[ReceptionSeat] SeatedPlayer cleared"));
     DetachSeatMeshToOriginal();
+
+    if (SeatExitSound)
+    {
+        const FVector SoundLocation = ExitPoint ? ExitPoint->GetComponentLocation() : Player->GetActorLocation();
+        Player->Client_PlayWorldSoundAtLocation(SeatExitSound, SoundLocation);
+    }
 }
 
 void AEMRReceptionMachine::OnRep_SeatedPlayer()

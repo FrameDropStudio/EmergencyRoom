@@ -1261,6 +1261,11 @@ void AEMRLabAnalyzerMachine::SeatOperator(AEMRPlayerCharacter* Player)
     }
 
     AttachSeatMeshToPlayer(Player);
+
+    if (SeatEnterSound)
+    {
+        Player->Client_PlayWorldSoundAtLocation(SeatEnterSound, SeatTransform.GetLocation());
+    }
 }
 
 void AEMRLabAnalyzerMachine::UnseatOperator(AEMRPlayerCharacter* Player)
@@ -1300,6 +1305,12 @@ void AEMRLabAnalyzerMachine::UnseatOperator(AEMRPlayerCharacter* Player)
     }
 
     DetachSeatMeshToOriginal();
+
+    if (SeatExitSound)
+    {
+        const FVector SoundLocation = ExitComponent ? ExitComponent->GetComponentLocation() : Player->GetActorLocation();
+        Player->Client_PlayWorldSoundAtLocation(SeatExitSound, SoundLocation);
+    }
 }
 
 void AEMRLabAnalyzerMachine::AttachSeatMeshToPlayer(AEMRPlayerCharacter* Player)
