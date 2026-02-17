@@ -13,6 +13,7 @@
 #include "Subsystems/EMRGameplayTelemetrySubsystem.h"
 #include "Subsystems/EMRLobbySessionSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
+#include "Subsystems/EMRTreatmentSubsystem.h"
 #include "Framework/EMRNightShiftGameMode.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "UI/Hub/EMRCommonHubNightShiftSelectionWidget.h"
@@ -388,6 +389,28 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
         }
         Client_NotifyReceptionValidationResult(Patient, EEMRReceptionValidationResult::NoExamWaitingSeatAvailable);
         return;
+    }
+
+    if (bNoExamNeeded)
+    {
+        if (UEMRTreatmentSubsystem* TreatmentSubsystem = GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>())
+        {
+            if (!TreatmentSubsystem->HasAvailableBed() && TreatmentSubsystem->AreAllTreatmentWaitingSeatsFull())
+            {
+                UE_LOG(
+                    LogTemp,
+                    Warning,
+                    TEXT("[PlayerController::Server_CompleteReceptionTask] Rejecting no-exam assignment because treatment area is full. patient=%s"),
+                    *GetNameSafe(Patient));
+
+                if (ReceptionMachine)
+                {
+                    ReceptionMachine->PlayValidationCueForNearbyPlayers(false, GetPawn());
+                }
+                Client_NotifyReceptionValidationResult(Patient, EEMRReceptionValidationResult::NoExamWaitingSeatAvailable);
+                return;
+            }
+        }
     }
 
     if (bNoExamNeeded)

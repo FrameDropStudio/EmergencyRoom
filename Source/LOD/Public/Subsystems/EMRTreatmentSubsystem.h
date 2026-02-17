@@ -72,6 +72,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Treatment")
     bool HasAvailableBed() const;
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Treatment")
+    bool AreAllTreatmentWaitingSeatsFull() const;
+
     // Returns the number of patients waiting for a bed
     UFUNCTION(BlueprintPure, Category = "EMR|Treatment")
     int32 GetWaitingQueueSize() const;

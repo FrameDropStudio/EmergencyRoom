@@ -390,6 +390,25 @@ bool UEMRTreatmentSubsystem::HasAvailableBed() const
 }
 
 
+bool UEMRTreatmentSubsystem::AreAllTreatmentWaitingSeatsFull() const
+{
+    const UEMRTreatmentWaitingManagerComponent* Manager = FindTreatmentWaitingManager();
+    if (!Manager)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] AreAllTreatmentWaitingSeatsFull: no treatment waiting manager found."));
+        return false;
+    }
+
+    if (Manager->HasFreeSeat())
+    {
+        return false;
+    }
+
+    UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] AreAllTreatmentWaitingSeatsFull: all treatment waiting seats are occupied."));
+    return true;
+}
+
+
 int32 UEMRTreatmentSubsystem::GetWaitingQueueSize() const
 {
     return WaitingQueue.Num();
@@ -1171,4 +1190,3 @@ const UEMRDifficultyTuningData* UEMRTreatmentSubsystem::GetDifficultyTuning() co
     LoadDifficultyTuning();
     return CachedDifficultyTuning.Get();
 }
-

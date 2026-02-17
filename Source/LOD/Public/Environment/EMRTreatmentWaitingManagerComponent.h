@@ -65,6 +65,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|TreatmentWaiting")
     UEMRWaitingSeatComponent* GetSeatForPatient(const AActor* Patient) const;
 
+    UFUNCTION(BlueprintPure, Category = "EMR|TreatmentWaiting")
+    bool HasFreeSeat() const;
+
 public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|TreatmentWaiting")
     bool bAutoRegisterSeats = true;

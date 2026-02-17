@@ -224,6 +224,19 @@ UEMRWaitingSeatComponent* UEMRTreatmentWaitingManagerComponent::GetSeatForPatien
     return nullptr;
 }
 
+bool UEMRTreatmentWaitingManagerComponent::HasFreeSeat() const
+{
+    for (UEMRWaitingSeatComponent* Seat : RegisteredSeats)
+    {
+        if (Seat && Seat->IsFree())
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 FEMRTreatmentWaitingEntry* UEMRTreatmentWaitingManagerComponent::FindEntryBySeat(const UEMRWaitingSeatComponent* Seat)
 {
     return WaitingPatients.FindByPredicate([Seat](const FEMRTreatmentWaitingEntry& Entry)
