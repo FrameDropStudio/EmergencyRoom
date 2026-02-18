@@ -243,6 +243,7 @@ UStaticMeshComponent* AEMRPatient::GetOrCreateUltrasoundSkinProxyComponent()
         if (UltrasoundSkinProxyComponent)
         {
             AlignProxyToParent();
+            ApplyUltrasoundSkinProxyVisibilityPolicy();
             UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Patient %s updated proxy transform parent=%s world=%s rel=%s"),
                 *GetName(),
                 *GetNameSafe(ParentMesh),
@@ -259,11 +260,10 @@ UStaticMeshComponent* AEMRPatient::GetOrCreateUltrasoundSkinProxyComponent()
     UltrasoundSkinProxyComponent->SetRelativeTransform(UltrasoundSkinProxyOffset);
     UltrasoundSkinProxyComponent->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     UltrasoundSkinProxyComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
-    UltrasoundSkinProxyComponent->SetHiddenInGame(!bShowUltrasoundSkinProxy);
-    UltrasoundSkinProxyComponent->SetVisibility(bShowUltrasoundSkinProxy, true);
     UltrasoundSkinProxyComponent->SetMobility(EComponentMobility::Movable);
     UltrasoundSkinProxyComponent->SetGenerateOverlapEvents(false);
     UltrasoundSkinProxyComponent->RegisterComponent();
+    ApplyUltrasoundSkinProxyVisibilityPolicy();
     AlignProxyToParent();
     UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Patient %s created UltrasoundSkinProxyComponent %s mesh=%s parent=%s world=%s rel=%s visible=%d hidden=%d"),
         *GetName(),
@@ -279,6 +279,27 @@ UStaticMeshComponent* AEMRPatient::GetOrCreateUltrasoundSkinProxyComponent()
         *UltrasoundSkinProxyComponent->GetComponentLocation().ToCompactString(),
         *ParentMesh->GetComponentLocation().ToCompactString());
     return UltrasoundSkinProxyComponent;
+}
+
+bool AEMRPatient::ShouldShowUltrasoundSkinProxy() const
+{
+#if UE_BUILD_SHIPPING
+    return false;
+#else
+    return bShowUltrasoundSkinProxy;
+#endif
+}
+
+void AEMRPatient::ApplyUltrasoundSkinProxyVisibilityPolicy()
+{
+    if (!UltrasoundSkinProxyComponent)
+    {
+        return;
+    }
+
+    const bool bShouldShowProxy = ShouldShowUltrasoundSkinProxy();
+    UltrasoundSkinProxyComponent->SetVisibility(bShouldShowProxy, true);
+    UltrasoundSkinProxyComponent->SetHiddenInGame(!bShouldShowProxy, true);
 }
 
 
@@ -583,7 +604,8 @@ void AEMRPatient::SetSpawnVisualSimulationEnabled(const bool bEnabled)
 
         if (PrimitiveComponent == GetCapsuleComponent()
             || Cast<UCapsuleComponent>(PrimitiveComponent) != nullptr
-            || Cast<UArrowComponent>(PrimitiveComponent) != nullptr)
+            || Cast<UArrowComponent>(PrimitiveComponent) != nullptr
+            || PrimitiveComponent == UltrasoundSkinProxyComponent)
         {
             continue;
         }
@@ -594,6 +616,7 @@ void AEMRPatient::SetSpawnVisualSimulationEnabled(const bool bEnabled)
     }
 
     EnsureCapsuleRenderingHidden();
+    ApplyUltrasoundSkinProxyVisibilityPolicy();
 }
 
 void AEMRPatient::EnsureCapsuleRenderingHidden()

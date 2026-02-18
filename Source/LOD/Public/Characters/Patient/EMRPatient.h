@@ -104,6 +104,9 @@ protected:
 	TObjectPtr<UEMRPatientAttributeSet> AttributeSet = nullptr ;
 
 private:
+    bool ShouldShowUltrasoundSkinProxy() const;
+    void ApplyUltrasoundSkinProxyVisibilityPolicy();
+
     void ApplyPatientAttributes();
     void GrantStartupAbilities();
     void GrantStartupEffects();
