@@ -381,6 +381,14 @@ void AEMRNightShiftGameMode::NotifyNightShiftFinished()
         return;
     }
 
+    if (AEMRNightShiftGameState* RunGS = GetNightShiftGameState())
+    {
+        if (RunGS->GetRunPhase() == EER_RunPhase::InNightShift && RunGS->IsInNightShiftOvertime())
+        {
+            RunGS->SetReputationFrozen(true, RunGS->GetReputation());
+        }
+    }
+
     BeginNightShiftFinish();
 }
 
@@ -558,17 +566,22 @@ void AEMRNightShiftGameMode::HandleTeamReputationChanged(const FOnAttributeChang
         return;
     }
 
-    if (Data.NewValue > KINDA_SMALL_NUMBER)
-    {
-        return;
-    }
-
     if (const AEMRNightShiftGameState* RunGS = GetNightShiftGameState())
     {
+        if (RunGS->IsReputationFrozen() && !RunGS->IsNightShiftFailedByReputation())
+        {
+            return;
+        }
+
         if (RunGS->GetRunPhase() != EER_RunPhase::InNightShift)
         {
             return;
         }
+    }
+
+    if (Data.NewValue > KINDA_SMALL_NUMBER)
+    {
+        return;
     }
 
     HandleNightShiftFailureByReputation();

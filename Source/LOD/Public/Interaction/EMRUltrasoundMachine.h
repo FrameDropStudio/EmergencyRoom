@@ -62,7 +62,6 @@ public:
     int32 GetActiveSliderIndex() const { return ActiveSliderIndex; }
 
     int32 GetSliderKnobIndexForComponent(const UPrimitiveComponent* Component) const;
-    void PlayLocalSliderSelectFeedback() const;
 
     UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound|Cue")
     bool IsCompletionCueActive() const { return bCompletionCueActive; }
@@ -260,11 +259,11 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Patient")
     TObjectPtr<UAnimMontage> PatientEnterTableMontage = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag TargetFoundCueTag;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Audio")
+    TObjectPtr<USoundBase> TargetFoundSound = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag CompletionCueTag;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Audio")
+    TObjectPtr<USoundBase> CompletionSound = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Cue", meta = (ClampMin = "0.0"))
     float CompletionCueDuration = 1.5f;
@@ -348,6 +347,15 @@ protected:
 
     UFUNCTION()
     void OnRep_MovementLoopActive();
+
+    UFUNCTION(NetMulticast, Unreliable)
+    void Multicast_PlaySliderSelectSound();
+
+    UFUNCTION(NetMulticast, Unreliable)
+    void Multicast_PlaySliderTargetReachedSound();
+
+    UFUNCTION(NetMulticast, Unreliable)
+    void Multicast_PlayWorldSoundAtLocation(USoundBase* Sound, FVector_NetQuantize Location);
 
 private:
     bool BeginCompletionCue(AEMRPlayerCharacter* Operator);

@@ -21,6 +21,7 @@
 #include "GAS/EMRTags.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Interfaces/EMRSeatedAnimationInterface.h"
+#include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetRenderingLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
@@ -29,7 +30,6 @@
 #include "Components/SphereComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/CanvasRenderTarget2D.h"
-#include "Engine/Attenuation.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "UI/Machines/Triage/EMRTriagePatientCard.h"
 #include "UI/Patient/EMRPatientUIController.h"
@@ -90,7 +90,6 @@ AEMRXRayMachine::AEMRXRayMachine()
     MovementLoopAudioComponent->SetupAttachment(YAxisMesh);
     MovementLoopAudioComponent->bAutoActivate = false;
     MovementLoopAudioComponent->bAllowSpatialization = true;
-    MovementLoopAudioComponent->bOverrideAttenuation = true;
 
     SeatMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SeatMesh"));
     SeatMesh->SetupAttachment(GetRootComponent());
@@ -149,11 +148,6 @@ void AEMRXRayMachine::BeginPlay()
     if (MovementLoopAudioComponent)
     {
         MovementLoopAudioComponent->SetSound(MovementLoopSound);
-        MovementLoopAudioComponent->bOverrideAttenuation = true;
-        MovementLoopAudioComponent->AttenuationOverrides.bAttenuate = true;
-        MovementLoopAudioComponent->AttenuationOverrides.AttenuationShape = EAttenuationShape::Sphere;
-        MovementLoopAudioComponent->AttenuationOverrides.AttenuationShapeExtents = FVector(MovementLoopHearRadius);
-        MovementLoopAudioComponent->AttenuationOverrides.FalloffDistance = 0.0f;
     }
 
     CacheAxisBaseLocations();
@@ -823,15 +817,7 @@ void AEMRXRayMachine::HandleTargetFound(const FName& SocketName, const FVector& 
         ForceNetUpdate();
     }
 
-    if (TargetFoundCueTag.IsValid())
-    {
-        if (UAbilitySystemComponent* ASC = CurrentPatient ? CurrentPatient->GetAbilitySystemComponent() : nullptr)
-        {
-            FGameplayCueParameters CueParameters;
-            CueParameters.Location = SocketLocation;
-            ASC->ExecuteGameplayCue(TargetFoundCueTag, CueParameters);
-        }
-    }
+    Multicast_PlayWorldSoundAtLocation(TargetFoundSound, SocketLocation);
 
     PendingCueCount++;
 
@@ -1244,6 +1230,16 @@ void AEMRXRayMachine::Multicast_StopPatientEnterMontage_Implementation(AEMRPatie
     StopPatientEnterMontageFor(Patient);
 }
 
+void AEMRXRayMachine::Multicast_PlayWorldSoundAtLocation_Implementation(USoundBase* Sound, FVector_NetQuantize Location)
+{
+    if (GetNetMode() == NM_DedicatedServer || !Sound)
+    {
+        return;
+    }
+
+    UGameplayStatics::PlaySoundAtLocation(this, Sound, Location);
+}
+
 void AEMRXRayMachine::InitializeMonitorCapture()
 {
     if (!MonitorCapture || GetNetMode() == NM_DedicatedServer)
@@ -1612,7 +1608,7 @@ void AEMRXRayMachine::SeatOperator(AEMRPlayerCharacter* Player)
 
     if (SeatEnterSound)
     {
-        Player->Client_PlayWorldSoundAtLocation(SeatEnterSound, SeatTransform.GetLocation());
+        Player->PlayWorldSoundForAllPlayers(SeatEnterSound, SeatTransform.GetLocation());
     }
 }
 
@@ -1657,7 +1653,7 @@ void AEMRXRayMachine::UnseatOperator(AEMRPlayerCharacter* Player)
     if (SeatExitSound)
     {
         const FVector SoundLocation = ExitComponent ? ExitComponent->GetComponentLocation() : Player->GetActorLocation();
-        Player->Client_PlayWorldSoundAtLocation(SeatExitSound, SoundLocation);
+        Player->PlayWorldSoundForAllPlayers(SeatExitSound, SoundLocation);
     }
 }
 

@@ -820,7 +820,7 @@ void AEMROxygenMachine::PlayBlockedMaskPlacementFeedback(AEMRPlayerCharacter* Pl
         return;
     }
 
-    Player->Client_PlayWorldSoundAtLocation(MaskPlacementBlockedSound, GetActorLocation());
+    Player->PlayWorldSoundForAllPlayers(MaskPlacementBlockedSound, GetActorLocation());
 }
 
 void AEMROxygenMachine::CancelTreatment()

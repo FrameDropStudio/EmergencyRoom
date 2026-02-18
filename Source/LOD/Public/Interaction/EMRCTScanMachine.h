@@ -153,11 +153,11 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|Patient")
     TObjectPtr<UAnimMontage> PatientEnterTableMontage = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag SuccessCueTag;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|Audio")
+    TObjectPtr<USoundBase> SuccessSound = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag FailureCueTag;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan|Audio")
+    TObjectPtr<USoundBase> FailureSound = nullptr;
 
     UPROPERTY(ReplicatedUsing = OnRep_CurrentOperator, VisibleAnywhere, Category = "EMR|CTScan|State")
     TObjectPtr<AEMRPlayerCharacter> CurrentOperator = nullptr;
@@ -218,6 +218,9 @@ protected:
 
     UFUNCTION(NetMulticast, Reliable)
     void Multicast_StopPatientEnterMontage(AEMRPatient* Patient);
+
+    UFUNCTION(NetMulticast, Unreliable)
+    void Multicast_PlayResultSound(USoundBase* Sound, FVector Location);
 
 private:
     void LockOperator(AEMRPlayerCharacter* Player);

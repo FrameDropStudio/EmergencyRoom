@@ -167,8 +167,8 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Patient")
     TObjectPtr<UAnimMontage> PatientEnterTableMontage = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag TargetFoundCueTag;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Audio")
+    TObjectPtr<USoundBase> TargetFoundSound = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Cue", meta = (ClampMin = "0.0"))
     float TargetFoundCueDuration = 0.75f;
@@ -241,6 +241,9 @@ protected:
 
     UFUNCTION(NetMulticast, Reliable)
     void Multicast_StopPatientEnterMontage(AEMRPatient* Patient);
+
+    UFUNCTION(NetMulticast, Unreliable)
+    void Multicast_PlayWorldSoundAtLocation(USoundBase* Sound, FVector_NetQuantize Location);
 
 private:
     void SeatOperator(AEMRPlayerCharacter* Player);

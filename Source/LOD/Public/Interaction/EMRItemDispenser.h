@@ -89,11 +89,6 @@ public:
     bool IsResetButtonComponent(const UPrimitiveComponent* Component) const;
     bool IsIncreaseButtonComponent(const UPrimitiveComponent* Component) const;
     bool IsDecreaseButtonComponent(const UPrimitiveComponent* Component) const;
-    USoundBase* GetDigitButtonPressSound() const { return DigitButtonPressSound; }
-    USoundBase* GetConfirmButtonPressSound() const { return ConfirmButtonPressSound; }
-    USoundBase* GetResetButtonPressSound() const { return ResetButtonPressSound; }
-    USoundBase* GetIncreaseButtonPressSound() const { return IncreaseButtonPressSound; }
-    USoundBase* GetDecreaseButtonPressSound() const { return DecreaseButtonPressSound; }
 
 protected:
     virtual void BeginPlay() override;
@@ -141,11 +136,11 @@ protected:
     UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Order", meta = (ClampMin = "1", ClampMax = "20"))
     int32 MaxOrderQuantity = 20;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Dispenser|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag SuccessCueTag;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Dispenser|Audio")
+    TObjectPtr<USoundBase> SuccessResultSound = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Dispenser|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag FailureCueTag;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Dispenser|Audio")
+    TObjectPtr<USoundBase> FailureResultSound = nullptr;
 
     UPROPERTY(EditAnywhere, Category = "EMR|Dispenser|Tray")
     FVector TrayLiftOffset = FVector(0.f, 0.f, 25.f);
@@ -249,6 +244,9 @@ protected:
     UFUNCTION(NetMulticast, Unreliable)
     void Multicast_PlayDispenseStartSound();
 
+    UFUNCTION(NetMulticast, Unreliable)
+    void Multicast_PlayButtonPressSound(EEMRItemDispenserButtonType ButtonType);
+
 private:
     TArray<int32> CurrentInputDigits;
     TMap<int32, FTransform> DigitButtonStartTransforms;
@@ -300,7 +298,8 @@ private:
     void BeginDispensingOrder(AEMRPlayerCharacter* InInstigator);
     void HandleDispenseTick();
     void FinishOrder();
-    void PlayResultCue(bool bSuccess, AEMRPlayerCharacter* InInstigator);
+    void PlayResultCue(bool bSuccess);
+    USoundBase* ResolveButtonPressSound(EEMRItemDispenserButtonType ButtonType) const;
     void HandleConfirmButtonRelease();
     void HandleResetButtonRelease();
     void HandleIncreaseButtonRelease();

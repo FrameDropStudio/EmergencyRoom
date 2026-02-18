@@ -192,6 +192,28 @@ namespace
             return TEXT("Unknown");
         }
     }
+
+    void PlayWorldSoundForPlayers(
+        UWorld* World,
+        USoundBase* Sound,
+        const FVector& SoundLocation)
+    {
+        if (!World || !Sound)
+        {
+            return;
+        }
+
+        for (TActorIterator<AEMRPlayerCharacter> It(World); It; ++It)
+        {
+            AEMRPlayerCharacter* TargetPlayer = *It;
+            if (!TargetPlayer)
+            {
+                continue;
+            }
+
+            TargetPlayer->Client_PlayWorldSoundAtLocation(Sound, SoundLocation);
+        }
+    }
 }
 
 static const TCHAR* GetNetModeLabel(ENetMode NetMode)
@@ -214,7 +236,6 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
     PrimaryActorTick.bCanEverTick = true;
     PrimaryActorTick.TickGroup = TG_PostPhysics;
     SetActorTickEnabled(false);
-    WatchSpecialEventAlertCueTag = EMRTags::GameplayCue::Watch::SpecialEventAlert;
 
     // Character won't follow camera movement
     bUseControllerRotationYaw = false;
@@ -2316,6 +2337,16 @@ void AEMRPlayerCharacter::Server_HandleConfirmInteraction_Implementation(const F
     GameplayEventInterface->SendGameplayEvent(InteractionData.EventTag, InteractionData);
 }
 
+void AEMRPlayerCharacter::Server_PlayWatchSoundForAllPlayers_Implementation(USoundBase* Sound, FVector_NetQuantize SoundLocation)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    PlayWorldSoundForAllPlayers(Sound, SoundLocation);
+}
+
 void AEMRPlayerCharacter::Server_NotifyUltrasoundCompletionCueFinished_Implementation(AEMRUltrasoundMachine* Machine, bool bCanceled)
 {
     if (!HasAuthority() || !Machine)
@@ -2331,69 +2362,6 @@ void AEMRPlayerCharacter::Server_NotifyUltrasoundCompletionCueFinished_Implement
     Machine->HandleCompletionCueFinished(this, bCanceled);
 }
 
-void AEMRPlayerCharacter::Client_PlayItemInteractionSound_Implementation(AEMRItemActor* ItemActor, bool bPickup)
-{
-    if (!IsLocallyControlled() || !ItemActor)
-    {
-        return;
-    }
-
-    USoundBase* InteractionSound = bPickup
-        ? ItemActor->GetPickupInteractionSound()
-        : ItemActor->GetPutDownInteractionSound();
-    if (InteractionSound)
-    {
-        UGameplayStatics::PlaySound2D(this, InteractionSound);
-    }
-}
-
-void AEMRPlayerCharacter::Client_PlayItemUseSound_Implementation(USoundBase* Sound)
-{
-    if (!IsLocallyControlled() || !Sound)
-    {
-        return;
-    }
-
-    UGameplayStatics::PlaySound2D(this, Sound);
-}
-
-void AEMRPlayerCharacter::Client_PlayItemDispenserButtonPressSound_Implementation(
-    AEMRItemDispenser* Dispenser,
-    EEMRItemDispenserButtonType ButtonType)
-{
-    if (!IsLocallyControlled() || !Dispenser)
-    {
-        return;
-    }
-
-    USoundBase* ButtonPressSound = nullptr;
-    switch (ButtonType)
-    {
-    case EEMRItemDispenserButtonType::Digit:
-        ButtonPressSound = Dispenser->GetDigitButtonPressSound();
-        break;
-    case EEMRItemDispenserButtonType::Confirm:
-        ButtonPressSound = Dispenser->GetConfirmButtonPressSound();
-        break;
-    case EEMRItemDispenserButtonType::Reset:
-        ButtonPressSound = Dispenser->GetResetButtonPressSound();
-        break;
-    case EEMRItemDispenserButtonType::Increase:
-        ButtonPressSound = Dispenser->GetIncreaseButtonPressSound();
-        break;
-    case EEMRItemDispenserButtonType::Decrease:
-        ButtonPressSound = Dispenser->GetDecreaseButtonPressSound();
-        break;
-    default:
-        break;
-    }
-
-    if (ButtonPressSound)
-    {
-        UGameplayStatics::PlaySound2D(this, ButtonPressSound);
-    }
-}
-
 void AEMRPlayerCharacter::Client_PlayWorldSoundAtLocation_Implementation(USoundBase* Sound, FVector_NetQuantize Location)
 {
     if (!IsLocallyControlled() || !Sound)
@@ -2402,6 +2370,16 @@ void AEMRPlayerCharacter::Client_PlayWorldSoundAtLocation_Implementation(USoundB
     }
 
     UGameplayStatics::PlaySoundAtLocation(this, Sound, Location);
+}
+
+void AEMRPlayerCharacter::PlayWorldSoundForAllPlayers(USoundBase* Sound, FVector_NetQuantize Location) const
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    PlayWorldSoundForPlayers(GetWorld(), Sound, Location);
 }
 
 
@@ -4123,69 +4101,49 @@ void AEMRPlayerCharacter::HandleWatchSpecialEventPhaseChanged(
 
 void AEMRPlayerCharacter::PlayWatchOvertimeCue()
 {
-	UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
-	if (!ASC)
-	{
-		return;
-	}
+    if (!WatchOvertimeSound)
+    {
+        return;
+    }
 
-	FGameplayCueParameters CueParams;
-	if (USceneComponent* CueSource = WatchWidgetComponent ? Cast<USceneComponent>(WatchWidgetComponent) : ThirdPersonWatchMesh.Get())
-	{
-		CueParams.Location = CueSource->GetComponentLocation();
-	}
-	else
-	{
-		CueParams.Location = GetActorLocation();
-	}
-	CueParams.SourceObject = this;
-	CueParams.EffectCauser = this;
+    const FVector SoundLocation = (WatchWidgetComponent
+        ? WatchWidgetComponent->GetComponentLocation()
+        : (ThirdPersonWatchMesh ? ThirdPersonWatchMesh->GetComponentLocation() : GetActorLocation()));
 
-	ASC->ExecuteGameplayCue(EMRTags::GameplayCue::Watch::Overtime, CueParams);
+    if (!HasAuthority())
+    {
+        if (IsLocallyControlled())
+        {
+            Server_PlayWatchSoundForAllPlayers(WatchOvertimeSound, SoundLocation);
+        }
+        return;
+    }
+
+    PlayWorldSoundForAllPlayers(WatchOvertimeSound, SoundLocation);
 }
 
 void AEMRPlayerCharacter::PlayWatchSpecialEventAlertCue()
 {
-	UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
-	if (!ASC)
-	{
-		UE_LOG(LogTemp, Error, TEXT("[WatchSpecialEventCue] Cannot execute cue: AbilitySystemComponent is null on %s."), *GetNameSafe(this));
-		return;
-	}
+    const FVector SoundLocation = (WatchWidgetComponent
+        ? WatchWidgetComponent->GetComponentLocation()
+        : (ThirdPersonWatchMesh ? ThirdPersonWatchMesh->GetComponentLocation() : GetActorLocation()));
 
-	FGameplayCueParameters CueParams;
-	if (USceneComponent* CueSource = WatchWidgetComponent ? Cast<USceneComponent>(WatchWidgetComponent) : ThirdPersonWatchMesh.Get())
-	{
-		CueParams.Location = CueSource->GetComponentLocation();
-	}
-	else
-	{
-		CueParams.Location = GetActorLocation();
-	}
-	CueParams.SourceObject = this;
-	CueParams.EffectCauser = this;
+    if (!WatchSpecialEventAlertSound)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[WatchSpecialEventCue] Missing WatchSpecialEventAlertSound on %s"), *GetNameSafe(this));
+        return;
+    }
 
-	const FGameplayTag CueTag = WatchSpecialEventAlertCueTag.IsValid()
-		? WatchSpecialEventAlertCueTag
-		: EMRTags::GameplayCue::Watch::SpecialEventAlert;
+    if (!HasAuthority())
+    {
+        if (IsLocallyControlled())
+        {
+            Server_PlayWatchSoundForAllPlayers(WatchSpecialEventAlertSound, SoundLocation);
+        }
+        return;
+    }
 
-	if (!CueTag.IsValid())
-	{
-		UE_LOG(LogTemp, Error, TEXT("[WatchSpecialEventCue] Cannot execute cue: cue tag is invalid on %s."), *GetNameSafe(this));
-		return;
-	}
-
-	UE_LOG(
-		LogTemp,
-		Warning,
-		TEXT("[WatchSpecialEventCue] ExecuteGameplayCue Tag=%s Location=(%.1f, %.1f, %.1f) LookingAtWatch=%d"),
-		*CueTag.ToString(),
-		CueParams.Location.X,
-		CueParams.Location.Y,
-		CueParams.Location.Z,
-		bLookingAtWatch ? 1 : 0);
-
-	ASC->ExecuteGameplayCue(CueTag, CueParams);
+    PlayWorldSoundForAllPlayers(WatchSpecialEventAlertSound, SoundLocation);
 }
 
 void AEMRPlayerCharacter::HandleHubTabletRunPhaseChanged(EER_RunPhase NewPhase, EER_RunPhase PreviousPhase)
@@ -4244,11 +4202,6 @@ bool AEMRPlayerCharacter::TryHandleUltrasoundSliderSelect(EAbilityInputID Abilit
             Hit.Distance);
         if (SliderIndex != INDEX_NONE)
         {
-            if (SliderIndex == Machine->GetActiveSliderIndex())
-            {
-                Machine->PlayLocalSliderSelectFeedback();
-            }
-
             UE_LOG(LogTemp, Log, TEXT("[UltrasoundSliderSelect] Sending slider select to server player=%s machine=%s sliderIndex=%d"),
                 *GetNameSafe(this),
                 *GetNameSafe(Machine),

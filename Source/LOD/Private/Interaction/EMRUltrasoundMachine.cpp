@@ -17,7 +17,6 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/WidgetComponent.h"
 #include "Data/EMRUltrasoundTargetData.h"
-#include "Engine/Attenuation.h"
 #include "Engine/DataTable.h"
 #include "Framework/EMRAssetManager.h"
 #include "GAS/EMRTags.h"
@@ -85,7 +84,6 @@ AEMRUltrasoundMachine::AEMRUltrasoundMachine()
     MovementLoopAudioComponent->SetupAttachment(ProbeMesh);
     MovementLoopAudioComponent->bAutoActivate = false;
     MovementLoopAudioComponent->bAllowSpatialization = true;
-    MovementLoopAudioComponent->bOverrideAttenuation = true;
 
     MonitorScreenMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MonitorScreenMesh"));
     MonitorScreenMesh->SetupAttachment(GetRootComponent());
@@ -146,11 +144,6 @@ void AEMRUltrasoundMachine::BeginPlay()
     if (MovementLoopAudioComponent)
     {
         MovementLoopAudioComponent->SetSound(MovementLoopSound);
-        MovementLoopAudioComponent->bOverrideAttenuation = true;
-        MovementLoopAudioComponent->AttenuationOverrides.bAttenuate = true;
-        MovementLoopAudioComponent->AttenuationOverrides.AttenuationShape = EAttenuationShape::Sphere;
-        MovementLoopAudioComponent->AttenuationOverrides.AttenuationShapeExtents = FVector(MovementLoopHearRadius);
-        MovementLoopAudioComponent->AttenuationOverrides.FalloffDistance = 0.0f;
     }
 
     // Use the placed/editor knob transforms as runtime base rotations.
@@ -382,6 +375,7 @@ void AEMRUltrasoundMachine::SetActiveSlider(AEMRPlayerCharacter* Player, int32 S
     const int32 NewIndex = FMath::Clamp(SliderIndex, 0, 2);
     if (ActiveSliderIndex == NewIndex)
     {
+        Multicast_PlaySliderSelectSound();
         UE_LOG(LogTemp, Log, TEXT("[UltrasoundSliderSelect] Slider already active machine=%s player=%s index=%d"),
             *GetNameSafe(this),
             *GetNameSafe(Player),
@@ -390,10 +384,7 @@ void AEMRUltrasoundMachine::SetActiveSlider(AEMRPlayerCharacter* Player, int32 S
     }
 
     ActiveSliderIndex = NewIndex;
-    if (Player->IsLocallyControlled())
-    {
-        PlayLocalSliderSelectSound();
-    }
+    Multicast_PlaySliderSelectSound();
     UE_LOG(LogTemp, Log, TEXT("[UltrasoundSliderSelect] Activated slider machine=%s player=%s index=%d"),
         *GetNameSafe(this),
         *GetNameSafe(Player),
@@ -458,10 +449,6 @@ void AEMRUltrasoundMachine::OnRep_ActiveSlider()
 {
     UpdateScreenMaterial();
     UpdateSliderWidgetState();
-    if (bProbeLocked && CurrentOperator && CurrentOperator->IsLocallyControlled())
-    {
-        PlayLocalSliderSelectSound();
-    }
 }
 
 void AEMRUltrasoundMachine::OnRep_ActivePathology()
@@ -1225,17 +1212,7 @@ void AEMRUltrasoundMachine::ValidateProbeTarget()
         ProbeWorldRotation = MakeProbeSurfaceRotation(AnchorTransform, SurfaceNormal);
         ApplyProbeTransform();
         ForceNetUpdate();
-        if (TargetFoundCueTag.IsValid())
-        {
-            if (UAbilitySystemComponent* ASC = CurrentPatient ? CurrentPatient->GetAbilitySystemComponent() : nullptr)
-            {
-                FGameplayCueParameters CueParams;
-                CueParams.Location = GetActorLocation();
-                CueParams.SourceObject = this;
-                CueParams.EffectCauser = this;
-                ASC->ExecuteGameplayCue(TargetFoundCueTag, CueParams);
-            }
-        }
+        Multicast_PlayWorldSoundAtLocation(TargetFoundSound, GetActorLocation());
         if (bUltrasoundTraceDebug)
         {
             UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Probe locked at %s"), *ProbeWorldLocation.ToCompactString());
@@ -1368,7 +1345,7 @@ void AEMRUltrasoundMachine::TryCompleteExam()
 
     if (bHasMorePathologies)
     {
-        if (CompletionCueTag.IsValid() && CurrentOperator)
+        if (CompletionSound && CurrentOperator)
         {
             if (BeginCompletionCue(CurrentOperator))
             {
@@ -1414,7 +1391,7 @@ void AEMRUltrasoundMachine::TryCompleteExam()
 
     bCompletionPending = false;
 
-    if (CompletionCueTag.IsValid() && CurrentOperator)
+    if (CompletionSound && CurrentOperator)
     {
         if (BeginCompletionCue(CurrentOperator))
         {
@@ -1443,8 +1420,7 @@ bool AEMRUltrasoundMachine::BeginCompletionCue(AEMRPlayerCharacter* Operator)
         return false;
     }
 
-    UAbilitySystemComponent* PatientASC = CurrentPatient ? CurrentPatient->GetAbilitySystemComponent() : nullptr;
-    if (!PatientASC || !CompletionCueTag.IsValid())
+    if (!CompletionSound)
     {
         return false;
     }
@@ -1452,11 +1428,8 @@ bool AEMRUltrasoundMachine::BeginCompletionCue(AEMRPlayerCharacter* Operator)
     bCompletionCueActive = true;
     CompletionCueOperator = Operator;
 
-    FGameplayCueParameters CueParams;
-    CueParams.Location = CurrentPatient ? CurrentPatient->GetActorLocation() : GetActorLocation();
-    CueParams.SourceObject = this;
-    CueParams.EffectCauser = this;
-    PatientASC->ExecuteGameplayCue(CompletionCueTag, CueParams);
+    const FVector SoundLocation = CurrentPatient ? CurrentPatient->GetActorLocation() : GetActorLocation();
+    Multicast_PlayWorldSoundAtLocation(CompletionSound, SoundLocation);
 
     if (CompletionCueDuration <= KINDA_SMALL_NUMBER)
     {
@@ -1481,14 +1454,6 @@ void AEMRUltrasoundMachine::HandleCompletionCueFinished(AEMRPlayerCharacter* Ope
     }
 
     GetWorldTimerManager().ClearTimer(CompletionCueTimer);
-
-    if (CompletionCueTag.IsValid())
-    {
-        if (UAbilitySystemComponent* PatientASC = CurrentPatient ? CurrentPatient->GetAbilitySystemComponent() : nullptr)
-        {
-            PatientASC->RemoveGameplayCue(CompletionCueTag);
-        }
-    }
 
     bCompletionCueActive = false;
     CompletionCueOperator.Reset();
@@ -1522,15 +1487,6 @@ void AEMRUltrasoundMachine::ResetExamState(bool bKeepOperator)
     if (bCompletionCueActive)
     {
         GetWorldTimerManager().ClearTimer(CompletionCueTimer);
-        if (CompletionCueTag.IsValid())
-        {
-            if (UAbilitySystemComponent* PatientASC = CachedAssignedPatient.IsValid()
-                ? CachedAssignedPatient->GetAbilitySystemComponent()
-                : nullptr)
-            {
-                PatientASC->RemoveGameplayCue(CompletionCueTag);
-            }
-        }
         bCompletionCueActive = false;
         CompletionCueOperator.Reset();
     }
@@ -2183,11 +2139,6 @@ int32 AEMRUltrasoundMachine::GetSliderKnobIndexForComponent(const UPrimitiveComp
     return INDEX_NONE;
 }
 
-void AEMRUltrasoundMachine::PlayLocalSliderSelectFeedback() const
-{
-    PlayLocalSliderSelectSound();
-}
-
 void AEMRUltrasoundMachine::InitializeSliderIndicatorMaterials()
 {
     SliderIndicatorMIDs.Reset();
@@ -2241,11 +2192,6 @@ void AEMRUltrasoundMachine::ResetSliderTargetReachedState()
 
 void AEMRUltrasoundMachine::HandleLocalSliderTargetReachedSounds()
 {
-    if (!CurrentOperator || !CurrentOperator->IsLocallyControlled())
-    {
-        return;
-    }
-
     if (!bProbeLocked || !ActivePathologyTag.IsValid())
     {
         return;
@@ -2266,9 +2212,42 @@ void AEMRUltrasoundMachine::HandleLocalSliderTargetReachedSounds()
         if (IsSliderLocked(Index))
         {
             SliderTargetReachedPlayed[Index] = true;
-            PlayLocalSliderTargetReachedSound();
+            if (HasAuthority())
+            {
+                Multicast_PlaySliderTargetReachedSound();
+            }
         }
     }
+}
+
+void AEMRUltrasoundMachine::Multicast_PlaySliderSelectSound_Implementation()
+{
+    if (GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    PlayLocalSliderSelectSound();
+}
+
+void AEMRUltrasoundMachine::Multicast_PlaySliderTargetReachedSound_Implementation()
+{
+    if (GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    PlayLocalSliderTargetReachedSound();
+}
+
+void AEMRUltrasoundMachine::Multicast_PlayWorldSoundAtLocation_Implementation(USoundBase* Sound, FVector_NetQuantize Location)
+{
+    if (GetNetMode() == NM_DedicatedServer || !Sound)
+    {
+        return;
+    }
+
+    UGameplayStatics::PlaySoundAtLocation(this, Sound, Location);
 }
 
 void AEMRUltrasoundMachine::PlayLocalSliderSelectSound() const

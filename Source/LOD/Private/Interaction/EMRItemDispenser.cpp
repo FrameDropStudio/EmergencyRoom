@@ -1,6 +1,5 @@
 ﻿#include "Interaction/EMRItemDispenser.h"
 
-#include "AbilitySystemComponent.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
 #include "Components/SceneComponent.h"
 #include "Components/PrimitiveComponent.h"
@@ -9,8 +8,8 @@
 #include "Data/EMREconomySystemGenerics.h"
 #include "Framework/EMRAssetManager.h"
 #include "Framework/EMRNightShiftGameState.h"
-#include "GAS/EMRTags.h"
 #include "GAS/Attributes/EMRTeamAttributeSet.h"
+#include "GAS/EMRTags.h"
 #include "Interaction/EMRInteractableComponent.h"
 #include "LOD/EMRCollisionChannels.h"
 #include "Net/UnrealNetwork.h"
@@ -19,6 +18,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "UI/Interaction/EMRItemDispenserOrderWidget.h"
 #include "UI/Interaction/EMRItemDispenserSlotWidget.h"
+#include "EngineUtils.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
 
@@ -85,8 +85,6 @@ AEMRItemDispenser::AEMRItemDispenser()
     OrderSummaryWidget->SetGenerateOverlapEvents(false);
     OrderSummaryWidget->SetWindowFocusable(false);
 
-    SuccessCueTag = EMRTags::GameplayCue::ItemDispenser::Success;
-    FailureCueTag = EMRTags::GameplayCue::ItemDispenser::Failure;
 }
 
 void AEMRItemDispenser::Tick(float DeltaSeconds)
@@ -218,10 +216,7 @@ void AEMRItemDispenser::HandleDigitPressed(int32 Digit, AEMRPlayerCharacter* InI
     ApplyDigitButtonState(Digit, true);
     RefreshDisplayedTotalCostFromInput();
 
-    if (InInstigator)
-    {
-        InInstigator->Client_PlayItemDispenserButtonPressSound(this, EEMRItemDispenserButtonType::Digit);
-    }
+    Multicast_PlayButtonPressSound(EEMRItemDispenserButtonType::Digit);
 }
 
 void AEMRItemDispenser::HandleConfirmPressed(AEMRPlayerCharacter* InInstigator)
@@ -264,10 +259,7 @@ void AEMRItemDispenser::HandleConfirmPressed(AEMRPlayerCharacter* InInstigator)
         }
     }
 
-    if (InInstigator)
-    {
-        InInstigator->Client_PlayItemDispenserButtonPressSound(this, EEMRItemDispenserButtonType::Confirm);
-    }
+    Multicast_PlayButtonPressSound(EEMRItemDispenserButtonType::Confirm);
 
     int32 SlotIndex = INDEX_NONE;
     const bool bResolvedSlot = TryResolveSlotFromInput(SlotIndex) && Slots.IsValidIndex(SlotIndex);
@@ -278,7 +270,7 @@ void AEMRItemDispenser::HandleConfirmPressed(AEMRPlayerCharacter* InInstigator)
         UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Confirm failed: invalid code (resolved=%d)"),
             *GetNameSafe(this),
             SlotIndex);
-        PlayResultCue(false, InInstigator);
+        PlayResultCue(false);
         return;
     }
 
@@ -288,7 +280,7 @@ void AEMRItemDispenser::HandleConfirmPressed(AEMRPlayerCharacter* InInstigator)
         UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Confirm failed: missing item data/class for slot %d"),
             *GetNameSafe(this),
             SlotIndex);
-        PlayResultCue(false, InInstigator);
+        PlayResultCue(false);
         return;
     }
 
@@ -341,10 +333,7 @@ void AEMRItemDispenser::HandleResetPressed(AEMRPlayerCharacter* InInstigator)
         }
     }
 
-    if (InInstigator)
-    {
-        InInstigator->Client_PlayItemDispenserButtonPressSound(this, EEMRItemDispenserButtonType::Reset);
-    }
+    Multicast_PlayButtonPressSound(EEMRItemDispenserButtonType::Reset);
 
     if (OrderState == EEMRItemDispenserOrderState::Selected)
     {
@@ -397,10 +386,7 @@ void AEMRItemDispenser::HandleIncreasePressed(AEMRPlayerCharacter* InInstigator)
         }
     }
 
-    if (InInstigator)
-    {
-        InInstigator->Client_PlayItemDispenserButtonPressSound(this, EEMRItemDispenserButtonType::Increase);
-    }
+    Multicast_PlayButtonPressSound(EEMRItemDispenserButtonType::Increase);
     UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Quantity increased to %d"), *GetNameSafe(this), SelectedQuantity);
 }
 
@@ -444,10 +430,7 @@ void AEMRItemDispenser::HandleDecreasePressed(AEMRPlayerCharacter* InInstigator)
         }
     }
 
-    if (InInstigator)
-    {
-        InInstigator->Client_PlayItemDispenserButtonPressSound(this, EEMRItemDispenserButtonType::Decrease);
-    }
+    Multicast_PlayButtonPressSound(EEMRItemDispenserButtonType::Decrease);
     UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Quantity decreased to %d"), *GetNameSafe(this), SelectedQuantity);
 }
 
@@ -599,6 +582,22 @@ void AEMRItemDispenser::Multicast_PlayDispenseStartSound_Implementation()
 
     const FVector SoundLocation = TrayItemAnchor ? TrayItemAnchor->GetComponentLocation() : GetActorLocation();
     UGameplayStatics::PlaySoundAtLocation(this, DispenseStartSound, SoundLocation);
+}
+
+void AEMRItemDispenser::Multicast_PlayButtonPressSound_Implementation(EEMRItemDispenserButtonType ButtonType)
+{
+    if (GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    USoundBase* ButtonSound = ResolveButtonPressSound(ButtonType);
+    if (!ButtonSound)
+    {
+        return;
+    }
+
+    UGameplayStatics::PlaySoundAtLocation(this, ButtonSound, GetActorLocation());
 }
 
 void AEMRItemDispenser::CacheButtonTransforms()
@@ -1227,7 +1226,7 @@ void AEMRItemDispenser::BeginDispensingOrder(AEMRPlayerCharacter* InInstigator)
     if (!ItemData || !ItemData->GetWorldItemClass())
     {
         UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Dispense failed: missing item data/class"), *GetNameSafe(this));
-        PlayResultCue(false, InInstigator);
+        PlayResultCue(false);
         return;
     }
 
@@ -1235,7 +1234,7 @@ void AEMRItemDispenser::BeginDispensingOrder(AEMRPlayerCharacter* InInstigator)
     if (!TrySpendMoney(Cost, this))
     {
         UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Dispense failed: spend money cost=%.2f"), *GetNameSafe(this), Cost);
-        PlayResultCue(false, InInstigator);
+        PlayResultCue(false);
         return;
     }
 
@@ -1252,7 +1251,7 @@ void AEMRItemDispenser::BeginDispensingOrder(AEMRPlayerCharacter* InInstigator)
     UpdateOrderSummaryWidget();
     UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s OrderState=Dispensing remaining=%d"), *GetNameSafe(this), RemainingSpawnCount);
 
-    PlayResultCue(true, InInstigator);
+    PlayResultCue(true);
 
     if (UWorld* World = GetWorld())
     {
@@ -1331,31 +1330,54 @@ void AEMRItemDispenser::FinishOrder()
     ResetInputDigits();
 }
 
-void AEMRItemDispenser::PlayResultCue(bool bSuccess, AEMRPlayerCharacter* InInstigator)
+void AEMRItemDispenser::PlayResultCue(bool bSuccess)
 {
-    if (!InInstigator)
+    if (!HasAuthority())
     {
         return;
     }
 
-    UAbilitySystemComponent* ASC = InInstigator->GetAbilitySystemComponent();
-    if (!ASC)
+    USoundBase* ResultSound = bSuccess ? SuccessResultSound : FailureResultSound;
+    if (!ResultSound)
     {
         return;
     }
 
-    const FGameplayTag CueTag = bSuccess ? SuccessCueTag : FailureCueTag;
-    if (!CueTag.IsValid())
+    UWorld* World = GetWorld();
+    if (!World)
     {
         return;
     }
 
-    FGameplayCueParameters CueParams;
-    CueParams.Instigator = InInstigator;
-    CueParams.SourceObject = this;
-    CueParams.EffectCauser = this;
-    CueParams.Location = GetActorLocation();
-    ASC->ExecuteGameplayCue(CueTag, CueParams);
+    for (TActorIterator<AEMRPlayerCharacter> It(World); It; ++It)
+    {
+        AEMRPlayerCharacter* Player = *It;
+        if (!Player)
+        {
+            continue;
+        }
+
+        Player->Client_PlayWorldSoundAtLocation(ResultSound, GetActorLocation());
+    }
+}
+
+USoundBase* AEMRItemDispenser::ResolveButtonPressSound(EEMRItemDispenserButtonType ButtonType) const
+{
+    switch (ButtonType)
+    {
+    case EEMRItemDispenserButtonType::Digit:
+        return DigitButtonPressSound;
+    case EEMRItemDispenserButtonType::Confirm:
+        return ConfirmButtonPressSound;
+    case EEMRItemDispenserButtonType::Reset:
+        return ResetButtonPressSound;
+    case EEMRItemDispenserButtonType::Increase:
+        return IncreaseButtonPressSound;
+    case EEMRItemDispenserButtonType::Decrease:
+        return DecreaseButtonPressSound;
+    default:
+        return nullptr;
+    }
 }
 
 void AEMRItemDispenser::HandleIncreaseButtonRelease()

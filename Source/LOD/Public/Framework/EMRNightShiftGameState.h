@@ -222,6 +222,9 @@ public:
     bool IsNightShiftFailedByReputation() const { return bNightShiftFailedByReputation; }
     void SetReputationLockedAtZero(bool bLocked);
     bool IsReputationLockedAtZero() const { return bReputationLockedAtZero; }
+    void SetReputationFrozen(bool bFrozen, float InFrozenReputation);
+    bool IsReputationFrozen() const { return bReputationFrozen; }
+    float GetFrozenReputation() const { return FrozenReputation; }
     void ResetNightShiftEndState();
     void ResetNightShiftOvertimeProgress();
     void SetAvailableNextNightShifts(const TArray<UEMRNightShiftDefinition*>& NewList);
@@ -340,6 +343,12 @@ private:
 
     UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     bool bReputationLockedAtZero = false;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+    bool bReputationFrozen = false;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+    float FrozenReputation = 0.f;
 
     /** Seconds elapsed since overtime started. Resets when overtime ends. */
     UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))

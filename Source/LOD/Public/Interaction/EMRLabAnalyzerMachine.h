@@ -161,11 +161,11 @@ protected:
     UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Tube")
     FVector TubeSpawnFallbackOffset = FVector(60.0f, 0.0f, 0.0f);
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag UnbalancedCueTag;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Audio")
+    TObjectPtr<USoundBase> UnbalancedSound = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag CompletedCueTag;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Audio")
+    TObjectPtr<USoundBase> CompletedSound = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Timing", meta = (ClampMin = "0.1"))
     float SpinDuration = 3.0f;
@@ -185,32 +185,29 @@ protected:
     UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Spin", meta = (ClampMin = "0.0"))
     float RotorDegreesPerSecond = 720.0f;
 
-    UPROPERTY(EditAnywhere, Category = "EMR|LabAnalyzer|Cue", meta = (ClampMin = "0.0"))
-    float CueRadius = 2000.0f;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Audio")
+    TObjectPtr<USoundBase> LidOpenSound = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag LidOpenCueTag;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Audio")
+    TObjectPtr<USoundBase> LidCloseSound = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag LidCloseCueTag;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Audio")
+    TObjectPtr<USoundBase> TestButtonSound = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag TestButtonCueTag;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Audio")
+    TObjectPtr<USoundBase> StartAcceptedSound = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag StartAcceptedCueTag;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Audio")
+    TObjectPtr<USoundBase> StartRejectedSound = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag StartRejectedCueTag;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Audio")
+    TObjectPtr<USoundBase> RunningSound = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag RunningCueTag;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Audio")
+    TObjectPtr<USoundBase> TrashPatientTubeSound = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag TrashPatientTubeCueTag;
-
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag TrashBalanceTubeRejectedCueTag;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|LabAnalyzer|Audio")
+    TObjectPtr<USoundBase> TrashBalanceTubeRejectedSound = nullptr;
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|LabAnalyzer|Components")
     TObjectPtr<UWidgetComponent> StartValidationErrorWidgetComponent = nullptr;
@@ -300,7 +297,7 @@ private:
     int32 FindAvailableSlotIndex() const;
     void AssignTubeToSlot(AEMRLabAnalyzerTube* Tube, int32 SlotIndex);
     void RemoveTubeFromSlot(AEMRLabAnalyzerTube* Tube);
-    void PlayCue(AEMRPlayerCharacter* Player, const FGameplayTag& CueTag);
+    void PlayCue(AEMRPlayerCharacter* Player, USoundBase* Sound);
     void ApplyTestButtonColors();
     UStaticMeshComponent* ResolveLidMesh() const;
     void ApplyLidRotation();
@@ -312,7 +309,7 @@ private:
     void DetachSeatMeshToOriginal();
     void UpdateSeatMeshYawFromPlayer(float DeltaSeconds);
     void ApplySeatMeshYawOffset();
-    void PlayCueForNearbyPlayers(const FGameplayTag& CueTag);
+    void PlayCueForNearbyPlayers(USoundBase* Sound);
     void SetStartValidationError(EEMRLabAnalyzerStartValidationError NewError);
     void RefreshStartValidationErrorWidget();
     FGameplayTagContainer GetLabTestsForPatient(AEMRPatient* Patient, const FGameplayTag& ExamTag) const;

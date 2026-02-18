@@ -175,7 +175,15 @@ void UEMRCarryableComponent::NotifyCarrierLocalItemInteractionSound(bool bPickup
         return;
     }
 
-    CarrierCharacter->Client_PlayItemInteractionSound(ItemActor, bPickup);
+    USoundBase* InteractionSound = bPickup
+        ? ItemActor->GetPickupInteractionSound()
+        : ItemActor->GetPutDownInteractionSound();
+    if (!InteractionSound)
+    {
+        return;
+    }
+
+    CarrierCharacter->PlayWorldSoundForAllPlayers(InteractionSound, ItemActor->GetActorLocation());
 }
 
 void UEMRCarryableComponent::SetLockedInPlace(bool bLocked)

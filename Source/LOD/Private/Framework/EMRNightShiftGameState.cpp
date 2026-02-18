@@ -188,6 +188,8 @@ void AEMRNightShiftGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
     DOREPLIFETIME(ThisClass, bNightShiftTimeExpired);
     DOREPLIFETIME(ThisClass, bNightShiftFailedByReputation);
     DOREPLIFETIME(ThisClass, bReputationLockedAtZero);
+    DOREPLIFETIME(ThisClass, bReputationFrozen);
+    DOREPLIFETIME(ThisClass, FrozenReputation);
     DOREPLIFETIME(ThisClass, NightShiftOvertimeElapsedSeconds);
     DOREPLIFETIME(ThisClass, SpecialEventPhase);
     DOREPLIFETIME(ThisClass, ActiveSpecialEventId);
@@ -507,7 +509,28 @@ void AEMRNightShiftGameState::SetReputationLockedAtZero(bool bLocked)
         return;
     }
 
+    const bool bWasLockedAtZero = bReputationLockedAtZero;
     bReputationLockedAtZero = bLocked;
+
+    if (bLocked)
+    {
+        SetReputationFrozen(true, 0.f);
+    }
+    else if (bWasLockedAtZero && bReputationFrozen && FMath::IsNearlyZero(FrozenReputation))
+    {
+        SetReputationFrozen(false, 0.f);
+    }
+}
+
+void AEMRNightShiftGameState::SetReputationFrozen(const bool bFrozen, const float InFrozenReputation)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    bReputationFrozen = bFrozen;
+    FrozenReputation = bFrozen ? FMath::Clamp(InFrozenReputation, 0.f, 100.f) : 0.f;
 }
 
 void AEMRNightShiftGameState::ResetNightShiftEndState()
@@ -520,6 +543,7 @@ void AEMRNightShiftGameState::ResetNightShiftEndState()
     bNightShiftTimeExpired = false;
     bNightShiftFailedByReputation = false;
     bReputationLockedAtZero = false;
+    SetReputationFrozen(false, 0.f);
 }
 
 void AEMRNightShiftGameState::SetSpecialEventPhase(const EEMRSpecialEventPhase NewPhase, const FName EventId, const float PhaseServerTimestamp)

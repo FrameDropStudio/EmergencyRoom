@@ -1,6 +1,5 @@
 #include "Interaction/EMRLabAnalyzerMachine.h"
 
-#include "AbilitySystemComponent.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
 #include "Components/ArrowComponent.h"
@@ -279,7 +278,7 @@ void AEMRLabAnalyzerMachine::HandleStartButtonPressed(AEMRPlayerCharacter* Playe
         {
             SetStartValidationError(EEMRLabAnalyzerStartValidationError::LidOpen);
         }
-        PlayCueForNearbyPlayers(StartRejectedCueTag);
+        PlayCueForNearbyPlayers(StartRejectedSound);
         return;
     }
 
@@ -292,7 +291,7 @@ void AEMRLabAnalyzerMachine::HandleStartButtonPressed(AEMRPlayerCharacter* Playe
             bHasPatientTube ? TEXT("true") : TEXT("false"),
             InsertedTubes.Num());
         SetStartValidationError(EEMRLabAnalyzerStartValidationError::Unbalanced);
-        PlayCueForNearbyPlayers(StartRejectedCueTag);
+        PlayCueForNearbyPlayers(StartRejectedSound);
         return;
     }
 
@@ -302,8 +301,8 @@ void AEMRLabAnalyzerMachine::HandleStartButtonPressed(AEMRPlayerCharacter* Playe
     OnRep_SpinState();
     UpdateTubeInteractionLocks();
     ForceNetUpdate();
-    PlayCueForNearbyPlayers(StartAcceptedCueTag);
-    PlayCueForNearbyPlayers(RunningCueTag);
+    PlayCueForNearbyPlayers(StartAcceptedSound);
+    PlayCueForNearbyPlayers(RunningSound);
 
     if (UWorld* World = GetWorld())
     {
@@ -332,7 +331,7 @@ void AEMRLabAnalyzerMachine::HandleLidTogglePressed(AEMRPlayerCharacter* Player)
     bLidClosed = !bLidClosed;
     EMR_LAB_LOG(Log, "LidToggle nowClosed=%s", bLidClosed ? TEXT("true") : TEXT("false"));
     OnRep_LidState();
-    PlayCueForNearbyPlayers(bLidClosed ? LidCloseCueTag : LidOpenCueTag);
+    PlayCueForNearbyPlayers(bLidClosed ? LidCloseSound : LidOpenSound);
     UpdateTubeInteractionLocks();
     ForceNetUpdate();
 }
@@ -402,12 +401,12 @@ bool AEMRLabAnalyzerMachine::TryTrashTube(AEMRLabAnalyzerTube* Tube, AEMRPlayerC
 
 void AEMRLabAnalyzerMachine::PlayTrashAttemptCue(AEMRPlayerCharacter* Player, bool bBalanceTubeAttempt)
 {
-    const FGameplayTag CueTag = bBalanceTubeAttempt ? TrashBalanceTubeRejectedCueTag : TrashPatientTubeCueTag;
-    EMR_LAB_LOG(Log, "PlayTrashAttemptCue player=%s balanceAttempt=%s tag=%s",
+    USoundBase* Sound = bBalanceTubeAttempt ? TrashBalanceTubeRejectedSound : TrashPatientTubeSound;
+    EMR_LAB_LOG(Log, "PlayTrashAttemptCue player=%s balanceAttempt=%s sound=%s",
         *GetNameSafe(Player),
         bBalanceTubeAttempt ? TEXT("true") : TEXT("false"),
-        CueTag.IsValid() ? *CueTag.ToString() : TEXT("<invalid>"));
-    PlayCue(Player, CueTag);
+        *GetNameSafe(Sound));
+    PlayCue(Player, Sound);
 }
 
 bool AEMRLabAnalyzerMachine::IsStartButtonComponent(const UPrimitiveComponent* Component) const
@@ -864,7 +863,7 @@ void AEMRLabAnalyzerMachine::HandleSpinCompleted()
 
     SelectedTests.Reset();
     OnRep_SelectedTests();
-    PlayCueForNearbyPlayers(CompletedCueTag);
+    PlayCueForNearbyPlayers(CompletedSound);
     UpdateTubeInteractionLocks();
     ForceNetUpdate();
 }
@@ -1044,33 +1043,43 @@ void AEMRLabAnalyzerMachine::RemoveTubeFromSlot(AEMRLabAnalyzerTube* Tube)
     Tube->SetReplicateMovement(true);
 }
 
-void AEMRLabAnalyzerMachine::PlayCue(AEMRPlayerCharacter* Player, const FGameplayTag& CueTag)
+void AEMRLabAnalyzerMachine::PlayCue(AEMRPlayerCharacter* Player, USoundBase* Sound)
 {
-    if (!Player)
+    if (!HasAuthority())
     {
-        EMR_LAB_LOG(Warning, "PlayCue skipped: invalid player tag=%s", CueTag.IsValid() ? *CueTag.ToString() : TEXT("<invalid>"));
+        EMR_LAB_LOG(Warning, "PlayCue ignored: no authority instigator=%s", *GetNameSafe(Player));
         return;
     }
 
-    if (!CueTag.IsValid())
+    if (!Sound)
     {
-        EMR_LAB_LOG(Warning, "PlayCue skipped: invalid cue tag player=%s", *GetNameSafe(Player));
+        EMR_LAB_LOG(Warning, "PlayCue skipped: missing sound instigator=%s", *GetNameSafe(Player));
         return;
     }
 
-    if (UAbilitySystemComponent* ASC = Player->GetAbilitySystemComponent())
+    UWorld* World = GetWorld();
+    if (!World)
     {
-        FGameplayCueParameters CueParams;
-        CueParams.Location = GetActorLocation();
-        CueParams.SourceObject = this;
-        CueParams.EffectCauser = this;
-        ASC->ExecuteGameplayCue(CueTag, CueParams);
-        EMR_LAB_LOG(Log, "PlayCue executed player=%s tag=%s", *GetNameSafe(Player), *CueTag.ToString());
+        EMR_LAB_LOG(Warning, "PlayCue skipped: missing world sound=%s", *GetNameSafe(Sound));
+        return;
     }
-    else
+
+    const FVector SoundLocation = GetActorLocation();
+
+    for (TActorIterator<AEMRPlayerCharacter> It(World); It; ++It)
     {
-        EMR_LAB_LOG(Warning, "PlayCue skipped: missing ASC player=%s tag=%s", *GetNameSafe(Player), *CueTag.ToString());
+        AEMRPlayerCharacter* TargetPlayer = *It;
+        if (!TargetPlayer)
+        {
+            continue;
+        }
+
+        TargetPlayer->Client_PlayWorldSoundAtLocation(Sound, SoundLocation);
     }
+
+    EMR_LAB_LOG(Log, "PlayCue executed for all players instigator=%s sound=%s",
+        *GetNameSafe(Player),
+        *GetNameSafe(Sound));
 }
 
 void AEMRLabAnalyzerMachine::ApplyTestButtonColors()
@@ -1264,7 +1273,7 @@ void AEMRLabAnalyzerMachine::SeatOperator(AEMRPlayerCharacter* Player)
 
     if (SeatEnterSound)
     {
-        Player->Client_PlayWorldSoundAtLocation(SeatEnterSound, SeatTransform.GetLocation());
+        Player->PlayWorldSoundForAllPlayers(SeatEnterSound, SeatTransform.GetLocation());
     }
 }
 
@@ -1309,7 +1318,7 @@ void AEMRLabAnalyzerMachine::UnseatOperator(AEMRPlayerCharacter* Player)
     if (SeatExitSound)
     {
         const FVector SoundLocation = ExitComponent ? ExitComponent->GetComponentLocation() : Player->GetActorLocation();
-        Player->Client_PlayWorldSoundAtLocation(SeatExitSound, SoundLocation);
+        Player->PlayWorldSoundForAllPlayers(SeatExitSound, SoundLocation);
     }
 }
 
@@ -1490,45 +1499,9 @@ void AEMRLabAnalyzerMachine::RefreshStartValidationErrorWidget()
     ValidationWidget->ShowMessage(Message);
 }
 
-void AEMRLabAnalyzerMachine::PlayCueForNearbyPlayers(const FGameplayTag& CueTag)
+void AEMRLabAnalyzerMachine::PlayCueForNearbyPlayers(USoundBase* Sound)
 {
-    if (!HasAuthority() || !CueTag.IsValid())
-    {
-        return;
-    }
-
-    UWorld* World = GetWorld();
-    if (!World)
-    {
-        return;
-    }
-
-    const FVector Origin = GetActorLocation();
-    const float Radius = FMath::Max(0.0f, CueRadius);
-    const float RadiusSq = Radius * Radius;
-
-    for (TActorIterator<AEMRPlayerCharacter> It(World); It; ++It)
-    {
-        AEMRPlayerCharacter* Player = *It;
-        if (!Player)
-        {
-            continue;
-        }
-
-        if (FVector::DistSquared(Player->GetActorLocation(), Origin) > RadiusSq)
-        {
-            continue;
-        }
-
-        if (UAbilitySystemComponent* ASC = Player->GetAbilitySystemComponent())
-        {
-            FGameplayCueParameters CueParams;
-            CueParams.Location = Origin;
-            CueParams.SourceObject = this;
-            CueParams.EffectCauser = this;
-            ASC->ExecuteGameplayCue(CueTag, CueParams);
-        }
-    }
+    PlayCue(nullptr, Sound);
 }
 
 FGameplayTagContainer AEMRLabAnalyzerMachine::GetLabTestsForPatient(AEMRPatient* Patient, const FGameplayTag& ExamTag) const

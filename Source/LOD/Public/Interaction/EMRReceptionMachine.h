@@ -121,20 +121,17 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine|Reception", meta = (ClampMin = "0.0"))
     float SeatYawInterpSpeed = 12.0f;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine|Reception|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag ValidationSuccessCueTag;
-
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine|Reception|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag ValidationFailureCueTag;
-
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine|Reception|Audio")
     TObjectPtr<USoundBase> SeatEnterSound = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine|Reception|Audio")
     TObjectPtr<USoundBase> SeatExitSound = nullptr;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine|Reception|Cue", meta = (ClampMin = "0.0"))
-    float ValidationCueRadius = 2000.0f;
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine|Reception|Audio")
+    TObjectPtr<USoundBase> ValidationSuccessSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Machine|Reception|Audio")
+    TObjectPtr<USoundBase> ValidationFailureSound = nullptr;
 
     UPROPERTY(Transient)
     float SeatMeshYawOffsetSmoothed = 0.f;

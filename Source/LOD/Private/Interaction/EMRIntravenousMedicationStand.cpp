@@ -26,6 +26,7 @@
 #include "Subsystems/EMRTreatmentSubsystem.h"
 #include "TimerManager.h"
 #include "DrawDebugHelpers.h"
+#include "EngineUtils.h"
 
 AEMRIntravenousMedicationStand::AEMRIntravenousMedicationStand()
 {
@@ -312,7 +313,7 @@ void AEMRIntravenousMedicationStand::TryStartTreatment(AEMRPlayerCharacter* Play
 
     if (!HasFullBag())
     {
-        PlayBagCue(MissingBagCueTag, Player);
+        PlayBagCue(MissingBagSound, Player);
         return;
     }
 
@@ -445,7 +446,7 @@ bool AEMRIntravenousMedicationStand::TryInstallBag(AEMRPlayerCharacter* Player, 
     UpdateBagFillMaterial();
     UpdateCableFillMaterial();
     UpdateBagVisuals();
-    PlayBagCue(BagInstalledCueTag, Player);
+    PlayBagCue(BagInstalledSound, Player);
     ForceNetUpdate();
 
     BagActor->Destroy();
@@ -1241,48 +1242,42 @@ void AEMRIntravenousMedicationStand::ClearCompletionTimer()
 
 void AEMRIntravenousMedicationStand::TriggerResultCue(bool bSuccess)
 {
-    if (!CurrentPatient)
+    USoundBase* ResultSound = bSuccess ? SuccessResultSound : FailureResultSound;
+    if (!ResultSound)
     {
         return;
     }
 
-    UAbilitySystemComponent* ASC = CurrentPatient->GetAbilitySystemComponent();
-    if (!ASC)
-    {
-        return;
-    }
-
-    const FGameplayTag CueTag = bSuccess ? SuccessCueTag : FailureCueTag;
-    if (!CueTag.IsValid())
-    {
-        return;
-    }
-
-    FGameplayCueParameters CueParams;
-    CueParams.Instigator = CurrentOperator;
-    CueParams.SourceObject = this;
-    ASC->ExecuteGameplayCue(CueTag, CueParams);
+    PlayBagCue(ResultSound, CurrentOperator.Get());
 }
 
-void AEMRIntravenousMedicationStand::PlayBagCue(const FGameplayTag& CueTag, AEMRPlayerCharacter* Player) const
+void AEMRIntravenousMedicationStand::PlayBagCue(USoundBase* Sound, AEMRPlayerCharacter* Player) const
 {
-    if (!Player || !CueTag.IsValid())
+    if (!HasAuthority() || !Sound)
     {
         return;
     }
 
-    UAbilitySystemComponent* ASC = Player->GetAbilitySystemComponent();
-    if (!ASC)
+    (void)Player;
+
+    UWorld* World = GetWorld();
+    if (!World)
     {
         return;
     }
 
-    FGameplayCueParameters CueParams;
-    CueParams.Instigator = Player;
-    CueParams.SourceObject = this;
-    CueParams.EffectCauser = const_cast<AEMRIntravenousMedicationStand*>(this);
-    CueParams.Location = GetActorLocation();
-    ASC->ExecuteGameplayCue(CueTag, CueParams);
+    const FVector SoundLocation = GetActorLocation();
+
+    for (TActorIterator<AEMRPlayerCharacter> It(World); It; ++It)
+    {
+        AEMRPlayerCharacter* TargetPlayer = *It;
+        if (!TargetPlayer)
+        {
+            continue;
+        }
+
+        TargetPlayer->Client_PlayWorldSoundAtLocation(Sound, SoundLocation);
+    }
 }
 
 void AEMRIntravenousMedicationStand::StartBagDepletion(float DurationSeconds)

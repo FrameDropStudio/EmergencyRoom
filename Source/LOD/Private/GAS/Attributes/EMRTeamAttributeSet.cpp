@@ -27,6 +27,12 @@ void UEMRTeamAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribut
 		{
 			if (const AEMRNightShiftGameState* RunGS = ASC->GetOwner<AEMRNightShiftGameState>())
 			{
+				if (RunGS->IsReputationFrozen())
+				{
+					NewValue = RunGS->GetFrozenReputation();
+					return;
+				}
+
 				if (RunGS->IsReputationLockedAtZero())
 				{
 					NewValue = 0.f;
@@ -51,6 +57,11 @@ void UEMRTeamAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCal
 		{
 			if (const AEMRNightShiftGameState* RunGS = ASC->GetOwner<AEMRNightShiftGameState>())
 			{
+				if (RunGS->IsReputationFrozen())
+				{
+					ClampedValue = RunGS->GetFrozenReputation();
+				}
+				else
 				if (RunGS->IsReputationLockedAtZero())
 				{
 					ClampedValue = 0.f;

@@ -226,6 +226,9 @@ public:
     void Server_HandleConfirmInteraction(const FVector_NetQuantize& ViewLocation,
                                          const FVector_NetQuantizeNormal& ViewDirection);
 
+    UFUNCTION(Server, Reliable)
+    void Server_PlayWatchSoundForAllPlayers(USoundBase* Sound, FVector_NetQuantize SoundLocation);
+
 
     UFUNCTION(Client, Reliable)
     void Client_BeginXRayExam(AEMRXRayMachine* Machine, UInputMappingContext* ExamIMC);
@@ -264,16 +267,9 @@ public:
     void Client_EndLabAnalyzerExam(AEMRLabAnalyzerMachine* Machine);
 
     UFUNCTION(Client, Reliable)
-    void Client_PlayItemInteractionSound(AEMRItemActor* ItemActor, bool bPickup);
-
-    UFUNCTION(Client, Reliable)
-    void Client_PlayItemUseSound(USoundBase* Sound);
-
-    UFUNCTION(Client, Reliable)
-    void Client_PlayItemDispenserButtonPressSound(AEMRItemDispenser* Dispenser, EEMRItemDispenserButtonType ButtonType);
-
-    UFUNCTION(Client, Reliable)
     void Client_PlayWorldSoundAtLocation(USoundBase* Sound, FVector_NetQuantize Location);
+
+    void PlayWorldSoundForAllPlayers(USoundBase* Sound, FVector_NetQuantize Location) const;
 
 
     UFUNCTION()
@@ -456,8 +452,11 @@ private:
 	UPROPERTY(EditAnywhere, Category = "EMR|Watch")
 	FTransform WatchWidgetTransform = FTransform::Identity;
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|Cue", meta = (Categories = "GameplayCue"))
-	FGameplayTag WatchSpecialEventAlertCueTag;
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|Audio")
+	TObjectPtr<USoundBase> WatchOvertimeSound = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|Audio")
+	TObjectPtr<USoundBase> WatchSpecialEventAlertSound = nullptr;
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|ThirdPerson")
 	FName ThirdPersonWatchSocketName = NAME_None;

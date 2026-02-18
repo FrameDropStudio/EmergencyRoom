@@ -88,25 +88,6 @@ namespace EMRTags
 	}
 
 	// ------------------------------------------------------------------------
-	// Gameplay Cues
-	// ------------------------------------------------------------------------
-	namespace GameplayCue
-	{
-		namespace ItemDispenser
-		{
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Success);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Failure);
-		}
-		namespace Watch
-		{
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Overtime);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(SpecialEventAlert);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(NightShiftTimeExpired);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(NightShiftFailedByReputation);
-		}
-	}
-	
-	// ------------------------------------------------------------------------
 	// Attributes
 	// ------------------------------------------------------------------------
 	namespace Attributes

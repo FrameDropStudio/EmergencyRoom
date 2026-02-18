@@ -18,6 +18,7 @@ class AEMRPlayerCharacter;
 class AEMRItemActor;
 class AEMRTreatmentBed;
 class USkeletalMeshComponent;
+class USoundBase;
 
 UENUM(BlueprintType)
 enum class EEMRIVStandCannulaSide : uint8
@@ -153,17 +154,17 @@ protected:
     UPROPERTY(EditAnywhere, Category = "EMR|IV|Debug", meta = (ClampMin = "0.1", UIMin = "0.1"))
     float DebugPointDuration = 2.0f;
 
-    UPROPERTY(EditAnywhere, Category = "EMR|IV|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag SuccessCueTag;
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Audio")
+    TObjectPtr<USoundBase> SuccessResultSound = nullptr;
 
-    UPROPERTY(EditAnywhere, Category = "EMR|IV|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag FailureCueTag;
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Audio")
+    TObjectPtr<USoundBase> FailureResultSound = nullptr;
 
-    UPROPERTY(EditAnywhere, Category = "EMR|IV|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag MissingBagCueTag;
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Audio")
+    TObjectPtr<USoundBase> MissingBagSound = nullptr;
 
-    UPROPERTY(EditAnywhere, Category = "EMR|IV|Cue", meta = (Categories = "GameplayCue"))
-    FGameplayTag BagInstalledCueTag;
+    UPROPERTY(EditAnywhere, Category = "EMR|IV|Audio")
+    TObjectPtr<USoundBase> BagInstalledSound = nullptr;
 
     UPROPERTY(ReplicatedUsing = OnRep_CurrentPatient)
     TObjectPtr<AEMRPatient> CurrentPatient = nullptr;
@@ -257,7 +258,7 @@ private:
     void HandleCompletionTimer();
     void ClearCompletionTimer();
     void TriggerResultCue(bool bSuccess);
-    void PlayBagCue(const FGameplayTag& CueTag, AEMRPlayerCharacter* Player) const;
+    void PlayBagCue(USoundBase* Sound, AEMRPlayerCharacter* Player) const;
     void StartBagDepletion(float DurationSeconds);
     void StopBagDepletion();
     void CompleteBagDepletion();

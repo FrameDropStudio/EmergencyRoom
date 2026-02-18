@@ -84,25 +84,6 @@ namespace EMRTags
 	}
 
 	// ------------------------------------------------------------------------
-	// Gameplay Cues
-	// ------------------------------------------------------------------------
-	namespace GameplayCue
-	{
-		namespace ItemDispenser
-		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Success, "GameplayCue.EMR.ItemDispenser.Success", "Item dispenser success cue");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Failure, "GameplayCue.EMR.ItemDispenser.Failure", "Item dispenser failure cue");
-		}
-		namespace Watch
-		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Overtime, "GameplayCue.EMR.Watch.Overtime", "Watch overtime cue");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(SpecialEventAlert, "GameplayCue.EMR.Watch.SpecialEventAlert", "Watch special event alert cue");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(NightShiftTimeExpired, "GameplayCue.EMR.Watch.NightShiftTimeExpired", "Watch night shift time expired cue");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(NightShiftFailedByReputation, "GameplayCue.EMR.Watch.NightShiftFailedByReputation", "Watch night shift failed by reputation cue");
-		}
-	}
-
-	// ------------------------------------------------------------------------
 	// Attributes
 	// ------------------------------------------------------------------------
 	namespace Attributes

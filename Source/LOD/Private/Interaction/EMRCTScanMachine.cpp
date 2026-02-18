@@ -24,6 +24,7 @@
 #include "GAS/EMRTags.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "NavigationSystem.h"
@@ -477,6 +478,16 @@ void AEMRCTScanMachine::Multicast_PlayPatientEnterMontage_Implementation(AEMRPat
 void AEMRCTScanMachine::Multicast_StopPatientEnterMontage_Implementation(AEMRPatient* Patient)
 {
     StopPatientEnterMontageFor(Patient);
+}
+
+void AEMRCTScanMachine::Multicast_PlayResultSound_Implementation(USoundBase* Sound, FVector Location)
+{
+    if (GetNetMode() == NM_DedicatedServer || !Sound)
+    {
+        return;
+    }
+
+    UGameplayStatics::PlaySoundAtLocation(this, Sound, Location);
 }
 
 void AEMRCTScanMachine::LockOperator(AEMRPlayerCharacter* Player)
@@ -1292,25 +1303,19 @@ bool AEMRCTScanMachine::IsLaserOnTarget() const
 
 void AEMRCTScanMachine::TriggerResultCue(bool bSuccess)
 {
-    if (!CurrentPatient)
+    if (!HasAuthority())
     {
         return;
     }
 
-    const FGameplayTag CueTag = bSuccess ? SuccessCueTag : FailureCueTag;
-    if (!CueTag.IsValid())
+    USoundBase* ResultSound = bSuccess ? SuccessSound : FailureSound;
+    if (!ResultSound)
     {
         return;
     }
 
-    if (UAbilitySystemComponent* ASC = CurrentPatient->GetAbilitySystemComponent())
-    {
-        FGameplayCueParameters CueParams;
-        CueParams.Location = LaserZoneDecal ? LaserZoneDecal->GetComponentLocation() : CurrentPatient->GetActorLocation();
-        CueParams.SourceObject = this;
-        CueParams.EffectCauser = this;
-        ASC->ExecuteGameplayCue(CueTag, CueParams);
-    }
+    const FVector SoundLocation = LaserZoneDecal ? LaserZoneDecal->GetComponentLocation() : GetActorLocation();
+    Multicast_PlayResultSound(ResultSound, SoundLocation);
 }
 
 void AEMRCTScanMachine::TryCompleteExam()

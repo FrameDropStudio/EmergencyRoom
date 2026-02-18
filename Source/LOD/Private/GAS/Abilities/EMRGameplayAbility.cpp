@@ -117,6 +117,6 @@ bool UEMRGameplayAbility::TryPlayTriggerItemUseSoundForInstigator(
 		return false;
 	}
 
-	InstigatorCharacter->Client_PlayItemUseSound(UseSound);
+	InstigatorCharacter->PlayWorldSoundForAllPlayers(UseSound, InstigatorCharacter->GetActorLocation());
 	return true;
 }
