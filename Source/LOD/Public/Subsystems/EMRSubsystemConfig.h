@@ -7,12 +7,17 @@
 
 class UDataTable;
 class UEMRDifficultyTuningData;
+class UEMRSpecialEventDefinition;
+class UEMRToiletConfig;
 struct FEMRExamQueueMapping;
 struct FEMROralTreatmentMappingRow;
 struct FEMRTreatmentForPathologyMapping;
 struct FEMRExamRequirementsForPathologyMapping;
 struct FEMRExamMachineCompletionMapping;
 struct FEMRNavigationTargetData;
+struct FEMRXRayTargetData;
+struct FEMRUltrasoundTargetData;
+struct FEMRCTScanTargetData;
 
 /**
  * Centralized configuration asset listing data tables required by EMR subsystems.
@@ -46,10 +51,27 @@ public:
     UDataTable* GetExamCompletionMappingTable() const { return ExamCompletionMappingTable; }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
+    UDataTable* GetXRayTargetsFromPathologyTable() const { return XRayTargetsFromPathologyTable; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
+    UDataTable* GetUltrasoundTargetsFromPathologyTable() const { return UltrasoundTargetsFromPathologyTable; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
+    UDataTable* GetCTScanTargetsFromPathologyTable() const { return CTScanTargetsFromPathologyTable; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
     UDataTable* GetNavigationIntentMappingTable() const { return NavigationIntentMappingTable; }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
     const UEMRDifficultyTuningData* GetDifficultyTuning() const;
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Subsystems")
+    const UEMRToiletConfig* GetToiletConfig() const;
+
+    /** Preload soft references used in gameplay runtime paths to avoid first-use hitching. */
+    void PreloadRuntimeAssets() const;
+
+    void GetSpecialEventDefinitions(TArray<const UEMRSpecialEventDefinition*>& OutSpecialEventDefinitions) const;
 
 private:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRAttributeToTagMapping"))
@@ -71,10 +93,32 @@ private:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRExamMachineCompletionMapping"))
     TObjectPtr<UDataTable> ExamCompletionMappingTable = nullptr;
 
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRXRayTargetData"))
+    TObjectPtr<UDataTable> XRayTargetsFromPathologyTable = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRUltrasoundTargetData"))
+    TObjectPtr<UDataTable> UltrasoundTargetsFromPathologyTable = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRCTScanTargetData"))
+    TObjectPtr<UDataTable> CTScanTargetsFromPathologyTable = nullptr;
+
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true", RowType = "FEMRNavigationTargetData"))
     TObjectPtr<UDataTable> NavigationIntentMappingTable = nullptr;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true"))
     TSoftObjectPtr<UEMRDifficultyTuningData> DifficultyTuning;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true"))
+    TSoftObjectPtr<UEMRToiletConfig> ToiletConfig;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Subsystems", meta = (AllowPrivateAccess = "true"))
+    TArray<TSoftObjectPtr<UEMRSpecialEventDefinition>> SpecialEventDefinitions;
+
+    UPROPERTY(Transient)
+    mutable TObjectPtr<UEMRDifficultyTuningData> CachedDifficultyTuningAsset = nullptr;
+
+    UPROPERTY(Transient)
+    mutable TArray<TObjectPtr<UEMRSpecialEventDefinition>> CachedSpecialEventDefinitions;
+    mutable bool bRuntimeAssetsPreloaded = false;
 };
 

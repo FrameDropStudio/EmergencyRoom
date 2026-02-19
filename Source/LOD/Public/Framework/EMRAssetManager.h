@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
-#include "Shop/EMRItemData.h"
+#include "GameplayTagContainer.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "Engine/AssetManager.h"
 #include "Data/EMRRunRulesData.h"
@@ -12,8 +12,6 @@
 class UEMREconomySystemGenerics;
 class UEMRPatientData;
 class UEMRRunRulesData;
-struct FItemCollection;
-class UEMRItemData;
 class UEMRSubsystemConfig;
 
 
@@ -43,23 +41,6 @@ private:
 	TArray<const UEMRPatientData*> LoadedPatients;
 	
 
-	/*******************************************/
-	/******************ITEMS********************/
-	/*******************************************/
-
-
-public:
-	void LoadShopItems(const FStreamableDelegate& LoadFinishedCallback);
-	bool CollectLoadedShopItems(TArray<const UEMRItemData*>& OutLoadedShopItems);
-
-	UPROPERTY()
-	TArray<const UEMRItemData*> LoadedShopItem;
-	
-private:
-	void OnShopItemsLoadFinished(FStreamableDelegate Callback);
-
-
-	
 	/*******************************************/
 	/******************ECONOMY******************/
 	/*******************************************/

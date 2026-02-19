@@ -19,6 +19,7 @@ class LOD_API UEMRCommonPrimaryLayoutWidget : public UCommonUserWidget
 
 public:
 	UCommonActivatableWidgetContainerBase* FindWidgetStackByTag(const FGameplayTag& Intag) const;
+	void ClearAllWidgetStacks();
 	
 protected:
 	virtual void NativeOnInitialized() override;

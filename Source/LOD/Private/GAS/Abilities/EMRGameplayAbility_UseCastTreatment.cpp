@@ -17,7 +17,7 @@
 UEMRGameplayAbility_UseCastTreatment::UEMRGameplayAbility_UseCastTreatment()
 {
     InstancingPolicy   = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
+    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
 
     FAbilityTriggerData TriggerData;
     TriggerData.TriggerTag    = EMRTags::Abilities::Treatment::Cast;
@@ -138,9 +138,12 @@ void UEMRGameplayAbility_UseCastTreatment::ActivateAbility(const FGameplayAbilit
                     return;
             }
 
+            TryConsumeTriggerItemForWaitingPatient(TriggerEventData, Patient, ActivationInfo);
+
             if (PatientTreatmentsNeeded.HasTagExact(TriggerEventData->EventTag))
             {
                     TreatmentSubsystem->CompleteTreatmentForPatient(Patient, TriggerEventData->EventTag, true);
+                    TryPlayTriggerItemUseSoundForInstigator(TriggerEventData, ActivationInfo);
             }
     }
 

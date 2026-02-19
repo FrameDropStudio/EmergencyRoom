@@ -5,14 +5,23 @@
 
 namespace EMRTags
 {
+    // ------------------------------------------------------------------------
+    // Components
+    // ------------------------------------------------------------------------
+    namespace Component
+    {
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(TreatmentAttachment);
+    }
 
-        // ------------------------------------------------------------------------
-        // Components
-        // ------------------------------------------------------------------------
-        namespace Component
-        {
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(TreatmentAttachment);
-        }
+    // ------------------------------------------------------------------------
+    // Seat Animation
+    // ------------------------------------------------------------------------
+    namespace SeatAnimation
+    {
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Hub);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Reception);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(XRay);
+    }
 
         // ------------------------------------------------------------------------
         // GameplayMessageSubsystem
@@ -26,6 +35,7 @@ namespace EMRTags
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
 				
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToReception);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToBathroom);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToXRay);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToElectrocardiogram);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToCTScan);
@@ -49,29 +59,34 @@ namespace EMRTags
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(SpendMoney);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(GrantMoney);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(RemoveReputation);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(ReputationDrain);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(GrantReputation);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(PatienceDrain);
 	}
 
 	
-    // ------------------------------------------------------------------------
-    // Events
-    // ------------------------------------------------------------------------
-    namespace Event
-    {
-        namespace Item
-        {
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pick);
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Place);
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Use);
-        }
-        namespace ItemBox
-        {
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pick);
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Place);
-            UE_DECLARE_GAMEPLAY_TAG_EXTERN(Use);
-        }
-    }
-	
+	// ------------------------------------------------------------------------
+	// Events
+	// ------------------------------------------------------------------------
+	namespace Event
+	{
+		namespace Item
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pick);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Place);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Use);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(UseToiletCleaner);
+		}
+		namespace LabAnalyzer
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(UseTube);
+		}
+		namespace Intravenous
+		{
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(UseBag);
+		}
+	}
+
 	// ------------------------------------------------------------------------
 	// Attributes
 	// ------------------------------------------------------------------------
@@ -106,10 +121,8 @@ namespace EMRTags
 
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interact);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(CallWaitingPatient);
-        UE_DECLARE_GAMEPLAY_TAG_EXTERN(ShopPurchase);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(SelectNightShift);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(StopNightShift);
-        UE_DECLARE_GAMEPLAY_TAG_EXTERN(ToggleEmergencyBook);
 
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToSeat);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(TriageSeat);
@@ -119,7 +132,7 @@ namespace EMRTags
 		{
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Triage);
 			
-                        UE_DECLARE_GAMEPLAY_TAG_EXTERN(None);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(None);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(CTScan);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(XRay);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ultrasound);
@@ -246,15 +259,25 @@ namespace EMRTags
         namespace Pathology
         {
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(AnkleSprain);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Dislocation);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(SimpleFracture);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(IschemicStroke);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Concussion);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(PulmonaryEmbolism);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(RenalColic);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pneumonia);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Pneumothorax);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(SimpleFracture);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Dislocation);
-			UE_DECLARE_GAMEPLAY_TAG_EXTERN(AnkleSprain);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(LeftArmFracture);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(RightArmFracture);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(LeftLegFracture);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(RightLegFracture);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(LeftKneeDislocation);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(RightKneeDislocation);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(LeftShoulderDislocation);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(RightShoulderDislocation);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(LeftAnkleSprain);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(RightAnkleSprain);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Appendicitis);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cholecystitis);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(CoronarySyndrome);
@@ -329,6 +352,19 @@ namespace EMRTags
             UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ultrasound);
             UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrocardiogram);
             UE_DECLARE_GAMEPLAY_TAG_EXTERN(LabAnalyzer);
+
+			namespace LabAnalyzerTests
+			{
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(CBC);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrolytes);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Lactate);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(CRP);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ddimer);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Toxicology);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Troponin);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(Glucose);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(UrineDipstick);
+			}
         }
 
 		namespace Severity
@@ -391,6 +427,10 @@ namespace EMRTags
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ultrasound);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Electrocardiogram);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(LabAnalyzer);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(IntravenousMedication);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oxygen);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(ItemDispenser);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(OvertimeStopTerminal);
 	}
 	
 	// ------------------------------------------------------------------------
@@ -430,6 +470,7 @@ namespace EMRTags
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(MainMenu);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(PlayScreen);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(OptionsScreen);
+			UE_DECLARE_GAMEPLAY_TAG_EXTERN(CreditsScreen);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(LobbyScreen);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(ConfirmScreen);
 			UE_DECLARE_GAMEPLAY_TAG_EXTERN(KeyRemapScreen);

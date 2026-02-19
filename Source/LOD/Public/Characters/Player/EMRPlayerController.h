@@ -5,30 +5,38 @@
 #include "GameplayTagContainer.h"
 #include "GenericTeamAgentInterface.h"
 #include "Interfaces/EMRGameplayEventInterface.h"
-#include "Shop/EMRShopTypes.h"
 #include "Framework/EMRNightShiftGameState.h"
+#include "TimerManager.h"
 #include "EMRPlayerController.generated.h"
 
 
 class UEMRMachineInteractionWidget;
 class UEMRBaseMachineTaskWidget;
 class AEMRPatient;
-struct FShoppingCartEntry;
 class UInputAction;
 class UInputMappingContext;
-class UEMREmergencyBookWidget;
 class AEMRPlayerCharacter;
 class UEMRNightShiftDefinition;
-class UEMRShopWidget;
-class UEMRNightShiftStatusWidget;
+class UDEPRECATEDEMRNightShiftStatusWidget;
 class UEMRCommonHubNightShiftSelectionWidget;
 class UDEPRECATEDEMRNightShiftSummaryWidget;
 class AEMRNightShiftGameState;
-class AEMRTriageSeat;
 class UEMRCommonPrimaryLayoutWidget;
 class UEMRFrontendCommonActivatableWidgetBase;
 class UWidget;
+class UUserWidget;
+class UEMRExamQueueSubsystem;
 
+UENUM(BlueprintType)
+enum class EEMRReceptionValidationResult : uint8
+{
+	Success,
+	WrongExamSelection,
+	NoExamWaitingSeatAvailable,
+	UnknownFailure
+};
+
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnReceptionValidationResult, AEMRPatient*, EEMRReceptionValidationResult);
 
 UCLASS()
 class AEMRPlayerController : public APlayerController, public IGenericTeamAgentInterface, public IEMRGameplayEventInterface
@@ -37,6 +45,8 @@ class AEMRPlayerController : public APlayerController, public IGenericTeamAgentI
 
 
 public:
+        AEMRPlayerController();
+
         // Only called on the server
         virtual void OnPossess(APawn* InPawn) override;
 
@@ -45,34 +55,52 @@ public:
 
         virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 
+        void ToggleGameplayMenu();
+        void RequestReturnToFrontendWithNightShiftTelemetry();
+
 	
-        UFUNCTION(BlueprintCallable, Category = "EMR|UI")
-        void ToggleEmergencyBook();
-
-        UFUNCTION(BlueprintCallable, Category = "EMR|UI")
-        void ShowTriageWidget(TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> TriageWidgetClass, FGameplayTag TriageStackTag, AEMRPlayerCharacter* PlayerCharacter, AEMRTriageSeat* SeatActor);
-
         UFUNCTION(Server, Reliable)
         void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded);
 
+        UFUNCTION(Client, Reliable)
+        void Client_NotifyReceptionValidationResult(AEMRPatient* Patient, EEMRReceptionValidationResult Result);
+
+        UFUNCTION(Client, Reliable)
+        void Client_ReceiveNightShiftTelemetry(const FEMRNightShiftTelemetryRecord& Record);
+
         UFUNCTION(Server, Reliable)
-        void Server_RequestShopPurchase(const TArray<FShoppingCartEntry>& CartEntries, int32 ClientReportedCost);
+        void Server_RequestNightShiftTelemetryOnLeave();
+
+        UFUNCTION(Client, Reliable)
+        void Client_ConfirmReturnToFrontendAfterTelemetry();
+
+        FOnReceptionValidationResult OnReceptionValidationResult;
 
         UFUNCTION(Server, Reliable)
         void Server_SelectNightShiftByIndex(int32 OfferIndex);
 
 private:
+        bool DoesReceptionSelectionMatchRequiredExams(UEMRExamQueueSubsystem* ExamQueue, AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded) const;
+        void HandleNightShiftTelemetryPublished(const FEMRNightShiftTelemetryRecord& Record);
+        void ContinueReturnToFrontendAfterTelemetry();
+        void HandleReturnToFrontendTelemetryTimeout();
+
         void SpawnHUDWidgets();
         void CleanupHubUI();
         void BindToRunState();
         void UnbindFromRunState();
         void HandleRunPhaseChanged(EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/);
+		void EnsureReticleWidget();
+        void ShowGameplayMenu();
+        void HideGameplayMenu();
+        UEMRFrontendCommonActivatableWidgetBase* GetActiveGameMenuWidget() const;
+        void EnsureGameHudRootWidget();
+        TSubclassOf<UEMRCommonPrimaryLayoutWidget> ResolvePrimaryLayoutWidgetClass();
 
 
         bool IsInHubPhase() const;
 
-        void OpenEmergencyBook();
-        void CloseEmergencyBook();
+
 
         UFUNCTION()
         virtual bool SendGameplayEvent(FGameplayTag EventTag, const FGameplayEventData& Payload) override;
@@ -93,26 +121,49 @@ private:
 		UPROPERTY(EditDefaultsOnly, Category = "EMR|UI", meta = (Categories = "EMR.UI.WidgetStack"))
 		FGameplayTag WidgetStackTag;
 
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI", meta = (Categories = "EMR.UI.WidgetStack"))
+        FGameplayTag GameMenuStackTag;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+        TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> GameMenuWidgetClass;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI", meta = (Categories = "EMR.UI.WidgetStack"))
+        FGameplayTag GameHudStackTag;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+        TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> GameHudRootWidgetClass;
+
+        UPROPERTY(Transient)
+        TObjectPtr<UEMRFrontendCommonActivatableWidgetBase> ActiveGameHudRootWidget = nullptr;
+
+        UPROPERTY(Transient)
+        TObjectPtr<UEMRFrontendCommonActivatableWidgetBase> ActiveGameMenuWidget = nullptr;
+
+        int32 GameMenuPushId = 0;
+
 
         UPROPERTY()
         TObjectPtr<UEMRCommonHubNightShiftSelectionWidget> NightShiftSelectionWidget = nullptr;
 
    
-        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
-        TSubclassOf<UEMREmergencyBookWidget> EmergencyBookWidgetClass;
+		UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+		TSubclassOf<UUserWidget> ReticleWidgetClass;
 
-        UPROPERTY()
-        TObjectPtr<UEMREmergencyBookWidget> EmergencyBookWidget = nullptr;
+		UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+		int32 ReticleZOrder = 100;
+
+		UPROPERTY()
+		TObjectPtr<UUserWidget> ReticleWidget = nullptr;
 	
 	
         bool bIsTraveling = false;
         bool bNightShiftWidgetPushPending = false;
         bool bIgnoreNightShiftWidgetPush = false;
+        bool bPendingReturnToFrontendAfterTelemetry = false;
         int32 NightShiftWidgetPushId = 0;
 
         mutable TWeakObjectPtr<AEMRNightShiftGameState> CachedNightShiftGameState;
         FDelegateHandle RunPhaseChangedHandle;
-        FDelegateHandle NightShiftSelectionLockHandle;
 
 	
 		UPROPERTY(BlueprintReadWrite, VisibleAnywhere, Category = "EMR|UI", meta = (AllowPrivateAccess = true))
@@ -125,17 +176,6 @@ private:
 
 
 protected:
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI")
-        TSubclassOf<UEMRMachineInteractionWidget> MachineInteractionWidgetClass;
-
-        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI", meta = (Categories = "EMR.Machine"))
-        TMap<FGameplayTag, TSubclassOf<UEMRBaseMachineTaskWidget>> MachineWidgetClassMap;
-
-private:
-        UPROPERTY()
-        TObjectPtr<UEMRBaseMachineTaskWidget> ActiveMachineWidget;
-
-protected:
     virtual void BeginPlay() override;
     virtual void OnRep_PlayerState() override;
     virtual void PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel) override;
@@ -144,9 +184,10 @@ protected:
 
 private:
     void HandlePendingTravelUpdated();
-    void HandleNightShiftSelectionLockedChanged();
 
     FDelegateHandle PendingTravelDelegateHandle;
+    FDelegateHandle NightShiftTelemetryPublishedHandle;
+    FTimerHandle ReturnToFrontendTelemetryTimeoutHandle;
 
 public:
     UFUNCTION(Server, Reliable)

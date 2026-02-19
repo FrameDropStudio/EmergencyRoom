@@ -21,6 +21,9 @@ public:
 
 	UPROPERTY(BlueprintReadWrite, Category = "Lobby")
 	bool bIsPlayerReady = false;
+
+	UPROPERTY(BlueprintReadWrite, Category = "Lobby")
+	int32 SelectedCharacterIndex = INDEX_NONE;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLobbyPlayerInfoChanged, const FLobbyPlayerInfo&, LobbyPlayerInfo);
@@ -49,6 +52,12 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Lobby")
 	void SetLobbyReady(bool bReady);
+
+	UFUNCTION(BlueprintCallable, Category = "Lobby")
+	int32 GetLobbyCharacterIndex() const { return LobbyPlayerInfo.SelectedCharacterIndex; }
+
+	UFUNCTION(BlueprintCallable, Category = "Lobby")
+	void SetLobbyCharacterIndex(int32 NewIndex);
 
 	UPROPERTY(BlueprintAssignable, Category = "Lobby")
 	FOnLobbyPlayerInfoChanged OnLobbyPlayerInfoChanged;
@@ -79,6 +88,9 @@ private:
 
 	UFUNCTION(Server, Reliable)
 	void Server_SetLobbyReady(bool bReady);
+
+	UFUNCTION(Server, Reliable)
+	void Server_SetLobbyCharacterIndex(int32 NewIndex);
 	
 	UFUNCTION(Server, Reliable)
 	void Server_UpdateLobbyPlayerInfo();

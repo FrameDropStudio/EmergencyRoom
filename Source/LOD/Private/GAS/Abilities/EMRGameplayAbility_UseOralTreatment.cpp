@@ -16,7 +16,7 @@
 UEMRGameplayAbility_UseOralTreatment::UEMRGameplayAbility_UseOralTreatment()
 {
 	InstancingPolicy   = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-	NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
+	NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
 	
 	FAbilityTriggerData TriggerData;
 	TriggerData.TriggerTag    = EMRTags::Abilities::Treatment::OralMedication;
@@ -41,40 +41,45 @@ void UEMRGameplayAbility_UseOralTreatment::ActivateAbility(const FGameplayAbilit
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 		return;
 	}
-	
-	
-	AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetAvatarActorFromActorInfo()->GetInstigatorController());
-	if (!PlayerController)
+
+	AEMRPatient* Patient = TriggerEventData
+		? const_cast<AEMRPatient*>(Cast<AEMRPatient>(TriggerEventData->Target))
+		: nullptr;
+
+	if (!Patient)
 	{
-		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-		return;
+		AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(GetAvatarActorFromActorInfo()->GetInstigatorController());
+		if (!PlayerController)
+		{
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+			return;
+		}
+
+		FHitResult HitResult = GetHitResultFromLineTrace(PlayerController);
+		if (HitResult.bBlockingHit == false)
+		{
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+			return;
+		}
+
+		AActor* InteractableActor = HitResult.GetActor();
+		if (!InteractableActor)
+		{
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+			return;
+		}
+
+		IEMRInteractableInterface* Interactable = Cast<IEMRInteractableInterface>(InteractableActor);
+		if (!Interactable)
+		{
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+			return;
+		}
+
+		FGameplayEventData InteractionData = Interactable->Execute_GetInteractionEventData(InteractableActor, GetAvatarActorFromActorInfo());
+		Patient = const_cast<AEMRPatient*>(Cast<AEMRPatient>(InteractionData.Target));
 	}
-	
-	FHitResult HitResult = GetHitResultFromLineTrace(PlayerController);
-	if (HitResult.bBlockingHit == false)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("HitResult.bBlockingHit == false"))
-		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-		return;	
-	}
-		
-	AActor* InteractableActor = HitResult.GetActor();
-	if (!InteractableActor)
-	{
-		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-		return;
-	}
-		
-	IEMRInteractableInterface* Interactable = Cast<IEMRInteractableInterface>(InteractableActor);
-	if (!Interactable)
-	{
-		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-		return;
-	}
-	
-	FGameplayEventData InteractionData = Interactable->Execute_GetInteractionEventData(InteractableActor, GetAvatarActorFromActorInfo());
-	
-	AEMRPatient* Patient = const_cast<AEMRPatient*>(Cast<AEMRPatient>(InteractionData.Target));
+
 	if (!Patient)
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
@@ -117,9 +122,13 @@ void UEMRGameplayAbility_UseOralTreatment::ActivateAbility(const FGameplayAbilit
 
 	if (HasAuthority(&ActivationInfo))
 	{
-		if (PatientTreatmentsNeeded.HasTagExact(TriggerEventData->EventTag))
+		TryConsumeTriggerItemForWaitingPatient(TriggerEventData, Patient, ActivationInfo);
+
+		const FGameplayTag IncomingTag = TriggerEventData ? TriggerEventData->EventTag : FGameplayTag();
+		if (PatientTreatmentsNeeded.HasTagExact(IncomingTag))
 		{
-			TreatmentSubsystem->CompleteTreatmentForPatient(Patient, TriggerEventData->EventTag, true);
+			TreatmentSubsystem->CompleteTreatmentForPatient(Patient, IncomingTag, true);
+			TryPlayTriggerItemUseSoundForInstigator(TriggerEventData, ActivationInfo);
 		}
 	}
 	
@@ -156,5 +165,3 @@ FHitResult UEMRGameplayAbility_UseOralTreatment::GetHitResultFromLineTrace(APlay
 
 	return HitResult;
 }
-
-

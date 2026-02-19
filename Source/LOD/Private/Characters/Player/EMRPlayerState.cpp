@@ -1,7 +1,35 @@
 ﻿#include "Characters/Player/EMRPlayerState.h"
 
 #include "GAS/EMRAbilitySystemComponent.h"
+#include "AbilitySystemComponent.h"
+#include "Characters/Player/EMRPlayerCharacter.h"
+#include "Framework/EMRLobbyGameState.h"
+#include "Lobby/EMRLobbyCharacterCatalog.h"
 #include "Net/UnrealNetwork.h"
+#include "Components/SkeletalMeshComponent.h"
+
+namespace
+{
+    void UpdateAbilityActorInfoMesh(UAbilitySystemComponent* ASC, APawn* InPawn)
+    {
+        if (!ASC || !InPawn)
+        {
+            return;
+        }
+
+        AEMRPlayerCharacter* PlayerCharacter = Cast<AEMRPlayerCharacter>(InPawn);
+        USkeletalMeshComponent* MeshComponent = PlayerCharacter ? PlayerCharacter->GetPlayerMeshComponentForSeating() : nullptr;
+        if (!MeshComponent && InPawn)
+        {
+            MeshComponent = InPawn->FindComponentByClass<USkeletalMeshComponent>();
+        }
+
+        if (MeshComponent && ASC->AbilityActorInfo.IsValid())
+        {
+            ASC->AbilityActorInfo->SkeletalMeshComponent = MeshComponent;
+        }
+    }
+}
 
 
 AEMRPlayerState::AEMRPlayerState()
@@ -16,12 +44,30 @@ AEMRPlayerState::AEMRPlayerState()
     AbilitySystemComponent->SetReplicationMode(EGameplayEffectReplicationMode::Mixed);
 }
 
+namespace
+{
+	const TCHAR* GetNetModeLabel(ENetMode NetMode)
+	{
+		switch (NetMode)
+		{
+		case NM_Client:
+			return TEXT("Client");
+		case NM_ListenServer:
+			return TEXT("ListenServer");
+		case NM_DedicatedServer:
+			return TEXT("DedicatedServer");
+		default:
+			return TEXT("Standalone");
+		}
+	}
+}
+
 
 void AEMRPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	DOREPLIFETIME_CONDITION_NOTIFY(AEMRPlayerState, bAbilityActorInfoReady, COND_OwnerOnly, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(AEMRPlayerState, bAbilityActorInfoReady, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(AEMRPlayerState, LobbyPlayerInfo, COND_None, REPNOTIFY_OnChanged);
 }
 
@@ -41,6 +87,7 @@ void AEMRPlayerState::InitializeAbilitySystemForPawn(APawn* InPawn)
 
     // Init ASC with PlayerState as Owner and Pawn as Avatar
     AbilitySystemComponent->InitAbilityActorInfo(this, InPawn);
+    UpdateAbilityActorInfoMesh(AbilitySystemComponent, InPawn);
 
     // Mark as ready and replicate
     bAbilityActorInfoReady = true;
@@ -87,6 +134,7 @@ void AEMRPlayerState::TryInitAbilityActorInfo()
     if (OwnerPawn && AbilitySystemComponent->GetAvatarActor() == nullptr)
     {
         AbilitySystemComponent->InitAbilityActorInfo(this, OwnerPawn);
+        UpdateAbilityActorInfoMesh(AbilitySystemComponent, OwnerPawn);
     }
 }
 
@@ -98,6 +146,23 @@ void AEMRPlayerState::OnRep_AbilityActorInfoReady()
     {
         TryInitAbilityActorInfo();
     }
+
+	if (AbilitySystemComponent)
+	{
+		const TArray<FGameplayAbilitySpec>& GrantedAbilities = AbilitySystemComponent->GetActivatableAbilities();
+		for (int32 i = 0; i < GrantedAbilities.Num(); ++i)
+		{
+			const FGameplayAbilitySpec& Spec = GrantedAbilities[i];
+			if (Spec.Ability)
+			{
+				UE_LOG(LogTemp, Log, TEXT("[XRayFlow] AbilityList ClientReady [%d] %s (Handle=%ls Active=%s)"),
+					i,
+					*Spec.Ability->GetName(),
+					*Spec.Handle.ToString(),
+					Spec.IsActive() ? TEXT("YES") : TEXT("NO"));
+			}
+		}
+	}
 }
 
 
@@ -119,10 +184,51 @@ void AEMRPlayerState::SetLobbyReady(bool bReady)
 	NotifyLobbyPlayerInfoChanged();
 }
 
+void AEMRPlayerState::SetLobbyCharacterIndex(int32 NewIndex)
+{
+	if (!HasAuthority())
+	{
+		Server_SetLobbyCharacterIndex(NewIndex);
+		return;
+	}
+
+	if (LobbyPlayerInfo.bIsPlayerReady)
+	{
+		return;
+	}
+
+	int32 ResolvedIndex = NewIndex;
+	if (const AEMRLobbyGameState* LobbyGameState = GetWorld() ? GetWorld()->GetGameState<AEMRLobbyGameState>() : nullptr)
+	{
+		const UEMRLobbyCharacterCatalog* Catalog = LobbyGameState->GetLobbyCharacterCatalog();
+		if (Catalog && Catalog->Characters.Num() > 0)
+		{
+			if (!Catalog->Characters.IsValidIndex(NewIndex))
+			{
+				ResolvedIndex = 0;
+			}
+		}
+	}
+
+	if (LobbyPlayerInfo.SelectedCharacterIndex == ResolvedIndex)
+	{
+		return;
+	}
+
+	LobbyPlayerInfo.SelectedCharacterIndex = ResolvedIndex;
+	UpdateLobbyPlayerInfo();
+	NotifyLobbyPlayerInfoChanged();
+}
+
 
 void AEMRPlayerState::Server_SetLobbyReady_Implementation(bool bReady)
 {
 	SetLobbyReady(bReady);
+}
+
+void AEMRPlayerState::Server_SetLobbyCharacterIndex_Implementation(int32 NewIndex)
+{
+	SetLobbyCharacterIndex(NewIndex);
 }
 
 

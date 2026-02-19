@@ -5,6 +5,7 @@
 #include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "GAS/EMRTags.h"
 #include "Interaction/EMRBaseMachine.h"
+#include "Subsystems/EMRToiletSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "EngineUtils.h"
 
@@ -51,6 +52,16 @@ void UEMRGameplayAbility_CallWaitingPatient::ActivateAbility(const FGameplayAbil
         UE_LOG(LogTemp, Warning, TEXT("[GA_CallWaitingPatient] Patient %s is not seated."), *Patient->GetName());
         EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
         return;
+    }
+
+    if (UEMRToiletSubsystem* ToiletSubsystem = World ? World->GetSubsystem<UEMRToiletSubsystem>() : nullptr)
+    {
+        if (ToiletSubsystem->IsToiletTripActive(Patient))
+        {
+            ToiletSubsystem->TryDeferCallForPatient(const_cast<AEMRPatient*>(Patient));
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+        }
     }
 
     AEMRBaseMachine* ReceptionMachine = FindReceptionMachine(ActorInfo ? ActorInfo->AvatarActor.Get() : nullptr);

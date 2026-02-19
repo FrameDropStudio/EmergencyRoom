@@ -6,12 +6,42 @@
 #include "Components/BoxComponent.h"
 #include "Environment/EMRTreatmentWaitingArea.h"
 #include "Environment/EMRWaitingSeatComponent.h"
+#include "Environment/EMRWaitingRoomArea.h"
+#include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "GAS/EMRTags.h"
 #include "NavigationSystem.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/UObjectIterator.h"
+#include "EngineUtils.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogTreatmentWaitingManager, Log, All);
+
+namespace
+{
+    bool ReleaseReceptionSeatIfPresentForTreatment(UWorld* World, AActor* Patient)
+    {
+        if (!World || !Patient)
+        {
+            return false;
+        }
+
+        for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
+        {
+            if (AEMRWaitingRoomArea* WaitingArea = *It)
+            {
+                if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
+                {
+                    if (Manager->GetSeatForPatient(Patient))
+                    {
+                        return Manager->RemovePatientFromQueue(Patient);
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+}
 
 UEMRTreatmentWaitingManagerComponent::UEMRTreatmentWaitingManagerComponent()
 {
@@ -134,6 +164,7 @@ bool UEMRTreatmentWaitingManagerComponent::AssignSpecificSeatToPatient(UEMRWaiti
     Entry.Patient = Patient;
     Entry.Seat = Seat;
     Entry.ArrivalTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+    ReleaseReceptionSeatIfPresentForTreatment(GetWorld(), Patient);
 
     OnSeatAssigned.Broadcast(Seat, Patient);
     UE_LOG(LogTreatmentWaitingManager, Log, TEXT("[TreatmentWaiting] Seat %s reserved for patient %s | Total waiting=%d"), *Seat->GetName(), *Patient->GetName(), WaitingPatients.Num());
@@ -193,6 +224,19 @@ UEMRWaitingSeatComponent* UEMRTreatmentWaitingManagerComponent::GetSeatForPatien
     return nullptr;
 }
 
+bool UEMRTreatmentWaitingManagerComponent::HasFreeSeat() const
+{
+    for (UEMRWaitingSeatComponent* Seat : RegisteredSeats)
+    {
+        if (Seat && Seat->IsFree())
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 FEMRTreatmentWaitingEntry* UEMRTreatmentWaitingManagerComponent::FindEntryBySeat(const UEMRWaitingSeatComponent* Seat)
 {
     return WaitingPatients.FindByPredicate([Seat](const FEMRTreatmentWaitingEntry& Entry)
@@ -246,6 +290,7 @@ bool UEMRTreatmentWaitingManagerComponent::AssignSeatToQueuedEntry(FEMRTreatment
     }
 
     Entry.Seat = Seat;
+    ReleaseReceptionSeatIfPresentForTreatment(GetWorld(), Entry.Patient.Get());
     OnSeatAssigned.Broadcast(Seat, Entry.Patient.Get());
     UE_LOG(LogTreatmentWaitingManager, Log, TEXT("[TreatmentWaiting] Queued patient %s assigned to seat %s"), *Entry.Patient->GetName(), *Seat->GetName());
     NotifyQueuedPatient(Entry.Patient.Get(), Seat);

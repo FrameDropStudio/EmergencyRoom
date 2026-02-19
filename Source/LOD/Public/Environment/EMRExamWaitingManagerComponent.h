@@ -69,6 +69,13 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|ExamWaiting")
     FGameplayTag GetMachineTypeTag() const { return MachineTypeTag; }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|ExamWaiting")
+    bool HasFreeSeat() const;
+
+    /** Returns an overflow wait target near this exam waiting area (typically the nearest seat approach). */
+    UFUNCTION(BlueprintCallable, Category = "EMR|ExamWaiting")
+    bool GetOverflowWaitTarget(AActor* Patient, UEMRWaitingSeatComponent*& OutSeat, FTransform& OutTransform) const;
+
 public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|ExamWaiting")
     bool bAutoRegisterSeats = true;

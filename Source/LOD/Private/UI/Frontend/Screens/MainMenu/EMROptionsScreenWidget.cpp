@@ -63,7 +63,10 @@ void UEMROptionsScreenWidget::NativeOnDeactivated()
 {
 	Super::NativeOnDeactivated();
 	
-	UEMRGameUserSettings::Get()->ApplySettings(true);
+	if (UEMRGameUserSettings* Settings = UEMRGameUserSettings::Get())
+	{
+		Settings->SaveSettings();
+	}
 }
 
 

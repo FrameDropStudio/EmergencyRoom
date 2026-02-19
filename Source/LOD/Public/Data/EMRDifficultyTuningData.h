@@ -113,6 +113,26 @@ struct FEMRPatientSeverityScalarMap
     }
 };
 
+/** Map wrapper to expose per-exam money costs. */
+USTRUCT(BlueprintType)
+struct FEMRExamMoneyCostMap
+{
+    GENERATED_BODY();
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (Categories = "EMR.Abilities.Exam"))
+    TMap<FGameplayTag, float> Values;
+
+    float GetValue(const FGameplayTag& ExamTag, const float DefaultValue = 0.0f) const
+    {
+        if (const float* FoundValue = Values.Find(ExamTag))
+        {
+            return *FoundValue;
+        }
+
+        return DefaultValue;
+    }
+};
+
 /** Map wrapper to expose spawn weights per NightShift difficulty and patient severity. */
 USTRUCT(BlueprintType)
 struct FEMRNightShiftPatientWeightMap
@@ -162,16 +182,29 @@ public:
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
-    float GetRewardMultiplier(const EEMRNightShiftDifficultyTier Difficulty) const
-    {
-        return RewardMultipliers.GetValue(Difficulty, 1.0f);
-    }
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
     float GetPatientReputationPenalty(const EEMRNightShiftDifficultyTier Difficulty) const
     {
         return PatientReputationPenalties.GetValue(Difficulty, DefaultPatientReputationPenalty);
     }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetIntravenousMedicationCompletionDelay(const EEMRNightShiftDifficultyTier Difficulty) const
+    {
+        return IntravenousMedicationCompletionDelaySeconds.GetValue(Difficulty, 0.0f);
+    }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetOxygenTreatmentCompletionDelay(const EEMRNightShiftDifficultyTier Difficulty) const
+    {
+        return OxygenTreatmentCompletionDelaySeconds.GetValue(Difficulty, 0.0f);
+    }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
+    float GetInitialAutomaticSpawnDelaySeconds(const EEMRNightShiftDifficultyTier Difficulty) const
+    {
+        return InitialAutomaticSpawnDelaySeconds.GetValue(Difficulty, 0.0f);
+    }
+
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
     float GetPlayerCountMultiplier(const int32 PlayerCount) const
@@ -197,6 +230,12 @@ public:
         return OvertimePatienceDrainScalars.GetValue(Difficulty, 1.0f);
     }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|SpecialEvent")
+    float GetSpecialEventSpawnRateScalar(const EEMRNightShiftDifficultyTier Difficulty) const
+    {
+        return SpecialEventSpawnRateScalars.GetValue(Difficulty, 1.0f);
+    }
+
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
     float GetPatientMoneyReward(const FGameplayTag& PatientSeverity) const
     {
@@ -216,27 +255,9 @@ public:
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
-    float GetCTScanBarSpeedMultiplier(const EEMRNightShiftDifficultyTier Difficulty) const
+    float GetExamMoneyCost(const FGameplayTag& ExamTag) const
     {
-        return CTScanBarSpeedMultipliers.GetValue(Difficulty, 1.0f);
-    }
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
-    float GetCTScanToleranceScalar(const EEMRNightShiftDifficultyTier Difficulty) const
-    {
-        return CTScanToleranceScalars.GetValue(Difficulty, 1.0f);
-    }
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
-    float GetUltrasoundStepSizeScalar(const EEMRNightShiftDifficultyTier Difficulty) const
-    {
-        return UltrasoundStepSizeScalars.GetValue(Difficulty, 1.0f);
-    }
-
-    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
-    float GetUltrasoundToleranceScalar(const EEMRNightShiftDifficultyTier Difficulty) const
-    {
-        return UltrasoundToleranceScalars.GetValue(Difficulty, 1.0f);
+        return ExamMoneyCosts.GetValue(ExamTag, 0.0f);
     }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
@@ -250,13 +271,23 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap PatienceDrainMultipliers;
 
-    /** Difficulty -> reward multiplier (replaces curve/table usage for discrete tiers). */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
-    FEMRDifficultyScalarMap RewardMultipliers;
-
     /** Difficulty -> reputation penalty when a patient leaves without treatment. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap PatientReputationPenalties;
+
+    /** Difficulty -> delay before IV treatment completion after success. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRDifficultyScalarMap IntravenousMedicationCompletionDelaySeconds;
+
+    /** Difficulty -> delay before oxygen treatment completion after success. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRDifficultyScalarMap OxygenTreatmentCompletionDelaySeconds;
+
+    /** Difficulty -> delay before first automatic patient spawn at shift start. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRDifficultyScalarMap InitialAutomaticSpawnDelaySeconds;
+
+
 
     /** Baseline penalty used when no difficulty-specific value is provided. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (ClampMin = "0.0"))
@@ -282,6 +313,10 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap OvertimePatienceDrainScalars;
 
+    /** NightShift difficulty -> special-event spawn multiplier scalar. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|SpecialEvent")
+    FEMRDifficultyScalarMap SpecialEventSpawnRateScalars;
+
     /** Patient severity -> full money reward. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRPatientSeverityRewardMap PatientMoneyRewards;
@@ -294,28 +329,15 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRPatientSeverityScalarMap PatientInitialPatience;
 
+    /** Exam tag -> flat money cost applied on exam completion. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
+    FEMRExamMoneyCostMap ExamMoneyCosts;
+
     /** Baseline patience used when no severity-specific value is provided. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty", meta = (ClampMin = "0.0"))
     float DefaultPatientInitialPatience = 0.0f;
-
-    /** NightShift difficulty -> CT scan bar speed multiplier. */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|CTScan")
-    FEMRDifficultyScalarMap CTScanBarSpeedMultipliers;
-
-    /** NightShift difficulty -> CT scan hit tolerance scalar (1 = base tolerance). */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|CTScan")
-    FEMRDifficultyScalarMap CTScanToleranceScalars;
-
-    /** NightShift difficulty -> ultrasound slider step-size scalar (1 = base step). */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Ultrasound")
-    FEMRDifficultyScalarMap UltrasoundStepSizeScalars;
-
-    /** NightShift difficulty -> ultrasound tolerance scalar (1 = base tolerance). */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Ultrasound")
-    FEMRDifficultyScalarMap UltrasoundToleranceScalars;
 
     /** Curve defining how overtime intensity scales over time. Value is multiplied by the per-feature scalars. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     TObjectPtr<UCurveFloat> OvertimeDifficultyCurve = nullptr;
 };
-

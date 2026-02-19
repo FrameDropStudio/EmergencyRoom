@@ -12,6 +12,16 @@ namespace EMRTags
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(TreatmentAttachment, "EMR.Component.TreatmentAttachment", "Tag added to dynamic components attached to patients so they can be cleaned up when pooled");
     }
 
+    // ------------------------------------------------------------------------
+    // Seat Animation
+    // ------------------------------------------------------------------------
+    namespace SeatAnimation
+    {
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Hub, "EMR.SeatAnimation.Hub", "Seat animation for hub seating");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Reception, "EMR.SeatAnimation.Reception", "Seat animation for reception seating");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(XRay, "EMR.SeatAnimation.XRay", "Seat animation for XRay seating");
+    }
+
 
     // ------------------------------------------------------------------------
     // GameplayMessageSubsystem
@@ -25,6 +35,7 @@ namespace EMRTags
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.GMS.AI.Navigation", "GMS tag to inform AI to move");
 
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToReception, "EMR.GMS.AI.Navigation.MoveToReception", "GMS tag to inform AI to move to Reception");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToBathroom, "EMR.GMS.AI.Navigation.MoveToBathroom", "GMS tag to inform AI to move to Bathroom");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToXRay, "EMR.GMS.AI.Navigation.MoveToXRay", "GMS tag to inform AI to move to XRay");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToElectrocardiogram, "EMR.GMS.AI.Navigation.MoveToElectrocardiogram", "GMS tag to inform AI to move to Electrocardiogram");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToCTScan, "EMR.GMS.AI.Navigation.MoveToCTScan", "GMS tag to inform AI to move to CTScan");
@@ -45,7 +56,9 @@ namespace EMRTags
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(SpendMoney, "EMR.SetByCaller.SpendMoney", "SetByCallerTag for GE_Spend_Money");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(GrantMoney, "EMR.SetByCaller.GrantMoney", "SetByCallerTag for GE_Grant_Money");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(RemoveReputation, "EMR.SetByCaller.RemoveReputation", "SetByCallerTag for GE_Remove_Reputation");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(ReputationDrain, "EMR.SetByCaller.ReputationDrain", "SetByCallerTag for GE_ReputationDrain");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(GrantReputation, "EMR.SetByCaller.GrantReputation", "SetByCallerTag for GE_Grant_Reputation");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(PatienceDrain, "EMR.SetByCaller.PatienceDrain", "SetByCallerTag for GE_PatienceDrain");
 	}
 
 	// ------------------------------------------------------------------------
@@ -58,12 +71,15 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Pick, "EMR.Event.Item.Pick", "Request to Pick a carried clinic item");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Place, "EMR.Event.Item.Place", "Request to place a carried clinic item");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Use, "EMR.Event.Item.Use", "Request to Use a carried clinic item");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(UseToiletCleaner, "EMR.Event.Item.UseToiletCleaner", "Request to use a toilet cleaner item");
 		}
-		namespace ItemBox
+		namespace LabAnalyzer
 		{
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Pick, "EMR.Event.ItemBox.Pick", "Request to Pick an item box");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Place, "EMR.Event.ItemBox.Place", "Request to place a carried item box");
-			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Use, "EMR.Event.ItemBox.Use", "Request to Use an item box");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(UseTube, "EMR.Event.LabAnalyzer.UseTube", "Request to use a LabAnalyzer tube");
+		}
+		namespace Intravenous
+		{
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(UseBag, "EMR.Event.Intravenous.UseBag", "Request to use an IV bag on the IV stand");
 		}
 	}
 
@@ -101,10 +117,8 @@ namespace EMRTags
 
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(Interact, "EMR.Abilities.Interact", "Interact with interactable actor");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(CallWaitingPatient, "EMR.Abilities.CallWaitingPatient", "Server gameplay event used to call a seated patient toward reception");
-            UE_DEFINE_GAMEPLAY_TAG_COMMENT(ShopPurchase, "EMR.Abilities.ShopPurchase", "Try to purchase in shop");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(SelectNightShift, "EMR.Abilities.SelectNightShift", "Client gameplay event to pick a night shift from the hub");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(StopNightShift, "EMR.Abilities.StopNightShift", "Request to end the current NightShift once overtime is active");
-            UE_DEFINE_GAMEPLAY_TAG_COMMENT(ToggleEmergencyBook, "EMR.Abilities.ToggleEmergencyBook", "Open or close the emergency reference book");
 
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToSeat, "EMR.Abilities.MoveToSeat", "Trigger to move a patient toward an assigned waiting seat");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(TriageSeat, "EMR.Abilities.TriageSeat", "Sit on a triage seat and focus the triage UI");
@@ -112,7 +126,7 @@ namespace EMRTags
 			namespace Exam
 			{
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Triage, "EMR.Abilities.Exam.Triage", "Perform Triage");
-                                UE_DEFINE_GAMEPLAY_TAG_COMMENT(None, "EMR.Abilities.Exam.None", "No exam required / direct treatment");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(None, "EMR.Abilities.Exam.None", "No exam required / direct treatment");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(CTScan, "EMR.Abilities.Exam.CTScan", "Perform CT scan");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(XRay, "EMR.Abilities.Exam.XRay", "Perform X-ray");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ultrasound, "EMR.Abilities.Exam.Ultrasound", "Perform ultrasound");
@@ -240,6 +254,9 @@ namespace EMRTags
         namespace Pathology
         {
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.Patient.Pathology", "Root");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(AnkleSprain, "EMR.Patient.Pathology.AnkleSprain", "Ankle sprain root");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(Dislocation, "EMR.Patient.Pathology.Dislocation", "Dislocation root");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(SimpleFracture, "EMR.Patient.Pathology.SimpleFracture", "Simple fracture root");
 
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(IschemicStroke, "EMR.Patient.Pathology.IschemicStroke", "Ischemic stroke");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Concussion, "EMR.Patient.Pathology.Concussion", "Concussion");
@@ -247,9 +264,16 @@ namespace EMRTags
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(RenalColic, "EMR.Patient.Pathology.RenalColic", "Renal colic");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Pneumonia, "EMR.Patient.Pathology.Pneumonia", "Pneumonia");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Pneumothorax, "EMR.Patient.Pathology.Pneumothorax", "Pneumothorax");
-		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(SimpleFracture, "EMR.Patient.Pathology.SimpleFracture", "Simple fracture");
-		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Dislocation, "EMR.Patient.Pathology.Dislocation", "Dislocation");
-		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(AnkleSprain, "EMR.Patient.Pathology.AnkleSprain", "Ankle sprain");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LeftArmFracture, "EMR.Patient.Pathology.LeftArmFracture", "Simple fracture");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(RightArmFracture, "EMR.Patient.Pathology.RightArmFracture", "Simple fracture");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LeftLegFracture, "EMR.Patient.Pathology.LeftLegFracture", "Simple fracture");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(RightLegFracture, "EMR.Patient.Pathology.RightLegFracture", "Simple fracture");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LeftKneeDislocation, "EMR.Patient.Pathology.LeftKneeDislocation", "LeftKneeDislocation");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(RightKneeDislocation, "EMR.Patient.Pathology.RightKneeDislocation", "RightKneeDislocation");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LeftShoulderDislocation, "EMR.Patient.Pathology.LeftShoulderDislocation", "LeftShoulderDislocation");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(RightShoulderDislocation, "EMR.Patient.Pathology.RightShoulderDislocation", "RightShoulderDislocation");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LeftAnkleSprain, "EMR.Patient.Pathology.LeftAnkleSprain", "Ankle sprain");
+		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(RightAnkleSprain, "EMR.Patient.Pathology.RightAnkleSprain", "Ankle sprain");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Appendicitis, "EMR.Patient.Pathology.Appendicitis", "Appendicitis");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cholecystitis, "EMR.Patient.Pathology.Cholecystitis", "Cholecystitis");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(CoronarySyndrome, "EMR.Patient.Pathology.CoronarySyndrome", "Coronary syndrome");
@@ -302,7 +326,7 @@ namespace EMRTags
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Swelling, "EMR.Patient.Symptom.Swelling", "Swelling");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(Deformity, "EMR.Patient.Symptom.Deformity", "Deformity");
 
-		    // Dislocation
+		    // LeftKneeDislocation
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(JointDeformity, "EMR.Patient.Symptom.JointDeformity", "Joint deformity");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(SeverePain, "EMR.Patient.Symptom.SeverePain", "Severe pain");
 		    UE_DEFINE_GAMEPLAY_TAG_COMMENT(LimitedMotion, "EMR.Patient.Symptom.LimitedMotion", "Limited range of motion");
@@ -381,6 +405,19 @@ namespace EMRTags
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ultrasound, "EMR.Patient.ExamCompleted.Ultrasound", "Patient has completed an ultrasound");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrocardiogram, "EMR.Patient.ExamCompleted.Electrocardiogram", "Patient has completed an ECG");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(LabAnalyzer, "EMR.Patient.ExamCompleted.LabAnalyzer", "Patient has completed a laboratory analysis");
+
+			namespace LabAnalyzerTests
+			{
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(CBC, "EMR.Patient.ExamCompleted.LabAnalyzer.CBC", "Patient has completed CBC lab test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrolytes, "EMR.Patient.ExamCompleted.LabAnalyzer.Electrolytes", "Patient has completed Electrolytes lab test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Lactate, "EMR.Patient.ExamCompleted.LabAnalyzer.Lactate", "Patient has completed Lactate lab test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(CRP, "EMR.Patient.ExamCompleted.LabAnalyzer.CRP", "Patient has completed CRP lab test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ddimer, "EMR.Patient.ExamCompleted.LabAnalyzer.Ddimer", "Patient has completed Ddimer lab test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Toxicology, "EMR.Patient.ExamCompleted.LabAnalyzer.Toxicology", "Patient has completed Toxicology lab test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Troponin, "EMR.Patient.ExamCompleted.LabAnalyzer.Troponin", "Patient has completed Troponin lab test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(Glucose, "EMR.Patient.ExamCompleted.LabAnalyzer.Glucose", "Patient has completed Glucose lab test");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(UrineDipstick, "EMR.Patient.ExamCompleted.LabAnalyzer.UrineDipstick", "Patient has completed Urine dipstick lab test");
+			}
         }
 
         namespace Severity
@@ -444,6 +481,10 @@ namespace EMRTags
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ultrasound, "EMR.Machine.Ultrasound", "Any machine event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Electrocardiogram, "EMR.Machine.Electrocardiogram", "Any machine event");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(LabAnalyzer, "EMR.Machine.LabAnalyzer", "Any machine event");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(IntravenousMedication, "EMR.Machine.IntravenousMedication", "Intravenous medication stand");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oxygen, "EMR.Machine.Oxygen", "Oxygen machine");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(ItemDispenser, "EMR.Machine.ItemDispenser", "Item dispenser");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(OvertimeStopTerminal, "EMR.Machine.OvertimeStopTerminal", "Overtime stop terminal");
 	}
 	
 	// ------------------------------------------------------------------------
@@ -483,6 +524,7 @@ namespace EMRTags
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(MainMenu, "EMR.UI.Widgets.MainMenu", "MainMenu widget");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(PlayScreen, "EMR.UI.Widgets.PlayScreen", "PlayScreen widget");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(OptionsScreen, "EMR.UI.Widgets.OptionsScreen", "OptionsScreen widget");
+			UE_DEFINE_GAMEPLAY_TAG_COMMENT(CreditsScreen, "EMR.UI.Widgets.CreditsScreen", "CreditsScreen widget");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(LobbyScreen, "EMR.UI.Widgets.LobbyScreen", "LobbyScreen widget");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(ConfirmScreen, "EMR.UI.Widgets.ConfirmScreen", "ConfirmScreen widget");
 			UE_DEFINE_GAMEPLAY_TAG_COMMENT(KeyRemapScreen, "EMR.UI.Widgets.KeyRemapScreen", "KeyRemapScreen widget");

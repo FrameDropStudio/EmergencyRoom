@@ -33,12 +33,14 @@ public:
 protected:
 	virtual UWidget* NativeGetDesiredFocusTarget() const override;
 
+	UFUNCTION(BlueprintImplementableEvent, Category = "EMR|NightShift|UI", meta = (DisplayName = "On Confirm Availability Changed"))
+	void BP_OnConfirmAvailabilityChanged(bool bCanConfirm, bool bInSelectionCommitted);
+
 private:
 	void BuildEntriesFromSubsystem(TArray<UEMRCommonHubNightShiftListDataObject*>& OutEntries, bool& bOutHasProgression);
 	void BuildEntriesFromGameState(TArray<UEMRCommonHubNightShiftListDataObject*>& OutEntries, bool bSubsystemHasProgression);
 
 	void UpdateSelectionFromItem(UObject* SelectedItem);
-	void UpdateMetadataDisplay(UEMRNightShiftDefinition* Definition);
 	void UpdateConfirmState(bool bHasUnlockedSelection);
 
 		
@@ -58,7 +60,7 @@ private:
 	void UnbindFromGameStateUpdates();
 	AEMRNightShiftGameState* ResolveNightShiftGameState() const;
 	void OnGameStateNightShiftsUpdated();
-	void OnGameStateSelectionLockChanged();
+	void OnGameStateSelectionCommittedChanged();
 
 	//***** Bound Widgets *****//
 	UPROPERTY(meta = (BindWidget))
@@ -69,15 +71,6 @@ private:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Cancel = nullptr;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UCommonTextBlock> CommonTextBlock_Difficulty = nullptr;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UCommonTextBlock> CommonTextBlock_Reward = nullptr;
-
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UCommonTextBlock> CommonTextBlock_Map = nullptr;
 	//***** Bound Widgets *****//
 
 	UPROPERTY()
@@ -93,5 +86,5 @@ private:
 	FDelegateHandle GameStateDelegateHandle;
 	FTimerHandle GameStateBindingRetryHandle;
 
-	bool bSelectionLocked = false;
+	bool bSelectionCommitted = false;
 };

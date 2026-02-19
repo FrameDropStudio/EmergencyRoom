@@ -10,6 +10,7 @@ class UCapsuleComponent;
 class UEMRItemData;
 class UEMRInteractableComponent;
 class UEMRCarryableComponent;
+class USoundBase;
 
 /**
  * World representation of a clinic item that can be picked up / dropped.
@@ -61,7 +62,13 @@ public:
     UEMRCarryableComponent* GetCarryableComponent() const { return CarryableComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "EMR|Item")
-	FName GetHandSocketName() const { return HandSocketName; }
+	FName GetHandSocketName() const;
+
+	UFUNCTION(BlueprintPure, Category = "EMR|Item")
+	FName GetCarrySocketName() const { return GetHandSocketName(); }
+
+    virtual USoundBase* GetPickupInteractionSound() const;
+    virtual USoundBase* GetPutDownInteractionSound() const;
 
 protected:
     virtual void BeginPlay() override;
@@ -69,9 +76,6 @@ protected:
 
     UPROPERTY(EditAnywhere, ReplicatedUsing = OnRep_ItemData, BlueprintReadOnly, Category = "EMR|Item", meta = (AllowPrivateAccess = "true"))
     TObjectPtr<const UEMRItemData> ItemData = nullptr;
-
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Carry")
-    FName HandSocketName = TEXT("hand_rSocket");
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|Carry")
     FTransform HandOffset;
@@ -95,6 +99,7 @@ private:
     UPROPERTY(VisibleAnywhere, Category = "EMR|Carry")
     TObjectPtr<UEMRCarryableComponent> CarryableComponent;
 
+    void ApplyClientSafePawnCollision();
     void ApplyItemDataToMesh();
     void ApplyItemDataToActor();
 };

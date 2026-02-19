@@ -6,6 +6,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "Engine/World.h"
 #include "Framework/EMRNightShiftGameMode.h"
+#include "Interaction/EMROvertimeStopTerminal.h"
 
 
 UEMRGameplayAbility_StopNightShift::UEMRGameplayAbility_StopNightShift()
@@ -14,9 +15,14 @@ UEMRGameplayAbility_StopNightShift::UEMRGameplayAbility_StopNightShift()
     NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
 
     FAbilityTriggerData TriggerData;
-    TriggerData.TriggerTag = EMRTags::Abilities::StopNightShift;
+    TriggerData.TriggerTag = EMRTags::Machine::OvertimeStopTerminal;
     TriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
     AbilityTriggers.Add(TriggerData);
+
+    FAbilityTriggerData LegacyTriggerData;
+    LegacyTriggerData.TriggerTag = EMRTags::Abilities::StopNightShift;
+    LegacyTriggerData.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
+    AbilityTriggers.Add(LegacyTriggerData);
 }
 
 void UEMRGameplayAbility_StopNightShift::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
@@ -40,6 +46,22 @@ void UEMRGameplayAbility_StopNightShift::ActivateAbility(const FGameplayAbilityS
     {
         if (IsNightShiftInOvertime(*NightShiftGameMode))
         {
+            const AActor* TargetActor = TriggerEventData ? TriggerEventData->Target.Get() : nullptr;
+            AEMROvertimeStopTerminal* Terminal = const_cast<AEMROvertimeStopTerminal*>(Cast<AEMROvertimeStopTerminal>(TargetActor));
+            if (!Terminal)
+            {
+                UE_LOG(LogTemp, Warning, TEXT("[GA_StopNightShift] Ignored trigger without overtime terminal target"));
+                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+                return;
+            }
+
+            if (!Terminal->TryConsumeTerminalInteraction())
+            {
+                UE_LOG(LogTemp, Warning, TEXT("[GA_StopNightShift] Ignored duplicate or inactive overtime terminal interaction"));
+                EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+                return;
+            }
+
             NightShiftGameMode->NotifyNightShiftFinished();
         }
         else

@@ -1,9 +1,15 @@
 #include "Characters/Patient/EMRPatient.h"
 
+namespace
+{
+    static constexpr float BasePatienceDrainPerSecond = 1.0f;
+}
+
 #include "GAS/EMRAbilitySystemComponent.h"
 #include "GAS/EMRTags.h"
 #include "Data/EMRAttributeToTagMapping.h"
 #include "Characters/Patient/EMRPatientData.h"
+#include "Components/ArrowComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/StreamableManager.h"
 #include "Framework/EMRAssetManager.h"
@@ -20,6 +26,9 @@
 #include "NavMesh/RecastNavMesh.h"
 #include "Net/UnrealNetwork.h"
 #include "Subsystems/EMRSubsystemConfig.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/PrimitiveComponent.h"
 
 
 AEMRPatient::AEMRPatient()
@@ -62,6 +71,8 @@ void AEMRPatient::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& Ou
         DOREPLIFETIME(ThisClass, FullName);
         DOREPLIFETIME(ThisClass, Age);
         DOREPLIFETIME(ThisClass, BloodType);
+        DOREPLIFETIME(ThisClass, CurrentAssignedMachine);
+        DOREPLIFETIME(ThisClass, NextMachineOnList);
 }
 
 
@@ -96,13 +107,14 @@ FText AEMRPatient::GetInteractableDisplayName_Implementation() const
 
 bool AEMRPatient::IsInteractableEnabled_Implementation() const
 {
-        return bCanReceiveTreatment && (InteractableComponent ? InteractableComponent->IsEnabled() : true);
+        return false;
 }
 
 
 void AEMRPatient::BeginPlay()
 {
     Super::BeginPlay();
+    EnsureCapsuleRenderingHidden();
 
     if (HasAuthority())
     {
@@ -150,6 +162,7 @@ void AEMRPatient::InitializeFromPatientData(const UEMRPatientData* InPatientData
         {
                 PatientDataID = InPatientData->GetPrimaryAssetId();
                 GenerateIdentityFromData();
+                CacheRewardValues();
 
                 ApplyPatientAttributes();
                 RegisterPatienceChangeDelegate();
@@ -168,6 +181,125 @@ void AEMRPatient::InitializeFromPatientData(const UEMRPatientData* InPatientData
                 RefreshPatienceDrainEffect(OvertimeMultiplier);
                 ApplyPathologyTags();
         }
+}
+
+UStaticMeshComponent* AEMRPatient::GetOrCreateUltrasoundSkinProxyComponent()
+{
+    USkeletalMeshComponent* ParentMesh = nullptr;
+    if (UltrasoundSkinProxyParentMeshTag != NAME_None)
+    {
+        const TArray<UActorComponent*> TaggedComponents = GetComponentsByTag(
+            USkeletalMeshComponent::StaticClass(),
+            UltrasoundSkinProxyParentMeshTag);
+        if (TaggedComponents.Num() > 0)
+        {
+            ParentMesh = Cast<USkeletalMeshComponent>(TaggedComponents[0]);
+        }
+    }
+
+    if (!ParentMesh && UltrasoundSkinProxyParentMeshName != NAME_None)
+    {
+        TArray<USkeletalMeshComponent*> MeshComponents;
+        GetComponents<USkeletalMeshComponent>(MeshComponents);
+        for (USkeletalMeshComponent* MeshComponent : MeshComponents)
+        {
+            if (MeshComponent && MeshComponent->GetFName() == UltrasoundSkinProxyParentMeshName)
+            {
+                ParentMesh = MeshComponent;
+                break;
+            }
+        }
+    }
+
+    if (!ParentMesh)
+    {
+        ParentMesh = GetMesh();
+    }
+    if (!ParentMesh)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[UltrasoundTrace] Patient %s missing ultrasound parent mesh; cannot attach proxy."), *GetName());
+        return UltrasoundSkinProxyComponent;
+    }
+
+    const auto AlignProxyToParent = [this, ParentMesh]()
+    {
+        if (!UltrasoundSkinProxyComponent)
+        {
+            return;
+        }
+
+        const FTransform DesiredWorldTransform = UltrasoundSkinProxyOffset * ParentMesh->GetComponentTransform();
+        UltrasoundSkinProxyComponent->SetWorldTransform(DesiredWorldTransform);
+
+    };
+
+    if (UltrasoundSkinProxyComponent || !UltrasoundSkinProxyMesh)
+    {
+        if (!UltrasoundSkinProxyMesh)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[UltrasoundTrace] Patient %s missing UltrasoundSkinProxyMesh."), *GetName());
+        }
+
+        if (UltrasoundSkinProxyComponent)
+        {
+            AlignProxyToParent();
+            ApplyUltrasoundSkinProxyVisibilityPolicy();
+            UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Patient %s updated proxy transform parent=%s world=%s rel=%s"),
+                *GetName(),
+                *GetNameSafe(ParentMesh),
+                *UltrasoundSkinProxyComponent->GetComponentLocation().ToCompactString(),
+                *UltrasoundSkinProxyComponent->GetRelativeLocation().ToCompactString());
+        }
+
+        return UltrasoundSkinProxyComponent;
+    }
+
+    UltrasoundSkinProxyComponent = NewObject<UStaticMeshComponent>(this, TEXT("UltrasoundSkinProxy"));
+    UltrasoundSkinProxyComponent->SetStaticMesh(UltrasoundSkinProxyMesh);
+    UltrasoundSkinProxyComponent->SetupAttachment(ParentMesh);
+    UltrasoundSkinProxyComponent->SetRelativeTransform(UltrasoundSkinProxyOffset);
+    UltrasoundSkinProxyComponent->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    UltrasoundSkinProxyComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
+    UltrasoundSkinProxyComponent->SetMobility(EComponentMobility::Movable);
+    UltrasoundSkinProxyComponent->SetGenerateOverlapEvents(false);
+    UltrasoundSkinProxyComponent->RegisterComponent();
+    ApplyUltrasoundSkinProxyVisibilityPolicy();
+    AlignProxyToParent();
+    UE_LOG(LogTemp, Log, TEXT("[UltrasoundTrace] Patient %s created UltrasoundSkinProxyComponent %s mesh=%s parent=%s world=%s rel=%s visible=%d hidden=%d"),
+        *GetName(),
+        *GetNameSafe(UltrasoundSkinProxyComponent),
+        *GetNameSafe(UltrasoundSkinProxyMesh),
+        *GetNameSafe(ParentMesh),
+        *UltrasoundSkinProxyComponent->GetComponentLocation().ToCompactString(),
+        *UltrasoundSkinProxyComponent->GetRelativeLocation().ToCompactString(),
+        UltrasoundSkinProxyComponent->IsVisible(),
+        UltrasoundSkinProxyComponent->bHiddenInGame);
+    UE_LOG(LogTemp, Warning, TEXT("[UltrasoundTrace] Patient %s proxy/world=%s body/world=%s"),
+        *GetName(),
+        *UltrasoundSkinProxyComponent->GetComponentLocation().ToCompactString(),
+        *ParentMesh->GetComponentLocation().ToCompactString());
+    return UltrasoundSkinProxyComponent;
+}
+
+bool AEMRPatient::ShouldShowUltrasoundSkinProxy() const
+{
+#if UE_BUILD_SHIPPING
+    return false;
+#else
+    return bShowUltrasoundSkinProxy;
+#endif
+}
+
+void AEMRPatient::ApplyUltrasoundSkinProxyVisibilityPolicy()
+{
+    if (!UltrasoundSkinProxyComponent)
+    {
+        return;
+    }
+
+    const bool bShouldShowProxy = ShouldShowUltrasoundSkinProxy();
+    UltrasoundSkinProxyComponent->SetVisibility(bShouldShowProxy, true);
+    UltrasoundSkinProxyComponent->SetHiddenInGame(!bShouldShowProxy, true);
 }
 
 
@@ -410,8 +542,123 @@ void AEMRPatient::RefreshPatienceDrainEffect(float OvertimeMultiplier)
         FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(PatienceDrainEffect, OvertimeMultiplier, EffectContext);
         if (SpecHandle.IsValid())
         {
+                SpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::PatienceDrain, -BasePatienceDrainPerSecond * OvertimeMultiplier);
                 ActivePatienceDrainEffectHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
         }
+}
+
+void AEMRPatient::PrimeMeshAndAnimationForSpawn()
+{
+    EnsureCapsuleRenderingHidden();
+
+    TArray<USkeletalMeshComponent*> SkeletalMeshComponents;
+    GetComponents(SkeletalMeshComponents);
+
+    for (USkeletalMeshComponent* SkeletalMeshComponent : SkeletalMeshComponents)
+    {
+        if (!SkeletalMeshComponent)
+        {
+            continue;
+        }
+
+        SkeletalMeshComponent->SetComponentTickEnabled(true);
+        SkeletalMeshComponent->SetVisibility(true, true);
+        SkeletalMeshComponent->SetHiddenInGame(false, true);
+        SkeletalMeshComponent->UpdateBounds();
+    }
+}
+
+void AEMRPatient::SetSpawnVisualSimulationEnabled(const bool bEnabled)
+{
+    TArray<USkeletalMeshComponent*> SkeletalMeshComponents;
+    GetComponents(SkeletalMeshComponents);
+
+    for (USkeletalMeshComponent* SkeletalMeshComponent : SkeletalMeshComponents)
+    {
+        if (!SkeletalMeshComponent)
+        {
+            continue;
+        }
+
+        SkeletalMeshComponent->SetComponentTickEnabled(bEnabled);
+        SkeletalMeshComponent->SetVisibility(bEnabled, true);
+        SkeletalMeshComponent->SetHiddenInGame(!bEnabled, true);
+        if (bEnabled)
+        {
+            SkeletalMeshComponent->ResumeClothingSimulation();
+        }
+        else
+        {
+            SkeletalMeshComponent->SuspendClothingSimulation();
+        }
+    }
+
+    TArray<UPrimitiveComponent*> PrimitiveComponents;
+    GetComponents(PrimitiveComponents);
+    for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
+    {
+        if (!PrimitiveComponent)
+        {
+            continue;
+        }
+
+        if (PrimitiveComponent == GetCapsuleComponent()
+            || Cast<UCapsuleComponent>(PrimitiveComponent) != nullptr
+            || Cast<UArrowComponent>(PrimitiveComponent) != nullptr
+            || PrimitiveComponent == UltrasoundSkinProxyComponent)
+        {
+            continue;
+        }
+
+        PrimitiveComponent->SetComponentTickEnabled(bEnabled);
+        PrimitiveComponent->SetVisibility(bEnabled, true);
+        PrimitiveComponent->SetHiddenInGame(!bEnabled, true);
+    }
+
+    EnsureCapsuleRenderingHidden();
+    ApplyUltrasoundSkinProxyVisibilityPolicy();
+}
+
+void AEMRPatient::EnsureCapsuleRenderingHidden()
+{
+    if (UCapsuleComponent* PatientCapsuleComponent = GetCapsuleComponent())
+    {
+        PatientCapsuleComponent->SetVisibility(false, false);
+        PatientCapsuleComponent->SetHiddenInGame(true, false);
+    }
+
+    TArray<UArrowComponent*> ArrowComponents;
+    GetComponents(ArrowComponents);
+    for (UArrowComponent* PatientArrowComponent : ArrowComponents)
+    {
+        if (!PatientArrowComponent)
+        {
+            continue;
+        }
+
+        PatientArrowComponent->SetVisibility(false, false);
+        PatientArrowComponent->SetHiddenInGame(true, false);
+    }
+}
+
+void AEMRPatient::SetCurrentAssignedMachine(AEMRBaseMachine* InMachine)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    CurrentAssignedMachine = InMachine;
+}
+
+void AEMRPatient::SetNextMachineOnList(AEMRBaseMachine* InMachine)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    NextMachineOnList = InMachine;
 }
 
 
@@ -425,6 +672,13 @@ void AEMRPatient::ResetForPooling()
 
                 const FGameplayEffectQuery RemoveAllEffects = FGameplayEffectQuery::MakeQuery_MatchAllEffectTags(FGameplayTagContainer());
             ASC->RemoveActiveEffects(RemoveAllEffects);
+
+            FGameplayTagContainer OwnedTags;
+            ASC->GetOwnedGameplayTags(OwnedTags);
+            for (const FGameplayTag& Tag : OwnedTags)
+            {
+                ASC->RemoveLooseGameplayTag(Tag);
+            }
             ASC->ForceReplication();
     }
 
@@ -446,6 +700,11 @@ void AEMRPatient::ResetForPooling()
         FullName = FText();
         Age = 0;
         BloodType = FGameplayTag::EmptyTag;
+        CurrentAssignedMachine = nullptr;
+        NextMachineOnList = nullptr;
+        bHasCachedRewards = false;
+        CachedMoneyReward = 0.0f;
+        CachedReputationReward = 0.0f;
         ActivePatienceDrainEffectHandle.Invalidate();
         CachedDifficultyTuning.Reset();
 }
@@ -604,6 +863,29 @@ const UEMRDifficultyTuningData* AEMRPatient::GetDifficultyTuning() const
         }
 
         return CachedDifficultyTuning.Get();
+}
+
+void AEMRPatient::CacheRewardValues()
+{
+        bHasCachedRewards = false;
+        CachedMoneyReward = 0.0f;
+        CachedReputationReward = 0.0f;
+
+        if (!PatientData)
+        {
+                return;
+        }
+
+        const UEMRDifficultyTuningData* DifficultyTuning = GetDifficultyTuning();
+        if (!DifficultyTuning)
+        {
+                return;
+        }
+
+        const FGameplayTag Severity = PatientData->GetSeverity();
+        CachedMoneyReward = FMath::Max(0.0f, DifficultyTuning->GetPatientMoneyReward(Severity));
+        CachedReputationReward = FMath::Max(0.0f, DifficultyTuning->GetPatientReputationReward(Severity));
+        bHasCachedRewards = true;
 }
 
 

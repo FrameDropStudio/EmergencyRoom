@@ -1,4 +1,4 @@
-﻿
+
 #include "Subsystems/EMRExamQueueSubsystem.h"
 
 #include "Characters/Patient/EMRPatient.h"
@@ -10,12 +10,162 @@
 #include "Characters/Patient/EMRPatientData.h"
 #include "Subsystems/EMRTreatmentSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
+#include "Abilities/GameplayAbilityTypes.h"
 #include "Environment/EMRExamWaitingArea.h"
 #include "Environment/EMRExamWaitingManagerComponent.h"
+#include "Environment/EMRWaitingRoomArea.h"
+#include "Environment/EMRWaitingRoomManagerComponent.h"
+#include "Environment/EMRWaitingSeatComponent.h"
 #include "Framework/EMRAssetManager.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "Subsystems/EMRSubsystemConfig.h"
+#include "Framework/EMRNightShiftGameState.h"
+#include "Data/EMRNightShiftDefinition.h"
 #include "EngineUtils.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogExamRoutingDebug, Log, All);
+
+namespace
+{
+    FString JoinTagsForLog(const TArray<FGameplayTag>& Tags)
+    {
+        TArray<FString> AsStrings;
+        AsStrings.Reserve(Tags.Num());
+        for (const FGameplayTag& Tag : Tags)
+        {
+            if (Tag.IsValid())
+            {
+                AsStrings.Add(Tag.ToString());
+            }
+        }
+
+        return AsStrings.Num() > 0 ? FString::Join(AsStrings, TEXT(", ")) : TEXT("<none>");
+    }
+
+    UEMRWaitingRoomManagerComponent* FindReceptionWaitingManager(UWorld* World)
+    {
+        if (!World)
+        {
+            return nullptr;
+        }
+
+        for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
+        {
+            if (AEMRWaitingRoomArea* WaitingArea = *It)
+            {
+                if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
+                {
+                    return Manager;
+                }
+            }
+        }
+
+        return nullptr;
+    }
+
+    bool RemovePatientFromReceptionQueue(UWorld* World, AEMRPatient* Patient)
+    {
+        if (!Patient)
+        {
+            return false;
+        }
+
+        if (UEMRWaitingRoomManagerComponent* Manager = FindReceptionWaitingManager(World))
+        {
+            return Manager->RemovePatientFromQueue(Patient);
+        }
+
+        return false;
+    }
+
+    void SendPatientToReceptionMachine(UEMRExamQueueSubsystem* Subsystem, AEMRPatient* Patient)
+    {
+        if (!Subsystem || !Patient)
+        {
+            return;
+        }
+
+        if (UEMRNavigationIntentSubsystem* NavigationSubsystem = Subsystem->GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+        {
+            if (AEMRBaseMachine* ClosestMachine = NavigationSubsystem->FindClosestMachine(Patient, EMRTags::Machine::Reception))
+            {
+                if (!ClosestMachine->IsOccupied() || ClosestMachine->GetAssignedPatient() == Patient)
+                {
+                    ClosestMachine->SetOccupiedByPatient(Patient);
+                }
+
+                NavigationSubsystem->BroadcastNavigationIntent(
+                    Patient,
+                    EMRTags::GMS::AI::Navigation::MoveToReception,
+                    ClosestMachine,
+                    ClosestMachine->GetPatientWaitPointLocation(),
+                    ClosestMachine->GetPatientWaitPointRotation());
+            }
+        }
+    }
+
+    AEMRBaseMachine* FindClosestAvailableMachineForPatient(
+        const UWorld* World,
+        const AActor* OriginActor,
+        const FGameplayTag& MachineTypeTag,
+        const AEMRPatient* Patient)
+    {
+        if (!World || !OriginActor || !MachineTypeTag.IsValid())
+        {
+            return nullptr;
+        }
+
+        AEMRBaseMachine* ClosestMachine = nullptr;
+        float ClosestDistSq = TNumericLimits<float>::Max();
+
+        for (TActorIterator<AEMRBaseMachine> It(World); It; ++It)
+        {
+            AEMRBaseMachine* Candidate = *It;
+            if (!Candidate)
+            {
+                continue;
+            }
+
+            const FGameplayTag CandidateMachineTag = Candidate->GetMachineTypeTag();
+            if (!CandidateMachineTag.MatchesTag(MachineTypeTag) && !MachineTypeTag.MatchesTag(CandidateMachineTag))
+            {
+                continue;
+            }
+
+            if (Candidate->IsOccupied() && (!Patient || Candidate->GetAssignedPatient() != Patient))
+            {
+                UE_LOG(
+                    LogExamRoutingDebug,
+                    Warning,
+                    TEXT("[ExamRoutingDebug] Candidate machine rejected (occupied by other): patient=%s machine=%s machineTag=%s requestedTag=%s assignedPatient=%s"),
+                    *GetNameSafe(Patient),
+                    *GetNameSafe(Candidate),
+                    *CandidateMachineTag.ToString(),
+                    *MachineTypeTag.ToString(),
+                    *GetNameSafe(Candidate->GetAssignedPatient()));
+                continue;
+            }
+
+            const float DistSq = FVector::DistSquared(OriginActor->GetActorLocation(), Candidate->GetActorLocation());
+            UE_LOG(
+                LogExamRoutingDebug,
+                Warning,
+                TEXT("[ExamRoutingDebug] Candidate machine accepted: patient=%s machine=%s machineTag=%s requestedTag=%s distSq=%.1f"),
+                *GetNameSafe(Patient),
+                *GetNameSafe(Candidate),
+                *CandidateMachineTag.ToString(),
+                *MachineTypeTag.ToString(),
+                DistSq);
+            if (DistSq < ClosestDistSq)
+            {
+                ClosestDistSq = DistSq;
+                ClosestMachine = Candidate;
+            }
+        }
+
+        return ClosestMachine;
+    }
+}
 
 
 void UEMRExamQueueSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -47,16 +197,50 @@ void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const T
         return;
     }
 
+    Patient->SetNextMachineOnList(nullptr);
+
+    RemovePatientFromReceptionQueue(GetWorld(), Patient);
     RemoveReturnToReceptionTag(Patient);
 
-	if (ExamTags.Num() == 0)
-	{
-		UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem] No exam tags provided"));
-		return;
-	}
-	
-	
-	// Add Patient to Queues
+    if (ExamTags.Num() == 0)
+    {
+        UE_LOG(LogTemp, Error, TEXT("[ExamQueueSubsystem] No exam tags provided"));
+        return;
+    }
+
+    bool bLabAnalyzerOnly = true;
+    for (const FGameplayTag& ExamTag : ExamTags)
+    {
+        if (!ExamTag.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root))
+        {
+            bLabAnalyzerOnly = false;
+            break;
+        }
+    }
+
+    bool bAssignedLabBed = false;
+    if (bLabAnalyzerOnly)
+    {
+        if (UEMRTreatmentSubsystem* TreatmentSubsystem = GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>())
+        {
+            if (TreatmentSubsystem->HasAvailableBed())
+            {
+                bAssignedLabBed = TreatmentSubsystem->TryAssignPatientToBedForExam(Patient);
+            }
+        }
+    }
+
+    UE_LOG(
+        LogExamRoutingDebug,
+        Warning,
+        TEXT("[ExamRoutingDebug] AddPatientToExamQueue start: patient=%s exams=[%s] labOnly=%s labBedAssigned=%s"),
+        *GetNameSafe(Patient),
+        *JoinTagsForLog(ExamTags),
+        bLabAnalyzerOnly ? TEXT("true") : TEXT("false"),
+        bAssignedLabBed ? TEXT("true") : TEXT("false"));
+
+    
+    // Add Patient to Queues
     for (const FGameplayTag& ExamTag : ExamTags)
     {
         TArray<AEMRPatient*>& Queue = ExamQueueMap.FindOrAdd(ExamTag);
@@ -64,19 +248,37 @@ void UEMRExamQueueSubsystem::AddPatientToExamQueue(AEMRPatient* Patient, const T
 
         ApplyQueueTagToPatient(Patient, ExamTag);
 
-        const FGameplayTag MachineTag = GetMachineTagForExam(ExamTag);
-        AssignExamWaitingSeat(Patient, MachineTag);
+        OnPatientQueuedForExam.Broadcast(Patient, ExamTag);
+
+        if (ExamTag.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
+        {
+            UE_LOG(LogTemp, Log, TEXT("[XRayFlow] Patient queued for XRay patient=%s queueSize=%d"),
+                *GetNameSafe(Patient), Queue.Num());
+        }
     }
 
 	// Change Patient Phase
 	FGameplayTag PhaseTag = EMRTags::Patient::Phase::WaitingExam;
 	ApplyPhaseEffect(Patient, PhaseTag);
-	
-	
-	for (const FGameplayTag& ExamTag : ExamTags)
-	{
-		NotifyMachinesOfType(ExamTag);
-	}
+
+    if (bLabAnalyzerOnly && !bAssignedLabBed)
+    {
+        UE_LOG(
+            LogExamRoutingDebug,
+            Warning,
+            TEXT("[ExamRoutingDebug] Lab-only queue with no bed assignment, requesting lab waiting seat once: patient=%s"),
+            *GetNameSafe(Patient));
+        AssignExamWaitingSeat(Patient, EMRTags::Machine::LabAnalyzer);
+    }
+
+    UE_LOG(
+        LogExamRoutingDebug,
+        Warning,
+        TEXT("[ExamRoutingDebug] AddPatientToExamQueue dispatching next intent: patient=%s bLabAnalyzerOnly=%s"),
+        *GetNameSafe(Patient),
+        bLabAnalyzerOnly ? TEXT("true") : TEXT("false"));
+
+    DispatchNextQueuedExamIntent(Patient, FGameplayTag::EmptyTag, bLabAnalyzerOnly);
 }
 
 void UEMRExamQueueSubsystem::BypassExamQueueToTreatment(AEMRPatient* Patient)
@@ -87,6 +289,7 @@ void UEMRExamQueueSubsystem::BypassExamQueueToTreatment(AEMRPatient* Patient)
         return;
     }
 
+    RemovePatientFromReceptionQueue(GetWorld(), Patient);
     RemoveReturnToReceptionTag(Patient);
     TransitionPatientToTreatment(Patient);
 }
@@ -137,6 +340,7 @@ AEMRPatient* UEMRExamQueueSubsystem::GetNextPatientFromExamQueue(FGameplayTag Ex
     if (Patient)
     {
     	ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::UnderExam);
+        ReleaseReceptionSeatIfPresent(Patient);
     }
 
     return Patient;
@@ -172,14 +376,79 @@ AEMRPatient* UEMRExamQueueSubsystem::GetNextPatientForMachine(FGameplayTag Machi
         {
             if (Queue->Num() > 0)
             {
-                AEMRPatient* Patient = (*Queue)[0];
-                if (Patient)
+                UE_LOG(
+                    LogExamRoutingDebug,
+                    Warning,
+                    TEXT("[ExamRoutingDebug] GetNextPatientForMachine scanning queue: machineTag=%s exam=%s queueSize=%d"),
+                    *MachineTag.ToString(),
+                    *Mapping.ExamTag.ToString(),
+                    Queue->Num());
+
+                for (int32 QueueIndex = 0; QueueIndex < Queue->Num(); ++QueueIndex)
                 {
+                    AEMRPatient* Patient = (*Queue)[QueueIndex];
+                    UE_LOG(
+                        LogExamRoutingDebug,
+                        Warning,
+                        TEXT("[ExamRoutingDebug] GetNextPatientForMachine candidate: machineTag=%s exam=%s queueIndex=%d patient=%s"),
+                        *MachineTag.ToString(),
+                        *Mapping.ExamTag.ToString(),
+                        QueueIndex,
+                        *GetNameSafe(Patient));
+
+                    if (!Patient)
+                    {
+                        continue;
+                    }
+
+                    bool bAssignedToAnotherMachine = false;
+                    for (TActorIterator<AEMRBaseMachine> It(GetWorld()); It; ++It)
+                    {
+                        const AEMRBaseMachine* CandidateMachine = *It;
+                        if (!CandidateMachine || CandidateMachine->GetAssignedPatient() != Patient)
+                        {
+                            continue;
+                        }
+
+                        const FGameplayTag CandidateMachineTag = CandidateMachine->GetMachineTypeTag();
+                        if (!CandidateMachineTag.MatchesTag(MachineTag) && !MachineTag.MatchesTag(CandidateMachineTag))
+                        {
+                            bAssignedToAnotherMachine = true;
+                            UE_LOG(
+                                LogExamRoutingDebug,
+                                Warning,
+                                TEXT("[ExamRoutingDebug] GetNextPatientForMachine lock: patient=%s requestedMachineTag=%s existingMachine=%s existingMachineTag=%s"),
+                                *GetNameSafe(Patient),
+                                *MachineTag.ToString(),
+                                *GetNameSafe(CandidateMachine),
+                                *CandidateMachineTag.ToString());
+                            break;
+                        }
+                    }
+
+                    if (bAssignedToAnotherMachine)
+                    {
+                        UE_LOG(
+                            LogExamRoutingDebug,
+                            Warning,
+                            TEXT("[ExamRoutingDebug] GetNextPatientForMachine skip due to lock: patient=%s requestedMachineTag=%s"),
+                            *GetNameSafe(Patient),
+                            *MachineTag.ToString());
+                        continue;
+                    }
+
                     ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::UnderExam);
                     ReleaseExamWaitingSeat(Patient, MachineTag);
+                    ReleaseReceptionSeatIfPresent(Patient);
+                    UE_LOG(
+                        LogExamRoutingDebug,
+                        Warning,
+                        TEXT("[ExamRoutingDebug] GetNextPatientForMachine selected: patient=%s machineTag=%s exam=%s"),
+                        *GetNameSafe(Patient),
+                        *MachineTag.ToString(),
+                        *Mapping.ExamTag.ToString());
+                    return Patient;
                 }
-
-                return Patient;
             }
         }
     }
@@ -210,16 +479,38 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
         return;
     }
 
+    if (ExamType.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
+    {
+        UE_LOG(LogTemp, Log, TEXT("[XRayFlow] CompleteExamForPatient start patient=%s success=%s"),
+            *GetNameSafe(Patient), bSuccess ? TEXT("true") : TEXT("false"));
+    }
+
     ApplyCompletedExamTag(Patient, ExamType);
 
-    FGameplayTag QueueTag = GetQueueTagForExam(ExamType);
+    const FEMRExamQueueMapping* Mapping = GetExamQueueMapping(ExamType);
+    if ((!Mapping || !Mapping->ExamTag.IsValid()) && ExamType.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root))
+    {
+        Mapping = GetExamQueueMapping(EMRTags::Abilities::Exam::LabAnalyzer::Root);
+    }
+
+    if (!Mapping || !Mapping->ExamTag.IsValid())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] No queue tag found for exam: %s"), *ExamType.ToString());
+        return;
+    }
+
+    const FGameplayTag QueueTag = Mapping->QueueTag;
     if (!QueueTag.IsValid())
     {
         UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] No queue tag found for exam: %s"), *ExamType.ToString());
         return;
     }
 
-    TArray<AEMRPatient*>* Queue = ExamQueueMap.Find(ExamType);
+    const FGameplayTag MatchRootTag = ExamType.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root)
+        ? EMRTags::Abilities::Exam::LabAnalyzer::Root
+        : FGameplayTag::EmptyTag;
+    const FGameplayTag QueueExamTag = ResolveQueuedExamTagForPatient(Patient, ExamType, QueueTag, Mapping->ExamTag, MatchRootTag);
+    TArray<AEMRPatient*>* Queue = QueueExamTag.IsValid() ? ExamQueueMap.Find(QueueExamTag) : nullptr;
     if (!Queue)
     {
         UE_LOG(LogTemp, Error, TEXT("[ExamQueue] ❌ ExamQueue not found for exam type: %s"), *ExamType.ToString());
@@ -235,44 +526,120 @@ void UEMRExamQueueSubsystem::CompleteExamForPatient(AEMRPatient* Patient, FGamep
 
     const bool bPatientIsLeaving = ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving);
 
+    UE_LOG(
+        LogExamRoutingDebug,
+        Warning,
+        TEXT("[ExamRoutingDebug] CompleteExamForPatient: patient=%s exam=%s success=%s queueExamTag=%s queueFound=%s leaving=%s"),
+        *GetNameSafe(Patient),
+        *ExamType.ToString(),
+        bSuccess ? TEXT("true") : TEXT("false"),
+        *QueueExamTag.ToString(),
+        Queue ? TEXT("true") : TEXT("false"),
+        bPatientIsLeaving ? TEXT("true") : TEXT("false"));
+
     if (Queue->Contains(Patient))
     {
         Queue->Remove(Patient);
-        RemoveQueueTagFromPatient(Patient, ExamType);
+        RemoveQueueTagFromPatient(Patient, QueueExamTag);
     }
 
-    ReleaseExamWaitingSeat(Patient, GetMachineTagForExam(ExamType));
+    ReleaseExamWaitingSeat(Patient, Mapping->MachineTypeTag);
 
 
     if (!HasAnyQueueTags(Patient))
     {
+        Patient->SetNextMachineOnList(nullptr);
+
         if (bPatientIsLeaving)
         {
             OnExamCompleted.Broadcast(ExamType);
+            ExamCompletedNativeDelegate.Broadcast(ExamType);
+            if (ExamType.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
+            {
+                UE_LOG(LogTemp, Log, TEXT("[XRayFlow] CompleteExamForPatient finished patient=%s leaving=true"),
+                    *GetNameSafe(Patient));
+            }
             return;
         }
 
         if (DoesPatientSatisfyRequiredExams(Patient))
         {
-                RemoveExamCompletedTagsFromPatient(Patient);
             TransitionPatientToTreatment(Patient);
+            if (ExamType.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
+            {
+                UE_LOG(LogTemp, Log, TEXT("[XRayFlow] CompleteExamForPatient transition=treatment patient=%s"),
+                    *GetNameSafe(Patient));
+            }
         }
         else
         {
             SendPatientBackToReception(Patient);
+            if (ExamType.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
+            {
+                UE_LOG(LogTemp, Log, TEXT("[XRayFlow] CompleteExamForPatient transition=reception patient=%s"),
+                    *GetNameSafe(Patient));
+            }
         }
     }
     else
     {
         if (!bPatientIsLeaving)
         {
+            const TArray<FGameplayTag> RemainingQueuedExams = GetQueuedExamTagsForPatient(Patient);
+            bool bLabOnlyRemaining = RemainingQueuedExams.Num() > 0;
+            for (const FGameplayTag& RemainingExamTag : RemainingQueuedExams)
+            {
+                if (!IsLabAnalyzerExamTag(RemainingExamTag))
+                {
+                    bLabOnlyRemaining = false;
+                    break;
+                }
+            }
+
+            UE_LOG(
+                LogExamRoutingDebug,
+                Warning,
+                TEXT("[ExamRoutingDebug] CompleteExamForPatient remaining queued exams: patient=%s queued=[%s] labOnlyRemaining=%s"),
+                *GetNameSafe(Patient),
+                *JoinTagsForLog(RemainingQueuedExams),
+                bLabOnlyRemaining ? TEXT("true") : TEXT("false"));
+
+            if (bLabOnlyRemaining)
+            {
+                if (UEMRTreatmentSubsystem* TreatmentSubsystem = GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>())
+                {
+                    if (TreatmentSubsystem->HasAvailableBed())
+                    {
+                        if (TreatmentSubsystem->TryAssignPatientToBedForExam(Patient))
+                        {
+                            ReleaseExamWaitingSeat(Patient, EMRTags::Machine::LabAnalyzer);
+                        }
+                        else
+                        {
+                            AssignExamWaitingSeat(Patient, EMRTags::Machine::LabAnalyzer);
+                        }
+                    }
+                    else
+                    {
+                        AssignExamWaitingSeat(Patient, EMRTags::Machine::LabAnalyzer);
+                    }
+                }
+            }
+
             ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingExam);
+            DispatchNextQueuedExamIntent(Patient, ExamType, bLabOnlyRemaining);
         }
     }
 
     OnExamCompleted.Broadcast(ExamType);
-}
+    ExamCompletedNativeDelegate.Broadcast(ExamType);
 
+    if (ExamType.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
+    {
+        UE_LOG(LogTemp, Log, TEXT("[XRayFlow] CompleteExamForPatient end patient=%s remainingQueues=%s"),
+            *GetNameSafe(Patient), HasAnyQueueTags(Patient) ? TEXT("true") : TEXT("false"));
+    }
+}
 
 FGameplayTagContainer UEMRExamQueueSubsystem::GetMissingRequiredExamsForPatient(AEMRPatient* Patient) const
 {
@@ -319,6 +686,8 @@ void UEMRExamQueueSubsystem::RemovePatientFromAllQueues(AEMRPatient* Patient)
             ReleaseExamWaitingSeat(Patient, GetMachineTagForExam(ExamTag));
         }
     }
+
+    Patient->SetNextMachineOnList(nullptr);
 }
 
 
@@ -454,6 +823,73 @@ FGameplayTag UEMRExamQueueSubsystem::GetQueueTagForExam(FGameplayTag ExamTag) co
     return FGameplayTag::EmptyTag;
 }
 
+FGameplayTag UEMRExamQueueSubsystem::ResolveQueuedExamTagForPatient(
+    AEMRPatient* Patient,
+    const FGameplayTag& ExamType,
+    const FGameplayTag& QueueTag,
+    const FGameplayTag& PreferredExamTag,
+    const FGameplayTag& MatchRootTag)
+{
+    if (!Patient || !QueueTag.IsValid())
+    {
+        return FGameplayTag::EmptyTag;
+    }
+
+    if (PreferredExamTag.IsValid())
+    {
+        if (TArray<AEMRPatient*>* PreferredQueue = ExamQueueMap.Find(PreferredExamTag))
+        {
+            if (PreferredQueue->Contains(Patient))
+            {
+                return PreferredExamTag;
+            }
+        }
+    }
+
+    if (const FEMRExamQueueEffectHandles* PatientEffects = PatientQueueEffects.Find(Patient))
+    {
+        for (const auto& EffectPair : PatientEffects->EffectHandles)
+        {
+            const FGameplayTag EffectExamTag = EffectPair.Key;
+            if (!EffectExamTag.IsValid())
+            {
+                continue;
+            }
+
+            if (MatchRootTag.IsValid() && !EffectExamTag.MatchesTag(MatchRootTag))
+            {
+                continue;
+            }
+
+            if (GetQueueTagForExam(EffectExamTag) == QueueTag)
+            {
+                return EffectExamTag;
+            }
+        }
+    }
+
+    for (const auto& Pair : ExamQueueMap)
+    {
+        if (!Pair.Key.IsValid() || !Pair.Value.Contains(Patient))
+        {
+            continue;
+        }
+
+        if (MatchRootTag.IsValid() && !Pair.Key.MatchesTag(MatchRootTag))
+        {
+            continue;
+        }
+
+        if (GetQueueTagForExam(Pair.Key) == QueueTag)
+        {
+            return Pair.Key;
+        }
+    }
+
+    UE_LOG(LogTemp, Warning, TEXT("[ExamQueue] Could not resolve queue tag for exam: %s"), *ExamType.ToString());
+    return FGameplayTag::EmptyTag;
+}
+
 
 FGameplayTag UEMRExamQueueSubsystem::GetMachineTagForExam(FGameplayTag ExamTag) const
 {
@@ -476,7 +912,68 @@ void UEMRExamQueueSubsystem::AssignExamWaitingSeat(AEMRPatient* Patient, const F
     if (UEMRExamWaitingManagerComponent* Manager = FindExamWaitingManager(MachineTag))
     {
         UEMRWaitingSeatComponent* AssignedSeat = nullptr;
-        Manager->RequestSeatForPatient(Patient, AssignedSeat);
+        const bool bSeatAssigned = Manager->RequestSeatForPatient(Patient, AssignedSeat);
+        UE_LOG(
+            LogExamRoutingDebug,
+            Warning,
+            TEXT("[ExamRoutingDebug] AssignExamWaitingSeat: patient=%s machineTag=%s manager=%s assigned=%s seat=%s"),
+            *GetNameSafe(Patient),
+            *MachineTag.ToString(),
+            *GetNameSafe(Manager),
+            bSeatAssigned ? TEXT("true") : TEXT("false"),
+            *GetNameSafe(AssignedSeat));
+
+        if (!bSeatAssigned)
+        {
+            UEMRWaitingSeatComponent* OverflowSeat = nullptr;
+            FTransform OverflowTransform = FTransform::Identity;
+            const bool bHasOverflowTarget = Manager->GetOverflowWaitTarget(Patient, OverflowSeat, OverflowTransform);
+
+            UE_LOG(
+                LogExamRoutingDebug,
+                Warning,
+                TEXT("[ExamRoutingDebug] AssignExamWaitingSeat overflow fallback: patient=%s machineTag=%s hasTarget=%s seat=%s"),
+                *GetNameSafe(Patient),
+                *MachineTag.ToString(),
+                bHasOverflowTarget ? TEXT("true") : TEXT("false"),
+                *GetNameSafe(OverflowSeat));
+
+            if (bHasOverflowTarget)
+            {
+                if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+                {
+                    const FGameplayTag NavigationTag = NavigationSubsystem->GetNavigationMessageTagForMachine(MachineTag);
+                    AActor* OverflowTargetActor = OverflowSeat ? OverflowSeat->GetOwner() : nullptr;
+
+                    NavigationSubsystem->BroadcastNavigationIntent(
+                        Patient,
+                        NavigationTag,
+                        OverflowTargetActor,
+                        OverflowTransform.GetLocation(),
+                        OverflowTransform.GetRotation().Rotator(),
+                        MachineTag);
+
+                    UE_LOG(
+                        LogExamRoutingDebug,
+                        Warning,
+                        TEXT("[ExamRoutingDebug] AssignExamWaitingSeat overflow navigation: patient=%s machineTag=%s navTag=%s targetActor=%s location=%s"),
+                        *GetNameSafe(Patient),
+                        *MachineTag.ToString(),
+                        *NavigationTag.ToString(),
+                        *GetNameSafe(OverflowTargetActor),
+                        *OverflowTransform.GetLocation().ToCompactString());
+                }
+            }
+        }
+    }
+    else
+    {
+        UE_LOG(
+            LogExamRoutingDebug,
+            Warning,
+            TEXT("[ExamRoutingDebug] AssignExamWaitingSeat: no waiting manager found for patient=%s machineTag=%s"),
+            *GetNameSafe(Patient),
+            *MachineTag.ToString());
     }
 }
 
@@ -490,7 +987,138 @@ void UEMRExamQueueSubsystem::ReleaseExamWaitingSeat(AEMRPatient* Patient, const 
     if (UEMRExamWaitingManagerComponent* Manager = FindExamWaitingManager(MachineTag))
     {
         Manager->ReleaseSeatForPatient(Patient);
+        UE_LOG(
+            LogExamRoutingDebug,
+            Warning,
+            TEXT("[ExamRoutingDebug] ReleaseExamWaitingSeat: patient=%s machineTag=%s manager=%s"),
+            *GetNameSafe(Patient),
+            *MachineTag.ToString(),
+            *GetNameSafe(Manager));
     }
+    else
+    {
+        UE_LOG(
+            LogExamRoutingDebug,
+            Warning,
+            TEXT("[ExamRoutingDebug] ReleaseExamWaitingSeat: no waiting manager found for patient=%s machineTag=%s"),
+            *GetNameSafe(Patient),
+            *MachineTag.ToString());
+    }
+}
+
+bool UEMRExamQueueSubsystem::AreAllExamWaitingSeatsFull() const
+{
+    const UWorld* World = GetWorld();
+    if (!World)
+    {
+        UE_LOG(LogExamRoutingDebug, Warning, TEXT("[ExamRoutingDebug] AreAllExamWaitingSeatsFull: no world."));
+        return false;
+    }
+
+    bool bFoundAnyExamWaitingManager = false;
+
+    for (TActorIterator<AEMRExamWaitingArea> It(World); It; ++It)
+    {
+        const AEMRExamWaitingArea* WaitingArea = *It;
+        if (!WaitingArea)
+        {
+            continue;
+        }
+
+        const UEMRExamWaitingManagerComponent* Manager = WaitingArea->GetManagerComponent();
+        if (!Manager)
+        {
+            continue;
+        }
+
+        bFoundAnyExamWaitingManager = true;
+        if (Manager->HasFreeSeat())
+        {
+            UE_LOG(
+                LogExamRoutingDebug,
+                Warning,
+                TEXT("[ExamRoutingDebug] AreAllExamWaitingSeatsFull: found free seat in manager=%s machineTag=%s"),
+                *GetNameSafe(Manager),
+                *Manager->GetMachineTypeTag().ToString());
+            return false;
+        }
+    }
+
+    if (!bFoundAnyExamWaitingManager)
+    {
+        UE_LOG(LogExamRoutingDebug, Warning, TEXT("[ExamRoutingDebug] AreAllExamWaitingSeatsFull: no exam waiting manager found."));
+        return false;
+    }
+
+    UE_LOG(LogExamRoutingDebug, Warning, TEXT("[ExamRoutingDebug] AreAllExamWaitingSeatsFull: all seats are occupied."));
+    return true;
+}
+
+bool UEMRExamQueueSubsystem::TryAssignLabAnalyzerWaitingPatientToBed()
+{
+    UEMRTreatmentSubsystem* TreatmentSubsystem = GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>();
+    if (!TreatmentSubsystem || !TreatmentSubsystem->HasAvailableBed())
+    {
+        UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignLabAnalyzerWaitingPatientToBed skipped. HasTreatmentSubsystem=%s HasAvailableBed=%s"),
+            TreatmentSubsystem ? TEXT("true") : TEXT("false"),
+            (TreatmentSubsystem && TreatmentSubsystem->HasAvailableBed()) ? TEXT("true") : TEXT("false"));
+        return false;
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignLabAnalyzerWaitingPatientToBed start."));
+
+    AEMRPatient* Candidate = nullptr;
+    for (const TPair<FGameplayTag, TArray<AEMRPatient*>>& Pair : ExamQueueMap)
+    {
+        if (!Pair.Key.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root))
+        {
+            continue;
+        }
+
+        for (AEMRPatient* Patient : Pair.Value)
+        {
+            if (!Patient)
+            {
+                continue;
+            }
+
+            if (const UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent())
+            {
+                if (ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving))
+                {
+                    continue;
+                }
+            }
+
+            Candidate = Patient;
+            break;
+        }
+
+        if (Candidate)
+        {
+            break;
+        }
+    }
+
+    if (!Candidate)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignLabAnalyzerWaitingPatientToBed no candidate."));
+        return false;
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignLabAnalyzerWaitingPatientToBed candidate=%s"), *GetNameSafe(Candidate));
+
+    if (TreatmentSubsystem->TryAssignPatientToBedForExam(Candidate))
+    {
+        ReleaseExamWaitingSeat(Candidate, EMRTags::Machine::LabAnalyzer);
+        UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignLabAnalyzerWaitingPatientToBed assigned and released seat. Patient=%s"),
+            *GetNameSafe(Candidate));
+        return true;
+    }
+
+    UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] TryAssignLabAnalyzerWaitingPatientToBed failed to assign. Patient=%s"),
+        *GetNameSafe(Candidate));
+    return false;
 }
 
 UEMRExamWaitingManagerComponent* UEMRExamQueueSubsystem::FindExamWaitingManager(const FGameplayTag& MachineTag) const
@@ -522,6 +1150,36 @@ UEMRExamWaitingManagerComponent* UEMRExamQueueSubsystem::FindExamWaitingManager(
     }
 
     return nullptr;
+}
+
+bool UEMRExamQueueSubsystem::ReleaseReceptionSeatIfPresent(AEMRPatient* Patient) const
+{
+    if (!Patient)
+    {
+        return false;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return false;
+    }
+
+    for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
+    {
+        if (AEMRWaitingRoomArea* WaitingArea = *It)
+        {
+            if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
+            {
+                if (Manager->GetSeatForPatient(Patient))
+                {
+                    return Manager->RemovePatientFromQueue(Patient);
+                }
+            }
+        }
+    }
+
+    return false;
 }
 
 
@@ -658,6 +1316,366 @@ bool UEMRExamQueueSubsystem::HasAnyQueueTags(AEMRPatient* Patient) const
     return ASC->HasMatchingGameplayTag(EMRTags::Patient::ExamQueue::Root);
 }
 
+TArray<FGameplayTag> UEMRExamQueueSubsystem::GetQueuedExamTagsForPatient(AEMRPatient* Patient) const
+{
+    TArray<FGameplayTag> QueuedExamTags;
+    if (!Patient)
+    {
+        return QueuedExamTags;
+    }
+
+    for (const TPair<FGameplayTag, TArray<AEMRPatient*>>& Pair : ExamQueueMap)
+    {
+        if (Pair.Key.IsValid() && Pair.Value.Contains(Patient))
+        {
+            QueuedExamTags.AddUnique(Pair.Key);
+        }
+    }
+
+    return QueuedExamTags;
+}
+
+bool UEMRExamQueueSubsystem::IsLabAnalyzerExamTag(const FGameplayTag& ExamTag) const
+{
+    return ExamTag.IsValid() && ExamTag.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root);
+}
+
+FGameplayTag UEMRExamQueueSubsystem::ResolveDeterministicNextMachineQueuedExam(AEMRPatient* Patient) const
+{
+    TArray<FGameplayTag> QueuedExamTags = GetQueuedExamTagsForPatient(Patient);
+    if (QueuedExamTags.IsEmpty())
+    {
+        return FGameplayTag::EmptyTag;
+    }
+
+    if (CachedExamQueueMappings.Num() == 0)
+    {
+        RebuildExamQueueMappingsCache();
+    }
+
+    for (const FEMRExamQueueMapping& Mapping : CachedExamQueueMappings)
+    {
+        if (!Mapping.ExamTag.IsValid() || IsLabAnalyzerExamTag(Mapping.ExamTag))
+        {
+            continue;
+        }
+
+        for (const FGameplayTag& QueuedExamTag : QueuedExamTags)
+        {
+            if (IsLabAnalyzerExamTag(QueuedExamTag))
+            {
+                continue;
+            }
+
+            const bool bMatches = Mapping.bMatchByHierarchy
+                ? QueuedExamTag.MatchesTag(Mapping.ExamTag)
+                : QueuedExamTag.MatchesTagExact(Mapping.ExamTag);
+            if (bMatches)
+            {
+                return QueuedExamTag;
+            }
+        }
+    }
+
+    QueuedExamTags.RemoveAll([this](const FGameplayTag& QueuedTag)
+    {
+        return IsLabAnalyzerExamTag(QueuedTag);
+    });
+
+    QueuedExamTags.Sort([](const FGameplayTag& A, const FGameplayTag& B)
+    {
+        return A.ToString() < B.ToString();
+    });
+
+    return QueuedExamTags.IsEmpty() ? FGameplayTag::EmptyTag : QueuedExamTags[0];
+}
+
+void UEMRExamQueueSubsystem::ClearStaleMachineAssignmentsForPatient(AEMRPatient* Patient, const FGameplayTag& PreserveMachineTag) const
+{
+    if (!Patient)
+    {
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    for (TActorIterator<AEMRBaseMachine> It(World); It; ++It)
+    {
+        AEMRBaseMachine* Machine = *It;
+        if (!Machine || Machine->GetAssignedPatient() != Patient)
+        {
+            continue;
+        }
+
+        if (PreserveMachineTag.IsValid() && Machine->GetMachineTypeTag().MatchesTag(PreserveMachineTag))
+        {
+            continue;
+        }
+
+        Machine->ClearOccupiedPatient(Patient);
+    }
+}
+
+bool UEMRExamQueueSubsystem::IsMachineTypeCurrentlyAvailable(const FGameplayTag& MachineTypeTag, const AEMRPatient* Patient) const
+{
+    if (!MachineTypeTag.IsValid())
+    {
+        return false;
+    }
+
+    const UWorld* World = GetWorld();
+    if (!World)
+    {
+        return false;
+    }
+
+    for (TActorIterator<AEMRBaseMachine> It(World); It; ++It)
+    {
+        const AEMRBaseMachine* Machine = *It;
+        if (!Machine || !Machine->GetMachineTypeTag().MatchesTag(MachineTypeTag))
+        {
+            continue;
+        }
+
+        if (!Machine->IsOccupied() || (Patient && Machine->GetAssignedPatient() == Patient))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+AEMRBaseMachine* UEMRExamQueueSubsystem::FindMachineAssignedToPatient(const FGameplayTag& MachineTypeTag, const AEMRPatient* Patient) const
+{
+    if (!MachineTypeTag.IsValid() || !Patient)
+    {
+        return nullptr;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return nullptr;
+    }
+
+    for (TActorIterator<AEMRBaseMachine> It(World); It; ++It)
+    {
+        AEMRBaseMachine* Machine = *It;
+        if (!Machine || !Machine->GetMachineTypeTag().MatchesTag(MachineTypeTag))
+        {
+            continue;
+        }
+
+        if (Machine->GetAssignedPatient() == Patient)
+        {
+            return Machine;
+        }
+    }
+
+    return nullptr;
+}
+
+void UEMRExamQueueSubsystem::DispatchNextQueuedExamIntent(AEMRPatient* Patient, const FGameplayTag& CompletedExamTag, bool bLabOnlyRemaining)
+{
+    (void)CompletedExamTag;
+
+    if (!Patient || bLabOnlyRemaining)
+    {
+        if (Patient)
+        {
+            Patient->SetNextMachineOnList(nullptr);
+        }
+
+        UE_LOG(
+            LogExamRoutingDebug,
+            Warning,
+            TEXT("[ExamRoutingDebug] DispatchNextQueuedExamIntent skipped: patient=%s completedExam=%s labOnlyRemaining=%s"),
+            *GetNameSafe(Patient),
+            *CompletedExamTag.ToString(),
+            bLabOnlyRemaining ? TEXT("true") : TEXT("false"));
+        return;
+    }
+
+    FGameplayTag NextExamTag = ResolveDeterministicNextMachineQueuedExam(Patient);
+    UE_LOG(
+        LogExamRoutingDebug,
+        Warning,
+        TEXT("[ExamRoutingDebug] DispatchNextQueuedExamIntent start: patient=%s completedExam=%s deterministicNextExam=%s"),
+        *GetNameSafe(Patient),
+        *CompletedExamTag.ToString(),
+        *NextExamTag.ToString());
+
+    {
+        const TArray<FGameplayTag> QueuedExamTags = GetQueuedExamTagsForPatient(Patient);
+        const UWorld* World = GetWorld();
+        float BestDistSq = TNumericLimits<float>::Max();
+        FGameplayTag BestExamTag;
+
+        UE_LOG(
+            LogExamRoutingDebug,
+            Warning,
+            TEXT("[ExamRoutingDebug] DispatchNextQueuedExamIntent queued exams: patient=%s queued=[%s]"),
+            *GetNameSafe(Patient),
+            *JoinTagsForLog(QueuedExamTags));
+
+        for (const FGameplayTag& QueuedExamTag : QueuedExamTags)
+        {
+            if (!QueuedExamTag.IsValid() || IsLabAnalyzerExamTag(QueuedExamTag))
+            {
+                continue;
+            }
+
+            const FGameplayTag CandidateMachineTag = GetMachineTagForExam(QueuedExamTag);
+            if (!CandidateMachineTag.IsValid())
+            {
+                continue;
+            }
+
+            AEMRBaseMachine* CandidateMachine = FindClosestAvailableMachineForPatient(World, Patient, CandidateMachineTag, Patient);
+            if (!CandidateMachine)
+            {
+                UE_LOG(
+                    LogExamRoutingDebug,
+                    Warning,
+                    TEXT("[ExamRoutingDebug] No available machine for candidate exam: patient=%s exam=%s machineTag=%s"),
+                    *GetNameSafe(Patient),
+                    *QueuedExamTag.ToString(),
+                    *CandidateMachineTag.ToString());
+                continue;
+            }
+
+            const float DistSq = FVector::DistSquared(Patient->GetActorLocation(), CandidateMachine->GetActorLocation());
+            UE_LOG(
+                LogExamRoutingDebug,
+                Warning,
+                TEXT("[ExamRoutingDebug] Candidate exam distance: patient=%s exam=%s machine=%s machineTag=%s distSq=%.1f"),
+                *GetNameSafe(Patient),
+                *QueuedExamTag.ToString(),
+                *GetNameSafe(CandidateMachine),
+                *CandidateMachineTag.ToString(),
+                DistSq);
+            if (DistSq < BestDistSq)
+            {
+                BestDistSq = DistSq;
+                BestExamTag = QueuedExamTag;
+            }
+        }
+
+        if (BestExamTag.IsValid())
+        {
+            NextExamTag = BestExamTag;
+            UE_LOG(
+                LogExamRoutingDebug,
+                Warning,
+                TEXT("[ExamRoutingDebug] DispatchNextQueuedExamIntent nearest-available override: patient=%s selectedExam=%s distSq=%.1f"),
+                *GetNameSafe(Patient),
+                *NextExamTag.ToString(),
+                BestDistSq);
+        }
+        else
+        {
+            UE_LOG(
+                LogExamRoutingDebug,
+                Warning,
+                TEXT("[ExamRoutingDebug] DispatchNextQueuedExamIntent no available non-lab exam candidate, keeping deterministic exam=%s"),
+                *NextExamTag.ToString());
+        }
+    }
+
+    if (!NextExamTag.IsValid())
+    {
+        Patient->SetNextMachineOnList(nullptr);
+        return;
+    }
+
+    const FGameplayTag NextMachineTag = GetMachineTagForExam(NextExamTag);
+    if (!NextMachineTag.IsValid())
+    {
+        Patient->SetNextMachineOnList(nullptr);
+        UE_LOG(
+            LogExamRoutingDebug,
+            Warning,
+            TEXT("[ExamRoutingDebug] DispatchNextQueuedExamIntent abort: invalid machine tag for exam=%s patient=%s"),
+            *NextExamTag.ToString(),
+            *GetNameSafe(Patient));
+        return;
+    }
+
+    ClearStaleMachineAssignmentsForPatient(Patient, NextMachineTag);
+
+    const bool bMachineAvailable = IsMachineTypeCurrentlyAvailable(NextMachineTag, Patient);
+    AEMRBaseMachine* PotentialNextMachine = FindMachineAssignedToPatient(NextMachineTag, Patient);
+    if (!PotentialNextMachine && bMachineAvailable)
+    {
+        PotentialNextMachine = FindClosestAvailableMachineForPatient(GetWorld(), Patient, NextMachineTag, Patient);
+    }
+    Patient->SetNextMachineOnList(PotentialNextMachine);
+
+    if (!bMachineAvailable)
+    {
+        UE_LOG(
+            LogExamRoutingDebug,
+            Warning,
+            TEXT("[ExamRoutingDebug] DispatchNextQueuedExamIntent machine unavailable -> waiting seat: patient=%s exam=%s machineTag=%s"),
+            *GetNameSafe(Patient),
+            *NextExamTag.ToString(),
+            *NextMachineTag.ToString());
+        AssignExamWaitingSeat(Patient, NextMachineTag);
+    }
+    else
+    {
+        UE_LOG(
+            LogExamRoutingDebug,
+            Warning,
+            TEXT("[ExamRoutingDebug] DispatchNextQueuedExamIntent machine available: patient=%s exam=%s machineTag=%s"),
+            *GetNameSafe(Patient),
+            *NextExamTag.ToString(),
+            *NextMachineTag.ToString());
+    }
+
+    if (AEMRBaseMachine* AssignedMachine = FindMachineAssignedToPatient(NextMachineTag, Patient))
+    {
+        if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+        {
+            ReleaseExamWaitingSeat(Patient, NextMachineTag);
+            const FGameplayTag NavigationTag = NavigationSubsystem->GetNavigationMessageTagForMachine(NextMachineTag);
+            NavigationSubsystem->BroadcastNavigationIntent(
+                Patient,
+                NavigationTag,
+                AssignedMachine,
+                AssignedMachine->GetPatientWaitPointLocation(),
+                AssignedMachine->GetPatientWaitPointRotation(),
+                NextMachineTag);
+
+            UE_LOG(
+                LogExamRoutingDebug,
+                Warning,
+                TEXT("[ExamRoutingDebug] DispatchNextQueuedExamIntent navigation broadcast: patient=%s exam=%s machine=%s machineTag=%s navTag=%s"),
+                *GetNameSafe(Patient),
+                *NextExamTag.ToString(),
+                *GetNameSafe(AssignedMachine),
+                *NextMachineTag.ToString(),
+                *NavigationTag.ToString());
+        }
+    }
+    else
+    {
+        UE_LOG(
+            LogExamRoutingDebug,
+            Warning,
+            TEXT("[ExamRoutingDebug] DispatchNextQueuedExamIntent no assigned machine yet, notifying machines: patient=%s exam=%s machineTag=%s"),
+            *GetNameSafe(Patient),
+            *NextExamTag.ToString(),
+            *NextMachineTag.ToString());
+        NotifyMachinesOfType(NextExamTag);
+    }
+}
+
 
 bool UEMRExamQueueSubsystem::DoesPatientSatisfyRequiredExams(AEMRPatient* Patient) const
 {
@@ -735,17 +1753,27 @@ void UEMRExamQueueSubsystem::ApplyReturnToReceptionTag(AEMRPatient* Patient)
         FActiveGameplayEffectHandle ActiveHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
         PatientReturnToReceptionEffects.Add(Patient, ActiveHandle);
 
-    	
-    	if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
-    	{
-    		AEMRBaseMachine* ClosestMachine = NavigationSubsystem->FindClosestMachine(Patient, EMRTags::Machine::Reception);
-    		FVector PatientWaitPointLocation = ClosestMachine->GetPatientWaitPointLocation();
-    		FRotator PatientWaitPointRotation = ClosestMachine->GetPatientWaitPointRotation();
-    		
-    		NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToReception, ClosestMachine, PatientWaitPointLocation, PatientWaitPointRotation);
-    	}
+        UEMRWaitingSeatComponent* AssignedSeat = nullptr;
+        if (UEMRWaitingRoomManagerComponent* ReceptionManager = FindReceptionWaitingManager(GetWorld()))
+        {
+            ReceptionManager->RemovePatientFromQueue(Patient);
+            ReceptionManager->RequestSeatForPatient(Patient, AssignedSeat);
+        }
 
-    	OnPatientSentBackToReception.Broadcast(Patient);
+        if (AssignedSeat)
+        {
+            FGameplayEventData EventData;
+            EventData.EventTag = EMRTags::Abilities::MoveToSeat;
+            EventData.Target = Patient;
+            EventData.OptionalObject = AssignedSeat;
+            ASC->HandleGameplayEvent(EventData.EventTag, &EventData);
+        }
+        else
+        {
+            SendPatientToReceptionMachine(this, Patient);
+        }
+
+        OnPatientSentBackToReception.Broadcast(Patient);
     }
 }
 
@@ -775,12 +1803,14 @@ void UEMRExamQueueSubsystem::RemoveReturnToReceptionTag(AEMRPatient* Patient)
 }
 
 
-void UEMRExamQueueSubsystem::TransitionPatientToTreatment(AEMRPatient* Patient)
+void UEMRExamQueueSubsystem::TransitionPatientToTreatment(AEMRPatient* Patient) 
 {
     if (!Patient)
     {
         return;
     }
+
+    RemoveExamCompletedTagsFromPatient(Patient);
 
     if (const UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent())
     {
@@ -795,8 +1825,15 @@ void UEMRExamQueueSubsystem::TransitionPatientToTreatment(AEMRPatient* Patient)
     UEMRTreatmentSubsystem* TreatmentSubsystem = GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>();
     if (TreatmentSubsystem)
     {
-                TreatmentSubsystem->AddPatientToTreatmentQueue(Patient);
-        Patient->SetCanReceiveTreatment(true);
+        if (TreatmentSubsystem->IsPatientAssignedToBed(Patient))
+        {
+            TreatmentSubsystem->PromoteExamWaitingPatientToTreatment(Patient);
+        }
+        else
+        {
+            TreatmentSubsystem->AddPatientToTreatmentQueue(Patient);
+            Patient->SetCanReceiveTreatment(true);
+        }
 	
     	
     	UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();

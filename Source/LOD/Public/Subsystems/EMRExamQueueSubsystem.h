@@ -51,8 +51,10 @@ struct FEMRExamRequirementCacheEntry
 
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientAddedToExamQueue, FGameplayTag, ExamTag);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnPatientQueuedForExam, AEMRPatient*, Patient, FGameplayTag, ExamTag);
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnExamCompleted, FGameplayTag, ExamTag);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnExamCompletedNative, FGameplayTag);
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientSentBackToReception, AEMRPatient*, Patient);
 
@@ -74,8 +76,13 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "EMR|ExamQueue")
     FOnPatientAddedToExamQueue OnPatientAddedToExamQueue;
 
+    UPROPERTY(BlueprintAssignable, Category = "EMR|ExamQueue")
+    FOnPatientQueuedForExam OnPatientQueuedForExam;
+
 	UPROPERTY(BlueprintAssignable, Category = "EMR|ExamQueue")
 	FOnExamCompleted OnExamCompleted;
+
+    FOnExamCompletedNative& OnExamCompletedNative() { return ExamCompletedNativeDelegate; }
 	
     UPROPERTY(BlueprintAssignable, Category = "EMR|ExamQueue")
     FOnPatientSentBackToReception OnPatientSentBackToReception;
@@ -120,8 +127,21 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|ExamQueue")
     void ReleaseExamWaitingSeat(AEMRPatient* Patient, const FGameplayTag& MachineTag);
 
+    UFUNCTION(BlueprintPure, Category = "EMR|ExamQueue")
+    bool AreAllExamWaitingSeatsFull() const;
+
+    bool TryAssignLabAnalyzerWaitingPatientToBed();
+
 private:
     TMap<FGameplayTag, TArray<AEMRPatient*>> ExamQueueMap;
+
+    TArray<FGameplayTag> GetQueuedExamTagsForPatient(AEMRPatient* Patient) const;
+    FGameplayTag ResolveDeterministicNextMachineQueuedExam(AEMRPatient* Patient) const;
+    void ClearStaleMachineAssignmentsForPatient(AEMRPatient* Patient, const FGameplayTag& PreserveMachineTag) const;
+    void DispatchNextQueuedExamIntent(AEMRPatient* Patient, const FGameplayTag& CompletedExamTag, bool bLabOnlyRemaining);
+    bool IsMachineTypeCurrentlyAvailable(const FGameplayTag& MachineTypeTag, const AEMRPatient* Patient = nullptr) const;
+    AEMRBaseMachine* FindMachineAssignedToPatient(const FGameplayTag& MachineTypeTag, const AEMRPatient* Patient) const;
+    bool IsLabAnalyzerExamTag(const FGameplayTag& ExamTag) const;
 
     void ApplyQueueTagToPatient(AEMRPatient* Patient, FGameplayTag ExamTag);
 
@@ -134,6 +154,7 @@ private:
     void NotifyMachinesOfType(FGameplayTag ExamTag);
 
     class UEMRExamWaitingManagerComponent* FindExamWaitingManager(const FGameplayTag& MachineTag) const;
+    bool ReleaseReceptionSeatIfPresent(AEMRPatient* Patient) const;
 
     const FEMRExamQueueMapping* GetExamQueueMapping(const FGameplayTag& ExamTag) const;
 
@@ -180,6 +201,13 @@ private:
 
     void StoreCompletedExamEffectHandle(AEMRPatient* Patient, FGameplayTag CompletedTag, FActiveGameplayEffectHandle Handle);
 
+    FGameplayTag ResolveQueuedExamTagForPatient(
+        AEMRPatient* Patient,
+        const FGameplayTag& ExamType,
+        const FGameplayTag& QueueTag,
+        const FGameplayTag& PreferredExamTag,
+        const FGameplayTag& MatchRootTag);
+
     FGameplayTag ConvertExamTagToCompletionTag(const FGameplayTag& ExamTag) const;
 
     FGameplayTag ConvertCompletionTagToExamTag(const FGameplayTag& CompletedTag) const;
@@ -194,4 +222,6 @@ private:
 
         mutable TMap<FGameplayTag, FGameplayTagContainer> CachedRequiredExamsByPathology;
         mutable TMap<FGameplayTag, FGameplayTagContainer> CachedRequiredCompletionsByPathology;
+
+    FOnExamCompletedNative ExamCompletedNativeDelegate;
 };

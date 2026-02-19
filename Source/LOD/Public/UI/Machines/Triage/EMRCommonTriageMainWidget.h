@@ -2,6 +2,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 #include "UI/Common/EMRPreferredFocusWidgetInterface.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "EMRCommonTriageMainWidget.generated.h"
@@ -12,9 +13,14 @@ class UEMRTriagePatientCardObject;
 class UEMRWaitingSeatComponent;
 class UUserWidget;
 class UWidget;
+class UEMRFrontendCommonButtonBase;
 class AActor;
+class UWidgetComponent;
+class UEMRTriagePatientDetailWidget;
+class AEMRReceptionMachine;
 
 DECLARE_MULTICAST_DELEGATE(FOnTriageWidgetDeactivated);
+DECLARE_MULTICAST_DELEGATE(FOnTriageExitRequested);
 
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
 class LOD_API UEMRCommonTriageMainWidget : public UEMRFrontendCommonActivatableWidgetBase, public IEMRPreferredFocusWidgetInterface
@@ -28,9 +34,10 @@ public:
 	virtual void NativeOnDeactivated() override;
 
 	virtual UWidget* NativeGetDesiredFocusTarget() const override;
-	virtual UWidget* GetPreferredFocusWidget_Implementation() const override;
+        virtual UWidget* GetPreferredFocusWidget_Implementation() const override;
 
-	FOnTriageWidgetDeactivated OnTriageWidgetDeactivated;
+        FOnTriageWidgetDeactivated OnTriageWidgetDeactivated;
+        FOnTriageExitRequested OnTriageExitRequested;
 
 private:
 	void RefreshPatientCards();
@@ -46,16 +53,33 @@ private:
 	UFUNCTION()
 	void OnPatientCalled(AActor* PatientActor);
 
-	void HandleEntryWidgetReleased(UUserWidget& Widget);
+	UFUNCTION()
+	void HandleWaitingPatientsChanged();
 
-	//***** Bound Widgets *****//
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UCommonTileView> CommonTileView_PatientCards;
-	//***** Bound Widgets *****//
+	UFUNCTION()
+	void HandlePatientPhaseChanged(FGameplayTag NewPhase);
 
-	UPROPERTY()
-	TArray<TObjectPtr<UEMRTriagePatientCardObject>> PatientCardObjects;
+        void HandleEntryWidgetReleased(UUserWidget& Widget);
+        void HandleExitClicked();
+        void HandlePatientClicked(UObject* Item);
+        void HandlePanelCloseRequested();
+        AEMRReceptionMachine* ResolveReceptionMachine();
 
-	UPROPERTY()
-	TWeakObjectPtr<UEMRWaitingRoomManagerComponent> WaitingRoomManager;
+        //***** Bound Widgets *****//
+        UPROPERTY(meta = (BindWidget))
+        TObjectPtr<UCommonTileView> CommonTileView_PatientCards;
+
+        UPROPERTY(meta = (BindWidgetOptional))
+        TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Exit = nullptr;
+        //***** Bound Widgets *****//
+
+        UPROPERTY()
+        TArray<TObjectPtr<UEMRTriagePatientCardObject>> PatientCardObjects;
+
+        UPROPERTY()
+        TWeakObjectPtr<UEMRWaitingRoomManagerComponent> WaitingRoomManager;
+
+        TWeakObjectPtr<AEMRReceptionMachine> CachedReceptionMachine;
+        TWeakObjectPtr<UWidgetComponent> CachedPanelWidgetComponent;
+        TWeakObjectPtr<UEMRTriagePatientDetailWidget> CachedPanelWidget;
 };

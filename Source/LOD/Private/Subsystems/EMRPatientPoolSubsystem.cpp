@@ -8,7 +8,16 @@
 #include "Framework/EMRAssetManager.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "Subsystems/EMRSubsystemConfig.h"
+#include "Subsystems/EMRExamQueueSubsystem.h"
 #include "GameFramework/Actor.h"
+#include "Environment/EMRPatientPoolAnchor.h"
+#include "Environment/EMRWaitingRoomArea.h"
+#include "Environment/EMRWaitingRoomManagerComponent.h"
+#include "Framework/EMRNightShiftGameState.h"
+#include "Interaction/EMRBaseMachine.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Engine/AssetManager.h"
+#include "EngineUtils.h"
 
 
 namespace
@@ -25,6 +34,7 @@ bool UEMRPatientPoolSubsystem::DoesSupportWorldType(const EWorldType::Type World
 
 void UEMRPatientPoolSubsystem::InitializePool(int32 Size)
 {
+    UpdateStorageLocationFromGameState();
     TargetPoolSize = FMath::Max(Size, 0);
 
     InactivePatients.RemoveAllSwap([](const TWeakObjectPtr<AEMRPatient>& Patient)
@@ -63,7 +73,7 @@ void UEMRPatientPoolSubsystem::InitializePool(int32 Size)
     }
 }
 
-AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient()
+AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient(bool bActivate)
 {
     RefreshPatientDataCache();
 
@@ -73,6 +83,42 @@ AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient()
         UE_LOG(LogTemp, Warning, TEXT("[PatientPool] No patient data assets are loaded; patients will spawn without data until assets are available."));
     }
 
+    AEMRPatient* Patient = AcquirePatientShell();
+    if (Patient)
+    {
+        const UEMRPatientData* PatientData = SelectPatientDataForAutomaticSpawn();
+        if (PatientData)
+        {
+            ApplyPatientDataForAutomaticSpawn(*Patient, *PatientData);
+            bHasWarnedMissingPatientData = false;
+        }
+
+        EnablePatientAIForAutomaticSpawn(*Patient);
+
+        if (bActivate)
+        {
+            ActivatePatient(*Patient, Patient->GetActorTransform());
+        }
+        else
+        {
+            DeactivatePatient(*Patient);
+        }
+        return Patient;
+    }
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("[PatientPool] AcquirePatient failed: could not reuse or spawn patient (Inactive=%d, TargetPoolSize=%d, PatientClasses=%d)."),
+        InactivePatients.Num(),
+        TargetPoolSize,
+        PatientClasses.Num());
+
+    return nullptr;
+}
+
+AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatientShell()
+{
     while (InactivePatients.Num() > 0)
     {
         TWeakObjectPtr<AEMRPatient> Candidate = InactivePatients.Pop();
@@ -81,59 +127,87 @@ AEMRPatient* UEMRPatientPoolSubsystem::AcquirePatient()
             continue;
         }
 
-        AEMRPatient* Patient = Candidate.Get();
-        const UEMRPatientData* PatientData = SelectPatientDataWeighted();
-        if (Patient && PatientData)
+        if (AEMRPatient* Patient = Candidate.Get())
         {
-            Patient->InitializeFromPatientData(PatientData);
-            PatientDataByPatient.Add(Patient, PatientData);
-            bHasWarnedMissingPatientData = false;
-        }
-
-        if (Patient)
-        {
-            if (AAIController* AIController = Cast<AAIController>(Patient->GetController()))
-            {
-                if (AEMRAIController* EMRController = Cast<AEMRAIController>(AIController))
-                {
-                    EMRController->RestartBehaviorTree();
-                }
-            }
-
-            Patient->SetActorHiddenInGame(false);
-            Patient->SetActorEnableCollision(true);
-            Patient->ForceNetUpdate();
-            Patient->FlushNetDormancy();
+            DeactivatePatient(*Patient);
             return Patient;
         }
     }
 
-	
-    if (AEMRPatient* Patient = SpawnPatient())
+    if (AEMRPatient* SpawnedPatient = SpawnPatient())
     {
-        const UEMRPatientData* PatientData = SelectPatientDataWeighted();
-        if (PatientData)
-        {
-            Patient->InitializeFromPatientData(PatientData);
-            PatientDataByPatient.Add(Patient, PatientData);
-        }
-
-        if (AAIController* AIController = Cast<AAIController>(Patient->GetController()))
-        {
-            if (AEMRAIController* EMRController = Cast<AEMRAIController>(AIController))
-            {
-                EMRController->RestartBehaviorTree();
-            }
-        }
-
-        Patient->SetActorHiddenInGame(false);
-        Patient->SetActorEnableCollision(true);
-        Patient->ForceNetUpdate();
-        Patient->FlushNetDormancy();
-        return Patient;
+        DeactivatePatient(*SpawnedPatient);
+        return SpawnedPatient;
     }
 
     return nullptr;
+}
+
+const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientDataForAutomaticSpawn() const
+{
+    const_cast<UEMRPatientPoolSubsystem*>(this)->RefreshPatientDataCache();
+    return SelectPatientDataWeighted();
+}
+
+bool UEMRPatientPoolSubsystem::ApplyPatientDataForAutomaticSpawn(AEMRPatient& Patient, const UEMRPatientData& PatientData)
+{
+    Patient.InitializeFromPatientData(&PatientData);
+    PatientDataByPatient.Add(&Patient, &PatientData);
+    ApplyPatienceDrainMultiplierToPatient(Patient);
+    return true;
+}
+
+void UEMRPatientPoolSubsystem::EnablePatientAIForAutomaticSpawn(AEMRPatient& Patient) const
+{
+    if (AAIController* AIController = Cast<AAIController>(Patient.GetController()))
+    {
+        if (AEMRAIController* EMRController = Cast<AEMRAIController>(AIController))
+        {
+            EMRController->RestartBehaviorTree();
+        }
+    }
+}
+
+void UEMRPatientPoolSubsystem::UpdateStorageLocationFromGameState()
+{
+    if (const UWorld* World = GetWorld())
+    {
+        if (CachedPoolAnchor.IsValid())
+        {
+            StorageLocation = CachedPoolAnchor->GetPoolLocation();
+            return;
+        }
+
+        for (TActorIterator<AEMRPatientPoolAnchor> It(World); It; ++It)
+        {
+            if (AEMRPatientPoolAnchor* PoolAnchor = *It)
+            {
+                CachedPoolAnchor = PoolAnchor;
+                StorageLocation = PoolAnchor->GetPoolLocation();
+                return;
+            }
+        }
+
+        if (const AEMRNightShiftGameState* NightShiftGameState = World->GetGameState<AEMRNightShiftGameState>())
+        {
+            StorageLocation = NightShiftGameState->GetPatientPoolLocation();
+        }
+    }
+}
+
+void UEMRPatientPoolSubsystem::ActivatePatient(AEMRPatient& Patient, const FTransform& SpawnTransform)
+{
+    Patient.SetActorTransform(SpawnTransform, false, nullptr, ETeleportType::TeleportPhysics);
+    if (UCharacterMovementComponent* PatientMovement = Patient.GetCharacterMovement())
+    {
+        PatientMovement->SetMovementMode(MOVE_Walking);
+        PatientMovement->StopMovementImmediately();
+    }
+    Patient.SetActorHiddenInGame(false);
+    Patient.SetActorEnableCollision(true);
+    Patient.EnsureCapsuleRenderingHidden();
+    Patient.ForceNetUpdate();
+    Patient.FlushNetDormancy();
 }
 
 
@@ -142,6 +216,54 @@ void UEMRPatientPoolSubsystem::ReleasePatient(AEMRPatient* Patient)
     if (!Patient)
     {
         return;
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
+        {
+            if (AEMRWaitingRoomArea* WaitingArea = *It)
+            {
+                if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
+                {
+                    Manager->RemovePatientFromQueue(Patient);
+                    break;
+                }
+            }
+        }
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        if (UGameInstance* GameInstance = World->GetGameInstance())
+        {
+            if (UEMRExamQueueSubsystem* ExamQueueSubsystem = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
+            {
+                UE_LOG(LogTemp, Warning, TEXT("[ExamRoutingDebug] Pool release queue cleanup: patient=%s"), *GetNameSafe(Patient));
+                ExamQueueSubsystem->RemovePatientFromAllQueues(Patient);
+            }
+        }
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        for (TActorIterator<AEMRBaseMachine> It(World); It; ++It)
+        {
+            if (AEMRBaseMachine* Machine = *It)
+            {
+                if (Machine->GetAssignedPatient() == Patient)
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("[ExamRoutingDebug] Pool release machine cleanup: patient=%s machine=%s machineTag=%s"),
+                        *GetNameSafe(Patient),
+                        *GetNameSafe(Machine),
+                        *Machine->GetMachineTypeTag().ToString());
+                    Machine->ClearOccupiedPatient(Patient);
+                }
+            }
+        }
     }
 
     if (AEMRAIController* PatientController = Patient->GetController<AEMRAIController>())
@@ -159,6 +281,7 @@ void UEMRPatientPoolSubsystem::ReleasePatient(AEMRPatient* Patient)
 void UEMRPatientPoolSubsystem::PrewarmForNightShift(const UEMRNightShiftDefinition* Definition)
 {
     CurrentNightShiftDefinition = Definition;
+    ClearSpecialEventPathologyWeights();
 
     LoadDifficultyTuning();
     BasePatienceDrainMultiplier = 1.0f;
@@ -167,17 +290,54 @@ void UEMRPatientPoolSubsystem::PrewarmForNightShift(const UEMRNightShiftDefiniti
         BasePatienceDrainMultiplier = CachedDifficultyTuning->GetPatienceDrainMultiplier(Definition->DifficultyTier);
     }
 
-    if (Definition)
-    {
-        InitializePool(Definition->SpawnProfile.MaxConcurrentPatients);
-    }
-    else
-    {
-        InitializePool(TargetPoolSize);
-    }
+    PrewarmAutomaticSpawnResources();
+
+    const int32 WarmTarget = Definition ? GetAutomaticWarmActorTarget() : FMath::Max(TargetPoolSize, 0);
+    InitializePool(WarmTarget);
 
     RefreshPatientDataCache();
     ApplyPatienceDrainMultiplier(1.0f);
+}
+
+void UEMRPatientPoolSubsystem::PrewarmAutomaticSpawnResources()
+{
+    WarmConfiguredPatientClassesAsync();
+    WarmPatientDataAssets();
+}
+
+void UEMRPatientPoolSubsystem::SetSpecialEventPathologyWeights(
+    const TArray<FEMRWeightedPathologyEntry>& WeightedPathologies,
+    const float NonMatchingWeight)
+{
+    ActiveSpecialEventPathologyWeights.Reset();
+    ActiveSpecialEventNonMatchingWeight = FMath::Max(NonMatchingWeight, 0.0f);
+    bSpecialEventPathologyOverrideActive = false;
+
+    for (const FEMRWeightedPathologyEntry& Entry : WeightedPathologies)
+    {
+        if (!Entry.PathologyTag.IsValid())
+        {
+            continue;
+        }
+
+        const float Weight = FMath::Max(Entry.Weight, 0.0f);
+        if (Weight <= 0.0f)
+        {
+            continue;
+        }
+
+        float& AggregatedWeight = ActiveSpecialEventPathologyWeights.FindOrAdd(Entry.PathologyTag);
+        AggregatedWeight += Weight;
+    }
+
+    bSpecialEventPathologyOverrideActive = ActiveSpecialEventPathologyWeights.Num() > 0;
+}
+
+void UEMRPatientPoolSubsystem::ClearSpecialEventPathologyWeights()
+{
+    ActiveSpecialEventPathologyWeights.Reset();
+    ActiveSpecialEventNonMatchingWeight = 1.0f;
+    bSpecialEventPathologyOverrideActive = false;
 }
 
 
@@ -255,6 +415,53 @@ void UEMRPatientPoolSubsystem::RefreshPatientDataCache()
     }
 }
 
+void UEMRPatientPoolSubsystem::WarmConfiguredPatientClassesAsync()
+{
+    if (PatientClasses.Num() == 0)
+    {
+        return;
+    }
+
+    const int32 BatchSize = FMath::Max(AutomaticWarmClassBatchSize, 1);
+    FStreamableManager& StreamableManager = UAssetManager::GetStreamableManager();
+
+    for (int32 StartIndex = 0; StartIndex < PatientClasses.Num(); StartIndex += BatchSize)
+    {
+        TArray<FSoftObjectPath> BatchPaths;
+        const int32 EndIndex = FMath::Min(StartIndex + BatchSize, PatientClasses.Num());
+        BatchPaths.Reserve(EndIndex - StartIndex);
+
+        for (int32 ClassIndex = StartIndex; ClassIndex < EndIndex; ++ClassIndex)
+        {
+            const TSubclassOf<AEMRPatient> PatientClass = PatientClasses[ClassIndex];
+            if (!PatientClass)
+            {
+                continue;
+            }
+
+            if (const UClass* PatientClassObject = PatientClass.Get())
+            {
+                const FSoftObjectPath ClassPath(PatientClassObject);
+                if (ClassPath.IsValid())
+                {
+                    BatchPaths.Add(ClassPath);
+                }
+            }
+        }
+
+        if (BatchPaths.Num() > 0)
+        {
+            StreamableManager.RequestAsyncLoad(BatchPaths, FStreamableDelegate());
+        }
+    }
+}
+
+void UEMRPatientPoolSubsystem::WarmPatientDataAssets()
+{
+    UEMRAssetManager::Get().LoadPatients(FStreamableDelegate::CreateUObject(this, &ThisClass::RefreshPatientDataCache));
+    RefreshPatientDataCache();
+}
+
 
 void UEMRPatientPoolSubsystem::LoadDifficultyTuning()
 {
@@ -323,6 +530,27 @@ const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientDataWeighted() con
             ? CachedDifficultyTuning->GetPatientSpawnWeight(NightShiftDifficulty, PatientSeverityTag)
             : 1.0f;
 
+        if (bSpecialEventPathologyOverrideActive)
+        {
+            const FGameplayTagContainer Pathologies = PatientData->GetPathologies();
+            float EventWeight = 0.0f;
+
+            for (const TPair<FGameplayTag, float>& PathologyWeight : ActiveSpecialEventPathologyWeights)
+            {
+                if (Pathologies.HasTagExact(PathologyWeight.Key))
+                {
+                    EventWeight += PathologyWeight.Value;
+                }
+            }
+
+            if (EventWeight <= 0.0f)
+            {
+                EventWeight = ActiveSpecialEventNonMatchingWeight;
+            }
+
+            Weight *= FMath::Max(EventWeight, 0.0f);
+        }
+
         Weights.Add(Weight);
         TotalWeight += Weight;
     }
@@ -352,25 +580,64 @@ const UEMRPatientData* UEMRPatientPoolSubsystem::SelectPatientDataWeighted() con
 AEMRPatient* UEMRPatientPoolSubsystem::SpawnPatient() const
 {
     const TSubclassOf<AEMRPatient> PatientClassToSpawn = SelectPatientClass();
+    UWorld* World = GetWorld();
 
-    if (!PatientClassToSpawn || !GetWorld())
+    if (!World)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[PatientPool] SpawnPatient failed: World is null."));
+        return nullptr;
+    }
+
+    if (!PatientClassToSpawn)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[PatientPool] SpawnPatient failed: selected patient class is null."));
         return nullptr;
     }
 
     FActorSpawnParameters SpawnParams;
     SpawnParams.SpawnCollisionHandlingOverride = SpawnCollisionHandling;
-    return GetWorld()->SpawnActor<AEMRPatient>(PatientClassToSpawn, FTransform(StorageLocation), SpawnParams);
+    AEMRPatient* SpawnedPatient = World->SpawnActor<AEMRPatient>(PatientClassToSpawn, FTransform(StorageLocation), SpawnParams);
+    if (!SpawnedPatient)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[PatientPool] SpawnActor failed for class %s at Loc=(%.1f, %.1f, %.1f)."),
+            *GetNameSafe(PatientClassToSpawn.Get()),
+            StorageLocation.X,
+            StorageLocation.Y,
+            StorageLocation.Z);
+    }
+
+    return SpawnedPatient;
 }
 
 void UEMRPatientPoolSubsystem::DeactivatePatient(AEMRPatient& Patient) const
 {
     Patient.SetActorLocation(StorageLocation);
+    if (UCharacterMovementComponent* PatientMovement = Patient.GetCharacterMovement())
+    {
+        PatientMovement->StopMovementImmediately();
+        PatientMovement->DisableMovement();
+    }
     Patient.SetActorHiddenInGame(true);
     Patient.SetActorEnableCollision(false);
+    Patient.EnsureCapsuleRenderingHidden();
     Patient.DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
     Patient.ForceNetUpdate();
 }
+
+void UEMRPatientPoolSubsystem::ApplyPatienceDrainMultiplierToPatient(AEMRPatient& Patient)
+{
+    if (!GetWorld() || GetWorld()->GetNetMode() == NM_Client)
+    {
+        return;
+    }
+
+    Patient.RefreshPatienceDrainEffect(CurrentPatienceDrainMultiplier);
+}
+
+
 
 
 void UEMRPatientPoolSubsystem::SetPatientClasses(const TArray<TSubclassOf<AEMRPatient>>& InClasses)
@@ -388,7 +655,23 @@ void UEMRPatientPoolSubsystem::SetPatientClasses(const TArray<TSubclassOf<AEMRPa
     if (PatientClasses.Num() == 0)
     {
         PatientClasses.Add(AEMRPatient::StaticClass());
+        UE_LOG(LogTemp, Warning, TEXT("[PatientPool] SetPatientClasses received no valid classes, falling back to AEMRPatient."));
     }
+
+    TArray<FString> PatientClassNames;
+    PatientClassNames.Reserve(PatientClasses.Num());
+    for (const TSubclassOf<AEMRPatient>& PatientClass : PatientClasses)
+    {
+        PatientClassNames.Add(GetNameSafe(PatientClass.Get()));
+    }
+
+    UE_LOG(
+        LogTemp,
+        Log,
+        TEXT("[PatientPool] SetPatientClasses Input=%d Resolved=%d [%s]"),
+        InClasses.Num(),
+        PatientClasses.Num(),
+        PatientClassNames.Num() > 0 ? *FString::Join(PatientClassNames, TEXT(", ")) : TEXT("<none>"));
 }
 
 TSubclassOf<AEMRPatient> UEMRPatientPoolSubsystem::SelectPatientClass() const

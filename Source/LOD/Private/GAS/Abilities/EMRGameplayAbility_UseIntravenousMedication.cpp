@@ -9,7 +9,7 @@
 UEMRGameplayAbility_UseIntravenousMedication::UEMRGameplayAbility_UseIntravenousMedication()
 {
     InstancingPolicy   = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
+    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
 
     FAbilityTriggerData TriggerData;
     TriggerData.TriggerTag    = EMRTags::Abilities::Treatment::IntravenousMedication;

@@ -6,13 +6,14 @@
 #include "GAS/EMRTags.h"
 #include "GameFramework/Character.h"
 #include "Interaction/EMRCarryableComponent.h"
+#include "Interaction/EMRFixedPlacementComponent.h"
 #include "Shop/EMRItemActor.h"
 
 
 UEMRGameplayAbility_PickItem::UEMRGameplayAbility_PickItem()
 {
 	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-	NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
+	NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
 
 	
 	FAbilityTriggerData TriggerData;
@@ -26,16 +27,17 @@ void UEMRGameplayAbility_PickItem::ActivateAbility(const FGameplayAbilitySpecHan
 {
 	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
 
+	
 	if (!HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
 	{
-		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+				EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 		return;
 	}
 	
 	ACharacter* Character = GetAvatarCharacter();
 	if (!Character)
 	{
-		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+				EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 		return;
 	}
 
@@ -47,15 +49,18 @@ void UEMRGameplayAbility_PickItem::ActivateAbility(const FGameplayAbilitySpecHan
 	
 	if (!TargetActor)
 	{
-		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+				EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 		return;
 	}
 
 	AActor* CurrentlyCarried = FindCarriedActor(*Character);
-	if (AEMRItemActor* Item = Cast<AEMRItemActor>(TargetActor))
+		if (AEMRItemActor* Item = Cast<AEMRItemActor>(TargetActor))
 	{
 		HandleClinicItem(*Item, *Character, CurrentlyCarried);
 	}
+	else
+	{
+			}
 
 
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
@@ -67,22 +72,55 @@ void UEMRGameplayAbility_PickItem::HandleClinicItem(AEMRItemActor& Item, ACharac
 	UEMRCarryableComponent* ItemCarryableComp = Item.GetCarryableComponent();
 	if (!ItemCarryableComp)
 	{
-		return;
+				return;
 	}
 
+	
 	if (ItemCarryableComp->IsCarried())
 	{
 		if (Item.GetAttachParentActor() == &Character)
 		{
-			Item.DropAtLocation(ComputeDropLocation(Character));
+			if (UEMRFixedPlacementComponent* FixedPlacement = Item.FindComponentByClass<UEMRFixedPlacementComponent>())
+			{
+				if (FixedPlacement->HasAnchor())
+				{
+					const FTransform AnchorTransform = FixedPlacement->GetAnchorTransform();
+					Item.DropAtLocation(AnchorTransform.GetLocation());
+					Item.SetActorRotation(AnchorTransform.GetRotation());
+					ItemCarryableComp->SetLockedInPlace(true);
+										return;
+				}
+			}
+
+						Item.DropAtLocation(ComputeDropLocation(Character));
 		}
+		else
+		{
+					}
 	}
         else
         {
-                if (USkeletalMeshComponent* HandMesh = UEMRCarryableComponent::FindCarrierMesh(Character, Item.GetHandSocketName()))
+                if (UEMRFixedPlacementComponent* FixedPlacement = Item.FindComponentByClass<UEMRFixedPlacementComponent>())
                 {
-                        Item.Pickup(HandMesh);
+                        if (FixedPlacement->HasAnchor())
+                        {
+                                ItemCarryableComp->SetLockedInPlace(false);
+					                        }
                 }
+
+		const FName CarrySocketName = Item.GetHandSocketName();
+		if (CarrySocketName.IsNone())
+		{
+						return;
+		}
+
+                if (USkeletalMeshComponent* HandMesh = UEMRCarryableComponent::FindCarrierMesh(Character, CarrySocketName))
+                {
+					                        Item.Pickup(HandMesh);
+                }
+			else
+			{
+							}
         }
 }
 

@@ -7,6 +7,7 @@
 
 class UPrimitiveComponent;
 class USkeletalMeshComponent;
+class UMeshComponent;
 class AActor;
 struct FGameplayEventData;
 
@@ -35,6 +36,10 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
     void DropAtLocation(const FVector& TargetLocation);
+
+    /** Lock the carryable in place (disable physics/collision) while attached to a non-carrier anchor. */
+    UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
+    void SetLockedInPlace(bool bLocked);
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Carry")
     bool BuildPlaceObjectEventData(const AActor* InstigatorActor, FGameplayEventData& OutEventData) const;
@@ -72,11 +77,18 @@ protected:
     bool bIsCarried = false;
 
 private:
+    void NotifyCarrierLocalItemInteractionSound(bool bPickup) const;
+
     void ApplyCarryState();
     void UpdateCollisionResponses() const;
+    void ApplyLocalCarrierMeshVisibility();
+    void RestoreLocalCarrierMeshVisibility();
 
     UFUNCTION()
     void OnRep_Carried();
+
+    UFUNCTION()
+    void OnRep_LockedInPlace();
 
     UPROPERTY(Replicated)
     TObjectPtr<AActor> CurrentCarrierActor = nullptr;
@@ -85,4 +97,10 @@ private:
 
     UPROPERTY(Replicated)
     FName CurrentCarrierSocketName = NAME_None;
+
+    UPROPERTY(ReplicatedUsing = OnRep_LockedInPlace)
+    bool bLockedInPlace = false;
+
+    TArray<TWeakObjectPtr<UMeshComponent>> LocallyHiddenMeshComponents;
+    TArray<uint8> LocallyHiddenMeshPreviousHiddenState;
 };

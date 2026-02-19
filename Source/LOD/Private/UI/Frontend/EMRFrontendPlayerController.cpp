@@ -5,13 +5,28 @@
 #include "Camera/CameraActor.h"
 #include "Characters/Player/EMRPlayerState.h"
 #include "Framework/EMRFrontendGameState.h"
+#include "GAS/EMRTags.h"
 #include "Kismet/GameplayStatics.h"
 #include "LocalizationLibrary.h"
 #include "Subsystems/EMRLobbyInviteCodeSubsystem.h"
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
+#include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
+#include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "UI/Frontend/EMRGameUserSettings.h"
 #include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
+#include "UI/Frontend/Utils/EMRFrontendFunctionLibrary.h"
 
+AEMRFrontendPlayerController::AEMRFrontendPlayerController()
+{
+	FrontendPrimaryLayoutWidgetClass = TSoftClassPtr<UEMRCommonPrimaryLayoutWidget>(
+		FSoftObjectPath(TEXT("/Game/EmergencyRoom/UI/Frontend/Core/WBP_CUW_PrimaryLayout.WBP_CUW_PrimaryLayout_C")));
+}
+
+void AEMRFrontendPlayerController::BeginPlay()
+{
+	Super::BeginPlay();
+	TryBootstrapFrontendUI();
+}
 
 void AEMRFrontendPlayerController::OnPossess(APawn* InPawn)
 {
@@ -33,6 +48,8 @@ void AEMRFrontendPlayerController::OnPossess(APawn* InPawn)
 		GameUserSettings->RunHardwareBenchmark();
 		GameUserSettings->ApplyHardwareBenchmarkResults();
 	}
+
+	TryBootstrapFrontendUI();
 }
 
 void AEMRFrontendPlayerController::ToggleLobbyReady()
@@ -128,4 +145,66 @@ void AEMRFrontendPlayerController::HandleInviteJoinResult(ELobbyInviteJoinResult
 			GetLocalizedText(UIStringTableId, MessageKey),
 			[](EConfirmScreenButtonType) {});
 	}
+}
+
+void AEMRFrontendPlayerController::TryBootstrapFrontendUI()
+{
+	if (bFrontendUIBootstrapped || !IsLocalController())
+	{
+		return;
+	}
+
+	UEMRUIManagerSubsystem* UIManagerSubsystem = UEMRUIManagerSubsystem::Get(this);
+	if (!UIManagerSubsystem)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[FrontendPlayerController] Frontend bootstrap skipped: UIManager subsystem missing."));
+		return;
+	}
+
+	const TSubclassOf<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutClass = ResolveFrontendPrimaryLayoutWidgetClass();
+	if (!PrimaryLayoutClass)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[FrontendPlayerController] Frontend bootstrap skipped: PrimaryLayout class not configured."));
+		return;
+	}
+
+	UEMRCommonPrimaryLayoutWidget* PrimaryLayout = UIManagerSubsystem->EnsurePrimaryLayout(this, PrimaryLayoutClass);
+	if (!PrimaryLayout || !PrimaryLayout->IsInViewport())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[FrontendPlayerController] Frontend bootstrap skipped: PrimaryLayout unavailable."));
+		return;
+	}
+
+	const TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> MainMenuClass =
+		UEMRFrontendFunctionLibrary::GetFrontendSoftWidgetClassByTag(EMRTags::UI::Widgets::MainMenu);
+	if (MainMenuClass.IsNull())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[FrontendPlayerController] Frontend bootstrap skipped: MainMenu widget class missing from settings."));
+		return;
+	}
+
+	UIManagerSubsystem->PushOrReplaceSoftWidgetToStackAsync(
+		EMRTags::UI::WidgetStack::Frontend,
+		MainMenuClass,
+		[](EAsyncPushWidgetState, UEMRFrontendCommonActivatableWidgetBase*)
+		{
+		});
+
+	bFrontendUIBootstrapped = true;
+	UE_LOG(LogTemp, Log, TEXT("[FrontendPlayerController] Frontend bootstrap completed."));
+}
+
+TSubclassOf<UEMRCommonPrimaryLayoutWidget> AEMRFrontendPlayerController::ResolveFrontendPrimaryLayoutWidgetClass() const
+{
+	if (FrontendPrimaryLayoutWidgetClass.IsNull())
+	{
+		return nullptr;
+	}
+
+	if (FrontendPrimaryLayoutWidgetClass.IsValid())
+	{
+		return FrontendPrimaryLayoutWidgetClass.Get();
+	}
+
+	return FrontendPrimaryLayoutWidgetClass.LoadSynchronous();
 }

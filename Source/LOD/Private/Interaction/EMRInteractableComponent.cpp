@@ -44,11 +44,25 @@ void UEMRInteractableComponent::SetDisplayName(const FText& InDisplayName)
 }
 
 
+int32 UEMRInteractableComponent::GetCustomDepthStencilValue() const
+{
+    return ResolveOutlineStencilValue();
+}
+
+
 void UEMRInteractableComponent::ApplyHighlight()
 {
+    const int32 StencilValue = ResolveOutlineStencilValue();
+    if (StencilValue <= 0)
+    {
+        ClearHighlight();
+        return;
+    }
+
     if (AActor* Owner = GetOwner())
     {
         TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(Owner);
+
         for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
         {
             if (!PrimitiveComponent)
@@ -57,7 +71,7 @@ void UEMRInteractableComponent::ApplyHighlight()
             }
 
             PrimitiveComponent->SetRenderCustomDepth(true);
-            PrimitiveComponent->SetCustomDepthStencilValue(CustomDepthStencilValue);
+            PrimitiveComponent->SetCustomDepthStencilValue(StencilValue);
         }
     }
 
@@ -70,6 +84,7 @@ void UEMRInteractableComponent::ClearHighlight()
     if (AActor* Owner = GetOwner())
     {
         TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(Owner);
+
         for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
         {
             if (!PrimitiveComponent)
@@ -166,4 +181,27 @@ void UEMRInteractableComponent::RefreshNameWidgetText()
 }
 
 
+int32 UEMRInteractableComponent::ResolveOutlineStencilValue() const
+{
+    if (bOverrideOutlineStencil)
+    {
+        return FMath::Clamp(CustomDepthStencilValue, 0, 255);
+    }
 
+    int32 ResolvedValue = 0;
+    switch (OutlineProfile)
+    {
+    case EEMRInteractableOutlineProfile::ConfirmInput:
+        ResolvedValue = 2;
+        break;
+    case EEMRInteractableOutlineProfile::GAInteract:
+        ResolvedValue = 1;
+        break;
+    case EEMRInteractableOutlineProfile::None:
+    default:
+        ResolvedValue = 0;
+        break;
+    }
+
+    return ResolvedValue;
+}

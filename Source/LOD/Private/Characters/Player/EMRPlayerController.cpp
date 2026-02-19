@@ -9,19 +9,46 @@
 #include "Characters/Patient/EMRPatient.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/Widget.h"
-#include "Shop/EMRShopTypes.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
+#include "Subsystems/EMRGameplayTelemetrySubsystem.h"
+#include "Subsystems/EMRLobbySessionSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
+#include "Subsystems/EMRTreatmentSubsystem.h"
+#include "Framework/EMRNightShiftGameMode.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "UI/Hub/EMRCommonHubNightShiftSelectionWidget.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
-#include "UI/Reference/EMREmergencyBookWidget.h"
-#include "UI/Machines/Triage/EMRCommonTriageMainWidget.h"
 #include "Interaction/EMRBaseMachine.h"
-#include "Interaction/EMRTriageSeat.h"
+#include "Interaction/EMRReceptionMachine.h"
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
-#include "GameFramework/CharacterMovementComponent.h"
 #include "UI/Frontend/Utils/DebugHelper.h"
+#include "Subsystems/EMRLobbyCharacterSelectionSubsystem.h"
+#include "CommonActivatableWidget.h"
+#include "Widgets/CommonActivatableWidgetContainer.h"
+
+namespace
+{
+    FGameplayTag NormalizeReceptionExamTag(const FGameplayTag& ExamTag)
+    {
+        if (!ExamTag.IsValid())
+        {
+            return FGameplayTag::EmptyTag;
+        }
+
+        if (ExamTag.MatchesTag(EMRTags::Abilities::Exam::LabAnalyzer::Root))
+        {
+            return EMRTags::Abilities::Exam::LabAnalyzer::Root;
+        }
+
+        return ExamTag;
+    }
+}
+
+AEMRPlayerController::AEMRPlayerController()
+{
+    GameMenuStackTag = EMRTags::UI::WidgetStack::GameMenu;
+    GameHudStackTag = EMRTags::UI::WidgetStack::GameHud;
+}
 
 
 void AEMRPlayerController::OnPossess(APawn* InPawn)
@@ -30,6 +57,7 @@ void AEMRPlayerController::OnPossess(APawn* InPawn)
 
 	bIsTraveling = false;
 	bIgnoreNightShiftWidgetPush = false;
+    bPendingReturnToFrontendAfterTelemetry = false;
 
 	AEMRPlayerState* PS = GetPlayerState<AEMRPlayerState>();
 	PlayerCharacter = Cast<AEMRPlayerCharacter>(InPawn);
@@ -50,6 +78,7 @@ void AEMRPlayerController::AcknowledgePossession(class APawn* InPawn)
 	
 	bIsTraveling = false;
 	bIgnoreNightShiftWidgetPush = false;
+    bPendingReturnToFrontendAfterTelemetry = false;
 
 	PlayerCharacter = Cast<AEMRPlayerCharacter>(InPawn);
 	AEMRPlayerState* PS = GetPlayerState<AEMRPlayerState>();
@@ -74,23 +103,30 @@ void AEMRPlayerController::BeginPlay()
     {
         bIsTraveling = false;
         bIgnoreNightShiftWidgetPush = false;
-        UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] BeginPlay local controller."));
+        bPendingReturnToFrontendAfterTelemetry = false;
+		EnsureReticleWidget();
+
+        if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+        {
+            if (TSubclassOf<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutClass = ResolvePrimaryLayoutWidgetClass())
+            {
+                CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutClass);
+            }
+        }
+
+        EnsureGameHudRootWidget();
+
+        if (UEMRLobbyCharacterSelectionSubsystem* SelectionSubsystem = GetLocalPlayer() ? GetLocalPlayer()->GetSubsystem<UEMRLobbyCharacterSelectionSubsystem>() : nullptr)
+        {
+            SelectionSubsystem->ApplySavedSelectionToPlayerState();
+        }
+
         if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
         {
-            UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] BeginPlay RunGS=%s RunPhase=%d"),
-                *GetNameSafe(RunGS),
-                static_cast<int32>(RunGS->GetRunPhase()));
             PendingTravelDelegateHandle = RunGS->OnPendingTravelChanged().AddUObject(this, &ThisClass::HandlePendingTravelUpdated);
+            NightShiftTelemetryPublishedHandle = RunGS->OnNightShiftTelemetryPublished().AddUObject(this, &ThisClass::HandleNightShiftTelemetryPublished);
             HandlePendingTravelUpdated();
         }
-        else
-        {
-            UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] BeginPlay missing RunGS."));
-        }
-    }
-    else
-    {
-        UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] BeginPlay non-local controller."));
     }
 
     BindToRunState();
@@ -103,23 +139,19 @@ void AEMRPlayerController::OnRep_PlayerState()
 
     if (IsLocalController())
     {
-        UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] OnRep_PlayerState local controller."));
+		EnsureReticleWidget();
         if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
         {
             if (!PendingTravelDelegateHandle.IsValid())
             {
                 PendingTravelDelegateHandle = RunGS->OnPendingTravelChanged().AddUObject(this, &ThisClass::HandlePendingTravelUpdated);
             }
+            if (!NightShiftTelemetryPublishedHandle.IsValid())
+            {
+                NightShiftTelemetryPublishedHandle = RunGS->OnNightShiftTelemetryPublished().AddUObject(this, &ThisClass::HandleNightShiftTelemetryPublished);
+            }
             HandlePendingTravelUpdated();
         }
-        else
-        {
-            UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] OnRep_PlayerState missing RunGS."));
-        }
-    }
-    else
-    {
-        UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] OnRep_PlayerState non-local controller."));
     }
 
     BindToRunState();
@@ -128,8 +160,14 @@ void AEMRPlayerController::OnRep_PlayerState()
 
 void AEMRPlayerController::PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel)
 {
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(ReturnToFrontendTelemetryTimeoutHandle);
+    }
+
     bIsTraveling = true;
     bIgnoreNightShiftWidgetPush = true;
+    bPendingReturnToFrontendAfterTelemetry = false;
     CleanupHubUI();
 
     Super::PreClientTravel(PendingURL, TravelType, bIsSeamlessTravel);
@@ -138,6 +176,11 @@ void AEMRPlayerController::PreClientTravel(const FString& PendingURL, ETravelTyp
 
 void AEMRPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(ReturnToFrontendTelemetryTimeoutHandle);
+    }
+
     if (PendingTravelDelegateHandle.IsValid())
     {
         if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
@@ -147,8 +190,23 @@ void AEMRPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
         PendingTravelDelegateHandle.Reset();
     }
 
+    if (NightShiftTelemetryPublishedHandle.IsValid())
+    {
+        if (AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
+        {
+            RunGS->OnNightShiftTelemetryPublished().Remove(NightShiftTelemetryPublishedHandle);
+        }
+        NightShiftTelemetryPublishedHandle.Reset();
+    }
+
     CleanupHubUI();
     UnbindFromRunState();
+
+	if (ReticleWidget)
+	{
+		ReticleWidget->RemoveFromParent();
+		ReticleWidget = nullptr;
+	}
 
     Super::EndPlay(EndPlayReason);
 }
@@ -295,6 +353,66 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
             return;
     }
 
+    AEMRReceptionMachine* ReceptionMachine = nullptr;
+    if (const UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+    {
+        AActor* ReferenceActor = GetPawn();
+        if (!ReferenceActor)
+        {
+            ReferenceActor = this;
+        }
+
+        ReceptionMachine = Cast<AEMRReceptionMachine>(NavigationSubsystem->FindClosestMachine(ReferenceActor, EMRTags::Machine::Reception));
+    }
+
+    if (!DoesReceptionSelectionMatchRequiredExams(ExamQueue, Patient, Exams, bNoExamNeeded))
+    {
+        if (ReceptionMachine)
+        {
+            ReceptionMachine->PlayValidationCueForNearbyPlayers(false, GetPawn());
+        }
+        Client_NotifyReceptionValidationResult(Patient, EEMRReceptionValidationResult::WrongExamSelection);
+        return;
+    }
+
+    if (!bNoExamNeeded && ExamQueue->AreAllExamWaitingSeatsFull())
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("[PlayerController::Server_CompleteReceptionTask] Rejecting exam assignment because all exam waiting seats are full. patient=%s"),
+            *GetNameSafe(Patient));
+
+        if (ReceptionMachine)
+        {
+            ReceptionMachine->PlayValidationCueForNearbyPlayers(false, GetPawn());
+        }
+        Client_NotifyReceptionValidationResult(Patient, EEMRReceptionValidationResult::NoExamWaitingSeatAvailable);
+        return;
+    }
+
+    if (bNoExamNeeded)
+    {
+        if (UEMRTreatmentSubsystem* TreatmentSubsystem = GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>())
+        {
+            if (!TreatmentSubsystem->HasAvailableBed() && TreatmentSubsystem->AreAllTreatmentWaitingSeatsFull())
+            {
+                UE_LOG(
+                    LogTemp,
+                    Warning,
+                    TEXT("[PlayerController::Server_CompleteReceptionTask] Rejecting no-exam assignment because treatment area is full. patient=%s"),
+                    *GetNameSafe(Patient));
+
+                if (ReceptionMachine)
+                {
+                    ReceptionMachine->PlayValidationCueForNearbyPlayers(false, GetPawn());
+                }
+                Client_NotifyReceptionValidationResult(Patient, EEMRReceptionValidationResult::NoExamWaitingSeatAvailable);
+                return;
+            }
+        }
+    }
+
     if (bNoExamNeeded)
     {
             ExamQueue->BypassExamQueueToTreatment(Patient);
@@ -304,19 +422,116 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
             ExamQueue->AddPatientToExamQueue(Patient, Exams);
     }
 
-    if (const UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+    if (ReceptionMachine)
     {
-        AActor* ReferenceActor = GetPawn();
-        if (!ReferenceActor)
-        {
-            ReferenceActor = this;
-        }
+        ReceptionMachine->ClearOccupiedPatient(Patient);
+        ReceptionMachine->PlayValidationCueForNearbyPlayers(true, GetPawn());
+    }
 
-        if (AEMRBaseMachine* ReceptionMachine = NavigationSubsystem->FindClosestMachine(ReferenceActor, EMRTags::Machine::Reception))
+    Client_NotifyReceptionValidationResult(Patient, EEMRReceptionValidationResult::Success);
+}
+
+void AEMRPlayerController::Client_NotifyReceptionValidationResult_Implementation(AEMRPatient* Patient, EEMRReceptionValidationResult Result)
+{
+    OnReceptionValidationResult.Broadcast(Patient, Result);
+}
+
+void AEMRPlayerController::Client_ReceiveNightShiftTelemetry_Implementation(const FEMRNightShiftTelemetryRecord& Record)
+{
+    HandleNightShiftTelemetryPublished(Record);
+}
+
+void AEMRPlayerController::Server_RequestNightShiftTelemetryOnLeave_Implementation()
+{
+    bool bTelemetrySent = false;
+    if (UWorld* World = GetWorld())
+    {
+        if (AEMRNightShiftGameMode* NightShiftGameMode = World->GetAuthGameMode<AEMRNightShiftGameMode>())
         {
-            ReceptionMachine->ClearOccupiedPatient(Patient);
+            bTelemetrySent = NightShiftGameMode->SendNightShiftTelemetrySnapshotToController(this);
         }
     }
+
+    UE_LOG(
+        LogTemp,
+        Log,
+        TEXT("[Telemetry][PlayerController] Leave request telemetry snapshot sent=%s player=%s"),
+        bTelemetrySent ? TEXT("true") : TEXT("false"),
+        *GetNameSafe(this));
+
+    Client_ConfirmReturnToFrontendAfterTelemetry();
+}
+
+void AEMRPlayerController::Client_ConfirmReturnToFrontendAfterTelemetry_Implementation()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    if (!bPendingReturnToFrontendAfterTelemetry)
+    {
+        return;
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(ReturnToFrontendTelemetryTimeoutHandle);
+    }
+
+    bPendingReturnToFrontendAfterTelemetry = false;
+    ContinueReturnToFrontendAfterTelemetry();
+}
+
+bool AEMRPlayerController::DoesReceptionSelectionMatchRequiredExams(UEMRExamQueueSubsystem* ExamQueue, AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded) const
+{
+    if (!ExamQueue || !Patient)
+    {
+        return false;
+    }
+
+    const FGameplayTagContainer RequiredExamTags = ExamQueue->GetMissingRequiredExamsForPatient(Patient);
+    TSet<FGameplayTag> RequiredSelectionSet;
+    for (const FGameplayTag& RequiredExamTag : RequiredExamTags)
+    {
+        const FGameplayTag NormalizedExamTag = NormalizeReceptionExamTag(RequiredExamTag);
+        if (NormalizedExamTag.IsValid() && !NormalizedExamTag.MatchesTagExact(EMRTags::Abilities::Exam::None))
+        {
+            RequiredSelectionSet.Add(NormalizedExamTag);
+        }
+    }
+
+    if (bNoExamNeeded)
+    {
+        return RequiredSelectionSet.IsEmpty();
+    }
+
+    TSet<FGameplayTag> SelectedSelectionSet;
+    for (const FGameplayTag& SelectedExamTag : Exams)
+    {
+        const FGameplayTag NormalizedExamTag = NormalizeReceptionExamTag(SelectedExamTag);
+        if (!NormalizedExamTag.IsValid() || NormalizedExamTag.MatchesTagExact(EMRTags::Abilities::Exam::None))
+        {
+            return false;
+        }
+
+        SelectedSelectionSet.Add(NormalizedExamTag);
+    }
+
+    if (RequiredSelectionSet.Num() != SelectedSelectionSet.Num())
+    {
+        return false;
+    }
+
+    for (const FGameplayTag& RequiredExamTag : RequiredSelectionSet)
+    {
+        if (!SelectedSelectionSet.Contains(RequiredExamTag))
+        {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 void AEMRPlayerController::Server_CallWaitingPatient_Implementation(AEMRPatient* Patient)
@@ -338,27 +553,6 @@ void AEMRPlayerController::Server_CallWaitingPatient_Implementation(AEMRPatient*
     {
         UE_LOG(LogTemp, Warning, TEXT("[PlayerController] Failed to trigger CallWaitingPatient gameplay event."));
     }
-}
-
-
-void AEMRPlayerController::Server_RequestShopPurchase_Implementation(const TArray<FShoppingCartEntry>& CartEntries, int32 ClientReportedCost)
-{
-    if (CartEntries.IsEmpty())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] ShopPurchase request rejected: empty cart."));
-        return;
-    }
-
-    UEMRShoppingCartPayload* CartPayload = NewObject<UEMRShoppingCartPayload>(this);
-    CartPayload->SetEntries(CartEntries);
-
-    FGameplayEventData Payload;
-    Payload.Instigator   = GetPawn();
-    Payload.EventTag     = EMRTags::Abilities::ShopPurchase;
-    Payload.EventMagnitude = ClientReportedCost;
-    Payload.OptionalObject = CartPayload;
-
-    SendGameplayEvent(EMRTags::Abilities::ShopPurchase, Payload);
 }
 
 
@@ -385,20 +579,9 @@ void AEMRPlayerController::Server_SelectNightShiftByIndex_Implementation(int32 O
 
 void AEMRPlayerController::SpawnHUDWidgets()
 {
-    UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets entry. Local=%d Traveling=%d NightShiftWidget=%s Pending=%d"),
-        IsLocalController() ? 1 : 0,
-        bIsTraveling ? 1 : 0,
-        *GetNameSafe(NightShiftSelectionWidget),
-        bNightShiftWidgetPushPending ? 1 : 0);
-
+    
     if (!IsLocalController() || bIsTraveling || bIgnoreNightShiftWidgetPush)
     {
-        return;
-    }
-
-    if (bNightShiftWidgetPushPending)
-    {
-        UE_LOG(LogTemp, Verbose, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets skipped: push already pending."));
         return;
     }
 
@@ -410,105 +593,18 @@ void AEMRPlayerController::SpawnHUDWidgets()
 
     if (!(RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub))
     {
-        UE_LOG(LogTemp, Verbose, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets aborted: not in Hub phase."));
-        return;
-    }
-    if (RunGS->IsNightShiftSelectionLocked())
-    {
-        UE_LOG(LogTemp, Verbose, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets aborted: night shift selection locked."));
         return;
     }
 
-    if (!PrimaryLayoutWidgetClass.IsValid())
+    const TSubclassOf<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutClass = ResolvePrimaryLayoutWidgetClass();
+    if (!PrimaryLayoutClass)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets: PrimaryLayoutWidgetClass missing."));
         return;
     }
 
     if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
     {
-        CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutWidgetClass.Get());
-    }
-
-    if (NightShiftSelectionWidget || NightShiftSelectionWidgetClass.IsNull())
-    {
-        if (NightShiftSelectionWidget)
-        {
-            UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets skipped push: existing widget %s"), *GetNameSafe(NightShiftSelectionWidget));
-        }
-        return;
-    }
-
-    if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
-    {
-        bNightShiftWidgetPushPending = true;
-        const int32 PushId = ++NightShiftWidgetPushId;
-        UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] SpawnHUDWidgets pushing widget to stack. StackTag=%s Class=%s"),
-            *WidgetStackTag.ToString(),
-            *NightShiftSelectionWidgetClass.ToSoftObjectPath().ToString());
-
-        UISubsystem->PushSoftWidgetToStackAsync(
-            WidgetStackTag,
-            NightShiftSelectionWidgetClass,
-            [this, PushId](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
-            {
-                UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] NightShift widget push state=%d Widget=%s"),
-                    static_cast<int32>(PushState),
-                    *GetNameSafe(PushedWidget));
-
-                UEMRCommonHubNightShiftSelectionWidget* CreatedWidget = Cast<UEMRCommonHubNightShiftSelectionWidget>(PushedWidget);
-                if (!CreatedWidget)
-                {
-                    UE_LOG(LogTemp, Warning, TEXT("[EMRUI][ClientUIFlow] NightShift push provided non-compatible widget."));
-                    if (PushState == EAsyncPushWidgetState::AfterPush)
-                    {
-                        bNightShiftWidgetPushPending = false;
-                    }
-                    return;
-                }
-
-                if (PushId != NightShiftWidgetPushId)
-                {
-                    if (PushState == EAsyncPushWidgetState::AfterPush)
-                    {
-                        if (UEMRUIManagerSubsystem* CleanupSubsystem = UEMRUIManagerSubsystem::Get(this))
-                        {
-                            CleanupSubsystem->RemoveWidgetFromStack(WidgetStackTag, CreatedWidget);
-                        }
-                        bNightShiftWidgetPushPending = false;
-                    }
-                    return;
-                }
-
-                if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
-                {
-                    NightShiftSelectionWidget = CreatedWidget;
-                    UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] NightShift widget cached (pre-push) %s"), *GetNameSafe(CreatedWidget));
-                    return;
-                }
-
-                if (PushState == EAsyncPushWidgetState::AfterPush)
-                {
-                    bNightShiftWidgetPushPending = false;
-                    if (bIsTraveling || bIgnoreNightShiftWidgetPush || !IsInHubPhase())
-                    {
-                        if (UEMRUIManagerSubsystem* CleanupSubsystem = UEMRUIManagerSubsystem::Get(this))
-                        {
-                            CleanupSubsystem->RemoveWidgetFromStack(WidgetStackTag, CreatedWidget);
-                        }
-                        if (NightShiftSelectionWidget == CreatedWidget)
-                        {
-                            NightShiftSelectionWidget = nullptr;
-                        }
-                        return;
-                    }
-                    if (!CreatedWidget->IsActivated())
-                    {
-                        UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] Activating NightShift widget %s"), *GetNameSafe(CreatedWidget));
-                        CreatedWidget->ActivateWidget();
-                    }
-                }
-            });
+        CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutClass);
     }
 }
 
@@ -524,123 +620,277 @@ bool AEMRPlayerController::IsInHubPhase() const
     return RunGS && RunGS->GetRunPhase() == EER_RunPhase::Hub;
 }
 
-void AEMRPlayerController::ShowTriageWidget(TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> TriageWidgetClass, FGameplayTag TriageStackTag, AEMRPlayerCharacter* InPlayerCharacter, AEMRTriageSeat* SeatActor)
+
+void AEMRPlayerController::EnsureReticleWidget()
+{
+	if (!IsLocalController() || !ReticleWidgetClass)
+	{
+		return;
+	}
+
+	if (!IsValid(ReticleWidget))
+	{
+		ReticleWidget = nullptr;
+	}
+
+	if (ReticleWidget)
+	{
+		return;
+	}
+
+	ReticleWidget = CreateWidget<UUserWidget>(this, ReticleWidgetClass);
+	if (!ReticleWidget)
+	{
+		return;
+	}
+
+	ReticleWidget->AddToViewport(ReticleZOrder);
+}
+
+void AEMRPlayerController::RequestReturnToFrontendWithNightShiftTelemetry()
 {
     if (!IsLocalController())
     {
         return;
     }
 
-    if (TriageWidgetClass.IsNull())
+    if (bPendingReturnToFrontendAfterTelemetry)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[EMRUI][PlayerController] Missing triage main widget class"));
         return;
+    }
+
+    const AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr;
+    const bool bShouldRequestTelemetry = RunGS && RunGS->GetRunPhase() == EER_RunPhase::InNightShift;
+    if (bShouldRequestTelemetry)
+    {
+        bPendingReturnToFrontendAfterTelemetry = true;
+        if (UWorld* World = GetWorld())
+        {
+            World->GetTimerManager().SetTimer(
+                ReturnToFrontendTelemetryTimeoutHandle,
+                this,
+                &ThisClass::HandleReturnToFrontendTelemetryTimeout,
+                1.0f,
+                false);
+        }
+        Server_RequestNightShiftTelemetryOnLeave();
+        return;
+    }
+
+    ContinueReturnToFrontendAfterTelemetry();
+}
+
+void AEMRPlayerController::ContinueReturnToFrontendAfterTelemetry()
+{
+    UGameInstance* GameInstance = GetGameInstance();
+    if (!GameInstance)
+    {
+        return;
+    }
+
+    if (UEMRLobbySessionSubsystem* LobbySessionSubsystem = GameInstance->GetSubsystem<UEMRLobbySessionSubsystem>())
+    {
+        LobbySessionSubsystem->ReturnToFrontend(this);
+    }
+}
+
+void AEMRPlayerController::HandleReturnToFrontendTelemetryTimeout()
+{
+    if (!IsLocalController() || !bPendingReturnToFrontendAfterTelemetry)
+    {
+        return;
+    }
+
+    UE_LOG(LogTemp, Warning, TEXT("[Telemetry][PlayerController] Leave telemetry request timed out, proceeding with ReturnToFrontend."));
+    bPendingReturnToFrontendAfterTelemetry = false;
+    ContinueReturnToFrontendAfterTelemetry();
+}
+
+
+
+void AEMRPlayerController::ToggleGameplayMenu()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    if (!GameMenuStackTag.IsValid() || GameMenuWidgetClass.IsNull())
+    {
+        return;
+    }
+
+    if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+    {
+        if (TSubclassOf<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutClass = ResolvePrimaryLayoutWidgetClass())
+        {
+            CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutClass);
+        }
+    }
+
+    EnsureGameHudRootWidget();
+
+    if (UEMRFrontendCommonActivatableWidgetBase* ActiveWidget = GetActiveGameMenuWidget())
+    {
+        HideGameplayMenu();
+        return;
+    }
+
+    ShowGameplayMenu();
+}
+
+void AEMRPlayerController::ShowGameplayMenu()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    if (!GameMenuStackTag.IsValid() || GameMenuWidgetClass.IsNull())
+    {
+        return;
+    }
+
+    if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+    {
+        const int32 LocalPushId = ++GameMenuPushId;
+        UISubsystem->PushSoftWidgetToStackAsync(
+            GameMenuStackTag,
+            GameMenuWidgetClass,
+            [this, LocalPushId](EAsyncPushWidgetState InPushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+            {
+                if (InPushState != EAsyncPushWidgetState::AfterPush)
+                {
+                    return;
+                }
+
+                if (GameMenuPushId != LocalPushId)
+                {
+                    return;
+                }
+
+                ActiveGameMenuWidget = PushedWidget;
+            });
+    }
+}
+
+void AEMRPlayerController::HideGameplayMenu()
+{
+    ++GameMenuPushId;
+
+    UEMRFrontendCommonActivatableWidgetBase* ActiveWidget = GetActiveGameMenuWidget();
+    if (!ActiveWidget)
+    {
+        ActiveGameMenuWidget = nullptr;
+        return;
+    }
+
+    if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+    {
+        UISubsystem->RemoveWidgetFromStack(GameMenuStackTag, ActiveWidget);
+    }
+
+    if (ActiveGameMenuWidget == ActiveWidget)
+    {
+        ActiveGameMenuWidget = nullptr;
+    }
+}
+
+UEMRFrontendCommonActivatableWidgetBase* AEMRPlayerController::GetActiveGameMenuWidget() const
+{
+    if (!IsLocalController())
+    {
+        return nullptr;
+    }
+
+    if (!GameMenuStackTag.IsValid())
+    {
+        return nullptr;
     }
 
     UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this);
     if (!UISubsystem)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[EMRUI][PlayerController] UI subsystem missing"));
+        return nullptr;
+    }
+
+    UEMRCommonPrimaryLayoutWidget* PrimaryLayout = UISubsystem->GetPrimaryLayoutWidget();
+    if (!PrimaryLayout)
+    {
+        return nullptr;
+    }
+
+    UCommonActivatableWidgetContainerBase* WidgetStack = PrimaryLayout->FindWidgetStackByTag(GameMenuStackTag);
+    if (!WidgetStack)
+    {
+        return nullptr;
+    }
+
+    UCommonActivatableWidget* ActiveWidget = WidgetStack->GetActiveWidget();
+    return Cast<UEMRFrontendCommonActivatableWidgetBase>(ActiveWidget);
+}
+
+TSubclassOf<UEMRCommonPrimaryLayoutWidget> AEMRPlayerController::ResolvePrimaryLayoutWidgetClass()
+{
+    if (PrimaryLayoutWidgetClass.IsNull())
+    {
+        return nullptr;
+    }
+
+    if (PrimaryLayoutWidgetClass.IsValid())
+    {
+        return PrimaryLayoutWidgetClass.Get();
+    }
+
+    return PrimaryLayoutWidgetClass.LoadSynchronous();
+}
+
+void AEMRPlayerController::EnsureGameHudRootWidget()
+{
+    if (!IsLocalController())
+    {
         return;
     }
 
-    UE_LOG(LogTemp, Warning, TEXT("[EMRUI][PlayerController] Triage push requested. Stack=%s WidgetClass=%s"),
-        *TriageStackTag.ToString(),
-        *TriageWidgetClass.ToSoftObjectPath().ToString());
+    if (!GameHudStackTag.IsValid() || GameHudRootWidgetClass.IsNull())
+    {
+        return;
+    }
 
-    TWeakObjectPtr<AEMRPlayerCharacter> PlayerCharacterPtr = InPlayerCharacter;
-    TWeakObjectPtr<AEMRTriageSeat> SeatActorPtr = SeatActor;
+    if (IsValid(ActiveGameHudRootWidget))
+    {
+        return;
+    }
 
-    UISubsystem->PushSoftWidgetToStackAsync(
-        TriageStackTag,
-        TriageWidgetClass,
-        [this, PlayerCharacterPtr, SeatActorPtr](EAsyncPushWidgetState PushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+    if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+    {
+        if (!UISubsystem->GetPrimaryLayoutWidget())
         {
-            UEMRCommonTriageMainWidget* TriageWidget = Cast<UEMRCommonTriageMainWidget>(PushedWidget);
-            if (!TriageWidget)
+            if (TSubclassOf<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutClass = ResolvePrimaryLayoutWidgetClass())
+            {
+                CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutClass);
+            }
+
+            if (!UISubsystem->GetPrimaryLayoutWidget())
             {
                 return;
             }
+        }
 
-            if (PushState == EAsyncPushWidgetState::OnCreatedBeforePush)
+        UISubsystem->PushSoftWidgetToStackAsync(
+            GameHudStackTag,
+            GameHudRootWidgetClass,
+            [this](EAsyncPushWidgetState InPushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
             {
-                PushedWidget->SetOwningPlayer(this);
-
-                TriageWidget->OnTriageWidgetDeactivated.AddLambda([PlayerCharacterPtr, SeatActorPtr]()
+                if (InPushState != EAsyncPushWidgetState::AfterPush)
                 {
-                    AEMRPlayerCharacter* PlayerCharacter = PlayerCharacterPtr.Get();
-                    if (!PlayerCharacter)
-                    {
-                        return;
-                    }
+                    return;
+                }
 
-                    PlayerCharacter->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-
-                    if (UCharacterMovementComponent* MovementComponent = PlayerCharacter->GetCharacterMovement())
-                    {
-                        MovementComponent->SetMovementMode(MOVE_Walking);
-                    }
-
-                    if (AEMRTriageSeat* Seat = SeatActorPtr.Get())
-                    {
-                        PlayerCharacter->SetActorTransform(Seat->GetExitTransform(), false, nullptr, ETeleportType::TeleportPhysics);
-                    }
-                });
-            }
-
-            if (PushState != EAsyncPushWidgetState::AfterPush)
-            {
-                return;
-            }
-
-            if (!TriageWidget->IsActivated())
-            {
-                TriageWidget->ActivateWidget();
-            }
-        });
-}
-
-
-void AEMRPlayerController::ToggleEmergencyBook()
-{
-    if (EmergencyBookWidget && EmergencyBookWidget->IsInViewport())
-    {
-        CloseEmergencyBook();
-    }
-    else
-    {
-        OpenEmergencyBook();
+                ActiveGameHudRootWidget = PushedWidget;
+            });
     }
 }
-
-
-void AEMRPlayerController::OpenEmergencyBook()
-{
-    if (!EmergencyBookWidget && EmergencyBookWidgetClass)
-    {
-        EmergencyBookWidget = CreateWidget<UEMREmergencyBookWidget>(this, EmergencyBookWidgetClass);
-    }
-
-    if (!EmergencyBookWidget)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] EmergencyBookWidgetClass not set"));
-        return;
-    }
-
-    EmergencyBookWidget->AddToViewport();
-    EmergencyBookWidget->RefreshBookEntries();
-}
-
-
-void AEMRPlayerController::CloseEmergencyBook()
-{
-    if (EmergencyBookWidget)
-    {
-        EmergencyBookWidget->RemoveFromParent();
-    }
-}
-
-
 
 void AEMRPlayerController::HandlePendingTravelUpdated()
 {
@@ -665,8 +915,26 @@ void AEMRPlayerController::HandlePendingTravelUpdated()
     bIsTraveling = true;
     bIgnoreNightShiftWidgetPush = true;
     CleanupHubUI();
-    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][PlayerController] ClientTravel -> %s"), *TravelURL);
-    ClientTravel(TravelURL, TRAVEL_Relative, true, FGuid());
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][PlayerController] Pending travel signaled -> %s"), *TravelURL);
+}
+
+void AEMRPlayerController::HandleNightShiftTelemetryPublished(const FEMRNightShiftTelemetryRecord& Record)
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    UGameInstance* GameInstance = GetGameInstance();
+    if (!GameInstance)
+    {
+        return;
+    }
+
+    if (UEMRGameplayTelemetrySubsystem* TelemetrySubsystem = GameInstance->GetSubsystem<UEMRGameplayTelemetrySubsystem>())
+    {
+        TelemetrySubsystem->WriteNightShiftTelemetryLocal(Record);
+    }
 }
 
 
@@ -688,9 +956,9 @@ void AEMRPlayerController::BindToRunState()
         {
             RunPhaseChangedHandle = RunGS->OnRunPhaseChanged().AddUObject(this, &ThisClass::HandleRunPhaseChanged);
         }
-        if (!NightShiftSelectionLockHandle.IsValid())
+        if (!NightShiftTelemetryPublishedHandle.IsValid())
         {
-            NightShiftSelectionLockHandle = RunGS->OnNightShiftSelectionLockedChanged().AddUObject(this, &ThisClass::HandleNightShiftSelectionLockedChanged);
+            NightShiftTelemetryPublishedHandle = RunGS->OnNightShiftTelemetryPublished().AddUObject(this, &ThisClass::HandleNightShiftTelemetryPublished);
         }
 
         if (RunGS->GetRunPhase() == EER_RunPhase::Hub)
@@ -709,48 +977,21 @@ void AEMRPlayerController::UnbindFromRunState()
             RunGS->OnRunPhaseChanged().Remove(RunPhaseChangedHandle);
             RunPhaseChangedHandle.Reset();
         }
-        if (NightShiftSelectionLockHandle.IsValid())
+
+        if (NightShiftTelemetryPublishedHandle.IsValid())
         {
-            RunGS->OnNightShiftSelectionLockedChanged().Remove(NightShiftSelectionLockHandle);
-            NightShiftSelectionLockHandle.Reset();
+            RunGS->OnNightShiftTelemetryPublished().Remove(NightShiftTelemetryPublishedHandle);
+            NightShiftTelemetryPublishedHandle.Reset();
         }
     }
 
     CachedNightShiftGameState.Reset();
 }
 
-void AEMRPlayerController::HandleNightShiftSelectionLockedChanged()
-{
-    if (!IsLocalController())
-    {
-        return;
-    }
-
-    const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.Get();
-    if (!RunGS)
-    {
-        return;
-    }
-
-    if (RunGS->IsNightShiftSelectionLocked())
-    {
-        bIgnoreNightShiftWidgetPush = true;
-        CleanupHubUI();
-        return;
-    }
-
-    bIgnoreNightShiftWidgetPush = false;
-    if (RunGS->GetRunPhase() == EER_RunPhase::Hub)
-    {
-        SpawnHUDWidgets();
-    }
-}
-
 
 void AEMRPlayerController::HandleRunPhaseChanged(EER_RunPhase NewPhase, EER_RunPhase PreviousPhase)
 {
-    UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] HandleRunPhaseChanged: %d -> %d"), static_cast<int32>(PreviousPhase), static_cast<int32>(NewPhase));
-
+    
     if (NewPhase != EER_RunPhase::Hub)
     {
         CleanupHubUI();
@@ -771,8 +1012,6 @@ void AEMRPlayerController::CleanupHubUI()
 
     if (NightShiftSelectionWidget)
     {
-        UE_LOG(LogTemp, Log, TEXT("[EMRUI][ClientUIFlow] CleanupHubUI removing NightShift widget %s"), *GetNameSafe(NightShiftSelectionWidget));
-
         if (NightShiftSelectionWidget->IsActivated())
         {
             NightShiftSelectionWidget->DeactivateWidget();
@@ -787,9 +1026,4 @@ void AEMRPlayerController::CleanupHubUI()
     }
 
     bNightShiftWidgetPushPending = false;
-
-    if (EmergencyBookWidget && EmergencyBookWidget->IsInViewport())
-    {
-        CloseEmergencyBook();
-    }
 }

@@ -61,6 +61,15 @@ EBTNodeResult::Type UEMRBTTask_SnapToTarget::ExecuteTask(UBehaviorTreeComponent&
     // Only apply the target's X/Y so the patient keeps their current height (Z).
     TargetLocation.Z = ControlledPawn->GetActorLocation().Z;
 
+    if (MaxSnapDistance > 0.0f)
+    {
+        const float DistSq = FVector::DistSquared2D(ControlledPawn->GetActorLocation(), TargetLocation);
+        if (DistSq > FMath::Square(MaxSnapDistance))
+        {
+            return EBTNodeResult::Failed;
+        }
+    }
+
     FSnapToTargetMemory* Memory = reinterpret_cast<FSnapToTargetMemory*>(NodeMemory);
 
     if (SnapLerpDuration <= KINDA_SMALL_NUMBER)

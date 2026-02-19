@@ -21,6 +21,7 @@ class UEMRWaitingSeatComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientAddedToTreatmentQueue, FGameplayTag, PathologyTag);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientReadyToPay, AEMRPatient*, Patient);
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnTreatmentResolvedNative, AEMRPatient* /*Patient*/, FGameplayTag /*TreatmentTag*/, bool /*bPatientFullyCured*/);
 
 
 USTRUCT()
@@ -54,6 +55,8 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "EMR|Treatment")
 	FOnPatientReadyToPay OnPatientReadyToPay;
+
+    FOnTreatmentResolvedNative& OnTreatmentResolvedNative() { return TreatmentResolvedNativeDelegate; }
 	
     /**
      * Main entry point: adds a patient to the treatment system
@@ -69,9 +72,17 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Treatment")
     bool HasAvailableBed() const;
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Treatment")
+    bool AreAllTreatmentWaitingSeatsFull() const;
+
     // Returns the number of patients waiting for a bed
     UFUNCTION(BlueprintPure, Category = "EMR|Treatment")
     int32 GetWaitingQueueSize() const;
+
+    bool TryAssignPatientToBedForExam(AEMRPatient* Patient);
+    bool IsPatientAssignedToBed(AEMRPatient* Patient) const;
+    void PromoteExamWaitingPatientToTreatment(AEMRPatient* Patient);
+
 
 
     //Called when a bed becomes free (patient healed/left)
@@ -168,6 +179,7 @@ private:
     void AssignTreatmentWaitingSeat(AEMRPatient* Patient);
     void ReleaseTreatmentWaitingSeat(AEMRPatient* Patient);
     UEMRTreatmentWaitingManagerComponent* FindTreatmentWaitingManager() const;
+    bool ReleaseReceptionSeatIfPresent(AEMRPatient* Patient) const;
 
     void LoadDifficultyTuning() const;
     const UEMRDifficultyTuningData* GetDifficultyTuning() const;
@@ -176,7 +188,9 @@ private:
 
         mutable TArray<FEMRTreatmentQueueMapping> CachedTreatmentQueueMappings;
 
-        mutable TMap<FGameplayTag, FGameplayTagContainer> CachedTreatmentsByPathology;
+    mutable TMap<FGameplayTag, FGameplayTagContainer> CachedTreatmentsByPathology;
 
     mutable TWeakObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuning;
+
+    FOnTreatmentResolvedNative TreatmentResolvedNativeDelegate;
 };

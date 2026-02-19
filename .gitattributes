@@ -2,6 +2,38 @@
 [attr]lockonly 
 [attr]lfs filter=lfs diff=lfs merge=binary -text
 [attr]lfstext filter=lfs diff=lfstext merge=lfstext -text
+
+# Text normalization (keep LF in repo and working tree)
+* text=auto eol=lf
+
+# UE project text files
+*.uproject text eol=lf
+*.uplugin text eol=lf
+*.ini text eol=lf
+*.config text eol=lf
+*.cs text eol=lf
+*.csproj text eol=lf
+*.sln text eol=lf
+*.target.cs text eol=lf
+*.build.cs text eol=lf
+
+# Code and shaders
+*.c text eol=lf
+*.cc text eol=lf
+*.cpp text eol=lf
+*.h text eol=lf
+*.hpp text eol=lf
+*.inl text eol=lf
+*.usf text eol=lf
+*.ush text eol=lf
+
+# Common text formats
+*.txt text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.xml text eol=lf
 # Unreal Engine file types.
 *.uasset lfs
 *.umap lfs

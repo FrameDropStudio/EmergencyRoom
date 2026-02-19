@@ -19,6 +19,8 @@
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "Environment/EMRTreatmentWaitingManagerComponent.h"
 #include "Environment/EMRTreatmentWaitingArea.h"
+#include "Environment/EMRWaitingRoomArea.h"
+#include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "EngineUtils.h"
 #include "TimerManager.h"
 
@@ -84,29 +86,75 @@ void UEMRTreatmentSubsystem::HandlePatientAbandonment(AEMRPatient* Patient)
 {
     if (!Patient)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] TreatmentAbandonment ignored. Patient=null"));
         return;
     }
 
     UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
-    if (ASC && ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving))
-    {
-        return;
-    }
+    const bool bAlreadyLeaving = ASC && ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving);
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TreatmentAbandonment start. Patient=%s AlreadyLeaving=%s"),
+        *GetNameSafe(Patient),
+        bAlreadyLeaving ? TEXT("true") : TEXT("false"));
 
     WaitingQueue.Remove(Patient);
 
     ReleaseTreatmentWaitingSeat(Patient);
 
+    bool bReleasedFromBed = false;
     for (TPair<AEMRTreatmentBed*, AEMRPatient*>& Pair : BedAssignmentsMap)
     {
         if (Pair.Value == Patient)
         {
             if (Pair.Key)
             {
+                UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] Releasing bed for patient. Patient=%s Bed=%s"),
+                    *GetNameSafe(Patient),
+                    *GetNameSafe(Pair.Key));
                 Pair.Key->ReleasePatient();
             }
 
             Pair.Value = nullptr;
+            bReleasedFromBed = true;
+        }
+    }
+
+    if (!bReleasedFromBed)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] No bed assignment found in map. Patient=%s"), *GetNameSafe(Patient));
+
+        if (AActor* AttachParent = Patient->GetAttachParentActor())
+        {
+            if (AEMRTreatmentBed* ParentBed = Cast<AEMRTreatmentBed>(AttachParent))
+            {
+                UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] Releasing bed via attach parent. Patient=%s Bed=%s"),
+                    *GetNameSafe(Patient),
+                    *GetNameSafe(ParentBed));
+                ParentBed->ReleasePatient();
+                bReleasedFromBed = true;
+            }
+            else
+            {
+                UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] Patient attached to non-bed actor. Patient=%s Parent=%s"),
+                    *GetNameSafe(Patient),
+                    *GetNameSafe(AttachParent));
+            }
+        }
+
+        if (UWorld* World = GetWorld())
+        {
+            for (TActorIterator<AEMRTreatmentBed> It(World); It; ++It)
+            {
+                AEMRTreatmentBed* Bed = *It;
+                if (Bed && Bed->GetCurrentPatient() == Patient)
+                {
+                    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] Releasing bed via world scan. Patient=%s Bed=%s"),
+                        *GetNameSafe(Patient),
+                        *GetNameSafe(Bed));
+                    Bed->ReleasePatient();
+                    bReleasedFromBed = true;
+                    break;
+                }
+            }
         }
     }
 
@@ -121,7 +169,7 @@ void UEMRTreatmentSubsystem::HandlePatientAbandonment(AEMRPatient* Patient)
 
     LockedPatients.Remove(Patient);
 
-    if (ASC)
+    if (ASC && !bAlreadyLeaving)
     {
         if (FEMRTreatmentQueueEffectHandles* PatientEffects = PatientQueueEffects.Find(Patient))
         {
@@ -139,7 +187,9 @@ void UEMRTreatmentSubsystem::HandlePatientAbandonment(AEMRPatient* Patient)
         ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::Leaving);
     }
 
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] Sending patient to exit. Patient=%s"), *GetNameSafe(Patient));
     SendPatientToExit(Patient);
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TreatmentAbandonment end. Patient=%s"), *GetNameSafe(Patient));
 }
 
 
@@ -256,8 +306,10 @@ void UEMRTreatmentSubsystem::CompleteTreatmentForPatient(AEMRPatient* Patient, F
         UE_LOG(LogTemp, Log, TEXT("[TreatmentSubsystem] Removed pathology tags for %s"), *GetNameSafe(Patient));
     }
 
+    const bool bPatientFullyCured = !ASC->HasMatchingGameplayTag(EMRTags::Patient::Pathology::Root);
+
     // Handle payout and exit if no more pathologies
-    if (!ASC->HasMatchingGameplayTag(EMRTags::Patient::Pathology::Root))
+    if (bPatientFullyCured)
     {
         const float FinalMoneyReward = ComputePatientMoneyReward(Patient, ASC);
         const float FinalReputationReward = ComputePatientReputationReward(Patient, ASC);
@@ -278,6 +330,8 @@ void UEMRTreatmentSubsystem::CompleteTreatmentForPatient(AEMRPatient* Patient, F
 
         SendPatientToExit(Patient);
     }
+
+    TreatmentResolvedNativeDelegate.Broadcast(Patient, TreatmentCompleted, bPatientFullyCured);
 }
 
 
@@ -286,12 +340,40 @@ void UEMRTreatmentSubsystem::OnBedFreed(AEMRTreatmentBed* Bed)
 {
     if (!Bed)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] BedFreed ignored. Bed=null"));
         return;
     }
+
+    const AEMRPatient* PreviousAssigned = BedAssignmentsMap.FindRef(Bed);
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] BedFreed start. Bed=%s AssignedPatient=%s Occupied=%s"),
+        *GetNameSafe(Bed),
+        *GetNameSafe(PreviousAssigned),
+        Bed->IsOccupied() ? TEXT("true") : TEXT("false"));
 
     BedAssignmentsMap.Add(Bed, nullptr);
 	
     TryAssignPatientToBed();
+
+    const AEMRPatient* AssignedAfter = BedAssignmentsMap.FindRef(Bed);
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] BedFreed after treatment queue. Bed=%s AssignedPatient=%s Occupied=%s"),
+        *GetNameSafe(Bed),
+        *GetNameSafe(AssignedAfter),
+        Bed->IsOccupied() ? TEXT("true") : TEXT("false"));
+
+    if (AssignedAfter == nullptr)
+    {
+        if (UEMRExamQueueSubsystem* ExamQueueSubsystem = GetGameInstance()->GetSubsystem<UEMRExamQueueSubsystem>())
+        {
+            const bool bAssignedLab = ExamQueueSubsystem->TryAssignLabAnalyzerWaitingPatientToBed();
+            UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] BedFreed TryAssignLabAnalyzerWaitingPatientToBed=%s"),
+                bAssignedLab ? TEXT("true") : TEXT("false"));
+        }
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] BedFreed end. Bed=%s AssignedPatient=%s Occupied=%s"),
+        *GetNameSafe(Bed),
+        *GetNameSafe(BedAssignmentsMap.FindRef(Bed)),
+        Bed->IsOccupied() ? TEXT("true") : TEXT("false"));
 }
 
 
@@ -308,11 +390,123 @@ bool UEMRTreatmentSubsystem::HasAvailableBed() const
 }
 
 
+bool UEMRTreatmentSubsystem::AreAllTreatmentWaitingSeatsFull() const
+{
+    const UEMRTreatmentWaitingManagerComponent* Manager = FindTreatmentWaitingManager();
+    if (!Manager)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] AreAllTreatmentWaitingSeatsFull: no treatment waiting manager found."));
+        return false;
+    }
+
+    if (Manager->HasFreeSeat())
+    {
+        return false;
+    }
+
+    UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] AreAllTreatmentWaitingSeatsFull: all treatment waiting seats are occupied."));
+    return true;
+}
+
+
 int32 UEMRTreatmentSubsystem::GetWaitingQueueSize() const
 {
     return WaitingQueue.Num();
 }
 
+
+bool UEMRTreatmentSubsystem::TryAssignPatientToBedForExam(AEMRPatient* Patient)
+{
+    if (!Patient)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] TryAssignPatientToBedForExam ignored. Patient=null"));
+        return false;
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignPatientToBedForExam start. Patient=%s"), *GetNameSafe(Patient));
+
+    AEMRTreatmentBed* FreeBed = nullptr;
+    for (const auto& Pair : BedAssignmentsMap)
+    {
+        if (Pair.Value == nullptr)
+        {
+            FreeBed = Pair.Key;
+            break;
+        }
+    }
+
+    if (!FreeBed)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignPatientToBedForExam no free bed. Patient=%s"),
+            *GetNameSafe(Patient));
+        return false;
+    }
+
+    if (FindBedAssignedToPatient(Patient))
+    {
+        UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignPatientToBedForExam already assigned. Patient=%s"),
+            *GetNameSafe(Patient));
+        return true;
+    }
+
+    const AEMRPatient* ExistingPatient = BedAssignmentsMap.FindRef(FreeBed);
+    if (ExistingPatient || FreeBed->IsOccupied())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] TryAssignPatientToBedForExam bed not available. Patient=%s Bed=%s AssignedPatient=%s Occupied=%s"),
+            *GetNameSafe(Patient),
+            *GetNameSafe(FreeBed),
+            *GetNameSafe(ExistingPatient),
+            FreeBed->IsOccupied() ? TEXT("true") : TEXT("false"));
+        return false;
+    }
+
+    FreeBed->AssignPatient(Patient);
+    if (FreeBed->GetCurrentPatient() != Patient)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] TryAssignPatientToBedForExam bed rejected patient. Patient=%s Bed=%s CurrentPatient=%s"),
+            *GetNameSafe(Patient),
+            *GetNameSafe(FreeBed),
+            *GetNameSafe(FreeBed->GetCurrentPatient()));
+        return false;
+    }
+
+    BedAssignmentsMap.Add(FreeBed, Patient);
+    UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] TryAssignPatientToBedForExam assigned. Patient=%s Bed=%s"),
+        *GetNameSafe(Patient),
+        *GetNameSafe(FreeBed));
+    ReleaseReceptionSeatIfPresent(Patient);
+
+    if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
+    {
+        const FVector PatientWaitPointLocation = FreeBed->GetPatientWaitPointLocation();
+        const FRotator PatientWaitPointRotation = FreeBed->GetPatientWaitPointRotation();
+        NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToBed, FreeBed, PatientWaitPointLocation, PatientWaitPointRotation);
+    }
+
+    return true;
+}
+
+bool UEMRTreatmentSubsystem::IsPatientAssignedToBed(AEMRPatient* Patient) const
+{
+    return FindBedAssignedToPatient(Patient) != nullptr;
+}
+
+void UEMRTreatmentSubsystem::PromoteExamWaitingPatientToTreatment(AEMRPatient* Patient)
+{
+    if (!Patient)
+    {
+        return;
+    }
+
+    ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingTreatment);
+    Patient->SetCanReceiveTreatment(true);
+
+    FGameplayTagContainer TreatmentsTags = GetTreatmentsFromPatient(Patient);
+    for (const FGameplayTag& Tag : TreatmentsTags)
+    {
+        ApplyQueueTagToPatient(Patient, Tag);
+    }
+}
 
 void UEMRTreatmentSubsystem::TryAssignPatientToBed()
 {
@@ -395,6 +589,7 @@ void UEMRTreatmentSubsystem::AssignPatientToBed(AEMRPatient* Patient, AEMRTreatm
         }
 
     BedAssignmentsMap.Add(Bed, Patient);
+    ReleaseReceptionSeatIfPresent(Patient);
 
     if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
@@ -636,22 +831,13 @@ float UEMRTreatmentSubsystem::ComputePatientMoneyReward(AEMRPatient* Patient, UA
         return 0.f;
     }
 
-    const UEMRPatientData* PatientData = Patient->GetPatientData();
-    if (!PatientData)
+    if (!Patient->HasCachedRewards())
     {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Missing cached rewards for patient %s"), *GetNameSafe(Patient));
         return 0.f;
     }
 
-    const UEMRDifficultyTuningData* DifficultyTuning = GetDifficultyTuning();
-    const float FullMoneyReward = DifficultyTuning
-        ? DifficultyTuning->GetPatientMoneyReward(PatientData->GetSeverity())
-        : 0.f;
-    const float CurrentPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetPatienceAttribute());
-    const float MaxPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetMaxPatienceAttribute());
-
-    const float PatienceRatio = MaxPatience > 0.f ? FMath::Clamp(CurrentPatience / MaxPatience, 0.f, 1.f) : 1.f;
-
-    return FMath::Max(0.f, FullMoneyReward * PatienceRatio);
+    return FMath::Max(0.f, Patient->GetCachedMoneyReward());
 }
 
 
@@ -662,29 +848,20 @@ float UEMRTreatmentSubsystem::ComputePatientReputationReward(AEMRPatient* Patien
 		return 0.f;
 	}
 
-	const UEMRPatientData* PatientData = Patient->GetPatientData();
-        if (!PatientData)
-        {
-                return 0.f;
-        }
+    if (!Patient->HasCachedRewards())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Missing cached rewards for patient %s"), *GetNameSafe(Patient));
+        return 0.f;
+    }
 
-        const UEMRDifficultyTuningData* DifficultyTuning = GetDifficultyTuning();
-        const float FullReputationReward = DifficultyTuning
-            ? DifficultyTuning->GetPatientReputationReward(PatientData->GetSeverity())
-            : 0.f;
-        const float CurrentPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetPatienceAttribute());
-        const float MaxPatience = PatientASC->GetNumericAttribute(UEMRPatientAttributeSet::GetMaxPatienceAttribute());
-
-        const float PatienceRatio = MaxPatience > 0.f ? FMath::Clamp(CurrentPatience / MaxPatience, 0.f, 1.f) : 1.f;
-
-	return FMath::Max(0.f, FullReputationReward * PatienceRatio);
+	return FMath::Max(0.f, Patient->GetCachedReputationReward());
 }
 
 
 void UEMRTreatmentSubsystem::ApplyPatientReward(AEMRPatient* Patient, float MoneyRewardAmount, float ReputationRewardAmount)
 {
-        if (!Patient || MoneyRewardAmount <= 0.f || ReputationRewardAmount <= 0.f)
-        {
+    if (!Patient)
+    {
         return;
     }
 
@@ -715,49 +892,54 @@ void UEMRTreatmentSubsystem::ApplyPatientReward(AEMRPatient* Patient, float Mone
         return;
     }
 
-    TSubclassOf<UGameplayEffect> GrantMoneyEffect = EconomyConfig->GetGrantMoneyEffect();
-
-    if (!GrantMoneyEffect)
+    if (MoneyRewardAmount > 0.f)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Missing GrantMoney config"));
-        return;
-    }
-
-    FGameplayEffectContextHandle MoneyEffectContext = TeamASC->MakeEffectContext();
-    MoneyEffectContext.AddSourceObject(Patient);
-
-    FGameplayEffectSpecHandle MoneySpecHandle = TeamASC->MakeOutgoingSpec(GrantMoneyEffect, 1.0f, MoneyEffectContext);
-
-    if (MoneySpecHandle.IsValid())
-    {
-        MoneySpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::GrantMoney, MoneyRewardAmount);
-        TeamASC->ApplyGameplayEffectSpecToSelf(*MoneySpecHandle.Data.Get());
-    }
-
-
-	
-	TSubclassOf<UGameplayEffect> GrantReputationEffect = EconomyConfig->GetGrantReputationEffect();
-	if (!GrantReputationEffect)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Missing GrantReputation effect"));
-		return;
-	}
-
-	FGameplayEffectContextHandle ReputationEffectContext = TeamASC->MakeEffectContext();
-	ReputationEffectContext.AddSourceObject(Patient);
-
-	FGameplayEffectSpecHandle ReputationSpecHandle = TeamASC->MakeOutgoingSpec(GrantReputationEffect, 1.0f, ReputationEffectContext);
-        if (ReputationSpecHandle.IsValid())
+        TSubclassOf<UGameplayEffect> GrantMoneyEffect = EconomyConfig->GetGrantMoneyEffect();
+        if (!GrantMoneyEffect)
         {
+            UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Missing GrantMoney config"));
+        }
+        else
+        {
+            FGameplayEffectContextHandle MoneyEffectContext = TeamASC->MakeEffectContext();
+            MoneyEffectContext.AddSourceObject(Patient);
+
+            FGameplayEffectSpecHandle MoneySpecHandle = TeamASC->MakeOutgoingSpec(GrantMoneyEffect, 1.0f, MoneyEffectContext);
+            if (MoneySpecHandle.IsValid())
+            {
+                MoneySpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::GrantMoney, MoneyRewardAmount);
+                TeamASC->ApplyGameplayEffectSpecToSelf(*MoneySpecHandle.Data.Get());
+            }
+        }
+    }
+
+    if (ReputationRewardAmount > 0.f)
+    {
+        TSubclassOf<UGameplayEffect> GrantReputationEffect = EconomyConfig->GetGrantReputationEffect();
+        if (!GrantReputationEffect)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] Missing GrantReputation effect"));
+        }
+        else
+        {
+            FGameplayEffectContextHandle ReputationEffectContext = TeamASC->MakeEffectContext();
+            ReputationEffectContext.AddSourceObject(Patient);
+
+            FGameplayEffectSpecHandle ReputationSpecHandle = TeamASC->MakeOutgoingSpec(GrantReputationEffect, 1.0f, ReputationEffectContext);
+            if (ReputationSpecHandle.IsValid())
+            {
                 ReputationSpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::GrantReputation, ReputationRewardAmount);
                 TeamASC->ApplyGameplayEffectSpecToSelf(*ReputationSpecHandle.Data.Get());
+            }
         }
+    }
 }
 
 void UEMRTreatmentSubsystem::SendPatientToExit(AEMRPatient* Patient)
 {
     if (!Patient)
     {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] SendToExit ignored. Patient=null"));
         return;
     }
 
@@ -774,7 +956,17 @@ void UEMRTreatmentSubsystem::SendPatientToExit(AEMRPatient* Patient)
 
     if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
+        UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] Broadcast MoveToExit. Patient=%s Exit=%s Location=%s Rotation=%s"),
+            *GetNameSafe(Patient),
+            *GetNameSafe(ExitActor),
+            *ExitLocation.ToCompactString(),
+            *ExitRotation.ToCompactString());
         NavigationSubsystem->BroadcastNavigationIntent(Patient, EMRTags::GMS::AI::Navigation::MoveToExit, ExitActor, ExitLocation, ExitRotation);
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EMRPatientLeave] Navigation subsystem missing for MoveToExit. Patient=%s"),
+            *GetNameSafe(Patient));
     }
 }
 
@@ -925,6 +1117,36 @@ UEMRTreatmentWaitingManagerComponent* UEMRTreatmentSubsystem::FindTreatmentWaiti
     return nullptr;
 }
 
+bool UEMRTreatmentSubsystem::ReleaseReceptionSeatIfPresent(AEMRPatient* Patient) const
+{
+    if (!Patient)
+    {
+        return false;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return false;
+    }
+
+    for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
+    {
+        if (AEMRWaitingRoomArea* WaitingArea = *It)
+        {
+            if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
+            {
+                if (Manager->GetSeatForPatient(Patient))
+                {
+                    return Manager->RemovePatientFromQueue(Patient);
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
 
 void UEMRTreatmentSubsystem::LoadSubsystemConfig()
 {
@@ -968,4 +1190,3 @@ const UEMRDifficultyTuningData* UEMRTreatmentSubsystem::GetDifficultyTuning() co
     LoadDifficultyTuning();
     return CachedDifficultyTuning.Get();
 }
-

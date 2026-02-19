@@ -8,6 +8,7 @@
 class UEMRItemData;
 class UStaticMesh;
 class UGameplayEffect;
+class USoundBase;
 class AActor;
 
 USTRUCT()
@@ -53,9 +54,12 @@ public:
     TSubclassOf<UGameplayEffect> GetItemConsumedEffect() const { return ItemConsumedEffect; }
     int32 GetItemPrice() const { return ItemPrice; }
     FGameplayTag GetItemType() const { return ItemType; }
-	FGameplayTag GetUseItemTag() const { return UseItemTag; }
+    FGameplayTag GetUseItemTag() const { return UseItemTag; }
     TSubclassOf<AActor> GetWorldItemClass() const { return WorldItemClass; }
     UStaticMesh* GetWorldItemMesh() const;
+    USoundBase* GetInteractionSound() const;
+    USoundBase* GetUseInteractionSound() const;
+    FName GetCarrySocketName() const { return CarrySocketName; }
     FVector GetFirstPersonMeshRelativeLocation() const { return FirstPersonMeshRelativeLocation; }
     FRotator GetFirstPersonMeshRelativeRotation() const { return FirstPersonMeshRelativeRotation; }
     FVector GetFirstPersonMeshRelativeScale() const { return FirstPersonMeshRelativeScale; }
@@ -70,13 +74,13 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
 	FText ItemDescription = FText();
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (InlineEditConditionToggle))
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (DisplayName = "Consume On Patient Use", ToolTip = "If true, this ItemActor is consumed when used on a patient who can receive treatment."))
 	bool bItemConsumable = false;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
     int32 ItemPrice = 0.f;
 
-    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (EditCondition = "bItemConsumable"))
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem", meta = (EditCondition = "bItemConsumable", EditConditionHides, DisplayName = "Item Consumed Effect (Legacy Prototype)", ToolTip = "Legacy prototype field; current consumption behavior is driven by Consume On Patient Use + ability logic."))
     TSubclassOf<UGameplayEffect> ItemConsumedEffect = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
@@ -90,6 +94,15 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
     TSoftObjectPtr<UStaticMesh> WorldItemMesh = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem|Audio")
+    TSoftObjectPtr<USoundBase> InteractionSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem|Audio")
+    TSoftObjectPtr<USoundBase> UseInteractionSound = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry")
+    FName CarrySocketName = NAME_None;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
     FVector FirstPersonMeshRelativeLocation = FVector::ZeroVector;

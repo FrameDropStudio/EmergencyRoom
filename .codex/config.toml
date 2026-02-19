@@ -1,0 +1,3 @@
+﻿[mcp_servers.unrealMCP]
+command = "uv"
+args = ["--directory", "K:\\GameDev\\Projets\\unreal-mcp\\Python", "run", "unreal_mcp_server.py"]

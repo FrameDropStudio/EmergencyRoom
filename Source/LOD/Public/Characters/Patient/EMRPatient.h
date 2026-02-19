@@ -14,6 +14,9 @@ class UEMRAbilitySystemComponent;
 class UEMRInteractableComponent;
 class UEMRPatientData;
 class UEMRDifficultyTuningData;
+class UStaticMesh;
+class UStaticMeshComponent;
+class AEMRBaseMachine;
 
 UCLASS()
 class AEMRPatient : public ACharacter, public IAbilitySystemInterface, public IEMRInteractableInterface
@@ -41,6 +44,15 @@ public:
     /** (Server) Applies or refreshes the patience drain effect with the provided overtime multiplier. */
     void RefreshPatienceDrainEffect(float OvertimeMultiplier);
 
+    /** Prepares skeletal mesh/animation state while the patient is still hidden for staged reveal. */
+    void PrimeMeshAndAnimationForSpawn();
+
+    /** Enables/disables visual simulation for staged spawn preparation. */
+    void SetSpawnVisualSimulationEnabled(bool bEnabled);
+
+    /** Enforces hidden capsule rendering while preserving capsule collision. */
+    void EnsureCapsuleRenderingHidden();
+
 
     UFUNCTION(BlueprintPure, Category = "EMR|Patient")
     const UEMRPatientData* GetPatientData() const { return PatientData; }
@@ -60,6 +72,26 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "EMR|Patient")
 	void SetCanReceiveTreatment(bool CanReceiveTreatment) { bCanReceiveTreatment = CanReceiveTreatment; }
 
+    UFUNCTION(BlueprintCallable, Category = "EMR|Ultrasound")
+    UStaticMeshComponent* GetOrCreateUltrasoundSkinProxyComponent();
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Ultrasound")
+    UStaticMeshComponent* GetUltrasoundSkinProxyComponent() const { return UltrasoundSkinProxyComponent; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient|Routing")
+    AEMRBaseMachine* GetCurrentAssignedMachine() const { return CurrentAssignedMachine; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient|Routing")
+    AEMRBaseMachine* GetNextMachineOnList() const { return NextMachineOnList; }
+
+    void SetCurrentAssignedMachine(AEMRBaseMachine* InMachine);
+    void SetNextMachineOnList(AEMRBaseMachine* InMachine);
+
+    float GetCachedMoneyReward() const { return CachedMoneyReward; }
+    float GetCachedReputationReward() const { return CachedReputationReward; }
+    bool HasCachedRewards() const { return bHasCachedRewards; }
+
+
 
 protected:
     virtual void BeginPlay() override;
@@ -72,12 +104,16 @@ protected:
 	TObjectPtr<UEMRPatientAttributeSet> AttributeSet = nullptr ;
 
 private:
+    bool ShouldShowUltrasoundSkinProxy() const;
+    void ApplyUltrasoundSkinProxyVisibilityPolicy();
+
     void ApplyPatientAttributes();
     void GrantStartupAbilities();
     void GrantStartupEffects();
     void ApplyPathologyTags();
     void LoadPatientDataFromID();
     void GenerateIdentityFromData();
+    void CacheRewardValues();
 
     void BuildAttributeToTagMap();
     const UEMRDifficultyTuningData* GetDifficultyTuning() const;
@@ -105,11 +141,35 @@ private:
     UPROPERTY(VisibleAnywhere, Replicated, Category = "EMR|Identity")
     FGameplayTag BloodType;
 
-	UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
-	TObjectPtr<UEMRInteractableComponent> InteractableComponent;
+    UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
+    TObjectPtr<UEMRInteractableComponent> InteractableComponent;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Replicated, Category = "EMR|Patient|Routing", meta = (AllowPrivateAccess = "true"))
+    TObjectPtr<AEMRBaseMachine> CurrentAssignedMachine = nullptr;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Replicated, Category = "EMR|Patient|Routing", meta = (AllowPrivateAccess = "true"))
+    TObjectPtr<AEMRBaseMachine> NextMachineOnList = nullptr;
 
 	UPROPERTY(Replicated)
 	bool bCanReceiveTreatment = false;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Ultrasound")
+    TObjectPtr<UStaticMesh> UltrasoundSkinProxyMesh = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound")
+    FName UltrasoundSkinProxyParentMeshTag = NAME_None;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound")
+    FName UltrasoundSkinProxyParentMeshName = NAME_None;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Ultrasound")
+    FTransform UltrasoundSkinProxyOffset = FTransform::Identity;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Ultrasound|Debug")
+    bool bShowUltrasoundSkinProxy = false;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMeshComponent> UltrasoundSkinProxyComponent = nullptr;
 
 	UPROPERTY(ReplicatedUsing = OnRep_PatientDataID)
 	FPrimaryAssetId PatientDataID;
@@ -120,6 +180,10 @@ private:
     FActiveGameplayEffectHandle ActivePatienceDrainEffectHandle;
 
     FDelegateHandle PatienceChangeDelegateHandle;
+
+    bool bHasCachedRewards = false;
+    float CachedMoneyReward = 0.0f;
+    float CachedReputationReward = 0.0f;
 
     mutable TWeakObjectPtr<const UEMRDifficultyTuningData> CachedDifficultyTuning;
 };

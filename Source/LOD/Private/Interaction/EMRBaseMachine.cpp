@@ -10,6 +10,7 @@
 #include "Interaction/EMRInteractableComponent.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
+#include "GAS/EMRTags.h"
 #include "LOD/EMRCollisionChannels.h"
 #include "Net/UnrealNetwork.h"
 
@@ -148,7 +149,24 @@ void AEMRBaseMachine::OnExamCompleted(FGameplayTag ExamTag)
                 return;
         }
 
+        if (ExamTag.MatchesTagExact(EMRTags::Abilities::Exam::XRay))
+        {
+                UE_LOG(LogTemp, Log, TEXT("[XRayFlow] Machine OnExamCompleted machine=%s patient=%s"),
+                        *GetNameSafe(this), *GetNameSafe(CurrentPatient));
+        }
+
+        if (!ShouldReleasePatientOnExamCompleted(ExamTag))
+        {
+                return;
+        }
+
         ReleasePatient();
+}
+
+
+bool AEMRBaseMachine::ShouldReleasePatientOnExamCompleted(FGameplayTag ExamTag) const
+{
+        return true;
 }
 
 
@@ -180,8 +198,15 @@ void AEMRBaseMachine::AssignPatient(AEMRPatient* NextPatientInQueue)
         return;
     }
 
+    if (CurrentPatient && CurrentPatient != NextPatientInQueue)
+    {
+        CurrentPatient->SetCurrentAssignedMachine(nullptr);
+    }
+
     CurrentPatient = NextPatientInQueue;
     bOccupied = true;
+    NextPatientInQueue->SetCurrentAssignedMachine(this);
+    NextPatientInQueue->SetNextMachineOnList(nullptr);
 
     if (UEMRNavigationIntentSubsystem* NavigationSubsystem = GetGameInstance()->GetSubsystem<UEMRNavigationIntentSubsystem>())
     {
@@ -196,6 +221,11 @@ void AEMRBaseMachine::AssignPatient(AEMRPatient* NextPatientInQueue)
 
 void AEMRBaseMachine::ReleasePatient()
 {
+    if (CurrentPatient)
+    {
+        CurrentPatient->SetCurrentAssignedMachine(nullptr);
+    }
+
     CurrentPatient = nullptr;
     bOccupied = false;
 
@@ -210,8 +240,15 @@ void AEMRBaseMachine::SetOccupiedByPatient(AEMRPatient* Patient)
         return;
     }
 
+    if (CurrentPatient && CurrentPatient != Patient)
+    {
+        CurrentPatient->SetCurrentAssignedMachine(nullptr);
+    }
+
     CurrentPatient = Patient;
     bOccupied = true;
+    Patient->SetCurrentAssignedMachine(this);
+    Patient->SetNextMachineOnList(nullptr);
 }
 
 
@@ -220,6 +257,11 @@ void AEMRBaseMachine::ClearOccupiedPatient(AEMRPatient* Patient)
     if (Patient && CurrentPatient && CurrentPatient != Patient)
     {
         return;
+    }
+
+    if (CurrentPatient)
+    {
+        CurrentPatient->SetCurrentAssignedMachine(nullptr);
     }
 
     CurrentPatient = nullptr;
@@ -242,5 +284,4 @@ AEMRPatient* AEMRBaseMachine::FindNearestPatient() const
 
 	return Cast<AEMRPatient>(OverlappingActors[0]);
 }
-
 

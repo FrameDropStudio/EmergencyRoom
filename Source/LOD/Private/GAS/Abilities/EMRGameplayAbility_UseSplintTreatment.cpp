@@ -10,12 +10,13 @@
 #include "Interaction/EMRCarryableComponent.h"
 #include "Shop/EMRItemActor.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Shop/EMRItemData.h"
 
 
 UEMRGameplayAbility_UseSplintTreatment::UEMRGameplayAbility_UseSplintTreatment()
 {
     InstancingPolicy   = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
+    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
 
     FAbilityTriggerData TriggerData;
     TriggerData.TriggerTag    = EMRTags::Abilities::Treatment::Splint;
@@ -136,9 +137,12 @@ void UEMRGameplayAbility_UseSplintTreatment::ActivateAbility(const FGameplayAbil
                     return;
             }
 
+            TryConsumeTriggerItemForWaitingPatient(TriggerEventData, Patient, ActivationInfo);
+
             if (PatientTreatmentsNeeded.HasTagExact(TriggerEventData->EventTag))
             {
                     TreatmentSubsystem->CompleteTreatmentForPatient(Patient, TriggerEventData->EventTag, true);
+                    TryPlayTriggerItemUseSoundForInstigator(TriggerEventData, ActivationInfo);
             }
     }
 

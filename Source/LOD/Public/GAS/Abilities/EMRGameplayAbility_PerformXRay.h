@@ -20,6 +20,7 @@ class LOD_API UEMRGameplayAbility_PerformXRay : public UGameplayAbility
 
 public:
     UEMRGameplayAbility_PerformXRay();
+    void LogAbilityTriggers(const TCHAR* Context) const;
 
 protected:
     virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
@@ -31,12 +32,6 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay")
     float CompletionAnimationDuration = 1.0f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan")
-	TSubclassOf<UGameplayEffect> ExamSuccessEffectClass;
-
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|CTScan")
-	TSubclassOf<UGameplayEffect> ExamFailureEffectClass;
 
 	void ApplyEffectToPatient(UAbilitySystemComponent* SourceASC, UAbilitySystemComponent* PatientASC, const TSubclassOf<UGameplayEffect>& EffectClass) const;
 };

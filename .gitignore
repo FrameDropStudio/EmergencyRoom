@@ -180,6 +180,9 @@ Temporary Items
 
 # Ignore Python script modules
 /Content/Python
+!/Content/Python/
+!/Content/Python/init_unreal.py
+!/Content/Python/ue_mcp_bridge.py
 
 # PBSync
 Backup/*

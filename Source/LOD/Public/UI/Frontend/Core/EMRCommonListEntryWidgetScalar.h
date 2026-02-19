@@ -30,6 +30,15 @@ private:
 	
 	UFUNCTION()
 	void OnSliderMouseCapturedBegin();
+
+	UFUNCTION()
+	void OnSliderControllerCapturedBegin();
+
+	UFUNCTION()
+	void OnSliderMouseCapturedEnd();
+
+	UFUNCTION()
+	void OnSliderControllerCapturedEnd();
 	
 	//***** Bound Widgets *****//
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidget, AllowPrivateAccess = true))
@@ -41,4 +50,8 @@ private:
 	
 	UPROPERTY(Transient)
 	TObjectPtr<UEMRListDataObjectScalar> CachedOwningScalarDataObject;
+
+	bool bIsSyncingSliderFromDataObject = false;
+	bool bIsMouseCaptureActive = false;
+	bool bIsControllerCaptureActive = false;
 };

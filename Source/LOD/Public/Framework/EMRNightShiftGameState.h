@@ -7,6 +7,7 @@
 #include "GameFramework/GameState.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
+#include "Telemetry/EMRGameplayTelemetryTypes.h"
 #include "EMRNightShiftGameState.generated.h"
 
 
@@ -18,15 +19,23 @@ class UEMRNightShiftSpawnSubsystem;
 class UEMRPatientPoolSubsystem;
 class UCurveFloat;
 class UEMRDifficultyTuningData;
+class USoundBase;
 class AEMRPatient;
+struct FOnAttributeChangeData;
+enum class EEMRSpecialEventPhase : uint8;
 
 DECLARE_MULTICAST_DELEGATE(FOnNextNightShiftsAvailableChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionLockedChanged);
+DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionCommittedChanged);
 DECLARE_MULTICAST_DELEGATE(FOnPendingTravelChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftOvertimeStarted);
+DECLARE_MULTICAST_DELEGATE(FOnNightShiftTimeExpired);
+DECLARE_MULTICAST_DELEGATE(FOnNightShiftFailedByReputation);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnRunPhaseChanged, EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnNightShiftSummaryChanged, const struct FEMRNightShiftSummary&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnNightShiftTelemetryPublished, const FEMRNightShiftTelemetryRecord&);
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnCycleInfoUpdated, int32 /*CycleIndex*/, float /*CycleQuota*/, float /*CycleStartRevenue*/);
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnSpecialEventPhaseChanged, EEMRSpecialEventPhase /*NewPhase*/, FName /*EventId*/, float /*PhaseServerTimestamp*/);
 
 USTRUCT(BlueprintType)
 struct FEMRNightShiftSummary
@@ -60,6 +69,15 @@ enum class EER_RunPhase : uint8
 	RunFinished UMETA(DisplayName = "Run finished")
 };
 
+UENUM(BlueprintType)
+enum class EEMRSpecialEventPhase : uint8
+{
+    None      UMETA(DisplayName = "None"),
+    Alert     UMETA(DisplayName = "Alert"),
+    Active    UMETA(DisplayName = "Active"),
+    Completed UMETA(DisplayName = "Completed")
+};
+
 
 UCLASS()
 class LOD_API AEMRNightShiftGameState : public AGameStateBase, public IAbilitySystemInterface
@@ -77,12 +95,7 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|Economy")
     float GetTotalRevenue() const;
 
-    UFUNCTION(BlueprintCallable, Category="EMR|Economy")
-    float GetBudget() const;
-
     void SetTotalRevenue(float NewTotalRevenue);
-
-    void SetBudget(float NewBudget);
 
     UFUNCTION(BlueprintCallable, Category="EMR|Economy")
     float GetReputation() const;
@@ -117,14 +130,21 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift|Summary")
     bool HasLastNightShiftSummary() const { return LastNightShiftSummary.bIsValid; }
 
+    const FEMRNightShiftTelemetryRecord& GetLastNightShiftTelemetryRecord() const { return LastNightShiftTelemetryRecord; }
+
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     float GetRemainingTimeInNightShift() const { return RemainingTimeInNightShift; }
+
 
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     UEMRNightShiftDefinition* GetCurrentNightShiftDefinition() const { return CurrentNightShiftDefinition; }
 
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     bool IsInNightShiftOvertime() const { return bIsInNightShiftOvertime; }
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
+    float GetNightShiftOvertimeElapsedSeconds() const { return NightShiftOvertimeElapsedSeconds; }
+
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     float GetOvertimeDifficultyMultiplier() const;
 
@@ -134,21 +154,53 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     float GetOvertimePatienceDrainMultiplier() const;
 
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift|SpecialEvent")
+    EEMRSpecialEventPhase GetSpecialEventPhase() const { return SpecialEventPhase; }
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift|SpecialEvent")
+    FName GetActiveSpecialEventId() const { return ActiveSpecialEventId; }
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift|SpecialEvent")
+    float GetSpecialEventPhaseServerTimestamp() const { return SpecialEventPhaseServerTimestamp; }
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift|SpecialEvent")
+    FText GetSpecialEventAlertTitle() const { return SpecialEventAlertTitle; }
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift|SpecialEvent")
+    FText GetSpecialEventAlertDescription() const { return SpecialEventAlertDescription; }
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift|SpecialEvent")
+    FName GetSpecialEventFlickerLightTag() const { return SpecialEventFlickerLightTag; }
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift|SpecialEvent")
+    FLinearColor GetSpecialEventFlickerColor() const { return SpecialEventFlickerColor; }
+
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift|SpecialEvent")
+    float GetSpecialEventLightFlickerRateHz() const { return SpecialEventLightFlickerRateHz; }
+
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
-    const TArray<UEMRNightShiftDefinition*>& GetAvailableNextNightShifts() const { return reinterpret_cast<const TArray<UEMRNightShiftDefinition*>&>(NextNightShiftsAvailable); }
+    TArray<UEMRNightShiftDefinition*> GetAvailableNextNightShifts() const;
 
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     bool IsNightShiftSelectionLocked() const { return bNightShiftSelectionLocked; }
 
+    UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
+    bool IsNightShiftSelectionCommitted() const { return bNightShiftSelectionCommitted; }
+
     const TArray<TSubclassOf<AEMRPatient>>& GetPatientBlueprintClasses() const { return PatientBlueprintClasses; }
 
     void SetNightShiftSelectionLocked(bool bLocked);
+    void SetNightShiftSelectionCommitted(bool bCommitted);
 
     FOnNextNightShiftsAvailableChanged& OnNextNightShiftsAvailableChanged() { return NextNightShiftsChangedDelegate; }
     FOnNightShiftSelectionLockedChanged& OnNightShiftSelectionLockedChanged() { return NightShiftSelectionLockedDelegate; }
+    FOnNightShiftSelectionCommittedChanged& OnNightShiftSelectionCommittedChanged() { return NightShiftSelectionCommittedDelegate; }
     FOnPendingTravelChanged& OnPendingTravelChanged() { return PendingTravelChangedDelegate; }
     FOnNightShiftOvertimeStarted& OnNightShiftOvertimeStarted() { return NightShiftOvertimeStartedDelegate; }
+    FOnNightShiftTimeExpired& OnNightShiftTimeExpired() { return NightShiftTimeExpiredDelegate; }
+    FOnNightShiftFailedByReputation& OnNightShiftFailedByReputation() { return NightShiftFailedByReputationDelegate; }
     FOnRunPhaseChanged& OnRunPhaseChanged() { return RunPhaseChangedDelegate; }
+    FOnSpecialEventPhaseChanged& OnSpecialEventPhaseChanged() { return SpecialEventPhaseChangedDelegate; }
 
 	
 	// Functions call on GameMode
@@ -164,8 +216,26 @@ public:
     void SetCurrentNightShiftDefinition(UEMRNightShiftDefinition* NewNightShift);
 
     void SetNightShiftOvertimeActive(bool bInOvertime);
+    void SetNightShiftTimeExpired(bool bExpired);
+    bool IsNightShiftTimeExpired() const { return bNightShiftTimeExpired; }
+    void SetNightShiftFailedByReputation(bool bFailedByReputation);
+    bool IsNightShiftFailedByReputation() const { return bNightShiftFailedByReputation; }
+    void SetReputationLockedAtZero(bool bLocked);
+    bool IsReputationLockedAtZero() const { return bReputationLockedAtZero; }
+    void SetReputationFrozen(bool bFrozen, float InFrozenReputation);
+    bool IsReputationFrozen() const { return bReputationFrozen; }
+    float GetFrozenReputation() const { return FrozenReputation; }
+    void ResetNightShiftEndState();
     void ResetNightShiftOvertimeProgress();
     void SetAvailableNextNightShifts(const TArray<UEMRNightShiftDefinition*>& NewList);
+    void SetSpecialEventPhase(EEMRSpecialEventPhase NewPhase, FName EventId, float PhaseServerTimestamp);
+    void SetSpecialEventPresentationData(
+        const FText& AlertTitle,
+        const FText& AlertDescription,
+        FName FlickerLightTag,
+        const FLinearColor& FlickerColor,
+        float LightFlickerRateHz);
+    void ClearSpecialEventPresentationData();
 
     void ClearNightShiftSelectionLock();
 
@@ -177,11 +247,19 @@ public:
     void RegisterPatientPaid();
     void RegisterPatientLeftWithoutPay();
     void SetLastNightShiftSummary(const FEMRNightShiftSummary& Summary);
+    void SetLastNightShiftTelemetryRecord(const FEMRNightShiftTelemetryRecord& Record);
     FOnNightShiftSummaryChanged& OnNightShiftSummaryChanged() { return NightShiftSummaryChangedDelegate; }
+    FOnNightShiftTelemetryPublished& OnNightShiftTelemetryPublished() { return NightShiftTelemetryPublishedDelegate; }
     FOnCycleInfoUpdated& OnCycleInfoUpdated() { return CycleInfoUpdatedDelegate; }
+
+    UFUNCTION(NetMulticast, Reliable)
+    void Multicast_PlayGlobalSound2D(USoundBase* Sound);
 
 	UPROPERTY(ReplicatedUsing = OnRep_NightShiftSelectionLocked, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
 	bool bNightShiftSelectionLocked = false;
+
+	UPROPERTY(ReplicatedUsing = OnRep_NightShiftSelectionCommitted, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+	bool bNightShiftSelectionCommitted = false;
 
     UPROPERTY(ReplicatedUsing=OnRep_PendingTravelURL, BlueprintReadOnly, Category="EMR|Travel", meta=(AllowPrivateAccess="true"))
     FString PendingTravelURL;
@@ -189,8 +267,12 @@ public:
     UPROPERTY(ReplicatedUsing=OnRep_LastNightShiftSummary, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     FEMRNightShiftSummary LastNightShiftSummary;
 
+    UPROPERTY(ReplicatedUsing=OnRep_LastNightShiftTelemetryRecord, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+    FEMRNightShiftTelemetryRecord LastNightShiftTelemetryRecord;
+
 protected:
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "EMR|ASC")
@@ -199,8 +281,12 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "EMR|ASC")
 	TObjectPtr<UEMRTeamAttributeSet> TeamAttributeSet;
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|ASC")
-	TArray<TSubclassOf<UGameplayEffect>> InitTeamEffects;
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|ASC")
+        TArray<TSubclassOf<UGameplayEffect>> InitTeamEffects;
+
+        void HandleTeamReputationChanged(const FOnAttributeChangeData& Data);
+
+        FDelegateHandle TeamReputationChangedHandle;
 
 	
 	/*-------------------------
@@ -241,15 +327,56 @@ private:
     UPROPERTY(ReplicatedUsing=OnRep_RemainingTimeInNightShift, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     float RemainingTimeInNightShift = 0.f;
 
+
+
     UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     TObjectPtr<UEMRNightShiftDefinition> CurrentNightShiftDefinition = nullptr;
 
     UPROPERTY(ReplicatedUsing=OnRep_NightShiftOvertime, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     bool bIsInNightShiftOvertime = false;
 
+    UPROPERTY(ReplicatedUsing=OnRep_NightShiftTimeExpired, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+    bool bNightShiftTimeExpired = false;
+
+    UPROPERTY(ReplicatedUsing=OnRep_NightShiftFailedByReputation, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+    bool bNightShiftFailedByReputation = false;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+    bool bReputationLockedAtZero = false;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+    bool bReputationFrozen = false;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
+    float FrozenReputation = 0.f;
+
     /** Seconds elapsed since overtime started. Resets when overtime ends. */
     UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     float NightShiftOvertimeElapsedSeconds = 0.f;
+
+    UPROPERTY(ReplicatedUsing=OnRep_SpecialEventPhase, BlueprintReadOnly, Category="EMR|NightShift|SpecialEvent", meta=(AllowPrivateAccess="true"))
+    EEMRSpecialEventPhase SpecialEventPhase = EEMRSpecialEventPhase::None;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift|SpecialEvent", meta=(AllowPrivateAccess="true"))
+    FName ActiveSpecialEventId = NAME_None;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift|SpecialEvent", meta=(AllowPrivateAccess="true"))
+    float SpecialEventPhaseServerTimestamp = 0.f;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift|SpecialEvent", meta=(AllowPrivateAccess="true"))
+    FText SpecialEventAlertTitle;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift|SpecialEvent", meta=(AllowPrivateAccess="true"))
+    FText SpecialEventAlertDescription;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift|SpecialEvent", meta=(AllowPrivateAccess="true"))
+    FName SpecialEventFlickerLightTag = NAME_None;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift|SpecialEvent", meta=(AllowPrivateAccess="true"))
+    FLinearColor SpecialEventFlickerColor = FLinearColor::Red;
+
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="EMR|NightShift|SpecialEvent", meta=(AllowPrivateAccess="true"))
+    float SpecialEventLightFlickerRateHz = 1.0f;
 
     UPROPERTY(ReplicatedUsing=OnRep_NextNightShiftsAvailable, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     TArray<TObjectPtr<UEMRNightShiftDefinition>> NextNightShiftsAvailable;
@@ -259,9 +386,14 @@ private:
 
     FOnNextNightShiftsAvailableChanged NextNightShiftsChangedDelegate;
     FOnNightShiftSelectionLockedChanged NightShiftSelectionLockedDelegate;
+    FOnNightShiftSelectionCommittedChanged NightShiftSelectionCommittedDelegate;
     FOnPendingTravelChanged PendingTravelChangedDelegate;
     FOnNightShiftOvertimeStarted NightShiftOvertimeStartedDelegate;
+    FOnNightShiftTimeExpired NightShiftTimeExpiredDelegate;
+    FOnNightShiftFailedByReputation NightShiftFailedByReputationDelegate;
     FOnNightShiftSummaryChanged NightShiftSummaryChangedDelegate;
+    FOnNightShiftTelemetryPublished NightShiftTelemetryPublishedDelegate;
+    FOnSpecialEventPhaseChanged SpecialEventPhaseChangedDelegate;
 
     /*-------------------------
       OnRep for UI
@@ -279,6 +411,15 @@ private:
     UFUNCTION()
     void OnRep_NightShiftOvertime();
 
+    UFUNCTION()
+    void OnRep_NightShiftTimeExpired();
+
+    UFUNCTION()
+    void OnRep_NightShiftFailedByReputation();
+
+    UFUNCTION()
+    void OnRep_SpecialEventPhase(EEMRSpecialEventPhase PreviousPhase);
+
 	UFUNCTION()
 	void OnRep_NextNightShiftsAvailable();
 
@@ -286,11 +427,17 @@ public:
 	UFUNCTION()
 	void OnRep_NightShiftSelectionLocked();
 
+	UFUNCTION()
+	void OnRep_NightShiftSelectionCommitted();
+
     UFUNCTION()
     void OnRep_PendingTravelURL();
 
     UFUNCTION()
     void OnRep_LastNightShiftSummary();
+
+    UFUNCTION()
+    void OnRep_LastNightShiftTelemetryRecord();
 
     /*-------------------------
       Debug Info
@@ -301,6 +448,9 @@ public:
     const FEMRNightShiftSpawnDebugInfo& GetReplicatedSpawnDebugInfo() const { return ReplicatedSpawnDebugInfo; }
     bool HasReplicatedPatientPoolDebugInfo() const { return bHasReplicatedPatientPoolDebugInfo; }
     const FEMRPatientPoolDebugInfo& GetReplicatedPatientPoolDebugInfo() const { return ReplicatedPatientPoolDebugInfo; }
+
+    UFUNCTION(BlueprintPure, Category="EMR|Spawn")
+    FVector GetPatientPoolLocation() const { return PatientPoolLocation; }
 
 	const UEMRDifficultyTuningData* GetDifficultyTuning() const;
 
@@ -323,6 +473,9 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category="EMR|Patients")
     TArray<TSubclassOf<AEMRPatient>> PatientBlueprintClasses;
+
+    UPROPERTY(EditDefaultsOnly, Category="EMR|Spawn")
+    FVector PatientPoolLocation = FVector(-20000.f, -20000.f, -20000.f);
 
     UPROPERTY(EditDefaultsOnly, Category="EMR|Debug")
     float DebugSnapshotInterval = 0.5f;

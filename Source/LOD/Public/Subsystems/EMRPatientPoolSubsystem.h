@@ -10,6 +10,7 @@ class AEMRPatient;
 class UEMRNightShiftDefinition;
 class UEMRPatientData;
 class UEMRDifficultyTuningData;
+class AEMRPatientPoolAnchor;
 
 USTRUCT(BlueprintType)
 struct FEMRPatientPoolDebugInfo
@@ -50,17 +51,42 @@ public:
     /** Spawn or resize the pool so that at least Size patients are available for reuse. */
     void InitializePool(int32 Size);
 
-    /** Acquire (or spawn) a patient actor ready for use. */
-    AEMRPatient* AcquirePatient();
+    /** Acquire (or spawn) a patient actor. Activation is optional for seat-gated spawns. */
+    AEMRPatient* AcquirePatient(bool bActivate = true);
+
+    /** Acquire a hidden pooled shell for staged automatic spawn preparation. */
+    AEMRPatient* AcquirePatientShell();
+
+    /** Selects patient data for automatic spawn preparation using current weighting rules. */
+    const UEMRPatientData* SelectPatientDataForAutomaticSpawn() const;
+
+    /** Applies patient data and runtime effects for automatic staged spawn. */
+    bool ApplyPatientDataForAutomaticSpawn(AEMRPatient& Patient, const UEMRPatientData& PatientData);
+
+    /** Restarts patient AI state for staged automatic spawn. */
+    void EnablePatientAIForAutomaticSpawn(AEMRPatient& Patient) const;
+
+    /** Activate a pooled patient for use in the world. */
+    void ActivatePatient(AEMRPatient& Patient, const FTransform& SpawnTransform);
 
     /** Return a patient actor to the pool. */
     void ReleasePatient(AEMRPatient* Patient);
 
-    /** Prepares the pool for the provided NightShift definition (eg. MaxConcurrentPatients). */
+    /** Prepares the pool for the provided NightShift definition. */
     void PrewarmForNightShift(const UEMRNightShiftDefinition* Definition);
+
+    /** Kicks class and data warmup for automatic NightShift arrivals. */
+    void PrewarmAutomaticSpawnResources();
+
+    int32 GetAutomaticWarmActorTarget() const { return FMath::Max(AutomaticWarmActorTarget, 1); }
 
     /** (Server) Refresh patience drain effect on all active patients using the provided multiplier. */
     void ApplyPatienceDrainMultiplier(float Multiplier);
+
+    void SetSpecialEventPathologyWeights(
+        const TArray<FEMRWeightedPathologyEntry>& WeightedPathologies,
+        float NonMatchingWeight);
+    void ClearSpecialEventPathologyWeights();
 
     void SetPatientClasses(const TArray<TSubclassOf<AEMRPatient>>& InClasses);
 
@@ -68,6 +94,7 @@ public:
     FEMRPatientPoolDebugInfo GetDebugInfo() const;
 
 private:
+    void UpdateStorageLocationFromGameState();
     void DestroyPooledPatients();
     void RefreshPatientDataCache();
     void LoadDifficultyTuning();
@@ -76,6 +103,9 @@ private:
     TSubclassOf<AEMRPatient> SelectPatientClass() const;
     AEMRPatient* SpawnPatient() const;
     void DeactivatePatient(AEMRPatient& Patient) const;
+    void ApplyPatienceDrainMultiplierToPatient(AEMRPatient& Patient);
+    void WarmConfiguredPatientClassesAsync();
+    void WarmPatientDataAssets();
 
 	
 
@@ -105,6 +135,21 @@ private:
     float BasePatienceDrainMultiplier = 1.0f;
 
     bool bHasWarnedMissingPatientData = false;
+
+    TMap<FGameplayTag, float> ActiveSpecialEventPathologyWeights;
+    float ActiveSpecialEventNonMatchingWeight = 1.0f;
+    bool bSpecialEventPathologyOverrideActive = false;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Spawn", meta = (ClampMin = "0"))
+    int32 DefaultPrewarmPoolSize = 12;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Spawn|Warmup", meta = (ClampMin = "1"))
+    int32 AutomaticWarmActorTarget = 12;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Spawn|Warmup", meta = (ClampMin = "1"))
+    int32 AutomaticWarmClassBatchSize = 8;
+
+    mutable TWeakObjectPtr<AEMRPatientPoolAnchor> CachedPoolAnchor;
 
 	FVector StorageLocation = FVector(-20000.f, -20000.f, -20000.f);
 };

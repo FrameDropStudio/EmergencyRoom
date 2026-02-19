@@ -117,6 +117,7 @@ bool UEMRWaitingRoomManagerComponent::RequestSeatForPatient(AActor* Patient, UEM
     Entry.Seat = nullptr;
     Entry.ArrivalTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
     UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Queued patient %s (no seat available). Queue size=%d"), *Patient->GetName(), WaitingPatients.Num());
+    OnWaitingPatientsChanged.Broadcast();
     return false;
 }
 
@@ -238,6 +239,7 @@ bool UEMRWaitingRoomManagerComponent::RemovePatientFromQueue(AActor* Patient)
     if (UEMRWaitingSeatComponent* Seat = Entry->Seat.Get())
     {
         ReleaseSeat(Seat, Patient);
+        OnPatientCalled.Broadcast(Patient);
     }
     else
     {
@@ -275,6 +277,32 @@ TArray<FEMRWaitingPatientEntry> UEMRWaitingRoomManagerComponent::GetNextCallable
     });
 
     return SortedEntries;
+}
+
+bool UEMRWaitingRoomManagerComponent::HasFreeSeat() const
+{
+    for (UEMRWaitingSeatComponent* Seat : RegisteredSeats)
+    {
+        if (Seat && Seat->IsFree())
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+UEMRWaitingSeatComponent* UEMRWaitingRoomManagerComponent::FindFirstFreeSeat() const
+{
+    for (UEMRWaitingSeatComponent* Seat : RegisteredSeats)
+    {
+        if (Seat && Seat->IsFree())
+        {
+            return Seat;
+        }
+    }
+
+    return nullptr;
 }
 
 void UEMRWaitingRoomManagerComponent::AutoRegisterSeats()
@@ -538,5 +566,6 @@ void UEMRWaitingRoomManagerComponent::OnRep_WaitingPatients(const TArray<FEMRWai
 			OnPatientCalled.Broadcast(PatientActor);
 		}
 	}
-}
 
+	OnWaitingPatientsChanged.Broadcast();
+}

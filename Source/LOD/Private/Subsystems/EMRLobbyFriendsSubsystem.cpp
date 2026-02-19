@@ -7,8 +7,23 @@
 #include "OnlineSubsystemUtils.h"
 #include "BlueprintDataDefinitions.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "UI/Frontend/Data/EMRListDataObjectLobbyFriend.h"
+#include "AdvancedSteamFriendsLibrary.h"
+
+namespace
+{
+	const FName SteamSubsystemName(TEXT("STEAM"));
+	constexpr float FriendPortraitPollIntervalSeconds = 0.5f;
+}
+
+void UEMRLobbyFriendsSubsystem::Deinitialize()
+{
+	StopPortraitPolling();
+	PendingFriendPortraits.Reset();
+	Super::Deinitialize();
+}
 
 void UEMRLobbyFriendsSubsystem::RequestFriendsList(APlayerController* OwningPC)
 {
@@ -43,6 +58,8 @@ void UEMRLobbyFriendsSubsystem::HandleReadFriendsListComplete(int32 LocalUserNum
 	IOnlineFriendsPtr FriendsInterface = Subsystem ? Subsystem->GetFriendsInterface() : nullptr;
 	CachedFriendItems.Reset();
 	CachedFriendItemsView.Reset();
+	PendingFriendPortraits.Reset();
+	StopPortraitPolling();
 
 	if (!bWasSuccessful || !FriendsInterface.IsValid())
 	{
@@ -77,6 +94,7 @@ void UEMRLobbyFriendsSubsystem::BuildFriendItems(const TArray<TSharedRef<FOnline
 
 		FriendItem->SetFriendName(FText::FromString(Friend->GetDisplayName()));
 		FriendItem->SetFriendId(FName(*Friend->GetDisplayName()));
+		TryResolveFriendPortrait(FriendItem);
 
 		CachedFriendItems.Add(FriendItem);
 	}
@@ -84,6 +102,129 @@ void UEMRLobbyFriendsSubsystem::BuildFriendItems(const TArray<TSharedRef<FOnline
 	for (const TObjectPtr<UEMRListDataObjectLobbyFriend>& Item : CachedFriendItems)
 	{
 		CachedFriendItemsView.Add(Item.Get());
+	}
+}
+
+FString UEMRLobbyFriendsSubsystem::GetFriendPortraitCacheKey(const FBPUniqueNetId& FriendNetId) const
+{
+	const FUniqueNetId* UniqueNetId = FriendNetId.GetUniqueNetId();
+	if (!UniqueNetId)
+	{
+		return FString();
+	}
+
+	return UniqueNetId->ToString();
+}
+
+void UEMRLobbyFriendsSubsystem::TryResolveFriendPortrait(UEMRListDataObjectLobbyFriend* FriendItem)
+{
+	if (!FriendItem)
+	{
+		return;
+	}
+
+	const FBPUniqueNetId& FriendNetId = FriendItem->GetFriendUniqueNetId();
+	const FUniqueNetId* UniqueNetId = FriendNetId.GetUniqueNetId();
+	if (!UniqueNetId || UniqueNetId->GetType() != SteamSubsystemName)
+	{
+		return;
+	}
+
+	const FString CacheKey = GetFriendPortraitCacheKey(FriendNetId);
+	if (CacheKey.IsEmpty())
+	{
+		return;
+	}
+
+	if (const TObjectPtr<UTexture2D>* CachedPortrait = FriendPortraitCache.Find(CacheKey))
+	{
+		if (*CachedPortrait)
+		{
+			FriendItem->SetFriendPortraitTexture(*CachedPortrait);
+		}
+		PendingFriendPortraits.Remove(CacheKey);
+		return;
+	}
+
+	EBlueprintAsyncResultSwitch Result = EBlueprintAsyncResultSwitch::OnFailure;
+	UTexture2D* AvatarTexture = UAdvancedSteamFriendsLibrary::GetSteamFriendAvatar(
+		FriendNetId,
+		Result,
+		SteamAvatarSize::SteamAvatar_Medium);
+
+	if (Result == EBlueprintAsyncResultSwitch::OnSuccess && AvatarTexture)
+	{
+		FriendPortraitCache.Add(CacheKey, AvatarTexture);
+		FriendItem->SetFriendPortraitTexture(AvatarTexture);
+		PendingFriendPortraits.Remove(CacheKey);
+		return;
+	}
+
+	if (Result == EBlueprintAsyncResultSwitch::AsyncLoading)
+	{
+		const bool bWasPending = PendingFriendPortraits.Contains(CacheKey);
+		PendingFriendPortraits.Add(CacheKey, FriendItem);
+		if (!bWasPending)
+		{
+			UAdvancedSteamFriendsLibrary::RequestSteamFriendInfo(FriendNetId, false);
+		}
+		StartPortraitPolling();
+		return;
+	}
+
+	PendingFriendPortraits.Remove(CacheKey);
+}
+
+void UEMRLobbyFriendsSubsystem::StartPortraitPolling()
+{
+	UWorld* World = GetWorld();
+	if (!World || World->GetTimerManager().IsTimerActive(FriendPortraitPollHandle))
+	{
+		return;
+	}
+
+	World->GetTimerManager().SetTimer(
+		FriendPortraitPollHandle,
+		this,
+		&ThisClass::PollPendingFriendPortraits,
+		FriendPortraitPollIntervalSeconds,
+		true);
+}
+
+void UEMRLobbyFriendsSubsystem::StopPortraitPolling()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(FriendPortraitPollHandle);
+	}
+}
+
+void UEMRLobbyFriendsSubsystem::PollPendingFriendPortraits()
+{
+	if (PendingFriendPortraits.Num() == 0)
+	{
+		StopPortraitPolling();
+		return;
+	}
+
+	TArray<FString> PendingKeys;
+	PendingFriendPortraits.GetKeys(PendingKeys);
+
+	for (const FString& CacheKey : PendingKeys)
+	{
+		const TWeakObjectPtr<UEMRListDataObjectLobbyFriend> FriendItem = PendingFriendPortraits.FindRef(CacheKey);
+		if (!FriendItem.IsValid())
+		{
+			PendingFriendPortraits.Remove(CacheKey);
+			continue;
+		}
+
+		TryResolveFriendPortrait(FriendItem.Get());
+	}
+
+	if (PendingFriendPortraits.Num() == 0)
+	{
+		StopPortraitPolling();
 	}
 }
 

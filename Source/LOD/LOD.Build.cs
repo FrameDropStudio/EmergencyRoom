@@ -16,10 +16,13 @@ public class LOD : ModuleRules
                         "EnhancedInput",
                         "OnlineSubsystem",
                         "OnlineSubsystemUtils",
+                        "ProximityVoiceRuntime",
+                        "PreLoadScreen",
                 });
 
                 PrivateDependencyModuleNames.AddRange(new string[] { "EnhancedInput",
                         "AnimGraphRuntime",
+                        "CableComponent",
                         "GameplayAbilities",
                         "GameplayTasks",
                         "GameplayTags",
@@ -28,6 +31,7 @@ public class LOD : ModuleRules
                         "Niagara",
                         "GameplayMessageRuntime",
                         "EngineSettings",
+                        "RenderCore",
                         "Networking",
                         "Sockets",
                         "NavigationSystem",
@@ -37,7 +41,8 @@ public class LOD : ModuleRules
                         "PropertyPath",
                         "OnlineSubsystemSteam",
                         "AdvancedSteamSessions",
-                        "AdvancedSessions",
+                        "AdvancedSessions", 
+                        "PreLoadScreen",
                 });
                 
 

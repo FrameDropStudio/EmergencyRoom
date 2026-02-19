@@ -3,7 +3,6 @@
 
 #include "Data/EMREconomySystemGenerics.h"
 #include "Data/EMRRunRulesData.h"
-#include "Shop/EMRItemData.h"
 #include "Characters/Patient/EMRPatientData.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 
@@ -41,6 +40,7 @@ void UEMRAssetManager::LoadPatients(const FStreamableDelegate& LoadFinishedCallb
 
 void UEMRAssetManager::OnPatientsLoadFinished(FStreamableDelegate Callback)
 {
+    LoadedPatients.Reset();
 	CollectLoadedPatients(LoadedPatients);
 	Callback.ExecuteIfBound();
 }
@@ -106,42 +106,6 @@ const UEMRPatientData* UEMRAssetManager::GetRandomPatientWithPathology(const FGa
 
 
 /*******************************************/
-/********************ITEMS******************/
-/*******************************************/
-
-
-void UEMRAssetManager::LoadShopItems(const FStreamableDelegate& LoadFinishedCallback)
-{
-	LoadPrimaryAssetsWithType(UEMRItemData::GetShopItemAssetType(), TArray<FName>(), FStreamableDelegate::CreateUObject(this, &UEMRAssetManager::OnShopItemsLoadFinished, LoadFinishedCallback));
-}
-
-
-void UEMRAssetManager::OnShopItemsLoadFinished(FStreamableDelegate Callback)
-{
-	CollectLoadedShopItems(LoadedShopItem);
-	Callback.ExecuteIfBound();
-}
-
-
-bool UEMRAssetManager::CollectLoadedShopItems(TArray<const UEMRItemData*>& OutLoadedShopItems)
-{
-	TArray<UObject*> LoadedObjects;
-	const bool bIsLoaded = GetPrimaryAssetObjectList(UEMRItemData::GetShopItemAssetType(), LoadedObjects);
-
-	if (bIsLoaded)
-	{
-		for (UObject* ObjectLoaded : LoadedObjects)
-		{
-			OutLoadedShopItems.Add(Cast<UEMRItemData>(ObjectLoaded));
-		}
-	}
-
-	return bIsLoaded;
-}
-
-
-
-/*******************************************/
 /******************ECONOMY******************/
 /*******************************************/
 
@@ -158,6 +122,7 @@ void UEMRAssetManager::LoadEconomySystemGenerics(const FStreamableDelegate& Load
 
 void UEMRAssetManager::OnEconomySystemGenericsLoadFinished(FStreamableDelegate Callback)
 {
+	LoadedEconomySystemGenerics.Reset();
 	CollectLoadedEconomySystemGenerics(LoadedEconomySystemGenerics);
 	Callback.ExecuteIfBound();
 }
@@ -186,13 +151,27 @@ bool UEMRAssetManager::CollectLoadedEconomySystemGenerics(TArray<const UEMREcono
 
 void UEMRAssetManager::LoadSubsystemConfig(const FStreamableDelegate& LoadFinishedCallback)
 {
+	UE_LOG(LogTemp, Log, TEXT("[AssetManager] LoadSubsystemConfig requested."));
 	LoadPrimaryAssetsWithType(UEMRSubsystemConfig::GetSubsystemConfigAssetType(), TArray<FName>(), FStreamableDelegate::CreateUObject(this, &UEMRAssetManager::OnSubsystemConfigLoadFinished, LoadFinishedCallback));
 }
 
 
 void UEMRAssetManager::OnSubsystemConfigLoadFinished(FStreamableDelegate Callback)
 {
+	LoadedSubsystemConfig.Reset();
 	CollectLoadedSubsystemConfig(LoadedSubsystemConfig);
+	UE_LOG(LogTemp, Log, TEXT("[AssetManager] OnSubsystemConfigLoadFinished loaded=%d"), LoadedSubsystemConfig.Num());
+	if (LoadedSubsystemConfig.Num() == 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[AssetManager] No SubsystemConfig primary assets loaded."));
+	}
+	for (const UEMRSubsystemConfig* Config : LoadedSubsystemConfig)
+	{
+		if (Config)
+		{
+			Config->PreloadRuntimeAssets();
+		}
+	}
 	Callback.ExecuteIfBound();
 }
 
@@ -226,6 +205,7 @@ void UEMRAssetManager::LoadRunRulesData(const FStreamableDelegate& LoadFinishedC
 
 void UEMRAssetManager::OnRunRulesDataLoadFinished(FStreamableDelegate Callback)
 {
+    LoadedRunRulesData.Reset();
     CollectLoadedRunRulesData(LoadedRunRulesData);
     Callback.ExecuteIfBound();
 }

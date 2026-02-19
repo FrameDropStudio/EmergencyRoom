@@ -11,7 +11,7 @@
 UEMRGameplayAbility_PerformXRay::UEMRGameplayAbility_PerformXRay()
 {
     InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
+    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
 	
 	FAbilityTriggerData TriggerData;
 	TriggerData.TriggerTag = EMRTags::Abilities::Exam::XRay;
@@ -21,10 +21,39 @@ UEMRGameplayAbility_PerformXRay::UEMRGameplayAbility_PerformXRay()
     XRayExamTag = EMRTags::Abilities::Exam::XRay;
 }
 
+void UEMRGameplayAbility_PerformXRay::LogAbilityTriggers(const TCHAR* Context) const
+{
+	const TCHAR* ContextLabel = Context ? Context : TEXT("Unknown");
+	UE_LOG(LogTemp, Log, TEXT("[XRayFlow] AbilityTriggers %s class=%s count=%d netexec=%d instancing=%d replication=%d"),
+		ContextLabel,
+		*GetNameSafe(GetClass()),
+		AbilityTriggers.Num(),
+		static_cast<int32>(GetNetExecutionPolicy()),
+		static_cast<int32>(GetInstancingPolicy()),
+		static_cast<int32>(GetReplicationPolicy()));
+	for (int32 TriggerIndex = 0; TriggerIndex < AbilityTriggers.Num(); ++TriggerIndex)
+	{
+		const FAbilityTriggerData& TriggerData = AbilityTriggers[TriggerIndex];
+		UE_LOG(LogTemp, Log, TEXT("[XRayFlow] AbilityTriggers %s [%d] tag=%s source=%d"),
+			ContextLabel,
+			TriggerIndex,
+			*TriggerData.TriggerTag.ToString(),
+			static_cast<int32>(TriggerData.TriggerSource));
+	}
+}
+
 
 void UEMRGameplayAbility_PerformXRay::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo,const FGameplayEventData* TriggerEventData)
 {
 	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
+
+	UE_LOG(LogTemp, Log, TEXT("[XRayFlow] Ability PerformXRay Activate owner=%s avatar=%s authority=%s"),
+		ActorInfo ? *GetNameSafe(ActorInfo->OwnerActor.Get()) : TEXT("nullptr"),
+		ActorInfo ? *GetNameSafe(ActorInfo->AvatarActor.Get()) : TEXT("nullptr"),
+		HasAuthority(&ActivationInfo) ? TEXT("true") : TEXT("false"));
+	UE_LOG(LogTemp, Log, TEXT("[XRayFlow] Ability PerformXRay NetPolicy netexec=%d locallyControlled=%s"),
+		static_cast<int32>(GetNetExecutionPolicy()),
+		IsLocallyControlled() ? TEXT("true") : TEXT("false"));
 	
     if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
     {
@@ -65,7 +94,6 @@ void UEMRGameplayAbility_PerformXRay::ActivateAbility(const FGameplayAbilitySpec
                 if (UEMRExamQueueSubsystem* ExamQueue = GameInstance->GetSubsystem<UEMRExamQueueSubsystem>())
                 {
                     ExamQueue->CompleteExamForPatient(Patient, XRayExamTag, true);
-                	ApplyEffectToPatient(SourceASC, PatientASC, ExamSuccessEffectClass);
                 }
             }
         }
@@ -96,21 +124,4 @@ void UEMRGameplayAbility_PerformXRay::EndAbility(const FGameplayAbilitySpecHandl
     }
 
     Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
-}
-
-
-void UEMRGameplayAbility_PerformXRay::ApplyEffectToPatient(UAbilitySystemComponent* SourceASC, UAbilitySystemComponent* PatientASC, const TSubclassOf<UGameplayEffect>& EffectClass) const
-{
-	if (!SourceASC || !PatientASC || !EffectClass)
-	{
-		return;
-	}
-
-	FGameplayEffectSpecHandle SpecHandle = MakeOutgoingGameplayEffectSpec(EffectClass, GetAbilityLevel());
-	if (!SpecHandle.IsValid())
-	{
-		return;
-	}
-
-	SourceASC->ApplyGameplayEffectSpecToTarget(*SpecHandle.Data.Get(), PatientASC);
 }

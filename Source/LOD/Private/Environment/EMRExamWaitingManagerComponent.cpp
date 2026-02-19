@@ -5,12 +5,42 @@
 #include "Components/BoxComponent.h"
 #include "Environment/EMRExamWaitingArea.h"
 #include "Environment/EMRWaitingSeatComponent.h"
+#include "Environment/EMRWaitingRoomArea.h"
+#include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "GAS/EMRTags.h"
 #include "NavigationSystem.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/UObjectIterator.h"
+#include "EngineUtils.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogExamWaitingManager, Log, All);
+
+namespace
+{
+    bool ReleaseReceptionSeatIfPresent(UWorld* World, AActor* Patient)
+    {
+        if (!World || !Patient)
+        {
+            return false;
+        }
+
+        for (TActorIterator<AEMRWaitingRoomArea> It(World); It; ++It)
+        {
+            if (AEMRWaitingRoomArea* WaitingArea = *It)
+            {
+                if (UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
+                {
+                    if (Manager->GetSeatForPatient(Patient))
+                    {
+                        return Manager->RemovePatientFromQueue(Patient);
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+}
 
 UEMRExamWaitingManagerComponent::UEMRExamWaitingManagerComponent()
 {
@@ -133,6 +163,7 @@ bool UEMRExamWaitingManagerComponent::AssignSpecificSeatToPatient(UEMRWaitingSea
     Entry.Patient = Patient;
     Entry.Seat = Seat;
     Entry.ArrivalTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+    ReleaseReceptionSeatIfPresent(GetWorld(), Patient);
 
     OnSeatAssigned.Broadcast(Seat, Patient);
     UE_LOG(LogExamWaitingManager, Log, TEXT("[ExamWaiting] Seat %s reserved for patient %s | Total waiting=%d"), *Seat->GetName(), *Patient->GetName(), WaitingPatients.Num());
@@ -192,6 +223,73 @@ UEMRWaitingSeatComponent* UEMRExamWaitingManagerComponent::GetSeatForPatient(con
     return nullptr;
 }
 
+bool UEMRExamWaitingManagerComponent::HasFreeSeat() const
+{
+    for (UEMRWaitingSeatComponent* Seat : RegisteredSeats)
+    {
+        if (Seat && Seat->IsFree())
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool UEMRExamWaitingManagerComponent::GetOverflowWaitTarget(AActor* Patient, UEMRWaitingSeatComponent*& OutSeat, FTransform& OutTransform) const
+{
+    OutSeat = nullptr;
+    OutTransform = FTransform::Identity;
+
+    if (RegisteredSeats.Num() <= 0)
+    {
+        return false;
+    }
+
+    // Prefer an actually assigned seat when one exists.
+    if (Patient)
+    {
+        if (UEMRWaitingSeatComponent* AssignedSeat = GetSeatForPatient(Patient))
+        {
+            OutSeat = AssignedSeat;
+            OutTransform = AssignedSeat->GetApproachTransform();
+            return true;
+        }
+    }
+
+    UEMRWaitingSeatComponent* BestSeat = nullptr;
+    float BestDistSq = TNumericLimits<float>::Max();
+    const AActor* OwnerActor = GetOwner();
+    const FVector Origin = Patient
+        ? Patient->GetActorLocation()
+        : (OwnerActor ? OwnerActor->GetActorLocation() : FVector::ZeroVector);
+
+    for (UEMRWaitingSeatComponent* Seat : RegisteredSeats)
+    {
+        if (!Seat)
+        {
+            continue;
+        }
+
+        const FVector CandidateLocation = Seat->GetApproachTransform().GetLocation();
+        const float DistSq = FVector::DistSquared(Origin, CandidateLocation);
+        if (DistSq < BestDistSq)
+        {
+            BestDistSq = DistSq;
+            BestSeat = Seat;
+        }
+    }
+
+    if (!BestSeat)
+    {
+        return false;
+    }
+
+    OutSeat = BestSeat;
+    OutTransform = BestSeat->GetApproachTransform();
+    return true;
+}
+
 FEMRExamWaitingEntry* UEMRExamWaitingManagerComponent::FindEntryBySeat(const UEMRWaitingSeatComponent* Seat)
 {
     return WaitingPatients.FindByPredicate([Seat](const FEMRExamWaitingEntry& Entry)
@@ -245,6 +343,7 @@ bool UEMRExamWaitingManagerComponent::AssignSeatToQueuedEntry(FEMRExamWaitingEnt
     }
 
     Entry.Seat = Seat;
+    ReleaseReceptionSeatIfPresent(GetWorld(), Entry.Patient.Get());
     OnSeatAssigned.Broadcast(Seat, Entry.Patient.Get());
     UE_LOG(LogExamWaitingManager, Log, TEXT("[ExamWaiting] Queued patient %s assigned to seat %s"), *Entry.Patient->GetName(), *Seat->GetName());
     NotifyQueuedPatient(Entry.Patient.Get(), Seat);

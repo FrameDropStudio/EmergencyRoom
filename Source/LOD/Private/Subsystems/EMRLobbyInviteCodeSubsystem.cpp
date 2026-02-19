@@ -3,11 +3,12 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
-#include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
 #include "OnlineSessionSettings.h"
 #include "OnlineSubsystem.h"
 #include "OnlineSubsystemUtils.h"
+#include "Subsystems/EMRLoadingScreenSubsystem.h"
+#include "Subsystems/EMRLobbySessionSubsystem.h"
 
 const FName UEMRLobbyInviteCodeSubsystem::LobbyInviteCodeSessionKey(TEXT("LobbyInviteCode"));
 const FName UEMRLobbyInviteCodeSubsystem::LobbyHostPortSessionKey(TEXT("LobbyHostPort"));
@@ -15,6 +16,11 @@ const FName UEMRLobbyInviteCodeSubsystem::LobbyHostPortSessionKey(TEXT("LobbyHos
 void UEMRLobbyInviteCodeSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
         Super::Initialize(Collection);
+
+	if (UEMRLoadingScreenSubsystem* LoadingScreenSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLoadingScreenSubsystem>() : nullptr)
+	{
+		LoadingScreenSubsystem->RegisterLoadingProcessor(this);
+	}
 
         PostLoadMapHandle = FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(
                 this,
@@ -33,6 +39,11 @@ void UEMRLobbyInviteCodeSubsystem::Initialize(FSubsystemCollectionBase& Collecti
 
 void UEMRLobbyInviteCodeSubsystem::Deinitialize()
 {
+	if (UEMRLoadingScreenSubsystem* LoadingScreenSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLoadingScreenSubsystem>() : nullptr)
+	{
+		LoadingScreenSubsystem->UnregisterLoadingProcessor(this);
+	}
+
         FCoreUObjectDelegates::PostLoadMapWithWorld.Remove(PostLoadMapHandle);
 
         if (GEngine)
@@ -48,6 +59,35 @@ void UEMRLobbyInviteCodeSubsystem::Deinitialize()
         }
 
         Super::Deinitialize();
+}
+
+bool UEMRLobbyInviteCodeSubsystem::ShouldShowLoadingScreen(FString& OutReason) const
+{
+	if (JoinState == ELobbyInviteJoinState::DestroyingExistingSession)
+	{
+		OutReason = TEXT("Destroying existing session before invite join");
+		return true;
+	}
+
+	if (JoinState == ELobbyInviteJoinState::Searching)
+	{
+		OutReason = TEXT("Searching invite session");
+		return true;
+	}
+
+	if (JoinState == ELobbyInviteJoinState::Joining)
+	{
+		OutReason = TEXT("Joining invite session");
+		return true;
+	}
+
+	if (bAwaitingJoinTravel)
+	{
+		OutReason = TEXT("Awaiting invite join travel completion");
+		return true;
+	}
+
+	return false;
 }
 
 FString UEMRLobbyInviteCodeSubsystem::GenerateInviteCode(int32 Length) const
@@ -620,6 +660,11 @@ void UEMRLobbyInviteCodeSubsystem::HandlePostLoadMap(UWorld* LoadedWorld)
 
         OnInviteJoinResult.Broadcast(ELobbyInviteJoinResult::Success);
         ResetInviteJoinState(true);
+
+        if (UEMRLobbySessionSubsystem* LobbySessionSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLobbySessionSubsystem>() : nullptr)
+        {
+                LobbySessionSubsystem->EnsureLobbyPresentation();
+        }
 }
 
 void UEMRLobbyInviteCodeSubsystem::HandleNetworkFailure(UWorld* World, UNetDriver* NetDriver,

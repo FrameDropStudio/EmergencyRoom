@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Interfaces/EMRLoadingProcessInterface.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "OnlineSessionSettings.h"
 #include "Interfaces/OnlineSessionInterface.h"
@@ -39,13 +40,14 @@ struct FLobbyInviteJoinRequest
 };
 
 UCLASS(Config = Game)
-class LOD_API UEMRLobbyInviteCodeSubsystem : public UGameInstanceSubsystem
+class LOD_API UEMRLobbyInviteCodeSubsystem : public UGameInstanceSubsystem, public IEMRLoadingProcessInterface
 {
 	GENERATED_BODY()
 
 public:
         virtual void Initialize(FSubsystemCollectionBase& Collection) override;
         virtual void Deinitialize() override;
+	virtual bool ShouldShowLoadingScreen(FString& OutReason) const override;
 
         static const FName LobbyInviteCodeSessionKey;
         static const FName LobbyHostPortSessionKey;

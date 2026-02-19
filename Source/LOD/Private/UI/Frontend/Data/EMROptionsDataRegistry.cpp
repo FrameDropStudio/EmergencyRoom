@@ -8,6 +8,7 @@
 #include "UserSettings/EnhancedInputUserSettings.h"
 #include "LocalizationLibrary.h"
 #include "Internationalization/Culture.h"
+#include "ProximityVoiceLocalPlayerSubsystem.h"
 #include "UI/Frontend/EMRGameUserSettings.h"
 #include "UI/Frontend/Data/EMRListDataObjectString.h"
 #include "UI/Frontend/Data/EMRListDataObjectCollection.h"
@@ -432,7 +433,9 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 			ResolutionScale->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetResolutionScaleNormalized));
 			ResolutionScale->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetResolutionScaleNormalized));
 			
-			ResolutionScale->SetShouldApplySettingsImmediately(true);
+			// Resolution scale slider updates continuously while dragging.
+			// Apply full settings once at capture end to avoid stutter.
+			ResolutionScale->SetShouldApplySettingsImmediately(false);
 			ResolutionScale->AddEditDependencyData(CachedOverallQuality);
 			
 			GraphicsCategoryCollection->AddChildListData(ResolutionScale);
@@ -744,7 +747,7 @@ void UEMROptionsDataRegistry::InitAudioCollectionTab()
 			ProximityChatVolume->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.ProximityChatVolume.Name"));
 			ProximityChatVolume->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.ProximityChatVolume.Description"));
 			ProximityChatVolume->SetDisplayValueRange(TRange<float>(0.f, 1.f));
-			ProximityChatVolume->SetOutputValueRange(TRange<float>(0.f, 2.f));
+			ProximityChatVolume->SetOutputValueRange(TRange<float>(0.f, 1.f));
 			ProximityChatVolume->SetSliderStepSize(0.01f);
 			ProximityChatVolume->SetDefaultValueFromString(LexToString(1.f));
 			ProximityChatVolume->SetDisplayNumericType(ECommonNumericType::Percentage);
@@ -764,7 +767,7 @@ void UEMROptionsDataRegistry::InitAudioCollectionTab()
 			MicrophoneVolume->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.MicrophoneVolume.Name"));
 			MicrophoneVolume->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Audio.Category.Volume.MicrophoneVolume.Description"));
 			MicrophoneVolume->SetDisplayValueRange(TRange<float>(0.f, 1.f));
-			MicrophoneVolume->SetOutputValueRange(TRange<float>(0.f, 2.f));
+			MicrophoneVolume->SetOutputValueRange(TRange<float>(0.f, 1.f));
 			MicrophoneVolume->SetSliderStepSize(0.01f);
 			MicrophoneVolume->SetDefaultValueFromString(LexToString(1.f));
 			MicrophoneVolume->SetDisplayNumericType(ECommonNumericType::Percentage);
@@ -806,6 +809,46 @@ void UEMROptionsDataRegistry::InitAudioCollectionTab()
 			MicrophoneMode->SetShouldApplySettingsImmediately(true);
 			
 			SoundCategoryCollection->AddChildListData(MicrophoneMode);
+		}
+
+		// Microphone Input Device
+		{
+			UEMRListDataObjectString* MicrophoneInputDevice = NewObject<UEMRListDataObjectString>();
+			if (!MicrophoneInputDevice) return;
+
+			MicrophoneInputDevice->SetDataID(FName("MicrophoneInputDevice"));
+			MicrophoneInputDevice->SetDataDisplayName(FText::FromString(TEXT("Microphone Input Device")));
+			MicrophoneInputDevice->SetDescriptionRichText(FText::FromString(TEXT("Select which microphone is used for voice chat. System Default follows your OS default input device.")));
+
+			const TArray<FProximityVoiceInputDevice> InputDevices = UProximityVoiceLocalPlayerSubsystem::QuerySystemInputDevices();
+			for (const FProximityVoiceInputDevice& InputDevice : InputDevices)
+			{
+				MicrophoneInputDevice->AddDynamicOption(InputDevice.DeviceId, InputDevice.DisplayName);
+			}
+
+			MicrophoneInputDevice->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetPreferredMicrophoneInputDevice));
+			MicrophoneInputDevice->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetPreferredMicrophoneInputDevice));
+			MicrophoneInputDevice->SetDefaultValueFromString(TEXT(""));
+			MicrophoneInputDevice->SetShouldApplySettingsImmediately(true);
+
+			SoundCategoryCollection->AddChildListData(MicrophoneInputDevice);
+		}
+
+		// Mic Monitor Preview
+		{
+			UEMRListDataObjectStringBool* MicMonitorPreview = NewObject<UEMRListDataObjectStringBool>();
+			if (!MicMonitorPreview) return;
+
+			MicMonitorPreview->SetDataID(FName("MicMonitorPreview"));
+			MicMonitorPreview->SetDataDisplayName(FText::FromString(TEXT("Mic Monitor Preview")));
+			MicMonitorPreview->SetDescriptionRichText(FText::FromString(TEXT("Play your microphone back locally so you can monitor your mic signal.")));
+
+			MicMonitorPreview->SetFalseAsDefaultValue();
+			MicMonitorPreview->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetMicMonitorEnabled));
+			MicMonitorPreview->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetMicMonitorEnabled));
+			MicMonitorPreview->SetShouldApplySettingsImmediately(true);
+
+			SoundCategoryCollection->AddChildListData(MicMonitorPreview);
 		}
 		
 		// Allow Background Audio

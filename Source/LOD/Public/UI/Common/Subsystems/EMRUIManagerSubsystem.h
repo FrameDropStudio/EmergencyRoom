@@ -40,12 +40,17 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void RegisterCreatedPrimaryLayoutWidget(UEMRCommonPrimaryLayoutWidget* InCreatedWidget);
 
-	UFUNCTION(BlueprintCallable, BlueprintPure)
-	UEMRCommonPrimaryLayoutWidget* GetPrimaryLayoutWidget() const;
+        UFUNCTION(BlueprintCallable, BlueprintPure)
+        UEMRCommonPrimaryLayoutWidget* GetPrimaryLayoutWidget() const;
+
+        UFUNCTION(BlueprintCallable)
+        void ClearPrimaryLayoutWidgets();
 
 	void PushSoftWidgetToStackAsync(const FGameplayTag& InWidgetStackTag, TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> InSoftWidgetClass, TFunction<void(EAsyncPushWidgetState, UEMRFrontendCommonActivatableWidgetBase*)> AsyncPushStateCallback);
+	void PushOrReplaceSoftWidgetToStackAsync(const FGameplayTag& InWidgetStackTag, TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> InSoftWidgetClass, TFunction<void(EAsyncPushWidgetState, UEMRFrontendCommonActivatableWidgetBase*)> AsyncPushStateCallback);
 
 	void RemoveWidgetFromStack(const FGameplayTag& InWidgetStackTag, UEMRFrontendCommonActivatableWidgetBase* WidgetToRemove);
+	void RemoveAllWidgetsFromStack(const FGameplayTag& InWidgetStackTag);
 
 	void PushConfirmScreenToModalStackAsync(EConfirmScreenType InScreenType, const FText& InScreenTitle, const FText& InScreenMessage, TFunction<void(EConfirmScreenButtonType)> ButtonClickedCallback);
 

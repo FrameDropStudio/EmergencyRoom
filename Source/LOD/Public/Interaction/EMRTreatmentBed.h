@@ -4,13 +4,20 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "TimerManager.h"
 #include "EMRTreatmentBed.generated.h"
 
 class UEMRPatientUIController;
 class UWidgetComponent;
 class UArrowComponent;
+class USphereComponent;
+class UPrimitiveComponent;
+class USkeletalMeshComponent;
 class AEMRPatient;
 class UEMRTreatmentSubsystem;
+class AEMRTreatmentBedFolder;
+class UAnimMontage;
+struct FHitResult;
 
 UCLASS()
 class LOD_API AEMRTreatmentBed : public AActor
@@ -54,7 +61,16 @@ protected:
 	TObjectPtr<UArrowComponent> PatientPositionMarker;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Treatment")
+	TObjectPtr<UArrowComponent> PatientAttachPoint;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Treatment")
+	TObjectPtr<USphereComponent> PatientAttachTrigger;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Treatment")
 	TObjectPtr<UStaticMeshComponent> BedMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Treatment")
+	TObjectPtr<UArrowComponent> PatientFolderAnchor;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	TObjectPtr<UWidgetComponent> TreatmentScreenComponent;
@@ -62,20 +78,80 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
 	TSubclassOf<UUserWidget> TreatmentScreenWidgetClass;
 
+	UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "EMR|Treatment")
+	TObjectPtr<AEMRTreatmentBedFolder> PatientFolder = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Treatment")
+	TObjectPtr<UAnimMontage> PatientLayOnBedMontage = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Treatment|Patient")
+	FName PatientMeshComponentName = NAME_None;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Treatment|Patient")
+	FName PatientMeshComponentTag = NAME_None;
+
 	
 private:
 	void UpdateScreenDisplay();
+	void AttachPatientToBed(AEMRPatient* Patient);
+	void DetachPatientFromBed(AEMRPatient* Patient);
+	void PlayPatientLayMontageFor(AEMRPatient* Patient);
+	void StopPatientLayMontageFor(AEMRPatient* Patient);
+	void HandleAttachedPatientChanged();
+	bool TryPlayAttachedPatientMontage();
+	USkeletalMeshComponent* ResolvePatientMeshFor(const AEMRPatient* Patient) const;
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_PlayPatientLayMontage(AEMRPatient* Patient);
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_StopPatientLayMontage(AEMRPatient* Patient);
+
+	UFUNCTION()
+	void HandleAttachTriggerOverlap(
+		UPrimitiveComponent* OverlappedComponent,
+		AActor* OtherActor,
+		UPrimitiveComponent* OtherComp,
+		int32 OtherBodyIndex,
+		bool bFromSweep,
+		const FHitResult& SweepResult);
 
 	UFUNCTION()
 	void OnRep_CurrentPatient();
+
+	UFUNCTION()
+	void OnRep_AttachedPatient();
 	
 	UPROPERTY(ReplicatedUsing = OnRep_CurrentPatient)
 	TObjectPtr<AEMRPatient> CurrentPatient;
+
+	UPROPERTY(ReplicatedUsing = OnRep_AttachedPatient)
+	TObjectPtr<AEMRPatient> AttachedPatient;
 
 	UPROPERTY()
 	TObjectPtr<UEMRTreatmentSubsystem> TreatmentSubsystem;
 
 	UPROPERTY()
 	TObjectPtr<UEMRPatientUIController> PatientUIController;
+
+	UPROPERTY(Transient)
+	TWeakObjectPtr<AEMRPatient> LastAttachedPatient;
+
+	UPROPERTY(Transient)
+	mutable TWeakObjectPtr<AEMRPatient> CachedPatientMeshOwner;
+
+	UPROPERTY(Transient)
+	mutable TWeakObjectPtr<USkeletalMeshComponent> CachedPatientMesh;
+
+	UPROPERTY(Transient)
+	TWeakObjectPtr<AEMRPatient> CachedPatientTransformOwner;
+
+	UPROPERTY(Transient)
+	FTransform CachedPatientTransform = FTransform::Identity;
+
+	UPROPERTY(Transient)
+	bool bHasCachedPatientTransform = false;
+
+	FTimerHandle AttachedPatientMontageRetryTimer;
 	
 };

@@ -3,7 +3,9 @@
 
 #include "Shop/EMRItemData.h"
 #include "Interaction/EMRCarryableComponent.h"
+#include "Interaction/EMRFixedPlacementComponent.h"
 #include "Interaction/EMRInteractableComponent.h"
+#include "GAS/EMRTags.h"
 #include "Net/UnrealNetwork.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -21,10 +23,11 @@ AEMRItemActor::AEMRItemActor()
     SetRootComponent(StaticMeshComponent);
     StaticMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     StaticMeshComponent->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
-    StaticMeshComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+    StaticMeshComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
     InteractableComponent->SetDisplayName(FText::FromString(TEXT("Item")));
+    InteractableComponent->SetInteractionEventTag(EMRTags::Event::Item::Pick);
     CarryableComponent = CreateDefaultSubobject<UEMRCarryableComponent>(TEXT("CarryableComponent"));
 }
 
@@ -32,6 +35,8 @@ AEMRItemActor::AEMRItemActor()
 void AEMRItemActor::BeginPlay()
 {
     Super::BeginPlay();
+
+    ApplyClientSafePawnCollision();
 
     if (StaticMeshComponent)
     {
@@ -46,6 +51,7 @@ void AEMRItemActor::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);
 
+    ApplyClientSafePawnCollision();
     ApplyItemDataToActor();
 }
 
@@ -135,7 +141,23 @@ void AEMRItemActor::SetItemOwner(AActor* NewOwner)
 
 void AEMRItemActor::OnRep_ItemData()
 {
+    ApplyClientSafePawnCollision();
     ApplyItemDataToActor();
+}
+
+FName AEMRItemActor::GetHandSocketName() const
+{
+    return ItemData ? ItemData->GetCarrySocketName() : NAME_None;
+}
+
+USoundBase* AEMRItemActor::GetPickupInteractionSound() const
+{
+    return ItemData ? ItemData->GetInteractionSound() : nullptr;
+}
+
+USoundBase* AEMRItemActor::GetPutDownInteractionSound() const
+{
+    return ItemData ? ItemData->GetInteractionSound() : nullptr;
 }
 
 
@@ -143,21 +165,28 @@ bool AEMRItemActor::Pickup(USkeletalMeshComponent* HandMesh)
 {
 	if (!HasAuthority() || !CarryableComponent || !HandMesh)
 	{
-		return false;
+				return false;
 	}
 
 	if (CarryableComponent->IsCarried())
 	{
-		return false;
+				return false;
+	}
+
+	const FName CarrySocketName = GetHandSocketName();
+	if (CarrySocketName.IsNone())
+	{
+				return false;
 	}
 	
-	CarryableComponent->AttachToHand(HandMesh, HandSocketName);
+		CarryableComponent->AttachToHand(HandMesh, CarrySocketName);
 
 	if (StaticMeshComponent)
 	{
 		StaticMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	}
 
+	
 	return true;
 }
 
@@ -188,6 +217,17 @@ void AEMRItemActor::ApplyItemDataToMesh()
             StaticMeshComponent->SetStaticMesh(NewMesh);
         }
     }
+}
+
+void AEMRItemActor::ApplyClientSafePawnCollision()
+{
+    if (!StaticMeshComponent)
+    {
+        return;
+    }
+
+    StaticMeshComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+    StaticMeshComponent->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 }
 
 

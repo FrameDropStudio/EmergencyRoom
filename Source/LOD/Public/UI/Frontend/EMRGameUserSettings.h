@@ -18,8 +18,15 @@ public:
 	UEMRGameUserSettings();
 	
 	static UEMRGameUserSettings* Get();
+	void ApplyImmediateSettingByDataID(const FName& DataID);
 
 	virtual void ApplySettings(bool bCheckForCommandLineOverrides) override;
+	virtual void ApplyNonResolutionSettings() override;
+	virtual void SetOverallScalabilityLevel(int32 Value) override;
+	virtual int32 GetOverallScalabilityLevel() const override;
+
+	bool IsStartupShaderOptimizationCompleteForKey(const FString& RuntimeKey) const;
+	void MarkStartupShaderOptimizationComplete(const FString& RuntimeKey);
 	
 	//***** Gameplay Collection Tab *****//
 	UFUNCTION()
@@ -85,6 +92,18 @@ public:
 
 	UFUNCTION()
 	void SetMicrophoneMode(const FString& InNewMicrophoneMode) { MicrophoneMode = InNewMicrophoneMode; }
+
+	UFUNCTION()
+	FString GetPreferredMicrophoneInputDevice() const { return PreferredMicrophoneInputDevice; }
+
+	UFUNCTION()
+	void SetPreferredMicrophoneInputDevice(const FString& InDeviceId) { PreferredMicrophoneInputDevice = InDeviceId; }
+
+	UFUNCTION()
+	bool GetMicMonitorEnabled() const { return bMicMonitorEnabled; }
+
+	UFUNCTION()
+	void SetMicMonitorEnabled(bool bInMicMonitorEnabled) { bMicMonitorEnabled = bInMicMonitorEnabled; }
 	
 	UFUNCTION()
 	bool GetAllowBackgroundAudio() const { return bAllowBackgroundAudio; }
@@ -126,7 +145,7 @@ public:
 	float GetMouseSensitivity() const { return MouseSensitivity; }
 
 	UFUNCTION()
-	void SetMouseSensitivity(float InMouseSensitivity) { MouseSensitivity = InMouseSensitivity; }
+	void SetMouseSensitivity(float InMouseSensitivity) { MouseSensitivity = FMath::Clamp(InMouseSensitivity, 0.1f, 5.0f); }
 
 	UFUNCTION()
 	bool GetMouseInvertX() const { return bMouseInvertX; }
@@ -144,7 +163,7 @@ public:
 	float GetGamepadSensitivity() const { return GamepadSensitivity; }
 
 	UFUNCTION()
-	void SetGamepadSensitivity(float InGamepadSensitivity) { GamepadSensitivity = InGamepadSensitivity; }
+	void SetGamepadSensitivity(float InGamepadSensitivity) { GamepadSensitivity = FMath::Clamp(InGamepadSensitivity, 0.1f, 5.0f); }
 
 	UFUNCTION()
 	bool GetGamepadInvertX() const { return bGamepadInvertX; }
@@ -161,6 +180,10 @@ public:
 	
 	
 private:
+	void ApplyCustomScalabilityPreset(int32 PresetLevel);
+	bool IsCustomScalabilityPreset(int32 PresetLevel) const;
+	bool AreCoreScalabilityQualitiesUniform(int32 QualityLevel) const;
+
 	void ApplyGameplaySettings();
 	void ApplyVideoSettings();
 	void ApplyAudioSettings();
@@ -170,7 +193,7 @@ private:
 	void ApplyFieldOfView();
 	void ApplyMotionBlur();
 	void ApplySoundMix();
-	void ApplySoundClassVolume(const TSoftObjectPtr<class USoundClass>& SoundClass, float InVolume);
+	bool ApplySoundClassVolume(const TSoftObjectPtr<class USoundClass>& SoundClass, float InVolume);
 
 	//***** Gameplay Collection Tab *****//
 	UPROPERTY(Config)
@@ -204,6 +227,12 @@ private:
 
 	UPROPERTY(Config)
 	FString MicrophoneMode;
+
+	UPROPERTY(Config)
+	FString PreferredMicrophoneInputDevice;
+
+	UPROPERTY(Config)
+	bool bMicMonitorEnabled;
 	
 	UPROPERTY(Config)
 	bool bAllowBackgroundAudio;
@@ -257,5 +286,17 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<class USoundMix> SettingsSoundMix = nullptr;
+
+	UPROPERTY(Transient)
+	bool bHasAppliedShowFPSCounterState = false;
+
+	UPROPERTY(Transient)
+	bool bAppliedShowFPSCounter = false;
+
+	UPROPERTY(Config)
+	FString StartupShaderOptimizationKey;
+
+	UPROPERTY(Config)
+	bool bStartupShaderOptimizationCompleted = false;
 	
 };
