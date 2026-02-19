@@ -10,6 +10,7 @@ class UStaticMesh;
 class UGameplayEffect;
 class USoundBase;
 class AActor;
+class UMaterialInterface;
 
 USTRUCT()
 struct FItemCollection
@@ -57,8 +58,14 @@ public:
     FGameplayTag GetUseItemTag() const { return UseItemTag; }
     TSubclassOf<AActor> GetWorldItemClass() const { return WorldItemClass; }
     UStaticMesh* GetWorldItemMesh() const;
+    UStaticMesh* GetFilledOverlayMesh() const;
+    UMaterialInterface* GetFilledOverlayMaterial() const;
     USoundBase* GetInteractionSound() const;
     USoundBase* GetUseInteractionSound() const;
+    bool ShouldUseFilledOverlayVisual() const { return bUseFilledOverlayVisual; }
+    FName GetFilledOverlayParameterName() const { return FilledOverlayParameterName; }
+    float GetFilledOverlayAmount() const { return FilledOverlayAmount; }
+    FTransform GetFilledOverlayRelativeTransform() const { return FilledOverlayRelativeTransform; }
     FName GetCarrySocketName() const { return CarrySocketName; }
     FVector GetFirstPersonMeshRelativeLocation() const { return FirstPersonMeshRelativeLocation; }
     FRotator GetFirstPersonMeshRelativeRotation() const { return FirstPersonMeshRelativeRotation; }
@@ -94,6 +101,24 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem")
     TSoftObjectPtr<UStaticMesh> WorldItemMesh = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem|Visual")
+    bool bUseFilledOverlayVisual = false;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem|Visual", meta = (EditCondition = "bUseFilledOverlayVisual", EditConditionHides))
+    TSoftObjectPtr<UStaticMesh> FilledOverlayMesh = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem|Visual", meta = (EditCondition = "bUseFilledOverlayVisual", EditConditionHides))
+    TSoftObjectPtr<UMaterialInterface> FilledOverlayMaterial = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem|Visual", meta = (EditCondition = "bUseFilledOverlayVisual", EditConditionHides))
+    FName FilledOverlayParameterName = TEXT("FillAmount");
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem|Visual", meta = (EditCondition = "bUseFilledOverlayVisual", EditConditionHides, ClampMin = "0.0", ClampMax = "1.0"))
+    float FilledOverlayAmount = 1.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem|Visual", meta = (EditCondition = "bUseFilledOverlayVisual", EditConditionHides))
+    FTransform FilledOverlayRelativeTransform = FTransform::Identity;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|ShopItem|Audio")
     TSoftObjectPtr<USoundBase> InteractionSound = nullptr;

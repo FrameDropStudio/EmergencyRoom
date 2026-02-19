@@ -11,6 +11,8 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "LOD/EMRCollisionChannels.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 
 
 AEMRItemActor::AEMRItemActor()
@@ -24,6 +26,12 @@ AEMRItemActor::AEMRItemActor()
     StaticMeshComponent->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     StaticMeshComponent->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
     StaticMeshComponent->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+
+    FilledOverlayMeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FilledOverlayMeshComponent"));
+    FilledOverlayMeshComponent->SetupAttachment(StaticMeshComponent);
+    FilledOverlayMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    FilledOverlayMeshComponent->SetVisibility(false, true);
+    FilledOverlayMeshComponent->SetHiddenInGame(true);
 
     InteractableComponent = CreateDefaultSubobject<UEMRInteractableComponent>(TEXT("InteractableComponent"));
     InteractableComponent->SetDisplayName(FText::FromString(TEXT("Item")));
@@ -239,4 +247,51 @@ void AEMRItemActor::ApplyItemDataToActor()
     }
 
     ApplyItemDataToMesh();
+    ApplyFilledOverlayVisual();
+}
+
+void AEMRItemActor::ApplyFilledOverlayVisual()
+{
+    if (!FilledOverlayMeshComponent)
+    {
+        return;
+    }
+
+    FilledOverlayMID = nullptr;
+
+    if (!ItemData || !ItemData->ShouldUseFilledOverlayVisual())
+    {
+        FilledOverlayMeshComponent->SetStaticMesh(nullptr);
+        FilledOverlayMeshComponent->SetRelativeTransform(FTransform::Identity);
+        FilledOverlayMeshComponent->SetVisibility(false, true);
+        FilledOverlayMeshComponent->SetHiddenInGame(true);
+        return;
+    }
+
+    UStaticMesh* OverlayMesh = ItemData->GetFilledOverlayMesh();
+    if (!OverlayMesh)
+    {
+        FilledOverlayMeshComponent->SetStaticMesh(nullptr);
+        FilledOverlayMeshComponent->SetRelativeTransform(FTransform::Identity);
+        FilledOverlayMeshComponent->SetVisibility(false, true);
+        FilledOverlayMeshComponent->SetHiddenInGame(true);
+        return;
+    }
+
+    FilledOverlayMeshComponent->SetStaticMesh(OverlayMesh);
+    FilledOverlayMeshComponent->SetRelativeTransform(ItemData->GetFilledOverlayRelativeTransform());
+    FilledOverlayMeshComponent->SetVisibility(true, true);
+    FilledOverlayMeshComponent->SetHiddenInGame(false);
+
+    if (UMaterialInterface* OverlayMaterial = ItemData->GetFilledOverlayMaterial())
+    {
+        FilledOverlayMeshComponent->SetMaterial(0, OverlayMaterial);
+    }
+
+    FilledOverlayMID = FilledOverlayMeshComponent->CreateDynamicMaterialInstance(0);
+    const FName FillParam = ItemData->GetFilledOverlayParameterName();
+    if (FilledOverlayMID && FillParam != NAME_None)
+    {
+        FilledOverlayMID->SetScalarParameterValue(FillParam, FMath::Clamp(ItemData->GetFilledOverlayAmount(), 0.0f, 1.0f));
+    }
 }

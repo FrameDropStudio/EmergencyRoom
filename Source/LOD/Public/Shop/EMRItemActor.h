@@ -11,6 +11,7 @@ class UEMRItemData;
 class UEMRInteractableComponent;
 class UEMRCarryableComponent;
 class USoundBase;
+class UMaterialInstanceDynamic;
 
 /**
  * World representation of a clinic item that can be picked up / dropped.
@@ -93,6 +94,9 @@ private:
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> StaticMeshComponent = nullptr;
 
+	UPROPERTY(VisibleAnywhere, Category = "EMR|Item")
+	TObjectPtr<UStaticMeshComponent> FilledOverlayMeshComponent = nullptr;
+
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Interaction")
 	TObjectPtr<UEMRInteractableComponent> InteractableComponent;
 
@@ -101,5 +105,9 @@ private:
 
     void ApplyClientSafePawnCollision();
     void ApplyItemDataToMesh();
+    void ApplyFilledOverlayVisual();
     void ApplyItemDataToActor();
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> FilledOverlayMID = nullptr;
 };

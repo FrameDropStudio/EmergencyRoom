@@ -3,6 +3,7 @@
 #include "Shop/EMRItemData.h"
 
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "Sound/SoundBase.h"
 
 
@@ -66,6 +67,16 @@ UTexture2D* UEMRItemData::GetItemIcon() const
 UStaticMesh* UEMRItemData::GetWorldItemMesh() const
 {
 	return WorldItemMesh.LoadSynchronous();
+}
+
+UStaticMesh* UEMRItemData::GetFilledOverlayMesh() const
+{
+	return FilledOverlayMesh.LoadSynchronous();
+}
+
+UMaterialInterface* UEMRItemData::GetFilledOverlayMaterial() const
+{
+	return FilledOverlayMaterial.LoadSynchronous();
 }
 
 USoundBase* UEMRItemData::GetInteractionSound() const
