@@ -35,6 +35,7 @@ void UEMRRunProgressionSubsystem::CacheFromGameState(const AEMRNightShiftGameSta
     CachedState.CachedReputation = NightShiftGameState->GetReputation();
     CachedState.RemainingTimeInNightShift = NightShiftGameState->GetRemainingTimeInNightShift();
     CachedState.bIsInNightShiftOvertime = NightShiftGameState->IsInNightShiftOvertime();
+    CachedState.SessionInviteCode = NightShiftGameState->GetSessionInviteCode();
 
     CachedState.LastNightShiftSummary = NightShiftGameState->GetLastNightShiftSummary();
 
@@ -107,6 +108,7 @@ bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRNightShiftGameState* Nigh
     NightShiftGameState->SetTotalRevenue(CachedState.CachedTotalRevenue);
     NightShiftGameState->SetRemainingTimeInNightShift(CachedState.RemainingTimeInNightShift);
     NightShiftGameState->SetNightShiftOvertimeActive(CachedState.bIsInNightShiftOvertime);
+    NightShiftGameState->SetSessionInviteCode(CachedState.SessionInviteCode);
 
     NightShiftGameState->SetLastNightShiftSummary(CachedState.LastNightShiftSummary);
 

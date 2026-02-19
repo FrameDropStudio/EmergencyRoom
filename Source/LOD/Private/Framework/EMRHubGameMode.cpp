@@ -608,23 +608,22 @@ bool AEMRHubGameMode::TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShi
     return true;
 }
 
-bool AEMRHubGameMode::TravelToEndSessionLobbyLevel()
+bool AEMRHubGameMode::TravelToEndSessionHubLevel()
 {
     FString LevelLongName;
-    if (EndSessionLobbyLevel.IsNull())
+    if (EndSessionHubLevel.IsNull())
     {
-        LevelLongName = TEXT("/Game/EmergencyRoom/Maps/NewLobbyMap");
+        LevelLongName = TEXT("/Game/EmergencyRoom/Maps/HubMap");
     }
     else
     {
-        const FSoftObjectPath LevelPath = EndSessionLobbyLevel.ToSoftObjectPath();
+        const FSoftObjectPath LevelPath = EndSessionHubLevel.ToSoftObjectPath();
         LevelLongName = LevelPath.GetLongPackageName();
     }
 
     if (LevelLongName.IsEmpty())
     {
-        UE_LOG(LogTemp, Warning, TEXT("[HubGameMode] TravelToEndSessionLobbyLevel aborted: invalid map"));
-        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] HubGameMode.TravelToEndSessionLobbyLevel aborted invalid map"));
+        UE_LOG(LogTemp, Warning, TEXT("[HubGameMode] TravelToEndSessionHubLevel aborted: invalid map"));
         return false;
     }
 
@@ -632,7 +631,7 @@ bool AEMRHubGameMode::TravelToEndSessionLobbyLevel()
     AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
     if (!World || !RunGS)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] HubGameMode.TravelToEndSessionLobbyLevel aborted World=%s RunGS=%s"),
+        UE_LOG(LogTemp, Warning, TEXT("[HubGameMode] TravelToEndSessionHubLevel aborted World=%s RunGS=%s"),
             *GetNameSafe(World),
             *GetNameSafe(RunGS));
         return false;
@@ -640,31 +639,26 @@ bool AEMRHubGameMode::TravelToEndSessionLobbyLevel()
 
     if (!RunGS->GetPendingTravelURL().IsEmpty())
     {
-        UE_LOG(LogTemp, Log, TEXT("[HubGameMode] End-session Lobby travel skipped because a pending travel already exists."));
-        UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] HubGameMode.TravelToEndSessionLobbyLevel skipped due to existing pending travel=%s"),
+        UE_LOG(LogTemp, Log, TEXT("[HubGameMode] End-session Hub travel skipped because a pending travel already exists (%s)."),
             *RunGS->GetPendingTravelURL());
         return false;
     }
 
+    if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+    {
+        ProgressionSubsystem->ResetCachedState();
+    }
+
     const FString SanitizedLevelLongName = UWorld::RemovePIEPrefix(LevelLongName);
-    const FString EndSessionTraceOption = TEXT("EndSessionTrace=1");
-    const FString ClientTravelURL = SanitizedLevelLongName.Contains(TEXT("?"))
-        ? SanitizedLevelLongName + TEXT("&") + EndSessionTraceOption
-        : SanitizedLevelLongName + TEXT("?") + EndSessionTraceOption;
-    const FString ServerTravelURL = ClientTravelURL.Contains(TEXT("?"))
-        ? ClientTravelURL + TEXT("&listen")
-        : ClientTravelURL + TEXT("?listen");
+    const FString ClientTravelURL = SanitizedLevelLongName;
+    const FString ServerTravelURL = SanitizedLevelLongName.Contains(TEXT("?"))
+        ? SanitizedLevelLongName + TEXT("&listen")
+        : SanitizedLevelLongName + TEXT("?listen");
 
     RunGS->SetPendingTravelURL(ClientTravelURL);
     NotifyControllersOfPendingTravel(ClientTravelURL);
 
-    UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] HubGameMode.TravelToEndSessionLobbyLevel ServerTravelURL=%s ClientTravelURL=%s Phase=%d Revenue=%.2f Quota=%.2f"),
-        *ServerTravelURL,
-        *ClientTravelURL,
-        static_cast<int32>(RunGS->GetRunPhase()),
-        RunGS->GetTotalRevenue(),
-        RunGS->GetCurrentCycleQuota());
-    UE_LOG(LogTemp, Log, TEXT("[HubGameMode] ServerTravel end-session Lobby -> %s"), *ServerTravelURL);
+    UE_LOG(LogTemp, Log, TEXT("[HubGameMode] ServerTravel end-session Hub reset -> %s"), *ServerTravelURL);
     World->ServerTravel(ServerTravelURL, true);
     return true;
 }
@@ -724,7 +718,7 @@ void AEMRHubGameMode::HandleEndSessionReturnDelayElapsed()
 {
     bEndSessionReturnPending = false;
     UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] HubGameMode.HandleEndSessionReturnDelayElapsed firing travel"));
-    TravelToEndSessionLobbyLevel();
+    TravelToEndSessionHubLevel();
 }
 
 void AEMRHubGameMode::HandleRestoredRunState()

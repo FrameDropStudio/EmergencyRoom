@@ -34,6 +34,7 @@ DECLARE_MULTICAST_DELEGATE(FOnNightShiftFailedByReputation);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnRunPhaseChanged, EER_RunPhase /*NewPhase*/, EER_RunPhase /*PreviousPhase*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnNightShiftSummaryChanged, const struct FEMRNightShiftSummary&);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnNightShiftTelemetryPublished, const FEMRNightShiftTelemetryRecord&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnSessionInviteCodeChanged, const FString&);
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnCycleInfoUpdated, int32 /*CycleIndex*/, float /*CycleQuota*/, float /*CycleStartRevenue*/);
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnSpecialEventPhaseChanged, EEMRSpecialEventPhase /*NewPhase*/, FName /*EventId*/, float /*PhaseServerTimestamp*/);
 
@@ -105,6 +106,9 @@ public:
 	
     UFUNCTION(BlueprintCallable, Category="EMR|State")
     EER_RunPhase GetRunPhase() const { return RunPhase; }
+
+    UFUNCTION(BlueprintCallable, Category="EMR|Session|Invite")
+    const FString& GetSessionInviteCode() const { return SessionInviteCode; }
 
     UFUNCTION(BlueprintCallable, Category="EMR|State")
     bool HasRunFailed() const { return bRunFailed; }
@@ -200,11 +204,13 @@ public:
     FOnNightShiftTimeExpired& OnNightShiftTimeExpired() { return NightShiftTimeExpiredDelegate; }
     FOnNightShiftFailedByReputation& OnNightShiftFailedByReputation() { return NightShiftFailedByReputationDelegate; }
     FOnRunPhaseChanged& OnRunPhaseChanged() { return RunPhaseChangedDelegate; }
+    FOnSessionInviteCodeChanged& OnSessionInviteCodeChanged() { return SessionInviteCodeChangedDelegate; }
     FOnSpecialEventPhaseChanged& OnSpecialEventPhaseChanged() { return SpecialEventPhaseChangedDelegate; }
 
 	
 	// Functions call on GameMode
     void SetRunPhase(EER_RunPhase NewPhase);
+    void SetSessionInviteCode(const FString& InCode);
     void SetRunFailed(bool bFailed);
     void SetFinalMissionUnlocked(bool bUnlocked);
 
@@ -263,6 +269,9 @@ public:
 
     UPROPERTY(ReplicatedUsing=OnRep_PendingTravelURL, BlueprintReadOnly, Category="EMR|Travel", meta=(AllowPrivateAccess="true"))
     FString PendingTravelURL;
+
+    UPROPERTY(ReplicatedUsing=OnRep_SessionInviteCode, BlueprintReadOnly, Category="EMR|Session|Invite", meta=(AllowPrivateAccess="true"))
+    FString SessionInviteCode;
 
     UPROPERTY(ReplicatedUsing=OnRep_LastNightShiftSummary, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
     FEMRNightShiftSummary LastNightShiftSummary;
@@ -393,6 +402,7 @@ private:
     FOnNightShiftFailedByReputation NightShiftFailedByReputationDelegate;
     FOnNightShiftSummaryChanged NightShiftSummaryChangedDelegate;
     FOnNightShiftTelemetryPublished NightShiftTelemetryPublishedDelegate;
+    FOnSessionInviteCodeChanged SessionInviteCodeChangedDelegate;
     FOnSpecialEventPhaseChanged SpecialEventPhaseChangedDelegate;
 
     /*-------------------------
@@ -432,6 +442,9 @@ public:
 
     UFUNCTION()
     void OnRep_PendingTravelURL();
+
+    UFUNCTION()
+    void OnRep_SessionInviteCode();
 
     UFUNCTION()
     void OnRep_LastNightShiftSummary();

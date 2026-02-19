@@ -58,7 +58,7 @@ protected:
 
     void StartNightShift(UEMRNightShiftDefinition* NightShiftDefinition);
     bool TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftDefinition);
-    bool TravelToEndSessionLobbyLevel();
+    bool TravelToEndSessionHubLevel();
     void NotifyControllersOfPendingTravel(const FString& TravelURL);
     void ScheduleEndSessionReturnIfNeeded();
     void HandleEndSessionReturnDelayElapsed();
@@ -89,6 +89,9 @@ protected:
     TSoftObjectPtr<UEMRLobbyCharacterCatalog> PlayerCharacterCatalog;
 
     UPROPERTY(EditDefaultsOnly, Category="EMR|Travel")
+    TSoftObjectPtr<UWorld> EndSessionHubLevel;
+
+    UPROPERTY(EditDefaultsOnly, Category="EMR|Travel", meta=(DeprecatedProperty, DeprecationMessage="Use EndSessionHubLevel"))
     TSoftObjectPtr<UWorld> EndSessionLobbyLevel;
 
     UPROPERTY(EditDefaultsOnly, Category="EMR|Travel", meta=(ClampMin="0.0"))

@@ -1,5 +1,7 @@
 ﻿#include "UI/Frontend/Screens/MainMenu/EMRFrontendMainMenuScreenWidget.h"
 
+#include "Components/EditableTextBox.h"
+#include "Components/Widget.h"
 #include "GAS/EMRTags.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -7,6 +9,7 @@
 #include "Subsystems/EMRLobbySessionSubsystem.h"
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
+#include "UI/Frontend/EMRFrontendPlayerController.h"
 
 UEMRFrontendMainMenuScreenWidget::UEMRFrontendMainMenuScreenWidget(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer)
@@ -22,7 +25,25 @@ void UEMRFrontendMainMenuScreenWidget::NativeOnInitialized()
     if (CommonButton_Lobby)
     {
         CommonButton_Lobby->OnClicked().RemoveAll(this);
-        CommonButton_Lobby->OnClicked().AddUObject(this, &ThisClass::HandleLobbyButtonClicked);
+        CommonButton_Lobby->OnClicked().AddUObject(this, &ThisClass::HandleHostButtonClicked);
+    }
+
+    if (CommonButton_Host)
+    {
+        CommonButton_Host->OnClicked().RemoveAll(this);
+        CommonButton_Host->OnClicked().AddUObject(this, &ThisClass::HandleHostButtonClicked);
+    }
+
+    if (CommonButton_JoinGame)
+    {
+        CommonButton_JoinGame->OnClicked().RemoveAll(this);
+        CommonButton_JoinGame->OnClicked().AddUObject(this, &ThisClass::HandleJoinGameButtonClicked);
+    }
+
+    if (CommonButton_JoinGameValidate)
+    {
+        CommonButton_JoinGameValidate->OnClicked().RemoveAll(this);
+        CommonButton_JoinGameValidate->OnClicked().AddUObject(this, &ThisClass::HandleJoinGameValidateButtonClicked);
     }
 
     if (CommonButton_Options)
@@ -48,9 +69,16 @@ void UEMRFrontendMainMenuScreenWidget::NativeOnInitialized()
         CommonButton_Quit->OnClicked().RemoveAll(this);
         CommonButton_Quit->OnClicked().AddUObject(this, &ThisClass::HandleQuitButtonClicked);
     }
+
+    SetJoinGamePanelVisible(false);
 }
 
 void UEMRFrontendMainMenuScreenWidget::HandleLobbyButtonClicked()
+{
+    HandleHostButtonClicked();
+}
+
+void UEMRFrontendMainMenuScreenWidget::HandleHostButtonClicked()
 {
     if (UEMRLobbySessionSubsystem* LobbySessionSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLobbySessionSubsystem>() : nullptr)
     {
@@ -64,6 +92,24 @@ void UEMRFrontendMainMenuScreenWidget::HandleLobbyButtonClicked()
         {
             LobbySessionSubsystem->HostLobbySession(OwningPlayer);
         }
+    }
+}
+
+void UEMRFrontendMainMenuScreenWidget::HandleJoinGameButtonClicked()
+{
+    const bool bShowJoinPanel = !Panel_JoinGame || !Panel_JoinGame->IsVisible();
+    SetJoinGamePanelVisible(bShowJoinPanel);
+}
+
+void UEMRFrontendMainMenuScreenWidget::HandleJoinGameValidateButtonClicked()
+{
+    const FString InviteCode = EditableTextBox_InviteCode
+        ? EditableTextBox_InviteCode->GetText().ToString().TrimStartAndEnd()
+        : FString();
+
+    if (AEMRFrontendPlayerController* FrontendPlayerController = Cast<AEMRFrontendPlayerController>(GetOwningPlayer()))
+    {
+        FrontendPlayerController->RequestJoinLobbyByInviteCode(InviteCode);
     }
 }
 
@@ -126,4 +172,14 @@ void UEMRFrontendMainMenuScreenWidget::HandleQuitButtonClicked()
                 }
             });
     }
+}
+
+void UEMRFrontendMainMenuScreenWidget::SetJoinGamePanelVisible(const bool bVisible)
+{
+    if (!Panel_JoinGame)
+    {
+        return;
+    }
+
+    Panel_JoinGame->SetVisibility(bVisible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 }

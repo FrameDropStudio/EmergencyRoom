@@ -11,8 +11,10 @@
 #include "Components/Widget.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "Subsystems/EMRGameplayTelemetrySubsystem.h"
+#include "Subsystems/EMRLobbyInviteCodeSubsystem.h"
 #include "Subsystems/EMRLobbySessionSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
+#include "Subsystems/EMRRunProgressionSubsystem.h"
 #include "Subsystems/EMRTreatmentSubsystem.h"
 #include "Framework/EMRNightShiftGameMode.h"
 #include "Framework/EMRNightShiftGameState.h"
@@ -678,6 +680,47 @@ void AEMRPlayerController::RequestReturnToFrontendWithNightShiftTelemetry()
     }
 
     ContinueReturnToFrontendAfterTelemetry();
+}
+
+void AEMRPlayerController::RequestRegenerateSessionInviteCode()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    Server_RegenerateSessionInviteCode();
+}
+
+void AEMRPlayerController::Server_RegenerateSessionInviteCode_Implementation()
+{
+    if (!HasAuthority() || !GetLocalPlayer())
+    {
+        return;
+    }
+
+    UEMRLobbyInviteCodeSubsystem* InviteCodeSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLobbyInviteCodeSubsystem>() : nullptr;
+    if (!InviteCodeSubsystem)
+    {
+        return;
+    }
+
+    const FString NewCode = InviteCodeSubsystem->GenerateInviteCode();
+    if (NewCode.IsEmpty() || !InviteCodeSubsystem->UpdateSessionInviteCode(NewCode))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[PlayerController] Failed to regenerate session invite code."));
+        return;
+    }
+
+    if (AEMRNightShiftGameState* RunGameState = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
+    {
+        RunGameState->SetSessionInviteCode(NewCode);
+
+        if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRRunProgressionSubsystem>() : nullptr)
+        {
+            ProgressionSubsystem->CacheFromGameState(RunGameState);
+        }
+    }
 }
 
 void AEMRPlayerController::ContinueReturnToFrontendAfterTelemetry()

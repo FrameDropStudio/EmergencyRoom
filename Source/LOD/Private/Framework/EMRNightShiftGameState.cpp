@@ -205,6 +205,7 @@ void AEMRNightShiftGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
     DOREPLIFETIME(ThisClass, bNightShiftSelectionLocked);
     DOREPLIFETIME(ThisClass, bNightShiftSelectionCommitted);
     DOREPLIFETIME(ThisClass, PendingTravelURL);
+    DOREPLIFETIME(ThisClass, SessionInviteCode);
 
     DOREPLIFETIME(ThisClass, ReplicatedSpawnDebugInfo);
     DOREPLIFETIME(ThisClass, ReplicatedPatientPoolDebugInfo);
@@ -315,6 +316,22 @@ void AEMRNightShiftGameState::SetRunPhase(EER_RunPhase NewPhase)
 
     // Call on server so listeners react immediately, clients will get the replicated notification.
     OnRep_RunPhase(PreviousPhase);
+}
+
+void AEMRNightShiftGameState::SetSessionInviteCode(const FString& InCode)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (SessionInviteCode == InCode)
+    {
+        return;
+    }
+
+    SessionInviteCode = InCode;
+    OnRep_SessionInviteCode();
 }
 
 void AEMRNightShiftGameState::ResetNightShiftSummary()
@@ -863,6 +880,11 @@ void AEMRNightShiftGameState::OnRep_PendingTravelURL()
 {
     UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][NightShiftGameState] OnRep_PendingTravelURL -> %s"), PendingTravelURL.IsEmpty() ? TEXT("<none>") : *PendingTravelURL);
     PendingTravelChangedDelegate.Broadcast();
+}
+
+void AEMRNightShiftGameState::OnRep_SessionInviteCode()
+{
+    SessionInviteCodeChangedDelegate.Broadcast(SessionInviteCode);
 }
 
 void AEMRNightShiftGameState::OnRep_LastNightShiftSummary()

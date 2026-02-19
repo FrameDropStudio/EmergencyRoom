@@ -19,6 +19,7 @@
 #include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
 #include "GAS/EMRTags.h"
 #include "Framework/EMRLobbyGameState.h"
+#include "Framework/EMRNightShiftGameState.h"
 #include "Subsystems/EMRGameplayTelemetrySubsystem.h"
 #include "Misc/PackageName.h"
 #include "Camera/CameraActor.h"
@@ -236,15 +237,15 @@ void UEMRLobbySessionSubsystem::HostLobbySession(APlayerController* OwningPC)
                                 || World->WorldType == EWorldType::GamePreview);
                 if (bCanListenTravel)
                 {
-                        const FName LobbyMap = GetLobbyMapName();
+                        const FName HubMap = GetHubMapName();
                         const FString CurrentMapName = UGameplayStatics::GetCurrentLevelName(World, true);
-                        const FString CurrentLobbyMapName = FPackageName::GetShortName(LobbyMap.ToString());
-                        const bool bAlreadyInLobbyMap = !CurrentMapName.IsEmpty() && (CurrentMapName == CurrentLobbyMapName);
-                        if (!LobbyMap.IsNone() && !bAlreadyInLobbyMap)
+                        const FString CurrentHubMapName = FPackageName::GetShortName(HubMap.ToString());
+                        const bool bAlreadyInHubMap = !CurrentMapName.IsEmpty() && (CurrentMapName == CurrentHubMapName);
+                        if (!HubMap.IsNone() && !bAlreadyInHubMap)
                         {
                                 bPendingHostListenTravel = true;
-                                UE_LOG(LogTemp, Log, TEXT("[LobbySessionHost] Opening listen session on %s"), *LobbyMap.ToString());
-                                UGameplayStatics::OpenLevel(World, LobbyMap, true, TEXT("listen"));
+                                UE_LOG(LogTemp, Log, TEXT("[LobbySessionHost] Opening listen session on %s"), *HubMap.ToString());
+                                UGameplayStatics::OpenLevel(World, HubMap, true, TEXT("listen"));
                                 return;
                         }
                 }
@@ -412,14 +413,17 @@ void UEMRLobbySessionSubsystem::HandleStartSessionComplete(FName SessionName, bo
 		const FString NewCode = InviteCodeSubsystem->GenerateInviteCode();
 		if (!NewCode.IsEmpty() && InviteCodeSubsystem->UpdateSessionInviteCode(NewCode))
 		{
-			if (AEMRLobbyGameState* LobbyGameState = GetWorld() ? GetWorld()->GetGameState<AEMRLobbyGameState>() : nullptr)
+			if (AEMRNightShiftGameState* RunGameState = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
 			{
-				LobbyGameState->SetLobbyInviteCode(NewCode);
+				RunGameState->SetSessionInviteCode(NewCode);
+
+				if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRRunProgressionSubsystem>() : nullptr)
+				{
+					ProgressionSubsystem->CacheFromGameState(RunGameState);
+				}
 			}
 		}
 	}
-
-	EnsureLobbyPresentation();
 }
 
 void UEMRLobbySessionSubsystem::HandleDestroySessionComplete(FName SessionName, bool bWasSuccessful)
@@ -496,7 +500,6 @@ void UEMRLobbySessionSubsystem::HandleJoinSessionComplete(FName SessionName, EOn
 		return;
 	}
 
-	bPendingShowLobbyScreen = true;
 	UE_LOG(LogTemp, Log, TEXT("[LobbySessionJoin] ClientTravel to %s (Absolute, non-seamless)"), *ConnectString);
 	JoinController->ClientTravel(ConnectString, TRAVEL_Absolute, false, FGuid());
 	PendingJoinPlayerController.Reset();
@@ -946,6 +949,16 @@ FName UEMRLobbySessionSubsystem::GetLobbyMapName() const
 	}
 
 	return FName(TEXT("/Game/EmergencyRoom/Maps/NewLobbyMap"));
+}
+
+FName UEMRLobbySessionSubsystem::GetHubMapName() const
+{
+	if (!HubMapName.IsNone())
+	{
+		return HubMapName;
+	}
+
+	return FName(TEXT("/Game/EmergencyRoom/Maps/HubMap"));
 }
 
 FName UEMRLobbySessionSubsystem::GetFrontendMapName() const

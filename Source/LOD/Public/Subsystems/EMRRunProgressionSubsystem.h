@@ -55,6 +55,9 @@ struct FEMRRunProgressionState
     bool bIsInNightShiftOvertime = false;
 
     UPROPERTY()
+    FString SessionInviteCode;
+
+    UPROPERTY()
     FEMRNightShiftSummary LastNightShiftSummary;
 
     UPROPERTY()

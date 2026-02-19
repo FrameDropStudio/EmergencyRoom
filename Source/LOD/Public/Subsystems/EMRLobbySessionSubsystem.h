@@ -57,6 +57,7 @@ private:
 	void EnsureLobbyPresentationForWorld(UWorld* PresentationWorld);
 	void SetState(ELobbySessionState NewState);
 	FName GetLobbySessionName() const;
+	FName GetHubMapName() const;
 	FName GetLobbyMapName() const;
 	FName GetFrontendMapName() const;
 	bool IsLobbyMapLoaded(const UWorld* LoadedWorld) const;
@@ -88,6 +89,9 @@ private:
 
 	UPROPERTY(Config)
 	FName LobbyMapName;
+
+	UPROPERTY(Config)
+	FName HubMapName;
 
 	UPROPERTY(Config)
 	FName FrontendMapName;

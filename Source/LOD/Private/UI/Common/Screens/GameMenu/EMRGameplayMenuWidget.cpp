@@ -1,21 +1,40 @@
 #include "UI/Common/Screens/GameMenu/EMRGameplayMenuWidget.h"
 
 #include "Blueprint/WidgetTree.h"
+#include "Characters/Player/EMRPlayerController.h"
+#include "CommonTextBlock.h"
 #include "Components/Border.h"
 #include "Components/ScrollBox.h"
-#include "Components/TextBlock.h"
 #include "Engine/LocalPlayer.h"
+#include "Framework/EMRNightShiftGameState.h"
 #include "GAS/EMRTags.h"
 #include "GameFramework/PlayerController.h"
-#include "Characters/Player/EMRPlayerController.h"
 #include "ICommonInputModule.h"
-#include "ProximityVoiceLocalPlayerSubsystem.h"
 #include "Input/CommonUIInputTypes.h"
+#include "Interfaces/OnlineExternalUIInterface.h"
+#include "OnlineSubsystem.h"
+#include "ProximityVoiceLocalPlayerSubsystem.h"
 #include "Subsystems/EMRLobbySessionSubsystem.h"
 #include "UI/Common/Screens/GameMenu/EMRVoiceRosterEntryData.h"
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
 #include "UI/Frontend/Core/EMRFrontendCommonListView.h"
+
+#include "AdvancedSteamFriendsLibrary.h"
+
+namespace
+{
+	bool IsSteamInviteRuntimeAvailable(UWorld* World)
+	{
+		IOnlineSubsystem* OnlineSubsystem = Online::GetSubsystem(World);
+		if (!OnlineSubsystem || OnlineSubsystem->GetSubsystemName() != FName(TEXT("STEAM")))
+		{
+			return false;
+		}
+
+		return UAdvancedSteamFriendsLibrary::IsOverlayEnabled();
+	}
+}
 
 UEMRGameplayMenuWidget::UEMRGameplayMenuWidget(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer)
@@ -49,6 +68,12 @@ void UEMRGameplayMenuWidget::NativeOnInitialized()
         CommonButton_BugFeedback->OnClicked().RemoveAll(this);
         CommonButton_BugFeedback->OnClicked().AddUObject(this, &ThisClass::HandleBugFeedbackClicked);
     }
+
+    if (CommonButton_InviteSteam)
+    {
+        CommonButton_InviteSteam->OnClicked().RemoveAll(this);
+        CommonButton_InviteSteam->OnClicked().AddUObject(this, &ThisClass::HandleInviteSteamClicked);
+    }
 }
 
 void UEMRGameplayMenuWidget::NativeOnActivated()
@@ -56,10 +81,14 @@ void UEMRGameplayMenuWidget::NativeOnActivated()
     Super::NativeOnActivated();
 
     BindVoiceDelegates();
+    BindInviteCodeDelegates();
+    RefreshSessionInviteCode();
+    RefreshInviteSteamState();
 }
 
 void UEMRGameplayMenuWidget::NativeOnDeactivated()
 {
+    UnbindInviteCodeDelegates();
     UnbindVoiceDelegates();
     Super::NativeOnDeactivated();
 }
@@ -113,6 +142,11 @@ UProximityVoiceLocalPlayerSubsystem* UEMRGameplayMenuWidget::ResolveVoiceSubsyst
     return nullptr;
 }
 
+AEMRNightShiftGameState* UEMRGameplayMenuWidget::ResolveRunGameState() const
+{
+    return GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr;
+}
+
 void UEMRGameplayMenuWidget::BindVoiceDelegates()
 {
     UProximityVoiceLocalPlayerSubsystem* VoiceSubsystem = ResolveVoiceSubsystem();
@@ -156,6 +190,64 @@ void UEMRGameplayMenuWidget::UnbindVoiceDelegates()
     }
 }
 
+void UEMRGameplayMenuWidget::BindInviteCodeDelegates()
+{
+    AEMRNightShiftGameState* RunGameState = ResolveRunGameState();
+    if (!RunGameState)
+    {
+        UnbindInviteCodeDelegates();
+        return;
+    }
+
+    if (BoundRunGameState.Get() != RunGameState)
+    {
+        UnbindInviteCodeDelegates();
+        BoundRunGameState = RunGameState;
+    }
+
+    if (!SessionInviteCodeChangedHandle.IsValid())
+    {
+        SessionInviteCodeChangedHandle = RunGameState->OnSessionInviteCodeChanged().AddUObject(this, &ThisClass::HandleRunSessionInviteCodeChanged);
+    }
+}
+
+void UEMRGameplayMenuWidget::UnbindInviteCodeDelegates()
+{
+    if (SessionInviteCodeChangedHandle.IsValid())
+    {
+        if (AEMRNightShiftGameState* RunGameState = BoundRunGameState.Get())
+        {
+            RunGameState->OnSessionInviteCodeChanged().Remove(SessionInviteCodeChangedHandle);
+        }
+
+        SessionInviteCodeChangedHandle.Reset();
+    }
+
+    BoundRunGameState.Reset();
+}
+
+void UEMRGameplayMenuWidget::RefreshSessionInviteCode()
+{
+    if (!CommonTextBlock_InviteCode)
+    {
+        return;
+    }
+
+    const AEMRNightShiftGameState* RunGameState = ResolveRunGameState();
+    CommonTextBlock_InviteCode->SetText(FText::FromString(RunGameState ? RunGameState->GetSessionInviteCode() : FString()));
+}
+
+void UEMRGameplayMenuWidget::RefreshInviteSteamState()
+{
+    if (!CommonButton_InviteSteam)
+    {
+        return;
+    }
+
+    CommonButton_InviteSteam->SetVisibility(ESlateVisibility::Visible);
+    CommonButton_InviteSteam->SetIsEnabled(IsSteamInviteRuntimeAvailable(GetWorld()));
+}
+
 void UEMRGameplayMenuWidget::HandleVoiceRosterChanged()
 {
     RebuildVoiceRosterWidgets();
@@ -165,6 +257,12 @@ void UEMRGameplayMenuWidget::HandleVoiceRosterChanged()
 void UEMRGameplayMenuWidget::HandleLocalMicActivityChanged(bool bIsMicActive)
 {
     BP_OnLocalMicActivityChanged(bIsMicActive);
+}
+
+void UEMRGameplayMenuWidget::HandleRunSessionInviteCodeChanged(const FString& NewInviteCode)
+{
+    (void)NewInviteCode;
+    RefreshSessionInviteCode();
 }
 
 void UEMRGameplayMenuWidget::RebuildVoiceRosterWidgets()
@@ -339,6 +437,33 @@ void UEMRGameplayMenuWidget::HandleOptionsClicked()
 void UEMRGameplayMenuWidget::HandleBugFeedbackClicked()
 {
     UE_LOG(LogTemp, Log, TEXT("[GameMenu] Bug/Feedback clicked (no-op)."));
+}
+
+void UEMRGameplayMenuWidget::HandleInviteSteamClicked()
+{
+    APlayerController* OwningPlayer = GetOwningPlayer();
+    if (!OwningPlayer)
+    {
+        return;
+    }
+
+    if (!IsSteamInviteRuntimeAvailable(GetWorld()))
+    {
+        RefreshInviteSteamState();
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    IOnlineSubsystem* OnlineSubsystem = Online::GetSubsystem(World);
+    IOnlineExternalUIPtr ExternalUIInterface = OnlineSubsystem ? OnlineSubsystem->GetExternalUIInterface() : nullptr;
+    ULocalPlayer* LocalPlayer = OwningPlayer ? OwningPlayer->GetLocalPlayer() : nullptr;
+    if (!ExternalUIInterface.IsValid() || !LocalPlayer)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[GameMenu] Steam invite UI unavailable (ExternalUI or LocalPlayer missing)."));
+        return;
+    }
+
+    ExternalUIInterface->ShowInviteUI(LocalPlayer->GetControllerId(), NAME_GameSession);
 }
 
 void UEMRGameplayMenuWidget::OnBackBoundActionTriggered()

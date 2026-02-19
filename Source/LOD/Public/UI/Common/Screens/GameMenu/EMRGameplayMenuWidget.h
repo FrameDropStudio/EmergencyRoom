@@ -14,6 +14,8 @@ class UProximityVoiceLocalPlayerSubsystem;
 class UEMRVoiceRosterEntryData;
 class UScrollBox;
 class UTextBlock;
+class UCommonTextBlock;
+class AEMRNightShiftGameState;
 
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
 class LOD_API UEMRGameplayMenuWidget : public UEMRFrontendCommonActivatableWidgetBase
@@ -47,8 +49,11 @@ protected:
 
 private:
     UProximityVoiceLocalPlayerSubsystem* ResolveVoiceSubsystem() const;
+    AEMRNightShiftGameState* ResolveRunGameState() const;
     void BindVoiceDelegates();
     void UnbindVoiceDelegates();
+    void BindInviteCodeDelegates();
+    void UnbindInviteCodeDelegates();
 
     UFUNCTION()
     void HandleMainMenuClicked();
@@ -59,9 +64,15 @@ private:
     UFUNCTION()
     void HandleBugFeedbackClicked();
 
+    UFUNCTION()
+    void HandleInviteSteamClicked();
+
     void HandleVoiceRosterChanged();
     void HandleLocalMicActivityChanged(bool bIsMicActive);
+    void HandleRunSessionInviteCodeChanged(const FString& NewInviteCode);
     void RebuildVoiceRosterWidgets();
+    void RefreshSessionInviteCode();
+    void RefreshInviteSteamState();
 
     void OnBackBoundActionTriggered();
 
@@ -76,6 +87,12 @@ private:
 	
     UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
     TObjectPtr<UEMRFrontendCommonListView> CommonListView_VoiceRoster = nullptr;
+
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional, AllowPrivateAccess = true))
+    TObjectPtr<UCommonTextBlock> CommonTextBlock_InviteCode = nullptr;
+
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional, AllowPrivateAccess = true))
+    TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_InviteSteam = nullptr;
 	
     UPROPERTY(EditDefaultsOnly, Category = "EMR|GameMenu|Options", meta = (Categories = "EMR.UI.WidgetStack"))
     FGameplayTag OptionsScreenStackTag;
@@ -95,6 +112,9 @@ private:
     FUIActionBindingHandle BackActionHandle;
     FDelegateHandle VoiceRosterChangedHandle;
     FDelegateHandle VoiceMicActivityChangedHandle;
+    FDelegateHandle SessionInviteCodeChangedHandle;
+
+    TWeakObjectPtr<AEMRNightShiftGameState> BoundRunGameState;
 
     UPROPERTY(Transient)
     TArray<TObjectPtr<UEMRVoiceRosterEntryData>> VoiceRosterItems;

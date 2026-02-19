@@ -8,7 +8,6 @@
 #include "OnlineSubsystem.h"
 #include "OnlineSubsystemUtils.h"
 #include "Subsystems/EMRLoadingScreenSubsystem.h"
-#include "Subsystems/EMRLobbySessionSubsystem.h"
 
 const FName UEMRLobbyInviteCodeSubsystem::LobbyInviteCodeSessionKey(TEXT("LobbyInviteCode"));
 const FName UEMRLobbyInviteCodeSubsystem::LobbyHostPortSessionKey(TEXT("LobbyHostPort"));
@@ -660,11 +659,6 @@ void UEMRLobbyInviteCodeSubsystem::HandlePostLoadMap(UWorld* LoadedWorld)
 
         OnInviteJoinResult.Broadcast(ELobbyInviteJoinResult::Success);
         ResetInviteJoinState(true);
-
-        if (UEMRLobbySessionSubsystem* LobbySessionSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLobbySessionSubsystem>() : nullptr)
-        {
-                LobbySessionSubsystem->EnsureLobbyPresentation();
-        }
 }
 
 void UEMRLobbyInviteCodeSubsystem::HandleNetworkFailure(UWorld* World, UNetDriver* NetDriver,

@@ -58,6 +58,9 @@ public:
         void ToggleGameplayMenu();
         void RequestReturnToFrontendWithNightShiftTelemetry();
 
+        UFUNCTION(BlueprintCallable, Category = "EMR|Session|Invite")
+        void RequestRegenerateSessionInviteCode();
+
 	
         UFUNCTION(Server, Reliable)
         void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded);
@@ -78,6 +81,9 @@ public:
 
         UFUNCTION(Server, Reliable)
         void Server_SelectNightShiftByIndex(int32 OfferIndex);
+
+        UFUNCTION(Server, Reliable)
+        void Server_RegenerateSessionInviteCode();
 
 private:
         bool DoesReceptionSelectionMatchRequiredExams(UEMRExamQueueSubsystem* ExamQueue, AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded) const;

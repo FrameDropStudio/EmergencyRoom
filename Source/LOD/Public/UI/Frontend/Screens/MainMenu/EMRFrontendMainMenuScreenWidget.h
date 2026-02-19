@@ -7,6 +7,8 @@
 
 class UEMRFrontendCommonButtonBase;
 class UEMRFrontendCommonActivatableWidgetBase;
+class UEditableTextBox;
+class UWidget;
 
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
 class LOD_API UEMRFrontendMainMenuScreenWidget : public UEMRFrontendCommonActivatableWidgetBase
@@ -23,6 +25,15 @@ private:
     void HandleLobbyButtonClicked();
 
     UFUNCTION()
+    void HandleHostButtonClicked();
+
+    UFUNCTION()
+    void HandleJoinGameButtonClicked();
+
+    UFUNCTION()
+    void HandleJoinGameValidateButtonClicked();
+
+    UFUNCTION()
     void HandleOptionsButtonClicked();
 
     UFUNCTION()
@@ -34,8 +45,23 @@ private:
     UFUNCTION()
     void HandleQuitButtonClicked();
 
-    UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional, AllowPrivateAccess = true))
     TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Lobby;
+
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional, AllowPrivateAccess = true))
+    TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Host;
+
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional, AllowPrivateAccess = true))
+    TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_JoinGame;
+
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional, AllowPrivateAccess = true))
+    TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_JoinGameValidate;
+
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional, AllowPrivateAccess = true))
+    TObjectPtr<UEditableTextBox> EditableTextBox_InviteCode;
+
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional, AllowPrivateAccess = true))
+    TObjectPtr<UWidget> Panel_JoinGame;
 
     UPROPERTY(BlueprintReadWrite, meta = (BindWidget, AllowPrivateAccess = true))
     TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_Options;
@@ -66,4 +92,6 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|MainMenu|Quit")
     FText QuitConfirmMessage;
+
+    void SetJoinGamePanelVisible(bool bVisible);
 };
