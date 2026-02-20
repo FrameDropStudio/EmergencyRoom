@@ -31,7 +31,7 @@
 
 namespace
 {
-    constexpr TCHAR UpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
+    constexpr TCHAR PlayerControllerUpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
 
     FGameplayTag NormalizeReceptionExamTag(const FGameplayTag& ExamTag)
     {
@@ -585,21 +585,21 @@ void AEMRPlayerController::Server_VoteForHubUpgradeByIndex_Implementation(int32 
 {
     if (OfferIndex < 0)
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s Server_VoteForHubUpgradeByIndex rejected invalid offer index=%d."), UpgradesFlowLogPrefix, OfferIndex);
+        UE_LOG(LogTemp, Warning, TEXT("%s Server_VoteForHubUpgradeByIndex rejected invalid offer index=%d."), PlayerControllerUpgradesFlowLogPrefix, OfferIndex);
         return;
     }
 
     UWorld* World = GetWorld();
     if (!World)
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s Server_VoteForHubUpgradeByIndex aborted: world null."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s Server_VoteForHubUpgradeByIndex aborted: world null."), PlayerControllerUpgradesFlowLogPrefix);
         return;
     }
 
     AEMRHubGameMode* HubGameMode = World->GetAuthGameMode<AEMRHubGameMode>();
     if (!HubGameMode)
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s Server_VoteForHubUpgradeByIndex aborted: HubGameMode not found."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s Server_VoteForHubUpgradeByIndex aborted: HubGameMode not found."), PlayerControllerUpgradesFlowLogPrefix);
         return;
     }
 
@@ -607,7 +607,7 @@ void AEMRPlayerController::Server_VoteForHubUpgradeByIndex_Implementation(int32 
         LogTemp,
         Warning,
         TEXT("%s Server_VoteForHubUpgradeByIndex forwarding vote playerState=%s offerIndex=%d"),
-        UpgradesFlowLogPrefix,
+        PlayerControllerUpgradesFlowLogPrefix,
         *GetNameSafe(PlayerState),
         OfferIndex);
     HubGameMode->CastOrUpdateUpgradeVote(PlayerState, OfferIndex);

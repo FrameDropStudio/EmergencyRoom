@@ -1127,6 +1127,10 @@ void AEMRNightShiftGameMode::ApplyRunUpgradesToNightShiftActors()
     }
 
     const int32 CoffeeUpgradeStackCount = RunGS->GetActiveRunUpgradeStackCount(EMRTags::RunUpgrade::CoffeeMachine);
+    const UEMRDifficultyTuningData* DifficultyTuning = RunGS->GetDifficultyTuningData();
+    const FEMRCoffeeUpgradeTuning* CoffeeUpgradeTuning = DifficultyTuning
+        ? &DifficultyTuning->GetCoffeeUpgradeTuning()
+        : nullptr;
     int32 CoffeeMachineCount = 0;
     int32 EnabledCoffeeMachineCount = 0;
     for (TActorIterator<AEMRCoffeeMachineActor> It(GetWorld()); It; ++It)
@@ -1138,6 +1142,10 @@ void AEMRNightShiftGameMode::ApplyRunUpgradesToNightShiftActors()
         }
 
         ++CoffeeMachineCount;
+        if (CoffeeUpgradeTuning)
+        {
+            CoffeeMachine->ApplyUpgradeTuning(*CoffeeUpgradeTuning);
+        }
         const bool bShouldEnableMachine = CoffeeUpgradeStackCount >= CoffeeMachine->GetRequiredUpgradeStackCount();
         CoffeeMachine->SetCoffeeMachineEnabledByUpgrade(bShouldEnableMachine);
         if (bShouldEnableMachine)

@@ -9,6 +9,7 @@
 
 class AEMRCoffeePitcherItemActor;
 class AEMRPlayerCharacter;
+struct FEMRCoffeeUpgradeTuning;
 class UAudioComponent;
 class UEMRInteractableComponent;
 class UPrimitiveComponent;
@@ -36,6 +37,7 @@ public:
     bool TryDockPitcher(AEMRPlayerCharacter* Player, AEMRCoffeePitcherItemActor* PitcherActor);
     bool TryStartBrew(AEMRPlayerCharacter* Player);
     void SetCoffeeMachineEnabledByUpgrade(bool bEnabled);
+    void ApplyUpgradeTuning(const FEMRCoffeeUpgradeTuning& InTuning);
 
     UFUNCTION(BlueprintPure, Category = "EMR|Coffee")
     AEMRCoffeePitcherItemActor* GetOwnedPitcher() const { return OwnedPitcher; }

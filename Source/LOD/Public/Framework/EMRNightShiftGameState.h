@@ -193,6 +193,9 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     float GetOvertimePatienceDrainMultiplier() const;
 
+    UFUNCTION(BlueprintPure, Category="EMR|Difficulty")
+    const UEMRDifficultyTuningData* GetDifficultyTuningData() const;
+
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift|SpecialEvent")
     EEMRSpecialEventPhase GetSpecialEventPhase() const { return SpecialEventPhase; }
 

@@ -11,7 +11,7 @@
 
 namespace
 {
-    constexpr TCHAR UpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
+    constexpr TCHAR CoffeePitcherUpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
 }
 
 AEMRCoffeePitcherItemActor::AEMRCoffeePitcherItemActor()
@@ -97,7 +97,7 @@ void AEMRCoffeePitcherItemActor::Tick(float DeltaSeconds)
                 LogTemp,
                 Warning,
                 TEXT("%s CoffeePitcher brewing completed. Remaining=%d/%d"),
-                UpgradesFlowLogPrefix,
+                CoffeePitcherUpgradesFlowLogPrefix,
                 RemainingServings,
                 MaxServings);
         }
@@ -122,7 +122,7 @@ void AEMRCoffeePitcherItemActor::ConfigureCoffeePayload(const int32 InMaxServing
 {
     if (!HasAuthority())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s CoffeePitcher ConfigureCoffeePayload ignored: no authority."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s CoffeePitcher ConfigureCoffeePayload ignored: no authority."), CoffeePitcherUpgradesFlowLogPrefix);
         return;
     }
 
@@ -130,7 +130,7 @@ void AEMRCoffeePitcherItemActor::ConfigureCoffeePayload(const int32 InMaxServing
         LogTemp,
         Warning,
         TEXT("%s CoffeePitcher ConfigureCoffeePayload MaxServings=%d RestorePct=%.2f"),
-        UpgradesFlowLogPrefix,
+        CoffeePitcherUpgradesFlowLogPrefix,
         InMaxServings,
         InPatienceRestorePercentOfMax);
     MaxServings = FMath::Max(1, InMaxServings);
@@ -149,7 +149,7 @@ bool AEMRCoffeePitcherItemActor::ConsumeServingAndGetRestoreAmount(const float M
             LogTemp,
             Warning,
             TEXT("%s CoffeePitcher ConsumeServing rejected auth=%d remaining=%d maxPatience=%.2f"),
-            UpgradesFlowLogPrefix,
+            CoffeePitcherUpgradesFlowLogPrefix,
             HasAuthority() ? 1 : 0,
             RemainingServings,
             MaxPatience);
@@ -162,7 +162,7 @@ bool AEMRCoffeePitcherItemActor::ConsumeServingAndGetRestoreAmount(const float M
         LogTemp,
         Warning,
         TEXT("%s CoffeePitcher ConsumeServing success restore=%.2f remaining=%d/%d"),
-        UpgradesFlowLogPrefix,
+        CoffeePitcherUpgradesFlowLogPrefix,
         OutRestoreAmount,
         RemainingServings,
         MaxServings);
@@ -175,7 +175,7 @@ void AEMRCoffeePitcherItemActor::FillToMaxServings()
 {
     if (!HasAuthority())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s CoffeePitcher FillToMaxServings ignored: no authority."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s CoffeePitcher FillToMaxServings ignored: no authority."), CoffeePitcherUpgradesFlowLogPrefix);
         return;
     }
 
@@ -184,7 +184,7 @@ void AEMRCoffeePitcherItemActor::FillToMaxServings()
         LogTemp,
         Warning,
         TEXT("%s CoffeePitcher FillToMaxServings set remaining=%d"),
-        UpgradesFlowLogPrefix,
+        CoffeePitcherUpgradesFlowLogPrefix,
         RemainingServings);
     RefreshFillVisual();
     ForceNetUpdate();
@@ -194,25 +194,25 @@ bool AEMRCoffeePitcherItemActor::StartBrewFill(const float InDurationSeconds)
 {
     if (!HasAuthority())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s CoffeePitcher StartBrewFill ignored: no authority."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s CoffeePitcher StartBrewFill ignored: no authority."), CoffeePitcherUpgradesFlowLogPrefix);
         return false;
     }
 
     if (bIsBrewing)
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s CoffeePitcher StartBrewFill ignored: already brewing."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s CoffeePitcher StartBrewFill ignored: already brewing."), CoffeePitcherUpgradesFlowLogPrefix);
         return false;
     }
 
     if (IsFull())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s CoffeePitcher StartBrewFill ignored: pitcher already full."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s CoffeePitcher StartBrewFill ignored: pitcher already full."), CoffeePitcherUpgradesFlowLogPrefix);
         return false;
     }
 
     if (IsCurrentlyCarried())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s CoffeePitcher StartBrewFill rejected: pitcher is currently carried."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s CoffeePitcher StartBrewFill rejected: pitcher is currently carried."), CoffeePitcherUpgradesFlowLogPrefix);
         return false;
     }
 
@@ -229,7 +229,7 @@ bool AEMRCoffeePitcherItemActor::StartBrewFill(const float InDurationSeconds)
         LogTemp,
         Warning,
         TEXT("%s CoffeePitcher StartBrewFill started duration=%.2f startFill=%.2f"),
-        UpgradesFlowLogPrefix,
+        CoffeePitcherUpgradesFlowLogPrefix,
         BrewDurationSeconds,
         BrewStartFillAmount);
 
@@ -246,7 +246,7 @@ void AEMRCoffeePitcherItemActor::SetOwningMachine(AEMRCoffeeMachineActor* InOwni
 {
     if (!HasAuthority())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s CoffeePitcher SetOwningMachine ignored: no authority."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s CoffeePitcher SetOwningMachine ignored: no authority."), CoffeePitcherUpgradesFlowLogPrefix);
         return;
     }
 
@@ -254,7 +254,7 @@ void AEMRCoffeePitcherItemActor::SetOwningMachine(AEMRCoffeeMachineActor* InOwni
         LogTemp,
         Warning,
         TEXT("%s CoffeePitcher SetOwningMachine machine=%s"),
-        UpgradesFlowLogPrefix,
+        CoffeePitcherUpgradesFlowLogPrefix,
         *GetNameSafe(InOwningMachine));
     OwningMachine = InOwningMachine;
 }
@@ -288,7 +288,7 @@ void AEMRCoffeePitcherItemActor::ReturnToAnchor()
             LogTemp,
             Warning,
             TEXT("%s CoffeePitcher ReturnToAnchor skipped auth=%d hasFixedPlacement=%d hasAnchor=%d"),
-            UpgradesFlowLogPrefix,
+            CoffeePitcherUpgradesFlowLogPrefix,
             HasAuthority() ? 1 : 0,
             FixedPlacementComponent ? 1 : 0,
             (FixedPlacementComponent && FixedPlacementComponent->HasAnchor()) ? 1 : 0);
@@ -307,7 +307,7 @@ void AEMRCoffeePitcherItemActor::ReturnToAnchor()
     UpdateAnchorTraceCollision(false);
     UpdateItemVisibilityTraceCollision();
     SetPickupEnabled(!bIsBrewing);
-    UE_LOG(LogTemp, Warning, TEXT("%s CoffeePitcher returned to anchor."), UpgradesFlowLogPrefix);
+    UE_LOG(LogTemp, Warning, TEXT("%s CoffeePitcher returned to anchor."), CoffeePitcherUpgradesFlowLogPrefix);
 }
 
 bool AEMRCoffeePitcherItemActor::TryReturnToAnchorFromTrace(const AActor* RequestingActor, const FVector& ViewLocation, const FVector& ViewDirection, const float TraceDistance)
@@ -436,7 +436,7 @@ void AEMRCoffeePitcherItemActor::UpdateItemVisibilityTraceCollision()
         LogTemp,
         Warning,
         TEXT("%s CoffeePitcher visibility trace response changed pitcher=%s blockVisibility=%d anchored=%d carried=%d brewing=%d remaining=%d/%d"),
-        UpgradesFlowLogPrefix,
+        CoffeePitcherUpgradesFlowLogPrefix,
         *GetNameSafe(this),
         bShouldBlockVisibility ? 1 : 0,
         bAnchored ? 1 : 0,

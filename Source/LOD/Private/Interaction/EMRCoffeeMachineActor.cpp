@@ -5,6 +5,7 @@
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Data/EMRDifficultyTuningData.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "GAS/EMRTags.h"
 #include "Interaction/EMRCoffeePitcherItemActor.h"
@@ -204,6 +205,18 @@ bool AEMRCoffeeMachineActor::TryStartBrew(AEMRPlayerCharacter* Player)
     return false;
 }
 
+void AEMRCoffeeMachineActor::ApplyUpgradeTuning(const FEMRCoffeeUpgradeTuning& InTuning)
+{
+    MaxServingsPerFill = FMath::Max(1, InTuning.MaxServingsPerFill);
+    PatienceRestorePercentOfMax = FMath::Clamp(InTuning.PatienceRestorePercentOfMax, 0.0f, 1.0f);
+    BrewFillDurationSeconds = FMath::Max(0.1f, InTuning.BrewFillDurationSeconds);
+
+    if (OwnedPitcher)
+    {
+        OwnedPitcher->ConfigureCoffeePayload(MaxServingsPerFill, PatienceRestorePercentOfMax);
+    }
+}
+
 void AEMRCoffeeMachineActor::SetCoffeeMachineEnabledByUpgrade(bool bEnabled)
 {
     if (!HasAuthority())
@@ -225,6 +238,10 @@ void AEMRCoffeeMachineActor::SetCoffeeMachineEnabledByUpgrade(bool bEnabled)
         {
             EnsurePitcherSpawned();
         }
+        // Re-apply runtime state even on no-op transitions; otherwise machines can stay visible
+        // when they start disabled and no replicated value change occurs.
+        ApplyMachineEnabledState();
+        UpdateBrewLoopAudioState();
         return;
     }
 

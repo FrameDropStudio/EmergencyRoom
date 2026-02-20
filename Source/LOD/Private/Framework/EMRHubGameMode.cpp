@@ -1,6 +1,7 @@
 #include "Framework/EMRHubGameMode.h"
 
 #include "Characters/Player/EMRPlayerCharacter.h"
+#include "Data/EMRDifficultyTuningData.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "Data/EMRRunUpgradeDefinition.h"
 #include "Framework/EMRAssetManager.h"
@@ -638,6 +639,10 @@ void AEMRHubGameMode::StartHubUpgradeVote(UEMRNightShiftDefinition* SelectedNigh
     TArray<UEMRRunUpgradeDefinition*> CandidateUpgrades;
     TSet<FGameplayTag> AddedUpgradeTags;
     TSet<const UEMRRunUpgradeDefinition*> AddedUpgradeDefinitions;
+    const UEMRDifficultyTuningData* DifficultyTuning = RunGS->GetDifficultyTuningData();
+    const float ItemDispenserSalesDiscountPctPerStack = DifficultyTuning
+        ? FMath::Max(0.0f, DifficultyTuning->GetItemDispenserSalesUpgradeTuning().DiscountPercentPerStack)
+        : 0.0f;
     for (UEMRRunUpgradeDefinition* UpgradeDefinition : LoadedUpgrades)
     {
         if (!UpgradeDefinition)
@@ -649,6 +654,23 @@ void AEMRHubGameMode::StartHubUpgradeVote(UEMRNightShiftDefinition* SelectedNigh
         if (UpgradeDefinition->UpgradeTag.IsValid())
         {
             CurrentPurchaseCount = RunGS->GetActiveRunUpgradeStackCount(UpgradeDefinition->UpgradeTag);
+            if (UpgradeDefinition->UpgradeTag == EMRTags::RunUpgrade::ItemDispenserSales && ItemDispenserSalesDiscountPctPerStack > 0.0f)
+            {
+                const float CurrentTotalDiscountPercent = static_cast<float>(CurrentPurchaseCount) * ItemDispenserSalesDiscountPctPerStack;
+                if (CurrentTotalDiscountPercent >= 100.0f)
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("%s StartHubUpgradeVote skipping item dispenser sales at threshold current=%d perStackPct=%.2f totalPct=%.2f"),
+                        UpgradesFlowLogPrefix,
+                        CurrentPurchaseCount,
+                        ItemDispenserSalesDiscountPctPerStack,
+                        CurrentTotalDiscountPercent);
+                    continue;
+                }
+            }
+
             if (UpgradeDefinition->MaxPurchaseCount > 0 && CurrentPurchaseCount >= UpgradeDefinition->MaxPurchaseCount)
             {
                 UE_LOG(

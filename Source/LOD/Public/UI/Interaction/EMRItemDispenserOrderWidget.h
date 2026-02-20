@@ -18,6 +18,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|Dispenser")
     void SetTotalCostText(const FText& InText);
 
+    UFUNCTION(BlueprintCallable, Category = "EMR|Dispenser")
+    void SetTotalCostColor(const FLinearColor& InColor);
+
 protected:
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> TextBlock_OrderQuantity = nullptr;

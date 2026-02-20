@@ -290,6 +290,11 @@ private:
     void UpdateSlotWidgets();
     void UpdateOrderSummaryWidget();
     void RefreshDisplayedTotalCostFromInput();
+    float GetSalesDiscountPercentPerStack() const;
+    float GetActiveSalesDiscountPercent() const;
+    bool IsSalesDiscountActive() const;
+    int32 GetDiscountedUnitPrice(int32 BaseUnitPrice) const;
+    FLinearColor GetCurrentPriceTextColor() const;
     bool TryResolveSlotFromInput(int32& OutSlotIndex) const;
     bool TrySpendMoney(float Cost, UObject* SourceObject) const;
     void SpawnDispensedItem(const UEMRItemData* ItemData);

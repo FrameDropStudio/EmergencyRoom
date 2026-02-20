@@ -81,7 +81,7 @@
 
 namespace
 {
-    constexpr TCHAR UpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
+    constexpr TCHAR PlayerCharacterUpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
 
     void GatherAttachedActors(AActor* RootActor, TArray<AActor*>& OutActors)
     {
@@ -3984,7 +3984,7 @@ void AEMRPlayerCharacter::BindToHubTabletState()
 {
 	if (!GetWorld())
 	{
-		UE_LOG(LogTemp, Warning, TEXT("%s PlayerCharacter BindToHubTabletState skipped: world missing."), UpgradesFlowLogPrefix);
+		UE_LOG(LogTemp, Warning, TEXT("%s PlayerCharacter BindToHubTabletState skipped: world missing."), PlayerCharacterUpgradesFlowLogPrefix);
 		return;
 	}
 
@@ -3994,7 +3994,7 @@ void AEMRPlayerCharacter::BindToHubTabletState()
 			LogTemp,
 			Warning,
 			TEXT("%s PlayerCharacter BindToHubTabletState binding RunGS=%s"),
-			UpgradesFlowLogPrefix,
+			PlayerCharacterUpgradesFlowLogPrefix,
 			*GetNameSafe(RunGS));
 		CachedNightShiftGameState = RunGS;
 
@@ -4040,7 +4040,7 @@ void AEMRPlayerCharacter::BindToHubTabletState()
 		return;
 	}
 
-	UE_LOG(LogTemp, Warning, TEXT("%s PlayerCharacter BindToHubTabletState retry scheduled (RunGS missing)."), UpgradesFlowLogPrefix);
+	UE_LOG(LogTemp, Warning, TEXT("%s PlayerCharacter BindToHubTabletState retry scheduled (RunGS missing)."), PlayerCharacterUpgradesFlowLogPrefix);
 	GetWorld()->GetTimerManager().ClearTimer(HubTabletBindRetryHandle);
 	GetWorld()->GetTimerManager().SetTimer(HubTabletBindRetryHandle, this, &ThisClass::BindToHubTabletState, 0.2f, false);
 }
@@ -4119,7 +4119,7 @@ void AEMRPlayerCharacter::UpdateHubTabletState()
 		LogTemp,
 		Warning,
 		TEXT("%s PlayerCharacter UpdateHubTabletState phase=%d stage=%d pendingTravel=%d selectionCommitted=%d showActor=%d showWidget=%d canInteract=%d"),
-		UpgradesFlowLogPrefix,
+		PlayerCharacterUpgradesFlowLogPrefix,
 		RunGS ? static_cast<int32>(RunGS->GetRunPhase()) : -1,
 		static_cast<int32>(HubDecisionStage),
 		bHasPendingTravel ? 1 : 0,
@@ -4276,7 +4276,7 @@ void AEMRPlayerCharacter::HandleHubTabletDecisionStageChanged(EEMRHubDecisionSta
         LogTemp,
         Warning,
         TEXT("%s PlayerCharacter HandleHubTabletDecisionStageChanged %d -> %d"),
-        UpgradesFlowLogPrefix,
+        PlayerCharacterUpgradesFlowLogPrefix,
         static_cast<int32>(PreviousStage),
         static_cast<int32>(NewStage));
     UpdateHubTabletState();

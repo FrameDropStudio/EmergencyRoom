@@ -153,6 +153,33 @@ struct FEMRNightShiftPatientWeightMap
     }
 };
 
+USTRUCT(BlueprintType)
+struct FEMRCoffeeUpgradeTuning
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|Coffee", meta = (ClampMin = "1"))
+    int32 MaxServingsPerFill = 5;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|Coffee", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+    float PatienceRestorePercentOfMax = 0.5f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|Coffee", meta = (ClampMin = "0.1"))
+    float BrewFillDurationSeconds = 3.0f;
+};
+
+USTRUCT(BlueprintType)
+struct FEMRItemDispenserSalesUpgradeTuning
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|ItemDispenserSales", meta = (ClampMin = "0.0"))
+    float DiscountPercentPerStack = 30.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|ItemDispenserSales")
+    FLinearColor DiscountedPriceColor = FLinearColor(0.2f, 0.9f, 0.3f, 1.0f);
+};
+
 /**
  * Global tuning asset to centralize per-difficulty scalars.
  * Replaces integer-indexed curves for coarse tuning (spawn, patience drain, rewards...).
@@ -263,6 +290,12 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
     const UCurveFloat* GetOvertimeDifficultyCurve() const { return OvertimeDifficultyCurve; }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades")
+    const FEMRCoffeeUpgradeTuning& GetCoffeeUpgradeTuning() const { return CoffeeUpgradeTuning; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades")
+    const FEMRItemDispenserSalesUpgradeTuning& GetItemDispenserSalesUpgradeTuning() const { return ItemDispenserSalesUpgradeTuning; }
+
     /** Difficulty -> spawn rate multiplier (applied on top of curves). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap SpawnRateMultipliers;
@@ -340,4 +373,12 @@ public:
     /** Curve defining how overtime intensity scales over time. Value is multiplied by the per-feature scalars. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     TObjectPtr<UCurveFloat> OvertimeDifficultyCurve = nullptr;
+
+    /** Shared tuning for coffee-machine upgrade behavior. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades")
+    FEMRCoffeeUpgradeTuning CoffeeUpgradeTuning;
+
+    /** Shared tuning for item-dispenser sales upgrade behavior. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades")
+    FEMRItemDispenserSalesUpgradeTuning ItemDispenserSalesUpgradeTuning;
 };

@@ -11,7 +11,7 @@
 
 namespace
 {
-    constexpr TCHAR UpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
+    constexpr TCHAR UseCoffeePitcherUpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
 }
 
 UEMRGameplayAbility_UseCoffeePitcher::UEMRGameplayAbility_UseCoffeePitcher()
@@ -42,21 +42,21 @@ void UEMRGameplayAbility_UseCoffeePitcher::ActivateAbility(
         LogTemp,
         Warning,
         TEXT("%s UseCoffeePitcher ActivateAbility instigator=%s target=%s optional=%s"),
-        UpgradesFlowLogPrefix,
+        UseCoffeePitcherUpgradesFlowLogPrefix,
         *GetNameSafe(TriggerEventData ? TriggerEventData->Instigator.Get() : nullptr),
         *GetNameSafe(TriggerEventData ? TriggerEventData->Target.Get() : nullptr),
         *GetNameSafe(TriggerEventData ? TriggerEventData->OptionalObject.Get() : nullptr));
 
     if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s UseCoffeePitcher commit failed."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s UseCoffeePitcher commit failed."), UseCoffeePitcherUpgradesFlowLogPrefix);
         EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
         return;
     }
 
     if (!HasAuthorityOrPredictionKey(ActorInfo, &ActivationInfo))
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s UseCoffeePitcher rejected: no authority/prediction key."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s UseCoffeePitcher rejected: no authority/prediction key."), UseCoffeePitcherUpgradesFlowLogPrefix);
         EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
         return;
     }
@@ -86,14 +86,14 @@ void UEMRGameplayAbility_UseCoffeePitcher::ActivateAbility(
             LogTemp,
             Warning,
             TEXT("%s UseCoffeePitcher machine branch machine=%s pitcher=%s instigator=%s"),
-            UpgradesFlowLogPrefix,
+            UseCoffeePitcherUpgradesFlowLogPrefix,
             *GetNameSafe(CoffeeMachine),
             *GetNameSafe(Pitcher),
             *GetNameSafe(InstigatorCharacter));
 
         if (!InstigatorCharacter)
         {
-            UE_LOG(LogTemp, Warning, TEXT("%s UseCoffeePitcher machine branch aborted: instigator missing."), UpgradesFlowLogPrefix);
+            UE_LOG(LogTemp, Warning, TEXT("%s UseCoffeePitcher machine branch aborted: instigator missing."), UseCoffeePitcherUpgradesFlowLogPrefix);
             EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
             return;
         }
@@ -115,7 +115,7 @@ void UEMRGameplayAbility_UseCoffeePitcher::ActivateAbility(
     {
         if (!Pitcher)
         {
-            UE_LOG(LogTemp, Warning, TEXT("%s UseCoffeePitcher patient branch aborted: pitcher missing."), UpgradesFlowLogPrefix);
+            UE_LOG(LogTemp, Warning, TEXT("%s UseCoffeePitcher patient branch aborted: pitcher missing."), UseCoffeePitcherUpgradesFlowLogPrefix);
             EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
             return;
         }
@@ -123,7 +123,7 @@ void UEMRGameplayAbility_UseCoffeePitcher::ActivateAbility(
         UAbilitySystemComponent* PatientASC = Patient->GetAbilitySystemComponent();
         if (!PatientASC)
         {
-            UE_LOG(LogTemp, Warning, TEXT("%s UseCoffeePitcher patient branch aborted: patient ASC missing."), UpgradesFlowLogPrefix);
+            UE_LOG(LogTemp, Warning, TEXT("%s UseCoffeePitcher patient branch aborted: patient ASC missing."), UseCoffeePitcherUpgradesFlowLogPrefix);
             EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
             return;
         }
@@ -140,7 +140,7 @@ void UEMRGameplayAbility_UseCoffeePitcher::ActivateAbility(
                 LogTemp,
                 Warning,
                 TEXT("%s UseCoffeePitcher patient restored patient=%s restore=%.2f old=%.2f new=%.2f max=%.2f"),
-                UpgradesFlowLogPrefix,
+                UseCoffeePitcherUpgradesFlowLogPrefix,
                 *GetNameSafe(Patient),
                 PatienceRestoreAmount,
                 CurrentPatience,
@@ -157,14 +157,14 @@ void UEMRGameplayAbility_UseCoffeePitcher::ActivateAbility(
                         LogTemp,
                         Warning,
                         TEXT("%s UseCoffeePitcher patient use sound played sound=%s location=%s"),
-                        UpgradesFlowLogPrefix,
+                        UseCoffeePitcherUpgradesFlowLogPrefix,
                         *GetNameSafe(PatientUseSound),
                         *Patient->GetActorLocation().ToCompactString());
                     bPlayedPatientUseSound = true;
                 }
                 else
                 {
-                    UE_LOG(LogTemp, Warning, TEXT("%s UseCoffeePitcher patient use sound skipped: instigator missing."), UpgradesFlowLogPrefix);
+                    UE_LOG(LogTemp, Warning, TEXT("%s UseCoffeePitcher patient use sound skipped: instigator missing."), UseCoffeePitcherUpgradesFlowLogPrefix);
                 }
             }
 
@@ -175,7 +175,7 @@ void UEMRGameplayAbility_UseCoffeePitcher::ActivateAbility(
         }
         else
         {
-            UE_LOG(LogTemp, Warning, TEXT("%s UseCoffeePitcher patient branch no restore applied (pitcher empty or invalid)."), UpgradesFlowLogPrefix);
+            UE_LOG(LogTemp, Warning, TEXT("%s UseCoffeePitcher patient branch no restore applied (pitcher empty or invalid)."), UseCoffeePitcherUpgradesFlowLogPrefix);
         }
     }
 

@@ -5,6 +5,7 @@
 #include "Components/PrimitiveComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/WidgetComponent.h"
+#include "Data/EMRDifficultyTuningData.h"
 #include "Data/EMREconomySystemGenerics.h"
 #include "Framework/EMRAssetManager.h"
 #include "Framework/EMRNightShiftGameState.h"
@@ -965,6 +966,8 @@ void AEMRItemDispenser::GenerateSlotCodes()
 
 void AEMRItemDispenser::UpdateSlotWidgets()
 {
+    const FLinearColor CurrentPriceTextColor = GetCurrentPriceTextColor();
+
     for (int32 SlotIndex = 0; SlotIndex < Slots.Num(); ++SlotIndex)
     {
         const FEMRItemDispenserSlotDef& SlotDef = Slots[SlotIndex];
@@ -1000,8 +1003,10 @@ void AEMRItemDispenser::UpdateSlotWidgets()
         const FString CodeString = FString::Printf(TEXT("%04d"), CodeValue);
         SlotWidget->SetProductCodeText(FText::FromString(CodeString));
 
-        const int32 CostValue = SlotDef.ItemData ? SlotDef.ItemData->GetItemPrice() : 0;
+        const int32 BaseCostValue = SlotDef.ItemData ? SlotDef.ItemData->GetItemPrice() : 0;
+        const int32 CostValue = GetDiscountedUnitPrice(BaseCostValue);
         SlotWidget->SetCostText(FText::AsNumber(CostValue));
+        SlotWidget->SetCostColor(CurrentPriceTextColor);
     }
 }
 
@@ -1025,6 +1030,7 @@ void AEMRItemDispenser::UpdateOrderSummaryWidget()
 
     SummaryWidget->SetQuantityText(FText::AsNumber(FMath::Max(1, SelectedQuantity)));
     SummaryWidget->SetTotalCostText(FText::AsNumber(FMath::Max(0, DisplayedTotalCost)));
+    SummaryWidget->SetTotalCostColor(GetCurrentPriceTextColor());
 }
 
 void AEMRItemDispenser::RefreshDisplayedTotalCostFromInput()
@@ -1035,12 +1041,97 @@ void AEMRItemDispenser::RefreshDisplayedTotalCostFromInput()
     {
         if (const UEMRItemData* PreviewItemData = Slots[PreviewSlotIndex].ItemData)
         {
-            NewCost = FMath::Max(0, PreviewItemData->GetItemPrice() * FMath::Max(1, SelectedQuantity));
+            const int32 UnitPrice = GetDiscountedUnitPrice(PreviewItemData->GetItemPrice());
+            NewCost = FMath::Max(0, UnitPrice * FMath::Max(1, SelectedQuantity));
         }
     }
 
     DisplayedTotalCost = NewCost;
     UpdateOrderSummaryWidget();
+}
+
+float AEMRItemDispenser::GetSalesDiscountPercentPerStack() const
+{
+    const UWorld* World = GetWorld();
+    if (!World)
+    {
+        return 0.0f;
+    }
+
+    const AEMRNightShiftGameState* GameState = World->GetGameState<AEMRNightShiftGameState>();
+    if (!GameState)
+    {
+        return 0.0f;
+    }
+
+    const UEMRDifficultyTuningData* DifficultyTuning = GameState->GetDifficultyTuningData();
+    if (!DifficultyTuning)
+    {
+        return 0.0f;
+    }
+
+    return FMath::Max(0.0f, DifficultyTuning->GetItemDispenserSalesUpgradeTuning().DiscountPercentPerStack);
+}
+
+float AEMRItemDispenser::GetActiveSalesDiscountPercent() const
+{
+    const UWorld* World = GetWorld();
+    if (!World)
+    {
+        return 0.0f;
+    }
+
+    const AEMRNightShiftGameState* GameState = World->GetGameState<AEMRNightShiftGameState>();
+    if (!GameState)
+    {
+        return 0.0f;
+    }
+
+    const int32 StackCount = FMath::Max(0, GameState->GetActiveRunUpgradeStackCount(EMRTags::RunUpgrade::ItemDispenserSales));
+    const float TotalPercent = static_cast<float>(StackCount) * GetSalesDiscountPercentPerStack();
+    return FMath::Max(0.0f, TotalPercent);
+}
+
+bool AEMRItemDispenser::IsSalesDiscountActive() const
+{
+    return GetActiveSalesDiscountPercent() > 0.0f;
+}
+
+int32 AEMRItemDispenser::GetDiscountedUnitPrice(const int32 BaseUnitPrice) const
+{
+    const float SafeBasePrice = static_cast<float>(FMath::Max(0, BaseUnitPrice));
+    const float DiscountPercent = FMath::Max(0.0f, GetActiveSalesDiscountPercent());
+    const float DiscountMultiplier = FMath::Max(0.0f, 1.0f - (DiscountPercent / 100.0f));
+    const float DiscountedPrice = FMath::FloorToFloat(SafeBasePrice * DiscountMultiplier);
+    return FMath::Max(0, FMath::FloorToInt(DiscountedPrice));
+}
+
+FLinearColor AEMRItemDispenser::GetCurrentPriceTextColor() const
+{
+    if (!IsSalesDiscountActive())
+    {
+        return FLinearColor::White;
+    }
+
+    const UWorld* World = GetWorld();
+    if (!World)
+    {
+        return FLinearColor::White;
+    }
+
+    const AEMRNightShiftGameState* GameState = World->GetGameState<AEMRNightShiftGameState>();
+    if (!GameState)
+    {
+        return FLinearColor::White;
+    }
+
+    const UEMRDifficultyTuningData* DifficultyTuning = GameState->GetDifficultyTuningData();
+    if (!DifficultyTuning)
+    {
+        return FLinearColor::White;
+    }
+
+    return DifficultyTuning->GetItemDispenserSalesUpgradeTuning().DiscountedPriceColor;
 }
 
 bool AEMRItemDispenser::TryResolveSlotFromInput(int32& OutSlotIndex) const
@@ -1230,7 +1321,8 @@ void AEMRItemDispenser::BeginDispensingOrder(AEMRPlayerCharacter* InInstigator)
         return;
     }
 
-    const float Cost = static_cast<float>(ItemData->GetItemPrice()) * static_cast<float>(SelectedQuantity);
+    const int32 DiscountedUnitPrice = GetDiscountedUnitPrice(ItemData->GetItemPrice());
+    const float Cost = static_cast<float>(FMath::Max(0, DiscountedUnitPrice * FMath::Max(0, SelectedQuantity)));
     if (!TrySpendMoney(Cost, this))
     {
         UE_LOG(LogTemp, Warning, TEXT("[ItemDispenser] %s Dispense failed: spend money cost=%.2f"), *GetNameSafe(this), Cost);

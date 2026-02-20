@@ -1161,6 +1161,11 @@ void AEMRNightShiftGameState::OnRep_LastNightShiftTelemetryRecord()
     NightShiftTelemetryPublishedDelegate.Broadcast(LastNightShiftTelemetryRecord);
 }
 
+const UEMRDifficultyTuningData* AEMRNightShiftGameState::GetDifficultyTuningData() const
+{
+    return GetDifficultyTuning();
+}
+
 float AEMRNightShiftGameState::GetDifficultySpecificOvertimeScalar(const TFunction<float(const UEMRDifficultyTuningData&, EEMRNightShiftDifficultyTier)>& Getter) const
 {
     const UEMRDifficultyTuningData* DifficultyTuning = GetDifficultyTuning();

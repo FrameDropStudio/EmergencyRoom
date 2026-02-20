@@ -26,6 +26,6 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Upgrade", meta = (Categories = "EMR.RunUpgrade"))
     FGameplayTag UpgradeTag;
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Upgrade", meta = (ClampMin = "1", UIMin = "1"))
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Upgrade", meta = (ClampMin = "0", UIMin = "0", ToolTip = "Maximum number of times this upgrade can be purchased. 0 means unlimited."))
     int32 MaxPurchaseCount = 1;
 };
