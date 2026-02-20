@@ -81,6 +81,8 @@
 
 namespace
 {
+    constexpr TCHAR UpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
+
     void GatherAttachedActors(AActor* RootActor, TArray<AActor*>& OutActors)
     {
         if (!RootActor)
@@ -286,6 +288,19 @@ AEMRPlayerCharacter::AEMRPlayerCharacter()
         FirstPersonCarriedItemMesh->bCastDynamicShadow = false;
     }
 
+    FirstPersonCarriedItemFilledOverlayMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FirstPersonCarriedItemFilledOverlayMesh"));
+    if (FirstPersonCarriedItemFilledOverlayMesh)
+    {
+        FirstPersonCarriedItemFilledOverlayMesh->SetupAttachment(FirstPersonCarriedItemMesh);
+        FirstPersonCarriedItemFilledOverlayMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        FirstPersonCarriedItemFilledOverlayMesh->SetGenerateOverlapEvents(false);
+        FirstPersonCarriedItemFilledOverlayMesh->SetHiddenInGame(true);
+        FirstPersonCarriedItemFilledOverlayMesh->SetVisibility(false, true);
+        FirstPersonCarriedItemFilledOverlayMesh->SetOnlyOwnerSee(true);
+        FirstPersonCarriedItemFilledOverlayMesh->SetCastShadow(false);
+        FirstPersonCarriedItemFilledOverlayMesh->bCastDynamicShadow = false;
+    }
+
 	FirstPersonCarriedItemWidget = CreateDefaultSubobject<UWidgetComponent>(TEXT("FirstPersonCarriedItemWidget"));
 	if (FirstPersonCarriedItemWidget)
 	{
@@ -359,6 +374,17 @@ void AEMRPlayerCharacter::Tick(float DeltaSeconds)
 	{
 		UpdatePlacementPreview();
 	}
+
+    if (IsLocallyControlled()
+        && FirstPersonCarriedItemMesh
+        && FirstPersonCarriedItemFilledOverlayMesh)
+    {
+        const AEMRItemActor* CarriedItemActor = Cast<AEMRItemActor>(CachedCarriedActor.Get());
+        const bool bShouldShowBaseMesh = CarriedItemActor
+            && FirstPersonCarriedItemMesh->GetStaticMesh() != nullptr
+            && !FirstPersonCarriedItemMesh->bHiddenInGame;
+        RefreshFirstPersonCarriedItemFilledOverlay(CarriedItemActor, bShouldShowBaseMesh);
+    }
 
 }
 
@@ -3120,6 +3146,8 @@ void AEMRPlayerCharacter::InitializeFirstPersonCarriedItemMesh()
         FirstPersonCarriedItemMesh->SetHiddenInGame(true);
     }
 
+    ClearFirstPersonCarriedItemFilledOverlay();
+
 	if (FirstPersonCarriedItemWidget)
 	{
 		FirstPersonCarriedItemWidget->SetHiddenInGame(true);
@@ -3431,6 +3459,7 @@ void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
     {
         FirstPersonCarriedItemMesh->SetStaticMesh(nullptr);
         FirstPersonCarriedItemMesh->SetHiddenInGame(true);
+        ClearFirstPersonCarriedItemFilledOverlay();
 		if (FirstPersonCarriedItemWidget)
 		{
 			FirstPersonCarriedItemWidget->SetHiddenInGame(true);
@@ -3470,9 +3499,10 @@ void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
     FVector RelativeLocation = FVector::ZeroVector;
     FRotator RelativeRotation = FRotator::ZeroRotator;
     FVector RelativeScale = FVector::OneVector;
-    if (const AEMRItemActor* ItemActor = Cast<AEMRItemActor>(CarriedActor))
+    const AEMRItemActor* CarriedItemActor = Cast<AEMRItemActor>(CarriedActor);
+    if (CarriedItemActor)
     {
-        if (const UEMRItemData* ItemData = ItemActor->GetItemData())
+        if (const UEMRItemData* ItemData = CarriedItemActor->GetItemData())
         {
             CarriedMesh = ItemData->GetWorldItemMesh();
             RelativeLocation = ItemData->GetFirstPersonMeshRelativeLocation();
@@ -3482,7 +3512,7 @@ void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
 
         if (!CarriedMesh)
         {
-            if (const UStaticMeshComponent* StaticMeshComponent = ItemActor->FindComponentByClass<UStaticMeshComponent>())
+            if (const UStaticMeshComponent* StaticMeshComponent = CarriedItemActor->FindComponentByClass<UStaticMeshComponent>())
             {
                 CarriedMesh = StaticMeshComponent->GetStaticMesh();
             }
@@ -3500,6 +3530,7 @@ void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
 
     const bool bShouldShowMesh = CarriedMesh != nullptr && CarriedActor != nullptr;
     FirstPersonCarriedItemMesh->SetHiddenInGame(!bShouldShowMesh);
+    RefreshFirstPersonCarriedItemFilledOverlay(CarriedItemActor, bShouldShowMesh);
 
 	RefreshFirstPersonCarriedItemWidget(CarriedActor);
 
@@ -3511,6 +3542,47 @@ void AEMRPlayerCharacter::RefreshFirstPersonCarriedItem()
     {
         ClearFirstPersonTubeDecals();
     }
+}
+
+void AEMRPlayerCharacter::RefreshFirstPersonCarriedItemFilledOverlay(const AEMRItemActor* CarriedItemActor, const bool bShouldShowBaseMesh)
+{
+    if (!FirstPersonCarriedItemFilledOverlayMesh)
+    {
+        return;
+    }
+
+    if (!CarriedItemActor || !bShouldShowBaseMesh)
+    {
+        ClearFirstPersonCarriedItemFilledOverlay();
+        return;
+    }
+
+    UStaticMesh* CachedOverlayMesh = FirstPersonCarriedItemFilledOverlayCachedMesh.Get();
+    UMaterialInterface* CachedOverlayMaterial = FirstPersonCarriedItemFilledOverlayCachedMaterial.Get();
+    UMaterialInstanceDynamic* PreviewOverlayMID = FirstPersonCarriedItemFilledOverlayMID.Get();
+    CarriedItemActor->ApplyFilledOverlayToFirstPersonPreview(
+        FirstPersonCarriedItemFilledOverlayMesh,
+        PreviewOverlayMID,
+        CachedOverlayMesh,
+        CachedOverlayMaterial);
+    FirstPersonCarriedItemFilledOverlayMID = PreviewOverlayMID;
+    FirstPersonCarriedItemFilledOverlayCachedMesh = CachedOverlayMesh;
+    FirstPersonCarriedItemFilledOverlayCachedMaterial = CachedOverlayMaterial;
+}
+
+void AEMRPlayerCharacter::ClearFirstPersonCarriedItemFilledOverlay()
+{
+    UStaticMesh* CachedOverlayMesh = FirstPersonCarriedItemFilledOverlayCachedMesh.Get();
+    UMaterialInterface* CachedOverlayMaterial = FirstPersonCarriedItemFilledOverlayCachedMaterial.Get();
+    UMaterialInstanceDynamic* PreviewOverlayMID = FirstPersonCarriedItemFilledOverlayMID.Get();
+    AEMRItemActor::ClearFilledOverlayFirstPersonPreview(
+        FirstPersonCarriedItemFilledOverlayMesh,
+        PreviewOverlayMID,
+        CachedOverlayMesh,
+        CachedOverlayMaterial);
+    FirstPersonCarriedItemFilledOverlayMID = PreviewOverlayMID;
+    FirstPersonCarriedItemFilledOverlayCachedMesh = CachedOverlayMesh;
+    FirstPersonCarriedItemFilledOverlayCachedMaterial = CachedOverlayMaterial;
 }
 
 void AEMRPlayerCharacter::RefreshFirstPersonCarriedItemWidget(AActor* CarriedActor)
@@ -3912,11 +3984,18 @@ void AEMRPlayerCharacter::BindToHubTabletState()
 {
 	if (!GetWorld())
 	{
+		UE_LOG(LogTemp, Warning, TEXT("%s PlayerCharacter BindToHubTabletState skipped: world missing."), UpgradesFlowLogPrefix);
 		return;
 	}
 
 	if (AEMRNightShiftGameState* RunGS = GetWorld()->GetGameState<AEMRNightShiftGameState>())
 	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("%s PlayerCharacter BindToHubTabletState binding RunGS=%s"),
+			UpgradesFlowLogPrefix,
+			*GetNameSafe(RunGS));
 		CachedNightShiftGameState = RunGS;
 
 		if (!HubTabletRunPhaseHandle.IsValid())
@@ -3933,6 +4012,11 @@ void AEMRPlayerCharacter::BindToHubTabletState()
 		{
 			HubTabletSelectionCommittedHandle = RunGS->OnNightShiftSelectionCommittedChanged().AddUObject(this, &ThisClass::HandleHubTabletSelectionCommittedChanged);
 		}
+
+        if (!HubTabletDecisionStageHandle.IsValid())
+        {
+            HubTabletDecisionStageHandle = RunGS->OnHubDecisionStageChanged().AddUObject(this, &ThisClass::HandleHubTabletDecisionStageChanged);
+        }
 
 		if (!WatchOvertimeHandle.IsValid())
 		{
@@ -3956,6 +4040,7 @@ void AEMRPlayerCharacter::BindToHubTabletState()
 		return;
 	}
 
+	UE_LOG(LogTemp, Warning, TEXT("%s PlayerCharacter BindToHubTabletState retry scheduled (RunGS missing)."), UpgradesFlowLogPrefix);
 	GetWorld()->GetTimerManager().ClearTimer(HubTabletBindRetryHandle);
 	GetWorld()->GetTimerManager().SetTimer(HubTabletBindRetryHandle, this, &ThisClass::BindToHubTabletState, 0.2f, false);
 }
@@ -3986,6 +4071,12 @@ void AEMRPlayerCharacter::UnbindFromHubTabletState()
 			RunGS->OnNightShiftSelectionCommittedChanged().Remove(HubTabletSelectionCommittedHandle);
 			HubTabletSelectionCommittedHandle.Reset();
 		}
+
+        if (HubTabletDecisionStageHandle.IsValid())
+        {
+            RunGS->OnHubDecisionStageChanged().Remove(HubTabletDecisionStageHandle);
+            HubTabletDecisionStageHandle.Reset();
+        }
 
 		if (WatchOvertimeHandle.IsValid())
 		{
@@ -4018,13 +4109,31 @@ void AEMRPlayerCharacter::UpdateHubTabletState()
 		&& (RunGS->GetRunPhase() == EER_RunPhase::MissionFinal || RunGS->GetRunPhase() == EER_RunPhase::RunFinished);
 	const bool bHasPendingTravel = RunGS && !RunGS->GetPendingTravelURL().IsEmpty();
 	const bool bSelectionCommitted = RunGS && RunGS->IsNightShiftSelectionCommitted();
+    const EEMRHubDecisionStage HubDecisionStage = RunGS ? RunGS->GetHubDecisionStage() : EEMRHubDecisionStage::NightShiftSelection;
+    const bool bIsUpgradeVoting = HubDecisionStage == EEMRHubDecisionStage::UpgradeVoting;
 	const bool bShouldShowTabletActor = (bInHubPhase && !bHasPendingTravel) || (bIsEndOfSession && !bHasPendingTravel);
 	const bool bShouldShowTabletWidget = bInHubPhase && !bHasPendingTravel && !bIsEndOfSession;
+    const bool bCanInteractWithTabletWidget = bShouldShowTabletWidget && (bIsUpgradeVoting || !bSelectionCommitted);
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("%s PlayerCharacter UpdateHubTabletState phase=%d stage=%d pendingTravel=%d selectionCommitted=%d showActor=%d showWidget=%d canInteract=%d"),
+		UpgradesFlowLogPrefix,
+		RunGS ? static_cast<int32>(RunGS->GetRunPhase()) : -1,
+		static_cast<int32>(HubDecisionStage),
+		bHasPendingTravel ? 1 : 0,
+		bSelectionCommitted ? 1 : 0,
+		bShouldShowTabletActor ? 1 : 0,
+		bShouldShowTabletWidget ? 1 : 0,
+		bCanInteractWithTabletWidget ? 1 : 0);
 
 	if (AEMRHubTabletActor* TabletActor = ResolveOwnedHubTablet())
 	{
 		TabletActor->SetActorHiddenInGame(!bShouldShowTabletActor);
-		TabletActor->SetTabletInteractionEnabled(bShouldShowTabletWidget && !bSelectionCommitted);
+        TabletActor->SetTabletWidgetMode(
+            bIsUpgradeVoting ? EEMRHubTabletWidgetMode::UpgradeVoting : EEMRHubTabletWidgetMode::NightShiftSelection);
+		TabletActor->SetTabletInteractionEnabled(bCanInteractWithTabletWidget);
 
 		if (UWidgetComponent* TabletWidgetComponent = TabletActor->GetTabletWidgetComponent())
 		{
@@ -4037,7 +4146,7 @@ void AEMRPlayerCharacter::UpdateHubTabletState()
 
         if (WorldWidgetInteraction)
         {
-                const bool bEnableInteraction = IsLocallyControlled() && bShouldShowTabletWidget && !bSelectionCommitted;
+                const bool bEnableInteraction = IsLocallyControlled() && bCanInteractWithTabletWidget;
                 WorldWidgetInteraction->SetActive(bEnableInteraction);
                 WorldWidgetInteraction->bEnableHitTesting = false;
         }
@@ -4158,6 +4267,18 @@ void AEMRPlayerCharacter::HandleHubTabletPendingTravelChanged()
 
 void AEMRPlayerCharacter::HandleHubTabletSelectionCommittedChanged()
 {
+    UpdateHubTabletState();
+}
+
+void AEMRPlayerCharacter::HandleHubTabletDecisionStageChanged(EEMRHubDecisionStage NewStage, EEMRHubDecisionStage PreviousStage)
+{
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s PlayerCharacter HandleHubTabletDecisionStageChanged %d -> %d"),
+        UpgradesFlowLogPrefix,
+        static_cast<int32>(PreviousStage),
+        static_cast<int32>(NewStage));
     UpdateHubTabletState();
 }
 

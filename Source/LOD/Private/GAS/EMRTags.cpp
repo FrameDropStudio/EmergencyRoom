@@ -119,6 +119,7 @@ namespace EMRTags
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(CallWaitingPatient, "EMR.Abilities.CallWaitingPatient", "Server gameplay event used to call a seated patient toward reception");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(SelectNightShift, "EMR.Abilities.SelectNightShift", "Client gameplay event to pick a night shift from the hub");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(StopNightShift, "EMR.Abilities.StopNightShift", "Request to end the current NightShift once overtime is active");
+            UE_DEFINE_GAMEPLAY_TAG_COMMENT(UseCoffeePitcher, "EMR.Abilities.UseCoffeePitcher", "Use coffee pitcher on coffee machine or patient");
 
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToSeat, "EMR.Abilities.MoveToSeat", "Trigger to move a patient toward an assigned waiting seat");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(TriageSeat, "EMR.Abilities.TriageSeat", "Sit on a triage seat and focus the triage UI");
@@ -187,6 +188,12 @@ namespace EMRTags
 	        	UE_DEFINE_GAMEPLAY_TAG_COMMENT(BusAccident, "EMR.GameMode.NightShift.Modifier.BusAccident", "The Basic NightShift.");
 	        }
         }
+    }
+
+    namespace RunUpgrade
+    {
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.RunUpgrade", "Run upgrade root tag");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(CoffeeMachine, "EMR.RunUpgrade.CoffeeMachine", "Coffee machine upgrade unlocked for current run");
     }
 
     // ------------------------------------------------------------------------
@@ -484,6 +491,7 @@ namespace EMRTags
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(IntravenousMedication, "EMR.Machine.IntravenousMedication", "Intravenous medication stand");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oxygen, "EMR.Machine.Oxygen", "Oxygen machine");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(ItemDispenser, "EMR.Machine.ItemDispenser", "Item dispenser");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(CoffeeMachine, "EMR.Machine.CoffeeMachine", "Coffee machine");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(OvertimeStopTerminal, "EMR.Machine.OvertimeStopTerminal", "Overtime stop terminal");
 	}
 	

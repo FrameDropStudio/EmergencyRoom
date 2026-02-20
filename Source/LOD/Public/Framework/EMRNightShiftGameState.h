@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "AbilitySystemInterface.h"
+#include "GameplayTagContainer.h"
 #include "GameFramework/GameState.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
@@ -12,6 +13,7 @@
 
 
 class UEMRNightShiftDefinition;
+class UEMRRunUpgradeDefinition;
 class UGameplayEffect;
 class UEMRAbilitySystemComponent;
 class UEMRTeamAttributeSet;
@@ -23,6 +25,7 @@ class USoundBase;
 class AEMRPatient;
 struct FOnAttributeChangeData;
 enum class EEMRSpecialEventPhase : uint8;
+enum class EEMRHubDecisionStage : uint8;
 
 DECLARE_MULTICAST_DELEGATE(FOnNextNightShiftsAvailableChanged);
 DECLARE_MULTICAST_DELEGATE(FOnNightShiftSelectionLockedChanged);
@@ -37,6 +40,9 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FOnNightShiftTelemetryPublished, const FEMRN
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnSessionInviteCodeChanged, const FString&);
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnCycleInfoUpdated, int32 /*CycleIndex*/, float /*CycleQuota*/, float /*CycleStartRevenue*/);
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnSpecialEventPhaseChanged, EEMRSpecialEventPhase /*NewPhase*/, FName /*EventId*/, float /*PhaseServerTimestamp*/);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnHubDecisionStageChanged, EEMRHubDecisionStage /*NewStage*/, EEMRHubDecisionStage /*PreviousStage*/);
+DECLARE_MULTICAST_DELEGATE(FOnHubUpgradeVoteStateChanged);
+DECLARE_MULTICAST_DELEGATE(FOnActiveRunUpgradeTagsChanged);
 
 USTRUCT(BlueprintType)
 struct FEMRNightShiftSummary
@@ -68,6 +74,35 @@ enum class EER_RunPhase : uint8
 	EndOfCycle  UMETA(DisplayName = "End of cycle"),
 	MissionFinal UMETA(DisplayName = "Final mission"),
 	RunFinished UMETA(DisplayName = "Run finished")
+};
+
+UENUM(BlueprintType)
+enum class EEMRHubDecisionStage : uint8
+{
+    NightShiftSelection UMETA(DisplayName = "NightShift Selection"),
+    UpgradeVoting UMETA(DisplayName = "Upgrade Voting"),
+    WaitingNightShiftTravel UMETA(DisplayName = "Waiting NightShift Travel")
+};
+
+USTRUCT(BlueprintType)
+struct FEMRHubUpgradeVoteState
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Hub|UpgradeVote")
+    TArray<TObjectPtr<UEMRRunUpgradeDefinition>> OfferedUpgrades;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Hub|UpgradeVote")
+    TArray<int32> VoteCounts;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Hub|UpgradeVote")
+    float VoteEndServerTimeSeconds = 0.0f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Hub|UpgradeVote")
+    bool bVoteActive = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Hub|UpgradeVote")
+    int32 WinningOfferIndex = INDEX_NONE;
 };
 
 UENUM(BlueprintType)
@@ -191,6 +226,24 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|NightShift")
     bool IsNightShiftSelectionCommitted() const { return bNightShiftSelectionCommitted; }
 
+    UFUNCTION(BlueprintCallable, Category = "EMR|Hub|UpgradeVote")
+    EEMRHubDecisionStage GetHubDecisionStage() const { return HubDecisionStage; }
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Hub|UpgradeVote")
+    const FEMRHubUpgradeVoteState& GetHubUpgradeVoteState() const { return HubUpgradeVoteState; }
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Run|Upgrades")
+    const FGameplayTagContainer& GetActiveRunUpgradeTags() const { return ActiveRunUpgradeTags; }
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Run|Upgrades")
+    const TMap<FGameplayTag, int32>& GetActiveRunUpgradeStacks() const { return ActiveRunUpgradeStacks; }
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Run|Upgrades")
+    bool HasActiveRunUpgradeTag(FGameplayTag UpgradeTag) const;
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Run|Upgrades")
+    int32 GetActiveRunUpgradeStackCount(FGameplayTag UpgradeTag) const;
+
     const TArray<TSubclassOf<AEMRPatient>>& GetPatientBlueprintClasses() const { return PatientBlueprintClasses; }
 
     void SetNightShiftSelectionLocked(bool bLocked);
@@ -206,6 +259,9 @@ public:
     FOnRunPhaseChanged& OnRunPhaseChanged() { return RunPhaseChangedDelegate; }
     FOnSessionInviteCodeChanged& OnSessionInviteCodeChanged() { return SessionInviteCodeChangedDelegate; }
     FOnSpecialEventPhaseChanged& OnSpecialEventPhaseChanged() { return SpecialEventPhaseChangedDelegate; }
+    FOnHubDecisionStageChanged& OnHubDecisionStageChanged() { return HubDecisionStageChangedDelegate; }
+    FOnHubUpgradeVoteStateChanged& OnHubUpgradeVoteStateChanged() { return HubUpgradeVoteStateChangedDelegate; }
+    FOnActiveRunUpgradeTagsChanged& OnActiveRunUpgradeTagsChanged() { return ActiveRunUpgradeTagsChangedDelegate; }
 
 	
 	// Functions call on GameMode
@@ -234,6 +290,12 @@ public:
     void ResetNightShiftEndState();
     void ResetNightShiftOvertimeProgress();
     void SetAvailableNextNightShifts(const TArray<UEMRNightShiftDefinition*>& NewList);
+    void SetHubDecisionStage(EEMRHubDecisionStage NewStage);
+    void SetHubUpgradeVoteState(const FEMRHubUpgradeVoteState& NewState);
+    void SetActiveRunUpgradeTags(const FGameplayTagContainer& NewTags);
+    void SetActiveRunUpgradeStacks(const TMap<FGameplayTag, int32>& NewStacks);
+    bool AddActiveRunUpgradeTag(FGameplayTag UpgradeTag);
+    int32 AddActiveRunUpgradeStack(FGameplayTag UpgradeTag, int32 StackDelta = 1);
     void SetSpecialEventPhase(EEMRSpecialEventPhase NewPhase, FName EventId, float PhaseServerTimestamp);
     void SetSpecialEventPresentationData(
         const FText& AlertTitle,
@@ -266,6 +328,18 @@ public:
 
 	UPROPERTY(ReplicatedUsing = OnRep_NightShiftSelectionCommitted, BlueprintReadOnly, Category="EMR|NightShift", meta=(AllowPrivateAccess="true"))
 	bool bNightShiftSelectionCommitted = false;
+
+    UPROPERTY(ReplicatedUsing = OnRep_HubDecisionStage, BlueprintReadOnly, Category = "EMR|Hub|UpgradeVote", meta = (AllowPrivateAccess = "true"))
+    EEMRHubDecisionStage HubDecisionStage = EEMRHubDecisionStage::NightShiftSelection;
+
+    UPROPERTY(ReplicatedUsing = OnRep_HubUpgradeVoteState, BlueprintReadOnly, Category = "EMR|Hub|UpgradeVote", meta = (AllowPrivateAccess = "true"))
+    FEMRHubUpgradeVoteState HubUpgradeVoteState;
+
+    UPROPERTY(ReplicatedUsing = OnRep_ActiveRunUpgradeTags, BlueprintReadOnly, Category = "EMR|Run|Upgrades", meta = (AllowPrivateAccess = "true"))
+    FGameplayTagContainer ActiveRunUpgradeTags;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Run|Upgrades", meta = (AllowPrivateAccess = "true"))
+    TMap<FGameplayTag, int32> ActiveRunUpgradeStacks;
 
     UPROPERTY(ReplicatedUsing=OnRep_PendingTravelURL, BlueprintReadOnly, Category="EMR|Travel", meta=(AllowPrivateAccess="true"))
     FString PendingTravelURL;
@@ -404,6 +478,11 @@ private:
     FOnNightShiftTelemetryPublished NightShiftTelemetryPublishedDelegate;
     FOnSessionInviteCodeChanged SessionInviteCodeChangedDelegate;
     FOnSpecialEventPhaseChanged SpecialEventPhaseChangedDelegate;
+    FOnHubDecisionStageChanged HubDecisionStageChangedDelegate;
+    FOnHubUpgradeVoteStateChanged HubUpgradeVoteStateChangedDelegate;
+    FOnActiveRunUpgradeTagsChanged ActiveRunUpgradeTagsChangedDelegate;
+
+    void RebuildActiveRunUpgradeTagsFromStacks();
 
     /*-------------------------
       OnRep for UI
@@ -439,6 +518,17 @@ public:
 
 	UFUNCTION()
 	void OnRep_NightShiftSelectionCommitted();
+
+    UFUNCTION()
+    void OnRep_HubDecisionStage(EEMRHubDecisionStage PreviousStage);
+
+    UFUNCTION()
+    void OnRep_HubUpgradeVoteState();
+
+    UFUNCTION()
+    void OnRep_ActiveRunUpgradeTags();
+
+    void OnRep_ActiveRunUpgradeStacks();
 
     UFUNCTION()
     void OnRep_PendingTravelURL();

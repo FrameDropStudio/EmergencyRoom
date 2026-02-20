@@ -2,10 +2,12 @@
 
 #include "Characters/Player/EMRPlayerCharacter.h"
 #include "Data/EMRNightShiftDefinition.h"
+#include "Data/EMRRunUpgradeDefinition.h"
 #include "Framework/EMRAssetManager.h"
 #include "Framework/EMRHubGameState.h"
 #include "Framework/EMRHubPlayerSlot.h"
 #include "Framework/EMRNightShiftGameState.h"
+#include "GAS/EMRTags.h"
 #include "Lobby/EMRLobbyCharacterCatalog.h"
 #include "Characters/Player/EMRPlayerState.h"
 #include "Subsystems/EMRRunRulesSubsystem.h"
@@ -16,6 +18,12 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
+#include "TimerManager.h"
+
+namespace
+{
+    constexpr TCHAR UpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
+}
 
 AEMRHubGameMode::AEMRHubGameMode()
 {
@@ -463,6 +471,15 @@ void AEMRHubGameMode::PrepareNextNightShiftSelection()
         UE_LOG(LogTemp, Log, TEXT("[HubGameMode] PrepareNextNightShiftSelection - Setting %d NightShifts in GameState"), Selection.Num());
         RunGS->SetAvailableNextNightShifts(Selection);
         RunGS->SetNightShiftSelectionLocked(false);
+        RunGS->SetHubDecisionStage(EEMRHubDecisionStage::NightShiftSelection);
+
+        FEMRHubUpgradeVoteState ClearedVoteState;
+        RunGS->SetHubUpgradeVoteState(ClearedVoteState);
+
+        PendingNightShiftSelectionForVote = nullptr;
+        VoteIndexByVoterId.Reset();
+        ActiveVoteCounts.Reset();
+        GetWorldTimerManager().ClearTimer(HubUpgradeVoteTimerHandle);
 
         SyncRunStateToSubsystem();
 
@@ -472,13 +489,22 @@ void AEMRHubGameMode::PrepareNextNightShiftSelection()
 
 void AEMRHubGameMode::StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift)
 {
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s StartNightShiftFromSelection requested Selected=%s"),
+        UpgradesFlowLogPrefix,
+        *GetNameSafe(SelectedNightShift));
+
     if (!HasAuthority())
     {
+        UE_LOG(LogTemp, Warning, TEXT("%s StartNightShiftFromSelection ignored (no authority)."), UpgradesFlowLogPrefix);
         return;
     }
 
     if (!SelectedNightShift)
     {
+        UE_LOG(LogTemp, Warning, TEXT("%s StartNightShiftFromSelection rejected: SelectedNightShift is null."), UpgradesFlowLogPrefix);
         UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: SelectedNightShift is null"));
         return;
     }
@@ -486,6 +512,7 @@ void AEMRHubGameMode::StartNightShiftFromSelection(UEMRNightShiftDefinition* Sel
     AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
     if (!RunGS)
     {
+        UE_LOG(LogTemp, Warning, TEXT("%s StartNightShiftFromSelection rejected: NightShiftGameState is null."), UpgradesFlowLogPrefix);
         UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: NightShiftGameState is null"));
         return;
     }
@@ -493,13 +520,651 @@ void AEMRHubGameMode::StartNightShiftFromSelection(UEMRNightShiftDefinition* Sel
     const TArray<UEMRNightShiftDefinition*>& OfferedNightShifts = RunGS->GetAvailableNextNightShifts();
     if (!OfferedNightShifts.Contains(SelectedNightShift))
     {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s StartNightShiftFromSelection rejected: selected nightshift is not in offers. OfferedCount=%d Selected=%s"),
+            UpgradesFlowLogPrefix,
+            OfferedNightShifts.Num(),
+            *GetNameSafe(SelectedNightShift));
         UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: %s not in current offers"), *SelectedNightShift->GetName());
         return;
     }
 
-    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Selection accepted: %s"), *SelectedNightShift->GetName());
+    if (RunGS->GetHubDecisionStage() != EEMRHubDecisionStage::NightShiftSelection)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s StartNightShiftFromSelection rejected: invalid hub decision stage. Stage=%d"),
+            UpgradesFlowLogPrefix,
+            static_cast<int32>(RunGS->GetHubDecisionStage()));
+        UE_LOG(LogTemp, Warning, TEXT("StartNightShiftFromSelection: hub stage is not in nightshift selection."));
+        return;
+    }
 
-    StartNightShift(SelectedNightShift);
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s StartNightShiftFromSelection accepted. Starting upgrade vote for %s"),
+        UpgradesFlowLogPrefix,
+        *GetNameSafe(SelectedNightShift));
+    UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Selection accepted: %s"), *SelectedNightShift->GetName());
+    StartHubUpgradeVote(SelectedNightShift);
+}
+
+void AEMRHubGameMode::StartHubUpgradeVote(UEMRNightShiftDefinition* SelectedNightShift)
+{
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s StartHubUpgradeVote entry Selected=%s"),
+        UpgradesFlowLogPrefix,
+        *GetNameSafe(SelectedNightShift));
+
+    if (!HasAuthority() || !SelectedNightShift)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s StartHubUpgradeVote aborted HasAuthority=%d SelectedValid=%d"),
+            UpgradesFlowLogPrefix,
+            HasAuthority() ? 1 : 0,
+            SelectedNightShift ? 1 : 0);
+        return;
+    }
+
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s StartHubUpgradeVote fallback: RunGS missing, starting NightShift immediately (%s)."),
+            UpgradesFlowLogPrefix,
+            *GetNameSafe(SelectedNightShift));
+        StartNightShift(SelectedNightShift);
+        return;
+    }
+
+    if (RunGS->GetHubDecisionStage() != EEMRHubDecisionStage::NightShiftSelection)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s StartHubUpgradeVote aborted: stage is not NightShiftSelection. Stage=%d"),
+            UpgradesFlowLogPrefix,
+            static_cast<int32>(RunGS->GetHubDecisionStage()));
+        return;
+    }
+
+    PendingNightShiftSelectionForVote = SelectedNightShift;
+    VoteIndexByVoterId.Reset();
+    bHubUpgradeVoteTimerAccelerated = false;
+    GetWorldTimerManager().ClearTimer(HubUpgradeVoteTimerHandle);
+
+    TArray<UEMRRunUpgradeDefinition*> LoadedUpgrades;
+    LoadedUpgrades.Reserve(RunUpgradePool.Num());
+    for (const TSoftObjectPtr<UEMRRunUpgradeDefinition>& UpgradeRef : RunUpgradePool)
+    {
+        if (UEMRRunUpgradeDefinition* UpgradeDefinition = UpgradeRef.LoadSynchronous())
+        {
+            LoadedUpgrades.Add(UpgradeDefinition);
+        }
+    }
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s StartHubUpgradeVote loaded upgrades PoolCount=%d LoadedCount=%d"),
+        UpgradesFlowLogPrefix,
+        RunUpgradePool.Num(),
+        LoadedUpgrades.Num());
+
+    if (LoadedUpgrades.IsEmpty())
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s StartHubUpgradeVote no loaded upgrades configured -> immediate NightShift travel."),
+            UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("[HubGameMode] No run upgrades configured, starting NightShift immediately."));
+        RunGS->SetHubDecisionStage(EEMRHubDecisionStage::WaitingNightShiftTravel);
+        SyncRunStateToSubsystem();
+        StartNightShift(SelectedNightShift);
+        return;
+    }
+
+    TArray<UEMRRunUpgradeDefinition*> CandidateUpgrades;
+    TSet<FGameplayTag> AddedUpgradeTags;
+    TSet<const UEMRRunUpgradeDefinition*> AddedUpgradeDefinitions;
+    for (UEMRRunUpgradeDefinition* UpgradeDefinition : LoadedUpgrades)
+    {
+        if (!UpgradeDefinition)
+        {
+            continue;
+        }
+
+        int32 CurrentPurchaseCount = 0;
+        if (UpgradeDefinition->UpgradeTag.IsValid())
+        {
+            CurrentPurchaseCount = RunGS->GetActiveRunUpgradeStackCount(UpgradeDefinition->UpgradeTag);
+            if (UpgradeDefinition->MaxPurchaseCount > 0 && CurrentPurchaseCount >= UpgradeDefinition->MaxPurchaseCount)
+            {
+                UE_LOG(
+                    LogTemp,
+                    Warning,
+                    TEXT("%s StartHubUpgradeVote skipping upgrade at max purchases tag=%s current=%d max=%d"),
+                    UpgradesFlowLogPrefix,
+                    *UpgradeDefinition->UpgradeTag.ToString(),
+                    CurrentPurchaseCount,
+                    UpgradeDefinition->MaxPurchaseCount);
+                continue;
+            }
+
+            if (AddedUpgradeTags.Contains(UpgradeDefinition->UpgradeTag))
+            {
+                continue;
+            }
+
+            AddedUpgradeTags.Add(UpgradeDefinition->UpgradeTag);
+        }
+        else
+        {
+            if (UpgradeDefinition->MaxPurchaseCount > 0)
+            {
+                UE_LOG(
+                    LogTemp,
+                    Warning,
+                    TEXT("%s StartHubUpgradeVote upgrade has max purchase count but invalid tag; cap cannot be enforced asset=%s"),
+                    UpgradesFlowLogPrefix,
+                    *GetNameSafe(UpgradeDefinition));
+            }
+
+            if (AddedUpgradeDefinitions.Contains(UpgradeDefinition))
+            {
+                continue;
+            }
+
+            AddedUpgradeDefinitions.Add(UpgradeDefinition);
+        }
+
+        CandidateUpgrades.Add(UpgradeDefinition);
+    }
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s StartHubUpgradeVote candidate upgrades CandidateCount=%d ActiveTagCount=%d"),
+        UpgradesFlowLogPrefix,
+        CandidateUpgrades.Num(),
+        RunGS->GetActiveRunUpgradeTags().Num());
+
+    for (int32 Index = 0; Index < CandidateUpgrades.Num() - 1; ++Index)
+    {
+        const int32 SwapIndex = FMath::RandRange(Index, CandidateUpgrades.Num() - 1);
+        CandidateUpgrades.Swap(Index, SwapIndex);
+    }
+
+    constexpr int32 DesiredOfferCount = 3;
+    TArray<UEMRRunUpgradeDefinition*> OfferedUpgrades;
+    OfferedUpgrades.Reserve(DesiredOfferCount);
+
+    const int32 UniqueCount = FMath::Min(DesiredOfferCount, CandidateUpgrades.Num());
+    for (int32 Index = 0; Index < UniqueCount; ++Index)
+    {
+        OfferedUpgrades.Add(CandidateUpgrades[Index]);
+    }
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s StartHubUpgradeVote offers generated OfferCount=%d DesiredOfferCount=%d"),
+        UpgradesFlowLogPrefix,
+        OfferedUpgrades.Num(),
+        DesiredOfferCount);
+
+    if (OfferedUpgrades.Num() < DesiredOfferCount)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s StartHubUpgradeVote unique upgrade pool smaller than desired offers. OfferCount=%d DesiredOfferCount=%d"),
+            UpgradesFlowLogPrefix,
+            OfferedUpgrades.Num(),
+            DesiredOfferCount);
+    }
+
+    if (OfferedUpgrades.IsEmpty())
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s StartHubUpgradeVote could not produce offers -> immediate NightShift travel."),
+            UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("[HubGameMode] Could not produce upgrade offers, starting NightShift immediately."));
+        RunGS->SetHubDecisionStage(EEMRHubDecisionStage::WaitingNightShiftTravel);
+        SyncRunStateToSubsystem();
+        StartNightShift(SelectedNightShift);
+        return;
+    }
+
+    ActiveVoteCounts.SetNumZeroed(OfferedUpgrades.Num());
+
+    FEMRHubUpgradeVoteState VoteState;
+    VoteState.OfferedUpgrades = OfferedUpgrades;
+    VoteState.VoteCounts = ActiveVoteCounts;
+    VoteState.VoteEndServerTimeSeconds = RunGS->GetServerWorldTimeSeconds() + FMath::Max(HubUpgradeVoteDurationSeconds, 1.0f);
+    VoteState.bVoteActive = true;
+    VoteState.WinningOfferIndex = INDEX_NONE;
+
+    RunGS->SetHubUpgradeVoteState(VoteState);
+    RunGS->SetHubDecisionStage(EEMRHubDecisionStage::UpgradeVoting);
+    RunGS->SetNightShiftSelectionLocked(true);
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s StartHubUpgradeVote started vote Stage=%d Duration=%.2f VoteEndServerTime=%.2f"),
+        UpgradesFlowLogPrefix,
+        static_cast<int32>(RunGS->GetHubDecisionStage()),
+        FMath::Max(HubUpgradeVoteDurationSeconds, 1.0f),
+        VoteState.VoteEndServerTimeSeconds);
+
+    GetWorldTimerManager().SetTimer(
+        HubUpgradeVoteTimerHandle,
+        this,
+        &ThisClass::HandleHubUpgradeVoteTimerExpired,
+        FMath::Max(HubUpgradeVoteDurationSeconds, 1.0f),
+        false);
+
+    SyncRunStateToSubsystem();
+}
+
+void AEMRHubGameMode::HandleHubUpgradeVoteTimerExpired()
+{
+    UE_LOG(LogTemp, Warning, TEXT("%s HandleHubUpgradeVoteTimerExpired triggered."), UpgradesFlowLogPrefix);
+
+    if (!HasAuthority())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s HandleHubUpgradeVoteTimerExpired ignored (no authority)."), UpgradesFlowLogPrefix);
+        return;
+    }
+
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s HandleHubUpgradeVoteTimerExpired aborted: RunGS null."), UpgradesFlowLogPrefix);
+        return;
+    }
+
+    FEMRHubUpgradeVoteState VoteState = RunGS->GetHubUpgradeVoteState();
+    if (!VoteState.bVoteActive)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s HandleHubUpgradeVoteTimerExpired ignored: vote already inactive."), UpgradesFlowLogPrefix);
+        return;
+    }
+
+    const int32 WinningOfferIndex = ResolveWinningUpgradeOfferIndex();
+    VoteState.bVoteActive = false;
+    VoteState.WinningOfferIndex = WinningOfferIndex;
+    VoteState.VoteCounts = ActiveVoteCounts;
+    RunGS->SetHubUpgradeVoteState(VoteState);
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s HandleHubUpgradeVoteTimerExpired resolved winner index=%d OfferCount=%d"),
+        UpgradesFlowLogPrefix,
+        WinningOfferIndex,
+        VoteState.OfferedUpgrades.Num());
+
+    ApplyWinningUpgradeAndStartNightShift();
+}
+
+void AEMRHubGameMode::CastOrUpdateUpgradeVote(APlayerState* VoterState, int32 OfferIndex)
+{
+    if (!HasAuthority() || !VoterState)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s CastOrUpdateUpgradeVote ignored HasAuthority=%d VoterValid=%d OfferIndex=%d"),
+            UpgradesFlowLogPrefix,
+            HasAuthority() ? 1 : 0,
+            VoterState ? 1 : 0,
+            OfferIndex);
+        return;
+    }
+
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS || RunGS->GetHubDecisionStage() != EEMRHubDecisionStage::UpgradeVoting)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s CastOrUpdateUpgradeVote rejected: invalid stage or RunGS missing. Stage=%d"),
+            UpgradesFlowLogPrefix,
+            RunGS ? static_cast<int32>(RunGS->GetHubDecisionStage()) : -1);
+        return;
+    }
+
+    const FEMRHubUpgradeVoteState CurrentState = RunGS->GetHubUpgradeVoteState();
+    if (!CurrentState.bVoteActive || !CurrentState.OfferedUpgrades.IsValidIndex(OfferIndex))
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s CastOrUpdateUpgradeVote rejected: vote inactive or invalid offer. VoteActive=%d OfferIndex=%d OfferCount=%d"),
+            UpgradesFlowLogPrefix,
+            CurrentState.bVoteActive ? 1 : 0,
+            OfferIndex,
+            CurrentState.OfferedUpgrades.Num());
+        return;
+    }
+
+    const FString VoterKey = BuildStableHubVoterKey(VoterState);
+    if (VoterKey.IsEmpty())
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s CastOrUpdateUpgradeVote rejected: empty voter key for playerstate=%s"),
+            UpgradesFlowLogPrefix,
+            *GetNameSafe(VoterState));
+        return;
+    }
+
+    if (ActiveVoteCounts.Num() != CurrentState.OfferedUpgrades.Num())
+    {
+        ActiveVoteCounts = CurrentState.VoteCounts;
+        ActiveVoteCounts.SetNum(CurrentState.OfferedUpgrades.Num());
+    }
+
+    int32 PreviousVoteIndex = INDEX_NONE;
+    if (const int32* ExistingVote = VoteIndexByVoterId.Find(VoterKey))
+    {
+        PreviousVoteIndex = *ExistingVote;
+    }
+
+    if (PreviousVoteIndex == OfferIndex)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s CastOrUpdateUpgradeVote no-op: voter %s re-selected same offer index=%d"),
+            UpgradesFlowLogPrefix,
+            *VoterKey,
+            OfferIndex);
+        return;
+    }
+
+    if (ActiveVoteCounts.IsValidIndex(PreviousVoteIndex))
+    {
+        ActiveVoteCounts[PreviousVoteIndex] = FMath::Max(0, ActiveVoteCounts[PreviousVoteIndex] - 1);
+    }
+
+    if (ActiveVoteCounts.IsValidIndex(OfferIndex))
+    {
+        ActiveVoteCounts[OfferIndex] += 1;
+    }
+
+    VoteIndexByVoterId.Add(VoterKey, OfferIndex);
+
+    FEMRHubUpgradeVoteState UpdatedState = CurrentState;
+    UpdatedState.VoteCounts = ActiveVoteCounts;
+    RunGS->SetHubUpgradeVoteState(UpdatedState);
+    TryAccelerateHubUpgradeVoteTimerIfAllConnectedPlayersVoted();
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s CastOrUpdateUpgradeVote applied voter=%s previous=%d new=%d"),
+        UpgradesFlowLogPrefix,
+        *VoterKey,
+        PreviousVoteIndex,
+        OfferIndex);
+}
+
+void AEMRHubGameMode::TryAccelerateHubUpgradeVoteTimerIfAllConnectedPlayersVoted()
+{
+    if (!HasAuthority() || bHubUpgradeVoteTimerAccelerated)
+    {
+        return;
+    }
+
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        return;
+    }
+
+    const FEMRHubUpgradeVoteState CurrentState = RunGS->GetHubUpgradeVoteState();
+    if (!CurrentState.bVoteActive || !GetWorldTimerManager().IsTimerActive(HubUpgradeVoteTimerHandle))
+    {
+        return;
+    }
+
+    int32 ConnectedPlayerCount = 0;
+    int32 ConnectedVotedCount = 0;
+    for (const APlayerState* PlayerState : RunGS->PlayerArray)
+    {
+        const FString VoterKey = BuildStableHubVoterKey(PlayerState);
+        if (VoterKey.IsEmpty())
+        {
+            continue;
+        }
+
+        ++ConnectedPlayerCount;
+        if (VoteIndexByVoterId.Contains(VoterKey))
+        {
+            ++ConnectedVotedCount;
+        }
+    }
+
+    if (ConnectedPlayerCount <= 0 || ConnectedVotedCount < ConnectedPlayerCount)
+    {
+        return;
+    }
+
+    const float CurrentRemainingSeconds = GetWorldTimerManager().GetTimerRemaining(HubUpgradeVoteTimerHandle);
+    if (!FMath::IsFinite(CurrentRemainingSeconds) || CurrentRemainingSeconds <= KINDA_SMALL_NUMBER)
+    {
+        return;
+    }
+
+    const float NewRemainingSeconds = FMath::Max(CurrentRemainingSeconds * 0.5f, 0.1f);
+    if (NewRemainingSeconds >= CurrentRemainingSeconds - KINDA_SMALL_NUMBER)
+    {
+        return;
+    }
+
+    GetWorldTimerManager().ClearTimer(HubUpgradeVoteTimerHandle);
+    GetWorldTimerManager().SetTimer(
+        HubUpgradeVoteTimerHandle,
+        this,
+        &ThisClass::HandleHubUpgradeVoteTimerExpired,
+        NewRemainingSeconds,
+        false);
+    bHubUpgradeVoteTimerAccelerated = true;
+
+    FEMRHubUpgradeVoteState UpdatedState = CurrentState;
+    UpdatedState.VoteEndServerTimeSeconds = RunGS->GetServerWorldTimeSeconds() + NewRemainingSeconds;
+    RunGS->SetHubUpgradeVoteState(UpdatedState);
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s Hub upgrade vote timer accelerated (all players voted). Connected=%d NewRemaining=%.2f"),
+        UpgradesFlowLogPrefix,
+        ConnectedPlayerCount,
+        NewRemainingSeconds);
+}
+
+int32 AEMRHubGameMode::ResolveWinningUpgradeOfferIndex() const
+{
+    const AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        return INDEX_NONE;
+    }
+
+    const FEMRHubUpgradeVoteState& VoteState = RunGS->GetHubUpgradeVoteState();
+    const int32 OfferCount = VoteState.OfferedUpgrades.Num();
+    if (OfferCount <= 0)
+    {
+        return INDEX_NONE;
+    }
+
+    TArray<int32> LocalVoteCounts = ActiveVoteCounts;
+    if (LocalVoteCounts.Num() != OfferCount)
+    {
+        LocalVoteCounts = VoteState.VoteCounts;
+        LocalVoteCounts.SetNum(OfferCount);
+    }
+
+    int32 TotalVotes = 0;
+    int32 MaxVotes = -1;
+    TArray<int32> TopIndices;
+    TopIndices.Reserve(OfferCount);
+
+    for (int32 OfferIndex = 0; OfferIndex < OfferCount; ++OfferIndex)
+    {
+        const int32 VoteCount = FMath::Max(0, LocalVoteCounts[OfferIndex]);
+        TotalVotes += VoteCount;
+
+        if (VoteCount > MaxVotes)
+        {
+            MaxVotes = VoteCount;
+            TopIndices.Reset();
+            TopIndices.Add(OfferIndex);
+        }
+        else if (VoteCount == MaxVotes)
+        {
+            TopIndices.Add(OfferIndex);
+        }
+    }
+
+    if (TotalVotes <= 0 || TopIndices.IsEmpty())
+    {
+        const int32 RandomFallbackIndex = FMath::RandRange(0, OfferCount - 1);
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s ResolveWinningUpgradeOfferIndex no votes or no top indices -> random index=%d"),
+            UpgradesFlowLogPrefix,
+            RandomFallbackIndex);
+        return RandomFallbackIndex;
+    }
+
+    const int32 RandomTopIndex = FMath::RandRange(0, TopIndices.Num() - 1);
+    const int32 WinningIndex = TopIndices[RandomTopIndex];
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s ResolveWinningUpgradeOfferIndex votes resolved totalVotes=%d maxVotes=%d tiedCount=%d winner=%d"),
+        UpgradesFlowLogPrefix,
+        TotalVotes,
+        MaxVotes,
+        TopIndices.Num(),
+        WinningIndex);
+    return WinningIndex;
+}
+
+void AEMRHubGameMode::ApplyWinningUpgradeAndStartNightShift()
+{
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s ApplyWinningUpgradeAndStartNightShift aborted: RunGS null."), UpgradesFlowLogPrefix);
+        return;
+    }
+
+    const FEMRHubUpgradeVoteState VoteState = RunGS->GetHubUpgradeVoteState();
+    if (VoteState.OfferedUpgrades.IsValidIndex(VoteState.WinningOfferIndex))
+    {
+        if (const UEMRRunUpgradeDefinition* WinningUpgrade = VoteState.OfferedUpgrades[VoteState.WinningOfferIndex])
+        {
+            if (WinningUpgrade->UpgradeTag.IsValid())
+            {
+                UE_LOG(
+                    LogTemp,
+                    Warning,
+                    TEXT("%s ApplyWinningUpgradeAndStartNightShift applying winning upgrade index=%d tag=%s"),
+                    UpgradesFlowLogPrefix,
+                    VoteState.WinningOfferIndex,
+                    *WinningUpgrade->UpgradeTag.ToString());
+                const int32 NewStackCount = RunGS->AddActiveRunUpgradeStack(WinningUpgrade->UpgradeTag, 1);
+                UE_LOG(
+                    LogTemp,
+                    Warning,
+                    TEXT("%s ApplyWinningUpgradeAndStartNightShift applied upgrade tag=%s newStack=%d"),
+                    UpgradesFlowLogPrefix,
+                    *WinningUpgrade->UpgradeTag.ToString(),
+                    NewStackCount);
+            }
+            else
+            {
+                UE_LOG(
+                    LogTemp,
+                    Warning,
+                    TEXT("%s ApplyWinningUpgradeAndStartNightShift winning upgrade has invalid tag. index=%d asset=%s"),
+                    UpgradesFlowLogPrefix,
+                    VoteState.WinningOfferIndex,
+                    *GetNameSafe(WinningUpgrade));
+            }
+        }
+    }
+    else
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s ApplyWinningUpgradeAndStartNightShift invalid winning index=%d offerCount=%d"),
+            UpgradesFlowLogPrefix,
+            VoteState.WinningOfferIndex,
+            VoteState.OfferedUpgrades.Num());
+    }
+
+    RunGS->SetHubDecisionStage(EEMRHubDecisionStage::WaitingNightShiftTravel);
+    SyncRunStateToSubsystem();
+
+    UEMRNightShiftDefinition* NightShiftToStart = PendingNightShiftSelectionForVote;
+    PendingNightShiftSelectionForVote = nullptr;
+    VoteIndexByVoterId.Reset();
+    ActiveVoteCounts.Reset();
+    bHubUpgradeVoteTimerAccelerated = false;
+
+    if (NightShiftToStart)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s ApplyWinningUpgradeAndStartNightShift launching nightshift=%s"),
+            UpgradesFlowLogPrefix,
+            *GetNameSafe(NightShiftToStart));
+        StartNightShift(NightShiftToStart);
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s ApplyWinningUpgradeAndStartNightShift no pending nightshift to start."), UpgradesFlowLogPrefix);
+    }
+}
+
+FString AEMRHubGameMode::BuildStableHubVoterKey(const APlayerState* VoterState) const
+{
+    if (!VoterState)
+    {
+        return FString();
+    }
+
+    const FUniqueNetIdRepl& UniqueNetId = VoterState->GetUniqueId();
+    if (UniqueNetId.IsValid())
+    {
+        return UniqueNetId->ToString();
+    }
+
+    return FString::Printf(TEXT("PlayerState_%s_%p"), *GetNameSafe(VoterState), VoterState);
 }
 
 void AEMRHubGameMode::StartNightShift(UEMRNightShiftDefinition* NightShiftDefinition)

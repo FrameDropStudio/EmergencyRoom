@@ -7,6 +7,11 @@
 #include "GameFramework/PlayerController.h"
 #include "Interaction/EMRInteractableComponent.h"
 
+namespace
+{
+    constexpr TCHAR UpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
+}
+
 AEMRHubTabletActor::AEMRHubTabletActor()
 {
     PrimaryActorTick.bCanEverTick = false;
@@ -69,6 +74,37 @@ void AEMRHubTabletActor::RefreshOwnerPlayer()
     InitializeOwnerPlayer();
 }
 
+void AEMRHubTabletActor::SetTabletWidgetMode(const EEMRHubTabletWidgetMode NewWidgetMode)
+{
+    if (!TabletWidgetComponent || CurrentWidgetMode == NewWidgetMode)
+    {
+        return;
+    }
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s HubTablet switching widget mode %d -> %d"),
+        UpgradesFlowLogPrefix,
+        static_cast<int32>(CurrentWidgetMode),
+        static_cast<int32>(NewWidgetMode));
+    CurrentWidgetMode = NewWidgetMode;
+
+    const TSubclassOf<UUserWidget> DesiredWidgetClass = ResolveWidgetClassForMode(CurrentWidgetMode);
+    if (DesiredWidgetClass && TabletWidgetComponent->GetWidgetClass() != DesiredWidgetClass)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s HubTablet applying widget class %s"),
+            UpgradesFlowLogPrefix,
+            *GetNameSafe(DesiredWidgetClass));
+        TabletWidgetComponent->SetWidgetClass(DesiredWidgetClass);
+        TabletWidgetComponent->InitWidget();
+        InitializeOwnerPlayer();
+    }
+}
+
 void AEMRHubTabletActor::InitializeOwnerPlayer()
 {
     if (!TabletWidgetComponent)
@@ -99,9 +135,21 @@ void AEMRHubTabletActor::InitializeWidgetComponent()
         return;
     }
 
-    if (TabletWidgetClass)
+    if (!NightShiftSelectionWidgetClass && TabletWidgetClass)
     {
-        TabletWidgetComponent->SetWidgetClass(TabletWidgetClass);
+        NightShiftSelectionWidgetClass = TabletWidgetClass;
+    }
+
+    if (const TSubclassOf<UUserWidget> InitialWidgetClass = ResolveWidgetClassForMode(CurrentWidgetMode))
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s HubTablet initialize widget component with mode=%d class=%s"),
+            UpgradesFlowLogPrefix,
+            static_cast<int32>(CurrentWidgetMode),
+            *GetNameSafe(InitialWidgetClass));
+        TabletWidgetComponent->SetWidgetClass(InitialWidgetClass);
     }
 
     if (bOverrideTabletWidgetTransform)
@@ -109,6 +157,29 @@ void AEMRHubTabletActor::InitializeWidgetComponent()
         TabletWidgetComponent->SetRelativeTransform(TabletWidgetRelativeTransform);
     }
     TabletWidgetComponent->InitWidget();
+}
+
+TSubclassOf<UUserWidget> AEMRHubTabletActor::ResolveWidgetClassForMode(const EEMRHubTabletWidgetMode WidgetMode) const
+{
+    switch (WidgetMode)
+    {
+    case EEMRHubTabletWidgetMode::UpgradeVoting:
+        if (UpgradeVoteWidgetClass)
+        {
+            return UpgradeVoteWidgetClass;
+        }
+        break;
+    case EEMRHubTabletWidgetMode::NightShiftSelection:
+    default:
+        break;
+    }
+
+    if (NightShiftSelectionWidgetClass)
+    {
+        return NightShiftSelectionWidgetClass;
+    }
+
+    return TabletWidgetClass;
 }
 
 FGameplayEventData AEMRHubTabletActor::GetInteractionEventData_Implementation(AActor* InterActor) const

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "GameplayTagContainer.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "EMRRunProgressionSubsystem.generated.h"
 
@@ -65,6 +66,12 @@ struct FEMRRunProgressionState
 
     UPROPERTY()
     TArray<TSoftObjectPtr<UEMRNightShiftDefinition>> NextNightShiftsAvailable;
+
+    UPROPERTY()
+    FGameplayTagContainer ActiveRunUpgradeTags;
+
+    UPROPERTY()
+    TMap<FGameplayTag, int32> ActiveRunUpgradeStacks;
 };
 
 UCLASS()

@@ -16,6 +16,7 @@
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "Subsystems/EMRRunProgressionSubsystem.h"
 #include "Subsystems/EMRTreatmentSubsystem.h"
+#include "Framework/EMRHubGameMode.h"
 #include "Framework/EMRNightShiftGameMode.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "UI/Hub/EMRCommonHubNightShiftSelectionWidget.h"
@@ -30,6 +31,8 @@
 
 namespace
 {
+    constexpr TCHAR UpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
+
     FGameplayTag NormalizeReceptionExamTag(const FGameplayTag& ExamTag)
     {
         if (!ExamTag.IsValid())
@@ -576,6 +579,38 @@ void AEMRPlayerController::Server_SelectNightShiftByIndex_Implementation(int32 O
     {
         UE_LOG(LogTemp, Warning, TEXT("[PlayerController] NightShift selection event not handled by GAS."));
     }
+}
+
+void AEMRPlayerController::Server_VoteForHubUpgradeByIndex_Implementation(int32 OfferIndex)
+{
+    if (OfferIndex < 0)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s Server_VoteForHubUpgradeByIndex rejected invalid offer index=%d."), UpgradesFlowLogPrefix, OfferIndex);
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s Server_VoteForHubUpgradeByIndex aborted: world null."), UpgradesFlowLogPrefix);
+        return;
+    }
+
+    AEMRHubGameMode* HubGameMode = World->GetAuthGameMode<AEMRHubGameMode>();
+    if (!HubGameMode)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s Server_VoteForHubUpgradeByIndex aborted: HubGameMode not found."), UpgradesFlowLogPrefix);
+        return;
+    }
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s Server_VoteForHubUpgradeByIndex forwarding vote playerState=%s offerIndex=%d"),
+        UpgradesFlowLogPrefix,
+        *GetNameSafe(PlayerState),
+        OfferIndex);
+    HubGameMode->CastOrUpdateUpgradeVote(PlayerState, OfferIndex);
 }
 
 

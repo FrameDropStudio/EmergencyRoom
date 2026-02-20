@@ -168,6 +168,120 @@ USoundBase* AEMRItemActor::GetPutDownInteractionSound() const
     return ItemData ? ItemData->GetInteractionSound() : nullptr;
 }
 
+void AEMRItemActor::ApplyFilledOverlayToFirstPersonPreview(
+    UStaticMeshComponent* PreviewOverlayMeshComponent,
+    UMaterialInstanceDynamic*& InOutPreviewOverlayMID,
+    UStaticMesh*& InOutCachedPreviewOverlayMesh,
+    UMaterialInterface*& InOutCachedPreviewOverlayMaterial) const
+{
+    if (!PreviewOverlayMeshComponent)
+    {
+        return;
+    }
+
+    UStaticMesh* OverlayMesh = nullptr;
+    UMaterialInterface* OverlayMaterial = nullptr;
+    FTransform OverlayRelativeTransform = FTransform::Identity;
+    FName FillParameterName = NAME_None;
+    float OverlayFillAmount = 0.0f;
+    if (!GetFilledOverlayPreviewData(
+        OverlayMesh,
+        OverlayMaterial,
+        OverlayRelativeTransform,
+        FillParameterName,
+        OverlayFillAmount))
+    {
+        ClearFilledOverlayFirstPersonPreview(
+            PreviewOverlayMeshComponent,
+            InOutPreviewOverlayMID,
+            InOutCachedPreviewOverlayMesh,
+            InOutCachedPreviewOverlayMaterial);
+        return;
+    }
+
+    const bool bMeshChanged = InOutCachedPreviewOverlayMesh != OverlayMesh;
+    if (bMeshChanged)
+    {
+        PreviewOverlayMeshComponent->SetStaticMesh(OverlayMesh);
+        InOutCachedPreviewOverlayMesh = OverlayMesh;
+    }
+
+    const bool bMaterialChanged = InOutCachedPreviewOverlayMaterial != OverlayMaterial;
+    if (bMaterialChanged)
+    {
+        InOutCachedPreviewOverlayMaterial = OverlayMaterial;
+        PreviewOverlayMeshComponent->SetMaterial(0, OverlayMaterial);
+    }
+
+    if (bMeshChanged || bMaterialChanged || !InOutPreviewOverlayMID)
+    {
+        InOutPreviewOverlayMID = PreviewOverlayMeshComponent->CreateDynamicMaterialInstance(0);
+    }
+
+    if (InOutPreviewOverlayMID && FillParameterName != NAME_None)
+    {
+        InOutPreviewOverlayMID->SetScalarParameterValue(
+            FillParameterName,
+            FMath::Clamp(OverlayFillAmount, 0.0f, 1.0f));
+    }
+
+    PreviewOverlayMeshComponent->SetRelativeTransform(OverlayRelativeTransform);
+    PreviewOverlayMeshComponent->SetHiddenInGame(false);
+    PreviewOverlayMeshComponent->SetVisibility(true, true);
+}
+
+void AEMRItemActor::ClearFilledOverlayFirstPersonPreview(
+    UStaticMeshComponent* PreviewOverlayMeshComponent,
+    UMaterialInstanceDynamic*& InOutPreviewOverlayMID,
+    UStaticMesh*& InOutCachedPreviewOverlayMesh,
+    UMaterialInterface*& InOutCachedPreviewOverlayMaterial)
+{
+    if (!PreviewOverlayMeshComponent)
+    {
+        return;
+    }
+
+    PreviewOverlayMeshComponent->SetStaticMesh(nullptr);
+    PreviewOverlayMeshComponent->SetRelativeTransform(FTransform::Identity);
+    PreviewOverlayMeshComponent->SetHiddenInGame(true);
+    PreviewOverlayMeshComponent->SetVisibility(false, true);
+    InOutPreviewOverlayMID = nullptr;
+    InOutCachedPreviewOverlayMesh = nullptr;
+    InOutCachedPreviewOverlayMaterial = nullptr;
+}
+
+bool AEMRItemActor::GetFilledOverlayPreviewData(
+    UStaticMesh*& OutOverlayMesh,
+    UMaterialInterface*& OutOverlayMaterial,
+    FTransform& OutOverlayRelativeTransform,
+    FName& OutFillParameterName,
+    float& OutNormalizedFillAmount) const
+{
+    OutOverlayMesh = nullptr;
+    OutOverlayMaterial = nullptr;
+    OutOverlayRelativeTransform = FTransform::Identity;
+    OutFillParameterName = NAME_None;
+    OutNormalizedFillAmount = 0.0f;
+
+    if (!ItemData || !ItemData->ShouldUseFilledOverlayVisual())
+    {
+        return false;
+    }
+
+    UStaticMesh* OverlayMesh = ItemData->GetFilledOverlayMesh();
+    if (!OverlayMesh)
+    {
+        return false;
+    }
+
+    OutOverlayMesh = OverlayMesh;
+    OutOverlayMaterial = ItemData->GetFilledOverlayMaterial();
+    OutOverlayRelativeTransform = ItemData->GetFilledOverlayRelativeTransform();
+    OutFillParameterName = ItemData->GetFilledOverlayParameterName();
+    OutNormalizedFillAmount = FilledOverlayAmount;
+    return true;
+}
+
 
 bool AEMRItemActor::Pickup(USkeletalMeshComponent* HandMesh)
 {
@@ -258,6 +372,7 @@ void AEMRItemActor::ApplyFilledOverlayVisual()
     }
 
     FilledOverlayMID = nullptr;
+    FilledOverlayAmount = 0.0f;
 
     if (!ItemData || !ItemData->ShouldUseFilledOverlayVisual())
     {
@@ -290,8 +405,27 @@ void AEMRItemActor::ApplyFilledOverlayVisual()
 
     FilledOverlayMID = FilledOverlayMeshComponent->CreateDynamicMaterialInstance(0);
     const FName FillParam = ItemData->GetFilledOverlayParameterName();
+    FilledOverlayAmount = FMath::Clamp(ItemData->GetFilledOverlayAmount(), 0.0f, 1.0f);
     if (FilledOverlayMID && FillParam != NAME_None)
     {
-        FilledOverlayMID->SetScalarParameterValue(FillParam, FMath::Clamp(ItemData->GetFilledOverlayAmount(), 0.0f, 1.0f));
+        FilledOverlayMID->SetScalarParameterValue(FillParam, FilledOverlayAmount);
     }
+}
+
+void AEMRItemActor::SetFilledOverlayAmount(const float NormalizedFillAmount)
+{
+    FilledOverlayAmount = FMath::Clamp(NormalizedFillAmount, 0.0f, 1.0f);
+
+    if (!ItemData || !FilledOverlayMID)
+    {
+        return;
+    }
+
+    const FName FillParam = ItemData->GetFilledOverlayParameterName();
+    if (FillParam == NAME_None)
+    {
+        return;
+    }
+
+    FilledOverlayMID->SetScalarParameterValue(FillParam, FilledOverlayAmount);
 }

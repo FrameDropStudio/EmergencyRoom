@@ -4,6 +4,11 @@
 
 DEFINE_LOG_CATEGORY(LogEMRRunProgression);
 
+namespace
+{
+    constexpr TCHAR UpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
+}
+
 UEMRRunProgressionSubsystem::UEMRRunProgressionSubsystem()
 {
 }
@@ -54,6 +59,17 @@ void UEMRRunProgressionSubsystem::CacheFromGameState(const AEMRNightShiftGameSta
             ResolvedNightShiftDefinitions.Add(NightShift, NightShift);
         }
     }
+
+    CachedState.ActiveRunUpgradeTags = NightShiftGameState->GetActiveRunUpgradeTags();
+    CachedState.ActiveRunUpgradeStacks = NightShiftGameState->GetActiveRunUpgradeStacks();
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s RunProgression CacheFromGameState captured active upgrade tags count=%d tags=%s stackCount=%d"),
+        UpgradesFlowLogPrefix,
+        CachedState.ActiveRunUpgradeTags.Num(),
+        *CachedState.ActiveRunUpgradeTags.ToStringSimple(),
+        CachedState.ActiveRunUpgradeStacks.Num());
 
     bHasCachedState = true;
     UE_LOG(LogTemp, Warning, TEXT("[EndSessionLobbyTrace] RunProgression.CacheFromGameState cached phase=%d failed=%d finalUnlocked=%d cycle=%d nightShift=%d revenue=%.2f quota=%.2f"),
@@ -140,6 +156,30 @@ bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRNightShiftGameState* Nigh
         }
     }
     NightShiftGameState->SetAvailableNextNightShifts(NextNightShifts);
+    if (CachedState.ActiveRunUpgradeStacks.IsEmpty() && CachedState.ActiveRunUpgradeTags.Num() > 0)
+    {
+        TMap<FGameplayTag, int32> FallbackStacks;
+        for (const FGameplayTag& Tag : CachedState.ActiveRunUpgradeTags)
+        {
+            if (Tag.IsValid())
+            {
+                FallbackStacks.Add(Tag, 1);
+            }
+        }
+        NightShiftGameState->SetActiveRunUpgradeStacks(FallbackStacks);
+    }
+    else
+    {
+        NightShiftGameState->SetActiveRunUpgradeStacks(CachedState.ActiveRunUpgradeStacks);
+    }
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s RunProgression ApplyToGameState restored active upgrade tags count=%d tags=%s stackCount=%d"),
+        UpgradesFlowLogPrefix,
+        CachedState.ActiveRunUpgradeTags.Num(),
+        *CachedState.ActiveRunUpgradeTags.ToStringSimple(),
+        CachedState.ActiveRunUpgradeStacks.Num());
 
     UE_LOG(
         LogEMRRunProgression,

@@ -12,6 +12,8 @@ class UEMRInteractableComponent;
 class UEMRCarryableComponent;
 class USoundBase;
 class UMaterialInstanceDynamic;
+class UMaterialInterface;
+class UStaticMesh;
 
 /**
  * World representation of a clinic item that can be picked up / dropped.
@@ -68,12 +70,25 @@ public:
 	UFUNCTION(BlueprintPure, Category = "EMR|Item")
 	FName GetCarrySocketName() const { return GetHandSocketName(); }
 
+    void ApplyFilledOverlayToFirstPersonPreview(
+        UStaticMeshComponent* PreviewOverlayMeshComponent,
+        UMaterialInstanceDynamic*& InOutPreviewOverlayMID,
+        UStaticMesh*& InOutCachedPreviewOverlayMesh,
+        UMaterialInterface*& InOutCachedPreviewOverlayMaterial) const;
+
+    static void ClearFilledOverlayFirstPersonPreview(
+        UStaticMeshComponent* PreviewOverlayMeshComponent,
+        UMaterialInstanceDynamic*& InOutPreviewOverlayMID,
+        UStaticMesh*& InOutCachedPreviewOverlayMesh,
+        UMaterialInterface*& InOutCachedPreviewOverlayMaterial);
+
     virtual USoundBase* GetPickupInteractionSound() const;
     virtual USoundBase* GetPutDownInteractionSound() const;
 
 protected:
     virtual void BeginPlay() override;
     virtual void OnConstruction(const FTransform& Transform) override;
+    void SetFilledOverlayAmount(float NormalizedFillAmount);
 
     UPROPERTY(EditAnywhere, ReplicatedUsing = OnRep_ItemData, BlueprintReadOnly, Category = "EMR|Item", meta = (AllowPrivateAccess = "true"))
     TObjectPtr<const UEMRItemData> ItemData = nullptr;
@@ -91,6 +106,13 @@ protected:
     float Durability = 1.0f;
 
 private:
+    bool GetFilledOverlayPreviewData(
+        UStaticMesh*& OutOverlayMesh,
+        UMaterialInterface*& OutOverlayMaterial,
+        FTransform& OutOverlayRelativeTransform,
+        FName& OutFillParameterName,
+        float& OutNormalizedFillAmount) const;
+
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> StaticMeshComponent = nullptr;
 
@@ -110,4 +132,7 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> FilledOverlayMID = nullptr;
+
+    UPROPERTY(Transient)
+    float FilledOverlayAmount = 0.0f;
 };

@@ -83,6 +83,9 @@ public:
         void Server_SelectNightShiftByIndex(int32 OfferIndex);
 
         UFUNCTION(Server, Reliable)
+        void Server_VoteForHubUpgradeByIndex(int32 OfferIndex);
+
+        UFUNCTION(Server, Reliable)
         void Server_RegenerateSessionInviteCode();
 
 private:

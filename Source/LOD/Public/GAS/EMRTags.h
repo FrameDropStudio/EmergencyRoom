@@ -123,6 +123,7 @@ namespace EMRTags
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(CallWaitingPatient);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(SelectNightShift);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(StopNightShift);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(UseCoffeePitcher);
 
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToSeat);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(TriageSeat);
@@ -193,6 +194,12 @@ namespace EMRTags
 	        	UE_DECLARE_GAMEPLAY_TAG_EXTERN(BusAccident);
 	        }
         }
+    }
+
+    namespace RunUpgrade
+    {
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(CoffeeMachine);
     }
 
 	// ------------------------------------------------------------------------
@@ -430,6 +437,7 @@ namespace EMRTags
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(IntravenousMedication);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oxygen);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(ItemDispenser);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(CoffeeMachine);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(OvertimeStopTerminal);
 	}
 	

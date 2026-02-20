@@ -43,6 +43,7 @@ struct FInputActionValue;
 struct FGameplayAbilityInputBinds;
 enum class EER_RunPhase : uint8;
 enum class EEMRSpecialEventPhase : uint8;
+enum class EEMRHubDecisionStage : uint8;
 
 class UEMRPatientAttributeSet;
 class UEMRAbilitySystemComponent;
@@ -61,6 +62,7 @@ class UWidgetComponent;
 class UStaticMeshComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
+class UStaticMesh;
 class UDecalComponent;
 class UEMRItemPlacementComponent;
 class USoundBase;
@@ -437,6 +439,9 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
     TObjectPtr<UStaticMeshComponent> FirstPersonCarriedItemMesh = nullptr;
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
+    TObjectPtr<UStaticMeshComponent> FirstPersonCarriedItemFilledOverlayMesh = nullptr;
+
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Carry|FirstPerson")
 	TObjectPtr<UWidgetComponent> FirstPersonCarriedItemWidget = nullptr;
 
@@ -554,6 +559,8 @@ void AddGameplayMappingContext() const;
     void StartCarriedItemRefreshTimer();
     void StopCarriedItemRefreshTimer();
     void RefreshFirstPersonCarriedItem();
+    void RefreshFirstPersonCarriedItemFilledOverlay(const AEMRItemActor* CarriedItemActor, bool bShouldShowBaseMesh);
+    void ClearFirstPersonCarriedItemFilledOverlay();
 	void RefreshFirstPersonCarriedItemWidget(AActor* CarriedActor);
     void RefreshFirstPersonTubeDecals(AEMRLabAnalyzerTube* Tube);
     void BuildFirstPersonTubeDecals(AEMRLabAnalyzerTube* Tube);
@@ -569,6 +576,7 @@ void AddGameplayMappingContext() const;
 	void HandleHubTabletRunPhaseChanged(EER_RunPhase NewPhase, EER_RunPhase PreviousPhase);
     void HandleHubTabletPendingTravelChanged();
     void HandleHubTabletSelectionCommittedChanged();
+    void HandleHubTabletDecisionStageChanged(EEMRHubDecisionStage NewStage, EEMRHubDecisionStage PreviousStage);
     bool IsGAInteractInput(EAbilityInputID AbilityInputID) const;
     bool TryHandleActiveGAInteractCancel();
     bool TryHandleGAInteractStopInput(EAbilityInputID AbilityInputID);
@@ -697,6 +705,15 @@ void AddGameplayMappingContext() const;
 	UPROPERTY()
 	TWeakObjectPtr<AActor> CachedFirstPersonWidgetActor;
 
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> FirstPersonCarriedItemFilledOverlayMID = nullptr;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMesh> FirstPersonCarriedItemFilledOverlayCachedMesh = nullptr;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInterface> FirstPersonCarriedItemFilledOverlayCachedMaterial = nullptr;
+
 
     UPROPERTY(Transient)
     TArray<TObjectPtr<UDecalComponent>> FirstPersonTubeDecals;
@@ -733,6 +750,7 @@ void AddGameplayMappingContext() const;
 	FDelegateHandle HubTabletRunPhaseHandle;
 	FDelegateHandle HubTabletPendingTravelHandle;
 	FDelegateHandle HubTabletSelectionCommittedHandle;
+    FDelegateHandle HubTabletDecisionStageHandle;
 	FDelegateHandle WatchOvertimeHandle;
 	FDelegateHandle WatchSpecialEventPhaseHandle;
 

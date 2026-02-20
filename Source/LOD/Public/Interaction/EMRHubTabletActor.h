@@ -11,6 +11,13 @@ class USceneComponent;
 class UUserWidget;
 class UEMRInteractableComponent;
 
+UENUM(BlueprintType)
+enum class EEMRHubTabletWidgetMode : uint8
+{
+    NightShiftSelection UMETA(DisplayName = "NightShift Selection"),
+    UpgradeVoting UMETA(DisplayName = "Upgrade Voting")
+};
+
 UCLASS()
 class LOD_API AEMRHubTabletActor : public AActor, public IEMRInteractableInterface
 {
@@ -27,6 +34,9 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Hub|Tablet")
     void RefreshOwnerPlayer();
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Hub|Tablet")
+    void SetTabletWidgetMode(EEMRHubTabletWidgetMode NewWidgetMode);
 
     UFUNCTION(BlueprintPure, Category = "EMR|Hub|Tablet")
     UWidgetComponent* GetTabletWidgetComponent() const { return TabletWidgetComponent; }
@@ -52,12 +62,23 @@ protected:
     TSubclassOf<UUserWidget> TabletWidgetClass;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Hub|Tablet")
+    TSubclassOf<UUserWidget> NightShiftSelectionWidgetClass;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Hub|Tablet")
+    TSubclassOf<UUserWidget> UpgradeVoteWidgetClass;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Hub|Tablet")
     bool bOverrideTabletWidgetTransform = false;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Hub|Tablet")
     FTransform TabletWidgetRelativeTransform = FTransform::Identity;
 
 private:
+    TSubclassOf<UUserWidget> ResolveWidgetClassForMode(EEMRHubTabletWidgetMode WidgetMode) const;
+
+    UPROPERTY(Transient)
+    EEMRHubTabletWidgetMode CurrentWidgetMode = EEMRHubTabletWidgetMode::NightShiftSelection;
+
     void InitializeOwnerPlayer();
     void InitializeWidgetComponent();
 };

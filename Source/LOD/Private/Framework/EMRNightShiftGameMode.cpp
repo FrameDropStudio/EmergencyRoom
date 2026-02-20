@@ -20,6 +20,7 @@
 #include "Subsystems/EMRTreatmentSubsystem.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "Interaction/EMRBaseMachine.h"
+#include "Interaction/EMRCoffeeMachineActor.h"
 #include "Environment/EMRWaitingRoomArea.h"
 #include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "Environment/EMRWaitingSeatComponent.h"
@@ -34,6 +35,7 @@
 
 namespace
 {
+    constexpr TCHAR UpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
     constexpr float DefaultReputationPenalty = 5.0f;
 
     void AddCountForSplit(const bool bOvertimeSplit, int32& BeforeOvertimeCounter, int32& AfterOvertimeCounter)
@@ -169,6 +171,8 @@ void AEMRNightShiftGameMode::BeginPlay()
     RegisterReputationListener();
 
     HandleRestoredRunState();
+    ApplyRunUpgradesToNightShiftActors();
+    ValidateCoffeeMachinePlacementForActiveUpgrade();
 }
 
 void AEMRNightShiftGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -1105,6 +1109,113 @@ void AEMRNightShiftGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinit
     }
 
     ScheduleSpecialEvent(NightShiftDefinition);
+}
+
+void AEMRNightShiftGameMode::ApplyRunUpgradesToNightShiftActors()
+{
+    if (!HasAuthority())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ApplyRunUpgradesToNightShiftActors ignored: no authority."), UpgradesFlowLogPrefix);
+        return;
+    }
+
+    const AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ApplyRunUpgradesToNightShiftActors aborted: RunGS missing."), UpgradesFlowLogPrefix);
+        return;
+    }
+
+    const int32 CoffeeUpgradeStackCount = RunGS->GetActiveRunUpgradeStackCount(EMRTags::RunUpgrade::CoffeeMachine);
+    int32 CoffeeMachineCount = 0;
+    int32 EnabledCoffeeMachineCount = 0;
+    for (TActorIterator<AEMRCoffeeMachineActor> It(GetWorld()); It; ++It)
+    {
+        AEMRCoffeeMachineActor* CoffeeMachine = *It;
+        if (!CoffeeMachine)
+        {
+            continue;
+        }
+
+        ++CoffeeMachineCount;
+        const bool bShouldEnableMachine = CoffeeUpgradeStackCount >= CoffeeMachine->GetRequiredUpgradeStackCount();
+        CoffeeMachine->SetCoffeeMachineEnabledByUpgrade(bShouldEnableMachine);
+        if (bShouldEnableMachine)
+        {
+            ++EnabledCoffeeMachineCount;
+        }
+    }
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s NightShiftGameMode ApplyRunUpgradesToNightShiftActors coffeeUpgradeStacks=%d machineCount=%d enabledMachineCount=%d"),
+        UpgradesFlowLogPrefix,
+        CoffeeUpgradeStackCount,
+        CoffeeMachineCount,
+        EnabledCoffeeMachineCount);
+}
+
+void AEMRNightShiftGameMode::ValidateCoffeeMachinePlacementForActiveUpgrade() const
+{
+    if (!HasAuthority())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ValidateCoffeeMachinePlacement ignored: no authority."), UpgradesFlowLogPrefix);
+        return;
+    }
+
+    const AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    const int32 CoffeeUpgradeStackCount = RunGS ? RunGS->GetActiveRunUpgradeStackCount(EMRTags::RunUpgrade::CoffeeMachine) : 0;
+    if (!RunGS || CoffeeUpgradeStackCount <= 0)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s NightShiftGameMode ValidateCoffeeMachinePlacement skipped RunGS=%s coffeeUpgradeStacks=%d"),
+            UpgradesFlowLogPrefix,
+            *GetNameSafe(RunGS),
+            CoffeeUpgradeStackCount);
+        return;
+    }
+
+    int32 CoffeeMachineCount = 0;
+    for (TActorIterator<AEMRCoffeeMachineActor> It(GetWorld()); It; ++It)
+    {
+        if (*It)
+        {
+            ++CoffeeMachineCount;
+        }
+    }
+
+    if (CoffeeMachineCount == 0)
+    {
+        UE_LOG(
+            LogTemp,
+            Error,
+            TEXT("[Upgrade][Coffee] Content bug: Run has coffee upgrade active but this map contains no coffee machine placement. Map=%s"),
+            *GetWorld()->GetMapName());
+    }
+    else if (CoffeeMachineCount < CoffeeUpgradeStackCount)
+    {
+        UE_LOG(
+            LogTemp,
+            Error,
+            TEXT("[Upgrade][Coffee] Content bug: Coffee upgrade stacks exceed machine placements. Stacks=%d Placements=%d Map=%s"),
+            CoffeeUpgradeStackCount,
+            CoffeeMachineCount,
+            *GetWorld()->GetMapName());
+    }
+    else
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s NightShiftGameMode ValidateCoffeeMachinePlacement success machineCount=%d stacks=%d map=%s"),
+            UpgradesFlowLogPrefix,
+            CoffeeMachineCount,
+            CoffeeUpgradeStackCount,
+            *GetWorld()->GetMapName());
+    }
 }
 
 bool AEMRNightShiftGameMode::IsSpecialEventDifficultyEligible(const EEMRNightShiftDifficultyTier DifficultyTier) const

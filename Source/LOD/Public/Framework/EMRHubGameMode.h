@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 #include "GameFramework/GameModeBase.h"
 #include "EMRHubGameMode.generated.h"
 
@@ -17,6 +18,7 @@ class AEMRHubGameState;
 class AEMRHubPlayerSlot;
 class AController;
 class APlayerState;
+class UEMRRunUpgradeDefinition;
 enum class EER_RunPhase : uint8;
 
 /**
@@ -41,6 +43,8 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|Server")
     void StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift);
 
+    void CastOrUpdateUpgradeVote(APlayerState* VoterState, int32 OfferIndex);
+
     virtual UClass* GetDefaultPawnClassForController_Implementation(AController* InController) override;
 
 protected:
@@ -55,6 +59,13 @@ protected:
 
     /** Build the list of available NightShifts for the next selection in the hub. */
     void PrepareNextNightShiftSelection();
+
+    void StartHubUpgradeVote(UEMRNightShiftDefinition* SelectedNightShift);
+    void HandleHubUpgradeVoteTimerExpired();
+    int32 ResolveWinningUpgradeOfferIndex() const;
+    void TryAccelerateHubUpgradeVoteTimerIfAllConnectedPlayersVoted();
+    void ApplyWinningUpgradeAndStartNightShift();
+    FString BuildStableHubVoterKey(const APlayerState* VoterState) const;
 
     void StartNightShift(UEMRNightShiftDefinition* NightShiftDefinition);
     bool TravelToNightShiftLevel(UEMRNightShiftDefinition* NightShiftDefinition);
@@ -88,6 +99,12 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="EMR|Players")
     TSoftObjectPtr<UEMRLobbyCharacterCatalog> PlayerCharacterCatalog;
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Config|Upgrades")
+    TArray<TSoftObjectPtr<UEMRRunUpgradeDefinition>> RunUpgradePool;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Config|Upgrades", meta = (ClampMin = "1.0"))
+    float HubUpgradeVoteDurationSeconds = 20.0f;
+
     UPROPERTY(EditDefaultsOnly, Category="EMR|Travel")
     TSoftObjectPtr<UWorld> EndSessionHubLevel;
 
@@ -112,7 +129,18 @@ private:
     UPROPERTY()
     mutable TWeakObjectPtr<const UEMRLobbyCharacterCatalog> CachedPlayerCharacterCatalog;
 
+    UPROPERTY()
+    TObjectPtr<UEMRNightShiftDefinition> PendingNightShiftSelectionForVote = nullptr;
+
+    UPROPERTY()
+    TMap<FString, int32> VoteIndexByVoterId;
+
+    UPROPERTY()
+    TArray<int32> ActiveVoteCounts;
+
     FTimerHandle EndSessionReturnTimerHandle;
+    FTimerHandle HubUpgradeVoteTimerHandle;
     bool bEndSessionReturnPending = false;
+    bool bHubUpgradeVoteTimerAccelerated = false;
 };
 

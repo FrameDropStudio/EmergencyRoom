@@ -18,6 +18,11 @@
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 
+namespace
+{
+    constexpr TCHAR UpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
+}
+
 
 AEMRNightShiftGameState::AEMRNightShiftGameState()
 {
@@ -204,6 +209,9 @@ void AEMRNightShiftGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
     DOREPLIFETIME(ThisClass, NextNightShiftsAvailable);
     DOREPLIFETIME(ThisClass, bNightShiftSelectionLocked);
     DOREPLIFETIME(ThisClass, bNightShiftSelectionCommitted);
+    DOREPLIFETIME(ThisClass, HubDecisionStage);
+    DOREPLIFETIME(ThisClass, HubUpgradeVoteState);
+    DOREPLIFETIME(ThisClass, ActiveRunUpgradeTags);
     DOREPLIFETIME(ThisClass, PendingTravelURL);
     DOREPLIFETIME(ThisClass, SessionInviteCode);
 
@@ -261,6 +269,26 @@ TArray<UEMRNightShiftDefinition*> AEMRNightShiftGameState::GetAvailableNextNight
     }
 
     return Result;
+}
+
+bool AEMRNightShiftGameState::HasActiveRunUpgradeTag(const FGameplayTag UpgradeTag) const
+{
+    return GetActiveRunUpgradeStackCount(UpgradeTag) > 0;
+}
+
+int32 AEMRNightShiftGameState::GetActiveRunUpgradeStackCount(const FGameplayTag UpgradeTag) const
+{
+    if (!UpgradeTag.IsValid())
+    {
+        return 0;
+    }
+
+    if (const int32* FoundStack = ActiveRunUpgradeStacks.Find(UpgradeTag))
+    {
+        return FMath::Max(0, *FoundStack);
+    }
+
+    return ActiveRunUpgradeTags.HasTagExact(UpgradeTag) ? 1 : 0;
 }
 
 
@@ -762,6 +790,181 @@ void AEMRNightShiftGameState::SetNightShiftSelectionCommitted(bool bCommitted)
         OnRep_NightShiftSelectionCommitted();
 }
 
+void AEMRNightShiftGameState::SetHubDecisionStage(const EEMRHubDecisionStage NewStage)
+{
+    if (!HasAuthority())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s GameState SetHubDecisionStage ignored: no authority."), UpgradesFlowLogPrefix);
+        return;
+    }
+
+    if (HubDecisionStage == NewStage)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s GameState SetHubDecisionStage no-op stage=%d"),
+            UpgradesFlowLogPrefix,
+            static_cast<int32>(NewStage));
+        return;
+    }
+
+    const EEMRHubDecisionStage PreviousStage = HubDecisionStage;
+    HubDecisionStage = NewStage;
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s GameState SetHubDecisionStage changed %d -> %d"),
+        UpgradesFlowLogPrefix,
+        static_cast<int32>(PreviousStage),
+        static_cast<int32>(NewStage));
+    OnRep_HubDecisionStage(PreviousStage);
+}
+
+void AEMRNightShiftGameState::SetHubUpgradeVoteState(const FEMRHubUpgradeVoteState& NewState)
+{
+    if (!HasAuthority())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s GameState SetHubUpgradeVoteState ignored: no authority."), UpgradesFlowLogPrefix);
+        return;
+    }
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s GameState SetHubUpgradeVoteState offers=%d votes=%d active=%d winner=%d voteEnd=%.2f"),
+        UpgradesFlowLogPrefix,
+        NewState.OfferedUpgrades.Num(),
+        NewState.VoteCounts.Num(),
+        NewState.bVoteActive ? 1 : 0,
+        NewState.WinningOfferIndex,
+        NewState.VoteEndServerTimeSeconds);
+    HubUpgradeVoteState = NewState;
+    OnRep_HubUpgradeVoteState();
+}
+
+void AEMRNightShiftGameState::SetActiveRunUpgradeTags(const FGameplayTagContainer& NewTags)
+{
+    if (!HasAuthority())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s GameState SetActiveRunUpgradeTags ignored: no authority."), UpgradesFlowLogPrefix);
+        return;
+    }
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s GameState SetActiveRunUpgradeTags count=%d tags=%s"),
+        UpgradesFlowLogPrefix,
+        NewTags.Num(),
+        *NewTags.ToStringSimple());
+    ActiveRunUpgradeStacks.Reset();
+    for (const FGameplayTag& Tag : NewTags)
+    {
+        if (Tag.IsValid())
+        {
+            ActiveRunUpgradeStacks.Add(Tag, 1);
+        }
+    }
+
+    RebuildActiveRunUpgradeTagsFromStacks();
+    OnRep_ActiveRunUpgradeStacks();
+    OnRep_ActiveRunUpgradeTags();
+}
+
+void AEMRNightShiftGameState::SetActiveRunUpgradeStacks(const TMap<FGameplayTag, int32>& NewStacks)
+{
+    if (!HasAuthority())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s GameState SetActiveRunUpgradeStacks ignored: no authority."), UpgradesFlowLogPrefix);
+        return;
+    }
+
+    ActiveRunUpgradeStacks.Reset();
+    for (const TPair<FGameplayTag, int32>& StackPair : NewStacks)
+    {
+        if (StackPair.Key.IsValid() && StackPair.Value > 0)
+        {
+            ActiveRunUpgradeStacks.Add(StackPair.Key, StackPair.Value);
+        }
+    }
+
+    RebuildActiveRunUpgradeTagsFromStacks();
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s GameState SetActiveRunUpgradeStacks count=%d tags=%s"),
+        UpgradesFlowLogPrefix,
+        ActiveRunUpgradeStacks.Num(),
+        *ActiveRunUpgradeTags.ToStringSimple());
+    OnRep_ActiveRunUpgradeStacks();
+    OnRep_ActiveRunUpgradeTags();
+}
+
+bool AEMRNightShiftGameState::AddActiveRunUpgradeTag(const FGameplayTag UpgradeTag)
+{
+    if (!HasAuthority() || !UpgradeTag.IsValid())
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s GameState AddActiveRunUpgradeTag rejected auth=%d tagValid=%d"),
+            UpgradesFlowLogPrefix,
+            HasAuthority() ? 1 : 0,
+            UpgradeTag.IsValid() ? 1 : 0);
+        return false;
+    }
+
+    const int32 PreviousStack = GetActiveRunUpgradeStackCount(UpgradeTag);
+    const int32 NewStack = AddActiveRunUpgradeStack(UpgradeTag, 1);
+    return PreviousStack <= 0 && NewStack > 0;
+}
+
+int32 AEMRNightShiftGameState::AddActiveRunUpgradeStack(const FGameplayTag UpgradeTag, const int32 StackDelta)
+{
+    if (!HasAuthority() || !UpgradeTag.IsValid() || StackDelta <= 0)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s GameState AddActiveRunUpgradeStack rejected auth=%d tagValid=%d delta=%d"),
+            UpgradesFlowLogPrefix,
+            HasAuthority() ? 1 : 0,
+            UpgradeTag.IsValid() ? 1 : 0,
+            StackDelta);
+        return 0;
+    }
+
+    int32& StackCount = ActiveRunUpgradeStacks.FindOrAdd(UpgradeTag);
+    StackCount = FMath::Max(0, StackCount) + StackDelta;
+    RebuildActiveRunUpgradeTagsFromStacks();
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s GameState AddActiveRunUpgradeStack tag=%s delta=%d newStack=%d"),
+        UpgradesFlowLogPrefix,
+        *UpgradeTag.ToString(),
+        StackDelta,
+        StackCount);
+    OnRep_ActiveRunUpgradeStacks();
+    OnRep_ActiveRunUpgradeTags();
+    return StackCount;
+}
+
+void AEMRNightShiftGameState::RebuildActiveRunUpgradeTagsFromStacks()
+{
+    ActiveRunUpgradeTags.Reset();
+    for (const TPair<FGameplayTag, int32>& StackPair : ActiveRunUpgradeStacks)
+    {
+        if (StackPair.Key.IsValid() && StackPair.Value > 0)
+        {
+            ActiveRunUpgradeTags.AddTag(StackPair.Key);
+        }
+    }
+}
+
 void AEMRNightShiftGameState::SetPendingTravelURL(const FString& NewURL)
 {
 	if (!HasAuthority())
@@ -874,6 +1077,67 @@ void AEMRNightShiftGameState::OnRep_NightShiftSelectionCommitted()
 {
         UE_LOG(LogTemp, Log, TEXT("[NightShiftGameState] OnRep_NightShiftSelectionCommitted - Committed=%s"), bNightShiftSelectionCommitted ? TEXT("true") : TEXT("false"));
         NightShiftSelectionCommittedDelegate.Broadcast();
+}
+
+void AEMRNightShiftGameState::OnRep_HubDecisionStage(const EEMRHubDecisionStage PreviousStage)
+{
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s GameState OnRep_HubDecisionStage %d -> %d"),
+        UpgradesFlowLogPrefix,
+        static_cast<int32>(PreviousStage),
+        static_cast<int32>(HubDecisionStage));
+    HubDecisionStageChangedDelegate.Broadcast(HubDecisionStage, PreviousStage);
+}
+
+void AEMRNightShiftGameState::OnRep_HubUpgradeVoteState()
+{
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s GameState OnRep_HubUpgradeVoteState offers=%d votes=%d active=%d winner=%d voteEnd=%.2f"),
+        UpgradesFlowLogPrefix,
+        HubUpgradeVoteState.OfferedUpgrades.Num(),
+        HubUpgradeVoteState.VoteCounts.Num(),
+        HubUpgradeVoteState.bVoteActive ? 1 : 0,
+        HubUpgradeVoteState.WinningOfferIndex,
+        HubUpgradeVoteState.VoteEndServerTimeSeconds);
+    HubUpgradeVoteStateChangedDelegate.Broadcast();
+}
+
+void AEMRNightShiftGameState::OnRep_ActiveRunUpgradeTags()
+{
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s GameState OnRep_ActiveRunUpgradeTags count=%d tags=%s"),
+        UpgradesFlowLogPrefix,
+        ActiveRunUpgradeTags.Num(),
+        *ActiveRunUpgradeTags.ToStringSimple());
+    ActiveRunUpgradeTagsChangedDelegate.Broadcast();
+}
+
+void AEMRNightShiftGameState::OnRep_ActiveRunUpgradeStacks()
+{
+    FString StackLog;
+    for (const TPair<FGameplayTag, int32>& StackPair : ActiveRunUpgradeStacks)
+    {
+        if (!StackLog.IsEmpty())
+        {
+            StackLog += TEXT(", ");
+        }
+
+        StackLog += FString::Printf(TEXT("%s=%d"), *StackPair.Key.ToString(), StackPair.Value);
+    }
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s GameState OnRep_ActiveRunUpgradeStacks count=%d stacks=[%s]"),
+        UpgradesFlowLogPrefix,
+        ActiveRunUpgradeStacks.Num(),
+        StackLog.IsEmpty() ? TEXT("<none>") : *StackLog);
 }
 
 void AEMRNightShiftGameState::OnRep_PendingTravelURL()
