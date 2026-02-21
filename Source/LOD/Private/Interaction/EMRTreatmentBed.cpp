@@ -4,6 +4,7 @@
 #include "Subsystems/EMRTreatmentSubsystem.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Patient/EMRAIController.h"
+#include "Framework/EMRNightShiftGameState.h"
 #include "Components/ArrowComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -61,6 +62,7 @@ void AEMRTreatmentBed::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty
 
 	DOREPLIFETIME(AEMRTreatmentBed, CurrentPatient);
 	DOREPLIFETIME(AEMRTreatmentBed, AttachedPatient);
+    DOREPLIFETIME(AEMRTreatmentBed, bTreatmentBedEnabledByUpgrade);
 }
 
 
@@ -68,12 +70,24 @@ void AEMRTreatmentBed::BeginPlay()
 {
     Super::BeginPlay();
 
+    const bool bUsesUpgradeGate = RequiredUpgradeTag.IsValid();
     if (HasAuthority())
     {
-        TreatmentSubsystem = GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>();
-        if (TreatmentSubsystem)
+        TreatmentSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>() : nullptr;
+        if (bUsesUpgradeGate)
         {
-            TreatmentSubsystem->RegisterTreatmentBed(this);
+            const AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr;
+            const int32 CurrentUpgradeStackCount = RunGS ? RunGS->GetActiveRunUpgradeStackCount(RequiredUpgradeTag) : 0;
+            bTreatmentBedEnabledByUpgrade = CurrentUpgradeStackCount >= GetRequiredUpgradeStackCount();
+        }
+        else
+        {
+            bTreatmentBedEnabledByUpgrade = true;
+        }
+
+        if (bTreatmentBedEnabledByUpgrade)
+        {
+            RegisterWithTreatmentSubsystemIfNeeded();
         }
 
         if (PatientAttachTrigger)
@@ -91,14 +105,20 @@ void AEMRTreatmentBed::BeginPlay()
             PatientFolder->ClearAssignedPatient();
         }
     }
+    else if (bUsesUpgradeGate)
+    {
+        bTreatmentBedEnabledByUpgrade = false;
+    }
+
+    ApplyTreatmentBedEnabledState();
 }
 
 
 void AEMRTreatmentBed::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-    if (HasAuthority() && TreatmentSubsystem)
+    if (HasAuthority())
     {
-        TreatmentSubsystem->UnregisterTreatmentBed(this);
+        UnregisterFromTreatmentSubsystemIfNeeded();
     }
 
     Super::EndPlay(EndPlayReason);
@@ -160,12 +180,48 @@ void AEMRTreatmentBed::ReleasePatient()
     CurrentPatient = nullptr;
 
     // Notify subsystem
-    if (TreatmentSubsystem)
+    if (TreatmentSubsystem && bTreatmentBedRegisteredWithSubsystem)
     {
         TreatmentSubsystem->OnBedFreed(this);
     }
 
     UE_LOG(LogTemp, Log, TEXT("[EMRPatientLeave] Bed ReleasePatient end. Bed=%s"), *GetNameSafe(this));
+}
+
+void AEMRTreatmentBed::SetTreatmentBedEnabledByUpgrade(const bool bEnabled)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (bTreatmentBedEnabledByUpgrade == bEnabled)
+    {
+        if (bTreatmentBedEnabledByUpgrade)
+        {
+            RegisterWithTreatmentSubsystemIfNeeded();
+        }
+        else
+        {
+            UnregisterFromTreatmentSubsystemIfNeeded();
+        }
+        ApplyTreatmentBedEnabledState();
+        return;
+    }
+
+    bTreatmentBedEnabledByUpgrade = bEnabled;
+    if (bTreatmentBedEnabledByUpgrade)
+    {
+        RegisterWithTreatmentSubsystemIfNeeded();
+    }
+    else
+    {
+        UnregisterFromTreatmentSubsystemIfNeeded();
+        ClearAssignedPatientWithoutFreeNotification();
+    }
+
+    ApplyTreatmentBedEnabledState();
+    ForceNetUpdate();
 }
 
 
@@ -219,6 +275,11 @@ void AEMRTreatmentBed::OnRep_CurrentPatient()
 void AEMRTreatmentBed::OnRep_AttachedPatient()
 {
     HandleAttachedPatientChanged();
+}
+
+void AEMRTreatmentBed::OnRep_TreatmentBedEnabledByUpgrade()
+{
+    ApplyTreatmentBedEnabledState();
 }
 
 void AEMRTreatmentBed::HandleAttachTriggerOverlap(
@@ -511,4 +572,86 @@ void AEMRTreatmentBed::Multicast_PlayPatientLayMontage_Implementation(AEMRPatien
 void AEMRTreatmentBed::Multicast_StopPatientLayMontage_Implementation(AEMRPatient* Patient)
 {
     StopPatientLayMontageFor(Patient);
+}
+
+void AEMRTreatmentBed::ApplyTreatmentBedEnabledState()
+{
+    SetActorHiddenInGame(!bTreatmentBedEnabledByUpgrade);
+    SetActorEnableCollision(bTreatmentBedEnabledByUpgrade);
+
+    if (BedMesh)
+    {
+        BedMesh->SetCollisionEnabled(bTreatmentBedEnabledByUpgrade ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+    }
+
+    if (PatientAttachTrigger)
+    {
+        PatientAttachTrigger->SetCollisionEnabled(bTreatmentBedEnabledByUpgrade ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+    }
+
+    if (TreatmentScreenComponent)
+    {
+        TreatmentScreenComponent->SetVisibility(bTreatmentBedEnabledByUpgrade, true);
+    }
+
+    if (PatientFolder)
+    {
+        PatientFolder->SetActorHiddenInGame(!bTreatmentBedEnabledByUpgrade);
+        PatientFolder->SetActorEnableCollision(bTreatmentBedEnabledByUpgrade);
+    }
+}
+
+void AEMRTreatmentBed::RegisterWithTreatmentSubsystemIfNeeded()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (!TreatmentSubsystem)
+    {
+        TreatmentSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRTreatmentSubsystem>() : nullptr;
+    }
+
+    if (TreatmentSubsystem && !bTreatmentBedRegisteredWithSubsystem)
+    {
+        TreatmentSubsystem->RegisterTreatmentBed(this);
+        bTreatmentBedRegisteredWithSubsystem = true;
+    }
+}
+
+void AEMRTreatmentBed::UnregisterFromTreatmentSubsystemIfNeeded()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (TreatmentSubsystem && bTreatmentBedRegisteredWithSubsystem)
+    {
+        TreatmentSubsystem->UnregisterTreatmentBed(this);
+        bTreatmentBedRegisteredWithSubsystem = false;
+    }
+}
+
+void AEMRTreatmentBed::ClearAssignedPatientWithoutFreeNotification()
+{
+    if (!HasAuthority() || !CurrentPatient)
+    {
+        return;
+    }
+
+    UE_LOG(LogTemp, Warning, TEXT("[TreatmentBedUpgrade] Clearing patient without free notification. Bed=%s Patient=%s"),
+        *GetNameSafe(this),
+        *GetNameSafe(CurrentPatient));
+
+    DetachPatientFromBed(CurrentPatient);
+
+    if (PatientFolder)
+    {
+        PatientFolder->ClearAssignedPatient();
+        PatientFolder->ReturnToAnchor();
+    }
+
+    CurrentPatient = nullptr;
 }

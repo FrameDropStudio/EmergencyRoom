@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "GameplayTagContainer.h"
 #include "TimerManager.h"
 #include "EMRTreatmentBed.generated.h"
 
@@ -46,6 +47,15 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "EMR|Treatment")
 	void ReleasePatient();
+
+	UFUNCTION(BlueprintCallable, Category = "EMR|Treatment|Upgrade")
+	void SetTreatmentBedEnabledByUpgrade(bool bEnabled);
+
+	UFUNCTION(BlueprintPure, Category = "EMR|Treatment|Upgrade")
+	int32 GetRequiredUpgradeStackCount() const { return FMath::Max(RequiredUpgradeStackCount, 1); }
+
+	UFUNCTION(BlueprintPure, Category = "EMR|Treatment|Upgrade")
+	FGameplayTag GetRequiredUpgradeTag() const { return RequiredUpgradeTag; }
 	
 	UFUNCTION(BlueprintCallable, Category = "EMR|Machine")
 	FVector GetPatientWaitPointLocation() const;
@@ -90,8 +100,19 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Treatment|Patient")
 	FName PatientMeshComponentTag = NAME_None;
 
+	UPROPERTY(EditAnywhere, Category = "EMR|Treatment|Upgrade", meta = (Categories = "EMR.RunUpgrade"))
+	FGameplayTag RequiredUpgradeTag;
+
+	UPROPERTY(EditAnywhere, Category = "EMR|Treatment|Upgrade", meta = (ClampMin = "1"))
+	int32 RequiredUpgradeStackCount = 1;
+
 	
 private:
+	void ApplyTreatmentBedEnabledState();
+	void RegisterWithTreatmentSubsystemIfNeeded();
+	void UnregisterFromTreatmentSubsystemIfNeeded();
+	void ClearAssignedPatientWithoutFreeNotification();
+
 	void UpdateScreenDisplay();
 	void AttachPatientToBed(AEMRPatient* Patient);
 	void DetachPatientFromBed(AEMRPatient* Patient);
@@ -121,6 +142,9 @@ private:
 
 	UFUNCTION()
 	void OnRep_AttachedPatient();
+
+	UFUNCTION()
+	void OnRep_TreatmentBedEnabledByUpgrade();
 	
 	UPROPERTY(ReplicatedUsing = OnRep_CurrentPatient)
 	TObjectPtr<AEMRPatient> CurrentPatient;
@@ -130,6 +154,11 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UEMRTreatmentSubsystem> TreatmentSubsystem;
+
+	UPROPERTY(ReplicatedUsing = OnRep_TreatmentBedEnabledByUpgrade)
+	bool bTreatmentBedEnabledByUpgrade = true;
+
+	bool bTreatmentBedRegisteredWithSubsystem = false;
 
 	UPROPERTY()
 	TObjectPtr<UEMRPatientUIController> PatientUIController;

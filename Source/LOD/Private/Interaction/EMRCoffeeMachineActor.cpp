@@ -15,7 +15,7 @@
 
 namespace
 {
-    constexpr TCHAR UpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
+    constexpr TCHAR CoffeeMachineUpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
 }
 
 AEMRCoffeeMachineActor::AEMRCoffeeMachineActor()
@@ -57,7 +57,7 @@ void AEMRCoffeeMachineActor::BeginPlay()
             LogTemp,
             Warning,
             TEXT("%s CoffeeMachine BeginPlay authority. ShouldEnable=%d RequiredTag=%s Stack=%d RequiredStack=%d"),
-            UpgradesFlowLogPrefix,
+            CoffeeMachineUpgradesFlowLogPrefix,
             bShouldEnable ? 1 : 0,
             *RequiredUpgradeTag.ToString(),
             UpgradeStackCount,
@@ -122,7 +122,7 @@ bool AEMRCoffeeMachineActor::TryDockPitcher(AEMRPlayerCharacter* Player, AEMRCof
             LogTemp,
             Warning,
             TEXT("%s CoffeeMachine TryDockPitcher rejected auth=%d enabled=%d player=%s pitcher=%s ownedPitcher=%s"),
-            UpgradesFlowLogPrefix,
+            CoffeeMachineUpgradesFlowLogPrefix,
             HasAuthority() ? 1 : 0,
             bCoffeeMachineEnabledByUpgrade ? 1 : 0,
             *GetNameSafe(Player),
@@ -133,11 +133,11 @@ bool AEMRCoffeeMachineActor::TryDockPitcher(AEMRPlayerCharacter* Player, AEMRCof
 
     if (!PitcherActor->IsCarriedBy(Player))
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine TryDockPitcher rejected: pitcher is not carried by player."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine TryDockPitcher rejected: pitcher is not carried by player."), CoffeeMachineUpgradesFlowLogPrefix);
         return false;
     }
 
-    UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine TryDockPitcher accepted. Returning pitcher to anchor."), UpgradesFlowLogPrefix);
+    UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine TryDockPitcher accepted. Returning pitcher to anchor."), CoffeeMachineUpgradesFlowLogPrefix);
     PitcherActor->ReturnToAnchor();
     return true;
 }
@@ -148,7 +148,7 @@ bool AEMRCoffeeMachineActor::TryStartBrew(AEMRPlayerCharacter* Player)
         LogTemp,
         Warning,
         TEXT("%s CoffeeMachine TryStartBrew requested by player=%s"),
-        UpgradesFlowLogPrefix,
+        CoffeeMachineUpgradesFlowLogPrefix,
         *GetNameSafe(Player));
 
     if (!HasAuthority() || !bCoffeeMachineEnabledByUpgrade)
@@ -157,7 +157,7 @@ bool AEMRCoffeeMachineActor::TryStartBrew(AEMRPlayerCharacter* Player)
             LogTemp,
             Warning,
             TEXT("%s CoffeeMachine TryStartBrew ignored auth=%d enabled=%d"),
-            UpgradesFlowLogPrefix,
+            CoffeeMachineUpgradesFlowLogPrefix,
             HasAuthority() ? 1 : 0,
             bCoffeeMachineEnabledByUpgrade ? 1 : 0);
         return false;
@@ -170,19 +170,19 @@ bool AEMRCoffeeMachineActor::TryStartBrew(AEMRPlayerCharacter* Player)
 
     if (!OwnedPitcher)
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine TryStartBrew aborted: no owned pitcher."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine TryStartBrew aborted: no owned pitcher."), CoffeeMachineUpgradesFlowLogPrefix);
         return false;
     }
 
     if (OwnedPitcher->IsCurrentlyCarried())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine TryStartBrew rejected: pitcher is currently carried."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine TryStartBrew rejected: pitcher is currently carried."), CoffeeMachineUpgradesFlowLogPrefix);
         return false;
     }
 
     if (OwnedPitcher->IsBrewing())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine TryStartBrew ignored: pitcher already brewing."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine TryStartBrew ignored: pitcher already brewing."), CoffeeMachineUpgradesFlowLogPrefix);
         return false;
     }
 
@@ -191,17 +191,17 @@ bool AEMRCoffeeMachineActor::TryStartBrew(AEMRPlayerCharacter* Player)
     {
         if (OwnedPitcher->StartBrewFill(BrewFillDurationSeconds))
         {
-            UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine brew started. Duration=%.2f"), UpgradesFlowLogPrefix, BrewFillDurationSeconds);
+            UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine brew started. Duration=%.2f"), CoffeeMachineUpgradesFlowLogPrefix, BrewFillDurationSeconds);
             UpdateMachineVisibilityTraceResponse();
             UpdateBrewLoopAudioState();
             return true;
         }
 
-        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine brew did not start (pitcher rejected)."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine brew did not start (pitcher rejected)."), CoffeeMachineUpgradesFlowLogPrefix);
         return false;
     }
 
-    UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine brew ignored: pitcher already full."), UpgradesFlowLogPrefix);
+    UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine brew ignored: pitcher already full."), CoffeeMachineUpgradesFlowLogPrefix);
     return false;
 }
 
@@ -221,7 +221,7 @@ void AEMRCoffeeMachineActor::SetCoffeeMachineEnabledByUpgrade(bool bEnabled)
 {
     if (!HasAuthority())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine SetEnabled ignored: no authority."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine SetEnabled ignored: no authority."), CoffeeMachineUpgradesFlowLogPrefix);
         return;
     }
 
@@ -231,7 +231,7 @@ void AEMRCoffeeMachineActor::SetCoffeeMachineEnabledByUpgrade(bool bEnabled)
             LogTemp,
             Warning,
             TEXT("%s CoffeeMachine SetEnabled no-op enabled=%d pitcher=%s"),
-            UpgradesFlowLogPrefix,
+            CoffeeMachineUpgradesFlowLogPrefix,
             bEnabled ? 1 : 0,
             *GetNameSafe(OwnedPitcher));
         if (bCoffeeMachineEnabledByUpgrade && !OwnedPitcher)
@@ -249,7 +249,7 @@ void AEMRCoffeeMachineActor::SetCoffeeMachineEnabledByUpgrade(bool bEnabled)
         LogTemp,
         Warning,
         TEXT("%s CoffeeMachine SetEnabled changing %d -> %d"),
-        UpgradesFlowLogPrefix,
+        CoffeeMachineUpgradesFlowLogPrefix,
         bCoffeeMachineEnabledByUpgrade ? 1 : 0,
         bEnabled ? 1 : 0);
     bCoffeeMachineEnabledByUpgrade = bEnabled;
@@ -260,7 +260,7 @@ void AEMRCoffeeMachineActor::SetCoffeeMachineEnabledByUpgrade(bool bEnabled)
     }
     else if (OwnedPitcher)
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine disabling: destroying owned pitcher %s"), UpgradesFlowLogPrefix, *GetNameSafe(OwnedPitcher));
+        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine disabling: destroying owned pitcher %s"), CoffeeMachineUpgradesFlowLogPrefix, *GetNameSafe(OwnedPitcher));
         OwnedPitcher->Destroy();
         OwnedPitcher = nullptr;
     }
@@ -273,7 +273,7 @@ void AEMRCoffeeMachineActor::EnsurePitcherSpawned()
 {
     if (!HasAuthority())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine EnsurePitcherSpawned ignored: no authority."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine EnsurePitcherSpawned ignored: no authority."), CoffeeMachineUpgradesFlowLogPrefix);
         return;
     }
 
@@ -288,7 +288,7 @@ void AEMRCoffeeMachineActor::EnsurePitcherSpawned()
             LogTemp,
             Warning,
             TEXT("%s CoffeeMachine spawned owned pitcher class=%s actor=%s"),
-            UpgradesFlowLogPrefix,
+            CoffeeMachineUpgradesFlowLogPrefix,
             *GetNameSafe(PitcherClass),
             *GetNameSafe(OwnedPitcher));
     }
@@ -307,13 +307,13 @@ void AEMRCoffeeMachineActor::EnsurePitcherSpawned()
             LogTemp,
             Warning,
             TEXT("%s CoffeeMachine initialized owned pitcher servings=%d restorePct=%.2f"),
-            UpgradesFlowLogPrefix,
+            CoffeeMachineUpgradesFlowLogPrefix,
             MaxServingsPerFill,
             PatienceRestorePercentOfMax);
     }
     else
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine EnsurePitcherSpawned failed: PitcherClass missing or spawn failed."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s CoffeeMachine EnsurePitcherSpawned failed: PitcherClass missing or spawn failed."), CoffeeMachineUpgradesFlowLogPrefix);
     }
 }
 
@@ -369,7 +369,7 @@ void AEMRCoffeeMachineActor::UpdateMachineVisibilityTraceResponse()
         LogTemp,
         Warning,
         TEXT("%s CoffeeMachine collision state changed machine=%s queryEnabled=%d blockVisibility=%d enabled=%d ownedPitcher=%s pitcherCarried=%d pitcherFull=%d pitcherBrewing=%d"),
-        UpgradesFlowLogPrefix,
+        CoffeeMachineUpgradesFlowLogPrefix,
         *GetNameSafe(this),
         bShouldEnableMachineCollision ? 1 : 0,
         bShouldBlockVisibility ? 1 : 0,
@@ -418,7 +418,7 @@ void AEMRCoffeeMachineActor::UpdateBrewLoopAudioState()
                 LogTemp,
                 Warning,
                 TEXT("%s CoffeeMachine brew loop sound started machine=%s sound=%s"),
-                UpgradesFlowLogPrefix,
+                CoffeeMachineUpgradesFlowLogPrefix,
                 *GetNameSafe(this),
                 *GetNameSafe(LoopSound));
         }
@@ -433,7 +433,7 @@ void AEMRCoffeeMachineActor::UpdateBrewLoopAudioState()
             LogTemp,
             Warning,
             TEXT("%s CoffeeMachine brew loop sound stopped machine=%s"),
-            UpgradesFlowLogPrefix,
+            CoffeeMachineUpgradesFlowLogPrefix,
             *GetNameSafe(this));
     }
 }

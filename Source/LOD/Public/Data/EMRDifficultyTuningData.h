@@ -180,6 +180,18 @@ struct FEMRItemDispenserSalesUpgradeTuning
     FLinearColor DiscountedPriceColor = FLinearColor(0.2f, 0.9f, 0.3f, 1.0f);
 };
 
+USTRUCT(BlueprintType)
+struct FEMRTreatmentBedUpgradeMapCapacity
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|TreatmentBed")
+    TSoftObjectPtr<UWorld> HospitalLevel;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|TreatmentBed", meta = (ClampMin = "0"))
+    int32 MaxTreatmentBedUpgradeCount = 0;
+};
+
 /**
  * Global tuning asset to centralize per-difficulty scalars.
  * Replaces integer-indexed curves for coarse tuning (spawn, patience drain, rewards...).
@@ -296,6 +308,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades")
     const FEMRItemDispenserSalesUpgradeTuning& GetItemDispenserSalesUpgradeTuning() const { return ItemDispenserSalesUpgradeTuning; }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades")
+    int32 GetMaxTreatmentBedUpgradeCountForNightShift(const UEMRNightShiftDefinition* NightShiftDefinition) const;
+
     /** Difficulty -> spawn rate multiplier (applied on top of curves). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap SpawnRateMultipliers;
@@ -381,4 +396,8 @@ public:
     /** Shared tuning for item-dispenser sales upgrade behavior. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades")
     FEMRItemDispenserSalesUpgradeTuning ItemDispenserSalesUpgradeTuning;
+
+    /** Per-map capacity for treatment-bed upgrade stacks. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades")
+    TArray<FEMRTreatmentBedUpgradeMapCapacity> TreatmentBedUpgradeMapCapacities;
 };

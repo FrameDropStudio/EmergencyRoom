@@ -640,6 +640,9 @@ void AEMRHubGameMode::StartHubUpgradeVote(UEMRNightShiftDefinition* SelectedNigh
     TSet<FGameplayTag> AddedUpgradeTags;
     TSet<const UEMRRunUpgradeDefinition*> AddedUpgradeDefinitions;
     const UEMRDifficultyTuningData* DifficultyTuning = RunGS->GetDifficultyTuningData();
+    const int32 SelectedMapTreatmentBedUpgradeCapacity = (DifficultyTuning && SelectedNightShift)
+        ? DifficultyTuning->GetMaxTreatmentBedUpgradeCountForNightShift(SelectedNightShift)
+        : 0;
     const float ItemDispenserSalesDiscountPctPerStack = DifficultyTuning
         ? FMath::Max(0.0f, DifficultyTuning->GetItemDispenserSalesUpgradeTuning().DiscountPercentPerStack)
         : 0.0f;
@@ -682,6 +685,26 @@ void AEMRHubGameMode::StartHubUpgradeVote(UEMRNightShiftDefinition* SelectedNigh
                     CurrentPurchaseCount,
                     UpgradeDefinition->MaxPurchaseCount);
                 continue;
+            }
+
+            if (UpgradeDefinition->UpgradeTag == EMRTags::RunUpgrade::TreatmentBed)
+            {
+                const int32 EffectiveMaxPurchase = UpgradeDefinition->MaxPurchaseCount > 0
+                    ? FMath::Min(UpgradeDefinition->MaxPurchaseCount, SelectedMapTreatmentBedUpgradeCapacity)
+                    : SelectedMapTreatmentBedUpgradeCapacity;
+                if (CurrentPurchaseCount >= EffectiveMaxPurchase)
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("%s StartHubUpgradeVote skipping treatment-bed upgrade at effective cap current=%d mapCapacity=%d effectiveMax=%d map=%s"),
+                        UpgradesFlowLogPrefix,
+                        CurrentPurchaseCount,
+                        SelectedMapTreatmentBedUpgradeCapacity,
+                        EffectiveMaxPurchase,
+                        *GetNameSafe(SelectedNightShift));
+                    continue;
+                }
             }
 
             if (AddedUpgradeTags.Contains(UpgradeDefinition->UpgradeTag))

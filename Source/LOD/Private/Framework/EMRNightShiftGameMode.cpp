@@ -21,6 +21,7 @@
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "Interaction/EMRCoffeeMachineActor.h"
+#include "Interaction/EMRTreatmentBed.h"
 #include "Environment/EMRWaitingRoomArea.h"
 #include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "Environment/EMRWaitingSeatComponent.h"
@@ -173,6 +174,7 @@ void AEMRNightShiftGameMode::BeginPlay()
     HandleRestoredRunState();
     ApplyRunUpgradesToNightShiftActors();
     ValidateCoffeeMachinePlacementForActiveUpgrade();
+    ValidateTreatmentBedPlacementForActiveUpgrade();
 }
 
 void AEMRNightShiftGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -1162,6 +1164,38 @@ void AEMRNightShiftGameMode::ApplyRunUpgradesToNightShiftActors()
         CoffeeUpgradeStackCount,
         CoffeeMachineCount,
         EnabledCoffeeMachineCount);
+
+    const int32 TreatmentBedUpgradeStackCount = RunGS->GetActiveRunUpgradeStackCount(EMRTags::RunUpgrade::TreatmentBed);
+    int32 TreatmentBedCount = 0;
+    int32 EnabledTreatmentBedCount = 0;
+    for (TActorIterator<AEMRTreatmentBed> It(GetWorld()); It; ++It)
+    {
+        AEMRTreatmentBed* Bed = *It;
+        if (!Bed)
+        {
+            continue;
+        }
+
+        ++TreatmentBedCount;
+        const FGameplayTag RequiredUpgradeTag = Bed->GetRequiredUpgradeTag();
+        const int32 RequiredStackCount = Bed->GetRequiredUpgradeStackCount();
+        const bool bShouldEnableBed = !RequiredUpgradeTag.IsValid()
+            || RunGS->GetActiveRunUpgradeStackCount(RequiredUpgradeTag) >= RequiredStackCount;
+        Bed->SetTreatmentBedEnabledByUpgrade(bShouldEnableBed);
+        if (bShouldEnableBed)
+        {
+            ++EnabledTreatmentBedCount;
+        }
+    }
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s NightShiftGameMode ApplyRunUpgradesToNightShiftActors treatmentBedUpgradeStacks=%d bedCount=%d enabledBedCount=%d"),
+        UpgradesFlowLogPrefix,
+        TreatmentBedUpgradeStackCount,
+        TreatmentBedCount,
+        EnabledTreatmentBedCount);
 }
 
 void AEMRNightShiftGameMode::ValidateCoffeeMachinePlacementForActiveUpgrade() const
@@ -1222,6 +1256,69 @@ void AEMRNightShiftGameMode::ValidateCoffeeMachinePlacementForActiveUpgrade() co
             UpgradesFlowLogPrefix,
             CoffeeMachineCount,
             CoffeeUpgradeStackCount,
+            *GetWorld()->GetMapName());
+    }
+}
+
+void AEMRNightShiftGameMode::ValidateTreatmentBedPlacementForActiveUpgrade() const
+{
+    if (!HasAuthority())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ValidateTreatmentBedPlacement ignored: no authority."), UpgradesFlowLogPrefix);
+        return;
+    }
+
+    const AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    const int32 TreatmentBedUpgradeStackCount = RunGS ? RunGS->GetActiveRunUpgradeStackCount(EMRTags::RunUpgrade::TreatmentBed) : 0;
+    if (!RunGS || TreatmentBedUpgradeStackCount <= 0)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s NightShiftGameMode ValidateTreatmentBedPlacement skipped RunGS=%s treatmentBedUpgradeStacks=%d"),
+            UpgradesFlowLogPrefix,
+            *GetNameSafe(RunGS),
+            TreatmentBedUpgradeStackCount);
+        return;
+    }
+
+    int32 UpgradeControlledBedCount = 0;
+    for (TActorIterator<AEMRTreatmentBed> It(GetWorld()); It; ++It)
+    {
+        const AEMRTreatmentBed* Bed = *It;
+        if (Bed && Bed->GetRequiredUpgradeTag() == EMRTags::RunUpgrade::TreatmentBed)
+        {
+            ++UpgradeControlledBedCount;
+        }
+    }
+
+    if (UpgradeControlledBedCount == 0)
+    {
+        UE_LOG(
+            LogTemp,
+            Error,
+            TEXT("[Upgrade][TreatmentBed] Content bug: Run has treatment-bed upgrade active but this map has no upgrade-controlled treatment bed placements. Map=%s"),
+            *GetWorld()->GetMapName());
+    }
+    else if (UpgradeControlledBedCount < TreatmentBedUpgradeStackCount)
+    {
+        UE_LOG(
+            LogTemp,
+            Error,
+            TEXT("[Upgrade][TreatmentBed] Content bug: Treatment-bed upgrade stacks exceed bed placements. Stacks=%d Placements=%d Map=%s"),
+            TreatmentBedUpgradeStackCount,
+            UpgradeControlledBedCount,
+            *GetWorld()->GetMapName());
+    }
+    else
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s NightShiftGameMode ValidateTreatmentBedPlacement success placements=%d stacks=%d map=%s"),
+            UpgradesFlowLogPrefix,
+            UpgradeControlledBedCount,
+            TreatmentBedUpgradeStackCount,
             *GetWorld()->GetMapName());
     }
 }
