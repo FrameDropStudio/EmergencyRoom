@@ -169,6 +169,30 @@ struct FEMRCoffeeUpgradeTuning
 };
 
 USTRUCT(BlueprintType)
+struct FEMRSnackMachineUpgradeTuning
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|SnackMachine", meta = (ClampMin = "0.1"))
+    float TripRequestMinSeconds = 40.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|SnackMachine", meta = (ClampMin = "0.1"))
+    float TripRequestMaxSeconds = 90.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|SnackMachine", meta = (ClampMin = "0.1"))
+    float SnackUseMinSeconds = 4.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|SnackMachine", meta = (ClampMin = "0.1"))
+    float SnackUseMaxSeconds = 8.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|SnackMachine", meta = (ClampMin = "0.0"))
+    float RevenuePerTrip = 20.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|SnackMachine", meta = (ClampMin = "0.0"))
+    float PatienceRestoreAmount = 10.0f;
+};
+
+USTRUCT(BlueprintType)
 struct FEMRItemDispenserSalesUpgradeTuning
 {
     GENERATED_BODY()
@@ -190,6 +214,30 @@ struct FEMRTreatmentBedUpgradeMapCapacity
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|TreatmentBed", meta = (ClampMin = "0"))
     int32 MaxTreatmentBedUpgradeCount = 0;
+};
+
+USTRUCT(BlueprintType)
+struct FEMRCoffeeMachineUpgradeMapCapacity
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|Coffee")
+    TSoftObjectPtr<UWorld> HospitalLevel;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|Coffee", meta = (ClampMin = "0"))
+    int32 MaxCoffeeMachineUpgradeCount = 0;
+};
+
+USTRUCT(BlueprintType)
+struct FEMRSnackMachineUpgradeMapCapacity
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|SnackMachine")
+    TSoftObjectPtr<UWorld> HospitalLevel;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|SnackMachine", meta = (ClampMin = "0"))
+    int32 MaxSnackMachineUpgradeCount = 0;
 };
 
 /**
@@ -302,14 +350,23 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty")
     const UCurveFloat* GetOvertimeDifficultyCurve() const { return OvertimeDifficultyCurve; }
 
-    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades")
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades|Coffee")
     const FEMRCoffeeUpgradeTuning& GetCoffeeUpgradeTuning() const { return CoffeeUpgradeTuning; }
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades")
+    const FEMRSnackMachineUpgradeTuning& GetSnackMachineUpgradeTuning() const { return SnackMachineUpgradeTuning; }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades")
     const FEMRItemDispenserSalesUpgradeTuning& GetItemDispenserSalesUpgradeTuning() const { return ItemDispenserSalesUpgradeTuning; }
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades")
     int32 GetMaxTreatmentBedUpgradeCountForNightShift(const UEMRNightShiftDefinition* NightShiftDefinition) const;
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades")
+    int32 GetMaxCoffeeMachineUpgradeCountForNightShift(const UEMRNightShiftDefinition* NightShiftDefinition) const;
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades")
+    int32 GetMaxSnackMachineUpgradeCountForNightShift(const UEMRNightShiftDefinition* NightShiftDefinition) const;
 
     /** Difficulty -> spawn rate multiplier (applied on top of curves). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
@@ -390,8 +447,12 @@ public:
     TObjectPtr<UCurveFloat> OvertimeDifficultyCurve = nullptr;
 
     /** Shared tuning for coffee-machine upgrade behavior. */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades")
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|Coffee")
     FEMRCoffeeUpgradeTuning CoffeeUpgradeTuning;
+
+    /** Shared tuning for snack-machine upgrade behavior. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|SnackMachine")
+    FEMRSnackMachineUpgradeTuning SnackMachineUpgradeTuning;
 
     /** Shared tuning for item-dispenser sales upgrade behavior. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades")
@@ -400,4 +461,12 @@ public:
     /** Per-map capacity for treatment-bed upgrade stacks. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades")
     TArray<FEMRTreatmentBedUpgradeMapCapacity> TreatmentBedUpgradeMapCapacities;
+
+    /** Per-map capacity for coffee-machine upgrade stacks. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|Coffee")
+    TArray<FEMRCoffeeMachineUpgradeMapCapacity> CoffeeMachineUpgradeMapCapacities;
+
+    /** Per-map capacity for snack-machine upgrade stacks. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|SnackMachine")
+    TArray<FEMRSnackMachineUpgradeMapCapacity> SnackMachineUpgradeMapCapacities;
 };

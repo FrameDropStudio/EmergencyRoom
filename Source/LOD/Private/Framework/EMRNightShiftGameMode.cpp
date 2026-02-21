@@ -22,6 +22,7 @@
 #include "Interaction/EMRBaseMachine.h"
 #include "Interaction/EMRCoffeeMachineActor.h"
 #include "Interaction/EMRTreatmentBed.h"
+#include "Environment/EMRSnackMachineActor.h"
 #include "Environment/EMRWaitingRoomArea.h"
 #include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "Environment/EMRWaitingSeatComponent.h"
@@ -174,6 +175,7 @@ void AEMRNightShiftGameMode::BeginPlay()
     HandleRestoredRunState();
     ApplyRunUpgradesToNightShiftActors();
     ValidateCoffeeMachinePlacementForActiveUpgrade();
+    ValidateSnackMachinePlacementForActiveUpgrade();
     ValidateTreatmentBedPlacementForActiveUpgrade();
 }
 
@@ -1165,6 +1167,38 @@ void AEMRNightShiftGameMode::ApplyRunUpgradesToNightShiftActors()
         CoffeeMachineCount,
         EnabledCoffeeMachineCount);
 
+    const int32 SnackMachineUpgradeStackCount = RunGS->GetActiveRunUpgradeStackCount(EMRTags::RunUpgrade::SnackMachine);
+    int32 SnackMachineCount = 0;
+    int32 EnabledSnackMachineCount = 0;
+    for (TActorIterator<AEMRSnackMachineActor> It(GetWorld()); It; ++It)
+    {
+        AEMRSnackMachineActor* SnackMachine = *It;
+        if (!SnackMachine)
+        {
+            continue;
+        }
+
+        ++SnackMachineCount;
+        const FGameplayTag RequiredUpgradeTag = SnackMachine->GetRequiredUpgradeTag();
+        const int32 RequiredStackCount = SnackMachine->GetRequiredUpgradeStackCount();
+        const bool bShouldEnableMachine = !RequiredUpgradeTag.IsValid()
+            || RunGS->GetActiveRunUpgradeStackCount(RequiredUpgradeTag) >= RequiredStackCount;
+        SnackMachine->SetSnackMachineEnabledByUpgrade(bShouldEnableMachine);
+        if (bShouldEnableMachine)
+        {
+            ++EnabledSnackMachineCount;
+        }
+    }
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s NightShiftGameMode ApplyRunUpgradesToNightShiftActors snackUpgradeStacks=%d machineCount=%d enabledMachineCount=%d"),
+        UpgradesFlowLogPrefix,
+        SnackMachineUpgradeStackCount,
+        SnackMachineCount,
+        EnabledSnackMachineCount);
+
     const int32 TreatmentBedUpgradeStackCount = RunGS->GetActiveRunUpgradeStackCount(EMRTags::RunUpgrade::TreatmentBed);
     int32 TreatmentBedCount = 0;
     int32 EnabledTreatmentBedCount = 0;
@@ -1256,6 +1290,77 @@ void AEMRNightShiftGameMode::ValidateCoffeeMachinePlacementForActiveUpgrade() co
             UpgradesFlowLogPrefix,
             CoffeeMachineCount,
             CoffeeUpgradeStackCount,
+            *GetWorld()->GetMapName());
+    }
+}
+
+void AEMRNightShiftGameMode::ValidateSnackMachinePlacementForActiveUpgrade() const
+{
+    if (!HasAuthority())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ValidateSnackMachinePlacement ignored: no authority."), UpgradesFlowLogPrefix);
+        return;
+    }
+
+    const AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    const int32 SnackUpgradeStackCount = RunGS ? RunGS->GetActiveRunUpgradeStackCount(EMRTags::RunUpgrade::SnackMachine) : 0;
+    if (!RunGS || SnackUpgradeStackCount <= 0)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s NightShiftGameMode ValidateSnackMachinePlacement skipped RunGS=%s snackUpgradeStacks=%d"),
+            UpgradesFlowLogPrefix,
+            *GetNameSafe(RunGS),
+            SnackUpgradeStackCount);
+        return;
+    }
+
+    int32 SnackMachineCount = 0;
+    int32 UpgradeControlledMachineCount = 0;
+    for (TActorIterator<AEMRSnackMachineActor> It(GetWorld()); It; ++It)
+    {
+        const AEMRSnackMachineActor* SnackMachine = *It;
+        if (!SnackMachine)
+        {
+            continue;
+        }
+
+        ++SnackMachineCount;
+        if (SnackMachine->GetRequiredUpgradeTag() == EMRTags::RunUpgrade::SnackMachine)
+        {
+            ++UpgradeControlledMachineCount;
+        }
+    }
+
+    if (SnackMachineCount == 0)
+    {
+        UE_LOG(
+            LogTemp,
+            Error,
+            TEXT("[Upgrade][SnackMachine] Content bug: Run has snack-machine upgrade active but this map contains no snack-machine placement. Map=%s"),
+            *GetWorld()->GetMapName());
+    }
+    else if (UpgradeControlledMachineCount > 0 && UpgradeControlledMachineCount < SnackUpgradeStackCount)
+    {
+        UE_LOG(
+            LogTemp,
+            Error,
+            TEXT("[Upgrade][SnackMachine] Content bug: Snack-machine upgrade stacks exceed stack-gated placements. Stacks=%d Placements=%d Map=%s"),
+            SnackUpgradeStackCount,
+            UpgradeControlledMachineCount,
+            *GetWorld()->GetMapName());
+    }
+    else
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s NightShiftGameMode ValidateSnackMachinePlacement success machineCount=%d stackControlledCount=%d stacks=%d map=%s"),
+            UpgradesFlowLogPrefix,
+            SnackMachineCount,
+            UpgradeControlledMachineCount,
+            SnackUpgradeStackCount,
             *GetWorld()->GetMapName());
     }
 }

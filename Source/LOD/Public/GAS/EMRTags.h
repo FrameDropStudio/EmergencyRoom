@@ -36,6 +36,7 @@ namespace EMRTags
 				
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToReception);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToBathroom);
+				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToSnackMachine);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToXRay);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToElectrocardiogram);
 				UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToCTScan);
@@ -200,6 +201,7 @@ namespace EMRTags
     {
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(CoffeeMachine);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(SnackMachine);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(ItemDispenserSales);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(TreatmentBed);
     }
@@ -440,6 +442,7 @@ namespace EMRTags
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(Oxygen);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(ItemDispenser);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(CoffeeMachine);
+		UE_DECLARE_GAMEPLAY_TAG_EXTERN(SnackMachine);
 		UE_DECLARE_GAMEPLAY_TAG_EXTERN(OvertimeStopTerminal);
 	}
 	

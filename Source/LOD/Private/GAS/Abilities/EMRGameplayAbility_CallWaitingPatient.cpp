@@ -5,6 +5,7 @@
 #include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "GAS/EMRTags.h"
 #include "Interaction/EMRBaseMachine.h"
+#include "Subsystems/EMRSnackMachineSubsystem.h"
 #include "Subsystems/EMRToiletSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "EngineUtils.h"
@@ -59,6 +60,16 @@ void UEMRGameplayAbility_CallWaitingPatient::ActivateAbility(const FGameplayAbil
         if (ToiletSubsystem->IsToiletTripActive(Patient))
         {
             ToiletSubsystem->TryDeferCallForPatient(const_cast<AEMRPatient*>(Patient));
+            EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+            return;
+        }
+    }
+
+    if (UEMRSnackMachineSubsystem* SnackMachineSubsystem = World ? World->GetSubsystem<UEMRSnackMachineSubsystem>() : nullptr)
+    {
+        if (SnackMachineSubsystem->IsSnackTripActive(Patient))
+        {
+            SnackMachineSubsystem->TryDeferCallForPatient(const_cast<AEMRPatient*>(Patient));
             EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
             return;
         }
@@ -148,4 +159,3 @@ void UEMRGameplayAbility_CallWaitingPatient::SendNavigationIntent(AEMRPatient& P
             EMRTags::Machine::Reception);
     }
 }
-

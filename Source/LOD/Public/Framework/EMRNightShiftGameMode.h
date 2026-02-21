@@ -108,6 +108,7 @@ protected:
     void StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* NightShiftDefinition);
     void ApplyRunUpgradesToNightShiftActors();
     void ValidateCoffeeMachinePlacementForActiveUpgrade() const;
+    void ValidateSnackMachinePlacementForActiveUpgrade() const;
     void ValidateTreatmentBedPlacementForActiveUpgrade() const;
     void ScheduleOvertimeStopPatientDepartures();
     void DispatchNextOvertimeStopPatientDeparture();

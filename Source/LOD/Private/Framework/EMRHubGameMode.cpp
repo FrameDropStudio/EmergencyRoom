@@ -643,6 +643,12 @@ void AEMRHubGameMode::StartHubUpgradeVote(UEMRNightShiftDefinition* SelectedNigh
     const int32 SelectedMapTreatmentBedUpgradeCapacity = (DifficultyTuning && SelectedNightShift)
         ? DifficultyTuning->GetMaxTreatmentBedUpgradeCountForNightShift(SelectedNightShift)
         : 0;
+    const int32 SelectedMapCoffeeMachineUpgradeCapacity = (DifficultyTuning && SelectedNightShift)
+        ? DifficultyTuning->GetMaxCoffeeMachineUpgradeCountForNightShift(SelectedNightShift)
+        : 0;
+    const int32 SelectedMapSnackMachineUpgradeCapacity = (DifficultyTuning && SelectedNightShift)
+        ? DifficultyTuning->GetMaxSnackMachineUpgradeCountForNightShift(SelectedNightShift)
+        : 0;
     const float ItemDispenserSalesDiscountPctPerStack = DifficultyTuning
         ? FMath::Max(0.0f, DifficultyTuning->GetItemDispenserSalesUpgradeTuning().DiscountPercentPerStack)
         : 0.0f;
@@ -701,6 +707,46 @@ void AEMRHubGameMode::StartHubUpgradeVote(UEMRNightShiftDefinition* SelectedNigh
                         UpgradesFlowLogPrefix,
                         CurrentPurchaseCount,
                         SelectedMapTreatmentBedUpgradeCapacity,
+                        EffectiveMaxPurchase,
+                        *GetNameSafe(SelectedNightShift));
+                    continue;
+                }
+            }
+
+            if (UpgradeDefinition->UpgradeTag == EMRTags::RunUpgrade::CoffeeMachine)
+            {
+                const int32 EffectiveMaxPurchase = UpgradeDefinition->MaxPurchaseCount > 0
+                    ? FMath::Min(UpgradeDefinition->MaxPurchaseCount, SelectedMapCoffeeMachineUpgradeCapacity)
+                    : SelectedMapCoffeeMachineUpgradeCapacity;
+                if (CurrentPurchaseCount >= EffectiveMaxPurchase)
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("%s StartHubUpgradeVote skipping coffee-machine upgrade at effective cap current=%d mapCapacity=%d effectiveMax=%d map=%s"),
+                        UpgradesFlowLogPrefix,
+                        CurrentPurchaseCount,
+                        SelectedMapCoffeeMachineUpgradeCapacity,
+                        EffectiveMaxPurchase,
+                        *GetNameSafe(SelectedNightShift));
+                    continue;
+                }
+            }
+
+            if (UpgradeDefinition->UpgradeTag == EMRTags::RunUpgrade::SnackMachine)
+            {
+                const int32 EffectiveMaxPurchase = UpgradeDefinition->MaxPurchaseCount > 0
+                    ? FMath::Min(UpgradeDefinition->MaxPurchaseCount, SelectedMapSnackMachineUpgradeCapacity)
+                    : SelectedMapSnackMachineUpgradeCapacity;
+                if (CurrentPurchaseCount >= EffectiveMaxPurchase)
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("%s StartHubUpgradeVote skipping snack-machine upgrade at effective cap current=%d mapCapacity=%d effectiveMax=%d map=%s"),
+                        UpgradesFlowLogPrefix,
+                        CurrentPurchaseCount,
+                        SelectedMapSnackMachineUpgradeCapacity,
                         EffectiveMaxPurchase,
                         *GetNameSafe(SelectedNightShift));
                     continue;

@@ -34,3 +34,50 @@ int32 UEMRDifficultyTuningData::GetMaxTreatmentBedUpgradeCountForNightShift(cons
     return 0;
 }
 
+int32 UEMRDifficultyTuningData::GetMaxCoffeeMachineUpgradeCountForNightShift(const UEMRNightShiftDefinition* NightShiftDefinition) const
+{
+    if (!NightShiftDefinition)
+    {
+        return 0;
+    }
+
+    const FSoftObjectPath SelectedHospitalLevelPath = NightShiftDefinition->HospitalLevel.ToSoftObjectPath();
+    if (!SelectedHospitalLevelPath.IsValid())
+    {
+        return 0;
+    }
+
+    for (const FEMRCoffeeMachineUpgradeMapCapacity& Entry : CoffeeMachineUpgradeMapCapacities)
+    {
+        if (Entry.HospitalLevel.ToSoftObjectPath() == SelectedHospitalLevelPath)
+        {
+            return FMath::Max(Entry.MaxCoffeeMachineUpgradeCount, 0);
+        }
+    }
+
+    return 0;
+}
+
+int32 UEMRDifficultyTuningData::GetMaxSnackMachineUpgradeCountForNightShift(const UEMRNightShiftDefinition* NightShiftDefinition) const
+{
+    if (!NightShiftDefinition)
+    {
+        return 0;
+    }
+
+    const FSoftObjectPath SelectedHospitalLevelPath = NightShiftDefinition->HospitalLevel.ToSoftObjectPath();
+    if (!SelectedHospitalLevelPath.IsValid())
+    {
+        return 0;
+    }
+
+    for (const FEMRSnackMachineUpgradeMapCapacity& Entry : SnackMachineUpgradeMapCapacities)
+    {
+        if (Entry.HospitalLevel.ToSoftObjectPath() == SelectedHospitalLevelPath)
+        {
+            return FMath::Max(Entry.MaxSnackMachineUpgradeCount, 0);
+        }
+    }
+
+    return 0;
+}

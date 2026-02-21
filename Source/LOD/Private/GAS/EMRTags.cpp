@@ -36,6 +36,7 @@ namespace EMRTags
 
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToReception, "EMR.GMS.AI.Navigation.MoveToReception", "GMS tag to inform AI to move to Reception");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToBathroom, "EMR.GMS.AI.Navigation.MoveToBathroom", "GMS tag to inform AI to move to Bathroom");
+				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToSnackMachine, "EMR.GMS.AI.Navigation.MoveToSnackMachine", "GMS tag to inform AI to move to SnackMachine");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToXRay, "EMR.GMS.AI.Navigation.MoveToXRay", "GMS tag to inform AI to move to XRay");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToElectrocardiogram, "EMR.GMS.AI.Navigation.MoveToElectrocardiogram", "GMS tag to inform AI to move to Electrocardiogram");
 				UE_DEFINE_GAMEPLAY_TAG_COMMENT(MoveToCTScan, "EMR.GMS.AI.Navigation.MoveToCTScan", "GMS tag to inform AI to move to CTScan");
@@ -194,6 +195,7 @@ namespace EMRTags
     {
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.RunUpgrade", "Run upgrade root tag");
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(CoffeeMachine, "EMR.RunUpgrade.CoffeeMachine", "Coffee machine upgrade unlocked for current run");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(SnackMachine, "EMR.RunUpgrade.SnackMachine", "Snack machine upgrade unlocked for current run");
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(ItemDispenserSales, "EMR.RunUpgrade.ItemDispenserSales", "Item dispenser sales upgrade unlocked for current run");
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(TreatmentBed, "EMR.RunUpgrade.TreatmentBed", "Treatment-bed upgrade unlocked for current run");
     }
@@ -494,6 +496,7 @@ namespace EMRTags
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(Oxygen, "EMR.Machine.Oxygen", "Oxygen machine");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(ItemDispenser, "EMR.Machine.ItemDispenser", "Item dispenser");
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(CoffeeMachine, "EMR.Machine.CoffeeMachine", "Coffee machine");
+		UE_DEFINE_GAMEPLAY_TAG_COMMENT(SnackMachine, "EMR.Machine.SnackMachine", "Snack machine");
 		UE_DEFINE_GAMEPLAY_TAG_COMMENT(OvertimeStopTerminal, "EMR.Machine.OvertimeStopTerminal", "Overtime stop terminal");
 	}
 	
