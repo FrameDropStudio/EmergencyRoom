@@ -4,6 +4,7 @@
 #include "Data/EMRDifficultyTuningData.h"
 #include "Data/EMRNightShiftDefinition.h"
 #include "Data/EMRRunUpgradeDefinition.h"
+#include "Developer/EMRDeveloperToolsTypes.h"
 #include "Framework/EMRAssetManager.h"
 #include "Framework/EMRHubGameState.h"
 #include "Framework/EMRHubPlayerSlot.h"
@@ -1038,6 +1039,154 @@ void AEMRHubGameMode::CastOrUpdateUpgradeVote(APlayerState* VoterState, int32 Of
         *VoterKey,
         PreviousVoteIndex,
         OfferIndex);
+}
+
+bool AEMRHubGameMode::RerollActiveHubUpgradeVoteOffersForTests(FString& OutMessage)
+{
+    if (!HasAuthority())
+    {
+        OutMessage = TEXT("Action rejected: not authority.");
+        return false;
+    }
+
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        OutMessage = TEXT("Action rejected: NightShift game state unavailable.");
+        return false;
+    }
+
+    if (RunGS->GetHubDecisionStage() != EEMRHubDecisionStage::UpgradeVoting)
+    {
+        OutMessage = TEXT("Action unavailable: Hub reroll only works during UpgradeVoting.");
+        return false;
+    }
+
+    const FEMRHubUpgradeVoteState CurrentVoteState = RunGS->GetHubUpgradeVoteState();
+    if (!CurrentVoteState.bVoteActive)
+    {
+        OutMessage = TEXT("Action unavailable: no active upgrade vote to reroll.");
+        return false;
+    }
+
+    UEMRNightShiftDefinition* PendingSelection = PendingNightShiftSelectionForVote;
+    if (!PendingSelection)
+    {
+        OutMessage = TEXT("Action failed: pending Nightshift selection for vote is missing.");
+        return false;
+    }
+
+    RunGS->SetHubDecisionStage(EEMRHubDecisionStage::NightShiftSelection);
+    StartHubUpgradeVote(PendingSelection);
+
+    const FEMRHubUpgradeVoteState NewVoteState = RunGS->GetHubUpgradeVoteState();
+    const bool bSuccess =
+        RunGS->GetHubDecisionStage() == EEMRHubDecisionStage::UpgradeVoting
+        && NewVoteState.bVoteActive
+        && NewVoteState.OfferedUpgrades.Num() > 0;
+
+    if (!bSuccess)
+    {
+        OutMessage = TEXT("Hub upgrade reroll failed to start a new active vote.");
+        return false;
+    }
+
+    OutMessage = FString::Printf(TEXT("Rerolled hub upgrades (%d offer(s))."), NewVoteState.OfferedUpgrades.Num());
+    return true;
+}
+
+bool AEMRHubGameMode::ApplySpecificRunUpgradeForTests(const FGameplayTag UpgradeTag, FString& OutMessage)
+{
+    if (!HasAuthority())
+    {
+        OutMessage = TEXT("Action rejected: not authority.");
+        return false;
+    }
+
+    if (!UpgradeTag.IsValid())
+    {
+        OutMessage = TEXT("Action rejected: invalid upgrade tag.");
+        return false;
+    }
+
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        OutMessage = TEXT("Action rejected: NightShift game state unavailable.");
+        return false;
+    }
+
+    bool bFoundInPool = false;
+    for (const TSoftObjectPtr<UEMRRunUpgradeDefinition>& UpgradeRef : RunUpgradePool)
+    {
+        const UEMRRunUpgradeDefinition* UpgradeDefinition = UpgradeRef.LoadSynchronous();
+        if (UpgradeDefinition && UpgradeDefinition->UpgradeTag == UpgradeTag)
+        {
+            bFoundInPool = true;
+            break;
+        }
+    }
+
+    if (!bFoundInPool)
+    {
+        OutMessage = FString::Printf(TEXT("Action rejected: upgrade tag not found in RunUpgradePool (%s)."), *UpgradeTag.ToString());
+        return false;
+    }
+
+    const int32 NewStackCount = RunGS->AddActiveRunUpgradeStack(UpgradeTag, 1);
+    if (NewStackCount <= 0)
+    {
+        OutMessage = FString::Printf(TEXT("Failed to apply upgrade %s."), *UpgradeTag.ToString());
+        return false;
+    }
+
+    OutMessage = FString::Printf(TEXT("Applied upgrade %s (new stack: %d)."), *UpgradeTag.ToString(), NewStackCount);
+    return true;
+}
+
+bool AEMRHubGameMode::CollectRunUpgradeOptionsForTests(TArray<FEMRDeveloperToolUpgradeOption>& OutOptions, FString& OutMessage) const
+{
+    if (!HasAuthority())
+    {
+        OutMessage = TEXT("Action rejected: not authority.");
+        return false;
+    }
+
+    OutOptions.Reset();
+
+    TSet<FGameplayTag> AddedTags;
+    for (const TSoftObjectPtr<UEMRRunUpgradeDefinition>& UpgradeRef : RunUpgradePool)
+    {
+        const UEMRRunUpgradeDefinition* UpgradeDefinition = UpgradeRef.LoadSynchronous();
+        if (!UpgradeDefinition || !UpgradeDefinition->UpgradeTag.IsValid())
+        {
+            continue;
+        }
+
+        if (AddedTags.Contains(UpgradeDefinition->UpgradeTag))
+        {
+            continue;
+        }
+        AddedTags.Add(UpgradeDefinition->UpgradeTag);
+
+        FEMRDeveloperToolUpgradeOption Option;
+        Option.UpgradeTag = UpgradeDefinition->UpgradeTag;
+        Option.UpgradeId = UpgradeDefinition->UpgradeId;
+
+        const FString DisplayName = !UpgradeDefinition->DisplayName.IsEmpty()
+            ? UpgradeDefinition->DisplayName.ToString()
+            : (UpgradeDefinition->UpgradeId != NAME_None ? UpgradeDefinition->UpgradeId.ToString() : GetNameSafe(UpgradeDefinition));
+        Option.DisplayLabel = FString::Printf(TEXT("%s [%s]"), *DisplayName, *UpgradeDefinition->UpgradeTag.ToString());
+        OutOptions.Add(MoveTemp(Option));
+    }
+
+    OutOptions.Sort([](const FEMRDeveloperToolUpgradeOption& A, const FEMRDeveloperToolUpgradeOption& B)
+    {
+        return A.DisplayLabel < B.DisplayLabel;
+    });
+
+    OutMessage = FString::Printf(TEXT("Collected %d upgrade option(s)."), OutOptions.Num());
+    return true;
 }
 
 void AEMRHubGameMode::TryAccelerateHubUpgradeVoteTimerIfAllConnectedPlayersVoted()

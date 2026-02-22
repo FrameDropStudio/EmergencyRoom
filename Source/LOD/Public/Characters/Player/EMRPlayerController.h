@@ -4,6 +4,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameplayTagContainer.h"
 #include "GenericTeamAgentInterface.h"
+#include "Developer/EMRDeveloperToolsTypes.h"
 #include "Interfaces/EMRGameplayEventInterface.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "TimerManager.h"
@@ -26,6 +27,7 @@ class UEMRFrontendCommonActivatableWidgetBase;
 class UWidget;
 class UUserWidget;
 class UEMRExamQueueSubsystem;
+class UEMRDeveloperToolsWidget;
 
 UENUM(BlueprintType)
 enum class EEMRReceptionValidationResult : uint8
@@ -88,6 +90,20 @@ public:
         UFUNCTION(Server, Reliable)
         void Server_RegenerateSessionInviteCode();
 
+        UFUNCTION(Server, Reliable)
+        void Server_RequestDeveloperToolAction(const FEMRDeveloperToolActionRequest& Request);
+
+        UFUNCTION(Server, Reliable)
+        void Server_RequestDeveloperToolUpgradeOptions();
+
+        UFUNCTION(Client, Reliable)
+        void Client_ReceiveDeveloperToolActionResult(const FEMRDeveloperToolActionResult& Result);
+
+        UFUNCTION(Client, Reliable)
+        void Client_ReceiveDeveloperToolUpgradeOptions(const TArray<FEMRDeveloperToolUpgradeOption>& Options);
+
+        void ToggleDeveloperTools();
+
 private:
         bool DoesReceptionSelectionMatchRequiredExams(UEMRExamQueueSubsystem* ExamQueue, AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded) const;
         void HandleNightShiftTelemetryPublished(const FEMRNightShiftTelemetryRecord& Record);
@@ -103,6 +119,14 @@ private:
         void ShowGameplayMenu();
         void HideGameplayMenu();
         UEMRFrontendCommonActivatableWidgetBase* GetActiveGameMenuWidget() const;
+        void ShowDeveloperTools();
+        void HideDeveloperTools();
+        UEMRDeveloperToolsWidget* GetActiveDeveloperToolsWidget() const;
+        void NotifyDeveloperToolResult_Local(const FEMRDeveloperToolActionResult& Result);
+        bool ExecuteDeveloperToolAction_Server(const FEMRDeveloperToolActionRequest& Request, FEMRDeveloperToolActionResult& OutResult);
+        bool ApplyDeveloperEconomyDelta_Server(float RevenueDelta, float ReputationDelta, FString& OutError) const;
+        bool ApplyDeveloperTimeDilationScale_Server(float Multiplier, FString& OutMessage) const;
+        bool CollectDeveloperUpgradeOptions_Server(TArray<FEMRDeveloperToolUpgradeOption>& OutOptions, FString& OutError) const;
         void EnsureGameHudRootWidget();
         TSubclassOf<UEMRCommonPrimaryLayoutWidget> ResolvePrimaryLayoutWidgetClass();
 
@@ -142,13 +166,26 @@ private:
         UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
         TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> GameHudRootWidgetClass;
 
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI|DevTools", meta = (Categories = "EMR.UI.WidgetStack"))
+        FGameplayTag DeveloperToolsStackTag;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI|DevTools")
+        TSoftClassPtr<UEMRFrontendCommonActivatableWidgetBase> DeveloperToolsWidgetClass;
+
+        UPROPERTY(EditDefaultsOnly, Category = "EMR|UI|DevTools")
+        int32 DeveloperToolsWidgetZOrder = 200;
+
         UPROPERTY(Transient)
         TObjectPtr<UEMRFrontendCommonActivatableWidgetBase> ActiveGameHudRootWidget = nullptr;
 
         UPROPERTY(Transient)
         TObjectPtr<UEMRFrontendCommonActivatableWidgetBase> ActiveGameMenuWidget = nullptr;
 
+        UPROPERTY(Transient)
+        TObjectPtr<UEMRDeveloperToolsWidget> ActiveDeveloperToolsWidget = nullptr;
+
         int32 GameMenuPushId = 0;
+        int32 DeveloperToolsPushId = 0;
 
 
         UPROPERTY()
@@ -186,6 +223,7 @@ private:
 
 protected:
     virtual void BeginPlay() override;
+    virtual void SetupInputComponent() override;
     virtual void OnRep_PlayerState() override;
     virtual void PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel) override;
 

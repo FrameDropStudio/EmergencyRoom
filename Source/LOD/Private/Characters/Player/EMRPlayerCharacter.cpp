@@ -485,6 +485,11 @@ void AEMRPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
         EnhancedInputComponent->BindAction(ToggleGameMenuInputAction, ETriggerEvent::Started, this, &ThisClass::HandleToggleGameMenuInput);
     }
 
+    if (ToggleDeveloperToolsInputAction)
+    {
+        EnhancedInputComponent->BindAction(ToggleDeveloperToolsInputAction, ETriggerEvent::Started, this, &ThisClass::HandleToggleDeveloperToolsInput);
+    }
+
     if (PushToTalkInputAction)
     {
         EnhancedInputComponent->BindAction(PushToTalkInputAction, ETriggerEvent::Started, this, &ThisClass::HandlePushToTalkStarted);
@@ -1220,6 +1225,19 @@ void AEMRPlayerCharacter::HandleToggleGameMenuInput(const FInputActionValue& Inp
     if (AEMRPlayerController* EMRPlayerController = Cast<AEMRPlayerController>(GetController()))
     {
         EMRPlayerController->ToggleGameplayMenu();
+    }
+}
+
+void AEMRPlayerCharacter::HandleToggleDeveloperToolsInput(const FInputActionValue& InputActionValue)
+{
+    if (!IsLocallyControlled())
+    {
+        return;
+    }
+
+    if (AEMRPlayerController* EMRPlayerController = Cast<AEMRPlayerController>(GetController()))
+    {
+        EMRPlayerController->ToggleDeveloperTools();
     }
 }
 

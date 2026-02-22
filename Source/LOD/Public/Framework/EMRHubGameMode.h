@@ -19,6 +19,7 @@ class AEMRHubPlayerSlot;
 class AController;
 class APlayerState;
 class UEMRRunUpgradeDefinition;
+struct FEMRDeveloperToolUpgradeOption;
 enum class EER_RunPhase : uint8;
 
 /**
@@ -44,6 +45,9 @@ public:
     void StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift);
 
     void CastOrUpdateUpgradeVote(APlayerState* VoterState, int32 OfferIndex);
+    bool RerollActiveHubUpgradeVoteOffersForTests(FString& OutMessage);
+    bool ApplySpecificRunUpgradeForTests(FGameplayTag UpgradeTag, FString& OutMessage);
+    bool CollectRunUpgradeOptionsForTests(TArray<FEMRDeveloperToolUpgradeOption>& OutOptions, FString& OutMessage) const;
 
     virtual UClass* GetDefaultPawnClassForController_Implementation(AController* InController) override;
 

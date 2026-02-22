@@ -27,7 +27,7 @@
 
 namespace
 {
-    constexpr TCHAR MagicBoxFlowLogPrefix[] = TEXT("[MagicBoxFlow]");
+    constexpr TCHAR TreatmentMagicBoxFlowLogPrefix[] = TEXT("[MagicBoxFlow]");
 }
 
 
@@ -84,15 +84,15 @@ void UEMRTreatmentSubsystem::AddPatientToTreatmentQueue(AEMRPatient* Patient)
     ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingTreatment);
 
     AssignTreatmentWaitingSeat(Patient);
-    UE_LOG(LogTemp, Warning, TEXT("%s Treatment AddToQueue patient=%s queueSize=%d"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient), WaitingQueue.Num());
+    UE_LOG(LogTemp, Warning, TEXT("%s Treatment AddToQueue patient=%s queueSize=%d"), TreatmentMagicBoxFlowLogPrefix, *GetNameSafe(Patient), WaitingQueue.Num());
 
     if (TryAssignPatientToMagicBox(Patient))
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s Treatment AddToQueue assigned to magic box patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient));
+        UE_LOG(LogTemp, Warning, TEXT("%s Treatment AddToQueue assigned to magic box patient=%s"), TreatmentMagicBoxFlowLogPrefix, *GetNameSafe(Patient));
         return;
     }
 
-    UE_LOG(LogTemp, Warning, TEXT("%s Treatment AddToQueue no magic box assignment patient=%s trying bed"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient));
+    UE_LOG(LogTemp, Warning, TEXT("%s Treatment AddToQueue no magic box assignment patient=%s trying bed"), TreatmentMagicBoxFlowLogPrefix, *GetNameSafe(Patient));
     TryAssignPatientToBed();
 }
 
@@ -602,10 +602,10 @@ void UEMRTreatmentSubsystem::TryAssignPatientToBed()
     }
 
     AEMRPatient* WaitingPatient = WaitingQueue[0];
-    UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignToBed queueHead=%s queueSize=%d"), MagicBoxFlowLogPrefix, *GetNameSafe(WaitingPatient), WaitingQueue.Num());
+    UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignToBed queueHead=%s queueSize=%d"), TreatmentMagicBoxFlowLogPrefix, *GetNameSafe(WaitingPatient), WaitingQueue.Num());
     if (TryAssignPatientToMagicBox(WaitingPatient))
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignToBed diverted queueHead to magic box patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(WaitingPatient));
+        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignToBed diverted queueHead to magic box patient=%s"), TreatmentMagicBoxFlowLogPrefix, *GetNameSafe(WaitingPatient));
         if (WaitingQueue.Num() > 0)
         {
             TryAssignPatientToBed();
@@ -636,43 +636,43 @@ void UEMRTreatmentSubsystem::TryAssignPatientToBed()
 
 bool UEMRTreatmentSubsystem::TryAssignPatientToMagicBox(AEMRPatient* Patient)
 {
-    UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox start patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient));
+    UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox start patient=%s"), TreatmentMagicBoxFlowLogPrefix, *GetNameSafe(Patient));
     if (!Patient)
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox fail patient null"), MagicBoxFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox fail patient null"), TreatmentMagicBoxFlowLogPrefix);
         return false;
     }
 
     if (FindBedAssignedToPatient(Patient))
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox rejected patient already has bed patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient));
+        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox rejected patient already has bed patient=%s"), TreatmentMagicBoxFlowLogPrefix, *GetNameSafe(Patient));
         return false;
     }
 
     UWorld* World = GetWorld();
     if (!World)
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox fail no world patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient));
+        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox fail no world patient=%s"), TreatmentMagicBoxFlowLogPrefix, *GetNameSafe(Patient));
         return false;
     }
 
     UEMRMagicBoxSubsystem* MagicBoxSubsystem = World->GetSubsystem<UEMRMagicBoxSubsystem>();
     if (!MagicBoxSubsystem)
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox fail no subsystem patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient));
+        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox fail no subsystem patient=%s"), TreatmentMagicBoxFlowLogPrefix, *GetNameSafe(Patient));
         return false;
     }
 
     if (!MagicBoxSubsystem->TryAssignPatient(Patient))
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox fail subsystem rejected patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient));
+        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox fail subsystem rejected patient=%s"), TreatmentMagicBoxFlowLogPrefix, *GetNameSafe(Patient));
         return false;
     }
 
     WaitingQueue.Remove(Patient);
     ReleaseTreatmentWaitingSeat(Patient);
     ReleaseReceptionSeatIfPresent(Patient);
-    UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox success patient=%s newQueueSize=%d"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient), WaitingQueue.Num());
+    UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox success patient=%s newQueueSize=%d"), TreatmentMagicBoxFlowLogPrefix, *GetNameSafe(Patient), WaitingQueue.Num());
     return true;
 }
 

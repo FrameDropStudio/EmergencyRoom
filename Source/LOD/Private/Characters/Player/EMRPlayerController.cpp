@@ -5,21 +5,27 @@
 #include "Abilities/GameplayAbility.h"
 #include "Characters/Player/EMRPlayerCharacter.h"
 #include "Characters/Player/EMRPlayerState.h"
+#include "Data/EMREconomySystemGenerics.h"
 #include "GAS/EMRTags.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/Widget.h"
+#include "Framework/EMRAssetManager.h"
 #include "Subsystems/EMRExamQueueSubsystem.h"
 #include "Subsystems/EMRGameplayTelemetrySubsystem.h"
 #include "Subsystems/EMRLobbyInviteCodeSubsystem.h"
 #include "Subsystems/EMRLobbySessionSubsystem.h"
 #include "Subsystems/EMRNavigationIntentSubsystem.h"
 #include "Subsystems/EMRRunProgressionSubsystem.h"
+#include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Subsystems/EMRTreatmentSubsystem.h"
 #include "Framework/EMRHubGameMode.h"
 #include "Framework/EMRNightShiftGameMode.h"
 #include "Framework/EMRNightShiftGameState.h"
+#include "Kismet/GameplayStatics.h"
+#include "InputCoreTypes.h"
 #include "UI/Hub/EMRCommonHubNightShiftSelectionWidget.h"
+#include "UI/Dev/EMRDeveloperToolsWidget.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "Interaction/EMRReceptionMachine.h"
@@ -53,6 +59,8 @@ AEMRPlayerController::AEMRPlayerController()
 {
     GameMenuStackTag = EMRTags::UI::WidgetStack::GameMenu;
     GameHudStackTag = EMRTags::UI::WidgetStack::GameHud;
+    DeveloperToolsStackTag = EMRTags::UI::WidgetStack::GameMenu;
+    DeveloperToolsWidgetClass = UEMRDeveloperToolsWidget::StaticClass();
 }
 
 
@@ -137,6 +145,17 @@ void AEMRPlayerController::BeginPlay()
     BindToRunState();
 }
 
+void AEMRPlayerController::SetupInputComponent()
+{
+    Super::SetupInputComponent();
+
+    if (InputComponent)
+    {
+        // Code-only fallback so dev tools work without any Blueprint/Enhanced Input assignment.
+        InputComponent->BindKey(EKeys::F10, IE_Pressed, this, &ThisClass::ToggleDeveloperTools);
+    }
+}
+
 
 void AEMRPlayerController::OnRep_PlayerState()
 {
@@ -173,6 +192,7 @@ void AEMRPlayerController::PreClientTravel(const FString& PendingURL, ETravelTyp
     bIsTraveling = true;
     bIgnoreNightShiftWidgetPush = true;
     bPendingReturnToFrontendAfterTelemetry = false;
+    HideDeveloperTools();
     CleanupHubUI();
 
     Super::PreClientTravel(PendingURL, TravelType, bIsSeamlessTravel);
@@ -205,6 +225,7 @@ void AEMRPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
     }
 
     CleanupHubUI();
+    HideDeveloperTools();
     UnbindFromRunState();
 
 	if (ReticleWidget)
@@ -758,6 +779,351 @@ void AEMRPlayerController::Server_RegenerateSessionInviteCode_Implementation()
     }
 }
 
+void AEMRPlayerController::Server_RequestDeveloperToolAction_Implementation(const FEMRDeveloperToolActionRequest& Request)
+{
+    FEMRDeveloperToolActionResult Result;
+    Result.Action = Request.Action;
+
+    ExecuteDeveloperToolAction_Server(Request, Result);
+    Client_ReceiveDeveloperToolActionResult(Result);
+}
+
+void AEMRPlayerController::Server_RequestDeveloperToolUpgradeOptions_Implementation()
+{
+    TArray<FEMRDeveloperToolUpgradeOption> Options;
+    FString ErrorMessage;
+
+    if (!CollectDeveloperUpgradeOptions_Server(Options, ErrorMessage))
+    {
+        FEMRDeveloperToolActionResult Result;
+        Result.Action = EEMRDeveloperToolAction::GiveSpecificUpgrade;
+        Result.bSuccess = false;
+        Result.Message = ErrorMessage;
+        Client_ReceiveDeveloperToolUpgradeOptions(Options);
+        Client_ReceiveDeveloperToolActionResult(Result);
+        return;
+    }
+
+    Client_ReceiveDeveloperToolUpgradeOptions(Options);
+
+    FEMRDeveloperToolActionResult Result;
+    Result.Action = EEMRDeveloperToolAction::GiveSpecificUpgrade;
+    Result.bSuccess = true;
+    Result.Message = FString::Printf(TEXT("Upgrade list refreshed (%d option(s))."), Options.Num());
+    Client_ReceiveDeveloperToolActionResult(Result);
+}
+
+void AEMRPlayerController::Client_ReceiveDeveloperToolActionResult_Implementation(const FEMRDeveloperToolActionResult& Result)
+{
+    NotifyDeveloperToolResult_Local(Result);
+}
+
+void AEMRPlayerController::Client_ReceiveDeveloperToolUpgradeOptions_Implementation(const TArray<FEMRDeveloperToolUpgradeOption>& Options)
+{
+    if (UEMRDeveloperToolsWidget* DevToolsWidget = GetActiveDeveloperToolsWidget())
+    {
+        DevToolsWidget->ApplyUpgradeOptions(Options);
+    }
+}
+
+bool AEMRPlayerController::ExecuteDeveloperToolAction_Server(const FEMRDeveloperToolActionRequest& Request, FEMRDeveloperToolActionResult& OutResult)
+{
+    OutResult.Action = Request.Action;
+    OutResult.bSuccess = false;
+    OutResult.Message = TEXT("Unknown developer-tool action.");
+
+    if (!HasAuthority())
+    {
+        OutResult.Message = TEXT("Action rejected: not authority.");
+        return false;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        OutResult.Message = TEXT("Action failed: world is null.");
+        return false;
+    }
+
+    AEMRNightShiftGameState* RunGS = World->GetGameState<AEMRNightShiftGameState>();
+    if (RunGS && !RunGS->GetPendingTravelURL().IsEmpty())
+    {
+        OutResult.Message = TEXT("Action unavailable: travel is pending.");
+        return false;
+    }
+
+    switch (Request.Action)
+    {
+    case EEMRDeveloperToolAction::SpawnPatient:
+        {
+            if (!RunGS || RunGS->GetRunPhase() != EER_RunPhase::InNightShift)
+            {
+                OutResult.Message = TEXT("Spawn patient is only available during Nightshift.");
+                return false;
+            }
+
+            UEMRNightShiftSpawnSubsystem* SpawnSubsystem = World->GetSubsystem<UEMRNightShiftSpawnSubsystem>();
+            if (!SpawnSubsystem)
+            {
+                OutResult.Message = TEXT("Spawn patient failed: Nightshift spawn subsystem unavailable.");
+                return false;
+            }
+
+            SpawnSubsystem->RequestImmediateSpawn();
+            OutResult.bSuccess = true;
+            OutResult.Message = TEXT("Requested immediate patient spawn.");
+            return true;
+        }
+
+    case EEMRDeveloperToolAction::WinNightShift:
+        {
+            if (!RunGS || RunGS->GetRunPhase() != EER_RunPhase::InNightShift)
+            {
+                OutResult.Message = TEXT("Win Nightshift is only available during Nightshift.");
+                return false;
+            }
+
+            AEMRNightShiftGameMode* NightShiftGameMode = World->GetAuthGameMode<AEMRNightShiftGameMode>();
+            if (!NightShiftGameMode)
+            {
+                OutResult.Message = TEXT("Win Nightshift failed: Nightshift GameMode unavailable.");
+                return false;
+            }
+
+            NightShiftGameMode->ForceNightShiftSuccessForTests();
+            OutResult.bSuccess = true;
+            OutResult.Message = TEXT("Forced Nightshift success and requested normal finish flow.");
+            return true;
+        }
+
+    case EEMRDeveloperToolAction::LoseNightShift:
+        {
+            if (!RunGS || RunGS->GetRunPhase() != EER_RunPhase::InNightShift)
+            {
+                OutResult.Message = TEXT("Lose Nightshift is only available during Nightshift.");
+                return false;
+            }
+
+            AEMRNightShiftGameMode* NightShiftGameMode = World->GetAuthGameMode<AEMRNightShiftGameMode>();
+            if (!NightShiftGameMode)
+            {
+                OutResult.Message = TEXT("Lose Nightshift failed: Nightshift GameMode unavailable.");
+                return false;
+            }
+
+            NightShiftGameMode->ForceNightShiftFailureByReputationForTests();
+            OutResult.bSuccess = true;
+            OutResult.Message = TEXT("Forced Nightshift failure by reputation.");
+            return true;
+        }
+
+    case EEMRDeveloperToolAction::EarnRevenue1000:
+        {
+            FString Error;
+            const bool bApplied = ApplyDeveloperEconomyDelta_Server(1000.0f, 0.0f, Error);
+            OutResult.bSuccess = bApplied;
+            OutResult.Message = bApplied ? TEXT("Granted 1000 TotalRevenue.") : Error;
+            return bApplied;
+        }
+
+    case EEMRDeveloperToolAction::EarnReputation10:
+        {
+            FString Error;
+            const bool bApplied = ApplyDeveloperEconomyDelta_Server(0.0f, 10.0f, Error);
+            OutResult.bSuccess = bApplied;
+            OutResult.Message = bApplied ? TEXT("Granted 10 Reputation.") : Error;
+            return bApplied;
+        }
+
+    case EEMRDeveloperToolAction::LoseReputation10:
+        {
+            FString Error;
+            const bool bApplied = ApplyDeveloperEconomyDelta_Server(0.0f, -10.0f, Error);
+            OutResult.bSuccess = bApplied;
+            OutResult.Message = bApplied ? TEXT("Removed 10 Reputation.") : Error;
+            return bApplied;
+        }
+
+    case EEMRDeveloperToolAction::SpeedUpGameX2:
+        {
+            FString Message;
+            const bool bApplied = ApplyDeveloperTimeDilationScale_Server(2.0f, Message);
+            OutResult.bSuccess = bApplied;
+            OutResult.Message = Message;
+            return bApplied;
+        }
+
+    case EEMRDeveloperToolAction::SlowDownGameX2:
+        {
+            FString Message;
+            const bool bApplied = ApplyDeveloperTimeDilationScale_Server(0.5f, Message);
+            OutResult.bSuccess = bApplied;
+            OutResult.Message = Message;
+            return bApplied;
+        }
+
+    case EEMRDeveloperToolAction::RerollHubUpgrades:
+        {
+            AEMRHubGameMode* HubGameMode = World->GetAuthGameMode<AEMRHubGameMode>();
+            if (!HubGameMode)
+            {
+                OutResult.Message = TEXT("Reroll upgrades is only available in Hub.");
+                return false;
+            }
+
+            FString Message;
+            const bool bSuccess = HubGameMode->RerollActiveHubUpgradeVoteOffersForTests(Message);
+            OutResult.bSuccess = bSuccess;
+            OutResult.Message = Message;
+            return bSuccess;
+        }
+
+    case EEMRDeveloperToolAction::GiveSpecificUpgrade:
+        {
+            if (!Request.UpgradeTag.IsValid())
+            {
+                OutResult.Message = TEXT("Give specific upgrade failed: no upgrade selected.");
+                return false;
+            }
+
+            AEMRHubGameMode* HubGameMode = World->GetAuthGameMode<AEMRHubGameMode>();
+            if (!HubGameMode)
+            {
+                OutResult.Message = TEXT("Give specific upgrade is only available in Hub (v1).");
+                return false;
+            }
+
+            FString Message;
+            const bool bSuccess = HubGameMode->ApplySpecificRunUpgradeForTests(Request.UpgradeTag, Message);
+            OutResult.bSuccess = bSuccess;
+            OutResult.Message = Message;
+            return bSuccess;
+        }
+
+    default:
+        break;
+    }
+
+    return false;
+}
+
+bool AEMRPlayerController::ApplyDeveloperEconomyDelta_Server(const float RevenueDelta, const float ReputationDelta, FString& OutError) const
+{
+    UWorld* World = GetWorld();
+    AEMRNightShiftGameState* RunGS = World ? World->GetGameState<AEMRNightShiftGameState>() : nullptr;
+    UAbilitySystemComponent* TeamASC = RunGS ? RunGS->GetAbilitySystemComponent() : nullptr;
+    if (!TeamASC)
+    {
+        OutError = TEXT("Economy action failed: Team ASC unavailable.");
+        return false;
+    }
+
+    TArray<const UEMREconomySystemGenerics*> LoadedEconomy;
+    if (!UEMRAssetManager::Get().CollectLoadedEconomySystemGenerics(LoadedEconomy) || LoadedEconomy.IsEmpty())
+    {
+        OutError = TEXT("Economy action failed: EconomySystemGenerics not loaded.");
+        return false;
+    }
+
+    const UEMREconomySystemGenerics* EconomyConfig = LoadedEconomy[0];
+    if (!EconomyConfig)
+    {
+        OutError = TEXT("Economy action failed: Economy config is null.");
+        return false;
+    }
+
+    auto ApplyEffectWithMagnitude = [TeamASC](const TSubclassOf<UGameplayEffect> EffectClass, const FGameplayTag& SetByCallerTag, const float Magnitude) -> bool
+    {
+        if (!EffectClass)
+        {
+            return false;
+        }
+
+        FGameplayEffectContextHandle EffectContext = TeamASC->MakeEffectContext();
+        EffectContext.AddSourceObject(TeamASC->GetOwner());
+
+        FGameplayEffectSpecHandle SpecHandle = TeamASC->MakeOutgoingSpec(EffectClass, 1.0f, EffectContext);
+        if (!SpecHandle.IsValid())
+        {
+            return false;
+        }
+
+        SpecHandle.Data->SetSetByCallerMagnitude(SetByCallerTag, Magnitude);
+        TeamASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+        return true;
+    };
+
+    if (RevenueDelta > 0.0f)
+    {
+        if (!ApplyEffectWithMagnitude(EconomyConfig->GetGrantMoneyEffect(), EMRTags::SetByCaller::GrantMoney, RevenueDelta))
+        {
+            OutError = TEXT("Economy action failed: GrantMoney effect unavailable or failed.");
+            return false;
+        }
+    }
+
+    if (ReputationDelta > 0.0f)
+    {
+        if (!ApplyEffectWithMagnitude(EconomyConfig->GetGrantReputationEffect(), EMRTags::SetByCaller::GrantReputation, ReputationDelta))
+        {
+            OutError = TEXT("Economy action failed: GrantReputation effect unavailable or failed.");
+            return false;
+        }
+    }
+    else if (ReputationDelta < 0.0f)
+    {
+        if (!ApplyEffectWithMagnitude(EconomyConfig->GetRemoveReputationEffect(), EMRTags::SetByCaller::RemoveReputation, ReputationDelta))
+        {
+            OutError = TEXT("Economy action failed: RemoveReputation effect unavailable or failed.");
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool AEMRPlayerController::ApplyDeveloperTimeDilationScale_Server(const float Multiplier, FString& OutMessage) const
+{
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        OutMessage = TEXT("Time-dilation action failed: world unavailable.");
+        return false;
+    }
+
+    if (!FMath::IsFinite(Multiplier) || Multiplier <= 0.0f)
+    {
+        OutMessage = TEXT("Time-dilation action failed: invalid multiplier.");
+        return false;
+    }
+
+    const float Current = UGameplayStatics::GetGlobalTimeDilation(World);
+    const float NewTimeDilation = Current * Multiplier;
+    UGameplayStatics::SetGlobalTimeDilation(World, NewTimeDilation);
+
+    OutMessage = FString::Printf(TEXT("Global time dilation: %.3f -> %.3f"), Current, NewTimeDilation);
+    return true;
+}
+
+bool AEMRPlayerController::CollectDeveloperUpgradeOptions_Server(TArray<FEMRDeveloperToolUpgradeOption>& OutOptions, FString& OutError) const
+{
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        OutError = TEXT("Upgrade list unavailable: world is null.");
+        return false;
+    }
+
+    AEMRHubGameMode* HubGameMode = World->GetAuthGameMode<AEMRHubGameMode>();
+    if (!HubGameMode)
+    {
+        OutError = TEXT("Upgrade list is only available in Hub (v1).");
+        return false;
+    }
+
+    return HubGameMode->CollectRunUpgradeOptionsForTests(OutOptions, OutError);
+}
+
 void AEMRPlayerController::ContinueReturnToFrontendAfterTelemetry()
 {
     UGameInstance* GameInstance = GetGameInstance();
@@ -782,6 +1148,117 @@ void AEMRPlayerController::HandleReturnToFrontendTelemetryTimeout()
     UE_LOG(LogTemp, Warning, TEXT("[Telemetry][PlayerController] Leave telemetry request timed out, proceeding with ReturnToFrontend."));
     bPendingReturnToFrontendAfterTelemetry = false;
     ContinueReturnToFrontendAfterTelemetry();
+}
+
+void AEMRPlayerController::ToggleDeveloperTools()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    if (GetActiveDeveloperToolsWidget())
+    {
+        HideDeveloperTools();
+        return;
+    }
+
+    ShowDeveloperTools();
+}
+
+void AEMRPlayerController::ShowDeveloperTools()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    if (GetActiveDeveloperToolsWidget())
+    {
+        return;
+    }
+
+    if (!DeveloperToolsStackTag.IsValid() || DeveloperToolsWidgetClass.IsNull())
+    {
+        Debug::Print(TEXT("[DevTools] Assign a DevTools widget class and stack tag on the player controller defaults."), -1, FColor::Red);
+        return;
+    }
+
+    if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+    {
+        if (TSubclassOf<UEMRCommonPrimaryLayoutWidget> PrimaryLayoutClass = ResolvePrimaryLayoutWidgetClass())
+        {
+            CachedPrimaryLayoutWidget = UISubsystem->EnsurePrimaryLayout(this, PrimaryLayoutClass);
+        }
+
+        const int32 LocalPushId = ++DeveloperToolsPushId;
+        UISubsystem->PushSoftWidgetToStackAsync(
+            DeveloperToolsStackTag,
+            DeveloperToolsWidgetClass,
+            [this, LocalPushId](EAsyncPushWidgetState InPushState, UEMRFrontendCommonActivatableWidgetBase* PushedWidget)
+            {
+                if (InPushState != EAsyncPushWidgetState::AfterPush)
+                {
+                    return;
+                }
+
+                if (DeveloperToolsPushId != LocalPushId)
+                {
+                    return;
+                }
+
+                UEMRDeveloperToolsWidget* TypedWidget = Cast<UEMRDeveloperToolsWidget>(PushedWidget);
+                ActiveDeveloperToolsWidget = TypedWidget;
+                if (TypedWidget)
+                {
+                    TypedWidget->InitializeForController(this);
+                }
+                else
+                {
+                    Debug::Print(TEXT("[DevTools] Pushed widget must derive from UEMRDeveloperToolsWidget."), -1, FColor::Red);
+                }
+            });
+    }
+}
+
+void AEMRPlayerController::HideDeveloperTools()
+{
+    ++DeveloperToolsPushId;
+
+    UEMRDeveloperToolsWidget* ActiveWidget = GetActiveDeveloperToolsWidget();
+    if (!ActiveWidget)
+    {
+        ActiveDeveloperToolsWidget = nullptr;
+        return;
+    }
+
+    if (UEMRUIManagerSubsystem* UISubsystem = UEMRUIManagerSubsystem::Get(this))
+    {
+        UISubsystem->RemoveWidgetFromStack(DeveloperToolsStackTag, ActiveWidget);
+    }
+
+    if (ActiveDeveloperToolsWidget == ActiveWidget)
+    {
+        ActiveDeveloperToolsWidget = nullptr;
+    }
+}
+
+UEMRDeveloperToolsWidget* AEMRPlayerController::GetActiveDeveloperToolsWidget() const
+{
+    return IsValid(ActiveDeveloperToolsWidget) ? ActiveDeveloperToolsWidget.Get() : nullptr;
+}
+
+void AEMRPlayerController::NotifyDeveloperToolResult_Local(const FEMRDeveloperToolActionResult& Result)
+{
+    if (UEMRDeveloperToolsWidget* DevToolsWidget = GetActiveDeveloperToolsWidget())
+    {
+        DevToolsWidget->ApplyActionResult(Result);
+    }
+
+    Debug::Print(
+        FString::Printf(TEXT("[DevTools] %s"), *Result.Message),
+        -1,
+        Result.bSuccess ? FColor::Green : FColor::Red);
 }
 
 

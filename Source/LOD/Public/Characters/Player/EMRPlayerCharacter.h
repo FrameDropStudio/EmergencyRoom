@@ -519,6 +519,7 @@ void AddGameplayMappingContext() const;
     void HandleLookInput(const FInputActionValue& InputActionValue);
     void HandleMoveInput(const FInputActionValue& InputActionValue);
     void HandleToggleGameMenuInput(const FInputActionValue& InputActionValue);
+    void HandleToggleDeveloperToolsInput(const FInputActionValue& InputActionValue);
     void HandlePushToTalkStarted(const FInputActionValue& InputActionValue);
     void HandlePushToTalkCompleted(const FInputActionValue& InputActionValue);
     void HandleAbilityInput(EAbilityInputID AbilityInputID);
@@ -628,6 +629,9 @@ void AddGameplayMappingContext() const;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
     TObjectPtr<UInputAction> ToggleGameMenuInputAction = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+    TObjectPtr<UInputAction> ToggleDeveloperToolsInputAction = nullptr;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
     TObjectPtr<UInputAction> PushToTalkInputAction = nullptr;

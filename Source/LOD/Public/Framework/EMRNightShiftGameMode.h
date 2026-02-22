@@ -78,9 +78,15 @@ public:
     UFUNCTION(BlueprintCallable, Category="EMR|Tests")
     void ForceNightShiftFailureByReputationForTests();
 
+    /** Test hook used by dev tools to force a successful NightShift end through the normal finish flow. */
+    UFUNCTION(BlueprintCallable, Category="EMR|Tests")
+    void ForceNightShiftSuccessForTests();
+
     /** Test hook used by automation/MCP scenarios to remove long finish delays. */
     UFUNCTION(BlueprintCallable, Category="EMR|Tests")
     void SetNightShiftEndDelayForTests(float NewDelaySeconds);
+
+    bool ApplyRunUpgradeStackForTests(FGameplayTag UpgradeTag, int32 StackDelta, FString& OutMessage);
 
     void HandleNightShiftOvertimeStarted();
     void HandlePatientOutOfPatience(AEMRPatient* Patient);

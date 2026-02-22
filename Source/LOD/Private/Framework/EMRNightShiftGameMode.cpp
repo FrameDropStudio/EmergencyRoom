@@ -412,6 +412,25 @@ void AEMRNightShiftGameMode::ForceNightShiftFailureByReputationForTests()
     HandleNightShiftFailureByReputation();
 }
 
+void AEMRNightShiftGameMode::ForceNightShiftSuccessForTests()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS || RunGS->GetRunPhase() != EER_RunPhase::InNightShift)
+    {
+        return;
+    }
+
+    const float TargetRevenue = FMath::Max(RunGS->GetTotalRevenue(), RunGS->GetCurrentCycleQuota());
+    RunGS->SetTotalRevenue(TargetRevenue);
+
+    NotifyNightShiftFinished();
+}
+
 void AEMRNightShiftGameMode::SetNightShiftEndDelayForTests(const float NewDelaySeconds)
 {
     if (!HasAuthority())
@@ -420,6 +439,49 @@ void AEMRNightShiftGameMode::SetNightShiftEndDelayForTests(const float NewDelayS
     }
 
     NightShiftEndDelaySeconds = FMath::Max(NewDelaySeconds, 0.f);
+}
+
+bool AEMRNightShiftGameMode::ApplyRunUpgradeStackForTests(const FGameplayTag UpgradeTag, const int32 StackDelta, FString& OutMessage)
+{
+    if (!HasAuthority())
+    {
+        OutMessage = TEXT("Action rejected: not authority.");
+        return false;
+    }
+
+    if (!UpgradeTag.IsValid())
+    {
+        OutMessage = TEXT("Action rejected: invalid upgrade tag.");
+        return false;
+    }
+
+    if (StackDelta <= 0)
+    {
+        OutMessage = TEXT("Action rejected: stack delta must be > 0.");
+        return false;
+    }
+
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        OutMessage = TEXT("Action rejected: NightShift game state unavailable.");
+        return false;
+    }
+
+    const int32 NewStackCount = RunGS->AddActiveRunUpgradeStack(UpgradeTag, StackDelta);
+    if (NewStackCount <= 0)
+    {
+        OutMessage = FString::Printf(TEXT("Failed to apply upgrade stack for %s."), *UpgradeTag.ToString());
+        return false;
+    }
+
+    if (RunGS->GetRunPhase() == EER_RunPhase::InNightShift)
+    {
+        ApplyRunUpgradesToNightShiftActors();
+    }
+
+    OutMessage = FString::Printf(TEXT("Applied upgrade %s. New stack: %d"), *UpgradeTag.ToString(), NewStackCount);
+    return true;
 }
 
 void AEMRNightShiftGameMode::BeginNightShiftFinish()
