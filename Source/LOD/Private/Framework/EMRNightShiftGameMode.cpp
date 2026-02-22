@@ -22,6 +22,7 @@
 #include "Interaction/EMRBaseMachine.h"
 #include "Interaction/EMRCoffeeMachineActor.h"
 #include "Interaction/EMRTreatmentBed.h"
+#include "Environment/EMRMagicBoxActor.h"
 #include "Environment/EMRSnackMachineActor.h"
 #include "Environment/EMRWaitingRoomArea.h"
 #include "Environment/EMRWaitingRoomManagerComponent.h"
@@ -176,6 +177,7 @@ void AEMRNightShiftGameMode::BeginPlay()
     ApplyRunUpgradesToNightShiftActors();
     ValidateCoffeeMachinePlacementForActiveUpgrade();
     ValidateSnackMachinePlacementForActiveUpgrade();
+    ValidateMagicBoxPlacementForActiveUpgrade();
     ValidateTreatmentBedPlacementForActiveUpgrade();
 }
 
@@ -1199,6 +1201,38 @@ void AEMRNightShiftGameMode::ApplyRunUpgradesToNightShiftActors()
         SnackMachineCount,
         EnabledSnackMachineCount);
 
+    const int32 MagicBoxUpgradeStackCount = RunGS->GetActiveRunUpgradeStackCount(EMRTags::RunUpgrade::MagicBox);
+    int32 MagicBoxCount = 0;
+    int32 EnabledMagicBoxCount = 0;
+    for (TActorIterator<AEMRMagicBoxActor> It(GetWorld()); It; ++It)
+    {
+        AEMRMagicBoxActor* MagicBox = *It;
+        if (!MagicBox)
+        {
+            continue;
+        }
+
+        ++MagicBoxCount;
+        const FGameplayTag RequiredUpgradeTag = MagicBox->GetRequiredUpgradeTag();
+        const int32 RequiredStackCount = MagicBox->GetRequiredUpgradeStackCount();
+        const bool bShouldEnableMagicBox = !RequiredUpgradeTag.IsValid()
+            || RunGS->GetActiveRunUpgradeStackCount(RequiredUpgradeTag) >= RequiredStackCount;
+        MagicBox->SetMagicBoxEnabledByUpgrade(bShouldEnableMagicBox);
+        if (bShouldEnableMagicBox)
+        {
+            ++EnabledMagicBoxCount;
+        }
+    }
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s NightShiftGameMode ApplyRunUpgradesToNightShiftActors magicBoxUpgradeStacks=%d boxCount=%d enabledBoxCount=%d"),
+        UpgradesFlowLogPrefix,
+        MagicBoxUpgradeStackCount,
+        MagicBoxCount,
+        EnabledMagicBoxCount);
+
     const int32 TreatmentBedUpgradeStackCount = RunGS->GetActiveRunUpgradeStackCount(EMRTags::RunUpgrade::TreatmentBed);
     int32 TreatmentBedCount = 0;
     int32 EnabledTreatmentBedCount = 0;
@@ -1361,6 +1395,77 @@ void AEMRNightShiftGameMode::ValidateSnackMachinePlacementForActiveUpgrade() con
             SnackMachineCount,
             UpgradeControlledMachineCount,
             SnackUpgradeStackCount,
+            *GetWorld()->GetMapName());
+    }
+}
+
+void AEMRNightShiftGameMode::ValidateMagicBoxPlacementForActiveUpgrade() const
+{
+    if (!HasAuthority())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ValidateMagicBoxPlacement ignored: no authority."), UpgradesFlowLogPrefix);
+        return;
+    }
+
+    const AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    const int32 MagicBoxUpgradeStackCount = RunGS ? RunGS->GetActiveRunUpgradeStackCount(EMRTags::RunUpgrade::MagicBox) : 0;
+    if (!RunGS || MagicBoxUpgradeStackCount <= 0)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s NightShiftGameMode ValidateMagicBoxPlacement skipped RunGS=%s magicBoxUpgradeStacks=%d"),
+            UpgradesFlowLogPrefix,
+            *GetNameSafe(RunGS),
+            MagicBoxUpgradeStackCount);
+        return;
+    }
+
+    int32 MagicBoxCount = 0;
+    int32 UpgradeControlledBoxCount = 0;
+    for (TActorIterator<AEMRMagicBoxActor> It(GetWorld()); It; ++It)
+    {
+        const AEMRMagicBoxActor* MagicBox = *It;
+        if (!MagicBox)
+        {
+            continue;
+        }
+
+        ++MagicBoxCount;
+        if (MagicBox->GetRequiredUpgradeTag() == EMRTags::RunUpgrade::MagicBox)
+        {
+            ++UpgradeControlledBoxCount;
+        }
+    }
+
+    if (MagicBoxCount == 0)
+    {
+        UE_LOG(
+            LogTemp,
+            Error,
+            TEXT("[Upgrade][MagicBox] Content bug: Run has magic-box upgrade active but this map contains no magic-box placement. Map=%s"),
+            *GetWorld()->GetMapName());
+    }
+    else if (UpgradeControlledBoxCount > 0 && UpgradeControlledBoxCount < MagicBoxUpgradeStackCount)
+    {
+        UE_LOG(
+            LogTemp,
+            Error,
+            TEXT("[Upgrade][MagicBox] Content bug: Magic-box upgrade stacks exceed stack-gated placements. Stacks=%d Placements=%d Map=%s"),
+            MagicBoxUpgradeStackCount,
+            UpgradeControlledBoxCount,
+            *GetWorld()->GetMapName());
+    }
+    else
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s NightShiftGameMode ValidateMagicBoxPlacement success boxCount=%d stackControlledCount=%d stacks=%d map=%s"),
+            UpgradesFlowLogPrefix,
+            MagicBoxCount,
+            UpgradeControlledBoxCount,
+            MagicBoxUpgradeStackCount,
             *GetWorld()->GetMapName());
     }
 }

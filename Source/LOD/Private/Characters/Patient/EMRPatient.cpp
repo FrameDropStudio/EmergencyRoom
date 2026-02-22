@@ -518,6 +518,8 @@ void AEMRPatient::RefreshPatienceDrainEffect(float OvertimeMultiplier)
                 return;
         }
 
+        CachedPatienceDrainMultiplier = FMath::Max(OvertimeMultiplier, 0.0f);
+
         if (!PatientData || !GetAbilitySystemComponent())
         {
                 return;
@@ -530,6 +532,11 @@ void AEMRPatient::RefreshPatienceDrainEffect(float OvertimeMultiplier)
                 ActivePatienceDrainEffectHandle.Invalidate();
         }
 
+        if (bPatienceDrainSuppressed)
+        {
+                return;
+        }
+
         TSubclassOf<UGameplayEffect> PatienceDrainEffect = PatientData->GetPatienceDrainEffect();
         if (!PatienceDrainEffect)
         {
@@ -539,12 +546,28 @@ void AEMRPatient::RefreshPatienceDrainEffect(float OvertimeMultiplier)
         FGameplayEffectContextHandle EffectContext = ASC->MakeEffectContext();
         EffectContext.AddSourceObject(this);
 
-        FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(PatienceDrainEffect, OvertimeMultiplier, EffectContext);
+        FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(PatienceDrainEffect, CachedPatienceDrainMultiplier, EffectContext);
         if (SpecHandle.IsValid())
         {
-                SpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::PatienceDrain, -BasePatienceDrainPerSecond * OvertimeMultiplier);
+                SpecHandle.Data->SetSetByCallerMagnitude(EMRTags::SetByCaller::PatienceDrain, -BasePatienceDrainPerSecond * CachedPatienceDrainMultiplier);
                 ActivePatienceDrainEffectHandle = ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
         }
+}
+
+void AEMRPatient::SetPatienceDrainSuppressed(const bool bSuppressed)
+{
+        if (!HasAuthority())
+        {
+                return;
+        }
+
+        if (bPatienceDrainSuppressed == bSuppressed)
+        {
+                return;
+        }
+
+        bPatienceDrainSuppressed = bSuppressed;
+        RefreshPatienceDrainEffect(CachedPatienceDrainMultiplier);
 }
 
 void AEMRPatient::PrimeMeshAndAnimationForSpawn()
@@ -705,6 +728,8 @@ void AEMRPatient::ResetForPooling()
         bHasCachedRewards = false;
         CachedMoneyReward = 0.0f;
         CachedReputationReward = 0.0f;
+        bPatienceDrainSuppressed = false;
+        CachedPatienceDrainMultiplier = 1.0f;
         ActivePatienceDrainEffectHandle.Invalidate();
         CachedDifficultyTuning.Reset();
 }

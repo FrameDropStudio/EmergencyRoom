@@ -649,6 +649,9 @@ void AEMRHubGameMode::StartHubUpgradeVote(UEMRNightShiftDefinition* SelectedNigh
     const int32 SelectedMapSnackMachineUpgradeCapacity = (DifficultyTuning && SelectedNightShift)
         ? DifficultyTuning->GetMaxSnackMachineUpgradeCountForNightShift(SelectedNightShift)
         : 0;
+    const int32 SelectedMapMagicBoxUpgradeCapacity = (DifficultyTuning && SelectedNightShift)
+        ? DifficultyTuning->GetMaxMagicBoxUpgradeCountForNightShift(SelectedNightShift)
+        : 0;
     const float ItemDispenserSalesDiscountPctPerStack = DifficultyTuning
         ? FMath::Max(0.0f, DifficultyTuning->GetItemDispenserSalesUpgradeTuning().DiscountPercentPerStack)
         : 0.0f;
@@ -747,6 +750,26 @@ void AEMRHubGameMode::StartHubUpgradeVote(UEMRNightShiftDefinition* SelectedNigh
                         UpgradesFlowLogPrefix,
                         CurrentPurchaseCount,
                         SelectedMapSnackMachineUpgradeCapacity,
+                        EffectiveMaxPurchase,
+                        *GetNameSafe(SelectedNightShift));
+                    continue;
+                }
+            }
+
+            if (UpgradeDefinition->UpgradeTag == EMRTags::RunUpgrade::MagicBox)
+            {
+                const int32 EffectiveMaxPurchase = UpgradeDefinition->MaxPurchaseCount > 0
+                    ? FMath::Min(UpgradeDefinition->MaxPurchaseCount, SelectedMapMagicBoxUpgradeCapacity)
+                    : SelectedMapMagicBoxUpgradeCapacity;
+                if (CurrentPurchaseCount >= EffectiveMaxPurchase)
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("%s StartHubUpgradeVote skipping magic-box upgrade at effective cap current=%d mapCapacity=%d effectiveMax=%d map=%s"),
+                        UpgradesFlowLogPrefix,
+                        CurrentPurchaseCount,
+                        SelectedMapMagicBoxUpgradeCapacity,
                         EffectiveMaxPurchase,
                         *GetNameSafe(SelectedNightShift));
                     continue;

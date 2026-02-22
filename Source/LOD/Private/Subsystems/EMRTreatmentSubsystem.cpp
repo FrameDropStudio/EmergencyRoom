@@ -16,6 +16,7 @@
 #include "Data/EMRDifficultyTuningData.h"
 #include "Engine/StreamableManager.h"
 #include "Interaction/EMRBaseMachine.h"
+#include "Subsystems/EMRMagicBoxSubsystem.h"
 #include "Subsystems/EMRSubsystemConfig.h"
 #include "Environment/EMRTreatmentWaitingManagerComponent.h"
 #include "Environment/EMRTreatmentWaitingArea.h"
@@ -23,6 +24,11 @@
 #include "Environment/EMRWaitingRoomManagerComponent.h"
 #include "EngineUtils.h"
 #include "TimerManager.h"
+
+namespace
+{
+    constexpr TCHAR MagicBoxFlowLogPrefix[] = TEXT("[MagicBoxFlow]");
+}
 
 
 void UEMRTreatmentSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -78,7 +84,15 @@ void UEMRTreatmentSubsystem::AddPatientToTreatmentQueue(AEMRPatient* Patient)
     ChangePatientPhaseTag(Patient, EMRTags::Patient::Phase::WaitingTreatment);
 
     AssignTreatmentWaitingSeat(Patient);
+    UE_LOG(LogTemp, Warning, TEXT("%s Treatment AddToQueue patient=%s queueSize=%d"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient), WaitingQueue.Num());
 
+    if (TryAssignPatientToMagicBox(Patient))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s Treatment AddToQueue assigned to magic box patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient));
+        return;
+    }
+
+    UE_LOG(LogTemp, Warning, TEXT("%s Treatment AddToQueue no magic box assignment patient=%s trying bed"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient));
     TryAssignPatientToBed();
 }
 
@@ -508,10 +522,94 @@ void UEMRTreatmentSubsystem::PromoteExamWaitingPatientToTreatment(AEMRPatient* P
     }
 }
 
+bool UEMRTreatmentSubsystem::ResolvePatientAsFullyTreated(AEMRPatient* Patient)
+{
+    if (!Patient)
+    {
+        return false;
+    }
+
+    UAbilitySystemComponent* ASC = Patient->GetAbilitySystemComponent();
+    if (!ASC)
+    {
+        return false;
+    }
+
+    if (ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving))
+    {
+        return true;
+    }
+
+    if (!ASC->HasMatchingGameplayTag(EMRTags::Patient::Pathology::Root))
+    {
+        return true;
+    }
+
+    TArray<FGameplayTag> TreatmentArray;
+    {
+        FGameplayTagContainer TreatmentTags = GetTreatmentsFromPatient(Patient);
+        TreatmentTags.GetGameplayTagArray(TreatmentArray);
+    }
+
+    if (const FEMRTreatmentQueueEffectHandles* QueueHandles = PatientQueueEffects.Find(Patient))
+    {
+        for (const TPair<FGameplayTag, FActiveGameplayEffectHandle>& Pair : QueueHandles->EffectHandles)
+        {
+            if (Pair.Key.IsValid())
+            {
+                TreatmentArray.AddUnique(Pair.Key);
+            }
+        }
+    }
+
+    bool bResolvedAnyTreatment = false;
+    for (const FGameplayTag& TreatmentTag : TreatmentArray)
+    {
+        if (!TreatmentTag.IsValid())
+        {
+            continue;
+        }
+
+        bResolvedAnyTreatment = true;
+        CompleteTreatmentForPatient(Patient, TreatmentTag, true);
+
+        if (ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::Leaving)
+            || !ASC->HasMatchingGameplayTag(EMRTags::Patient::Pathology::Root))
+        {
+            return true;
+        }
+    }
+
+    if (!bResolvedAnyTreatment)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[TreatmentSubsystem] ResolvePatientAsFullyTreated missing valid treatment tag for patient %s"), *GetNameSafe(Patient));
+        return false;
+    }
+
+    return !ASC->HasMatchingGameplayTag(EMRTags::Patient::Pathology::Root);
+}
+
+void UEMRTreatmentSubsystem::HandleMagicBoxFreed()
+{
+    TryAssignPatientToBed();
+}
+
 void UEMRTreatmentSubsystem::TryAssignPatientToBed()
 {
     if (WaitingQueue.Num() == 0)
     {
+        return;
+    }
+
+    AEMRPatient* WaitingPatient = WaitingQueue[0];
+    UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignToBed queueHead=%s queueSize=%d"), MagicBoxFlowLogPrefix, *GetNameSafe(WaitingPatient), WaitingQueue.Num());
+    if (TryAssignPatientToMagicBox(WaitingPatient))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignToBed diverted queueHead to magic box patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(WaitingPatient));
+        if (WaitingQueue.Num() > 0)
+        {
+            TryAssignPatientToBed();
+        }
         return;
     }
 
@@ -534,6 +632,48 @@ void UEMRTreatmentSubsystem::TryAssignPatientToBed()
     WaitingQueue.RemoveAt(0);
 
     AssignPatientToBed(Patient, FreeBed);
+}
+
+bool UEMRTreatmentSubsystem::TryAssignPatientToMagicBox(AEMRPatient* Patient)
+{
+    UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox start patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient));
+    if (!Patient)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox fail patient null"), MagicBoxFlowLogPrefix);
+        return false;
+    }
+
+    if (FindBedAssignedToPatient(Patient))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox rejected patient already has bed patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient));
+        return false;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox fail no world patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient));
+        return false;
+    }
+
+    UEMRMagicBoxSubsystem* MagicBoxSubsystem = World->GetSubsystem<UEMRMagicBoxSubsystem>();
+    if (!MagicBoxSubsystem)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox fail no subsystem patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient));
+        return false;
+    }
+
+    if (!MagicBoxSubsystem->TryAssignPatient(Patient))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox fail subsystem rejected patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient));
+        return false;
+    }
+
+    WaitingQueue.Remove(Patient);
+    ReleaseTreatmentWaitingSeat(Patient);
+    ReleaseReceptionSeatIfPresent(Patient);
+    UE_LOG(LogTemp, Warning, TEXT("%s Treatment TryAssignPatientToMagicBox success patient=%s newQueueSize=%d"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient), WaitingQueue.Num());
+    return true;
 }
 
 

@@ -109,6 +109,7 @@ protected:
     void ApplyRunUpgradesToNightShiftActors();
     void ValidateCoffeeMachinePlacementForActiveUpgrade() const;
     void ValidateSnackMachinePlacementForActiveUpgrade() const;
+    void ValidateMagicBoxPlacementForActiveUpgrade() const;
     void ValidateTreatmentBedPlacementForActiveUpgrade() const;
     void ScheduleOvertimeStopPatientDepartures();
     void DispatchNextOvertimeStopPatientDeparture();

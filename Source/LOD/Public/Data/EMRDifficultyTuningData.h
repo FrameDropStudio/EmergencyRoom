@@ -205,6 +205,15 @@ struct FEMRItemDispenserSalesUpgradeTuning
 };
 
 USTRUCT(BlueprintType)
+struct FEMRMagicBoxUpgradeTuning
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|MagicBox", meta = (ClampMin = "0.1"))
+    float TreatmentDurationSeconds = 60.0f;
+};
+
+USTRUCT(BlueprintType)
 struct FEMRTreatmentBedUpgradeMapCapacity
 {
     GENERATED_BODY()
@@ -238,6 +247,18 @@ struct FEMRSnackMachineUpgradeMapCapacity
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|SnackMachine", meta = (ClampMin = "0"))
     int32 MaxSnackMachineUpgradeCount = 0;
+};
+
+USTRUCT(BlueprintType)
+struct FEMRMagicBoxUpgradeMapCapacity
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|MagicBox")
+    TSoftObjectPtr<UWorld> HospitalLevel;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|MagicBox", meta = (ClampMin = "0"))
+    int32 MaxMagicBoxUpgradeCount = 0;
 };
 
 /**
@@ -359,6 +380,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades")
     const FEMRItemDispenserSalesUpgradeTuning& GetItemDispenserSalesUpgradeTuning() const { return ItemDispenserSalesUpgradeTuning; }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades|MagicBox")
+    const FEMRMagicBoxUpgradeTuning& GetMagicBoxUpgradeTuning() const { return MagicBoxUpgradeTuning; }
+
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades")
     int32 GetMaxTreatmentBedUpgradeCountForNightShift(const UEMRNightShiftDefinition* NightShiftDefinition) const;
 
@@ -367,6 +391,9 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades")
     int32 GetMaxSnackMachineUpgradeCountForNightShift(const UEMRNightShiftDefinition* NightShiftDefinition) const;
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades|MagicBox")
+    int32 GetMaxMagicBoxUpgradeCountForNightShift(const UEMRNightShiftDefinition* NightShiftDefinition) const;
 
     /** Difficulty -> spawn rate multiplier (applied on top of curves). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
@@ -458,6 +485,10 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades")
     FEMRItemDispenserSalesUpgradeTuning ItemDispenserSalesUpgradeTuning;
 
+    /** Shared tuning for magic-box upgrade behavior. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|MagicBox")
+    FEMRMagicBoxUpgradeTuning MagicBoxUpgradeTuning;
+
     /** Per-map capacity for treatment-bed upgrade stacks. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades")
     TArray<FEMRTreatmentBedUpgradeMapCapacity> TreatmentBedUpgradeMapCapacities;
@@ -469,4 +500,8 @@ public:
     /** Per-map capacity for snack-machine upgrade stacks. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|SnackMachine")
     TArray<FEMRSnackMachineUpgradeMapCapacity> SnackMachineUpgradeMapCapacities;
+
+    /** Per-map capacity for magic-box upgrade stacks. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|MagicBox")
+    TArray<FEMRMagicBoxUpgradeMapCapacity> MagicBoxUpgradeMapCapacities;
 };

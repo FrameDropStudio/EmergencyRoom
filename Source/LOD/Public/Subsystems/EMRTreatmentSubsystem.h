@@ -18,6 +18,7 @@ class AActor;
 class UEMRDifficultyTuningData;
 class UEMRTreatmentWaitingManagerComponent;
 class UEMRWaitingSeatComponent;
+class UEMRMagicBoxSubsystem;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientAddedToTreatmentQueue, FGameplayTag, PathologyTag);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPatientReadyToPay, AEMRPatient*, Patient);
@@ -82,6 +83,8 @@ public:
     bool TryAssignPatientToBedForExam(AEMRPatient* Patient);
     bool IsPatientAssignedToBed(AEMRPatient* Patient) const;
     void PromoteExamWaitingPatientToTreatment(AEMRPatient* Patient);
+    bool ResolvePatientAsFullyTreated(AEMRPatient* Patient);
+    void HandleMagicBoxFreed();
 
 
 
@@ -145,6 +148,7 @@ private:
 
     //Attempts to assign a bed to the patient@return true if assignment succeeded
 	void TryAssignPatientToBed();
+    bool TryAssignPatientToMagicBox(AEMRPatient* Patient);
 	
 	void AssignPatientToBed(AEMRPatient* Patient, AEMRTreatmentBed* Bed);
 

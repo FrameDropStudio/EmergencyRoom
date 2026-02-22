@@ -100,11 +100,45 @@ void AEMRAIController::HandleNavigationIntentMessage(FGameplayTag ChannelTag, co
 	}
 
 	const AActor* TargetActor = Message.TargetActor.Get();
+	BlackboardComponent->ClearValue(PatientTargetKeyName);
+
 	if (TargetActor)
 	{
 		BlackboardComponent->SetValueAsObject(PatientTargetKeyName, const_cast<AActor*>(TargetActor));
-		BlackboardComponent->SetValueAsVector(TEXT("PatientWaitPointLocation"), Message.TargetLocation);
-		BlackboardComponent->SetValueAsRotator(TEXT("PatientWaitPointRotation"), Message.TargetRotation);
+	}
+
+	FVector TargetLocation = Message.TargetLocation;
+	bool bHasTargetLocation = Message.bHasTargetLocation;
+	if (!bHasTargetLocation && TargetActor)
+	{
+		TargetLocation = TargetActor->GetActorLocation();
+		bHasTargetLocation = true;
+	}
+
+	if (bHasTargetLocation)
+	{
+		BlackboardComponent->SetValueAsVector(PatientWaitPointLocationKeyName, TargetLocation);
+	}
+	else
+	{
+		BlackboardComponent->ClearValue(PatientWaitPointLocationKeyName);
+	}
+
+	FRotator TargetRotation = Message.TargetRotation;
+	bool bHasTargetRotation = Message.bHasTargetRotation;
+	if (!bHasTargetRotation && TargetActor)
+	{
+		TargetRotation = TargetActor->GetActorRotation();
+		bHasTargetRotation = true;
+	}
+
+	if (bHasTargetRotation)
+	{
+		BlackboardComponent->SetValueAsRotator(PatientWaitPointRotationKeyName, TargetRotation);
+	}
+	else
+	{
+		BlackboardComponent->ClearValue(PatientWaitPointRotationKeyName);
 	}
 }
 

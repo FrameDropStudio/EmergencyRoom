@@ -43,6 +43,8 @@ public:
 
     /** (Server) Applies or refreshes the patience drain effect with the provided overtime multiplier. */
     void RefreshPatienceDrainEffect(float OvertimeMultiplier);
+    void SetPatienceDrainSuppressed(bool bSuppressed);
+    bool IsPatienceDrainSuppressed() const { return bPatienceDrainSuppressed; }
 
     /** Prepares skeletal mesh/animation state while the patient is still hidden for staged reveal. */
     void PrimeMeshAndAnimationForSpawn();
@@ -178,6 +180,8 @@ private:
     TMap<FGameplayAttribute, FGameplayTag> CachedAttributeToTagMap;
 
     FActiveGameplayEffectHandle ActivePatienceDrainEffectHandle;
+    bool bPatienceDrainSuppressed = false;
+    float CachedPatienceDrainMultiplier = 1.0f;
 
     FDelegateHandle PatienceChangeDelegateHandle;
 
