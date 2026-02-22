@@ -1,5 +1,6 @@
 #include "Subsystems/EMRLoadingScreenSubsystem.h"
 
+#include "AudioDevice.h"
 #include "HAL/ThreadHeartBeat.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/ActorComponent.h"
@@ -514,6 +515,26 @@ void UEMRLoadingScreenSubsystem::TryDisplayLoadingScreenIfNone()
 	if (CachedCreatedLoadingScreenWidget.IsValid())
 	{
 		return;
+	}
+
+	// One-shot cleanup: stop currently playing map sounds, but don't globally mute audio.
+	// This lets custom loading-screen audio start afterwards and play normally.
+	if (GEngine)
+	{
+		if (UGameViewportClient* GameViewportClient = GetGameInstance() ? GetGameInstance()->GetGameViewportClient() : nullptr)
+		{
+			if (FAudioDeviceHandle AudioDevice = GEngine->GetMainAudioDevice())
+			{
+				if (UWorld* ViewportWorld = GameViewportClient->GetWorld())
+				{
+					AudioDevice->Flush(ViewportWorld);
+				}
+				else
+				{
+					AudioDevice->StopAllSounds(false);
+				}
+			}
+		}
 	}
 
 	const UEMRLoadingScreenSettings* LoadingScreenSettings = GetDefault<UEMRLoadingScreenSettings>();
