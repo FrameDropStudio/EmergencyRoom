@@ -100,6 +100,7 @@ FEMRPatientUIData UEMRPatientUIController::GetPatientUIData() const
     }
 
     // Static Data
+    UIData.bFolderDisplayRegistered = !bRespectFolderDisplayRegistration || Patient->IsFolderDisplayRegistered();
     UIData.FullName = Patient->GetFullName();
     UIData.Age = Patient->GetAge();
     UIData.BloodType = Patient->GetBloodType();

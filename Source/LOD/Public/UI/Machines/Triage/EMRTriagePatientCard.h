@@ -74,8 +74,12 @@ private:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI|Triage", meta = (AllowPrivateAccess = true))
 	FLinearColor SeverityBlackColor = FLinearColor(0.05f, 0.05f, 0.05f, 1.0f);
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI|Triage", meta = (AllowPrivateAccess = true))
+	FText NotRegisteredText;
+
 	UPROPERTY()
 	TObjectPtr<UEMRPatientUIController> UIController;
 
 	TWeakObjectPtr<AEMRPatient> Patient;
+	bool bIsShowingUnregisteredState = false;
 };

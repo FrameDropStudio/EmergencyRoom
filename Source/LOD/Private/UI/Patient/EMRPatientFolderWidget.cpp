@@ -59,6 +59,99 @@ void UEMRPatientFolderWidget::OnVitalStatsUpdated(const FEMRPatientUIData& UIDat
         UE_LOG(LogTemp, Warning, TEXT("[PatientFolder] Received invalid UIData"));
         return;
     }
+
+    if (!UIData.bFolderDisplayRegistered)
+    {
+        const FText HiddenLabel = NotRegisteredText.IsEmpty() ? FText::FromString(TEXT("Not Registered")) : NotRegisteredText;
+
+        if (Text_FullName)
+        {
+            Text_FullName->SetText(HiddenLabel);
+        }
+
+        if (Text_Age)
+        {
+            Text_Age->SetText(FText::GetEmpty());
+        }
+
+        if (Text_BloodType)
+        {
+            Text_BloodType->SetText(FText::GetEmpty());
+        }
+
+        if (Text_PatientType)
+        {
+            Text_PatientType->SetText(FText::GetEmpty());
+        }
+
+        if (Text_Pathologies)
+        {
+            Text_Pathologies->SetText(FText::GetEmpty());
+        }
+
+        if (Text_Symptoms)
+        {
+            Text_Symptoms->SetText(FText::GetEmpty());
+        }
+
+        if (Text_HeartRate)
+        {
+            Text_HeartRate->SetText(FText::GetEmpty());
+        }
+
+        if (Text_BloodPressure)
+        {
+            Text_BloodPressure->SetText(FText::GetEmpty());
+        }
+
+        if (Text_OxygenSaturation)
+        {
+            Text_OxygenSaturation->SetText(FText::GetEmpty());
+        }
+
+        if (Text_RespiratoryRate)
+        {
+            Text_RespiratoryRate->SetText(FText::GetEmpty());
+        }
+
+        if (Text_Temperature)
+        {
+            Text_Temperature->SetText(FText::GetEmpty());
+        }
+
+        if (Text_GlasgowScore)
+        {
+            Text_GlasgowScore->SetText(FText::GetEmpty());
+        }
+
+        if (ProgressBar_Patience)
+        {
+            ProgressBar_Patience->SetPercent(0.0f);
+        }
+
+        FEMRPatientUIData HiddenUIData = UIData;
+        HiddenUIData.FullName = HiddenLabel;
+        HiddenUIData.Age = 0;
+        HiddenUIData.BloodType = FGameplayTag::EmptyTag;
+        HiddenUIData.PatientType = FGameplayTag::EmptyTag;
+        HiddenUIData.Portrait.Reset();
+        HiddenUIData.Pathologies.Reset();
+        HiddenUIData.Symptoms.Reset();
+        HiddenUIData.CurrentPhase = FGameplayTag::EmptyTag;
+        HiddenUIData.HeartRate = 0.0f;
+        HiddenUIData.BloodPressureSystolic = 0.0f;
+        HiddenUIData.BloodPressureDiastolic = 0.0f;
+        HiddenUIData.OxygenSaturation = 0.0f;
+        HiddenUIData.RespiratoryRate = 0.0f;
+        HiddenUIData.Temperature = 0.0f;
+        HiddenUIData.GlasgowScore = 0.0f;
+        HiddenUIData.Patience = 0.0f;
+        HiddenUIData.MaxPatience = 0.0f;
+
+        // Call optional Blueprint hook with scrubbed data to avoid leaking hidden info.
+        BP_OnPostVitalStatsUpdated(HiddenUIData);
+        return;
+    }
 	
 	
     UEMRLocalizationSubsystem* LocalizationSubsystem = GetGameInstance()->GetSubsystem<UEMRLocalizationSubsystem>();

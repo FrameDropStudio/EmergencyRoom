@@ -30,6 +30,9 @@ struct FEMRPatientUIData
     UPROPERTY(BlueprintReadOnly, Category = "EMR|UI|Identity")
     TSoftObjectPtr<UTexture2D> Portrait;
 
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|UI|Visibility")
+    bool bFolderDisplayRegistered = false;
+
 	
     // Medical
     UPROPERTY(BlueprintReadOnly, Category = "EMR|UI|Medical")

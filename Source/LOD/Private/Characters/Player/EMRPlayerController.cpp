@@ -358,7 +358,7 @@ void AEMRPlayerController::GetLifetimeReplicatedProps(TArray<class FLifetimeProp
 
 
 
-void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded)
+void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded, bool bRegisterPatientFolder)
 {
     if (!Patient)
     {
@@ -438,6 +438,8 @@ void AEMRPlayerController::Server_CompleteReceptionTask_Implementation(AEMRPatie
             }
         }
     }
+
+    Patient->SetFolderDisplayRegistered(bRegisterPatientFolder);
 
     if (bNoExamNeeded)
     {

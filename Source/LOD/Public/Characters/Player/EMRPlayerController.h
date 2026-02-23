@@ -65,7 +65,7 @@ public:
 
 	
         UFUNCTION(Server, Reliable)
-        void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded);
+        void Server_CompleteReceptionTask(AEMRPatient* Patient, const TArray<FGameplayTag>& Exams, bool bNoExamNeeded, bool bRegisterPatientFolder);
 
         UFUNCTION(Client, Reliable)
         void Client_NotifyReceptionValidationResult(AEMRPatient* Patient, EEMRReceptionValidationResult Result);

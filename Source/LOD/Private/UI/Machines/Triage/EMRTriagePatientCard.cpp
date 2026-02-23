@@ -55,6 +55,7 @@ void UEMRTriagePatientCard::Cleanup()
 	}
 
 	Patient.Reset();
+	bIsShowingUnregisteredState = false;
 
 	if (Border_CardColor)
 	{
@@ -106,6 +107,12 @@ void UEMRTriagePatientCard::UpdateSeverityBorder()
 
 	FLinearColor BorderColor = FLinearColor::Transparent;
 
+	if (bIsShowingUnregisteredState)
+	{
+		Border_CardColor->SetBrushColor(BorderColor);
+		return;
+	}
+
 	if (const AEMRPatient* PatientPtr = Patient.Get())
 	{
 		if (const UEMRPatientData* PatientData = PatientPtr->GetPatientData())
@@ -142,6 +149,51 @@ void UEMRTriagePatientCard::HandleVitalStatsUpdated(const FEMRPatientUIData& UID
 		return;
 	}
 
+	if (!UIData.bFolderDisplayRegistered)
+	{
+		bIsShowingUnregisteredState = true;
+		const FText HiddenLabel = NotRegisteredText.IsEmpty() ? FText::FromString(TEXT("Not Registered")) : NotRegisteredText;
+
+		if (CommonLazyImage_Portrait)
+		{
+			CommonLazyImage_Portrait->SetBrush(FSlateBrush());
+		}
+
+		if (CommonTextBlock_Name)
+		{
+			CommonTextBlock_Name->SetText(HiddenLabel);
+		}
+
+		if (CommonTextBlock_Age)
+		{
+			CommonTextBlock_Age->SetText(FText::GetEmpty());
+		}
+
+		if (CommonTextBlock_BloodGroup)
+		{
+			CommonTextBlock_BloodGroup->SetText(FText::GetEmpty());
+		}
+
+		if (CommonTextBlock_Symptoms)
+		{
+			CommonTextBlock_Symptoms->SetText(FText::GetEmpty());
+		}
+
+		if (CommonTextBlock_Pathologies)
+		{
+			CommonTextBlock_Pathologies->SetText(FText::GetEmpty());
+		}
+
+		if (AnalogSlider_PatienceLevel)
+		{
+			AnalogSlider_PatienceLevel->SetValue(0.0f);
+		}
+
+		UpdateSeverityBorder();
+		return;
+	}
+
+	bIsShowingUnregisteredState = false;
 	UEMRLocalizationSubsystem* LocalizationSubsystem = GetGameInstance()->GetSubsystem<UEMRLocalizationSubsystem>();
 	if (!LocalizationSubsystem)
 	{
@@ -194,4 +246,6 @@ void UEMRTriagePatientCard::HandleVitalStatsUpdated(const FEMRPatientUIData& UID
 	{
 		AnalogSlider_PatienceLevel->SetValue(UIData.GetPatienceRatio());
 	}
+
+	UpdateSeverityBorder();
 }

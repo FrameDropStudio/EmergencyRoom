@@ -6,7 +6,7 @@ DEFINE_LOG_CATEGORY(LogEMRRunProgression);
 
 namespace
 {
-    constexpr TCHAR UpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
+    constexpr TCHAR RunProgressionSubsystemUpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
 }
 
 UEMRRunProgressionSubsystem::UEMRRunProgressionSubsystem()
@@ -66,7 +66,7 @@ void UEMRRunProgressionSubsystem::CacheFromGameState(const AEMRNightShiftGameSta
         LogTemp,
         Warning,
         TEXT("%s RunProgression CacheFromGameState captured active upgrade tags count=%d tags=%s stackCount=%d"),
-        UpgradesFlowLogPrefix,
+        RunProgressionSubsystemUpgradesFlowLogPrefix,
         CachedState.ActiveRunUpgradeTags.Num(),
         *CachedState.ActiveRunUpgradeTags.ToStringSimple(),
         CachedState.ActiveRunUpgradeStacks.Num());
@@ -176,7 +176,7 @@ bool UEMRRunProgressionSubsystem::ApplyToGameState(AEMRNightShiftGameState* Nigh
         LogTemp,
         Warning,
         TEXT("%s RunProgression ApplyToGameState restored active upgrade tags count=%d tags=%s stackCount=%d"),
-        UpgradesFlowLogPrefix,
+        RunProgressionSubsystemUpgradesFlowLogPrefix,
         CachedState.ActiveRunUpgradeTags.Num(),
         *CachedState.ActiveRunUpgradeTags.ToStringSimple(),
         CachedState.ActiveRunUpgradeStacks.Num());

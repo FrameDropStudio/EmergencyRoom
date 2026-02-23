@@ -4,6 +4,7 @@
 #include "UI/Machines/Triage/EMRTriageValidationErrorWidget.h"
 #include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
 #include "UI/Patient/EMRPatientUIController.h"
+#include "Components/CheckBox.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Player/EMRPlayerController.h"
 #include "EngineUtils.h"
@@ -18,6 +19,7 @@ void UEMRTriagePatientDetailWidget::NativeConstruct()
 
 	ExamButtonMap.Reset();
 	bNoExamNeeded = false;
+	bRegisterPatientFolder = false;
 	bValidationErrorVisible = false;
 	if (CommonButton_NoExam)
 	{
@@ -72,7 +74,14 @@ void UEMRTriagePatientDetailWidget::NativeConstruct()
 		Widget_ValidationError->OnDismissRequested.AddUObject(this, &ThisClass::HandleValidationErrorDismissRequested);
 	}
 
+	if (CheckBox_RegisterPatientFolder)
+	{
+		CheckBox_RegisterPatientFolder->OnCheckStateChanged.RemoveDynamic(this, &ThisClass::HandleRegisterPatientFolderCheckStateChanged);
+		CheckBox_RegisterPatientFolder->OnCheckStateChanged.AddDynamic(this, &ThisClass::HandleRegisterPatientFolderCheckStateChanged);
+	}
+
 	ResetExamSelection();
+	ResetRegisterPatientFolderSelection();
 	HideValidationError();
 	BindToOwningPlayerController();
 	BindToExamWaitingManagers();
@@ -121,12 +130,18 @@ void UEMRTriagePatientDetailWidget::NativeDestruct()
 		Widget_ValidationError->OnDismissRequested.RemoveAll(this);
 	}
 
+	if (CheckBox_RegisterPatientFolder)
+	{
+		CheckBox_RegisterPatientFolder->OnCheckStateChanged.RemoveDynamic(this, &ThisClass::HandleRegisterPatientFolderCheckStateChanged);
+	}
+
 	UnbindFromOwningPlayerController();
 	UnbindFromExamWaitingManagers();
 
 	ExamButtonMap.Reset();
 	SelectedExamTags.Reset();
 	bNoExamNeeded = false;
+	bRegisterPatientFolder = false;
 	bWaitingValidationResult = false;
 	bValidationErrorVisible = false;
 
@@ -152,10 +167,13 @@ void UEMRTriagePatientDetailWidget::SetPatient(AEMRPatient* InPatient)
 
 	ActivePatient = InPatient;
 	ResetExamSelection();
+	ResetRegisterPatientFolderSelection();
 	HideValidationError();
 	ActiveUIController = NewObject<UEMRPatientUIController>(this);
 	if (ActiveUIController)
 	{
+		// Reception triage always needs full data visible so the player can choose exams.
+		ActiveUIController->SetRespectFolderDisplayRegistration(false);
 		ActiveUIController->BindToPatient(InPatient);
 	}
 
@@ -179,6 +197,7 @@ void UEMRTriagePatientDetailWidget::ClearPatient()
 	ActivePatient = nullptr;
 	bWaitingValidationResult = false;
 	ResetExamSelection();
+	ResetRegisterPatientFolderSelection();
 	HideValidationError();
 	UpdateValidateButtonState();
 }
@@ -226,7 +245,7 @@ void UEMRTriagePatientDetailWidget::HandleValidateClicked()
 	HideValidationError();
 	bWaitingValidationResult = true;
 	UpdateValidateButtonState();
-	PC->Server_CompleteReceptionTask(ActivePatient.Get(), ExamTags, bNoExamNeeded);
+	PC->Server_CompleteReceptionTask(ActivePatient.Get(), ExamTags, bNoExamNeeded, bRegisterPatientFolder);
 }
 
 void UEMRTriagePatientDetailWidget::HandleNoExamClicked()
@@ -307,6 +326,20 @@ void UEMRTriagePatientDetailWidget::ResetExamSelection()
 	UpdateExamButtonSelectionState();
 }
 
+void UEMRTriagePatientDetailWidget::ResetRegisterPatientFolderSelection()
+{
+	bRegisterPatientFolder = false;
+	UpdateRegisterPatientFolderCheckboxState();
+}
+
+void UEMRTriagePatientDetailWidget::UpdateRegisterPatientFolderCheckboxState()
+{
+	if (CheckBox_RegisterPatientFolder)
+	{
+		CheckBox_RegisterPatientFolder->SetIsChecked(bRegisterPatientFolder);
+	}
+}
+
 void UEMRTriagePatientDetailWidget::UpdateExamButtonSelectionState()
 {
 	for (const TPair<FGameplayTag, TObjectPtr<UEMRFrontendCommonButtonBase>>& Pair : ExamButtonMap)
@@ -383,6 +416,11 @@ void UEMRTriagePatientDetailWidget::HideValidationError()
 void UEMRTriagePatientDetailWidget::HandleValidationErrorDismissRequested()
 {
 	HideValidationError();
+}
+
+void UEMRTriagePatientDetailWidget::HandleRegisterPatientFolderCheckStateChanged(bool bIsChecked)
+{
+	bRegisterPatientFolder = bIsChecked;
 }
 
 void UEMRTriagePatientDetailWidget::BindToOwningPlayerController()

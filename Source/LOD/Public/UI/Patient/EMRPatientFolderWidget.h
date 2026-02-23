@@ -92,6 +92,9 @@ private:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UProgressBar> ProgressBar_Patience;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI|Patient")
+	FText NotRegisteredText;
 	
 
 	UPROPERTY()

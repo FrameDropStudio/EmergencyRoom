@@ -20,7 +20,7 @@
 
 namespace
 {
-    constexpr TCHAR UpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
+    constexpr TCHAR NightShiftGameStateUpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
 }
 
 
@@ -794,7 +794,7 @@ void AEMRNightShiftGameState::SetHubDecisionStage(const EEMRHubDecisionStage New
 {
     if (!HasAuthority())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s GameState SetHubDecisionStage ignored: no authority."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s GameState SetHubDecisionStage ignored: no authority."), NightShiftGameStateUpgradesFlowLogPrefix);
         return;
     }
 
@@ -804,7 +804,7 @@ void AEMRNightShiftGameState::SetHubDecisionStage(const EEMRHubDecisionStage New
             LogTemp,
             Warning,
             TEXT("%s GameState SetHubDecisionStage no-op stage=%d"),
-            UpgradesFlowLogPrefix,
+            NightShiftGameStateUpgradesFlowLogPrefix,
             static_cast<int32>(NewStage));
         return;
     }
@@ -815,7 +815,7 @@ void AEMRNightShiftGameState::SetHubDecisionStage(const EEMRHubDecisionStage New
         LogTemp,
         Warning,
         TEXT("%s GameState SetHubDecisionStage changed %d -> %d"),
-        UpgradesFlowLogPrefix,
+        NightShiftGameStateUpgradesFlowLogPrefix,
         static_cast<int32>(PreviousStage),
         static_cast<int32>(NewStage));
     OnRep_HubDecisionStage(PreviousStage);
@@ -825,7 +825,7 @@ void AEMRNightShiftGameState::SetHubUpgradeVoteState(const FEMRHubUpgradeVoteSta
 {
     if (!HasAuthority())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s GameState SetHubUpgradeVoteState ignored: no authority."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s GameState SetHubUpgradeVoteState ignored: no authority."), NightShiftGameStateUpgradesFlowLogPrefix);
         return;
     }
 
@@ -833,7 +833,7 @@ void AEMRNightShiftGameState::SetHubUpgradeVoteState(const FEMRHubUpgradeVoteSta
         LogTemp,
         Warning,
         TEXT("%s GameState SetHubUpgradeVoteState offers=%d votes=%d active=%d winner=%d voteEnd=%.2f"),
-        UpgradesFlowLogPrefix,
+        NightShiftGameStateUpgradesFlowLogPrefix,
         NewState.OfferedUpgrades.Num(),
         NewState.VoteCounts.Num(),
         NewState.bVoteActive ? 1 : 0,
@@ -847,7 +847,7 @@ void AEMRNightShiftGameState::SetActiveRunUpgradeTags(const FGameplayTagContaine
 {
     if (!HasAuthority())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s GameState SetActiveRunUpgradeTags ignored: no authority."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s GameState SetActiveRunUpgradeTags ignored: no authority."), NightShiftGameStateUpgradesFlowLogPrefix);
         return;
     }
 
@@ -855,7 +855,7 @@ void AEMRNightShiftGameState::SetActiveRunUpgradeTags(const FGameplayTagContaine
         LogTemp,
         Warning,
         TEXT("%s GameState SetActiveRunUpgradeTags count=%d tags=%s"),
-        UpgradesFlowLogPrefix,
+        NightShiftGameStateUpgradesFlowLogPrefix,
         NewTags.Num(),
         *NewTags.ToStringSimple());
     ActiveRunUpgradeStacks.Reset();
@@ -876,7 +876,7 @@ void AEMRNightShiftGameState::SetActiveRunUpgradeStacks(const TMap<FGameplayTag,
 {
     if (!HasAuthority())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s GameState SetActiveRunUpgradeStacks ignored: no authority."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s GameState SetActiveRunUpgradeStacks ignored: no authority."), NightShiftGameStateUpgradesFlowLogPrefix);
         return;
     }
 
@@ -895,7 +895,7 @@ void AEMRNightShiftGameState::SetActiveRunUpgradeStacks(const TMap<FGameplayTag,
         LogTemp,
         Warning,
         TEXT("%s GameState SetActiveRunUpgradeStacks count=%d tags=%s"),
-        UpgradesFlowLogPrefix,
+        NightShiftGameStateUpgradesFlowLogPrefix,
         ActiveRunUpgradeStacks.Num(),
         *ActiveRunUpgradeTags.ToStringSimple());
     OnRep_ActiveRunUpgradeStacks();
@@ -910,7 +910,7 @@ bool AEMRNightShiftGameState::AddActiveRunUpgradeTag(const FGameplayTag UpgradeT
             LogTemp,
             Warning,
             TEXT("%s GameState AddActiveRunUpgradeTag rejected auth=%d tagValid=%d"),
-            UpgradesFlowLogPrefix,
+            NightShiftGameStateUpgradesFlowLogPrefix,
             HasAuthority() ? 1 : 0,
             UpgradeTag.IsValid() ? 1 : 0);
         return false;
@@ -929,7 +929,7 @@ int32 AEMRNightShiftGameState::AddActiveRunUpgradeStack(const FGameplayTag Upgra
             LogTemp,
             Warning,
             TEXT("%s GameState AddActiveRunUpgradeStack rejected auth=%d tagValid=%d delta=%d"),
-            UpgradesFlowLogPrefix,
+            NightShiftGameStateUpgradesFlowLogPrefix,
             HasAuthority() ? 1 : 0,
             UpgradeTag.IsValid() ? 1 : 0,
             StackDelta);
@@ -944,7 +944,7 @@ int32 AEMRNightShiftGameState::AddActiveRunUpgradeStack(const FGameplayTag Upgra
         LogTemp,
         Warning,
         TEXT("%s GameState AddActiveRunUpgradeStack tag=%s delta=%d newStack=%d"),
-        UpgradesFlowLogPrefix,
+        NightShiftGameStateUpgradesFlowLogPrefix,
         *UpgradeTag.ToString(),
         StackDelta,
         StackCount);
@@ -1085,7 +1085,7 @@ void AEMRNightShiftGameState::OnRep_HubDecisionStage(const EEMRHubDecisionStage 
         LogTemp,
         Warning,
         TEXT("%s GameState OnRep_HubDecisionStage %d -> %d"),
-        UpgradesFlowLogPrefix,
+        NightShiftGameStateUpgradesFlowLogPrefix,
         static_cast<int32>(PreviousStage),
         static_cast<int32>(HubDecisionStage));
     HubDecisionStageChangedDelegate.Broadcast(HubDecisionStage, PreviousStage);
@@ -1097,7 +1097,7 @@ void AEMRNightShiftGameState::OnRep_HubUpgradeVoteState()
         LogTemp,
         Warning,
         TEXT("%s GameState OnRep_HubUpgradeVoteState offers=%d votes=%d active=%d winner=%d voteEnd=%.2f"),
-        UpgradesFlowLogPrefix,
+        NightShiftGameStateUpgradesFlowLogPrefix,
         HubUpgradeVoteState.OfferedUpgrades.Num(),
         HubUpgradeVoteState.VoteCounts.Num(),
         HubUpgradeVoteState.bVoteActive ? 1 : 0,
@@ -1112,7 +1112,7 @@ void AEMRNightShiftGameState::OnRep_ActiveRunUpgradeTags()
         LogTemp,
         Warning,
         TEXT("%s GameState OnRep_ActiveRunUpgradeTags count=%d tags=%s"),
-        UpgradesFlowLogPrefix,
+        NightShiftGameStateUpgradesFlowLogPrefix,
         ActiveRunUpgradeTags.Num(),
         *ActiveRunUpgradeTags.ToStringSimple());
     ActiveRunUpgradeTagsChangedDelegate.Broadcast();
@@ -1135,7 +1135,7 @@ void AEMRNightShiftGameState::OnRep_ActiveRunUpgradeStacks()
         LogTemp,
         Warning,
         TEXT("%s GameState OnRep_ActiveRunUpgradeStacks count=%d stacks=[%s]"),
-        UpgradesFlowLogPrefix,
+        NightShiftGameStateUpgradesFlowLogPrefix,
         ActiveRunUpgradeStacks.Num(),
         StackLog.IsEmpty() ? TEXT("<none>") : *StackLog);
 }

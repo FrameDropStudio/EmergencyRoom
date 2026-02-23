@@ -74,6 +74,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "EMR|Patient")
 	void SetCanReceiveTreatment(bool CanReceiveTreatment) { bCanReceiveTreatment = CanReceiveTreatment; }
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Patient|UI")
+    bool IsFolderDisplayRegistered() const { return bFolderDisplayRegistered; }
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Patient|UI")
+    void SetFolderDisplayRegistered(bool bInRegistered);
+
     UFUNCTION(BlueprintCallable, Category = "EMR|Ultrasound")
     UStaticMeshComponent* GetOrCreateUltrasoundSkinProxyComponent();
 
@@ -154,6 +160,9 @@ private:
 
 	UPROPERTY(Replicated)
 	bool bCanReceiveTreatment = false;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Replicated, Category = "EMR|Patient|UI", meta = (AllowPrivateAccess = "true"))
+    bool bFolderDisplayRegistered = false;
 
     UPROPERTY(EditAnywhere, Category = "EMR|Ultrasound")
     TObjectPtr<UStaticMesh> UltrasoundSkinProxyMesh = nullptr;

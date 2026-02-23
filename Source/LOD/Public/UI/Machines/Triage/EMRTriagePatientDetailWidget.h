@@ -11,6 +11,7 @@ class UEMRPatientUIController;
 class UEMRExamWaitingManagerComponent;
 class UEMRWaitingSeatComponent;
 class UEMRTriageValidationErrorWidget;
+class UCheckBox;
 class AEMRPatient;
 class AEMRPlayerController;
 class AActor;
@@ -45,6 +46,8 @@ private:
 	void HandleLabAnalyzerClicked();
 	void HandleReceptionValidationResult(AEMRPatient* Patient, EEMRReceptionValidationResult Result);
 	void HandleValidationErrorDismissRequested();
+	void ResetRegisterPatientFolderSelection();
+	void UpdateRegisterPatientFolderCheckboxState();
 
 	void ToggleExamSelection(const FGameplayTag& ExamTag);
 	void ResetExamSelection();
@@ -62,6 +65,9 @@ private:
 
 	UFUNCTION()
 	void HandleExamWaitingSeatReleased(UEMRWaitingSeatComponent* Seat);
+
+	UFUNCTION()
+	void HandleRegisterPatientFolderCheckStateChanged(bool bIsChecked);
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEMRTriagePatientCard> Widget_TriagePatientCard = nullptr;
@@ -90,6 +96,9 @@ private:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UEMRTriageValidationErrorWidget> Widget_ValidationError = nullptr;
 
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCheckBox> CheckBox_RegisterPatientFolder = nullptr;
+
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI|Triage")
 	FText WrongExamValidationErrorText;
 
@@ -107,6 +116,9 @@ private:
 
 	UPROPERTY()
 	bool bNoExamNeeded = false;
+
+	UPROPERTY()
+	bool bRegisterPatientFolder = false;
 
 	UPROPERTY()
 	TObjectPtr<UEMRPatientUIController> ActiveUIController = nullptr;

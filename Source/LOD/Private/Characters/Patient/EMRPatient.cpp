@@ -73,6 +73,7 @@ void AEMRPatient::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& Ou
         DOREPLIFETIME(ThisClass, BloodType);
         DOREPLIFETIME(ThisClass, CurrentAssignedMachine);
         DOREPLIFETIME(ThisClass, NextMachineOnList);
+        DOREPLIFETIME(ThisClass, bFolderDisplayRegistered);
 }
 
 
@@ -161,6 +162,7 @@ void AEMRPatient::InitializeFromPatientData(const UEMRPatientData* InPatientData
         if (HasAuthority())
         {
                 PatientDataID = InPatientData->GetPrimaryAssetId();
+                bFolderDisplayRegistered = false;
                 GenerateIdentityFromData();
                 CacheRewardValues();
 
@@ -684,6 +686,16 @@ void AEMRPatient::SetNextMachineOnList(AEMRBaseMachine* InMachine)
     NextMachineOnList = InMachine;
 }
 
+void AEMRPatient::SetFolderDisplayRegistered(bool bInRegistered)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    bFolderDisplayRegistered = bInRegistered;
+}
+
 
 void AEMRPatient::ResetForPooling()
 {
@@ -720,6 +732,7 @@ void AEMRPatient::ResetForPooling()
         PatientData = nullptr;
         PatientDataID = FPrimaryAssetId();
         bCanReceiveTreatment = false;
+        bFolderDisplayRegistered = false;
         FullName = FText();
         Age = 0;
         BloodType = FGameplayTag::EmptyTag;

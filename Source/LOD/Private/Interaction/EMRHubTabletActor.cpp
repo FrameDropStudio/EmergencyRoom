@@ -9,7 +9,7 @@
 
 namespace
 {
-    constexpr TCHAR UpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
+    constexpr TCHAR HubTabletUpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
 }
 
 AEMRHubTabletActor::AEMRHubTabletActor()
@@ -85,7 +85,7 @@ void AEMRHubTabletActor::SetTabletWidgetMode(const EEMRHubTabletWidgetMode NewWi
         LogTemp,
         Warning,
         TEXT("%s HubTablet switching widget mode %d -> %d"),
-        UpgradesFlowLogPrefix,
+        HubTabletUpgradesFlowLogPrefix,
         static_cast<int32>(CurrentWidgetMode),
         static_cast<int32>(NewWidgetMode));
     CurrentWidgetMode = NewWidgetMode;
@@ -97,7 +97,7 @@ void AEMRHubTabletActor::SetTabletWidgetMode(const EEMRHubTabletWidgetMode NewWi
             LogTemp,
             Warning,
             TEXT("%s HubTablet applying widget class %s"),
-            UpgradesFlowLogPrefix,
+            HubTabletUpgradesFlowLogPrefix,
             *GetNameSafe(DesiredWidgetClass));
         TabletWidgetComponent->SetWidgetClass(DesiredWidgetClass);
         TabletWidgetComponent->InitWidget();
@@ -146,7 +146,7 @@ void AEMRHubTabletActor::InitializeWidgetComponent()
             LogTemp,
             Warning,
             TEXT("%s HubTablet initialize widget component with mode=%d class=%s"),
-            UpgradesFlowLogPrefix,
+            HubTabletUpgradesFlowLogPrefix,
             static_cast<int32>(CurrentWidgetMode),
             *GetNameSafe(InitialWidgetClass));
         TabletWidgetComponent->SetWidgetClass(InitialWidgetClass);

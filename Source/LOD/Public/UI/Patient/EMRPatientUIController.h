@@ -28,6 +28,11 @@ public:
     UFUNCTION(BlueprintCallable, Category = "EMR|UI")
     void BindToPatient(const AEMRPatient* InPatient);
 
+    void SetRespectFolderDisplayRegistration(bool bInRespectFolderDisplayRegistration)
+    {
+        bRespectFolderDisplayRegistration = bInRespectFolderDisplayRegistration;
+    }
+
     /** Start monitoring of VitalStats */
     UFUNCTION(BlueprintCallable, Category = "EMR|UI")
     void StartMonitoring();
@@ -62,8 +67,9 @@ private:
 
     FTimerHandle MonitoringTimerHandle;
 
-	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
-	float VitalStatsUpdateFrequency = 1.0f; 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
+    float VitalStatsUpdateFrequency = 1.0f; 
 
     FDelegateHandle PhaseTagDelegateHandle;
+    bool bRespectFolderDisplayRegistration = true;
 };

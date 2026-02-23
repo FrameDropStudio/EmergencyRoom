@@ -12,7 +12,7 @@
 
 namespace
 {
-    constexpr TCHAR UpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
+    constexpr TCHAR HubUpgradeVoteWidgetUpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
 }
 
 void UEMRCommonHubUpgradeVoteWidget::NativeOnInitialized()
@@ -98,7 +98,7 @@ void UEMRCommonHubUpgradeVoteWidget::RefreshUpgradeOffers()
 {
     if (!CommonListView_Upgrades)
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s UpgradeVoteWidget refresh skipped: list view missing."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s UpgradeVoteWidget refresh skipped: list view missing."), HubUpgradeVoteWidgetUpgradesFlowLogPrefix);
         return;
     }
 
@@ -110,7 +110,7 @@ void UEMRCommonHubUpgradeVoteWidget::RefreshUpgradeOffers()
         : ResolveNightShiftGameState();
     if (!RunGS)
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s UpgradeVoteWidget refresh skipped: NightShiftGameState missing."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s UpgradeVoteWidget refresh skipped: NightShiftGameState missing."), HubUpgradeVoteWidgetUpgradesFlowLogPrefix);
         UpdateCountdownUI();
         return;
     }
@@ -120,7 +120,7 @@ void UEMRCommonHubUpgradeVoteWidget::RefreshUpgradeOffers()
         LogTemp,
         Warning,
         TEXT("%s UpgradeVoteWidget refreshing offers OfferCount=%d VoteCountEntries=%d VoteActive=%d WinningIndex=%d"),
-        UpgradesFlowLogPrefix,
+        HubUpgradeVoteWidgetUpgradesFlowLogPrefix,
         VoteState.OfferedUpgrades.Num(),
         VoteState.VoteCounts.Num(),
         VoteState.bVoteActive ? 1 : 0,
@@ -159,7 +159,7 @@ void UEMRCommonHubUpgradeVoteWidget::BindToGameStateUpdates()
     AEMRNightShiftGameState* RunGS = ResolveNightShiftGameState();
     if (!RunGS)
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s UpgradeVoteWidget bind retry: NightShiftGameState not ready."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s UpgradeVoteWidget bind retry: NightShiftGameState not ready."), HubUpgradeVoteWidgetUpgradesFlowLogPrefix);
         if (UWorld* World = GetWorld())
         {
             World->GetTimerManager().SetTimer(GameStateBindingRetryHandle, this, &ThisClass::BindToGameStateUpdates, 0.2f, false);
@@ -169,7 +169,7 @@ void UEMRCommonHubUpgradeVoteWidget::BindToGameStateUpdates()
 
     CachedNightShiftGameState = RunGS;
     VoteStateChangedHandle = RunGS->OnHubUpgradeVoteStateChanged().AddUObject(this, &ThisClass::OnGameStateVoteStateChanged);
-    UE_LOG(LogTemp, Warning, TEXT("%s UpgradeVoteWidget bound to game state updates."), UpgradesFlowLogPrefix);
+    UE_LOG(LogTemp, Warning, TEXT("%s UpgradeVoteWidget bound to game state updates."), HubUpgradeVoteWidgetUpgradesFlowLogPrefix);
 
     if (UWorld* World = GetWorld())
     {
@@ -210,7 +210,7 @@ void UEMRCommonHubUpgradeVoteWidget::HandleSelectionChanged(UObject* SelectedIte
     UEMRCommonHubUpgradeListDataObject* SelectedData = Cast<UEMRCommonHubUpgradeListDataObject>(SelectedItem);
     if (!SelectedData)
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s UpgradeVoteWidget selection ignored: selected item data invalid."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s UpgradeVoteWidget selection ignored: selected item data invalid."), HubUpgradeVoteWidgetUpgradesFlowLogPrefix);
         return;
     }
 
@@ -219,7 +219,7 @@ void UEMRCommonHubUpgradeVoteWidget::HandleSelectionChanged(UObject* SelectedIte
         LogTemp,
         Warning,
         TEXT("%s UpgradeVoteWidget local selection changed OfferIndex=%d"),
-        UpgradesFlowLogPrefix,
+        HubUpgradeVoteWidgetUpgradesFlowLogPrefix,
         LocalSelectedOfferIndex);
 
     if (AEMRPlayerController* OwningPC = GetOwningPlayer<AEMRPlayerController>())
@@ -228,7 +228,7 @@ void UEMRCommonHubUpgradeVoteWidget::HandleSelectionChanged(UObject* SelectedIte
     }
     else
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s UpgradeVoteWidget selection could not send vote: owning player controller missing."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s UpgradeVoteWidget selection could not send vote: owning player controller missing."), HubUpgradeVoteWidgetUpgradesFlowLogPrefix);
     }
 }
 
@@ -248,7 +248,7 @@ void UEMRCommonHubUpgradeVoteWidget::OnListViewItemHoveredChanged(UObject* InHov
 
 void UEMRCommonHubUpgradeVoteWidget::OnGameStateVoteStateChanged()
 {
-    UE_LOG(LogTemp, Warning, TEXT("%s UpgradeVoteWidget received replicated vote-state change."), UpgradesFlowLogPrefix);
+    UE_LOG(LogTemp, Warning, TEXT("%s UpgradeVoteWidget received replicated vote-state change."), HubUpgradeVoteWidgetUpgradesFlowLogPrefix);
     RefreshUpgradeOffers();
 }
 

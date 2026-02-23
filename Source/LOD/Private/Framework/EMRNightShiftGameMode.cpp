@@ -38,7 +38,7 @@
 
 namespace
 {
-    constexpr TCHAR UpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
+    constexpr TCHAR NightShiftGameModeUpgradesFlowLogPrefix[] = TEXT("[UpgradesFlow]");
     constexpr float DefaultReputationPenalty = 5.0f;
 
     void AddCountForSplit(const bool bOvertimeSplit, int32& BeforeOvertimeCounter, int32& AfterOvertimeCounter)
@@ -1183,14 +1183,14 @@ void AEMRNightShiftGameMode::ApplyRunUpgradesToNightShiftActors()
 {
     if (!HasAuthority())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ApplyRunUpgradesToNightShiftActors ignored: no authority."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ApplyRunUpgradesToNightShiftActors ignored: no authority."), NightShiftGameModeUpgradesFlowLogPrefix);
         return;
     }
 
     const AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
     if (!RunGS)
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ApplyRunUpgradesToNightShiftActors aborted: RunGS missing."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ApplyRunUpgradesToNightShiftActors aborted: RunGS missing."), NightShiftGameModeUpgradesFlowLogPrefix);
         return;
     }
 
@@ -1226,7 +1226,7 @@ void AEMRNightShiftGameMode::ApplyRunUpgradesToNightShiftActors()
         LogTemp,
         Warning,
         TEXT("%s NightShiftGameMode ApplyRunUpgradesToNightShiftActors coffeeUpgradeStacks=%d machineCount=%d enabledMachineCount=%d"),
-        UpgradesFlowLogPrefix,
+        NightShiftGameModeUpgradesFlowLogPrefix,
         CoffeeUpgradeStackCount,
         CoffeeMachineCount,
         EnabledCoffeeMachineCount);
@@ -1258,7 +1258,7 @@ void AEMRNightShiftGameMode::ApplyRunUpgradesToNightShiftActors()
         LogTemp,
         Warning,
         TEXT("%s NightShiftGameMode ApplyRunUpgradesToNightShiftActors snackUpgradeStacks=%d machineCount=%d enabledMachineCount=%d"),
-        UpgradesFlowLogPrefix,
+        NightShiftGameModeUpgradesFlowLogPrefix,
         SnackMachineUpgradeStackCount,
         SnackMachineCount,
         EnabledSnackMachineCount);
@@ -1290,7 +1290,7 @@ void AEMRNightShiftGameMode::ApplyRunUpgradesToNightShiftActors()
         LogTemp,
         Warning,
         TEXT("%s NightShiftGameMode ApplyRunUpgradesToNightShiftActors magicBoxUpgradeStacks=%d boxCount=%d enabledBoxCount=%d"),
-        UpgradesFlowLogPrefix,
+        NightShiftGameModeUpgradesFlowLogPrefix,
         MagicBoxUpgradeStackCount,
         MagicBoxCount,
         EnabledMagicBoxCount);
@@ -1322,7 +1322,7 @@ void AEMRNightShiftGameMode::ApplyRunUpgradesToNightShiftActors()
         LogTemp,
         Warning,
         TEXT("%s NightShiftGameMode ApplyRunUpgradesToNightShiftActors treatmentBedUpgradeStacks=%d bedCount=%d enabledBedCount=%d"),
-        UpgradesFlowLogPrefix,
+        NightShiftGameModeUpgradesFlowLogPrefix,
         TreatmentBedUpgradeStackCount,
         TreatmentBedCount,
         EnabledTreatmentBedCount);
@@ -1332,7 +1332,7 @@ void AEMRNightShiftGameMode::ValidateCoffeeMachinePlacementForActiveUpgrade() co
 {
     if (!HasAuthority())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ValidateCoffeeMachinePlacement ignored: no authority."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ValidateCoffeeMachinePlacement ignored: no authority."), NightShiftGameModeUpgradesFlowLogPrefix);
         return;
     }
 
@@ -1344,7 +1344,7 @@ void AEMRNightShiftGameMode::ValidateCoffeeMachinePlacementForActiveUpgrade() co
             LogTemp,
             Warning,
             TEXT("%s NightShiftGameMode ValidateCoffeeMachinePlacement skipped RunGS=%s coffeeUpgradeStacks=%d"),
-            UpgradesFlowLogPrefix,
+            NightShiftGameModeUpgradesFlowLogPrefix,
             *GetNameSafe(RunGS),
             CoffeeUpgradeStackCount);
         return;
@@ -1383,7 +1383,7 @@ void AEMRNightShiftGameMode::ValidateCoffeeMachinePlacementForActiveUpgrade() co
             LogTemp,
             Warning,
             TEXT("%s NightShiftGameMode ValidateCoffeeMachinePlacement success machineCount=%d stacks=%d map=%s"),
-            UpgradesFlowLogPrefix,
+            NightShiftGameModeUpgradesFlowLogPrefix,
             CoffeeMachineCount,
             CoffeeUpgradeStackCount,
             *GetWorld()->GetMapName());
@@ -1394,7 +1394,7 @@ void AEMRNightShiftGameMode::ValidateSnackMachinePlacementForActiveUpgrade() con
 {
     if (!HasAuthority())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ValidateSnackMachinePlacement ignored: no authority."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ValidateSnackMachinePlacement ignored: no authority."), NightShiftGameModeUpgradesFlowLogPrefix);
         return;
     }
 
@@ -1406,7 +1406,7 @@ void AEMRNightShiftGameMode::ValidateSnackMachinePlacementForActiveUpgrade() con
             LogTemp,
             Warning,
             TEXT("%s NightShiftGameMode ValidateSnackMachinePlacement skipped RunGS=%s snackUpgradeStacks=%d"),
-            UpgradesFlowLogPrefix,
+            NightShiftGameModeUpgradesFlowLogPrefix,
             *GetNameSafe(RunGS),
             SnackUpgradeStackCount);
         return;
@@ -1453,7 +1453,7 @@ void AEMRNightShiftGameMode::ValidateSnackMachinePlacementForActiveUpgrade() con
             LogTemp,
             Warning,
             TEXT("%s NightShiftGameMode ValidateSnackMachinePlacement success machineCount=%d stackControlledCount=%d stacks=%d map=%s"),
-            UpgradesFlowLogPrefix,
+            NightShiftGameModeUpgradesFlowLogPrefix,
             SnackMachineCount,
             UpgradeControlledMachineCount,
             SnackUpgradeStackCount,
@@ -1465,7 +1465,7 @@ void AEMRNightShiftGameMode::ValidateMagicBoxPlacementForActiveUpgrade() const
 {
     if (!HasAuthority())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ValidateMagicBoxPlacement ignored: no authority."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ValidateMagicBoxPlacement ignored: no authority."), NightShiftGameModeUpgradesFlowLogPrefix);
         return;
     }
 
@@ -1477,7 +1477,7 @@ void AEMRNightShiftGameMode::ValidateMagicBoxPlacementForActiveUpgrade() const
             LogTemp,
             Warning,
             TEXT("%s NightShiftGameMode ValidateMagicBoxPlacement skipped RunGS=%s magicBoxUpgradeStacks=%d"),
-            UpgradesFlowLogPrefix,
+            NightShiftGameModeUpgradesFlowLogPrefix,
             *GetNameSafe(RunGS),
             MagicBoxUpgradeStackCount);
         return;
@@ -1524,7 +1524,7 @@ void AEMRNightShiftGameMode::ValidateMagicBoxPlacementForActiveUpgrade() const
             LogTemp,
             Warning,
             TEXT("%s NightShiftGameMode ValidateMagicBoxPlacement success boxCount=%d stackControlledCount=%d stacks=%d map=%s"),
-            UpgradesFlowLogPrefix,
+            NightShiftGameModeUpgradesFlowLogPrefix,
             MagicBoxCount,
             UpgradeControlledBoxCount,
             MagicBoxUpgradeStackCount,
@@ -1536,7 +1536,7 @@ void AEMRNightShiftGameMode::ValidateTreatmentBedPlacementForActiveUpgrade() con
 {
     if (!HasAuthority())
     {
-        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ValidateTreatmentBedPlacement ignored: no authority."), UpgradesFlowLogPrefix);
+        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ValidateTreatmentBedPlacement ignored: no authority."), NightShiftGameModeUpgradesFlowLogPrefix);
         return;
     }
 
@@ -1548,7 +1548,7 @@ void AEMRNightShiftGameMode::ValidateTreatmentBedPlacementForActiveUpgrade() con
             LogTemp,
             Warning,
             TEXT("%s NightShiftGameMode ValidateTreatmentBedPlacement skipped RunGS=%s treatmentBedUpgradeStacks=%d"),
-            UpgradesFlowLogPrefix,
+            NightShiftGameModeUpgradesFlowLogPrefix,
             *GetNameSafe(RunGS),
             TreatmentBedUpgradeStackCount);
         return;
@@ -1588,7 +1588,7 @@ void AEMRNightShiftGameMode::ValidateTreatmentBedPlacementForActiveUpgrade() con
             LogTemp,
             Warning,
             TEXT("%s NightShiftGameMode ValidateTreatmentBedPlacement success placements=%d stacks=%d map=%s"),
-            UpgradesFlowLogPrefix,
+            NightShiftGameModeUpgradesFlowLogPrefix,
             UpgradeControlledBedCount,
             TreatmentBedUpgradeStackCount,
             *GetWorld()->GetMapName());

@@ -212,6 +212,7 @@ void UEMRCommonTriageMainWidget::RefreshPatientCards()
 			continue;
 		}
 
+		UIController->SetRespectFolderDisplayRegistration(false);
 		UIController->BindToPatient(Patient);
 		UIController->OnPhaseChanged.RemoveDynamic(this, &ThisClass::HandlePatientPhaseChanged);
 		UIController->OnPhaseChanged.AddDynamic(this, &ThisClass::HandlePatientPhaseChanged);
