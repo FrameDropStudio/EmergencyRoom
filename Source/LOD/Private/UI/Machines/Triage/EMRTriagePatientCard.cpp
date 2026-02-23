@@ -9,6 +9,7 @@
 #include "CommonLazyImage.h"
 #include "CommonTextBlock.h"
 #include "Components/Border.h"
+#include "Components/ProgressBar.h"
 #include "GAS/EMRTags.h"
 #include "Styling/SlateBrush.h"
 #include "Subsystems/EMRLocalizationSubsystem.h"
@@ -92,9 +93,21 @@ void UEMRTriagePatientCard::Cleanup()
 		CommonTextBlock_Pathologies->SetText(FText::GetEmpty());
 	}
 
+	SetPatienceLevelVisual(0.0f);
+}
+
+void UEMRTriagePatientCard::SetPatienceLevelVisual(float InNormalizedValue)
+{
+	const float ClampedValue = FMath::Clamp(InNormalizedValue, 0.0f, 1.0f);
+
+	if (ProgressBar_PatienceLevel)
+	{
+		ProgressBar_PatienceLevel->SetPercent(ClampedValue);
+	}
+
 	if (AnalogSlider_PatienceLevel)
 	{
-		AnalogSlider_PatienceLevel->SetValue(0.0f);
+		AnalogSlider_PatienceLevel->SetValue(ClampedValue);
 	}
 }
 
@@ -184,10 +197,7 @@ void UEMRTriagePatientCard::HandleVitalStatsUpdated(const FEMRPatientUIData& UID
 			CommonTextBlock_Pathologies->SetText(FText::GetEmpty());
 		}
 
-		if (AnalogSlider_PatienceLevel)
-		{
-			AnalogSlider_PatienceLevel->SetValue(0.0f);
-		}
+		SetPatienceLevelVisual(0.0f);
 
 		UpdateSeverityBorder();
 		return;
@@ -242,10 +252,7 @@ void UEMRTriagePatientCard::HandleVitalStatsUpdated(const FEMRPatientUIData& UID
 		CommonTextBlock_Pathologies->SetText(LocalizationSubsystem->GetLocalizedList(PathologiesArray));
 	}
 
-	if (AnalogSlider_PatienceLevel)
-	{
-		AnalogSlider_PatienceLevel->SetValue(UIData.GetPatienceRatio());
-	}
+	SetPatienceLevelVisual(UIData.GetPatienceRatio());
 
 	UpdateSeverityBorder();
 }

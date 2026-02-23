@@ -10,6 +10,7 @@ class UAnalogSlider;
 class UCommonTextBlock;
 class UCommonLazyImage;
 class UBorder;
+class UProgressBar;
 class UEMRTriagePatientCardCommonButton;
 class UEMRPatientUIController;
 class AEMRPatient;
@@ -32,6 +33,7 @@ protected:
 private:
 	void Cleanup();
 	void UpdateSeverityBorder();
+	void SetPatienceLevelVisual(float InNormalizedValue);
 
 	UFUNCTION()
 	void HandleVitalStatsUpdated(const FEMRPatientUIData& UIData);
@@ -40,8 +42,8 @@ private:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UBorder> Border_CardColor;
 	
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UCommonLazyImage> CommonLazyImage_Portrait;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCommonLazyImage> CommonLazyImage_Portrait = nullptr;
 	
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UCommonTextBlock> CommonTextBlock_Name;
@@ -58,8 +60,13 @@ private:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UCommonTextBlock> CommonTextBlock_Pathologies;
 	
-	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UAnalogSlider> AnalogSlider_PatienceLevel;
+	// Preferred widget for performance (lighter than AnalogSlider in repeated list items).
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> ProgressBar_PatienceLevel = nullptr;
+
+	// Backward-compatible fallback for existing widgets that haven't been migrated yet.
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UAnalogSlider> AnalogSlider_PatienceLevel = nullptr;
 	//***** Bound Widgets *****//
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|UI|Triage", meta = (AllowPrivateAccess = true))

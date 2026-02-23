@@ -19,3 +19,9 @@ try:
 except Exception:
     unreal.log_error("[UE-MCP] Failed to schedule Python API catalog generation")
     unreal.log_error(traceback.format_exc())
+
+try:
+    import codex_widget_tree_dump  # noqa: F401
+    unreal.log("[UE-MCP] codex_widget_tree_dump helper loaded")
+except Exception:
+    unreal.log_warning("[UE-MCP] codex_widget_tree_dump helper not available yet (project may need rebuild)")

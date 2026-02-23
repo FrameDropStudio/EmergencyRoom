@@ -15,6 +15,11 @@
 				"AIModule",
 				"CommonUI"
 			]
+		},
+		{
+			"Name": "LODEditor",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
 		}
 	],
 	"Plugins": [
