@@ -16,6 +16,8 @@ class LOD_API UEMRListDataObjectString : public UEMRListDataObjectValue
 	
 public:
 	void AddDynamicOption(const FString& InStringValue, const FText& InDisplayText);
+	void ResetDynamicOptions();
+	void SetDynamicOptionsRefreshFunction(TFunction<void(UEMRListDataObjectString&)> InRefreshFunction);
 	
 	void AdvanceToNextOption();
 	void BackToPreviousOption();
@@ -24,20 +26,24 @@ public:
 	
 	const TArray<FText>& GetAvailableOptionsTextArray() const { return AvailableOptionsTextArray; }
 	const FText& GetCurrentDisplayText() const { return CurrentDisplayText; }
+	const FString& GetCurrentStringValue() const { return CurrentStringValue; }
 	
 protected:
 	virtual void OnDataObjectInitialized() override;
+	virtual void OnEditDependencyDataModified(UEMRListDataObjectBase* ModifiedDependencyData, EOptionsListDataModifyReason ModifiedReason = EOptionsListDataModifyReason::DirectlyModified) override;
 	virtual bool CanResetBackToDefaultValue() const override;
 	virtual bool TryResetBackToDefaultValue() override;
 	virtual bool CanSetToForcedStringValue(const FString& InForcedValue) const override;
 	virtual void OnSetToForcedStringValue(const FString& InForcedValue) override;
 	
 	bool TrySetDisplayTextFromStringValue(const FString& InStringValue);
+	void RefreshDynamicOptionsFromCallback();
 	
 	FString CurrentStringValue;
 	FText CurrentDisplayText;
 	TArray<FString> AvailableOptionsStringArray;
 	TArray<FText> AvailableOptionsTextArray;
+	TFunction<void(UEMRListDataObjectString&)> DynamicOptionsRefreshFunction;
 };
 
 

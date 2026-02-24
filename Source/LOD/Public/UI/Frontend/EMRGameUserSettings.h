@@ -6,6 +6,8 @@
 #include "GameFramework/GameUserSettings.h"
 #include "EMRGameUserSettings.generated.h"
 
+class UEMRFPSCounterWidget;
+
 /**
  * 
  */
@@ -137,6 +139,30 @@ public:
 
 	UFUNCTION()
 	void SetMotionBlurEnabled(bool bInMotionBlurEnabled) { bMotionBlurEnabled = bInMotionBlurEnabled; }
+
+	UFUNCTION()
+	FString GetUpscaler() const;
+
+	UFUNCTION()
+	void SetUpscaler(const FString& InUpscaler);
+
+	UFUNCTION()
+	FString GetUpscalerQuality() const;
+
+	UFUNCTION()
+	void SetUpscalerQuality(const FString& InUpscalerQuality);
+
+	UFUNCTION()
+	bool GetFrameGenerationEnabled() const { return bFrameGenerationEnabled; }
+
+	UFUNCTION()
+	void SetFrameGenerationEnabled(bool bInFrameGenerationEnabled) { bFrameGenerationEnabled = bInFrameGenerationEnabled; }
+
+	UFUNCTION()
+	FString GetNVIDIAReflexMode() const;
+
+	UFUNCTION()
+	void SetNVIDIAReflexMode(const FString& InNVIDIAReflexMode);
 	//***** Video Collection Tab *****//
 
 
@@ -192,6 +218,8 @@ private:
 	void ApplyColorBlindMode();
 	void ApplyFieldOfView();
 	void ApplyMotionBlur();
+	void ApplyUpscalerSettings();
+	void ApplyNVIDIAReflexSettings();
 	void ApplySoundMix();
 	bool ApplySoundClassVolume(const TSoftObjectPtr<class USoundClass>& SoundClass, float InVolume);
 
@@ -262,6 +290,18 @@ private:
 
 	UPROPERTY(Config)
 	bool bMotionBlurEnabled;
+
+	UPROPERTY(Config)
+	FString Upscaler;
+
+	UPROPERTY(Config)
+	FString UpscalerQuality;
+
+	UPROPERTY(Config)
+	bool bFrameGenerationEnabled;
+
+	UPROPERTY(Config)
+	FString NVIDIAReflexMode;
 	//***** Video Collection Tab *****//
 
 	//***** Controls Collection Tab *****//
@@ -292,6 +332,9 @@ private:
 
 	UPROPERTY(Transient)
 	bool bAppliedShowFPSCounter = false;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UEMRFPSCounterWidget>> ActiveFPSCounterWidgets;
 
 	UPROPERTY(Config)
 	FString StartupShaderOptimizationKey;

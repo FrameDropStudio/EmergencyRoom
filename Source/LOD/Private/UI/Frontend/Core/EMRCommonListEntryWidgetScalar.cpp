@@ -50,19 +50,6 @@ void UEMRCommonListEntryWidgetScalar::OnSliderValueChanged(float Value)
 	{
 		CachedOwningScalarDataObject->SetCurrentValueFromSlider(Value);
 	}
-
-	// D-pad/keyboard stepping can change value without creating capture begin/end.
-	// For ResolutionScale, apply immediately in that path so the change is visible.
-	if (CachedOwningScalarDataObject &&
-		CachedOwningScalarDataObject->GetDataID() == FName(TEXT("ResolutionScale")) &&
-		!bIsMouseCaptureActive &&
-		!bIsControllerCaptureActive)
-	{
-		if (UEMRGameUserSettings* Settings = UEMRGameUserSettings::Get())
-		{
-			Settings->ApplyImmediateSettingByDataID(FName(TEXT("ResolutionScale")));
-		}
-	}
 }
 
 
@@ -80,14 +67,6 @@ void UEMRCommonListEntryWidgetScalar::OnSliderControllerCapturedBegin()
 void UEMRCommonListEntryWidgetScalar::OnSliderMouseCapturedEnd()
 {
 	bIsMouseCaptureActive = false;
-
-	if (CachedOwningScalarDataObject && CachedOwningScalarDataObject->GetDataID() == FName(TEXT("ResolutionScale")))
-	{
-		if (UEMRGameUserSettings* Settings = UEMRGameUserSettings::Get())
-		{
-			Settings->ApplyImmediateSettingByDataID(FName(TEXT("ResolutionScale")));
-		}
-	}
 }
 
 void UEMRCommonListEntryWidgetScalar::OnSliderControllerCapturedEnd()

@@ -3,12 +3,16 @@
 
 #include "UI/Frontend/Data/EMROptionsDataRegistry.h"
 
+#include "DLSSLibrary.h"
 #include "EnhancedInputSubsystems.h"
+#include "HAL/IConsoleManager.h"
 #include "Internationalization/Internationalization.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
 #include "LocalizationLibrary.h"
 #include "Internationalization/Culture.h"
 #include "ProximityVoiceLocalPlayerSubsystem.h"
+#include "StreamlineLibraryDLSSG.h"
+#include "StreamlineLibraryReflex.h"
 #include "UI/Frontend/EMRGameUserSettings.h"
 #include "UI/Frontend/Data/EMRListDataObjectString.h"
 #include "UI/Frontend/Data/EMRListDataObjectCollection.h"
@@ -19,6 +23,129 @@
 
 #define MAKE_OPTIONS_DATA_CONTROL(SetterOrGetterFuncName) \
 	MakeShared<FEMROptionsDataInteractionHelper>(GET_FUNCTION_NAME_STRING_CHECKED(UEMRGameUserSettings, SetterOrGetterFuncName))
+
+namespace
+{
+	constexpr TCHAR UpscalerTSR[] = TEXT("TSR");
+	constexpr TCHAR UpscalerDLSS[] = TEXT("DLSS");
+	constexpr TCHAR UpscalerFSR[] = TEXT("FSR");
+
+	constexpr TCHAR UpscalerQualityTSRDefault[] = TEXT("TSR_Default");
+	constexpr TCHAR UpscalerQualityDLSSDLAA[] = TEXT("DLSS_DLAA");
+	constexpr TCHAR UpscalerQualityDLSSUltraQuality[] = TEXT("DLSS_UltraQuality");
+	constexpr TCHAR UpscalerQualityDLSSQuality[] = TEXT("DLSS_Quality");
+	constexpr TCHAR UpscalerQualityDLSSBalanced[] = TEXT("DLSS_Balanced");
+	constexpr TCHAR UpscalerQualityDLSSPerformance[] = TEXT("DLSS_Performance");
+	constexpr TCHAR UpscalerQualityDLSSUltraPerformance[] = TEXT("DLSS_UltraPerformance");
+	constexpr TCHAR UpscalerQualityFSRNativeAA[] = TEXT("FSR_NativeAA");
+	constexpr TCHAR UpscalerQualityFSRQuality[] = TEXT("FSR_Quality");
+	constexpr TCHAR UpscalerQualityFSRBalanced[] = TEXT("FSR_Balanced");
+	constexpr TCHAR UpscalerQualityFSRPerformance[] = TEXT("FSR_Performance");
+	constexpr TCHAR UpscalerQualityFSRUltraPerformance[] = TEXT("FSR_UltraPerformance");
+
+	bool EqualsNoCase(const FString& Value, const TCHAR* Expected)
+	{
+		return Value.Equals(Expected, ESearchCase::IgnoreCase);
+	}
+
+	bool IsEngineFeatureQueryReady()
+	{
+		return GEngine && GEngine->IsInitialized();
+	}
+
+	bool HasConsoleVariable(const TCHAR* Name)
+	{
+		return IConsoleManager::Get().FindConsoleVariable(Name) != nullptr;
+	}
+
+	bool IsFSRUpscalerRuntimeAvailable()
+	{
+		return HasConsoleVariable(TEXT("r.FidelityFX.FSR.Enabled")) && HasConsoleVariable(TEXT("r.FidelityFX.FSR.QualityMode"));
+	}
+
+	bool IsFSRFrameGenerationRuntimeAvailable()
+	{
+		return HasConsoleVariable(TEXT("r.FidelityFX.FI.Enabled"));
+	}
+
+	bool IsDLSSUpscalerRuntimeAvailable()
+	{
+		return IsEngineFeatureQueryReady() && UDLSSLibrary::QueryDLSSSupport() == UDLSSSupport::Supported;
+	}
+
+	bool IsDLSSFrameGenerationRuntimeAvailable()
+	{
+		return IsEngineFeatureQueryReady() &&
+			UStreamlineLibraryDLSSG::QueryDLSSGSupport() == EStreamlineFeatureSupport::Supported &&
+			UStreamlineLibraryDLSSG::IsDLSSGModeSupported(EStreamlineDLSSGMode::On2X);
+	}
+
+	bool IsNVIDIAReflexRuntimeAvailable()
+	{
+		return IsEngineFeatureQueryReady() && UStreamlineLibraryReflex::QueryReflexSupport() == EStreamlineFeatureSupport::Supported;
+	}
+
+	FString GetCurrentUpscalerSelection()
+	{
+		if (const UEMRGameUserSettings* Settings = UEMRGameUserSettings::Get())
+		{
+			return Settings->GetUpscaler();
+		}
+
+		return UpscalerTSR;
+	}
+
+	void PopulateDLSSQualityOptions(UEMRListDataObjectString& DataObject)
+	{
+		const auto AddDLSSModeIfSupported = [&DataObject](UDLSSMode Mode, const TCHAR* Token, const TCHAR* Label)
+		{
+			if (UDLSSLibrary::IsDLSSModeSupported(Mode))
+			{
+				DataObject.AddDynamicOption(Token, GetLocalizedText(UIStringTableId, Label));
+			}
+		};
+
+		AddDLSSModeIfSupported(UDLSSMode::DLAA, UpscalerQualityDLSSDLAA, TEXT("UI.Options.Tab.Video.Category.Graphics.UpscalerQuality.DLAA"));
+		AddDLSSModeIfSupported(UDLSSMode::UltraQuality, UpscalerQualityDLSSUltraQuality, TEXT("UI.Options.Tab.Video.Category.Graphics.UpscalerQuality.UltraQuality"));
+		AddDLSSModeIfSupported(UDLSSMode::Quality, UpscalerQualityDLSSQuality, TEXT("UI.Options.Tab.Video.Category.Graphics.UpscalerQuality.Quality"));
+		AddDLSSModeIfSupported(UDLSSMode::Balanced, UpscalerQualityDLSSBalanced, TEXT("UI.Options.Tab.Video.Category.Graphics.UpscalerQuality.Balanced"));
+		AddDLSSModeIfSupported(UDLSSMode::Performance, UpscalerQualityDLSSPerformance, TEXT("UI.Options.Tab.Video.Category.Graphics.UpscalerQuality.Performance"));
+		AddDLSSModeIfSupported(UDLSSMode::UltraPerformance, UpscalerQualityDLSSUltraPerformance, TEXT("UI.Options.Tab.Video.Category.Graphics.UpscalerQuality.UltraPerformance"));
+
+		if (DataObject.GetAvailableOptionsTextArray().IsEmpty())
+		{
+			DataObject.AddDynamicOption(UpscalerQualityDLSSQuality, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.UpscalerQuality.Quality"));
+		}
+	}
+
+	void PopulateFSRQualityOptions(UEMRListDataObjectString& DataObject)
+	{
+		DataObject.AddDynamicOption(UpscalerQualityFSRNativeAA, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.UpscalerQuality.NativeAA"));
+		DataObject.AddDynamicOption(UpscalerQualityFSRQuality, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.UpscalerQuality.Quality"));
+		DataObject.AddDynamicOption(UpscalerQualityFSRBalanced, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.UpscalerQuality.Balanced"));
+		DataObject.AddDynamicOption(UpscalerQualityFSRPerformance, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.UpscalerQuality.Performance"));
+		DataObject.AddDynamicOption(UpscalerQualityFSRUltraPerformance, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.UpscalerQuality.UltraPerformance"));
+	}
+
+	void PopulateUpscalerQualityOptions(UEMRListDataObjectString& DataObject)
+	{
+		const FString SelectedUpscaler = GetCurrentUpscalerSelection();
+
+		if (EqualsNoCase(SelectedUpscaler, UpscalerDLSS) && IsDLSSUpscalerRuntimeAvailable())
+		{
+			PopulateDLSSQualityOptions(DataObject);
+			return;
+		}
+
+		if (EqualsNoCase(SelectedUpscaler, UpscalerFSR) && IsFSRUpscalerRuntimeAvailable())
+		{
+			PopulateFSRQualityOptions(DataObject);
+			return;
+		}
+
+		DataObject.AddDynamicOption(UpscalerQualityTSRDefault, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.UpscalerQuality.TSRManaged"));
+	}
+}
 
 void UEMROptionsDataRegistry::InitOptionsDataRegistry(ULocalPlayer* InOwningLocalPlayer)
 {
@@ -390,6 +517,7 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 		
 		
 		UEMRListDataObjectStringInteger* CachedOverallQuality = nullptr;
+		UEMRListDataObjectString* CachedUpscaler = nullptr;
 		// Overall Quality
 		{
 			UEMRListDataObjectStringInteger* OverallQuality = NewObject<UEMRListDataObjectStringInteger>();
@@ -415,30 +543,154 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 			GraphicsCategoryCollection->AddChildListData(OverallQuality);
 		}
 		
-		// Resolution Scale
+		// Upscaler
 		{
-			UEMRListDataObjectScalar* ResolutionScale = NewObject<UEMRListDataObjectScalar>();
-			if (!ResolutionScale) return;
-			
-			ResolutionScale->SetDataID(FName("ResolutionScale"));
-			ResolutionScale->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.ResolutionScale.Name"));
-			ResolutionScale->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.ResolutionScale.Description"));
-			
-			ResolutionScale->SetDisplayValueRange(TRange<float>(0.f, 1.f));
-			ResolutionScale->SetOutputValueRange(TRange<float>(0.f, 1.f));
-			ResolutionScale->SetSliderStepSize(0.01f);
-			ResolutionScale->SetDisplayNumericType(ECommonNumericType::Percentage);
-			ResolutionScale->SetNumberFormattingOptions(UEMRListDataObjectScalar::NoDecimal());
-			
-			ResolutionScale->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetResolutionScaleNormalized));
-			ResolutionScale->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetResolutionScaleNormalized));
-			
-			// Resolution scale slider updates continuously while dragging.
-			// Apply full settings once at capture end to avoid stutter.
-			ResolutionScale->SetShouldApplySettingsImmediately(false);
-			ResolutionScale->AddEditDependencyData(CachedOverallQuality);
-			
-			GraphicsCategoryCollection->AddChildListData(ResolutionScale);
+			UEMRListDataObjectString* Upscaler = NewObject<UEMRListDataObjectString>();
+			if (!Upscaler) return;
+
+			Upscaler->SetDataID(FName("Upscaler"));
+			Upscaler->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.Upscaler.Name"));
+			Upscaler->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.Upscaler.Description"));
+
+			Upscaler->AddDynamicOption(UpscalerTSR, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.Upscaler.TSR"));
+			if (IsDLSSUpscalerRuntimeAvailable())
+			{
+				Upscaler->AddDynamicOption(UpscalerDLSS, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.Upscaler.DLSS"));
+			}
+			if (IsFSRUpscalerRuntimeAvailable())
+			{
+				Upscaler->AddDynamicOption(UpscalerFSR, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.Upscaler.FSR"));
+			}
+
+			Upscaler->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetUpscaler));
+			Upscaler->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetUpscaler));
+			Upscaler->SetDefaultValueFromString(UpscalerTSR);
+			Upscaler->SetShouldApplySettingsImmediately(true);
+
+			CachedUpscaler = Upscaler;
+
+			GraphicsCategoryCollection->AddChildListData(Upscaler);
+		}
+
+		// Upscaler Quality
+		{
+			UEMRListDataObjectString* UpscalerQuality = NewObject<UEMRListDataObjectString>();
+			if (!UpscalerQuality) return;
+
+			UpscalerQuality->SetDataID(FName("UpscalerQuality"));
+			UpscalerQuality->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.UpscalerQuality.Name"));
+			UpscalerQuality->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.UpscalerQuality.Description"));
+			UpscalerQuality->SetDynamicOptionsRefreshFunction([](UEMRListDataObjectString& DataObject)
+			{
+				PopulateUpscalerQualityOptions(DataObject);
+			});
+			UpscalerQuality->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetUpscalerQuality));
+			UpscalerQuality->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetUpscalerQuality));
+			UpscalerQuality->SetDefaultValueFromString(UpscalerQualityTSRDefault);
+			UpscalerQuality->SetShouldApplySettingsImmediately(true);
+
+			FOptionsDataEditConditionDescriptor UpscalerQualityEditCondition;
+			UpscalerQualityEditCondition.SetEditConditionFunction([]()->bool
+			{
+				return !GetCurrentUpscalerSelection().Equals(UpscalerTSR, ESearchCase::IgnoreCase);
+			});
+			UpscalerQualityEditCondition.SetDisabledRichReason(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.UpscalerQuality.DisabledReason"));
+			UpscalerQualityEditCondition.SetDisabledForcedStringValue(UpscalerQualityTSRDefault);
+			UpscalerQuality->AddEditCondition(UpscalerQualityEditCondition);
+
+			if (CachedUpscaler)
+			{
+				UpscalerQuality->AddEditDependencyData(CachedUpscaler);
+			}
+
+			GraphicsCategoryCollection->AddChildListData(UpscalerQuality);
+		}
+
+		// Frame Generation
+		{
+			UEMRListDataObjectStringBool* FrameGeneration = NewObject<UEMRListDataObjectStringBool>();
+			if (!FrameGeneration) return;
+
+			FrameGeneration->SetDataID(FName("FrameGeneration"));
+			FrameGeneration->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.FrameGeneration.Name"));
+			FrameGeneration->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.FrameGeneration.Description"));
+			FrameGeneration->SetFalseAsDefaultValue();
+			FrameGeneration->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetFrameGenerationEnabled));
+			FrameGeneration->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetFrameGenerationEnabled));
+			FrameGeneration->SetShouldApplySettingsImmediately(true);
+
+			FOptionsDataEditConditionDescriptor FrameGenerationUpscalerCondition;
+			FrameGenerationUpscalerCondition.SetEditConditionFunction([]()->bool
+			{
+				return !GetCurrentUpscalerSelection().Equals(UpscalerTSR, ESearchCase::IgnoreCase);
+			});
+			FrameGenerationUpscalerCondition.SetDisabledRichReason(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.FrameGeneration.DisabledReason.UpscalerRequired"));
+			FrameGenerationUpscalerCondition.SetDisabledForcedStringValue(TEXT("False"));
+			FrameGeneration->AddEditCondition(FrameGenerationUpscalerCondition);
+
+			FOptionsDataEditConditionDescriptor FrameGenerationEditorCondition;
+			FrameGenerationEditorCondition.SetEditConditionFunction([]()->bool
+			{
+				return !GIsPlayInEditorWorld;
+			});
+			FrameGenerationEditorCondition.SetDisabledRichReason(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.FrameGeneration.DisabledReason.PIE"));
+			FrameGenerationEditorCondition.SetDisabledForcedStringValue(TEXT("False"));
+			FrameGeneration->AddEditCondition(FrameGenerationEditorCondition);
+
+			FOptionsDataEditConditionDescriptor FrameGenerationSupportCondition;
+			FrameGenerationSupportCondition.SetEditConditionFunction([]()->bool
+			{
+				const FString SelectedUpscaler = GetCurrentUpscalerSelection();
+				if (SelectedUpscaler.Equals(UpscalerDLSS, ESearchCase::IgnoreCase))
+				{
+					return IsDLSSFrameGenerationRuntimeAvailable();
+				}
+				if (SelectedUpscaler.Equals(UpscalerFSR, ESearchCase::IgnoreCase))
+				{
+					return IsFSRFrameGenerationRuntimeAvailable();
+				}
+				return true;
+			});
+			FrameGenerationSupportCondition.SetDisabledRichReason(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.FrameGeneration.DisabledReason.Unsupported"));
+			FrameGenerationSupportCondition.SetDisabledForcedStringValue(TEXT("False"));
+			FrameGeneration->AddEditCondition(FrameGenerationSupportCondition);
+
+			if (CachedUpscaler)
+			{
+				FrameGeneration->AddEditDependencyData(CachedUpscaler);
+			}
+
+			GraphicsCategoryCollection->AddChildListData(FrameGeneration);
+		}
+
+		// NVIDIA Reflex
+		{
+			UEMRListDataObjectString* NVIDIAReflex = NewObject<UEMRListDataObjectString>();
+			if (!NVIDIAReflex) return;
+
+			NVIDIAReflex->SetDataID(FName("NVIDIAReflex"));
+			NVIDIAReflex->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.NVIDIAReflex.Name"));
+			NVIDIAReflex->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.NVIDIAReflex.Description"));
+
+			NVIDIAReflex->AddDynamicOption(TEXT("Off"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.NVIDIAReflex.Off"));
+			NVIDIAReflex->AddDynamicOption(TEXT("On"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.NVIDIAReflex.On"));
+			NVIDIAReflex->AddDynamicOption(TEXT("Boost"), GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.NVIDIAReflex.Boost"));
+
+			NVIDIAReflex->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetNVIDIAReflexMode));
+			NVIDIAReflex->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetNVIDIAReflexMode));
+			NVIDIAReflex->SetDefaultValueFromString(TEXT("Off"));
+			NVIDIAReflex->SetShouldApplySettingsImmediately(true);
+
+			FOptionsDataEditConditionDescriptor NVIDIAReflexSupportCondition;
+			NVIDIAReflexSupportCondition.SetEditConditionFunction([]()->bool
+			{
+				return IsNVIDIAReflexRuntimeAvailable();
+			});
+			NVIDIAReflexSupportCondition.SetDisabledRichReason(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.NVIDIAReflex.DisabledReason"));
+			NVIDIAReflexSupportCondition.SetDisabledForcedStringValue(TEXT("Off"));
+			NVIDIAReflex->AddEditCondition(NVIDIAReflexSupportCondition);
+
+			GraphicsCategoryCollection->AddChildListData(NVIDIAReflex);
 		}
 		
 		

@@ -44,6 +44,17 @@ public class LOD : ModuleRules
                         "AdvancedSessions", 
                         "PreLoadScreen",
                 });
+				
+				if (Target.Platform == UnrealTargetPlatform.Win64)
+				{
+					PrivateDependencyModuleNames.AddRange(new string[]
+					{
+						"DLSSBlueprint",
+						"StreamlineBlueprint",
+						"StreamlineDLSSGBlueprint",
+						"StreamlineReflexBlueprint",
+					});
+				}
                 
 
 		// Uncomment if you are using Slate UI

@@ -10,6 +10,8 @@
 
 void UEMRListDataObjectString::OnDataObjectInitialized()
 {
+	RefreshDynamicOptionsFromCallback();
+
 	if (!AvailableOptionsStringArray.IsEmpty())
 	{
 		CurrentStringValue = AvailableOptionsStringArray[0];
@@ -39,6 +41,26 @@ void UEMRListDataObjectString::AddDynamicOption(const FString& InStringValue, co
 {
 	AvailableOptionsStringArray.Add(InStringValue);
 	AvailableOptionsTextArray.Add(InDisplayText);
+}
+
+void UEMRListDataObjectString::ResetDynamicOptions()
+{
+	AvailableOptionsStringArray.Reset();
+	AvailableOptionsTextArray.Reset();
+}
+
+void UEMRListDataObjectString::SetDynamicOptionsRefreshFunction(TFunction<void(UEMRListDataObjectString&)> InRefreshFunction)
+{
+	DynamicOptionsRefreshFunction = MoveTemp(InRefreshFunction);
+}
+
+void UEMRListDataObjectString::RefreshDynamicOptionsFromCallback()
+{
+	if (DynamicOptionsRefreshFunction)
+	{
+		ResetDynamicOptions();
+		DynamicOptionsRefreshFunction(*this);
+	}
 }
 
 
@@ -122,6 +144,58 @@ void UEMRListDataObjectString::OnRotatorInitiatedValueChanged(const FText& InNew
 			NotifyListDataModified(this);
 		}
 	}
+}
+
+void UEMRListDataObjectString::OnEditDependencyDataModified(UEMRListDataObjectBase* ModifiedDependencyData, EOptionsListDataModifyReason ModifiedReason)
+{
+	if (DynamicOptionsRefreshFunction)
+	{
+		RefreshDynamicOptionsFromCallback();
+
+		FString DesiredStringValue = CurrentStringValue;
+		if (DataDynamicGetter.IsValid())
+		{
+			const FString GetterValue = DataDynamicGetter->GetValueAsString();
+			if (!GetterValue.IsEmpty())
+			{
+				DesiredStringValue = GetterValue;
+			}
+		}
+
+		CurrentStringValue = DesiredStringValue;
+
+		if (!TrySetDisplayTextFromStringValue(CurrentStringValue))
+		{
+			FString FallbackStringValue;
+			if (HasDefaultValue() && AvailableOptionsStringArray.Contains(GetDefaultValueAsString()))
+			{
+				FallbackStringValue = GetDefaultValueAsString();
+			}
+			else if (!AvailableOptionsStringArray.IsEmpty())
+			{
+				FallbackStringValue = AvailableOptionsStringArray[0];
+			}
+
+			if (!FallbackStringValue.IsEmpty())
+			{
+				CurrentStringValue = FallbackStringValue;
+				TrySetDisplayTextFromStringValue(CurrentStringValue);
+
+				if (DataDynamicSetter.IsValid())
+				{
+					DataDynamicSetter->SetValueFromString(CurrentStringValue);
+				}
+			}
+			else
+			{
+				CurrentDisplayText = FText::FromString(TEXT("Invalid option"));
+			}
+		}
+
+		NotifyListDataModified(this, EOptionsListDataModifyReason::DependencyModified);
+	}
+
+	Super::OnEditDependencyDataModified(ModifiedDependencyData, ModifiedReason);
 }
 
 

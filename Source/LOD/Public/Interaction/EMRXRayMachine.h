@@ -119,6 +119,9 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor", meta = (ClampMin = "0.0"))
     float MonitorFoundDotSize = 10.0f;
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor", meta = (ClampMin = "0.0"))
+    float MonitorOverlayRefreshIntervalSeconds = 0.1f;
+
     UPROPERTY(EditDefaultsOnly, Category = "EMR|XRay|Monitor")
     FLinearColor MonitorAimColor = FLinearColor::White;
 
@@ -278,7 +281,9 @@ private:
     void RefreshMovementLoopAudioPlayback();
     void InitializeMonitorCapture();
     void RefreshMonitorCaptureTargets();
-    void UpdateMonitorOverlay();
+    void UpdateMonitorOverlay(bool bForce = false);
+    void RefreshMonitorCaptureActivity();
+    bool ShouldRefreshMonitorOverlayContinuously() const;
     FVector2D ComputeMonitorUV(const FVector& WorldLocation) const;
     void DrawMonitorDot(UCanvas* Canvas, const FVector2D& UV, float Size, const FLinearColor& Color, int32 Width, int32 Height) const;
     void RefreshPatientCardWidget();
@@ -386,6 +391,12 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> MonitorScreenMID = nullptr;
+
+    UPROPERTY(Transient)
+    float MonitorOverlayRefreshAccumulatorSeconds = 0.0f;
+
+    UPROPERTY(Transient)
+    bool bWasRefreshingMonitorOverlay = false;
 
     UPROPERTY(Transient)
     TWeakObjectPtr<AEMRPatient> LastAttachedPatient;

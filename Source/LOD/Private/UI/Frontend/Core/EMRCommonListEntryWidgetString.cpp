@@ -35,6 +35,7 @@ void UEMRCommonListEntryWidgetString::OnOwningListDataObjectModified(UEMRListDat
 {
 	if (CachedOwningStringDataObject)
 	{
+		CommonRotator_AvailableOptions->PopulateTextLabels(CachedOwningStringDataObject->GetAvailableOptionsTextArray());
 		CommonRotator_AvailableOptions->SetSelectedOptionByText(CachedOwningStringDataObject->GetCurrentDisplayText());
 	}
 }

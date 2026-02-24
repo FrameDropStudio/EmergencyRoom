@@ -2,10 +2,13 @@
 
 
 #include "UI/Frontend/EMRGameUserSettings.h"
+#include "UI/Frontend/EMRFPSCounterWidget.h"
+#include "UI/Frontend/EMRFrontendDeveloperSettings.h"
 
 #include "AudioDevice.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Camera/PlayerCameraManager.h"
+#include "DLSSLibrary.h"
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -17,9 +20,358 @@
 #include "ProximityVoiceLocalPlayerSubsystem.h"
 #include "Sound/SoundClass.h"
 #include "Sound/SoundMix.h"
+#include "StreamlineLibraryDLSSG.h"
+#include "StreamlineLibraryReflex.h"
 
 namespace
 {
+	DEFINE_LOG_CATEGORY_STATIC(LogEMRVideoSettings, Log, All);
+
+	constexpr TCHAR UpscalerTSR[] = TEXT("TSR");
+	constexpr TCHAR UpscalerDLSS[] = TEXT("DLSS");
+	constexpr TCHAR UpscalerFSR[] = TEXT("FSR");
+
+	constexpr TCHAR UpscalerQualityTSRDefault[] = TEXT("TSR_Default");
+
+	constexpr TCHAR UpscalerQualityDLSSDLAA[] = TEXT("DLSS_DLAA");
+	constexpr TCHAR UpscalerQualityDLSSUltraQuality[] = TEXT("DLSS_UltraQuality");
+	constexpr TCHAR UpscalerQualityDLSSQuality[] = TEXT("DLSS_Quality");
+	constexpr TCHAR UpscalerQualityDLSSBalanced[] = TEXT("DLSS_Balanced");
+	constexpr TCHAR UpscalerQualityDLSSPerformance[] = TEXT("DLSS_Performance");
+	constexpr TCHAR UpscalerQualityDLSSUltraPerformance[] = TEXT("DLSS_UltraPerformance");
+
+	constexpr TCHAR UpscalerQualityFSRNativeAA[] = TEXT("FSR_NativeAA");
+	constexpr TCHAR UpscalerQualityFSRQuality[] = TEXT("FSR_Quality");
+	constexpr TCHAR UpscalerQualityFSRBalanced[] = TEXT("FSR_Balanced");
+	constexpr TCHAR UpscalerQualityFSRPerformance[] = TEXT("FSR_Performance");
+	constexpr TCHAR UpscalerQualityFSRUltraPerformance[] = TEXT("FSR_UltraPerformance");
+
+	constexpr TCHAR NVIDIAReflexModeOff[] = TEXT("Off");
+	constexpr TCHAR NVIDIAReflexModeOn[] = TEXT("On");
+	constexpr TCHAR NVIDIAReflexModeBoost[] = TEXT("Boost");
+
+	bool EqualsNoCase(const FString& Value, const TCHAR* Expected)
+	{
+		return Value.Equals(Expected, ESearchCase::IgnoreCase);
+	}
+
+	TSubclassOf<UEMRFPSCounterWidget> ResolveFPSCounterWidgetClass()
+	{
+		if (const UEMRFrontendDeveloperSettings* FrontendSettings = GetDefault<UEMRFrontendDeveloperSettings>())
+		{
+			if (!FrontendSettings->FPSStatsWidgetClass.IsNull())
+			{
+				if (TSubclassOf<UEMRFPSCounterWidget> LoadedClass = FrontendSettings->FPSStatsWidgetClass.LoadSynchronous())
+				{
+					return LoadedClass;
+				}
+			}
+		}
+
+		return UEMRFPSCounterWidget::StaticClass();
+	}
+
+	FString NormalizeUpscalerString(const FString& InUpscaler)
+	{
+		if (EqualsNoCase(InUpscaler, UpscalerDLSS))
+		{
+			return UpscalerDLSS;
+		}
+		if (EqualsNoCase(InUpscaler, UpscalerFSR))
+		{
+			return UpscalerFSR;
+		}
+		return UpscalerTSR;
+	}
+
+	bool IsExternalUpscalerSelection(const FString& Upscaler)
+	{
+		return EqualsNoCase(Upscaler, UpscalerDLSS) || EqualsNoCase(Upscaler, UpscalerFSR);
+	}
+
+	FString NormalizeUpscalerQualityString(const FString& InUpscalerQuality)
+	{
+		static const TCHAR* KnownQualities[] =
+		{
+			UpscalerQualityTSRDefault,
+			UpscalerQualityDLSSDLAA,
+			UpscalerQualityDLSSUltraQuality,
+			UpscalerQualityDLSSQuality,
+			UpscalerQualityDLSSBalanced,
+			UpscalerQualityDLSSPerformance,
+			UpscalerQualityDLSSUltraPerformance,
+			UpscalerQualityFSRNativeAA,
+			UpscalerQualityFSRQuality,
+			UpscalerQualityFSRBalanced,
+			UpscalerQualityFSRPerformance,
+			UpscalerQualityFSRUltraPerformance
+		};
+
+		for (const TCHAR* KnownQuality : KnownQualities)
+		{
+			if (EqualsNoCase(InUpscalerQuality, KnownQuality))
+			{
+				return KnownQuality;
+			}
+		}
+
+		return UpscalerQualityTSRDefault;
+	}
+
+	FString NormalizeNVIDIAReflexModeString(const FString& InMode)
+	{
+		if (EqualsNoCase(InMode, NVIDIAReflexModeBoost))
+		{
+			return NVIDIAReflexModeBoost;
+		}
+		if (EqualsNoCase(InMode, NVIDIAReflexModeOn) || EqualsNoCase(InMode, TEXT("Enabled")))
+		{
+			return NVIDIAReflexModeOn;
+		}
+		return NVIDIAReflexModeOff;
+	}
+
+	bool IsEngineFeatureQueryReady()
+	{
+		return GEngine && GEngine->IsInitialized();
+	}
+
+	bool HasConsoleVariable(const TCHAR* Name)
+	{
+		return IConsoleManager::Get().FindConsoleVariable(Name) != nullptr;
+	}
+
+	bool IsFSRUpscalerRuntimeAvailable()
+	{
+		return HasConsoleVariable(TEXT("r.FidelityFX.FSR.Enabled")) && HasConsoleVariable(TEXT("r.FidelityFX.FSR.QualityMode"));
+	}
+
+	bool IsFSRFrameGenerationRuntimeAvailable()
+	{
+		return HasConsoleVariable(TEXT("r.FidelityFX.FI.Enabled"));
+	}
+
+	bool IsDLSSUpscalerRuntimeAvailable()
+	{
+		return IsEngineFeatureQueryReady() && UDLSSLibrary::QueryDLSSSupport() == UDLSSSupport::Supported;
+	}
+
+	bool IsDLSSFrameGenerationRuntimeAvailable()
+	{
+		return IsEngineFeatureQueryReady() &&
+			UStreamlineLibraryDLSSG::QueryDLSSGSupport() == EStreamlineFeatureSupport::Supported &&
+			UStreamlineLibraryDLSSG::IsDLSSGModeSupported(EStreamlineDLSSGMode::On2X);
+	}
+
+	bool IsNVIDIAReflexRuntimeAvailable()
+	{
+		return IsEngineFeatureQueryReady() && UStreamlineLibraryReflex::QueryReflexSupport() == EStreamlineFeatureSupport::Supported;
+	}
+
+	bool TryUpscalerQualityTokenToDLSSMode(const FString& Token, UDLSSMode& OutMode)
+	{
+		if (EqualsNoCase(Token, UpscalerQualityDLSSDLAA))
+		{
+			OutMode = UDLSSMode::DLAA;
+			return true;
+		}
+		if (EqualsNoCase(Token, UpscalerQualityDLSSUltraQuality))
+		{
+			OutMode = UDLSSMode::UltraQuality;
+			return true;
+		}
+		if (EqualsNoCase(Token, UpscalerQualityDLSSQuality))
+		{
+			OutMode = UDLSSMode::Quality;
+			return true;
+		}
+		if (EqualsNoCase(Token, UpscalerQualityDLSSBalanced))
+		{
+			OutMode = UDLSSMode::Balanced;
+			return true;
+		}
+		if (EqualsNoCase(Token, UpscalerQualityDLSSPerformance))
+		{
+			OutMode = UDLSSMode::Performance;
+			return true;
+		}
+		if (EqualsNoCase(Token, UpscalerQualityDLSSUltraPerformance))
+		{
+			OutMode = UDLSSMode::UltraPerformance;
+			return true;
+		}
+		return false;
+	}
+
+	FString DLSSModeToUpscalerQualityToken(UDLSSMode Mode)
+	{
+		switch (Mode)
+		{
+		case UDLSSMode::DLAA:
+			return UpscalerQualityDLSSDLAA;
+		case UDLSSMode::UltraQuality:
+			return UpscalerQualityDLSSUltraQuality;
+		case UDLSSMode::Quality:
+			return UpscalerQualityDLSSQuality;
+		case UDLSSMode::Balanced:
+			return UpscalerQualityDLSSBalanced;
+		case UDLSSMode::Performance:
+			return UpscalerQualityDLSSPerformance;
+		case UDLSSMode::UltraPerformance:
+			return UpscalerQualityDLSSUltraPerformance;
+		default:
+			return UpscalerQualityDLSSQuality;
+		}
+	}
+
+	bool TryUpscalerQualityTokenToFSRQualityMode(const FString& Token, int32& OutQualityMode)
+	{
+		if (EqualsNoCase(Token, UpscalerQualityFSRNativeAA))
+		{
+			OutQualityMode = 0;
+			return true;
+		}
+		if (EqualsNoCase(Token, UpscalerQualityFSRQuality))
+		{
+			OutQualityMode = 1;
+			return true;
+		}
+		if (EqualsNoCase(Token, UpscalerQualityFSRBalanced))
+		{
+			OutQualityMode = 2;
+			return true;
+		}
+		if (EqualsNoCase(Token, UpscalerQualityFSRPerformance))
+		{
+			OutQualityMode = 3;
+			return true;
+		}
+		if (EqualsNoCase(Token, UpscalerQualityFSRUltraPerformance))
+		{
+			OutQualityMode = 4;
+			return true;
+		}
+		return false;
+	}
+
+	int32 ResolveEffectiveScalabilityLevel(const UEMRGameUserSettings& Settings);
+
+	const TCHAR* BoolToYesNo(bool bValue)
+	{
+		return bValue ? TEXT("Yes") : TEXT("No");
+	}
+
+	FString GetConsoleVarAsString(const TCHAR* Name)
+	{
+		if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(Name))
+		{
+			return CVar->GetString();
+		}
+
+		return TEXT("<missing>");
+	}
+
+	template <typename TEnum>
+	FString EnumValueToNameString(TEnum Value)
+	{
+		if (const UEnum* Enum = StaticEnum<TEnum>())
+		{
+			return Enum->GetNameStringByValue(static_cast<int64>(Value));
+		}
+
+		return FString::Printf(TEXT("%d"), static_cast<int32>(Value));
+	}
+
+	void LogUpscalerDiagnostics(const UEMRGameUserSettings& Settings, const TCHAR* ContextLabel)
+	{
+		const FString SelectedUpscaler = Settings.GetUpscaler();
+		const FString SelectedQuality = Settings.GetUpscalerQuality();
+		const FString SelectedReflex = Settings.GetNVIDIAReflexMode();
+		const bool bEngineReady = IsEngineFeatureQueryReady();
+		const int32 EffectiveScalabilityLevel = ResolveEffectiveScalabilityLevel(Settings);
+
+		UE_LOG(LogEMRVideoSettings, Warning,
+			TEXT("[UpscalerDiag][%s] Requested: Upscaler=%s Quality=%s FrameGenRequested=%s Reflex=%s | PIE=%s Editor=%s EngineReady=%s | DynResEnabled=%s DynResOp=%s | Scalability=%d"),
+			ContextLabel,
+			*SelectedUpscaler,
+			*SelectedQuality,
+			BoolToYesNo(Settings.GetFrameGenerationEnabled()),
+			*SelectedReflex,
+			BoolToYesNo(GIsPlayInEditorWorld),
+			BoolToYesNo(GIsEditor),
+			BoolToYesNo(bEngineReady),
+			BoolToYesNo(Settings.IsDynamicResolutionEnabled()),
+			*GetConsoleVarAsString(TEXT("r.DynamicRes.OperationMode")),
+			EffectiveScalabilityLevel);
+
+		UE_LOG(LogEMRVideoSettings, Warning,
+			TEXT("[UpscalerDiag][%s] CVars: r.AntiAliasingMethod=%s r.TemporalAA.Upscaler=%s r.ScreenPercentage=%s r.NGX.DLSS.Enable=%s r.FidelityFX.FSR.Enabled=%s r.FidelityFX.FSR.QualityMode=%s r.FidelityFX.FI.Enabled=%s r.FidelityFX.FSR.EnabledInEditorViewport=%s"),
+			ContextLabel,
+			*GetConsoleVarAsString(TEXT("r.AntiAliasingMethod")),
+			*GetConsoleVarAsString(TEXT("r.TemporalAA.Upscaler")),
+			*GetConsoleVarAsString(TEXT("r.ScreenPercentage")),
+			*GetConsoleVarAsString(TEXT("r.NGX.DLSS.Enable")),
+			*GetConsoleVarAsString(TEXT("r.FidelityFX.FSR.Enabled")),
+			*GetConsoleVarAsString(TEXT("r.FidelityFX.FSR.QualityMode")),
+			*GetConsoleVarAsString(TEXT("r.FidelityFX.FI.Enabled")),
+			*GetConsoleVarAsString(TEXT("r.FidelityFX.FSR.EnabledInEditorViewport")));
+
+		UE_LOG(LogEMRVideoSettings, Warning,
+			TEXT("[UpscalerDiag][%s] Streamline CVars: r.Streamline.DLSSG.Enable=%s r.Streamline.DLSSG.FramesToGenerate=%s t.Streamline.Reflex.Mode=%s t.Streamline.Reflex.Auto=%s"),
+			ContextLabel,
+			*GetConsoleVarAsString(TEXT("r.Streamline.DLSSG.Enable")),
+			*GetConsoleVarAsString(TEXT("r.Streamline.DLSSG.FramesToGenerate")),
+			*GetConsoleVarAsString(TEXT("t.Streamline.Reflex.Mode")),
+			*GetConsoleVarAsString(TEXT("t.Streamline.Reflex.Auto")));
+
+		if (GIsPlayInEditorWorld && Settings.GetFrameGenerationEnabled())
+		{
+			UE_LOG(LogEMRVideoSettings, Warning,
+				TEXT("[UpscalerDiag][%s] PIE NOTE: Frame Generation is intentionally gated off in regular PIE viewport. Compare FG performance only in Standalone/separate game window."),
+				ContextLabel);
+		}
+
+		if (!bEngineReady)
+		{
+			return;
+		}
+
+		const UDLSSSupport DLSSSupport = UDLSSLibrary::QueryDLSSSupport();
+		const bool bDLSSEnabled = UDLSSLibrary::IsDLSSEnabled();
+PRAGMA_DISABLE_DEPRECATION_WARNINGS
+		const UDLSSMode CurrentDLSSMode = UDLSSLibrary::GetDLSSMode();
+PRAGMA_ENABLE_DEPRECATION_WARNINGS
+		const EStreamlineFeatureSupport DLSSGSupport = UStreamlineLibraryDLSSG::QueryDLSSGSupport();
+		const EStreamlineDLSSGMode CurrentDLSSGMode = UStreamlineLibraryDLSSG::GetDLSSGMode();
+		const EStreamlineFeatureSupport ReflexSupport = UStreamlineLibraryReflex::QueryReflexSupport();
+		const EStreamlineReflexMode CurrentReflexMode = UStreamlineLibraryReflex::GetReflexMode();
+
+		UE_LOG(LogEMRVideoSettings, Warning,
+			TEXT("[UpscalerDiag][%s] Runtime: DLSSSupport=%s DLSSEnabled=%s DLSSMode=%s | DLSSGSupport=%s DLSSGMode=%s | ReflexSupport=%s ReflexMode=%s | FSRUpscalerRuntime=%s FSRFGRuntime=%s"),
+			ContextLabel,
+			*EnumValueToNameString(DLSSSupport),
+			BoolToYesNo(bDLSSEnabled),
+			*EnumValueToNameString(CurrentDLSSMode),
+			*EnumValueToNameString(DLSSGSupport),
+			*EnumValueToNameString(CurrentDLSSGMode),
+			*EnumValueToNameString(ReflexSupport),
+			*EnumValueToNameString(CurrentReflexMode),
+			BoolToYesNo(IsFSRUpscalerRuntimeAvailable()),
+			BoolToYesNo(IsFSRFrameGenerationRuntimeAvailable()));
+
+		if (DLSSGSupport == EStreamlineFeatureSupport::Supported)
+		{
+			float DLSSGFrameRateHz = 0.0f;
+			int32 DLSSGFramesPresented = 0;
+			UStreamlineLibraryDLSSG::GetDLSSGFrameTiming(DLSSGFrameRateHz, DLSSGFramesPresented);
+			UE_LOG(LogEMRVideoSettings, Warning,
+				TEXT("[UpscalerDiag][%s] DLSSG Timing: FrameRateHz=%.2f FramesPresented=%d"),
+				ContextLabel,
+				DLSSGFrameRateHz,
+				DLSSGFramesPresented);
+		}
+	}
+
 	struct FEMRScalabilityPresetProfile
 	{
 		int32 ViewDistanceQuality = 2;
@@ -79,6 +431,17 @@ namespace
 	{
 		if (ScalabilityLevel < 0 || ScalabilityLevel > 4)
 		{
+			return;
+		}
+
+		if (IsExternalUpscalerSelection(Settings.GetUpscaler()))
+		{
+			Settings.SetDynamicResolutionEnabled(false);
+			if (GEngine)
+			{
+				GEngine->SetDynamicResolutionUserSetting(false);
+			}
+			SetIntCVar(TEXT("r.DynamicRes.OperationMode"), 0);
 			return;
 		}
 
@@ -218,6 +581,7 @@ UEMRGameUserSettings::UEMRGameUserSettings()
 	,bUseHDRAudio(false)
 	,FieldOfView(90.f)
 	,bMotionBlurEnabled(true)
+	,bFrameGenerationEnabled(false)
 	,MouseSensitivity(1.f)
 	,bMouseInvertX(false)
 	,bMouseInvertY(false)
@@ -231,6 +595,9 @@ UEMRGameUserSettings::UEMRGameUserSettings()
 	ColorBlindMode = TEXT("Off");
 	MicrophoneMode = TEXT("PushToTalk");
 	PreferredMicrophoneInputDevice = TEXT("");
+	Upscaler = UpscalerTSR;
+	UpscalerQuality = UpscalerQualityTSRDefault;
+	NVIDIAReflexMode = NVIDIAReflexModeOff;
 	StartupShaderOptimizationKey = TEXT("");
 	bStartupShaderOptimizationCompleted = false;
 }
@@ -314,8 +681,17 @@ void UEMRGameUserSettings::ApplyImmediateSettingByDataID(const FName& DataID)
 		return;
 	}
 
+	if (IsID(TEXT("Upscaler")) ||
+		IsID(TEXT("UpscalerQuality")) ||
+		IsID(TEXT("FrameGeneration")) ||
+		IsID(TEXT("NVIDIAReflex")))
+	{
+		ApplyScalabilityRuntimePolicy(*this, ResolveEffectiveScalabilityLevel(*this));
+		ApplyVideoSettings();
+		return;
+	}
+
 	if (IsID(TEXT("OverallQuality")) ||
-		IsID(TEXT("ResolutionScale")) ||
 		IsID(TEXT("GlobalIlluminationQuality")) ||
 		IsID(TEXT("ShadowQuality")) ||
 		IsID(TEXT("AntiAliasingQuality")) ||
@@ -335,6 +711,8 @@ void UEMRGameUserSettings::ApplyImmediateSettingByDataID(const FName& DataID)
 		{
 			ApplyScalabilityRuntimePolicy(*this, ResolveEffectiveScalabilityLevel(*this));
 		}
+
+		ApplyVideoSettings();
 		return;
 	}
 
@@ -470,6 +848,126 @@ void UEMRGameUserSettings::SetFieldOfView(float InFieldOfView)
 	FieldOfView = FMath::Clamp(InFieldOfView, 60.0f, 120.0f);
 }
 
+FString UEMRGameUserSettings::GetUpscaler() const
+{
+	const FString NormalizedUpscaler = NormalizeUpscalerString(Upscaler);
+
+	if (!IsEngineFeatureQueryReady())
+	{
+		return NormalizedUpscaler;
+	}
+
+	if (EqualsNoCase(NormalizedUpscaler, UpscalerDLSS) && !IsDLSSUpscalerRuntimeAvailable())
+	{
+		return UpscalerTSR;
+	}
+
+	if (EqualsNoCase(NormalizedUpscaler, UpscalerFSR) && !IsFSRUpscalerRuntimeAvailable())
+	{
+		return UpscalerTSR;
+	}
+
+	return NormalizedUpscaler;
+}
+
+void UEMRGameUserSettings::SetUpscaler(const FString& InUpscaler)
+{
+	Upscaler = NormalizeUpscalerString(InUpscaler);
+}
+
+FString UEMRGameUserSettings::GetUpscalerQuality() const
+{
+	const FString SelectedUpscaler = GetUpscaler();
+	const FString NormalizedQuality = NormalizeUpscalerQualityString(UpscalerQuality);
+
+	if (EqualsNoCase(SelectedUpscaler, UpscalerTSR))
+	{
+		return UpscalerQualityTSRDefault;
+	}
+
+	if (EqualsNoCase(SelectedUpscaler, UpscalerFSR))
+	{
+		int32 IgnoredFSRQuality = 1;
+		return TryUpscalerQualityTokenToFSRQualityMode(NormalizedQuality, IgnoredFSRQuality)
+			? NormalizedQuality
+			: FString(UpscalerQualityFSRQuality);
+	}
+
+	if (EqualsNoCase(SelectedUpscaler, UpscalerDLSS))
+	{
+		UDLSSMode ParsedMode = UDLSSMode::Quality;
+		if (!TryUpscalerQualityTokenToDLSSMode(NormalizedQuality, ParsedMode))
+		{
+			return UpscalerQualityDLSSQuality;
+		}
+
+		if (!IsEngineFeatureQueryReady() || !IsDLSSUpscalerRuntimeAvailable())
+		{
+			return NormalizedQuality;
+		}
+
+		if (UDLSSLibrary::IsDLSSModeSupported(ParsedMode))
+		{
+			return NormalizedQuality;
+		}
+
+		const TArray<UDLSSMode> FallbackModes =
+		{
+			UDLSSMode::Quality,
+			UDLSSMode::Balanced,
+			UDLSSMode::Performance,
+			UDLSSMode::UltraPerformance,
+			UDLSSMode::UltraQuality,
+			UDLSSMode::DLAA
+		};
+
+		for (const UDLSSMode FallbackMode : FallbackModes)
+		{
+			if (UDLSSLibrary::IsDLSSModeSupported(FallbackMode))
+			{
+				return DLSSModeToUpscalerQualityToken(FallbackMode);
+			}
+		}
+
+		return UpscalerQualityDLSSQuality;
+	}
+
+	return UpscalerQualityTSRDefault;
+}
+
+void UEMRGameUserSettings::SetUpscalerQuality(const FString& InUpscalerQuality)
+{
+	UpscalerQuality = NormalizeUpscalerQualityString(InUpscalerQuality);
+}
+
+FString UEMRGameUserSettings::GetNVIDIAReflexMode() const
+{
+	const FString NormalizedMode = NormalizeNVIDIAReflexModeString(NVIDIAReflexMode);
+
+	if (!IsEngineFeatureQueryReady() || !IsNVIDIAReflexRuntimeAvailable())
+	{
+		return NVIDIAReflexModeOff;
+	}
+
+	const EStreamlineReflexMode DesiredMode = EqualsNoCase(NormalizedMode, NVIDIAReflexModeBoost)
+		? EStreamlineReflexMode::Boost
+		: (EqualsNoCase(NormalizedMode, NVIDIAReflexModeOn) ? EStreamlineReflexMode::Enabled : EStreamlineReflexMode::Off);
+
+	if (UStreamlineLibraryReflex::IsReflexModeSupported(DesiredMode))
+	{
+		return NormalizedMode;
+	}
+
+	return UStreamlineLibraryReflex::IsReflexModeSupported(EStreamlineReflexMode::Enabled)
+		? FString(NVIDIAReflexModeOn)
+		: FString(NVIDIAReflexModeOff);
+}
+
+void UEMRGameUserSettings::SetNVIDIAReflexMode(const FString& InNVIDIAReflexMode)
+{
+	NVIDIAReflexMode = NormalizeNVIDIAReflexModeString(InNVIDIAReflexMode);
+}
+
 void UEMRGameUserSettings::SetOverallScalabilityLevel(int32 Value)
 {
 	const int32 ClampedValue = FMath::Clamp(Value, 0, 4);
@@ -576,6 +1074,8 @@ void UEMRGameUserSettings::ApplyVideoSettings()
 {
 	ApplyFieldOfView();
 	ApplyMotionBlur();
+	ApplyUpscalerSettings();
+	ApplyNVIDIAReflexSettings();
 }
 
 void UEMRGameUserSettings::ApplyAudioSettings()
@@ -639,30 +1139,79 @@ void UEMRGameUserSettings::ApplyControlSettings()
 
 void UEMRGameUserSettings::ApplyShowFPSCounter()
 {
-	if (bHasAppliedShowFPSCounterState && bAppliedShowFPSCounter == bShowFPSCounter)
+	ActiveFPSCounterWidgets.RemoveAll([](const TObjectPtr<UEMRFPSCounterWidget>& Widget)
 	{
-		return;
-	}
+		return !IsValid(Widget);
+	});
 
-	// This command is a toggle. We only execute it when the desired state changes.
-	if (!bHasAppliedShowFPSCounterState && !bShowFPSCounter)
+	if (!bShowFPSCounter)
 	{
-		bAppliedShowFPSCounter = bShowFPSCounter;
+		for (UEMRFPSCounterWidget* Widget : ActiveFPSCounterWidgets)
+		{
+			if (Widget)
+			{
+				Widget->RemoveFromParent();
+			}
+		}
+
+		ActiveFPSCounterWidgets.Reset();
+		bAppliedShowFPSCounter = false;
 		bHasAppliedShowFPSCounterState = true;
 		return;
 	}
 
-	ForEachGameWorld([this](UWorld* World)
+	constexpr int32 FPSCounterWidgetZOrder = 5000;
+	const TSubclassOf<UEMRFPSCounterWidget> FPSCounterWidgetClass = ResolveFPSCounterWidgetClass();
+
+	ForEachGameWorld([this, FPSCounterWidgetClass](UWorld* World)
 	{
-		if (!GEngine)
+		if (!World)
 		{
 			return;
 		}
 
-		GEngine->Exec(World, TEXT("stat fps"));
+		UEMRFPSCounterWidget* ExistingWidgetForWorld = nullptr;
+		for (UEMRFPSCounterWidget* ExistingWidget : ActiveFPSCounterWidgets)
+		{
+			if (ExistingWidget && ExistingWidget->GetWorld() == World)
+			{
+				ExistingWidgetForWorld = ExistingWidget;
+				break;
+			}
+		}
+
+		if (ExistingWidgetForWorld)
+		{
+			if (!ExistingWidgetForWorld->IsInViewport())
+			{
+				ExistingWidgetForWorld->AddToViewport(FPSCounterWidgetZOrder);
+			}
+			return;
+		}
+
+		APlayerController* LocalPlayerController = nullptr;
+		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+		{
+			if (APlayerController* PC = It->Get(); PC && PC->IsLocalController())
+			{
+				LocalPlayerController = PC;
+				break;
+			}
+		}
+
+		if (!LocalPlayerController)
+		{
+			return;
+		}
+
+		if (UEMRFPSCounterWidget* NewWidget = CreateWidget<UEMRFPSCounterWidget>(LocalPlayerController, FPSCounterWidgetClass))
+		{
+			NewWidget->AddToViewport(FPSCounterWidgetZOrder);
+			ActiveFPSCounterWidgets.Add(NewWidget);
+		}
 	});
 
-	bAppliedShowFPSCounter = bShowFPSCounter;
+	bAppliedShowFPSCounter = true;
 	bHasAppliedShowFPSCounterState = true;
 }
 
@@ -698,6 +1247,168 @@ void UEMRGameUserSettings::ApplyMotionBlur()
 	{
 		MotionBlurVar->Set(bMotionBlurEnabled ? 1 : 0, ECVF_SetByGameSetting);
 	}
+}
+
+void UEMRGameUserSettings::ApplyUpscalerSettings()
+{
+	const FString SelectedUpscaler = GetUpscaler();
+	if (!Upscaler.Equals(SelectedUpscaler, ESearchCase::IgnoreCase))
+	{
+		Upscaler = SelectedUpscaler;
+	}
+
+	const FString SelectedUpscalerQuality = GetUpscalerQuality();
+	if (!UpscalerQuality.Equals(SelectedUpscalerQuality, ESearchCase::IgnoreCase))
+	{
+		UpscalerQuality = SelectedUpscalerQuality;
+	}
+
+	// Keep editor startup/viewports safe even if the user enables FSR for gameplay windows.
+	SetIntCVar(TEXT("r.FidelityFX.FSR.EnabledInEditorViewport"), 0);
+
+	// Disable both frame generation paths first, then re-enable the selected one if allowed.
+	if (IsEngineFeatureQueryReady())
+	{
+		UStreamlineLibraryDLSSG::SetDLSSGMode(EStreamlineDLSSGMode::Off);
+	}
+	SetIntCVar(TEXT("r.FidelityFX.FI.Enabled"), 0);
+
+	// Disable both external temporal upscalers before enabling the selected path.
+	if (IsEngineFeatureQueryReady())
+	{
+		UDLSSLibrary::EnableDLSS(false);
+	}
+	SetIntCVar(TEXT("r.FidelityFX.FSR.Enabled"), 0);
+
+	if (IsExternalUpscalerSelection(SelectedUpscaler))
+	{
+		SetDynamicResolutionEnabled(false);
+		if (GEngine)
+		{
+			GEngine->SetDynamicResolutionUserSetting(false);
+		}
+		SetIntCVar(TEXT("r.DynamicRes.OperationMode"), 0);
+	}
+
+	// Keep the project on a temporal AA path for TSR/DLSS/FSR selection.
+	SetIntCVar(TEXT("r.AntiAliasingMethod"), 4);
+
+	const bool bAllowFrameGenerationInThisContext = !GIsPlayInEditorWorld;
+
+	if (EqualsNoCase(SelectedUpscaler, UpscalerDLSS))
+	{
+		UDLSSMode DesiredDLSSMode = UDLSSMode::Quality;
+		bool bHasValidDLSSModeToken = TryUpscalerQualityTokenToDLSSMode(SelectedUpscalerQuality, DesiredDLSSMode);
+		bool bDLSSModeSupported = bHasValidDLSSModeToken && IsDLSSUpscalerRuntimeAvailable() && UDLSSLibrary::IsDLSSModeSupported(DesiredDLSSMode);
+
+		if (!bDLSSModeSupported)
+		{
+			const TArray<UDLSSMode> FallbackModes =
+			{
+				UDLSSMode::Quality,
+				UDLSSMode::Balanced,
+				UDLSSMode::Performance,
+				UDLSSMode::UltraPerformance,
+				UDLSSMode::UltraQuality,
+				UDLSSMode::DLAA
+			};
+
+			for (const UDLSSMode CandidateMode : FallbackModes)
+			{
+				if (UDLSSLibrary::IsDLSSModeSupported(CandidateMode))
+				{
+					DesiredDLSSMode = CandidateMode;
+					bDLSSModeSupported = true;
+					const FString FallbackToken = DLSSModeToUpscalerQualityToken(CandidateMode);
+					if (!UpscalerQuality.Equals(FallbackToken, ESearchCase::IgnoreCase))
+					{
+						UE_LOG(LogEMRVideoSettings, Warning, TEXT("Saved DLSS quality '%s' is unsupported on this system. Falling back to '%s'."), *SelectedUpscalerQuality, *FallbackToken);
+						UpscalerQuality = FallbackToken;
+					}
+					break;
+				}
+			}
+		}
+
+		if (bDLSSModeSupported)
+		{
+PRAGMA_DISABLE_DEPRECATION_WARNINGS
+			UDLSSLibrary::SetDLSSMode(nullptr, DesiredDLSSMode);
+PRAGMA_ENABLE_DEPRECATION_WARNINGS
+		}
+		else
+		{
+			UE_LOG(LogEMRVideoSettings, Warning, TEXT("DLSS was selected but no supported DLSS quality modes were found. Falling back to TSR."));
+			Upscaler = UpscalerTSR;
+			UpscalerQuality = UpscalerQualityTSRDefault;
+			ApplyScalabilityRuntimePolicy(*this, ResolveEffectiveScalabilityLevel(*this));
+			return;
+		}
+
+		if (bFrameGenerationEnabled && bAllowFrameGenerationInThisContext && IsDLSSFrameGenerationRuntimeAvailable())
+		{
+			UStreamlineLibraryDLSSG::SetDLSSGMode(EStreamlineDLSSGMode::On2X);
+		}
+
+		return;
+	}
+
+	if (EqualsNoCase(SelectedUpscaler, UpscalerFSR))
+	{
+		int32 FSRQualityMode = 1;
+		if (!TryUpscalerQualityTokenToFSRQualityMode(SelectedUpscalerQuality, FSRQualityMode))
+		{
+			UE_LOG(LogEMRVideoSettings, Warning, TEXT("Saved FSR quality '%s' is invalid. Falling back to FSR Quality."), *SelectedUpscalerQuality);
+			FSRQualityMode = 1;
+			UpscalerQuality = UpscalerQualityFSRQuality;
+		}
+
+		SetIntCVar(TEXT("r.FidelityFX.FSR.QualityMode"), FSRQualityMode);
+		SetIntCVar(TEXT("r.FidelityFX.FSR.Enabled"), IsFSRUpscalerRuntimeAvailable() ? 1 : 0);
+
+		if (bFrameGenerationEnabled && bAllowFrameGenerationInThisContext && IsFSRFrameGenerationRuntimeAvailable())
+		{
+			SetIntCVar(TEXT("r.FidelityFX.FI.Enabled"), 1);
+		}
+
+		return;
+	}
+
+	// TSR path: external upscalers and frame generation already disabled above.
+	UpscalerQuality = UpscalerQualityTSRDefault;
+}
+
+void UEMRGameUserSettings::ApplyNVIDIAReflexSettings()
+{
+	const FString SelectedReflexMode = GetNVIDIAReflexMode();
+	if (!NVIDIAReflexMode.Equals(SelectedReflexMode, ESearchCase::IgnoreCase))
+	{
+		NVIDIAReflexMode = SelectedReflexMode;
+	}
+
+	if (!IsEngineFeatureQueryReady() || !IsNVIDIAReflexRuntimeAvailable())
+	{
+		return;
+	}
+
+	EStreamlineReflexMode ReflexMode = EStreamlineReflexMode::Off;
+	if (EqualsNoCase(SelectedReflexMode, NVIDIAReflexModeBoost))
+	{
+		ReflexMode = EStreamlineReflexMode::Boost;
+	}
+	else if (EqualsNoCase(SelectedReflexMode, NVIDIAReflexModeOn))
+	{
+		ReflexMode = EStreamlineReflexMode::Enabled;
+	}
+
+	if (!UStreamlineLibraryReflex::IsReflexModeSupported(ReflexMode))
+	{
+		UE_LOG(LogEMRVideoSettings, Warning, TEXT("Saved NVIDIA Reflex mode '%s' is unsupported on this system. Falling back to Off."), *SelectedReflexMode);
+		ReflexMode = EStreamlineReflexMode::Off;
+		NVIDIAReflexMode = NVIDIAReflexModeOff;
+	}
+
+	UStreamlineLibraryReflex::SetReflexMode(ReflexMode);
 }
 
 void UEMRGameUserSettings::ApplySoundMix()

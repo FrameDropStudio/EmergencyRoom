@@ -124,7 +124,7 @@ AEMRXRayMachine::AEMRXRayMachine()
 
     MonitorCapture = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("MonitorCapture"));
     MonitorCapture->SetupAttachment(MonitorCaptureRoot);
-    MonitorCapture->bCaptureEveryFrame = true;
+    MonitorCapture->bCaptureEveryFrame = false;
     MonitorCapture->bCaptureOnMovement = false;
 
     MonitorScreenMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MonitorScreenMesh"));
@@ -183,6 +183,8 @@ void AEMRXRayMachine::Tick(float DeltaSeconds)
 
     if (GetNetMode() != NM_DedicatedServer)
     {
+        RefreshMonitorCaptureActivity();
+        MonitorOverlayRefreshAccumulatorSeconds += DeltaSeconds;
         UpdateMonitorOverlay();
     }
 
@@ -1128,6 +1130,9 @@ void AEMRXRayMachine::OnRep_CurrentOperator()
     {
         DetachSeatMeshToOriginal();
     }
+
+    RefreshMonitorCaptureActivity();
+    UpdateMonitorOverlay(true);
 }
 
 void AEMRXRayMachine::OnRep_XAxisOffset()
@@ -1285,7 +1290,7 @@ void AEMRXRayMachine::InitializeMonitorCapture()
     {
         MonitorCapture->ProjectionType = ECameraProjectionMode::Orthographic;
         MonitorCapture->OrthoWidth = MonitorOrthoWidth;
-        MonitorCapture->bCaptureEveryFrame = true;
+        MonitorCapture->bCaptureEveryFrame = false;
         MonitorCapture->bCaptureOnMovement = false;
         MonitorCapture->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
         MonitorCapture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_RenderScenePrimitives;
@@ -1338,15 +1343,70 @@ void AEMRXRayMachine::RefreshMonitorCaptureTargets()
     {
         MonitorCapture->TextureTarget = MonitorRenderTarget;
     }
+
+    RefreshMonitorCaptureActivity();
+    if (!MonitorCapture->bCaptureEveryFrame && MonitorCapture->TextureTarget)
+    {
+        MonitorCapture->CaptureScene();
+    }
 }
 
-void AEMRXRayMachine::UpdateMonitorOverlay()
+bool AEMRXRayMachine::ShouldRefreshMonitorOverlayContinuously() const
+{
+    return CurrentPatient != nullptr && (CurrentOperator != nullptr || FoundSocketNamesReplicated.Num() > 0);
+}
+
+void AEMRXRayMachine::RefreshMonitorCaptureActivity()
+{
+    if (!MonitorCapture || GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    const bool bShouldCaptureEveryFrame = (CurrentOperator != nullptr);
+    if (MonitorCapture->bCaptureEveryFrame == bShouldCaptureEveryFrame)
+    {
+        return;
+    }
+
+    MonitorCapture->bCaptureEveryFrame = bShouldCaptureEveryFrame;
+
+    if (MonitorCapture->TextureTarget)
+    {
+        MonitorCapture->CaptureScene();
+    }
+}
+
+void AEMRXRayMachine::UpdateMonitorOverlay(bool bForce)
 {
     if (GetNetMode() == NM_DedicatedServer || !MonitorOverlayRenderTarget)
     {
         return;
     }
 
+    const bool bShouldRefreshContinuously = ShouldRefreshMonitorOverlayContinuously();
+    if (!bShouldRefreshContinuously)
+    {
+        MonitorOverlayRefreshAccumulatorSeconds = 0.0f;
+        if (!bForce && !bWasRefreshingMonitorOverlay)
+        {
+            return;
+        }
+
+        bWasRefreshingMonitorOverlay = false;
+        MonitorOverlayRenderTarget->UpdateResource();
+        return;
+    }
+
+    if (!bForce
+        && MonitorOverlayRefreshIntervalSeconds > 0.0f
+        && MonitorOverlayRefreshAccumulatorSeconds < MonitorOverlayRefreshIntervalSeconds)
+    {
+        return;
+    }
+
+    bWasRefreshingMonitorOverlay = true;
+    MonitorOverlayRefreshAccumulatorSeconds = 0.0f;
     MonitorOverlayRenderTarget->UpdateResource();
 }
 
