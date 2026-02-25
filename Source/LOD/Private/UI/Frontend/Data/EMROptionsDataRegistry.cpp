@@ -10,6 +10,7 @@
 #include "UserSettings/EnhancedInputUserSettings.h"
 #include "LocalizationLibrary.h"
 #include "Internationalization/Culture.h"
+#include "Misc/App.h"
 #include "ProximityVoiceLocalPlayerSubsystem.h"
 #include "StreamlineLibraryDLSSG.h"
 #include "StreamlineLibraryReflex.h"
@@ -58,14 +59,21 @@ namespace EMROptionsDataRegistryPrivate
 		return IConsoleManager::Get().FindConsoleVariable(Name) != nullptr;
 	}
 
+	bool IsD3D12GraphicsRHI()
+	{
+		return FApp::GetGraphicsRHI().Contains(TEXT("D3D12"), ESearchCase::IgnoreCase);
+	}
+
 	bool IsFSRUpscalerRuntimeAvailable()
 	{
-		return HasConsoleVariable(TEXT("r.FidelityFX.FSR.Enabled")) && HasConsoleVariable(TEXT("r.FidelityFX.FSR.QualityMode"));
+		return IsD3D12GraphicsRHI() &&
+			HasConsoleVariable(TEXT("r.FidelityFX.FSR.Enabled")) &&
+			HasConsoleVariable(TEXT("r.FidelityFX.FSR.QualityMode"));
 	}
 
 	bool IsFSRFrameGenerationRuntimeAvailable()
 	{
-		return HasConsoleVariable(TEXT("r.FidelityFX.FI.Enabled"));
+		return IsD3D12GraphicsRHI() && HasConsoleVariable(TEXT("r.FidelityFX.FI.Enabled"));
 	}
 
 	bool IsDLSSUpscalerRuntimeAvailable()

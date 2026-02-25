@@ -15,6 +15,7 @@
 namespace
 {
     constexpr TCHAR MagicBoxFlowLogPrefix[] = TEXT("[MagicBoxFlow]");
+    constexpr float MagicBoxLoopAudioRestartRetrySeconds = 0.35f;
 }
 
 AEMRMagicBoxActor::AEMRMagicBoxActor()
@@ -54,6 +55,28 @@ void AEMRMagicBoxActor::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     RefreshDoorPose(DeltaSeconds);
+
+    const bool bShouldRetryLoopAudio =
+        DeltaSeconds > 0.0f
+        && GetNetMode() != NM_DedicatedServer
+        && bMagicBoxEnabledByUpgrade
+        && bTreatmentLoopAudioPlaying
+        && TreatmentLoopAudioComponent
+        && TreatmentLoopSound
+        && !TreatmentLoopAudioComponent->IsPlaying();
+
+    if (!bShouldRetryLoopAudio)
+    {
+        LoopAudioRestartRetryElapsedSeconds = 0.0f;
+        return;
+    }
+
+    LoopAudioRestartRetryElapsedSeconds += DeltaSeconds;
+    if (LoopAudioRestartRetryElapsedSeconds >= MagicBoxLoopAudioRestartRetrySeconds)
+    {
+        LoopAudioRestartRetryElapsedSeconds = 0.0f;
+        UpdateLoopAudioState();
+    }
 }
 
 void AEMRMagicBoxActor::BeginPlay()
@@ -119,6 +142,7 @@ void AEMRMagicBoxActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
     DOREPLIFETIME(ThisClass, bMagicBoxEnabledByUpgrade);
     DOREPLIFETIME(ThisClass, bIsOccupied);
     DOREPLIFETIME(ThisClass, bDoorsOpen);
+    DOREPLIFETIME(ThisClass, bTreatmentLoopAudioPlaying);
 }
 
 bool AEMRMagicBoxActor::IsAvailable() const
@@ -181,7 +205,7 @@ void AEMRMagicBoxActor::SetMagicBoxEnabledByUpgrade(const bool bEnabled)
         bIsOccupied = false;
         bDoorsOpen = false;
         AssignedPatient.Reset();
-        bTreatmentLoopAudioPlaying = false;
+        SetTreatmentLoopAudioPlaying(false);
     }
 
     OnRep_MagicBoxEnabled();
@@ -249,6 +273,7 @@ void AEMRMagicBoxActor::NotifyTreatmentStarted(AEMRPatient* Patient, float Durat
         *GetNameSafe(this),
         *GetNameSafe(Patient),
         DurationSeconds);
+    SetTreatmentLoopAudioPlaying(true);
     Multicast_OnMagicBoxTreatmentStarted(Patient, DurationSeconds);
 }
 
@@ -262,6 +287,7 @@ void AEMRMagicBoxActor::NotifyTreatmentFinished(AEMRPatient* Patient)
 
     UE_LOG(LogTemp, Warning, TEXT("%s Actor NotifyTreatmentFinished box=%s patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(this), *GetNameSafe(Patient));
     SetDoorsOpen(true);
+    SetTreatmentLoopAudioPlaying(false);
     Multicast_OnMagicBoxTreatmentFinished(Patient);
 }
 
@@ -275,6 +301,7 @@ void AEMRMagicBoxActor::NotifyTreatmentAborted(AEMRPatient* Patient)
 
     UE_LOG(LogTemp, Warning, TEXT("%s Actor NotifyTreatmentAborted box=%s patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(this), *GetNameSafe(Patient));
     SetDoorsOpen(false);
+    SetTreatmentLoopAudioPlaying(false);
     Multicast_OnMagicBoxTreatmentAborted(Patient);
 }
 
@@ -338,27 +365,30 @@ void AEMRMagicBoxActor::OnRep_DoorsOpen()
     ApplyDoorTarget(bDoorsOpen, true);
 }
 
+void AEMRMagicBoxActor::OnRep_TreatmentLoopAudioPlaying()
+{
+    LoopAudioRestartRetryElapsedSeconds = 0.0f;
+    UpdateLoopAudioState();
+}
+
 void AEMRMagicBoxActor::Multicast_OnMagicBoxTreatmentStarted_Implementation(AEMRPatient* Patient, float DurationSeconds)
 {
     UE_LOG(LogTemp, Warning, TEXT("%s Actor Multicast TreatmentStarted box=%s patient=%s duration=%.2f"), MagicBoxFlowLogPrefix, *GetNameSafe(this), *GetNameSafe(Patient), DurationSeconds);
-    bTreatmentLoopAudioPlaying = true;
+    SetTreatmentLoopAudioPlaying(true);
     PlayLocalSound(TreatmentStartedSound);
-    UpdateLoopAudioState();
 }
 
 void AEMRMagicBoxActor::Multicast_OnMagicBoxTreatmentFinished_Implementation(AEMRPatient* Patient)
 {
     UE_LOG(LogTemp, Warning, TEXT("%s Actor Multicast TreatmentFinished box=%s patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(this), *GetNameSafe(Patient));
-    bTreatmentLoopAudioPlaying = false;
+    SetTreatmentLoopAudioPlaying(false);
     PlayLocalSound(TreatmentFinishedSound);
-    UpdateLoopAudioState();
 }
 
 void AEMRMagicBoxActor::Multicast_OnMagicBoxTreatmentAborted_Implementation(AEMRPatient* Patient)
 {
     UE_LOG(LogTemp, Warning, TEXT("%s Actor Multicast TreatmentAborted box=%s patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(this), *GetNameSafe(Patient));
-    bTreatmentLoopAudioPlaying = false;
-    UpdateLoopAudioState();
+    SetTreatmentLoopAudioPlaying(false);
 }
 
 void AEMRMagicBoxActor::ApplyRuntimeState()
@@ -378,6 +408,23 @@ void AEMRMagicBoxActor::ApplyRuntimeState()
         bDoorsOpen = false;
         bDoorMotionActive = false;
         ApplyDoorPose();
+    }
+}
+
+void AEMRMagicBoxActor::SetTreatmentLoopAudioPlaying(const bool bNewPlaying)
+{
+    if (bTreatmentLoopAudioPlaying == bNewPlaying)
+    {
+        return;
+    }
+
+    bTreatmentLoopAudioPlaying = bNewPlaying;
+    LoopAudioRestartRetryElapsedSeconds = 0.0f;
+    UpdateLoopAudioState();
+
+    if (HasAuthority())
+    {
+        ForceNetUpdate();
     }
 }
 

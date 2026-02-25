@@ -12,6 +12,9 @@ class LOD_API UEMRToiletConfig : public UPrimaryDataAsset
     GENERATED_BODY()
 
 public:
+    virtual FPrimaryAssetId GetPrimaryAssetId() const override;
+    static FPrimaryAssetType GetToiletConfigAssetType();
+
     UFUNCTION(BlueprintPure, Category="EMR|Toilet")
     float GetTripRequestMinSeconds() const { return TripRequestMinSeconds; }
 

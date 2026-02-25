@@ -27,6 +27,12 @@ namespace EMRFPSCounterWidgetPrivate
 		return GEngine && GEngine->IsInitialized();
 	}
 
+	FString GetGraphicsRHIName()
+	{
+		const FString RHIName = FApp::GetGraphicsRHI();
+		return RHIName.IsEmpty() ? TEXT("<unknown>") : RHIName;
+	}
+
 	template <typename TEnum>
 	FString EnumValueToNameString(TEnum Value)
 	{
@@ -55,6 +61,7 @@ namespace EMRFPSCounterWidgetPrivate
 #define FpsSmoothingTimeConstantSeconds EMRFPSCounterWidgetPrivate::FpsSmoothingTimeConstantSeconds
 #define FrameMsSmoothingTimeConstantSeconds EMRFPSCounterWidgetPrivate::FrameMsSmoothingTimeConstantSeconds
 #define IsEngineFeatureQueryReady EMRFPSCounterWidgetPrivate::IsEngineFeatureQueryReady
+#define GetGraphicsRHIName EMRFPSCounterWidgetPrivate::GetGraphicsRHIName
 #define EnumValueToNameString EMRFPSCounterWidgetPrivate::EnumValueToNameString
 #define BoolToOnOff EMRFPSCounterWidgetPrivate::BoolToOnOff
 #define ComputeEmaAlpha EMRFPSCounterWidgetPrivate::ComputeEmaAlpha
@@ -313,6 +320,7 @@ FString UEMRFPSCounterWidget::BuildUpscalerStateText() const
 	const int32 FSRQualityMode = ReadIntCVar(TEXT("r.FidelityFX.FSR.QualityMode"), -1);
 	const float ScreenPercentage = ReadFloatCVar(TEXT("r.ScreenPercentage"), 100.0f);
 	const int32 TemporalAAUpscaler = ReadIntCVar(TEXT("r.TemporalAA.Upscaler"), -1);
+	const FString GraphicsRHI = GetGraphicsRHIName();
 
 	FString SelectedMode = TEXT("TSR/Engine");
 	if (DLSSEnabled > 0)
@@ -332,14 +340,15 @@ PRAGMA_DISABLE_DEPRECATION_WARNINGS
 PRAGMA_ENABLE_DEPRECATION_WARNINGS
 	}
 
-	return FString::Printf(TEXT("%s | DLSS=%d (Mode=%s) | FSR=%d (Q=%d) | r.ScreenPercentage=%.1f | r.TemporalAA.Upscaler=%d"),
+	return FString::Printf(TEXT("%s | DLSS=%d (Mode=%s) | FSR=%d (Q=%d) | r.ScreenPercentage=%.1f | r.TemporalAA.Upscaler=%d | RHI=%s"),
 		*SelectedMode,
 		DLSSEnabled,
 		*DLSSModeString,
 		FSRUpscalerEnabled,
 		FSRQualityMode,
 		ScreenPercentage,
-		TemporalAAUpscaler);
+		TemporalAAUpscaler,
+		*GraphicsRHI);
 }
 
 FString UEMRFPSCounterWidget::BuildFrameGenerationStateText() const
@@ -348,6 +357,7 @@ FString UEMRFPSCounterWidget::BuildFrameGenerationStateText() const
 	const int32 FSRFGUpdateGlobal = ReadIntCVar(TEXT("r.FidelityFX.FI.UpdateGlobalFrameTime"), 0);
 	const int32 DLSSGEnableCVar = ReadIntCVar(TEXT("r.Streamline.DLSSG.Enable"), 0);
 	const int32 DLSSGFramesToGenerate = ReadIntCVar(TEXT("r.Streamline.DLSSG.FramesToGenerate"), 0);
+	const FString GraphicsRHI = GetGraphicsRHIName();
 
 	FString DLSSGSupportString = TEXT("Unknown");
 	FString DLSSGModeString = TEXT("Unknown");
@@ -357,13 +367,14 @@ FString UEMRFPSCounterWidget::BuildFrameGenerationStateText() const
 		DLSSGModeString = EnumValueToNameString(UStreamlineLibraryDLSSG::GetDLSSGMode());
 	}
 
-	return FString::Printf(TEXT("DLSSG=%s (Support=%s, r.Enable=%d, FramesToGenerate=%d) | FSR_FI=%d (UpdateGlobalFPS=%d)"),
+	return FString::Printf(TEXT("DLSSG=%s (Support=%s, r.Enable=%d, FramesToGenerate=%d) | FSR_FI=%d (UpdateGlobalFPS=%d) | RHI=%s"),
 		*DLSSGModeString,
 		*DLSSGSupportString,
 		DLSSGEnableCVar,
 		DLSSGFramesToGenerate,
 		FSRFGEnabled,
-		FSRFGUpdateGlobal);
+		FSRFGUpdateGlobal,
+		*GraphicsRHI);
 }
 
 float UEMRFPSCounterWidget::ReadFloatCVar(const TCHAR* Name, float DefaultValue) const
@@ -389,6 +400,7 @@ int32 UEMRFPSCounterWidget::ReadIntCVar(const TCHAR* Name, int32 DefaultValue) c
 #undef ComputeEmaAlpha
 #undef BoolToOnOff
 #undef EnumValueToNameString
+#undef GetGraphicsRHIName
 #undef IsEngineFeatureQueryReady
 #undef FrameMsSmoothingTimeConstantSeconds
 #undef FpsSmoothingTimeConstantSeconds

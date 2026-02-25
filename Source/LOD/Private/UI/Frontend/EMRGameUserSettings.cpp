@@ -17,6 +17,7 @@
 #include "Internationalization/Culture.h"
 #include "Internationalization/Internationalization.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/App.h"
 #include "ProximityVoiceLocalPlayerSubsystem.h"
 #include "Sound/SoundClass.h"
 #include "Sound/SoundMix.h"
@@ -141,14 +142,27 @@ namespace
 		return IConsoleManager::Get().FindConsoleVariable(Name) != nullptr;
 	}
 
+	FString GetGraphicsRHIName()
+	{
+		const FString RHIName = FApp::GetGraphicsRHI();
+		return RHIName.IsEmpty() ? TEXT("<unknown>") : RHIName;
+	}
+
+	bool IsD3D12GraphicsRHI()
+	{
+		return GetGraphicsRHIName().Contains(TEXT("D3D12"), ESearchCase::IgnoreCase);
+	}
+
 	bool IsFSRUpscalerRuntimeAvailable()
 	{
-		return HasConsoleVariable(TEXT("r.FidelityFX.FSR.Enabled")) && HasConsoleVariable(TEXT("r.FidelityFX.FSR.QualityMode"));
+		return IsD3D12GraphicsRHI() &&
+			HasConsoleVariable(TEXT("r.FidelityFX.FSR.Enabled")) &&
+			HasConsoleVariable(TEXT("r.FidelityFX.FSR.QualityMode"));
 	}
 
 	bool IsFSRFrameGenerationRuntimeAvailable()
 	{
-		return HasConsoleVariable(TEXT("r.FidelityFX.FI.Enabled"));
+		return IsD3D12GraphicsRHI() && HasConsoleVariable(TEXT("r.FidelityFX.FI.Enabled"));
 	}
 
 	bool IsDLSSUpscalerRuntimeAvailable()
@@ -303,6 +317,11 @@ namespace
 			BoolToYesNo(Settings.IsDynamicResolutionEnabled()),
 			*GetConsoleVarAsString(TEXT("r.DynamicRes.OperationMode")),
 			EffectiveScalabilityLevel);
+
+		UE_LOG(LogEMRVideoSettings, Warning,
+			TEXT("[UpscalerDiag][%s] RuntimeRHI: FApp::GetGraphicsRHI=%s"),
+			ContextLabel,
+			*GetGraphicsRHIName());
 
 		UE_LOG(LogEMRVideoSettings, Warning,
 			TEXT("[UpscalerDiag][%s] CVars: r.AntiAliasingMethod=%s r.TemporalAA.Upscaler=%s r.ScreenPercentage=%s r.NGX.DLSS.Enable=%s r.FidelityFX.FSR.Enabled=%s r.FidelityFX.FSR.QualityMode=%s r.FidelityFX.FI.Enabled=%s r.FidelityFX.FSR.EnabledInEditorViewport=%s"),
@@ -1076,6 +1095,7 @@ void UEMRGameUserSettings::ApplyVideoSettings()
 	ApplyMotionBlur();
 	ApplyUpscalerSettings();
 	ApplyNVIDIAReflexSettings();
+	LogUpscalerDiagnostics(*this, TEXT("ApplyVideoSettings"));
 }
 
 void UEMRGameUserSettings::ApplyAudioSettings()
@@ -1363,10 +1383,27 @@ PRAGMA_ENABLE_DEPRECATION_WARNINGS
 			UpscalerQuality = UpscalerQualityFSRQuality;
 		}
 
-		SetIntCVar(TEXT("r.FidelityFX.FSR.QualityMode"), FSRQualityMode);
-		SetIntCVar(TEXT("r.FidelityFX.FSR.Enabled"), IsFSRUpscalerRuntimeAvailable() ? 1 : 0);
+		const bool bFSRUpscalerSupported = IsFSRUpscalerRuntimeAvailable();
+		if (!bFSRUpscalerSupported)
+		{
+			UE_LOG(LogEMRVideoSettings, Warning,
+				TEXT("FSR was selected but is unavailable on the active runtime RHI (%s). FSR plugin backend requires D3D12 for this project build. Falling back to TSR behavior."),
+				*GetGraphicsRHIName());
+		}
 
-		if (bFrameGenerationEnabled && bAllowFrameGenerationInThisContext && IsFSRFrameGenerationRuntimeAvailable())
+		SetIntCVar(TEXT("r.FidelityFX.FSR.QualityMode"), FSRQualityMode);
+		SetIntCVar(TEXT("r.FidelityFX.FSR.Enabled"), bFSRUpscalerSupported ? 1 : 0);
+
+		const bool bFSRFGRequested = bFrameGenerationEnabled && bAllowFrameGenerationInThisContext;
+		const bool bFSRFGSupported = IsFSRFrameGenerationRuntimeAvailable();
+		if (bFSRFGRequested && !bFSRFGSupported)
+		{
+			UE_LOG(LogEMRVideoSettings, Warning,
+				TEXT("FSR Frame Generation was requested but is unavailable on the active runtime RHI (%s). AMD FI path in this project build requires D3D12."),
+				*GetGraphicsRHIName());
+		}
+
+		if (bFSRFGRequested && bFSRFGSupported)
 		{
 			SetIntCVar(TEXT("r.FidelityFX.FI.Enabled"), 1);
 		}

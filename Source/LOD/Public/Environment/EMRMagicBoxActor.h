@@ -131,10 +131,12 @@ private:
     UPROPERTY()
     TWeakObjectPtr<AEMRPatient> AssignedPatient;
 
+    UPROPERTY(ReplicatedUsing = OnRep_TreatmentLoopAudioPlaying)
     bool bTreatmentLoopAudioPlaying = false;
     float DoorOpenAlpha = 0.0f;
     float DoorTargetAlpha = 0.0f;
     bool bDoorMotionActive = false;
+    float LoopAudioRestartRetryElapsedSeconds = 0.0f;
 
     UFUNCTION()
     void HandleEntryTriggerOverlap(
@@ -154,6 +156,9 @@ private:
     UFUNCTION()
     void OnRep_DoorsOpen();
 
+    UFUNCTION()
+    void OnRep_TreatmentLoopAudioPlaying();
+
     UFUNCTION(NetMulticast, Reliable)
     void Multicast_OnMagicBoxTreatmentStarted(AEMRPatient* Patient, float DurationSeconds);
 
@@ -164,6 +169,7 @@ private:
     void Multicast_OnMagicBoxTreatmentAborted(AEMRPatient* Patient);
 
     void ApplyRuntimeState();
+    void SetTreatmentLoopAudioPlaying(bool bNewPlaying);
     void UpdateLoopAudioState();
     void PlayLocalSound(USoundBase* Sound) const;
     void RefreshDoorPose(float DeltaSeconds);
