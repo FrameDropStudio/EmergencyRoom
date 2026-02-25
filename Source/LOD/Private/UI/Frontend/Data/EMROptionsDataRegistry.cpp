@@ -24,7 +24,7 @@
 #define MAKE_OPTIONS_DATA_CONTROL(SetterOrGetterFuncName) \
 	MakeShared<FEMROptionsDataInteractionHelper>(GET_FUNCTION_NAME_STRING_CHECKED(UEMRGameUserSettings, SetterOrGetterFuncName))
 
-namespace
+namespace EMROptionsDataRegistryPrivate
 {
 	constexpr TCHAR UpscalerTSR[] = TEXT("TSR");
 	constexpr TCHAR UpscalerDLSS[] = TEXT("DLSS");
@@ -146,6 +146,34 @@ namespace
 		DataObject.AddDynamicOption(UpscalerQualityTSRDefault, GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.UpscalerQuality.TSRManaged"));
 	}
 }
+
+#define UpscalerTSR EMROptionsDataRegistryPrivate::UpscalerTSR
+#define UpscalerDLSS EMROptionsDataRegistryPrivate::UpscalerDLSS
+#define UpscalerFSR EMROptionsDataRegistryPrivate::UpscalerFSR
+#define UpscalerQualityTSRDefault EMROptionsDataRegistryPrivate::UpscalerQualityTSRDefault
+#define UpscalerQualityDLSSDLAA EMROptionsDataRegistryPrivate::UpscalerQualityDLSSDLAA
+#define UpscalerQualityDLSSUltraQuality EMROptionsDataRegistryPrivate::UpscalerQualityDLSSUltraQuality
+#define UpscalerQualityDLSSQuality EMROptionsDataRegistryPrivate::UpscalerQualityDLSSQuality
+#define UpscalerQualityDLSSBalanced EMROptionsDataRegistryPrivate::UpscalerQualityDLSSBalanced
+#define UpscalerQualityDLSSPerformance EMROptionsDataRegistryPrivate::UpscalerQualityDLSSPerformance
+#define UpscalerQualityDLSSUltraPerformance EMROptionsDataRegistryPrivate::UpscalerQualityDLSSUltraPerformance
+#define UpscalerQualityFSRNativeAA EMROptionsDataRegistryPrivate::UpscalerQualityFSRNativeAA
+#define UpscalerQualityFSRQuality EMROptionsDataRegistryPrivate::UpscalerQualityFSRQuality
+#define UpscalerQualityFSRBalanced EMROptionsDataRegistryPrivate::UpscalerQualityFSRBalanced
+#define UpscalerQualityFSRPerformance EMROptionsDataRegistryPrivate::UpscalerQualityFSRPerformance
+#define UpscalerQualityFSRUltraPerformance EMROptionsDataRegistryPrivate::UpscalerQualityFSRUltraPerformance
+#define EqualsNoCase EMROptionsDataRegistryPrivate::EqualsNoCase
+#define IsEngineFeatureQueryReady EMROptionsDataRegistryPrivate::IsEngineFeatureQueryReady
+#define HasConsoleVariable EMROptionsDataRegistryPrivate::HasConsoleVariable
+#define IsFSRUpscalerRuntimeAvailable EMROptionsDataRegistryPrivate::IsFSRUpscalerRuntimeAvailable
+#define IsFSRFrameGenerationRuntimeAvailable EMROptionsDataRegistryPrivate::IsFSRFrameGenerationRuntimeAvailable
+#define IsDLSSUpscalerRuntimeAvailable EMROptionsDataRegistryPrivate::IsDLSSUpscalerRuntimeAvailable
+#define IsDLSSFrameGenerationRuntimeAvailable EMROptionsDataRegistryPrivate::IsDLSSFrameGenerationRuntimeAvailable
+#define IsNVIDIAReflexRuntimeAvailable EMROptionsDataRegistryPrivate::IsNVIDIAReflexRuntimeAvailable
+#define GetCurrentUpscalerSelection EMROptionsDataRegistryPrivate::GetCurrentUpscalerSelection
+#define PopulateDLSSQualityOptions EMROptionsDataRegistryPrivate::PopulateDLSSQualityOptions
+#define PopulateFSRQualityOptions EMROptionsDataRegistryPrivate::PopulateFSRQualityOptions
+#define PopulateUpscalerQualityOptions EMROptionsDataRegistryPrivate::PopulateUpscalerQualityOptions
 
 void UEMROptionsDataRegistry::InitOptionsDataRegistry(ULocalPlayer* InOwningLocalPlayer)
 {
@@ -1358,3 +1386,31 @@ void UEMROptionsDataRegistry::FindChildListDataRecursively(UEMRListDataObjectBas
 		}
 	}
 }
+
+#undef PopulateUpscalerQualityOptions
+#undef PopulateFSRQualityOptions
+#undef PopulateDLSSQualityOptions
+#undef GetCurrentUpscalerSelection
+#undef IsNVIDIAReflexRuntimeAvailable
+#undef IsDLSSFrameGenerationRuntimeAvailable
+#undef IsDLSSUpscalerRuntimeAvailable
+#undef IsFSRFrameGenerationRuntimeAvailable
+#undef IsFSRUpscalerRuntimeAvailable
+#undef HasConsoleVariable
+#undef IsEngineFeatureQueryReady
+#undef EqualsNoCase
+#undef UpscalerQualityFSRUltraPerformance
+#undef UpscalerQualityFSRPerformance
+#undef UpscalerQualityFSRBalanced
+#undef UpscalerQualityFSRQuality
+#undef UpscalerQualityFSRNativeAA
+#undef UpscalerQualityDLSSUltraPerformance
+#undef UpscalerQualityDLSSPerformance
+#undef UpscalerQualityDLSSBalanced
+#undef UpscalerQualityDLSSQuality
+#undef UpscalerQualityDLSSUltraQuality
+#undef UpscalerQualityDLSSDLAA
+#undef UpscalerQualityTSRDefault
+#undef UpscalerFSR
+#undef UpscalerDLSS
+#undef UpscalerTSR

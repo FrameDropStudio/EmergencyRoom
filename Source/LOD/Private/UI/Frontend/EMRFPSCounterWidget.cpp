@@ -16,7 +16,7 @@
 extern ENGINE_API float GAverageFPS;
 extern ENGINE_API float GAverageMS;
 
-namespace
+namespace EMRFPSCounterWidgetPrivate
 {
 	constexpr float FPSWidgetRefreshIntervalSeconds = 0.25f;
 	constexpr float FpsSmoothingTimeConstantSeconds = 0.60f;
@@ -50,6 +50,14 @@ namespace
 		return FMath::Clamp(1.0f - FMath::Exp(-SafeDelta / SafeTau), 0.0f, 1.0f);
 	}
 }
+
+#define FPSWidgetRefreshIntervalSeconds EMRFPSCounterWidgetPrivate::FPSWidgetRefreshIntervalSeconds
+#define FpsSmoothingTimeConstantSeconds EMRFPSCounterWidgetPrivate::FpsSmoothingTimeConstantSeconds
+#define FrameMsSmoothingTimeConstantSeconds EMRFPSCounterWidgetPrivate::FrameMsSmoothingTimeConstantSeconds
+#define IsEngineFeatureQueryReady EMRFPSCounterWidgetPrivate::IsEngineFeatureQueryReady
+#define EnumValueToNameString EMRFPSCounterWidgetPrivate::EnumValueToNameString
+#define BoolToOnOff EMRFPSCounterWidgetPrivate::BoolToOnOff
+#define ComputeEmaAlpha EMRFPSCounterWidgetPrivate::ComputeEmaAlpha
 
 UEMRFPSCounterWidget::UEMRFPSCounterWidget(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
@@ -377,3 +385,11 @@ int32 UEMRFPSCounterWidget::ReadIntCVar(const TCHAR* Name, int32 DefaultValue) c
 
 	return DefaultValue;
 }
+
+#undef ComputeEmaAlpha
+#undef BoolToOnOff
+#undef EnumValueToNameString
+#undef IsEngineFeatureQueryReady
+#undef FrameMsSmoothingTimeConstantSeconds
+#undef FpsSmoothingTimeConstantSeconds
+#undef FPSWidgetRefreshIntervalSeconds
