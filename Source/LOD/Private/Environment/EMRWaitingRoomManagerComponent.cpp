@@ -1,5 +1,6 @@
 #include "Environment/EMRWaitingRoomManagerComponent.h"
 
+#include "Characters/Patient/EMRPatient.h"
 #include "Environment/EMRWaitingSeatComponent.h"
 #include "Environment/EMRWaitingRoomArea.h"
 #include "AbilitySystemInterface.h"
@@ -13,6 +14,33 @@
 #include "UObject/UObjectIterator.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWaitingRoomManager, Log, All);
+
+namespace
+{
+    void ClearPatientSeatedStateForReleasedSeat(UEMRWaitingSeatComponent* Seat, AActor* ReleasingActor)
+    {
+        if (!Seat)
+        {
+            return;
+        }
+
+        AActor* CandidateActor = Seat->GetOccupant();
+        if (!CandidateActor)
+        {
+            CandidateActor = Seat->GetReservedActor();
+        }
+
+        if (!CandidateActor || (ReleasingActor && CandidateActor != ReleasingActor))
+        {
+            return;
+        }
+
+        if (AEMRPatient* Patient = Cast<AEMRPatient>(CandidateActor))
+        {
+            Patient->ClearSeatedAnimationState();
+        }
+    }
+}
 
 
 UEMRWaitingRoomManagerComponent::UEMRWaitingRoomManagerComponent()
@@ -176,6 +204,7 @@ void UEMRWaitingRoomManagerComponent::ReleaseSeat(UEMRWaitingSeatComponent* Seat
     if (Seat && (Seat->IsReserved() || Seat->IsOccupied()))
     {
         UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Releasing seat %s for actor %s"), *Seat->GetName(), ReleasingActor ? *ReleasingActor->GetName() : TEXT("<none>"));
+        ClearPatientSeatedStateForReleasedSeat(Seat, ReleasingActor);
         Seat->ReleaseSeat(ReleasingActor);
     }
 

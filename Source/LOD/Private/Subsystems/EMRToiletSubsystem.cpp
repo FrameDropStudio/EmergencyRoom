@@ -166,6 +166,7 @@ void UEMRToiletSubsystem::NotifySlotArrival(AEMRToiletSlotActor* Slot, AEMRPatie
     State->bInToilet = true;
     State->bTripActive = true;
     Slot->SetOccupied(true);
+    Patient->SetSeatedAnimationState(true, EMRTags::SeatAnimation::PatientToilet);
 
     float MinSeconds = Config->GetToiletUseMinSeconds();
     float MaxSeconds = Config->GetToiletUseMaxSeconds();
@@ -373,6 +374,8 @@ void UEMRToiletSubsystem::StartToiletTrip(AEMRPatient* Patient, AEMRToiletSlotAc
         return;
     }
 
+    Patient->ClearSeatedAnimationState();
+
     FEMRToiletTripState& State = TripStates.FindOrAdd(Patient);
     State.bTripActive = true;
     State.bInToilet = false;
@@ -459,6 +462,7 @@ void UEMRToiletSubsystem::FinishToiletTrip(AEMRToiletSlotActor* Slot)
     }
 
     Patient->OnDestroyed.RemoveDynamic(this, &ThisClass::HandlePatientDestroyed);
+    Patient->ClearSeatedAnimationState();
 
     State->bTripActive = false;
     State->bInToilet = false;

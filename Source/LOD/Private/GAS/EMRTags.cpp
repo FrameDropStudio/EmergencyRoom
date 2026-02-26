@@ -20,6 +20,10 @@ namespace EMRTags
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(Hub, "EMR.SeatAnimation.Hub", "Seat animation for hub seating");
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(Reception, "EMR.SeatAnimation.Reception", "Seat animation for reception seating");
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(XRay, "EMR.SeatAnimation.XRay", "Seat animation for XRay seating");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(PatientWaitingRoom, "EMR.SeatAnimation.PatientWaitingRoom", "Patient seated loop for waiting room seats");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(PatientExamWaiting, "EMR.SeatAnimation.PatientExamWaiting", "Patient seated loop for exam waiting seats");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(PatientTreatmentWaiting, "EMR.SeatAnimation.PatientTreatmentWaiting", "Patient seated loop for treatment waiting seats");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(PatientToilet, "EMR.SeatAnimation.PatientToilet", "Patient seated loop while using a toilet");
     }
 
 

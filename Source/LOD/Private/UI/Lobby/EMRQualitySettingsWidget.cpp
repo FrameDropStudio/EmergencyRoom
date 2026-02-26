@@ -9,7 +9,7 @@
 
 namespace
 {
-    void SetIntCVar(const TCHAR* Name, int32 Value)
+    void SetIntCVar_QualityWidget(const TCHAR* Name, int32 Value)
     {
         if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(Name))
         {
@@ -17,17 +17,9 @@ namespace
         }
     }
 
-    void ApplyHairCVarPolicy(int32 HairQuality)
+    void ApplyHairCVarPolicy_QualityWidget(int32 HairQuality)
     {
-        // Diagnostic safety overrides for MetaHuman groom rendering in packaged builds.
-        SetIntCVar(TEXT("r.SkinCache.Mode"), 1);
-        SetIntCVar(TEXT("r.SkinCache.DefaultBehavior"), 1);
-        SetIntCVar(TEXT("r.HairStrands.UseCardsInsteadOfStrands"), 0);
-
-        SetIntCVar(TEXT("sg.HairQuality"), FMath::Clamp(HairQuality, 1, 4));
-        SetIntCVar(TEXT("r.HairStrands.Strands"), 1);
-        SetIntCVar(TEXT("r.HairStrands.Cards"), 1);
-        SetIntCVar(TEXT("r.HairStrands.Meshes"), 1);
+        SetIntCVar_QualityWidget(TEXT("sg.HairQuality"), FMath::Clamp(HairQuality, 1, 4));
     }
 
 	Scalability::FQualityLevels ToEngineLevels(const FEMRQualityLevelsData& Data)
@@ -228,7 +220,7 @@ void UEMRQualitySettingsWidget::ApplyPresetInternal(const FEMRQualityPreset& Pre
         UserSettings->SetDynamicResolutionEnabled(Preset.bUseDynamicResolution);
 
         UserSettings->ApplySettings(false);
-        ApplyHairCVarPolicy(FMath::Max(EngineLevels.ShadingQuality, 1));
+        ApplyHairCVarPolicy_QualityWidget(FMath::Max(EngineLevels.ShadingQuality, 1));
         UserSettings->SaveSettings();
     }
 }

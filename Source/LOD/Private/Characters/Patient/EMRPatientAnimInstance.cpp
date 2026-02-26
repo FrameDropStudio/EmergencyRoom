@@ -13,6 +13,7 @@ UEMRPatientAnimInstance::UEMRPatientAnimInstance()
 {
 	IsMoving = false;
 	GroundSpeed = 0.f;
+    ActiveSeatedAnimation = nullptr;
 }
 
 
@@ -44,5 +45,32 @@ void UEMRPatientAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		
 		IsFalling = CharacterMovementComponent->IsFalling();
 	}
+
+    if (PatientCharacter)
+    {
+        IsSeated = PatientCharacter->IsSeated();
+        SeatedAnimationTag = PatientCharacter->GetSeatedAnimationTag();
+    }
+    else
+    {
+        IsSeated = false;
+        SeatedAnimationTag = FGameplayTag();
+    }
+
+    if (IsSeated)
+    {
+        if (const TObjectPtr<UAnimSequenceBase>* FoundSequence = SeatedAnimationMap.Find(SeatedAnimationTag))
+        {
+            ActiveSeatedAnimation = *FoundSequence;
+        }
+        else
+        {
+            ActiveSeatedAnimation = DefaultSeatedAnimation;
+        }
+    }
+    else
+    {
+        ActiveSeatedAnimation = nullptr;
+    }
 }
 

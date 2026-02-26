@@ -435,16 +435,7 @@ PRAGMA_ENABLE_DEPRECATION_WARNINGS
 
 	void ApplyHairCVarPolicy(int32 HairQuality)
 	{
-		// Diagnostic safety overrides for MetaHuman groom rendering in packaged builds.
-		SetIntCVar(TEXT("r.SkinCache.Mode"), 1);
-		SetIntCVar(TEXT("r.SkinCache.DefaultBehavior"), 1);
-		SetIntCVar(TEXT("r.HairStrands.UseCardsInsteadOfStrands"), 0);
-
 		SetIntCVar(TEXT("sg.HairQuality"), FMath::Clamp(HairQuality, 1, 4));
-		// Keep all MetaHuman groom representations enabled; quality scaling happens elsewhere.
-		SetIntCVar(TEXT("r.HairStrands.Strands"), 1);
-		SetIntCVar(TEXT("r.HairStrands.Cards"), 1);
-		SetIntCVar(TEXT("r.HairStrands.Meshes"), 1);
 	}
 
 	int32 ResolveEffectiveScalabilityLevel(const UEMRGameUserSettings& Settings)

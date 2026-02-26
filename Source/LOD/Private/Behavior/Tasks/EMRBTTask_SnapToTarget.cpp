@@ -3,7 +3,106 @@
 #include "AIController.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "Characters/Patient/EMRAIController.h"
+#include "Characters/Patient/EMRPatient.h"
+#include "EngineUtils.h"
+#include "Environment/EMRExamWaitingArea.h"
+#include "Environment/EMRExamWaitingManagerComponent.h"
+#include "Environment/EMRTreatmentWaitingArea.h"
+#include "Environment/EMRTreatmentWaitingManagerComponent.h"
+#include "Environment/EMRWaitingRoomArea.h"
+#include "Environment/EMRWaitingRoomManagerComponent.h"
+#include "Environment/EMRWaitingSeatComponent.h"
 #include "GameFramework/Actor.h"
+#include "GAS/EMRTags.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogEMRBTTaskSnapToTarget, Log, All);
+
+namespace
+{
+    FGameplayTag ResolvePatientWaitingSeatAnimationTag(const UWorld* World, const AEMRPatient* Patient, const UEMRWaitingSeatComponent* Seat)
+    {
+        if (!World || !Patient || !Seat)
+        {
+            return FGameplayTag();
+        }
+
+        UWorld* MutableWorld = const_cast<UWorld*>(World);
+
+        for (TActorIterator<AEMRWaitingRoomArea> It(MutableWorld); It; ++It)
+        {
+            if (const AEMRWaitingRoomArea* WaitingArea = *It)
+            {
+                if (const UEMRWaitingRoomManagerComponent* Manager = WaitingArea->GetManagerComponent())
+                {
+                    if (Manager->GetSeatForPatient(Patient) == Seat)
+                    {
+                        return EMRTags::SeatAnimation::PatientWaitingRoom;
+                    }
+                }
+            }
+        }
+
+        for (TActorIterator<AEMRExamWaitingArea> It(MutableWorld); It; ++It)
+        {
+            if (const AEMRExamWaitingArea* WaitingArea = *It)
+            {
+                if (const UEMRExamWaitingManagerComponent* Manager = WaitingArea->GetManagerComponent())
+                {
+                    if (Manager->GetSeatForPatient(Patient) == Seat)
+                    {
+                        return EMRTags::SeatAnimation::PatientExamWaiting;
+                    }
+                }
+            }
+        }
+
+        for (TActorIterator<AEMRTreatmentWaitingArea> It(MutableWorld); It; ++It)
+        {
+            if (const AEMRTreatmentWaitingArea* WaitingArea = *It)
+            {
+                if (const UEMRTreatmentWaitingManagerComponent* Manager = WaitingArea->GetManagerComponent())
+                {
+                    if (Manager->GetSeatForPatient(Patient) == Seat)
+                    {
+                        return EMRTags::SeatAnimation::PatientTreatmentWaiting;
+                    }
+                }
+            }
+        }
+
+        return FGameplayTag();
+    }
+
+    void ApplyPatientWaitingSeatArrival(const AActor* TargetActor, APawn* ControlledPawn)
+    {
+        AEMRPatient* Patient = Cast<AEMRPatient>(ControlledPawn);
+        if (!Patient || !Patient->HasAuthority() || !TargetActor)
+        {
+            return;
+        }
+
+        UEMRWaitingSeatComponent* Seat = const_cast<AActor*>(TargetActor)->FindComponentByClass<UEMRWaitingSeatComponent>();
+        if (!Seat)
+        {
+            return;
+        }
+
+        const FGameplayTag SeatAnimationTag = ResolvePatientWaitingSeatAnimationTag(Patient->GetWorld(), Patient, Seat);
+        if (!SeatAnimationTag.IsValid())
+        {
+            UE_LOG(
+                LogEMRBTTaskSnapToTarget,
+                Warning,
+                TEXT("[SnapToTarget] Skipping waiting-seat arrival seat-state mutation for patient=%s target=%s (seat context unresolved/stale)."),
+                *GetNameSafe(Patient),
+                *GetNameSafe(TargetActor));
+            return;
+        }
+
+        Seat->OccupySeat(Patient);
+        Patient->SetSeatedAnimationState(true, SeatAnimationTag);
+    }
+}
 
 UEMRBTTask_SnapToTarget::UEMRBTTask_SnapToTarget()
 {
@@ -79,6 +178,8 @@ EBTNodeResult::Type UEMRBTTask_SnapToTarget::ExecuteTask(UBehaviorTreeComponent&
         {
             return EBTNodeResult::Failed;
         }
+
+        ApplyPatientWaitingSeatArrival(TargetActor, ControlledPawn);
     }
     else
     {
@@ -149,6 +250,9 @@ void UEMRBTTask_SnapToTarget::TickTask(UBehaviorTreeComponent& OwnerComp, uint8*
             FinishLatentTask(OwnerComp, EBTNodeResult::Failed);
             return;
         }
+
+        const AActor* TargetActor = Cast<AActor>(BlackboardComponent->GetValueAsObject(TargetActorKey.SelectedKeyName));
+        ApplyPatientWaitingSeatArrival(TargetActor, ControlledPawn);
 
         if (AEMRAIController* EMRAI = Cast<AEMRAIController>(AIController))
         {

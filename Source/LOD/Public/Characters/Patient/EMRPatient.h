@@ -4,6 +4,7 @@
 #include "AbilitySystemInterface.h"
 #include "GameFramework/Character.h"
 #include "Interfaces/EMRInteractableInterface.h"
+#include "Interfaces/EMRSeatedAnimationInterface.h"
 #include "GameplayEffectTypes.h"
 
 #include "EMRPatient.generated.h"
@@ -19,7 +20,7 @@ class UStaticMeshComponent;
 class AEMRBaseMachine;
 
 UCLASS()
-class AEMRPatient : public ACharacter, public IAbilitySystemInterface, public IEMRInteractableInterface
+class AEMRPatient : public ACharacter, public IAbilitySystemInterface, public IEMRInteractableInterface, public IEMRSeatedAnimationInterface
 {
 	GENERATED_BODY()
 
@@ -35,6 +36,27 @@ public:
     virtual FGameplayEventData GetInteractionEventData_Implementation(AActor* InterActor) const override;
     virtual FText GetInteractableDisplayName_Implementation() const override;
     virtual bool IsInteractableEnabled_Implementation() const override;
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Movement")
+    void SetIsSeated(bool bInIsSeated);
+
+    UFUNCTION(BlueprintPure, Category = "EMR|Movement")
+    bool IsSeated() const { return bIsSeated; }
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Movement")
+    void SetSeatedAnimationState(bool bInIsSeated, const FGameplayTag& InSeatedAnimationTag);
+
+    UFUNCTION(BlueprintCallable, Category = "EMR|Movement")
+    void ClearSeatedAnimationState();
+
+    UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "EMR|Movement")
+    void SetSeatedAnimationTag(const FGameplayTag& InTag);
+
+    UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "EMR|Movement")
+    FGameplayTag GetSeatedAnimationTag() const;
+
+    virtual void SetSeatedAnimationTag_Implementation(const FGameplayTag& InTag) override;
+    virtual FGameplayTag GetSeatedAnimationTag_Implementation() const override;
 
     void InitializeFromPatientData(const UEMRPatientData* InPatientData);
 
@@ -136,6 +158,12 @@ private:
 	UFUNCTION()
 	void OnRep_PatientDataID();
 
+    UFUNCTION()
+    void OnRep_IsSeated();
+
+    UFUNCTION()
+    void OnRep_SeatedAnimationTag();
+
 
     UPROPERTY(VisibleAnywhere, Category = "EMR|Patient")
     TObjectPtr<const UEMRPatientData> PatientData;
@@ -163,6 +191,12 @@ private:
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Replicated, Category = "EMR|Patient|UI", meta = (AllowPrivateAccess = "true"))
     bool bFolderDisplayRegistered = false;
+
+    UPROPERTY(ReplicatedUsing = OnRep_IsSeated, VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Movement", meta = (AllowPrivateAccess = "true"))
+    bool bIsSeated = false;
+
+    UPROPERTY(ReplicatedUsing = OnRep_SeatedAnimationTag, VisibleAnywhere, BlueprintReadOnly, Category = "EMR|Movement", meta = (AllowPrivateAccess = "true"))
+    FGameplayTag SeatedAnimationTag;
 
     UPROPERTY(EditAnywhere, Category = "EMR|Ultrasound")
     TObjectPtr<UStaticMesh> UltrasoundSkinProxyMesh = nullptr;

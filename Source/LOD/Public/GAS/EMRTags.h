@@ -21,6 +21,10 @@ namespace EMRTags
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(Hub);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(Reception);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(XRay);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(PatientWaitingRoom);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(PatientExamWaiting);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(PatientTreatmentWaiting);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(PatientToilet);
     }
 
         // ------------------------------------------------------------------------

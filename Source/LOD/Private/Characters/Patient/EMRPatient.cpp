@@ -74,6 +74,8 @@ void AEMRPatient::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& Ou
         DOREPLIFETIME(ThisClass, CurrentAssignedMachine);
         DOREPLIFETIME(ThisClass, NextMachineOnList);
         DOREPLIFETIME(ThisClass, bFolderDisplayRegistered);
+        DOREPLIFETIME(ThisClass, bIsSeated);
+        DOREPLIFETIME(ThisClass, SeatedAnimationTag);
 }
 
 
@@ -109,6 +111,71 @@ FText AEMRPatient::GetInteractableDisplayName_Implementation() const
 bool AEMRPatient::IsInteractableEnabled_Implementation() const
 {
         return false;
+}
+
+void AEMRPatient::SetIsSeated(const bool bInIsSeated)
+{
+    if (!HasAuthority() || bIsSeated == bInIsSeated)
+    {
+        return;
+    }
+
+    bIsSeated = bInIsSeated;
+    if (!bIsSeated)
+    {
+        SeatedAnimationTag = FGameplayTag();
+    }
+}
+
+void AEMRPatient::SetSeatedAnimationState(const bool bInIsSeated, const FGameplayTag& InSeatedAnimationTag)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (!bInIsSeated)
+    {
+        ClearSeatedAnimationState();
+        return;
+    }
+
+    SeatedAnimationTag = InSeatedAnimationTag;
+    SetIsSeated(true);
+}
+
+void AEMRPatient::ClearSeatedAnimationState()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    SetIsSeated(false);
+    SeatedAnimationTag = FGameplayTag();
+}
+
+void AEMRPatient::SetSeatedAnimationTag_Implementation(const FGameplayTag& InTag)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    SeatedAnimationTag = InTag;
+}
+
+FGameplayTag AEMRPatient::GetSeatedAnimationTag_Implementation() const
+{
+    return SeatedAnimationTag;
+}
+
+void AEMRPatient::OnRep_IsSeated()
+{
+}
+
+void AEMRPatient::OnRep_SeatedAnimationTag()
+{
 }
 
 
@@ -745,6 +812,8 @@ void AEMRPatient::ResetForPooling()
         CachedPatienceDrainMultiplier = 1.0f;
         ActivePatienceDrainEffectHandle.Invalidate();
         CachedDifficultyTuning.Reset();
+        bIsSeated = false;
+        SeatedAnimationTag = FGameplayTag();
 }
 
 
