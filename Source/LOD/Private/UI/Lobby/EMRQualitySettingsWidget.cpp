@@ -5,9 +5,31 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineTypes.h"
 #include "GameFramework/GameUserSettings.h"
+#include "HAL/IConsoleManager.h"
 
 namespace
 {
+    void SetIntCVar(const TCHAR* Name, int32 Value)
+    {
+        if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(Name))
+        {
+            CVar->Set(Value, ECVF_SetByGameSetting);
+        }
+    }
+
+    void ApplyHairCVarPolicy(int32 HairQuality)
+    {
+        // Diagnostic safety overrides for MetaHuman groom rendering in packaged builds.
+        SetIntCVar(TEXT("r.SkinCache.Mode"), 1);
+        SetIntCVar(TEXT("r.SkinCache.DefaultBehavior"), 1);
+        SetIntCVar(TEXT("r.HairStrands.UseCardsInsteadOfStrands"), 0);
+
+        SetIntCVar(TEXT("sg.HairQuality"), FMath::Clamp(HairQuality, 1, 4));
+        SetIntCVar(TEXT("r.HairStrands.Strands"), 1);
+        SetIntCVar(TEXT("r.HairStrands.Cards"), 1);
+        SetIntCVar(TEXT("r.HairStrands.Meshes"), 1);
+    }
+
 	Scalability::FQualityLevels ToEngineLevels(const FEMRQualityLevelsData& Data)
     {
 	    Scalability::FQualityLevels Levels;
@@ -197,7 +219,7 @@ void UEMRQualitySettingsWidget::ApplyPresetInternal(const FEMRQualityPreset& Pre
         UserSettings->SetReflectionQuality(EngineLevels.ReflectionQuality);
         UserSettings->SetPostProcessingQuality(EngineLevels.PostProcessQuality);
         UserSettings->SetTextureQuality(EngineLevels.TextureQuality);
-    	UserSettings->SetVisualEffectQuality(EngineLevels.EffectsQuality);
+        UserSettings->SetVisualEffectQuality(EngineLevels.EffectsQuality);
         UserSettings->SetFoliageQuality(EngineLevels.FoliageQuality);
         UserSettings->SetShadingQuality(EngineLevels.ShadingQuality);
 
@@ -206,6 +228,7 @@ void UEMRQualitySettingsWidget::ApplyPresetInternal(const FEMRQualityPreset& Pre
         UserSettings->SetDynamicResolutionEnabled(Preset.bUseDynamicResolution);
 
         UserSettings->ApplySettings(false);
+        ApplyHairCVarPolicy(FMath::Max(EngineLevels.ShadingQuality, 1));
         UserSettings->SaveSettings();
     }
 }
