@@ -18,6 +18,7 @@ public class LOD : ModuleRules
                         "OnlineSubsystemUtils",
                         "ProximityVoiceRuntime",
                         "PreLoadScreen",
+                        "LiveLinkAnimationCore"
                 });
 
                 PrivateDependencyModuleNames.AddRange(new string[] { "EnhancedInput",

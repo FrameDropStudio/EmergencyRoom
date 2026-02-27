@@ -18,7 +18,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogExamWaitingManager, Log, All);
 
 namespace
 {
-    void ClearPatientSeatedStateForReleasedSeat(UEMRWaitingSeatComponent* Seat, AActor* ReleasingActor)
+    void ClearPatientSeatedStateForReleasedExamSeat(UEMRWaitingSeatComponent* Seat, AActor* ReleasingActor)
     {
         if (!Seat)
         {
@@ -208,7 +208,7 @@ void UEMRExamWaitingManagerComponent::ReleaseSeat(UEMRWaitingSeatComponent* Seat
     if (Seat && (Seat->IsReserved() || Seat->IsOccupied()))
     {
         UE_LOG(LogExamWaitingManager, Log, TEXT("[ExamWaiting] Releasing seat %s for actor %s"), *Seat->GetName(), ReleasingActor ? *ReleasingActor->GetName() : TEXT("<none>"));
-        ClearPatientSeatedStateForReleasedSeat(Seat, ReleasingActor);
+        ClearPatientSeatedStateForReleasedExamSeat(Seat, ReleasingActor);
         Seat->ReleaseSeat(ReleasingActor);
     }
 
