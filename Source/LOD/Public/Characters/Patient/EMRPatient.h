@@ -71,9 +71,6 @@ public:
     /** Prepares skeletal mesh/animation state while the patient is still hidden for staged reveal. */
     void PrimeMeshAndAnimationForSpawn();
 
-    /** Enables/disables visual simulation for staged spawn preparation. */
-    void SetSpawnVisualSimulationEnabled(bool bEnabled);
-
     /** Enforces hidden capsule rendering while preserving capsule collision. */
     void EnsureCapsuleRenderingHidden();
 

@@ -660,57 +660,6 @@ void AEMRPatient::PrimeMeshAndAnimationForSpawn()
     }
 }
 
-void AEMRPatient::SetSpawnVisualSimulationEnabled(const bool bEnabled)
-{
-    TArray<USkeletalMeshComponent*> SkeletalMeshComponents;
-    GetComponents(SkeletalMeshComponents);
-
-    for (USkeletalMeshComponent* SkeletalMeshComponent : SkeletalMeshComponents)
-    {
-        if (!SkeletalMeshComponent)
-        {
-            continue;
-        }
-
-        SkeletalMeshComponent->SetComponentTickEnabled(bEnabled);
-        SkeletalMeshComponent->SetVisibility(bEnabled, true);
-        SkeletalMeshComponent->SetHiddenInGame(!bEnabled, true);
-        if (bEnabled)
-        {
-            SkeletalMeshComponent->ResumeClothingSimulation();
-        }
-        else
-        {
-            SkeletalMeshComponent->SuspendClothingSimulation();
-        }
-    }
-
-    TArray<UPrimitiveComponent*> PrimitiveComponents;
-    GetComponents(PrimitiveComponents);
-    for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
-    {
-        if (!PrimitiveComponent)
-        {
-            continue;
-        }
-
-        if (PrimitiveComponent == GetCapsuleComponent()
-            || Cast<UCapsuleComponent>(PrimitiveComponent) != nullptr
-            || Cast<UArrowComponent>(PrimitiveComponent) != nullptr
-            || PrimitiveComponent == UltrasoundSkinProxyComponent)
-        {
-            continue;
-        }
-
-        PrimitiveComponent->SetComponentTickEnabled(bEnabled);
-        PrimitiveComponent->SetVisibility(bEnabled, true);
-        PrimitiveComponent->SetHiddenInGame(!bEnabled, true);
-    }
-
-    EnsureCapsuleRenderingHidden();
-    ApplyUltrasoundSkinProxyVisibilityPolicy();
-}
-
 void AEMRPatient::EnsureCapsuleRenderingHidden()
 {
     if (UCapsuleComponent* PatientCapsuleComponent = GetCapsuleComponent())

@@ -656,7 +656,6 @@ bool UEMRNightShiftSpawnSubsystem::TryAdvanceAutomaticSpawnWorkItem(FAutomaticSp
         Patient->SetActorTransform(WorkItem.SpawnTransform, false, nullptr, ETeleportType::TeleportPhysics);
         Patient->SetActorHiddenInGame(true);
         Patient->SetActorEnableCollision(false);
-        Patient->SetSpawnVisualSimulationEnabled(false);
         WorkItem.Stage = EEMRAutomaticSpawnStage::ApplyPatientData;
         return false;
 
@@ -670,11 +669,6 @@ bool UEMRNightShiftSpawnSubsystem::TryAdvanceAutomaticSpawnWorkItem(FAutomaticSp
 
     case EEMRAutomaticSpawnStage::MeshAnimInit:
         Patient->PrimeMeshAndAnimationForSpawn();
-        WorkItem.Stage = EEMRAutomaticSpawnStage::GroomClothEnable;
-        return false;
-
-    case EEMRAutomaticSpawnStage::GroomClothEnable:
-        Patient->SetSpawnVisualSimulationEnabled(true);
         WorkItem.Stage = EEMRAutomaticSpawnStage::CollisionAIEnable;
         return false;
 

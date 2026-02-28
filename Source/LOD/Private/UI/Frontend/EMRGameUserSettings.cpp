@@ -403,7 +403,6 @@ PRAGMA_ENABLE_DEPRECATION_WARNINGS
 		int32 PostProcessQuality = 2;
 		int32 FoliageQuality = 2;
 		int32 ShadingQuality = 2;
-		int32 HairQuality = 2;
 		float ResolutionScaleNormalized = 1.0f;
 	};
 
@@ -421,21 +420,6 @@ PRAGMA_ENABLE_DEPRECATION_WARNINGS
 		{
 			CVar->Set(Value, ECVF_SetByGameSetting);
 		}
-	}
-
-	int32 GetIntCVarOrDefault(const TCHAR* Name, int32 DefaultValue)
-	{
-		if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(Name))
-		{
-			return CVar->GetInt();
-		}
-
-		return DefaultValue;
-	}
-
-	void ApplyHairCVarPolicy(int32 HairQuality)
-	{
-		SetIntCVar(TEXT("sg.HairQuality"), FMath::Clamp(HairQuality, 1, 4));
 	}
 
 	int32 ResolveEffectiveScalabilityLevel(const UEMRGameUserSettings& Settings)
@@ -459,7 +443,6 @@ PRAGMA_ENABLE_DEPRECATION_WARNINGS
 		InferredLevel = FMath::Min(InferredLevel, Settings.GetPostProcessingQuality());
 		InferredLevel = FMath::Min(InferredLevel, Settings.GetFoliageQuality());
 		InferredLevel = FMath::Min(InferredLevel, Settings.GetShadingQuality());
-		InferredLevel = FMath::Min(InferredLevel, GetIntCVarOrDefault(TEXT("sg.HairQuality"), Settings.GetShadingQuality()));
 		return FMath::Clamp(InferredLevel, 0, 4);
 	}
 
@@ -469,8 +452,6 @@ PRAGMA_ENABLE_DEPRECATION_WARNINGS
 		{
 			return;
 		}
-
-		ApplyHairCVarPolicy(FMath::Max(ScalabilityLevel, 1));
 
 		if (IsExternalUpscalerSelection(Settings.GetUpscaler()))
 		{
@@ -572,7 +553,6 @@ PRAGMA_ENABLE_DEPRECATION_WARNINGS
 				1, // PostProcessQuality
 				0, // FoliageQuality
 				0, // ShadingQuality
-				1, // HairQuality (keep MetaHuman grooms visible on the minimum tier)
 				1.0f // ResolutionScaleNormalized
 			};
 		case 1:
@@ -588,7 +568,6 @@ PRAGMA_ENABLE_DEPRECATION_WARNINGS
 				1, // PostProcessQuality
 				1, // FoliageQuality
 				1, // ShadingQuality
-				1, // HairQuality
 				1.0f // ResolutionScaleNormalized
 			};
 		default:
@@ -1061,7 +1040,6 @@ void UEMRGameUserSettings::ApplyCustomScalabilityPreset(int32 PresetLevel)
 	SetPostProcessingQuality(Profile.PostProcessQuality);
 	SetFoliageQuality(Profile.FoliageQuality);
 	SetShadingQuality(Profile.ShadingQuality);
-	ApplyHairCVarPolicy(Profile.HairQuality);
 	SetResolutionScaleNormalized(Profile.ResolutionScaleNormalized);
 }
 
@@ -1084,8 +1062,7 @@ bool UEMRGameUserSettings::IsCustomScalabilityPreset(int32 PresetLevel) const
 		GetVisualEffectQuality() == Profile.VisualEffectQuality &&
 		GetPostProcessingQuality() == Profile.PostProcessQuality &&
 		GetFoliageQuality() == Profile.FoliageQuality &&
-		GetShadingQuality() == Profile.ShadingQuality &&
-		GetIntCVarOrDefault(TEXT("sg.HairQuality"), GetShadingQuality()) == Profile.HairQuality;
+		GetShadingQuality() == Profile.ShadingQuality;
 }
 
 bool UEMRGameUserSettings::AreCoreScalabilityQualitiesUniform(int32 QualityLevel) const
@@ -1100,8 +1077,7 @@ bool UEMRGameUserSettings::AreCoreScalabilityQualitiesUniform(int32 QualityLevel
 		GetVisualEffectQuality() == QualityLevel &&
 		GetPostProcessingQuality() == QualityLevel &&
 		GetFoliageQuality() == QualityLevel &&
-		GetShadingQuality() == QualityLevel &&
-		GetIntCVarOrDefault(TEXT("sg.HairQuality"), GetShadingQuality()) == QualityLevel;
+		GetShadingQuality() == QualityLevel;
 }
 
 void UEMRGameUserSettings::ApplyGameplaySettings()

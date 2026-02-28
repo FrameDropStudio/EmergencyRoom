@@ -167,7 +167,6 @@ private:
         HiddenSpawn = 0,
         ApplyPatientData,
         MeshAnimInit,
-        GroomClothEnable,
         CollisionAIEnable,
         Reveal
     };

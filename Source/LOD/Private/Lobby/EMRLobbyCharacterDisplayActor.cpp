@@ -46,48 +46,6 @@ namespace
             }
         }
     }
-
-    bool IsGroomLikeComponent(const UActorComponent* Component)
-    {
-        if (!Component)
-        {
-            return false;
-        }
-
-        const FString ClassName = Component->GetClass()->GetName();
-        return ClassName.Contains(TEXT("Groom")) || ClassName.Contains(TEXT("HairStrands"));
-    }
-
-    void ForceGroomVisible(AActor* RootActor)
-    {
-        if (!RootActor)
-        {
-            return;
-        }
-
-        TArray<AActor*> ActorHierarchy;
-        GatherAttachedActors(RootActor, ActorHierarchy);
-        for (AActor* HierarchyActor : ActorHierarchy)
-        {
-            if (!HierarchyActor)
-            {
-                continue;
-            }
-
-            TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(HierarchyActor);
-            for (UPrimitiveComponent* Component : PrimitiveComponents)
-            {
-                if (!Component || !IsGroomLikeComponent(Component))
-                {
-                    continue;
-                }
-
-                Component->SetHiddenInGame(false, false);
-                Component->SetVisibility(true, false);
-                Component->SetComponentTickEnabled(true);
-            }
-        }
-    }
 }
 #include "Engine/World.h"
 #include "Framework/EMRLobbyGameState.h"
@@ -340,11 +298,6 @@ void AEMRLobbyCharacterDisplayActor::RefreshSpawnedActorVisibility()
         for (UPrimitiveComponent* Component : PrimitiveComponents)
         {
             if (!Component)
-            {
-                continue;
-            }
-
-            if (IsGroomLikeComponent(Component))
             {
                 continue;
             }
