@@ -88,6 +88,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|WaitingRoom")
     UEMRWaitingSeatComponent* FindFirstFreeSeat() const;
 
+    UFUNCTION(BlueprintPure, Category = "EMR|WaitingRoom")
+    UEMRWaitingSeatComponent* FindRandomFreeSeat() const;
+
 public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "EMR|WaitingRoom")
     bool bAutoRegisterSeats = true;
@@ -114,6 +117,7 @@ protected:
     FEMRWaitingPatientEntry* FindEntryByPatient(const AActor* Patient);
     FEMRWaitingPatientEntry* FindOldestQueuedEntry();
     bool AssignSeatToQueuedEntry(FEMRWaitingPatientEntry& Entry, UEMRWaitingSeatComponent* Seat);
+    void TryAssignQueuedPatientsToFreeSeats();
     void NotifyQueuedPatient(AActor* PatientActor, UEMRWaitingSeatComponent* Seat) const;
     void RemoveInvalidEntries();
 

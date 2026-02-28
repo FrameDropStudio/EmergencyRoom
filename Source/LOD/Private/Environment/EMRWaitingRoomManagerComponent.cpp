@@ -84,11 +84,7 @@ void UEMRWaitingRoomManagerComponent::RegisterSeat(UEMRWaitingSeatComponent* Sea
 
     if (Seat->IsFree())
     {
-        if (FEMRWaitingPatientEntry* QueuedEntry = FindOldestQueuedEntry())
-        {
-            UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Seat %s immediately assigned to queued patient %s"), *Seat->GetName(), *QueuedEntry->Patient->GetName());
-            AssignSeatToQueuedEntry(*QueuedEntry, Seat);
-        }
+        TryAssignQueuedPatientsToFreeSeats();
     }
 }
 
@@ -130,14 +126,11 @@ bool UEMRWaitingRoomManagerComponent::RequestSeatForPatient(AActor* Patient, UEM
         return OutSeat != nullptr;
     }
 
-    for (UEMRWaitingSeatComponent* Seat : RegisteredSeats)
+    if (UEMRWaitingSeatComponent* Seat = FindRandomFreeSeat())
     {
-        if (Seat && Seat->IsFree())
-        {
-            OutSeat = Seat;
-            UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Assigning free seat %s to patient %s"), *Seat->GetName(), *Patient->GetName());
-            return AssignSpecificSeatToPatient(Seat, Patient);
-        }
+        OutSeat = Seat;
+        UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Assigning random free seat %s to patient %s"), *Seat->GetName(), *Patient->GetName());
+        return AssignSpecificSeatToPatient(Seat, Patient);
     }
 
     FEMRWaitingPatientEntry& Entry = WaitingPatients.AddDefaulted_GetRef();
@@ -217,12 +210,9 @@ void UEMRWaitingRoomManagerComponent::ReleaseSeat(UEMRWaitingSeatComponent* Seat
 
     OnSeatReleased.Broadcast(Seat);
 
-    if (Seat->IsFree())
+    if (Seat && Seat->IsFree())
     {
-        if (FEMRWaitingPatientEntry* QueuedEntry = FindOldestQueuedEntry())
-        {
-            AssignSeatToQueuedEntry(*QueuedEntry, Seat);
-        }
+        TryAssignQueuedPatientsToFreeSeats();
     }
 }
 
@@ -334,6 +324,28 @@ UEMRWaitingSeatComponent* UEMRWaitingRoomManagerComponent::FindFirstFreeSeat() c
     return nullptr;
 }
 
+UEMRWaitingSeatComponent* UEMRWaitingRoomManagerComponent::FindRandomFreeSeat() const
+{
+    TArray<UEMRWaitingSeatComponent*> FreeSeats;
+    FreeSeats.Reserve(RegisteredSeats.Num());
+
+    for (UEMRWaitingSeatComponent* Seat : RegisteredSeats)
+    {
+        if (Seat && Seat->IsFree())
+        {
+            FreeSeats.Add(Seat);
+        }
+    }
+
+    if (FreeSeats.IsEmpty())
+    {
+        return nullptr;
+    }
+
+    const int32 SelectedIndex = FMath::RandRange(0, FreeSeats.Num() - 1);
+    return FreeSeats[SelectedIndex];
+}
+
 void UEMRWaitingRoomManagerComponent::AutoRegisterSeats()
 {
     TArray<UEMRWaitingSeatComponent*> SeatComponents;
@@ -408,6 +420,30 @@ bool UEMRWaitingRoomManagerComponent::AssignSeatToQueuedEntry(FEMRWaitingPatient
     UE_LOG(LogWaitingRoomManager, Log, TEXT("[Manager] Queued patient %s assigned to seat %s"), *Entry.Patient->GetName(), *Seat->GetName());
     NotifyQueuedPatient(Entry.Patient.Get(), Seat);
     return true;
+}
+
+void UEMRWaitingRoomManagerComponent::TryAssignQueuedPatientsToFreeSeats()
+{
+    while (true)
+    {
+        FEMRWaitingPatientEntry* QueuedEntry = FindOldestQueuedEntry();
+        if (!QueuedEntry)
+        {
+            return;
+        }
+
+        UEMRWaitingSeatComponent* FreeSeat = FindRandomFreeSeat();
+        if (!FreeSeat)
+        {
+            return;
+        }
+
+        if (!AssignSeatToQueuedEntry(*QueuedEntry, FreeSeat))
+        {
+            UE_LOG(LogWaitingRoomManager, Warning, TEXT("[Manager] Failed to assign queued patient to random free seat; stopping assignment loop."));
+            return;
+        }
+    }
 }
 
 void UEMRWaitingRoomManagerComponent::RemoveInvalidEntries()

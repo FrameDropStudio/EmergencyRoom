@@ -1078,7 +1078,7 @@ UEMRWaitingSeatComponent* UEMRNightShiftSpawnSubsystem::FindAvailableSeat(UEMRWa
         return nullptr;
     }
 
-    return Manager.FindFirstFreeSeat();
+    return Manager.FindRandomFreeSeat();
 }
 
 void UEMRNightShiftSpawnSubsystem::HandleSeatReleased(UEMRWaitingSeatComponent* Seat)
