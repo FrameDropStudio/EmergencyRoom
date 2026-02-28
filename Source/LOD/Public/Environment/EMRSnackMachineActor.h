@@ -10,6 +10,7 @@ class UArrowComponent;
 class UBoxComponent;
 class UPrimitiveComponent;
 class USceneComponent;
+class USoundBase;
 struct FHitResult;
 
 UCLASS()
@@ -32,6 +33,8 @@ public:
     FTransform GetApproachTransform() const;
     int32 GetRequiredUpgradeStackCount() const { return FMath::Max(RequiredUpgradeStackCount, 1); }
     FGameplayTag GetRequiredUpgradeTag() const { return RequiredUpgradeTag; }
+    USoundBase* GetSnackUseStartGlobalSound() const { return SnackUseStartGlobalSound; }
+    void PlayUseStartSound();
 
 private:
     UPROPERTY(VisibleAnywhere, Category = "EMR|SnackMachine")
@@ -48,6 +51,9 @@ private:
 
     UPROPERTY(EditAnywhere, Category = "EMR|SnackMachine|Upgrade", meta = (ClampMin = "1", DisplayName = "Unlock At Snack Upgrade Count"))
     int32 RequiredUpgradeStackCount = 1;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|SnackMachine|Audio")
+    TObjectPtr<USoundBase> SnackUseStartGlobalSound = nullptr;
 
     UPROPERTY(ReplicatedUsing = OnRep_SnackMachineEnabled, VisibleAnywhere, Category = "EMR|SnackMachine")
     bool bSnackMachineEnabledByUpgrade = false;
@@ -72,6 +78,9 @@ private:
 
     UFUNCTION()
     void OnRep_Occupied();
+
+    UFUNCTION(NetMulticast, Reliable)
+    void Multicast_PlaySnackUseStartSound();
 
     void ApplyMachineRuntimeState();
 };

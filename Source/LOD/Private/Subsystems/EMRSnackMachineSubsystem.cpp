@@ -36,6 +36,11 @@ void UEMRSnackMachineSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 
 void UEMRSnackMachineSubsystem::Deinitialize()
 {
+    if (UEMRWaitingRoomManagerComponent* WaitingRoomManager = CachedWaitingRoomManager.Get())
+    {
+        WaitingRoomManager->OnWaitingPatientsChanged.RemoveDynamic(this, &ThisClass::HandleWaitingPatientsChanged);
+    }
+
     if (UWorld* World = GetWorld())
     {
         World->GetTimerManager().ClearTimer(WaitingRoomRetryTimer);
@@ -193,6 +198,8 @@ void UEMRSnackMachineSubsystem::NotifyMachineArrival(AEMRSnackMachineActor* Mach
     State->bTripActive = true;
     Machine->SetOccupied(true);
 
+    Machine->PlayUseStartSound();
+
     float MinSeconds = Tuning->SnackUseMinSeconds;
     float MaxSeconds = Tuning->SnackUseMaxSeconds;
     if (MaxSeconds < MinSeconds)
@@ -289,7 +296,11 @@ void UEMRSnackMachineSubsystem::HandleTripRequestTimer()
     }
 
     bPendingTripRequest = false;
-    TryStartRandomSnackTrip();
+    if (!TryStartRandomSnackTrip())
+    {
+        bPendingTripRequest = true;
+    }
+
     ScheduleTripRequestTimer();
 }
 
@@ -362,6 +373,23 @@ bool UEMRSnackMachineSubsystem::TryStartRandomSnackTrip()
     State.bHasAttempted = true;
     StartSnackTrip(SelectedPatient, Machine);
     return true;
+}
+
+void UEMRSnackMachineSubsystem::HandleWaitingPatientsChanged()
+{
+    if (!EnsureServerWorld() || !bPendingTripRequest || !FindAvailableMachine())
+    {
+        return;
+    }
+
+    bPendingTripRequest = false;
+    if (!TryStartRandomSnackTrip())
+    {
+        bPendingTripRequest = true;
+        return;
+    }
+
+    ScheduleTripRequestTimer();
 }
 
 void UEMRSnackMachineSubsystem::StartSnackTrip(AEMRPatient* Patient, AEMRSnackMachineActor* Machine)
@@ -657,6 +685,8 @@ void UEMRSnackMachineSubsystem::TryBindWaitingRoom()
             if (UEMRWaitingRoomManagerComponent* Manager = Area->GetManagerComponent())
             {
                 CachedWaitingRoomManager = Manager;
+                Manager->OnWaitingPatientsChanged.RemoveDynamic(this, &ThisClass::HandleWaitingPatientsChanged);
+                Manager->OnWaitingPatientsChanged.AddDynamic(this, &ThisClass::HandleWaitingPatientsChanged);
                 return;
             }
         }

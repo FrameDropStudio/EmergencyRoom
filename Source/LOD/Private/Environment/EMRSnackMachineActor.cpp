@@ -6,6 +6,7 @@
 #include "Components/SceneComponent.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "GAS/EMRTags.h"
+#include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Subsystems/EMRSnackMachineSubsystem.h"
 
@@ -191,6 +192,26 @@ void AEMRSnackMachineActor::OnRep_SnackMachineEnabled()
 void AEMRSnackMachineActor::OnRep_Occupied()
 {
     ApplyMachineRuntimeState();
+}
+
+void AEMRSnackMachineActor::PlayUseStartSound()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    Multicast_PlaySnackUseStartSound();
+}
+
+void AEMRSnackMachineActor::Multicast_PlaySnackUseStartSound_Implementation()
+{
+    if (GetNetMode() == NM_DedicatedServer || !SnackUseStartGlobalSound)
+    {
+        return;
+    }
+
+    UGameplayStatics::PlaySoundAtLocation(this, SnackUseStartGlobalSound, GetActorLocation());
 }
 
 void AEMRSnackMachineActor::ApplyMachineRuntimeState()

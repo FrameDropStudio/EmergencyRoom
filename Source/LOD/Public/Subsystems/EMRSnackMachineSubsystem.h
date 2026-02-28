@@ -46,6 +46,9 @@ private:
     UFUNCTION()
     void HandlePatientDestroyed(AActor* DestroyedActor);
 
+    UFUNCTION()
+    void HandleWaitingPatientsChanged();
+
     void ScheduleTripRequestTimer();
     void HandleTripRequestTimer();
     bool TryStartRandomSnackTrip();
@@ -72,4 +75,3 @@ private:
     FTimerHandle TripRequestTimer;
     bool bPendingTripRequest = false;
 };
-
