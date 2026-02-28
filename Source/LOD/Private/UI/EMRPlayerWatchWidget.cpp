@@ -374,7 +374,7 @@ void UEMRPlayerWatchWidget::UpdateSpecialEventAlertState()
     }
 
     const EEMRSpecialEventPhase Phase = RunGS->GetSpecialEventPhase();
-    const bool bShouldShowAlert = Phase == EEMRSpecialEventPhase::Alert || Phase == EEMRSpecialEventPhase::Active;
+    const bool bShouldShowAlert = Phase == EEMRSpecialEventPhase::Alert;
     const bool bHasDedicatedAlertFields = Text_AlertTitle || Text_AlertDescription;
 
     if (bShouldShowAlert)
