@@ -399,6 +399,8 @@ void UEMRSnackMachineSubsystem::StartSnackTrip(AEMRPatient* Patient, AEMRSnackMa
         return;
     }
 
+    Patient->ClearSeatedAnimationState();
+
     FEMRSnackTripState& State = TripStates.FindOrAdd(Patient);
     State.bTripActive = true;
     State.bAtMachine = false;
