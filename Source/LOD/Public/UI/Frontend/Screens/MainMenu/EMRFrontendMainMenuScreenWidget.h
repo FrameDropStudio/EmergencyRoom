@@ -9,6 +9,10 @@ class UEMRFrontendCommonButtonBase;
 class UEMRFrontendCommonActivatableWidgetBase;
 class UEditableTextBox;
 class UWidget;
+namespace ETextCommit
+{
+    enum Type : int;
+}
 
 UCLASS(Abstract, BlueprintType, meta = (DisableNativeTick))
 class LOD_API UEMRFrontendMainMenuScreenWidget : public UEMRFrontendCommonActivatableWidgetBase
@@ -32,6 +36,9 @@ private:
 
     UFUNCTION()
     void HandleJoinGameValidateButtonClicked();
+
+    UFUNCTION()
+    void HandleJoinGameInviteCodeCommitted(const FText& InText, ETextCommit::Type InCommitType);
 
     UFUNCTION()
     void HandleOptionsButtonClicked();

@@ -46,6 +46,12 @@ void UEMRFrontendMainMenuScreenWidget::NativeOnInitialized()
         CommonButton_JoinGameValidate->OnClicked().AddUObject(this, &ThisClass::HandleJoinGameValidateButtonClicked);
     }
 
+    if (EditableTextBox_InviteCode)
+    {
+        EditableTextBox_InviteCode->OnTextCommitted.RemoveAll(this);
+        EditableTextBox_InviteCode->OnTextCommitted.AddDynamic(this, &ThisClass::HandleJoinGameInviteCodeCommitted);
+    }
+
     if (CommonButton_Options)
     {
         CommonButton_Options->OnClicked().RemoveAll(this);
@@ -111,6 +117,16 @@ void UEMRFrontendMainMenuScreenWidget::HandleJoinGameValidateButtonClicked()
     {
         FrontendPlayerController->RequestJoinLobbyByInviteCode(InviteCode);
     }
+}
+
+void UEMRFrontendMainMenuScreenWidget::HandleJoinGameInviteCodeCommitted(const FText& InText, ETextCommit::Type InCommitType)
+{
+    if (InCommitType != ETextCommit::OnEnter)
+    {
+        return;
+    }
+
+    HandleJoinGameValidateButtonClicked();
 }
 
 void UEMRFrontendMainMenuScreenWidget::HandleOptionsButtonClicked()
