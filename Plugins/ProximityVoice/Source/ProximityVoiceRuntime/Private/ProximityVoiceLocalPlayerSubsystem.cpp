@@ -23,6 +23,7 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundEffectSource.h"
 #include "TimerManager.h"
+#include "UObject/UObjectGlobals.h"
 
 #define protected public
 #include "VoiceEngineImpl.h"
@@ -114,19 +115,31 @@ void UProximityVoiceLocalPlayerSubsystem::Initialize(FSubsystemCollectionBase& C
     bPendingInputDeviceApply = !PreferredInputDeviceId.IsEmpty();
 
     const UProximityVoiceDeveloperSettings* VoiceSettings = GetDefault<UProximityVoiceDeveloperSettings>();
-    const float PollInterval = VoiceSettings ? FMath::Max(0.05f, VoiceSettings->PollIntervalSeconds) : 0.2f;
+    PollIntervalSeconds = VoiceSettings ? FMath::Max(0.05f, VoiceSettings->PollIntervalSeconds) : 0.2f;
 
-    if (UWorld* World = GetWorld())
+    if (!PostLoadMapHandle.IsValid())
     {
-        World->GetTimerManager().SetTimer(PollTimerHandle, this, &ThisClass::HandlePollTick, PollInterval, true);
+        PostLoadMapHandle = FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &ThisClass::HandlePostLoadMap);
     }
 
+    EnsurePollTimerBoundToCurrentWorld();
     HandlePollTick();
 }
 
 void UProximityVoiceLocalPlayerSubsystem::Deinitialize()
 {
-    if (UWorld* World = GetWorld())
+    if (PostLoadMapHandle.IsValid())
+    {
+        FCoreUObjectDelegates::PostLoadMapWithWorld.Remove(PostLoadMapHandle);
+        PostLoadMapHandle.Reset();
+    }
+
+    if (UWorld* BoundWorld = PollTimerWorld.Get())
+    {
+        BoundWorld->GetTimerManager().ClearTimer(PollTimerHandle);
+        PollTimerWorld.Reset();
+    }
+    else if (UWorld* World = GetWorld())
     {
         World->GetTimerManager().ClearTimer(PollTimerHandle);
     }
@@ -352,6 +365,7 @@ TArray<FProximityVoiceInputDevice> UProximityVoiceLocalPlayerSubsystem::QuerySys
 
 void UProximityVoiceLocalPlayerSubsystem::HandlePollTick()
 {
+    EnsurePollTimerBoundToCurrentWorld();
     EnsureLocalTalkerRegistration();
 
     if (bPendingInputDeviceApply)
@@ -361,6 +375,50 @@ void UProximityVoiceLocalPlayerSubsystem::HandlePollTick()
 
     RefreshRemoteTalkers();
     UpdateTalkingStateAndVolumes();
+}
+
+void UProximityVoiceLocalPlayerSubsystem::HandlePostLoadMap(UWorld* LoadedWorld)
+{
+    if (!LoadedWorld || LoadedWorld->GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    EnsurePollTimerBoundToCurrentWorld();
+    ResetVoiceStateAfterWorldTransition();
+    HandlePollTick();
+}
+
+void UProximityVoiceLocalPlayerSubsystem::EnsurePollTimerBoundToCurrentWorld()
+{
+    UWorld* World = GetWorld();
+    if (!World || World->GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    UWorld* BoundWorld = PollTimerWorld.Get();
+    if (BoundWorld == World && World->GetTimerManager().IsTimerActive(PollTimerHandle))
+    {
+        return;
+    }
+
+    if (BoundWorld)
+    {
+        BoundWorld->GetTimerManager().ClearTimer(PollTimerHandle);
+    }
+
+    World->GetTimerManager().SetTimer(PollTimerHandle, this, &ThisClass::HandlePollTick, PollIntervalSeconds, true);
+    PollTimerWorld = World;
+}
+
+void UProximityVoiceLocalPlayerSubsystem::ResetVoiceStateAfterWorldTransition()
+{
+    bLocalTalkerRegistered = false;
+    bNetworkedVoiceActive = false;
+    bForceRemoteTalkerReregistration = true;
+    bPendingInputDeviceApply = !PreferredInputDeviceId.IsEmpty();
+    SetLocalMicActive(false);
 }
 
 void UProximityVoiceLocalPlayerSubsystem::EnsureLocalTalkerRegistration()
@@ -410,6 +468,7 @@ void UProximityVoiceLocalPlayerSubsystem::RefreshRemoteTalkers()
     APlayerState* LocalPlayerState = LocalPlayerController ? LocalPlayerController->PlayerState : nullptr;
 
     IOnlineVoicePtr VoiceInterface = ResolveVoiceInterface();
+    const bool bForceRemoteRegistration = bForceRemoteTalkerReregistration;
 
     bool bRosterChanged = false;
     TSet<FString> SeenPlayerIds;
@@ -430,10 +489,19 @@ void UProximityVoiceLocalPlayerSubsystem::RefreshRemoteTalkers()
         SeenPlayerIds.Add(RemotePlayerId);
 
         FRemoteTalkerRuntimeData& RuntimeData = RemoteTalkersById.FindOrAdd(RemotePlayerId);
+        const APlayerState* PreviousPlayerState = RuntimeData.PlayerState.Get();
+        const bool bPlayerStateChanged = PreviousPlayerState != PlayerState;
         RuntimeData.PlayerState = PlayerState;
         RuntimeData.UniqueNetId = GetRemoteUniqueNetId(PlayerState);
 
         UProximityVoiceTalkerComponent* Talker = RuntimeData.Talker.Get();
+        if (bPlayerStateChanged && Talker)
+        {
+            Talker->DestroyComponent();
+            RuntimeData.Talker.Reset();
+            Talker = nullptr;
+        }
+
         if (!Talker)
         {
             Talker = NewObject<UProximityVoiceTalkerComponent>(PlayerState);
@@ -456,6 +524,16 @@ void UProximityVoiceLocalPlayerSubsystem::RefreshRemoteTalkers()
         }
         else
         {
+            if (bPlayerStateChanged || bForceRemoteRegistration)
+            {
+                Talker->RegisterWithPlayerState(PlayerState);
+            }
+
+            if (bForceRemoteRegistration && VoiceInterface.IsValid() && RuntimeData.UniqueNetId.IsValid())
+            {
+                VoiceInterface->RegisterRemoteTalker(*RuntimeData.UniqueNetId);
+            }
+
             ApplyVoiceSettingsToTalker(PlayerState, Talker);
         }
     }
@@ -492,6 +570,11 @@ void UProximityVoiceLocalPlayerSubsystem::RefreshRemoteTalkers()
     {
         OnVoiceRosterChangedNative.Broadcast();
         OnVoiceRosterChangedDynamic.Broadcast();
+    }
+
+    if (bForceRemoteRegistration)
+    {
+        bForceRemoteTalkerReregistration = false;
     }
 }
 

@@ -1146,7 +1146,10 @@ void AEMRPlayerCharacter::AddGameplayMappingContext() const
 		{
 			constexpr int32 MappingPriority = 0;
 			InputSubsystem->RemoveMappingContext(GameplayInputMappingContext);
-			InputSubsystem->AddMappingContext(GameplayInputMappingContext, MappingPriority);	
+
+			FModifyContextOptions AddMappingOptions;
+			AddMappingOptions.bNotifyUserSettings = true;
+			InputSubsystem->AddMappingContext(GameplayInputMappingContext, MappingPriority, AddMappingOptions);	
 		}
 	}
 }

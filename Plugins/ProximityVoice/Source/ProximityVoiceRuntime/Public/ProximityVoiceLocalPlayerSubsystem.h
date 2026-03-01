@@ -79,6 +79,9 @@ private:
     };
 
     void HandlePollTick();
+    void HandlePostLoadMap(UWorld* LoadedWorld);
+    void EnsurePollTimerBoundToCurrentWorld();
+    void ResetVoiceStateAfterWorldTransition();
     void EnsureLocalTalkerRegistration();
     void UpdateNetworkedVoiceState();
     void RefreshRemoteTalkers();
@@ -110,6 +113,9 @@ private:
     mutable TWeakObjectPtr<class USoundEffectSourcePresetChain> CachedVoiceSourceEffects;
 
     FTimerHandle PollTimerHandle;
+    TWeakObjectPtr<UWorld> PollTimerWorld;
+    FDelegateHandle PostLoadMapHandle;
+    float PollIntervalSeconds = 0.2f;
 
     FOnProximityVoiceRosterChanged OnVoiceRosterChangedNative;
     FOnProximityVoiceRemoteTalkingChanged OnRemoteTalkingStateChangedNative;
@@ -125,4 +131,5 @@ private:
     bool bLocalTalkerRegistered = false;
     bool bNetworkedVoiceActive = false;
     bool bPendingInputDeviceApply = false;
+    bool bForceRemoteTalkerReregistration = false;
 };

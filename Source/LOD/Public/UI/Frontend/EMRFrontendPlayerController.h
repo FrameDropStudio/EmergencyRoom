@@ -8,6 +8,8 @@
 
 enum class ELobbyInviteJoinResult : uint8;
 class UEMRCommonPrimaryLayoutWidget;
+class UInputMappingContext;
+class UEnhancedInputUserSettings;
 
 /**
  * 
@@ -35,14 +37,22 @@ public:
 private:
 	void TryBootstrapFrontendUI();
 	TSubclassOf<UEMRCommonPrimaryLayoutWidget> ResolveFrontendPrimaryLayoutWidgetClass() const;
+	void RegisterControlsRemapInputMappingContext();
+	const UInputMappingContext* ResolveControlsRemapInputMappingContext() const;
 
 	UFUNCTION(Server, Reliable)
 	void Server_RegenerateLobbyInviteCode();
+
+	UFUNCTION()
+	void HandlePostUserSettingsInitialized(const UEnhancedInputUserSettings* Settings);
 
 	void HandleInviteJoinResult(ELobbyInviteJoinResult Result);
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|UI")
 	TSoftClassPtr<UEMRCommonPrimaryLayoutWidget> FrontendPrimaryLayoutWidgetClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Input")
+	TSoftObjectPtr<UInputMappingContext> ControlsRemapInputMappingContext;
 
 	bool bFrontendUIBootstrapped = false;
 };

@@ -4,8 +4,10 @@
 
 #include "Camera/CameraActor.h"
 #include "Characters/Player/EMRPlayerState.h"
+#include "EnhancedInputSubsystems.h"
 #include "Framework/EMRFrontendGameState.h"
 #include "GAS/EMRTags.h"
+#include "InputMappingContext.h"
 #include "Kismet/GameplayStatics.h"
 #include "LocalizationLibrary.h"
 #include "Subsystems/EMRLobbyInviteCodeSubsystem.h"
@@ -15,16 +17,20 @@
 #include "UI/Frontend/EMRGameUserSettings.h"
 #include "UI/Frontend/Utils/EMRFrontendEnumTypes.h"
 #include "UI/Frontend/Utils/EMRFrontendFunctionLibrary.h"
+#include "UserSettings/EnhancedInputUserSettings.h"
 
 AEMRFrontendPlayerController::AEMRFrontendPlayerController()
 {
 	FrontendPrimaryLayoutWidgetClass = TSoftClassPtr<UEMRCommonPrimaryLayoutWidget>(
 		FSoftObjectPath(TEXT("/Game/EmergencyRoom/UI/Frontend/Core/WBP_CUW_PrimaryLayout.WBP_CUW_PrimaryLayout_C")));
+	ControlsRemapInputMappingContext = TSoftObjectPtr<UInputMappingContext>(
+		FSoftObjectPath(TEXT("/Game/EmergencyRoom/Inputs/IMC_Gameplay.IMC_Gameplay")));
 }
 
 void AEMRFrontendPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+	RegisterControlsRemapInputMappingContext();
 	TryBootstrapFrontendUI();
 }
 
@@ -49,6 +55,7 @@ void AEMRFrontendPlayerController::OnPossess(APawn* InPawn)
 		GameUserSettings->ApplyHardwareBenchmarkResults();
 	}
 
+	RegisterControlsRemapInputMappingContext();
 	TryBootstrapFrontendUI();
 }
 
@@ -207,4 +214,67 @@ TSubclassOf<UEMRCommonPrimaryLayoutWidget> AEMRFrontendPlayerController::Resolve
 	}
 
 	return FrontendPrimaryLayoutWidgetClass.LoadSynchronous();
+}
+
+void AEMRFrontendPlayerController::RegisterControlsRemapInputMappingContext()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	const UInputMappingContext* MappingContext = ResolveControlsRemapInputMappingContext();
+	if (!MappingContext)
+	{
+		return;
+	}
+
+	ULocalPlayer* LocalPlayer = GetLocalPlayer();
+	if (!LocalPlayer)
+	{
+		return;
+	}
+
+	UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>();
+	if (!InputSubsystem)
+	{
+		return;
+	}
+
+	if (UEnhancedInputUserSettings* UserSettings = InputSubsystem->GetUserSettings())
+	{
+		UserSettings->RegisterInputMappingContext(MappingContext);
+		InputSubsystem->OnPostUserSettingsInitialized.RemoveDynamic(this, &ThisClass::HandlePostUserSettingsInitialized);
+		return;
+	}
+
+	if (!InputSubsystem->OnPostUserSettingsInitialized.IsAlreadyBound(this, &ThisClass::HandlePostUserSettingsInitialized))
+	{
+		InputSubsystem->OnPostUserSettingsInitialized.AddDynamic(this, &ThisClass::HandlePostUserSettingsInitialized);
+	}
+}
+
+const UInputMappingContext* AEMRFrontendPlayerController::ResolveControlsRemapInputMappingContext() const
+{
+	if (ControlsRemapInputMappingContext.IsNull())
+	{
+		return nullptr;
+	}
+
+	if (ControlsRemapInputMappingContext.IsValid())
+	{
+		return ControlsRemapInputMappingContext.Get();
+	}
+
+	return ControlsRemapInputMappingContext.LoadSynchronous();
+}
+
+void AEMRFrontendPlayerController::HandlePostUserSettingsInitialized(const UEnhancedInputUserSettings* Settings)
+{
+	if (!Settings)
+	{
+		return;
+	}
+
+	RegisterControlsRemapInputMappingContext();
 }
