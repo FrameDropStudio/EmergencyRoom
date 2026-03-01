@@ -216,6 +216,19 @@ namespace
             TargetPlayer->Client_PlayWorldSoundAtLocation(Sound, SoundLocation);
         }
     }
+
+    bool CanUseDisabledIVStandTarget(const AActor* CarriedActor, const AActor* TargetActor)
+    {
+        const AEMRIntravenousMedicationStand* Stand = Cast<AEMRIntravenousMedicationStand>(TargetActor);
+        const AEMRItemActor* CarriedItem = Cast<AEMRItemActor>(CarriedActor);
+        const UEMRItemData* ItemData = CarriedItem ? CarriedItem->GetItemData() : nullptr;
+        if (!Stand || !ItemData)
+        {
+            return false;
+        }
+
+        return ItemData->GetUseItemTag().MatchesTagExact(EMRTags::Event::Intravenous::UseBag);
+    }
 }
 
 static const TCHAR* GetNetModeLabel(ENetMode NetMode)
@@ -5078,7 +5091,9 @@ bool AEMRPlayerCharacter::FindBestUsableTargetHit(const FVector& ViewLocation, c
             continue;
         }
 
-        if (!IEMRInteractableInterface::Execute_IsInteractableEnabled(HitActor))
+        const bool bInteractableEnabled = IEMRInteractableInterface::Execute_IsInteractableEnabled(HitActor);
+        const bool bAllowDisabledIVStand = CanUseDisabledIVStandTarget(CarriedActor, HitActor);
+        if (!bInteractableEnabled && !bAllowDisabledIVStand)
         {
             continue;
         }

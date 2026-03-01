@@ -230,6 +230,10 @@ protected:
     void OnRep_CableFill();
 
 private:
+    bool CanAutoStartTreatmentAfterBagInstall() const;
+    void BeginAutomaticTreatmentAfterBagInstall(AEMRPlayerCharacter* InstallingPlayer);
+    void PlaceCannulaAutomatically();
+
     void UpdateCurrentPatient();
     void UpdateCannulaMovement(float DeltaSeconds);
     void UpdateCannulaMovementOnClient(float DeltaSeconds);

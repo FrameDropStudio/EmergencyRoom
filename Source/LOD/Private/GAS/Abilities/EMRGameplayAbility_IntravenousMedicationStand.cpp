@@ -40,6 +40,13 @@ void UEMRGameplayAbility_IntravenousMedicationStand::ActivateAbility(
         return;
     }
 
+    constexpr bool bEnableLegacyManualIVStandInteraction = false;
+    if (!bEnableLegacyManualIVStandInteraction)
+    {
+        EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+        return;
+    }
+
     if (Stand->GetCurrentOperator() == PlayerCharacter)
     {
         Stand->StopTreatment(PlayerCharacter, true);

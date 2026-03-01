@@ -153,6 +153,28 @@ void AEMRIntravenousMedicationStand::Tick(float DeltaSeconds)
         ClearCompletionTimer();
         StopBagDepletion();
         StopCableDepletion();
+        bBagInstalled = false;
+        BagFillNormalized = 0.0f;
+        BagFillNetUpdateAccumulator = 0.0f;
+        CableFillNormalized = 0.0f;
+        CableFillNetUpdateAccumulator = 0.0f;
+        PlannedCableDuration = 0.0f;
+        bCannulaMovementPaused = false;
+        GetWorldTimerManager().ClearTimer(MissPauseTimer);
+        DetachCannulaFromPatient();
+        bCannulaAttached = false;
+        bCannulaActive = false;
+        ServerCannulaOffset = FVector::ZeroVector;
+        ServerCannulaOffset.Z = 0.0f;
+        CannulaOffset = ServerCannulaOffset;
+        CannulaTargetOffset = FVector::ZeroVector;
+        CannulaNetUpdateAccumulator = 0.0f;
+        bHasCannulaTarget = false;
+        UpdateCannulaVisibility();
+        UpdateCannulaOpacity(false);
+        UpdateBagVisuals();
+        UpdateBagFillMaterial();
+        UpdateCableFillMaterial();
         ForceNetUpdate();
     }
 
@@ -261,17 +283,22 @@ bool AEMRIntravenousMedicationStand::IsInteractableEnabled_Implementation() cons
         return false;
     }
 
-    if (bCompletionPending || CurrentOperator)
+    return false;
+}
+
+bool AEMRIntravenousMedicationStand::CanAutoStartTreatmentAfterBagInstall() const
+{
+    if (!HasAuthority())
     {
         return false;
     }
 
-    if (!CurrentPatient)
+    if (CurrentOperator || bCompletionPending)
     {
         return false;
     }
 
-    if (IsPatientLeaving(CurrentPatient))
+    if (!CurrentPatient || IsPatientLeaving(CurrentPatient))
     {
         return false;
     }
@@ -282,6 +309,45 @@ bool AEMRIntravenousMedicationStand::IsInteractableEnabled_Implementation() cons
     }
 
     return HasValidSocket(CurrentPatient);
+}
+
+void AEMRIntravenousMedicationStand::PlaceCannulaAutomatically()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    bCannulaActive = false;
+    bCannulaAttached = true;
+    bCannulaMovementPaused = false;
+    bHasCannulaTarget = false;
+    GetWorldTimerManager().ClearTimer(MissPauseTimer);
+
+    ServerCannulaOffset = FVector::ZeroVector;
+    ServerCannulaOffset.Z = 0.0f;
+    CannulaOffset = ServerCannulaOffset;
+    CannulaTargetOffset = FVector::ZeroVector;
+    CannulaNetUpdateAccumulator = 0.0f;
+
+    DetachCannulaFromPatient();
+    ApplyCannulaOffset(ServerCannulaOffset);
+    AttachCannulaToPatient();
+    UpdateCannulaVisibility();
+    UpdateCannulaOpacity(true);
+}
+
+void AEMRIntravenousMedicationStand::BeginAutomaticTreatmentAfterBagInstall(AEMRPlayerCharacter* InstallingPlayer)
+{
+    if (!InstallingPlayer || !CanAutoStartTreatmentAfterBagInstall())
+    {
+        return;
+    }
+
+    PlaceCannulaAutomatically();
+    TriggerResultCue(true);
+    bCompletionPending = true;
+    StartCompletionTimer();
 }
 
 void AEMRIntravenousMedicationStand::TryStartTreatment(AEMRPlayerCharacter* Player)
@@ -436,6 +502,11 @@ bool AEMRIntravenousMedicationStand::TryInstallBag(AEMRPlayerCharacter* Player, 
         }
     }
 
+    if (!CanAutoStartTreatmentAfterBagInstall())
+    {
+        return false;
+    }
+
     StopBagDepletion();
     StopCableDepletion();
     bBagInstalled = true;
@@ -447,6 +518,7 @@ bool AEMRIntravenousMedicationStand::TryInstallBag(AEMRPlayerCharacter* Player, 
     UpdateCableFillMaterial();
     UpdateBagVisuals();
     PlayBagCue(BagInstalledSound, Player);
+    BeginAutomaticTreatmentAfterBagInstall(Player);
     ForceNetUpdate();
 
     BagActor->Destroy();
@@ -547,6 +619,12 @@ void AEMRIntravenousMedicationStand::UpdateCurrentPatient()
         ClearCompletionTimer();
         StopBagDepletion();
         StopCableDepletion();
+        bBagInstalled = false;
+        BagFillNormalized = 0.0f;
+        BagFillNetUpdateAccumulator = 0.0f;
+        CableFillNormalized = 0.0f;
+        CableFillNetUpdateAccumulator = 0.0f;
+        PlannedCableDuration = 0.0f;
         bCannulaMovementPaused = false;
         GetWorldTimerManager().ClearTimer(MissPauseTimer);
         DetachCannulaFromPatient();
