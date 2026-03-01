@@ -3,7 +3,54 @@
 #include "CommonTextBlock.h"
 #include "Components/Border.h"
 #include "Data/EMRNightShiftDefinition.h"
+#include "LocalizationLibrary.h"
 #include "UI/Hub/EMRCommonHubNightShiftListDataObject.h"
+
+namespace
+{
+	FText GetLocalizedDifficultyText(const EEMRNightShiftDifficultyTier DifficultyTier)
+	{
+		switch (DifficultyTier)
+		{
+			case EEMRNightShiftDifficultyTier::Calm:
+				return GetLocalizedText(UIStringTableId, "UI.Hub.NightShift.Difficulty.Calm");
+			case EEMRNightShiftDifficultyTier::Standard:
+				return GetLocalizedText(UIStringTableId, "UI.Hub.NightShift.Difficulty.Standard");
+			case EEMRNightShiftDifficultyTier::Intensifying:
+				return GetLocalizedText(UIStringTableId, "UI.Hub.NightShift.Difficulty.Intensifying");
+			case EEMRNightShiftDifficultyTier::Critical:
+				return GetLocalizedText(UIStringTableId, "UI.Hub.NightShift.Difficulty.Critical");
+			case EEMRNightShiftDifficultyTier::Catastrophic:
+				return GetLocalizedText(UIStringTableId, "UI.Hub.NightShift.Difficulty.Catastrophic");
+			default:
+				if (const UEnum* DifficultyEnum = StaticEnum<EEMRNightShiftDifficultyTier>())
+				{
+					return DifficultyEnum->GetDisplayNameTextByValue(static_cast<int64>(DifficultyTier));
+				}
+				return FText::GetEmpty();
+		}
+	}
+
+	FText GetLocalizedRewardText(const EEMRNightShiftRevenuePotential RevenuePotential)
+	{
+		switch (RevenuePotential)
+		{
+			case EEMRNightShiftRevenuePotential::Low:
+				return GetLocalizedText(UIStringTableId, "UI.Hub.NightShift.Reward.Low");
+			case EEMRNightShiftRevenuePotential::Medium:
+				return GetLocalizedText(UIStringTableId, "UI.Hub.NightShift.Reward.Medium");
+			case EEMRNightShiftRevenuePotential::High:
+			case EEMRNightShiftRevenuePotential::VeryHigh:
+				return GetLocalizedText(UIStringTableId, "UI.Hub.NightShift.Reward.High");
+			default:
+				if (const UEnum* RevenueEnum = StaticEnum<EEMRNightShiftRevenuePotential>())
+				{
+					return RevenueEnum->GetDisplayNameTextByValue(static_cast<int64>(RevenuePotential));
+				}
+				return FText::GetEmpty();
+		}
+	}
+}
 
 void UEMRCommonHubNightShiftEntryWidget::OnOwningListDataObjectSet(UEMRListDataObjectBase* InOwningListDataObject)
 {
@@ -48,10 +95,7 @@ void UEMRCommonHubNightShiftEntryWidget::UpdateFromDataObject()
 		FText DifficultyText;
 		if (Definition)
 		{
-			if (const UEnum* DifficultyEnum = StaticEnum<EEMRNightShiftDifficultyTier>())
-			{
-				DifficultyText = DifficultyEnum->GetDisplayNameTextByValue(static_cast<int64>(Definition->DifficultyTier));
-			}
+			DifficultyText = GetLocalizedDifficultyText(Definition->DifficultyTier);
 		}
 		CommonTextBlock_Difficulty->SetText(DifficultyText);
 	}
@@ -61,10 +105,7 @@ void UEMRCommonHubNightShiftEntryWidget::UpdateFromDataObject()
 		FText RewardText;
 		if (Definition)
 		{
-			if (const UEnum* RevenueEnum = StaticEnum<EEMRNightShiftRevenuePotential>())
-			{
-				RewardText = RevenueEnum->GetDisplayNameTextByValue(static_cast<int64>(Definition->RevenuePotential));
-			}
+			RewardText = GetLocalizedRewardText(Definition->RevenuePotential);
 		}
 		CommonTextBlock_Reward->SetText(RewardText);
 	}
