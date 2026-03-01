@@ -636,6 +636,25 @@ void AEMRPlayerController::Server_VoteForHubUpgradeByIndex_Implementation(int32 
     HubGameMode->CastOrUpdateUpgradeVote(PlayerState, OfferIndex);
 }
 
+void AEMRPlayerController::Server_RequestStartHubUpgradeVoteNow_Implementation()
+{
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s Server_RequestStartHubUpgradeVoteNow aborted: world null."), PlayerControllerUpgradesFlowLogPrefix);
+        return;
+    }
+
+    AEMRHubGameMode* HubGameMode = World->GetAuthGameMode<AEMRHubGameMode>();
+    if (!HubGameMode)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s Server_RequestStartHubUpgradeVoteNow aborted: HubGameMode not found."), PlayerControllerUpgradesFlowLogPrefix);
+        return;
+    }
+
+    HubGameMode->RequestStartHubUpgradeVoteNow(PlayerState);
+}
+
 
 void AEMRPlayerController::SpawnHUDWidgets()
 {

@@ -167,6 +167,7 @@ void AEMRHubGameMode::PostLogin(APlayerController* NewPlayer)
     if (!HubGameState || !IsRunPhaseEligibleForHubSlotAssignment(HubGameState->GetRunPhase()))
     {
         UE_LOG(LogTemp, Log, TEXT("[HubGameMode] PostLogin - Hub seating skipped (RunPhase=%d)"), HubGameState ? static_cast<int32>(HubGameState->GetRunPhase()) : -1);
+        RefreshHubUpgradeVoteParticipationState();
         return;
     }
 
@@ -174,6 +175,8 @@ void AEMRHubGameMode::PostLogin(APlayerController* NewPlayer)
     {
         PendingPlayerStates.AddUnique(PlayerState);
     }
+
+    RefreshHubUpgradeVoteParticipationState();
 }
 
 void AEMRHubGameMode::HandleSeamlessTravelPlayer(AController*& C)
@@ -198,6 +201,8 @@ void AEMRHubGameMode::HandleSeamlessTravelPlayer(AController*& C)
             PendingPlayerStates.AddUnique(PlayerState);
         }
     }
+
+    RefreshHubUpgradeVoteParticipationState();
 }
 
 void AEMRHubGameMode::Logout(AController* Exiting)
@@ -206,6 +211,12 @@ void AEMRHubGameMode::Logout(AController* Exiting)
 
     if (HasAuthority() && PlayerState)
     {
+        const FString ExitingVoterKey = BuildStableHubVoterKey(PlayerState);
+        if (!ExitingVoterKey.IsEmpty())
+        {
+            VoteIndexByVoterId.Remove(ExitingVoterKey);
+        }
+
         RemovePendingPlayerState(PlayerState);
         if (AEMRHubGameState* HubGameState = GetHubGameState())
         {
@@ -214,6 +225,7 @@ void AEMRHubGameMode::Logout(AController* Exiting)
     }
 
     Super::Logout(Exiting);
+    RefreshHubUpgradeVoteParticipationState();
 }
 
 
@@ -602,7 +614,6 @@ void AEMRHubGameMode::StartHubUpgradeVote(UEMRNightShiftDefinition* SelectedNigh
 
     PendingNightShiftSelectionForVote = SelectedNightShift;
     VoteIndexByVoterId.Reset();
-    bHubUpgradeVoteTimerAccelerated = false;
     GetWorldTimerManager().ClearTimer(HubUpgradeVoteTimerHandle);
 
     TArray<UEMRRunUpgradeDefinition*> LoadedUpgrades;
@@ -872,10 +883,14 @@ void AEMRHubGameMode::StartHubUpgradeVote(UEMRNightShiftDefinition* SelectedNigh
     VoteState.VoteEndServerTimeSeconds = RunGS->GetServerWorldTimeSeconds() + FMath::Max(HubUpgradeVoteDurationSeconds, 1.0f);
     VoteState.bVoteActive = true;
     VoteState.WinningOfferIndex = INDEX_NONE;
+    VoteState.RequiredVoterCount = 0;
+    VoteState.SubmittedVoterCount = 0;
+    VoteState.bAllConnectedPlayersVoted = false;
 
     RunGS->SetHubUpgradeVoteState(VoteState);
     RunGS->SetHubDecisionStage(EEMRHubDecisionStage::UpgradeVoting);
     RunGS->SetNightShiftSelectionLocked(true);
+    RefreshHubUpgradeVoteParticipationState();
 
     UE_LOG(
         LogTemp,
@@ -924,6 +939,9 @@ void AEMRHubGameMode::HandleHubUpgradeVoteTimerExpired()
     VoteState.bVoteActive = false;
     VoteState.WinningOfferIndex = WinningOfferIndex;
     VoteState.VoteCounts = ActiveVoteCounts;
+    VoteState.RequiredVoterCount = 0;
+    VoteState.SubmittedVoterCount = 0;
+    VoteState.bAllConnectedPlayersVoted = false;
     RunGS->SetHubUpgradeVoteState(VoteState);
 
     UE_LOG(
@@ -1029,7 +1047,7 @@ void AEMRHubGameMode::CastOrUpdateUpgradeVote(APlayerState* VoterState, int32 Of
     FEMRHubUpgradeVoteState UpdatedState = CurrentState;
     UpdatedState.VoteCounts = ActiveVoteCounts;
     RunGS->SetHubUpgradeVoteState(UpdatedState);
-    TryAccelerateHubUpgradeVoteTimerIfAllConnectedPlayersVoted();
+    RefreshHubUpgradeVoteParticipationState();
 
     UE_LOG(
         LogTemp,
@@ -1189,9 +1207,9 @@ bool AEMRHubGameMode::CollectRunUpgradeOptionsForTests(TArray<FEMRDeveloperToolU
     return true;
 }
 
-void AEMRHubGameMode::TryAccelerateHubUpgradeVoteTimerIfAllConnectedPlayersVoted()
+void AEMRHubGameMode::RefreshHubUpgradeVoteParticipationState()
 {
-    if (!HasAuthority() || bHubUpgradeVoteTimerAccelerated)
+    if (!HasAuthority())
     {
         return;
     }
@@ -1202,14 +1220,42 @@ void AEMRHubGameMode::TryAccelerateHubUpgradeVoteTimerIfAllConnectedPlayersVoted
         return;
     }
 
-    const FEMRHubUpgradeVoteState CurrentState = RunGS->GetHubUpgradeVoteState();
-    if (!CurrentState.bVoteActive || !GetWorldTimerManager().IsTimerActive(HubUpgradeVoteTimerHandle))
+    FEMRHubUpgradeVoteState VoteState = RunGS->GetHubUpgradeVoteState();
+    if (!VoteState.bVoteActive)
     {
         return;
     }
 
-    int32 ConnectedPlayerCount = 0;
-    int32 ConnectedVotedCount = 0;
+    int32 RequiredVoterCount = 0;
+    int32 SubmittedVoterCount = 0;
+    RecomputeHubUpgradeVoteParticipationCounts(RequiredVoterCount, SubmittedVoterCount);
+
+    const bool bAllConnectedPlayersVoted = RequiredVoterCount > 0 && SubmittedVoterCount >= RequiredVoterCount;
+    const bool bChanged = VoteState.RequiredVoterCount != RequiredVoterCount
+        || VoteState.SubmittedVoterCount != SubmittedVoterCount
+        || VoteState.bAllConnectedPlayersVoted != bAllConnectedPlayersVoted;
+    if (!bChanged)
+    {
+        return;
+    }
+
+    VoteState.RequiredVoterCount = RequiredVoterCount;
+    VoteState.SubmittedVoterCount = SubmittedVoterCount;
+    VoteState.bAllConnectedPlayersVoted = bAllConnectedPlayersVoted;
+    RunGS->SetHubUpgradeVoteState(VoteState);
+}
+
+void AEMRHubGameMode::RecomputeHubUpgradeVoteParticipationCounts(int32& OutRequiredVoterCount, int32& OutSubmittedVoterCount) const
+{
+    OutRequiredVoterCount = 0;
+    OutSubmittedVoterCount = 0;
+
+    const AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        return;
+    }
+
     for (const APlayerState* PlayerState : RunGS->PlayerArray)
     {
         const FString VoterKey = BuildStableHubVoterKey(PlayerState);
@@ -1218,50 +1264,75 @@ void AEMRHubGameMode::TryAccelerateHubUpgradeVoteTimerIfAllConnectedPlayersVoted
             continue;
         }
 
-        ++ConnectedPlayerCount;
+        ++OutRequiredVoterCount;
         if (VoteIndexByVoterId.Contains(VoterKey))
         {
-            ++ConnectedVotedCount;
+            ++OutSubmittedVoterCount;
         }
     }
+}
 
-    if (ConnectedPlayerCount <= 0 || ConnectedVotedCount < ConnectedPlayerCount)
+bool AEMRHubGameMode::CanStartHubUpgradeVoteNow() const
+{
+    const AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        return false;
+    }
+
+    const FEMRHubUpgradeVoteState& VoteState = RunGS->GetHubUpgradeVoteState();
+    return VoteState.bVoteActive
+        && VoteState.bAllConnectedPlayersVoted
+        && VoteState.RequiredVoterCount > 0
+        && VoteState.SubmittedVoterCount >= VoteState.RequiredVoterCount;
+}
+
+void AEMRHubGameMode::RequestStartHubUpgradeVoteNow(APlayerState* RequestingPlayerState)
+{
+    if (!HasAuthority() || !RequestingPlayerState)
     {
         return;
     }
 
-    const float CurrentRemainingSeconds = GetWorldTimerManager().GetTimerRemaining(HubUpgradeVoteTimerHandle);
-    if (!FMath::IsFinite(CurrentRemainingSeconds) || CurrentRemainingSeconds <= KINDA_SMALL_NUMBER)
+    AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
     {
         return;
     }
 
-    const float NewRemainingSeconds = FMath::Max(CurrentRemainingSeconds * 0.5f, 0.1f);
-    if (NewRemainingSeconds >= CurrentRemainingSeconds - KINDA_SMALL_NUMBER)
+    if (RunGS->GetHubDecisionStage() != EEMRHubDecisionStage::UpgradeVoting)
     {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s RequestStartHubUpgradeVoteNow rejected: wrong stage=%d requestor=%s"),
+            HubGameModeUpgradesFlowLogPrefix,
+            static_cast<int32>(RunGS->GetHubDecisionStage()),
+            *GetNameSafe(RequestingPlayerState));
         return;
     }
 
-    GetWorldTimerManager().ClearTimer(HubUpgradeVoteTimerHandle);
-    GetWorldTimerManager().SetTimer(
-        HubUpgradeVoteTimerHandle,
-        this,
-        &ThisClass::HandleHubUpgradeVoteTimerExpired,
-        NewRemainingSeconds,
-        false);
-    bHubUpgradeVoteTimerAccelerated = true;
-
-    FEMRHubUpgradeVoteState UpdatedState = CurrentState;
-    UpdatedState.VoteEndServerTimeSeconds = RunGS->GetServerWorldTimeSeconds() + NewRemainingSeconds;
-    RunGS->SetHubUpgradeVoteState(UpdatedState);
+    RefreshHubUpgradeVoteParticipationState();
+    if (!CanStartHubUpgradeVoteNow())
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("%s RequestStartHubUpgradeVoteNow rejected: not all connected players voted requestor=%s"),
+            HubGameModeUpgradesFlowLogPrefix,
+            *GetNameSafe(RequestingPlayerState));
+        return;
+    }
 
     UE_LOG(
         LogTemp,
         Warning,
-        TEXT("%s Hub upgrade vote timer accelerated (all players voted). Connected=%d NewRemaining=%.2f"),
+        TEXT("%s RequestStartHubUpgradeVoteNow accepted requestor=%s"),
         HubGameModeUpgradesFlowLogPrefix,
-        ConnectedPlayerCount,
-        NewRemainingSeconds);
+        *GetNameSafe(RequestingPlayerState));
+
+    GetWorldTimerManager().ClearTimer(HubUpgradeVoteTimerHandle);
+    HandleHubUpgradeVoteTimerExpired();
 }
 
 int32 AEMRHubGameMode::ResolveWinningUpgradeOfferIndex() const
@@ -1396,7 +1467,6 @@ void AEMRHubGameMode::ApplyWinningUpgradeAndStartNightShift()
     PendingNightShiftSelectionForVote = nullptr;
     VoteIndexByVoterId.Reset();
     ActiveVoteCounts.Reset();
-    bHubUpgradeVoteTimerAccelerated = false;
 
     if (NightShiftToStart)
     {

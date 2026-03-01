@@ -45,6 +45,7 @@ public:
     void StartNightShiftFromSelection(UEMRNightShiftDefinition* SelectedNightShift);
 
     void CastOrUpdateUpgradeVote(APlayerState* VoterState, int32 OfferIndex);
+    void RequestStartHubUpgradeVoteNow(APlayerState* RequestingPlayerState);
     bool RerollActiveHubUpgradeVoteOffersForTests(FString& OutMessage);
     bool ApplySpecificRunUpgradeForTests(FGameplayTag UpgradeTag, FString& OutMessage);
     bool CollectRunUpgradeOptionsForTests(TArray<FEMRDeveloperToolUpgradeOption>& OutOptions, FString& OutMessage) const;
@@ -67,7 +68,9 @@ protected:
     void StartHubUpgradeVote(UEMRNightShiftDefinition* SelectedNightShift);
     void HandleHubUpgradeVoteTimerExpired();
     int32 ResolveWinningUpgradeOfferIndex() const;
-    void TryAccelerateHubUpgradeVoteTimerIfAllConnectedPlayersVoted();
+    void RefreshHubUpgradeVoteParticipationState();
+    void RecomputeHubUpgradeVoteParticipationCounts(int32& OutRequiredVoterCount, int32& OutSubmittedVoterCount) const;
+    bool CanStartHubUpgradeVoteNow() const;
     void ApplyWinningUpgradeAndStartNightShift();
     FString BuildStableHubVoterKey(const APlayerState* VoterState) const;
 
@@ -145,6 +148,5 @@ private:
     FTimerHandle EndSessionReturnTimerHandle;
     FTimerHandle HubUpgradeVoteTimerHandle;
     bool bEndSessionReturnPending = false;
-    bool bHubUpgradeVoteTimerAccelerated = false;
 };
 

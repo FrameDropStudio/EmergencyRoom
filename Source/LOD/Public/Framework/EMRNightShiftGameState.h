@@ -103,6 +103,15 @@ struct FEMRHubUpgradeVoteState
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|Hub|UpgradeVote")
     int32 WinningOfferIndex = INDEX_NONE;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Hub|UpgradeVote")
+    int32 RequiredVoterCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Hub|UpgradeVote")
+    int32 SubmittedVoterCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Hub|UpgradeVote")
+    bool bAllConnectedPlayersVoted = false;
 };
 
 UENUM(BlueprintType)

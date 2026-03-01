@@ -5,6 +5,7 @@
 #include "Data/EMRRunUpgradeDefinition.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "TimerManager.h"
+#include "UI/Frontend/Core/EMRFrontendCommonButtonBase.h"
 #include "UI/Frontend/Core/EMRFrontendCommonListEntryWidgetBase.h"
 #include "UI/Frontend/Core/EMRFrontendCommonListView.h"
 #include "UI/Hub/EMRCommonHubUpgradeListDataObject.h"
@@ -35,6 +36,12 @@ void UEMRCommonHubUpgradeVoteWidget::NativeConstruct()
         CommonListView_Upgrades->OnItemSelectionChanged().AddUObject(this, &ThisClass::HandleSelectionChanged);
     }
 
+    if (CommonButton_Start)
+    {
+        CommonButton_Start->OnClicked().RemoveAll(this);
+        CommonButton_Start->OnClicked().AddUObject(this, &ThisClass::HandleStartClicked);
+    }
+
     RefreshUpgradeOffers();
     BindToGameStateUpdates();
 }
@@ -44,6 +51,11 @@ void UEMRCommonHubUpgradeVoteWidget::NativeDestruct()
     if (CommonListView_Upgrades)
     {
         CommonListView_Upgrades->OnItemSelectionChanged().RemoveAll(this);
+    }
+
+    if (CommonButton_Start)
+    {
+        CommonButton_Start->OnClicked().RemoveAll(this);
     }
 
     UnbindFromGameStateUpdates();
@@ -232,6 +244,14 @@ void UEMRCommonHubUpgradeVoteWidget::HandleSelectionChanged(UObject* SelectedIte
     }
 }
 
+void UEMRCommonHubUpgradeVoteWidget::HandleStartClicked()
+{
+    if (AEMRPlayerController* OwningPC = GetOwningPlayer<AEMRPlayerController>())
+    {
+        OwningPC->Server_RequestStartHubUpgradeVoteNow();
+    }
+}
+
 void UEMRCommonHubUpgradeVoteWidget::OnListViewItemHoveredChanged(UObject* InHoveredItem, bool bWasHovered)
 {
     if (!InHoveredItem || !CommonListView_Upgrades)
@@ -264,6 +284,7 @@ void UEMRCommonHubUpgradeVoteWidget::UpdateCountdownUI()
         : ResolveNightShiftGameState();
     if (!RunGS)
     {
+        UpdateStartButtonState();
         return;
     }
 
@@ -297,4 +318,30 @@ void UEMRCommonHubUpgradeVoteWidget::UpdateCountdownUI()
     }
 
     BP_OnVoteStateChanged(VoteState.bVoteActive, RemainingSeconds, VoteState.WinningOfferIndex);
+    UpdateStartButtonState();
+}
+
+void UEMRCommonHubUpgradeVoteWidget::UpdateStartButtonState()
+{
+    bool bCanStartNow = false;
+    int32 SubmittedVoterCount = 0;
+    int32 RequiredVoterCount = 0;
+
+    const AEMRNightShiftGameState* RunGS = CachedNightShiftGameState.IsValid()
+        ? CachedNightShiftGameState.Get()
+        : ResolveNightShiftGameState();
+    if (RunGS)
+    {
+        const FEMRHubUpgradeVoteState& VoteState = RunGS->GetHubUpgradeVoteState();
+        bCanStartNow = VoteState.bVoteActive && VoteState.bAllConnectedPlayersVoted;
+        SubmittedVoterCount = VoteState.SubmittedVoterCount;
+        RequiredVoterCount = VoteState.RequiredVoterCount;
+    }
+
+    if (CommonButton_Start)
+    {
+        CommonButton_Start->SetIsEnabled(bCanStartNow);
+    }
+
+    BP_OnStartAvailabilityChanged(bCanStartNow, SubmittedVoterCount, RequiredVoterCount);
 }
