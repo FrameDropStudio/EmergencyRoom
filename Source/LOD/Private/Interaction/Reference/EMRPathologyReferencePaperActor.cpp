@@ -231,6 +231,17 @@ bool AEMRPathologyReferencePaperActor::CanInteractWithWorldWidgetsWhileCarried_I
     return true;
 }
 
+bool AEMRPathologyReferencePaperActor::IsInteractableEnabled_Implementation() const
+{
+    if (!Super::IsInteractableEnabled_Implementation())
+    {
+        return false;
+    }
+
+    const UEMRCarryableComponent* Carryable = GetCarryableComponent();
+    return !(Carryable && Carryable->IsCarried());
+}
+
 bool AEMRPathologyReferencePaperActor::GetFirstPersonCarryWidgetSettings_Implementation(FEMRFirstPersonCarryWidgetSettings& OutSettings) const
 {
     TSubclassOf<UUserWidget> WidgetClass = PaperWidgetClass;

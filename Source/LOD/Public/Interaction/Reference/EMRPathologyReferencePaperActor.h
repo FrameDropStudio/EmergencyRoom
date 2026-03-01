@@ -23,6 +23,7 @@ class LOD_API AEMRPathologyReferencePaperActor : public AEMRItemActor, public IE
 public:
     AEMRPathologyReferencePaperActor();
     virtual void Tick(float DeltaSeconds) override;
+    virtual bool IsInteractableEnabled_Implementation() const override;
 
     UFUNCTION(BlueprintCallable, Category = "EMR|Reference")
     void SetAnchorTransform(const FTransform& InTransform);
