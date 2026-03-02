@@ -154,7 +154,7 @@ void UEMRMagicBoxSubsystem::UnregisterMagicBox(AEMRMagicBoxActor* MagicBox)
         {
             Patient->OnDestroyed.RemoveDynamic(this, &ThisClass::HandlePatientDestroyed);
             RestorePatientMovementAfterMagicBox(Patient);
-            Patient->SetPatienceDrainSuppressed(false);
+            Patient->SetPatienceDrainSuppressedBySource(EEMRPatienceDrainSuppressor::MagicBox, false);
             UE_LOG(LogTemp, Warning, TEXT("%s Subsystem UnregisterMagicBox resumed patience drain patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient));
             PatientsToRequeue.Add(Patient);
         }
@@ -238,7 +238,7 @@ bool UEMRMagicBoxSubsystem::TryAssignPatient(AEMRPatient* Patient)
 
     MagicBox->AssignToPatient(Patient);
     MagicBox->SetDoorsOpen(false);
-    Patient->SetPatienceDrainSuppressed(true);
+    Patient->SetPatienceDrainSuppressedBySource(EEMRPatienceDrainSuppressor::MagicBox, true);
     UE_LOG(LogTemp, Warning, TEXT("%s Subsystem TryAssignPatient suppressed patience drain patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient));
     UE_LOG(LogTemp, Warning, TEXT("%s Subsystem TryAssignPatient assigned patient=%s box=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient), *GetNameSafe(MagicBox));
 
@@ -547,7 +547,7 @@ void UEMRMagicBoxSubsystem::FinalizeMagicTreatment(AEMRPatient* Patient)
 
     Patient->OnDestroyed.RemoveDynamic(this, &ThisClass::HandlePatientDestroyed);
     RestorePatientMovementAfterMagicBox(Patient);
-    Patient->SetPatienceDrainSuppressed(false);
+    Patient->SetPatienceDrainSuppressedBySource(EEMRPatienceDrainSuppressor::MagicBox, false);
     UE_LOG(LogTemp, Warning, TEXT("%s Subsystem FinalizeMagicTreatment resumed patience drain patient=%s"), MagicBoxFlowLogPrefix, *GetNameSafe(Patient));
 
     TripStates.Remove(Patient);

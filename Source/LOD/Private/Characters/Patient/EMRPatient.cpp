@@ -3,6 +3,11 @@
 namespace
 {
     static constexpr float BasePatienceDrainPerSecond = 1.0f;
+
+    static constexpr uint8 GetPatienceSuppressionSourceMask(const EEMRPatienceDrainSuppressor Source)
+    {
+        return static_cast<uint8>(1u << static_cast<uint8>(Source));
+    }
 }
 
 #include "GAS/EMRAbilitySystemComponent.h"
@@ -625,18 +630,38 @@ void AEMRPatient::RefreshPatienceDrainEffect(float OvertimeMultiplier)
 
 void AEMRPatient::SetPatienceDrainSuppressed(const bool bSuppressed)
 {
+        SetPatienceDrainSuppressedBySource(EEMRPatienceDrainSuppressor::Legacy, bSuppressed);
+}
+
+void AEMRPatient::SetPatienceDrainSuppressedBySource(const EEMRPatienceDrainSuppressor Source, const bool bSuppressed)
+{
         if (!HasAuthority())
         {
                 return;
         }
 
-        if (bPatienceDrainSuppressed == bSuppressed)
+        const uint8 SourceMask = GetPatienceSuppressionSourceMask(Source);
+        const bool bWasSuppressedBySource = (PatienceDrainSuppressionSourceMask & SourceMask) != 0;
+        if (bWasSuppressedBySource == bSuppressed)
         {
                 return;
         }
 
-        bPatienceDrainSuppressed = bSuppressed;
-        RefreshPatienceDrainEffect(CachedPatienceDrainMultiplier);
+        if (bSuppressed)
+        {
+                PatienceDrainSuppressionSourceMask |= SourceMask;
+        }
+        else
+        {
+                PatienceDrainSuppressionSourceMask &= static_cast<uint8>(~SourceMask);
+        }
+
+        const bool bWasSuppressed = bPatienceDrainSuppressed;
+        bPatienceDrainSuppressed = PatienceDrainSuppressionSourceMask != 0;
+        if (bWasSuppressed != bPatienceDrainSuppressed)
+        {
+                RefreshPatienceDrainEffect(CachedPatienceDrainMultiplier);
+        }
 }
 
 void AEMRPatient::PrimeMeshAndAnimationForSpawn()
@@ -758,6 +783,7 @@ void AEMRPatient::ResetForPooling()
         CachedMoneyReward = 0.0f;
         CachedReputationReward = 0.0f;
         bPatienceDrainSuppressed = false;
+        PatienceDrainSuppressionSourceMask = 0;
         CachedPatienceDrainMultiplier = 1.0f;
         ActivePatienceDrainEffectHandle.Invalidate();
         CachedDifficultyTuning.Reset();

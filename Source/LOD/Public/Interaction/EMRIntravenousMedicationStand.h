@@ -261,6 +261,8 @@ private:
     void StartCompletionTimer();
     void HandleCompletionTimer();
     void ClearCompletionTimer();
+    void SetCurrentPatientPatienceDrainSuppressed(bool bSuppressed);
+    void ClearPatienceDrainSuppression();
     void TriggerResultCue(bool bSuccess);
     void PlayBagCue(USoundBase* Sound, AEMRPlayerCharacter* Player) const;
     void StartBagDepletion(float DurationSeconds);
@@ -314,5 +316,6 @@ private:
 
     mutable TWeakObjectPtr<USkeletalMeshComponent> CachedPatientMesh;
     mutable TWeakObjectPtr<const AEMRPatient> CachedPatientMeshOwner;
+    TWeakObjectPtr<AEMRPatient> PatienceDrainSuppressedPatient;
 
 };

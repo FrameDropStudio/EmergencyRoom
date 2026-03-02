@@ -168,6 +168,8 @@ private:
     void HandleTreatmentComplete();
     void PlayBlockedMaskPlacementFeedback(AEMRPlayerCharacter* Player) const;
     void CancelTreatment();
+    void SetCurrentPatientPatienceDrainSuppressed(bool bSuppressed);
+    void ClearPatienceDrainSuppression();
     bool IsMaskPlacementValid(const USkeletalMeshComponent* PatientMesh, const FHitResult& HitResult) const;
     bool DoesPatientNeedOxygen(const AEMRPatient* Patient) const;
     bool IsPatientLeaving(const AEMRPatient* Patient) const;
@@ -184,6 +186,9 @@ private:
 
     UPROPERTY(Transient)
     bool bHasCachedMoverRelativeOffset = false;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRPatient> PatienceDrainSuppressedPatient;
 
     FTimerHandle TreatmentTimerHandle;
     float CachedMoverMaxWalkSpeed = 0.0f;

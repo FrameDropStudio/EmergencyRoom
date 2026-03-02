@@ -1254,6 +1254,8 @@ void AEMRIntravenousMedicationStand::StartCompletionTimer()
         return;
     }
 
+    SetCurrentPatientPatienceDrainSuppressed(true);
+
     float DelaySeconds = 0.0f;
     if (const AEMRNightShiftGameState* NightShiftState = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr)
     {
@@ -1310,12 +1312,58 @@ void AEMRIntravenousMedicationStand::ClearCompletionTimer()
         return;
     }
 
+    ClearPatienceDrainSuppression();
+
     if (CompletionTimer.IsValid())
     {
         GetWorldTimerManager().ClearTimer(CompletionTimer);
     }
 
     bCompletionPending = false;
+}
+
+void AEMRIntravenousMedicationStand::SetCurrentPatientPatienceDrainSuppressed(const bool bSuppressed)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (!bSuppressed)
+    {
+        ClearPatienceDrainSuppression();
+        return;
+    }
+
+    AEMRPatient* Patient = CurrentPatient;
+    if (!Patient)
+    {
+        return;
+    }
+
+    if (PatienceDrainSuppressedPatient.IsValid() && PatienceDrainSuppressedPatient.Get() != Patient)
+    {
+        PatienceDrainSuppressedPatient->SetPatienceDrainSuppressedBySource(EEMRPatienceDrainSuppressor::IntravenousTreatment, false);
+        PatienceDrainSuppressedPatient.Reset();
+    }
+
+    Patient->SetPatienceDrainSuppressedBySource(EEMRPatienceDrainSuppressor::IntravenousTreatment, true);
+    PatienceDrainSuppressedPatient = Patient;
+}
+
+void AEMRIntravenousMedicationStand::ClearPatienceDrainSuppression()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (PatienceDrainSuppressedPatient.IsValid())
+    {
+        PatienceDrainSuppressedPatient->SetPatienceDrainSuppressedBySource(EEMRPatienceDrainSuppressor::IntravenousTreatment, false);
+    }
+
+    PatienceDrainSuppressedPatient.Reset();
 }
 
 void AEMRIntravenousMedicationStand::TriggerResultCue(bool bSuccess)

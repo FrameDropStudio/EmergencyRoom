@@ -612,6 +612,7 @@ bool AEMROxygenMachine::TryAttachMaskToPatient(AEMRPlayerCharacter* Player, AEMR
 
     MaskActor->AttachToPatient(PatientMesh, PatientMaskSocketName, MaskAttachOffset);
     CurrentPatient = Patient;
+    SetCurrentPatientPatienceDrainSuppressed(true);
     SetTreatmentActive(true);
     StartTreatmentTimer();
     OXY_LOG("TryAttachMaskToPatient: Success. Player=%s Patient=%s Mask=%s.",
@@ -801,6 +802,7 @@ void AEMROxygenMachine::HandleTreatmentComplete()
     TreatmentSubsystem->CompleteTreatmentForPatient(CurrentPatient, EMRTags::Abilities::Treatment::Oxygen, true);
 
     Multicast_PlayTreatmentCompletedSound();
+    SetCurrentPatientPatienceDrainSuppressed(false);
     SetTreatmentActive(false);
     CurrentPatient = nullptr;
     ClearTreatmentTimer();
@@ -830,6 +832,8 @@ void AEMROxygenMachine::CancelTreatment()
         return;
     }
 
+    ClearPatienceDrainSuppression();
+
     SetTreatmentActive(false);
     CurrentPatient = nullptr;
     ClearTreatmentTimer();
@@ -840,6 +844,50 @@ void AEMROxygenMachine::CancelTreatment()
     }
 
     ForceNetUpdate();
+}
+
+void AEMROxygenMachine::SetCurrentPatientPatienceDrainSuppressed(const bool bSuppressed)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (!bSuppressed)
+    {
+        ClearPatienceDrainSuppression();
+        return;
+    }
+
+    AEMRPatient* Patient = CurrentPatient;
+    if (!Patient)
+    {
+        return;
+    }
+
+    if (PatienceDrainSuppressedPatient.IsValid() && PatienceDrainSuppressedPatient.Get() != Patient)
+    {
+        PatienceDrainSuppressedPatient->SetPatienceDrainSuppressedBySource(EEMRPatienceDrainSuppressor::OxygenTreatment, false);
+        PatienceDrainSuppressedPatient.Reset();
+    }
+
+    Patient->SetPatienceDrainSuppressedBySource(EEMRPatienceDrainSuppressor::OxygenTreatment, true);
+    PatienceDrainSuppressedPatient = Patient;
+}
+
+void AEMROxygenMachine::ClearPatienceDrainSuppression()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (PatienceDrainSuppressedPatient.IsValid())
+    {
+        PatienceDrainSuppressedPatient->SetPatienceDrainSuppressedBySource(EEMRPatienceDrainSuppressor::OxygenTreatment, false);
+    }
+
+    PatienceDrainSuppressedPatient.Reset();
 }
 
 void AEMROxygenMachine::SetTreatmentActive(bool bNewActive)

@@ -19,6 +19,15 @@ class UStaticMesh;
 class UStaticMeshComponent;
 class AEMRBaseMachine;
 
+UENUM()
+enum class EEMRPatienceDrainSuppressor : uint8
+{
+    Legacy = 0,
+    MagicBox,
+    OxygenTreatment,
+    IntravenousTreatment,
+};
+
 UCLASS()
 class AEMRPatient : public ACharacter, public IAbilitySystemInterface, public IEMRInteractableInterface, public IEMRSeatedAnimationInterface
 {
@@ -66,6 +75,7 @@ public:
     /** (Server) Applies or refreshes the patience drain effect with the provided overtime multiplier. */
     void RefreshPatienceDrainEffect(float OvertimeMultiplier);
     void SetPatienceDrainSuppressed(bool bSuppressed);
+    void SetPatienceDrainSuppressedBySource(EEMRPatienceDrainSuppressor Source, bool bSuppressed);
     bool IsPatienceDrainSuppressed() const { return bPatienceDrainSuppressed; }
 
     /** Prepares skeletal mesh/animation state while the patient is still hidden for staged reveal. */
@@ -221,6 +231,7 @@ private:
 
     FActiveGameplayEffectHandle ActivePatienceDrainEffectHandle;
     bool bPatienceDrainSuppressed = false;
+    uint8 PatienceDrainSuppressionSourceMask = 0;
     float CachedPatienceDrainMultiplier = 1.0f;
 
     FDelegateHandle PatienceChangeDelegateHandle;
