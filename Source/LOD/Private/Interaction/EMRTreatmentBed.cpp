@@ -105,11 +105,6 @@ void AEMRTreatmentBed::BeginPlay()
             PatientFolder->ClearAssignedPatient();
         }
     }
-    else if (bUsesUpgradeGate)
-    {
-        bTreatmentBedEnabledByUpgrade = false;
-    }
-
     ApplyTreatmentBedEnabledState();
 }
 
