@@ -24,6 +24,7 @@ public:
 
 	virtual void ApplySettings(bool bCheckForCommandLineOverrides) override;
 	virtual void ApplyNonResolutionSettings() override;
+	virtual void ApplyHardwareBenchmarkResults() override;
 	virtual void SetOverallScalabilityLevel(int32 Value) override;
 	virtual int32 GetOverallScalabilityLevel() const override;
 
@@ -141,6 +142,12 @@ public:
 	void SetMotionBlurEnabled(bool bInMotionBlurEnabled) { bMotionBlurEnabled = bInMotionBlurEnabled; }
 
 	UFUNCTION()
+	bool GetRayTracingEnabled() const;
+
+	UFUNCTION()
+	void SetRayTracingEnabled(bool bInRayTracingEnabled);
+
+	UFUNCTION()
 	FString GetUpscaler() const;
 
 	UFUNCTION()
@@ -218,6 +225,8 @@ private:
 	void ApplyColorBlindMode();
 	void ApplyFieldOfView();
 	void ApplyMotionBlur();
+	void ApplyRayTracingSettings();
+	void ApplyRayTracingBenchmarkDefaultIfNeeded();
 	void ApplyUpscalerSettings();
 	void ApplyNVIDIAReflexSettings();
 	void ApplySoundMix();
@@ -290,6 +299,12 @@ private:
 
 	UPROPERTY(Config)
 	bool bMotionBlurEnabled;
+
+	UPROPERTY(Config)
+	bool bRayTracingEnabled = false;
+
+	UPROPERTY(Config)
+	bool bRayTracingBenchmarkDefaultInitialized = false;
 
 	UPROPERTY(Config)
 	FString Upscaler;

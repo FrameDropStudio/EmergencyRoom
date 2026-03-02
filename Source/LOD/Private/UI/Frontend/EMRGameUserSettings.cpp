@@ -19,6 +19,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/App.h"
 #include "ProximityVoiceLocalPlayerSubsystem.h"
+#include "RenderUtils.h"
 #include "Sound/SoundClass.h"
 #include "Sound/SoundMix.h"
 #include "StreamlineLibraryDLSSG.h"
@@ -180,6 +181,17 @@ namespace
 	bool IsNVIDIAReflexRuntimeAvailable()
 	{
 		return IsEngineFeatureQueryReady() && UStreamlineLibraryReflex::QueryReflexSupport() == EStreamlineFeatureSupport::Supported;
+	}
+
+	bool IsRayTracingRuntimeAvailable()
+	{
+		const IConsoleVariable* RuntimeRayTracingVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.RayTracing.Enable"));
+		if (!IsEngineFeatureQueryReady() || RuntimeRayTracingVar == nullptr)
+		{
+			return false;
+		}
+
+		return IsRayTracingAllowed() && IsRayTracingEnableOnDemandSupported();
 	}
 
 	bool TryUpscalerQualityTokenToDLSSMode(const FString& Token, UDLSSMode& OutMode)
@@ -600,6 +612,8 @@ UEMRGameUserSettings::UEMRGameUserSettings()
 	,bUseHDRAudio(false)
 	,FieldOfView(90.f)
 	,bMotionBlurEnabled(true)
+	,bRayTracingEnabled(false)
+	,bRayTracingBenchmarkDefaultInitialized(false)
 	,bFrameGenerationEnabled(false)
 	,MouseSensitivity(1.f)
 	,bMouseInvertX(false)
@@ -635,6 +649,15 @@ UEMRGameUserSettings* UEMRGameUserSettings::Get()
 void UEMRGameUserSettings::ApplySettings(bool bCheckForCommandLineOverrides)
 {
 	Super::ApplySettings(bCheckForCommandLineOverrides);
+}
+
+void UEMRGameUserSettings::ApplyHardwareBenchmarkResults()
+{
+	Super::ApplyHardwareBenchmarkResults();
+	ApplyScalabilityRuntimePolicy(*this, ResolveEffectiveScalabilityLevel(*this));
+	ApplyRayTracingBenchmarkDefaultIfNeeded();
+	ApplyRayTracingSettings();
+	SaveSettings();
 }
 
 void UEMRGameUserSettings::ApplyImmediateSettingByDataID(const FName& DataID)
@@ -702,6 +725,7 @@ void UEMRGameUserSettings::ApplyImmediateSettingByDataID(const FName& DataID)
 
 	if (IsID(TEXT("Upscaler")) ||
 		IsID(TEXT("UpscalerQuality")) ||
+		IsID(TEXT("RayTracing")) ||
 		IsID(TEXT("FrameGeneration")) ||
 		IsID(TEXT("NVIDIAReflex")))
 	{
@@ -768,6 +792,12 @@ void UEMRGameUserSettings::ApplyNonResolutionSettings()
 
 	ApplyGameplaySettings();
 	ApplyAudioSettings();
+	const bool bWasRayTracingBenchmarkDefaultInitialized = bRayTracingBenchmarkDefaultInitialized;
+	ApplyRayTracingBenchmarkDefaultIfNeeded();
+	if (!bWasRayTracingBenchmarkDefaultInitialized && bRayTracingBenchmarkDefaultInitialized)
+	{
+		SaveSettings();
+	}
 	ApplyVideoSettings();
 	ApplyControlSettings();
 }
@@ -865,6 +895,16 @@ void UEMRGameUserSettings::SetCurrentDisplayGamma(float InNewDisplayGamma)
 void UEMRGameUserSettings::SetFieldOfView(float InFieldOfView)
 {
 	FieldOfView = FMath::Clamp(InFieldOfView, 60.0f, 120.0f);
+}
+
+bool UEMRGameUserSettings::GetRayTracingEnabled() const
+{
+	return bRayTracingEnabled && IsRayTracingRuntimeAvailable();
+}
+
+void UEMRGameUserSettings::SetRayTracingEnabled(bool bInRayTracingEnabled)
+{
+	bRayTracingEnabled = bInRayTracingEnabled && IsRayTracingRuntimeAvailable();
 }
 
 FString UEMRGameUserSettings::GetUpscaler() const
@@ -1093,6 +1133,7 @@ void UEMRGameUserSettings::ApplyVideoSettings()
 {
 	ApplyFieldOfView();
 	ApplyMotionBlur();
+	ApplyRayTracingSettings();
 	ApplyUpscalerSettings();
 	ApplyNVIDIAReflexSettings();
 	LogUpscalerDiagnostics(*this, TEXT("ApplyVideoSettings"));
@@ -1267,6 +1308,46 @@ void UEMRGameUserSettings::ApplyMotionBlur()
 	{
 		MotionBlurVar->Set(bMotionBlurEnabled ? 1 : 0, ECVF_SetByGameSetting);
 	}
+}
+
+void UEMRGameUserSettings::ApplyRayTracingSettings()
+{
+	IConsoleVariable* RuntimeRayTracingVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.RayTracing.Enable"));
+	if (!RuntimeRayTracingVar)
+	{
+		bRayTracingEnabled = false;
+		return;
+	}
+
+	if (!IsRayTracingRuntimeAvailable())
+	{
+		bRayTracingEnabled = false;
+		RuntimeRayTracingVar->Set(0, ECVF_SetByGameSetting);
+		return;
+	}
+
+	RuntimeRayTracingVar->Set(bRayTracingEnabled ? 1 : 0, ECVF_SetByGameSetting);
+}
+
+void UEMRGameUserSettings::ApplyRayTracingBenchmarkDefaultIfNeeded()
+{
+	if (bRayTracingBenchmarkDefaultInitialized)
+	{
+		return;
+	}
+
+	const bool bHasBenchmarkResults = GetLastCPUBenchmarkResult() >= 0.0f && GetLastGPUBenchmarkResult() >= 0.0f;
+	if (!bHasBenchmarkResults)
+	{
+		return;
+	}
+
+	if (ResolveEffectiveScalabilityLevel(*this) <= 1)
+	{
+		bRayTracingEnabled = false;
+	}
+
+	bRayTracingBenchmarkDefaultInitialized = true;
 }
 
 void UEMRGameUserSettings::ApplyUpscalerSettings()

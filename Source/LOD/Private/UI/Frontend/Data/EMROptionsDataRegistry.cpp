@@ -12,6 +12,7 @@
 #include "Internationalization/Culture.h"
 #include "Misc/App.h"
 #include "ProximityVoiceLocalPlayerSubsystem.h"
+#include "RenderUtils.h"
 #include "StreamlineLibraryDLSSG.h"
 #include "StreamlineLibraryReflex.h"
 #include "UI/Frontend/EMRGameUserSettings.h"
@@ -91,6 +92,17 @@ namespace EMROptionsDataRegistryPrivate
 	bool IsNVIDIAReflexRuntimeAvailable()
 	{
 		return IsEngineFeatureQueryReady() && UStreamlineLibraryReflex::QueryReflexSupport() == EStreamlineFeatureSupport::Supported;
+	}
+
+	bool IsRayTracingRuntimeAvailable()
+	{
+		const IConsoleVariable* RuntimeRayTracingVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.RayTracing.Enable"));
+		if (!IsEngineFeatureQueryReady() || RuntimeRayTracingVar == nullptr)
+		{
+			return false;
+		}
+
+		return IsRayTracingAllowed() && IsRayTracingEnableOnDemandSupported();
 	}
 
 	FString GetCurrentUpscalerSelection()
@@ -178,6 +190,7 @@ namespace EMROptionsDataRegistryPrivate
 #define IsDLSSUpscalerRuntimeAvailable EMROptionsDataRegistryPrivate::IsDLSSUpscalerRuntimeAvailable
 #define IsDLSSFrameGenerationRuntimeAvailable EMROptionsDataRegistryPrivate::IsDLSSFrameGenerationRuntimeAvailable
 #define IsNVIDIAReflexRuntimeAvailable EMROptionsDataRegistryPrivate::IsNVIDIAReflexRuntimeAvailable
+#define IsRayTracingRuntimeAvailable EMROptionsDataRegistryPrivate::IsRayTracingRuntimeAvailable
 #define GetCurrentUpscalerSelection EMROptionsDataRegistryPrivate::GetCurrentUpscalerSelection
 #define PopulateDLSSQualityOptions EMROptionsDataRegistryPrivate::PopulateDLSSQualityOptions
 #define PopulateFSRQualityOptions EMROptionsDataRegistryPrivate::PopulateFSRQualityOptions
@@ -577,6 +590,33 @@ void UEMROptionsDataRegistry::InitVideoCollectionTab()
 			CachedOverallQuality = OverallQuality;
 			
 			GraphicsCategoryCollection->AddChildListData(OverallQuality);
+		}
+
+		// Ray Tracing
+		{
+			UEMRListDataObjectStringBool* RayTracing = NewObject<UEMRListDataObjectStringBool>();
+			if (!RayTracing) return;
+
+			RayTracing->SetDataID(FName("RayTracing"));
+			RayTracing->SetDataDisplayName(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.RayTracing.Name"));
+			RayTracing->SetDescriptionRichText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.RayTracing.Description"));
+			RayTracing->OverrideTrueDisplayText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.RayTracing.On"));
+			RayTracing->OverrideFalseDisplayText(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.RayTracing.Off"));
+			RayTracing->SetFalseAsDefaultValue();
+			RayTracing->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetRayTracingEnabled));
+			RayTracing->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetRayTracingEnabled));
+			RayTracing->SetShouldApplySettingsImmediately(true);
+
+			FOptionsDataEditConditionDescriptor RayTracingSupportCondition;
+			RayTracingSupportCondition.SetEditConditionFunction([]()->bool
+			{
+				return IsRayTracingRuntimeAvailable();
+			});
+			RayTracingSupportCondition.SetDisabledRichReason(GetLocalizedText(UIStringTableId, "UI.Options.Tab.Video.Category.Graphics.RayTracing.DisabledReason"));
+			RayTracingSupportCondition.SetDisabledForcedStringValue(TEXT("False"));
+			RayTracing->AddEditCondition(RayTracingSupportCondition);
+
+			GraphicsCategoryCollection->AddChildListData(RayTracing);
 		}
 		
 		// Upscaler
@@ -1404,6 +1444,7 @@ void UEMROptionsDataRegistry::FindChildListDataRecursively(UEMRListDataObjectBas
 #undef IsDLSSUpscalerRuntimeAvailable
 #undef IsFSRFrameGenerationRuntimeAvailable
 #undef IsFSRUpscalerRuntimeAvailable
+#undef IsRayTracingRuntimeAvailable
 #undef HasConsoleVariable
 #undef IsEngineFeatureQueryReady
 #undef EqualsNoCase
