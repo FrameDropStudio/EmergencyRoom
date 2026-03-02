@@ -59,6 +59,9 @@ public:
 	bool IsInviteCodeValid(const FString& Code) const;
 
 	UFUNCTION(BlueprintCallable, Category = "Lobby|InviteCode")
+	bool GetCurrentSessionInviteCode(FString& OutCode) const;
+
+	UFUNCTION(BlueprintCallable, Category = "Lobby|InviteCode")
 	bool UpdateSessionInviteCode(const FString& Code);
 
 	UFUNCTION(BlueprintCallable, Category = "Lobby|InviteCode")

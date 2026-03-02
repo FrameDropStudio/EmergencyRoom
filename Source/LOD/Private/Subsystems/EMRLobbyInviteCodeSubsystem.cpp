@@ -123,6 +123,44 @@ bool UEMRLobbyInviteCodeSubsystem::IsInviteCodeValid(const FString& Code) const
 	return true;
 }
 
+bool UEMRLobbyInviteCodeSubsystem::GetCurrentSessionInviteCode(FString& OutCode) const
+{
+	OutCode.Reset();
+
+	IOnlineSubsystem* Subsystem = Online::GetSubsystem(GetWorld());
+	if (!Subsystem)
+	{
+		return false;
+	}
+
+	IOnlineSessionPtr SessionInterface = Subsystem->GetSessionInterface();
+	if (!SessionInterface.IsValid())
+	{
+		return false;
+	}
+
+	FOnlineSessionSettings* SessionSettings = SessionInterface->GetSessionSettings(GetLobbySessionName());
+	if (!SessionSettings)
+	{
+		return false;
+	}
+
+	FString FoundCode;
+	if (!SessionSettings->Get(LobbyInviteCodeSessionKey, FoundCode))
+	{
+		return false;
+	}
+
+	FoundCode = FoundCode.TrimStartAndEnd();
+	if (!IsInviteCodeValid(FoundCode))
+	{
+		return false;
+	}
+
+	OutCode = MoveTemp(FoundCode);
+	return true;
+}
+
 bool UEMRLobbyInviteCodeSubsystem::UpdateSessionInviteCode(const FString& Code)
 {
 	const FString TrimmedCode = Code.TrimStartAndEnd();

@@ -1,0 +1,289 @@
+{
+	"ok": true,
+	"asset_path": "/Game/EmergencyRoom/UI/Gameplay/WBP_CAW_GameMenu.WBP_CAW_GameMenu",
+	"blueprint_name": "WBP_CAW_GameMenu",
+	"generated_class": "WBP_CAW_GameMenu_C",
+	"tree_owning_class": "WBP_CAW_GameMenu_C",
+	"declared_binding_count": 0,
+	"declared_animation_count": 0,
+	"stats":
+	{
+		"total_widgets": 15,
+		"panel_widgets": 7,
+		"text_widgets": 2,
+		"image_widgets": 0,
+		"progress_bars": 0,
+		"sliders": 0,
+		"spacers": 0,
+		"size_boxes": 1,
+		"scroll_boxes": 0,
+		"list_views": 1,
+		"invalidation_boxes": 0,
+		"retainer_boxes": 0,
+		"max_depth": 4
+	},
+	"tree":
+	{
+		"depth": 0,
+		"name": "Overlay_0",
+		"class": "Overlay",
+		"visibility": "SelfHitTestInvisible",
+		"is_volatile": false,
+		"render_opacity": 1,
+		"clipping": "Inherit",
+		"child_count": 3,
+		"children": [
+			{
+				"depth": 1,
+				"name": "BackgroundBlur_158",
+				"class": "BackgroundBlur",
+				"visibility": "SelfHitTestInvisible",
+				"is_volatile": false,
+				"render_opacity": 1,
+				"clipping": "Inherit",
+				"slot":
+				{
+					"class": "OverlaySlot"
+				},
+				"child_count": 0,
+				"children": [],
+				"child_index": 0
+			},
+			{
+				"depth": 1,
+				"name": "VerticalBox_31",
+				"class": "VerticalBox",
+				"visibility": "SelfHitTestInvisible",
+				"is_volatile": false,
+				"render_opacity": 1,
+				"clipping": "Inherit",
+				"slot":
+				{
+					"class": "OverlaySlot"
+				},
+				"child_count": 5,
+				"children": [
+					{
+						"depth": 2,
+						"name": "HorizontalBox_0",
+						"class": "HorizontalBox",
+						"visibility": "SelfHitTestInvisible",
+						"is_volatile": false,
+						"render_opacity": 1,
+						"clipping": "Inherit",
+						"slot":
+						{
+							"class": "VerticalBoxSlot"
+						},
+						"child_count": 3,
+						"children": [
+							{
+								"depth": 3,
+								"name": "InviteText",
+								"class": "CommonTextBlock",
+								"visibility": "SelfHitTestInvisible",
+								"is_volatile": false,
+								"render_opacity": 1,
+								"clipping": "Inherit",
+								"slot":
+								{
+									"class": "HorizontalBoxSlot"
+								},
+								"text":
+								{
+									"text_preview": "Invite Code:",
+									"text_length": 12,
+									"auto_wrap_text": false,
+									"wrap_text_at": 0,
+									"overflow_policy": "Clip",
+									"simple_text_mode": false
+								},
+								"child_count": 0,
+								"children": [],
+								"child_index": 0
+							},
+							{
+								"depth": 3,
+								"name": "CommonTextBlock_InviteCode",
+								"class": "CommonTextBlock",
+								"visibility": "SelfHitTestInvisible",
+								"is_volatile": false,
+								"render_opacity": 1,
+								"clipping": "Inherit",
+								"slot":
+								{
+									"class": "HorizontalBoxSlot"
+								},
+								"text":
+								{
+									"text_preview": "3050",
+									"text_length": 4,
+									"auto_wrap_text": false,
+									"wrap_text_at": 0,
+									"overflow_policy": "Clip",
+									"simple_text_mode": false
+								},
+								"child_count": 0,
+								"children": [],
+								"child_index": 1
+							},
+							{
+								"depth": 3,
+								"name": "CommonButton_ToggleInviteCode",
+								"class": "WBP_Button_LobbyInvite_C",
+								"visibility": "SelfHitTestInvisible",
+								"is_volatile": false,
+								"render_opacity": 1,
+								"clipping": "Inherit",
+								"slot":
+								{
+									"class": "HorizontalBoxSlot"
+								},
+								"child_count": 0,
+								"children": [],
+								"child_index": 2
+							}
+						],
+						"child_index": 0
+					},
+					{
+						"depth": 2,
+						"name": "CommonButton_MainMenu",
+						"class": "WBP_Button_Default_C",
+						"visibility": "SelfHitTestInvisible",
+						"is_volatile": false,
+						"render_opacity": 1,
+						"clipping": "Inherit",
+						"slot":
+						{
+							"class": "VerticalBoxSlot"
+						},
+						"child_count": 0,
+						"children": [],
+						"child_index": 1
+					},
+					{
+						"depth": 2,
+						"name": "CommonButton_InviteSteam",
+						"class": "WBP_Button_Default_C",
+						"visibility": "SelfHitTestInvisible",
+						"is_volatile": false,
+						"render_opacity": 1,
+						"clipping": "Inherit",
+						"slot":
+						{
+							"class": "VerticalBoxSlot"
+						},
+						"child_count": 0,
+						"children": [],
+						"child_index": 2
+					},
+					{
+						"depth": 2,
+						"name": "CommonButton_Options",
+						"class": "WBP_Button_Default_C",
+						"visibility": "SelfHitTestInvisible",
+						"is_volatile": false,
+						"render_opacity": 1,
+						"clipping": "Inherit",
+						"slot":
+						{
+							"class": "VerticalBoxSlot"
+						},
+						"child_count": 0,
+						"children": [],
+						"child_index": 3
+					},
+					{
+						"depth": 2,
+						"name": "CommonButton_BugFeedback",
+						"class": "WBP_Button_Default_C",
+						"visibility": "SelfHitTestInvisible",
+						"is_volatile": false,
+						"render_opacity": 1,
+						"clipping": "Inherit",
+						"slot":
+						{
+							"class": "VerticalBoxSlot"
+						},
+						"child_count": 0,
+						"children": [],
+						"child_index": 4
+					}
+				],
+				"child_index": 1
+			},
+			{
+				"depth": 1,
+				"name": "SizeBox_VoicePanel",
+				"class": "SizeBox",
+				"visibility": "SelfHitTestInvisible",
+				"is_volatile": false,
+				"render_opacity": 1,
+				"clipping": "Inherit",
+				"slot":
+				{
+					"class": "OverlaySlot"
+				},
+				"child_count": 1,
+				"children": [
+					{
+						"depth": 2,
+						"name": "Border_VoicePanel",
+						"class": "Border",
+						"visibility": "SelfHitTestInvisible",
+						"is_volatile": false,
+						"render_opacity": 1,
+						"clipping": "Inherit",
+						"slot":
+						{
+							"class": "SizeBoxSlot"
+						},
+						"child_count": 1,
+						"children": [
+							{
+								"depth": 3,
+								"name": "VerticalBox_VoicePanelRoot",
+								"class": "VerticalBox",
+								"visibility": "SelfHitTestInvisible",
+								"is_volatile": false,
+								"render_opacity": 1,
+								"clipping": "Inherit",
+								"slot":
+								{
+									"class": "BorderSlot"
+								},
+								"child_count": 1,
+								"children": [
+									{
+										"depth": 4,
+										"name": "CommonListView_VoiceRoster",
+										"class": "EMRFrontendCommonListView",
+										"visibility": "SelfHitTestInvisible",
+										"is_volatile": false,
+										"render_opacity": 1,
+										"clipping": "ClipToBounds",
+										"slot":
+										{
+											"class": "VerticalBoxSlot"
+										},
+										"list_view":
+										{
+											"note": "ListViewBase details omitted (accessors are limited in UE 5.7 public API)"
+										},
+										"child_count": 0,
+										"children": [],
+										"child_index": 0
+									}
+								],
+								"child_index": 0
+							}
+						],
+						"child_index": 0
+					}
+				],
+				"child_index": 2
+			}
+		]
+	}
+}

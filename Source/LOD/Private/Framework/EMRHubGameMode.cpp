@@ -17,7 +17,9 @@
 #include "Subsystems/EMRRunProgressionSubsystem.h"
 #include "Subsystems/EMRNightShiftSpawnSubsystem.h"
 #include "Subsystems/EMRPatientPoolSubsystem.h"
+#include "Subsystems/EMRLobbyInviteCodeSubsystem.h"
 #include "Engine/World.h"
+#include "Engine/GameInstance.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "TimerManager.h"
@@ -141,6 +143,41 @@ void AEMRHubGameMode::BeginPlay()
     {
         UE_LOG(LogTemp, Log, TEXT("[HubGameMode] BeginPlay - Starting new run"));
         StartNewRun();
+    }
+
+    if (AEMRNightShiftGameState* RunGameState = GetNightShiftGameState())
+    {
+        const FString ExistingRunCode = RunGameState->GetSessionInviteCode().TrimStartAndEnd();
+        if (ExistingRunCode.IsEmpty())
+        {
+            UEMRLobbyInviteCodeSubsystem* InviteCodeSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLobbyInviteCodeSubsystem>() : nullptr;
+            if (InviteCodeSubsystem)
+            {
+                FString SessionCode;
+                if (!InviteCodeSubsystem->GetCurrentSessionInviteCode(SessionCode))
+                {
+                    const FString GeneratedCode = InviteCodeSubsystem->GenerateInviteCode();
+                    if (!GeneratedCode.IsEmpty() && InviteCodeSubsystem->UpdateSessionInviteCode(GeneratedCode))
+                    {
+                        SessionCode = GeneratedCode;
+                    }
+                }
+
+                SessionCode = SessionCode.TrimStartAndEnd();
+                if (!SessionCode.IsEmpty())
+                {
+                    RunGameState->SetSessionInviteCode(SessionCode);
+                    if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+                    {
+                        ProgressionSubsystem->CacheFromGameState(RunGameState);
+                    }
+                }
+                else
+                {
+                    UE_LOG(LogTemp, Warning, TEXT("[InviteCode] HubGameMode could not resolve or generate session invite code."));
+                }
+            }
+        }
     }
 
     AssignSlotsForExistingPlayers();

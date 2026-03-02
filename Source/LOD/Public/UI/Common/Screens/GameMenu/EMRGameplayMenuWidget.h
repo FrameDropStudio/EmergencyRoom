@@ -67,11 +67,16 @@ private:
     UFUNCTION()
     void HandleInviteSteamClicked();
 
+    UFUNCTION()
+    void HandleToggleInviteCodeClicked();
+
     void HandleVoiceRosterChanged();
     void HandleLocalMicActivityChanged(bool bIsMicActive);
     void HandleRunSessionInviteCodeChanged(const FString& NewInviteCode);
     void RebuildVoiceRosterWidgets();
     void RefreshSessionInviteCode();
+    void RefreshInviteCodeToggleState();
+    FString ResolveSessionInviteCodeForDisplay() const;
     void RefreshInviteSteamState();
 
     void OnBackBoundActionTriggered();
@@ -92,7 +97,19 @@ private:
     TObjectPtr<UCommonTextBlock> CommonTextBlock_InviteCode = nullptr;
 
     UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional, AllowPrivateAccess = true))
+    TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_ToggleInviteCode = nullptr;
+
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional, AllowPrivateAccess = true))
     TObjectPtr<UEMRFrontendCommonButtonBase> CommonButton_InviteSteam = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|GameMenu|Invite")
+    FText InviteCodeHiddenMaskText = FText::FromString(TEXT("*****"));
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|GameMenu|Invite")
+    FText InviteCodeShowButtonText = FText::FromString(TEXT("Show Code"));
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|GameMenu|Invite")
+    FText InviteCodeHideButtonText = FText::FromString(TEXT("Hide Code"));
 	
     UPROPERTY(EditDefaultsOnly, Category = "EMR|GameMenu|Options", meta = (Categories = "EMR.UI.WidgetStack"))
     FGameplayTag OptionsScreenStackTag;
@@ -113,6 +130,8 @@ private:
     FDelegateHandle VoiceRosterChangedHandle;
     FDelegateHandle VoiceMicActivityChangedHandle;
     FDelegateHandle SessionInviteCodeChangedHandle;
+    bool bIsInviteCodeVisible = false;
+    FString CachedInviteCodeForDisplay;
 
     TWeakObjectPtr<AEMRNightShiftGameState> BoundRunGameState;
 

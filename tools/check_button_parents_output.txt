@@ -1,0 +1,15 @@
+ASSET=/Game/EmergencyRoom/UI/Frontend/Buttons/NewLobby/WBP_Button_LobbyInvite
+  IS_VALID=True
+  ParentClass=/Script/CoreUObject.Class'/Script/LOD.EMRFrontendCommonButtonBase'
+  NativeParentClass=/Script/CoreUObject.Class'/Script/LOD.EMRFrontendCommonButtonBase'
+  GeneratedClass=/Script/UMG.WidgetBlueprintGeneratedClass'/Game/EmergencyRoom/UI/Frontend/Buttons/NewLobby/WBP_Button_LobbyInvite.WBP_Button_LobbyInvite_C'
+ASSET=/Game/EmergencyRoom/UI/Frontend/Buttons/WBP_Button_Default
+  IS_VALID=True
+  ParentClass=/Script/CoreUObject.Class'/Script/LOD.EMRFrontendCommonButtonBase'
+  NativeParentClass=/Script/CoreUObject.Class'/Script/LOD.EMRFrontendCommonButtonBase'
+  GeneratedClass=/Script/UMG.WidgetBlueprintGeneratedClass'/Game/EmergencyRoom/UI/Frontend/Buttons/WBP_Button_Default.WBP_Button_Default_C'
+ASSET=/Game/EmergencyRoom/UI/Gameplay/WBP_CAW_GameMenu
+  IS_VALID=True
+  ParentClass=/Script/CoreUObject.Class'/Script/LOD.EMRGameplayMenuWidget'
+  NativeParentClass=/Script/CoreUObject.Class'/Script/LOD.EMRGameplayMenuWidget'
+  GeneratedClass=/Script/UMG.WidgetBlueprintGeneratedClass'/Game/EmergencyRoom/UI/Gameplay/WBP_CAW_GameMenu.WBP_CAW_GameMenu_C'

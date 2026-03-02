@@ -1,0 +1,10 @@
+{
+  "asset_path": "/Game/EmergencyRoom/UI/Gameplay/WBP_CAW_GameMenu",
+  "loaded": true,
+  "parent_class": "/Script/CoreUObject.Class'/Script/LOD.EMRGameplayMenuWidget'",
+  "native_parent_class": "/Script/CoreUObject.Class'/Script/LOD.EMRGameplayMenuWidget'",
+  "generated_class": "/Script/UMG.WidgetBlueprintGeneratedClass'/Game/EmergencyRoom/UI/Gameplay/WBP_CAW_GameMenu.WBP_CAW_GameMenu_C'",
+  "widgets": [],
+  "graph_summaries": [],
+  "errors": []
+}

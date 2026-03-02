@@ -14,6 +14,7 @@
 #include "Interfaces/OnlineExternalUIInterface.h"
 #include "OnlineSubsystem.h"
 #include "ProximityVoiceLocalPlayerSubsystem.h"
+#include "Subsystems/EMRLobbyInviteCodeSubsystem.h"
 #include "Subsystems/EMRLobbySessionSubsystem.h"
 #include "UI/Common/Screens/GameMenu/EMRVoiceRosterEntryData.h"
 #include "UI/Common/Subsystems/EMRUIManagerSubsystem.h"
@@ -74,12 +75,20 @@ void UEMRGameplayMenuWidget::NativeOnInitialized()
         CommonButton_InviteSteam->OnClicked().RemoveAll(this);
         CommonButton_InviteSteam->OnClicked().AddUObject(this, &ThisClass::HandleInviteSteamClicked);
     }
+
+    if (CommonButton_ToggleInviteCode)
+    {
+        CommonButton_ToggleInviteCode->OnClicked().RemoveAll(this);
+        CommonButton_ToggleInviteCode->OnClicked().AddUObject(this, &ThisClass::HandleToggleInviteCodeClicked);
+    }
 }
 
 void UEMRGameplayMenuWidget::NativeOnActivated()
 {
     Super::NativeOnActivated();
 
+    bIsInviteCodeVisible = false;
+    CachedInviteCodeForDisplay.Reset();
     BindVoiceDelegates();
     BindInviteCodeDelegates();
     RefreshSessionInviteCode();
@@ -228,13 +237,50 @@ void UEMRGameplayMenuWidget::UnbindInviteCodeDelegates()
 
 void UEMRGameplayMenuWidget::RefreshSessionInviteCode()
 {
+    if (!BoundRunGameState.IsValid())
+    {
+        BindInviteCodeDelegates();
+    }
+
     if (!CommonTextBlock_InviteCode)
+    {
+        RefreshInviteCodeToggleState();
+        return;
+    }
+
+    const FString InviteCodeValue = ResolveSessionInviteCodeForDisplay();
+    if (!InviteCodeValue.IsEmpty())
+    {
+        CachedInviteCodeForDisplay = InviteCodeValue;
+    }
+
+    const FString CodeToDisplay = !InviteCodeValue.IsEmpty() ? InviteCodeValue : CachedInviteCodeForDisplay;
+    if (!bIsInviteCodeVisible)
+    {
+        CommonTextBlock_InviteCode->SetText(InviteCodeHiddenMaskText);
+    }
+    else if (CodeToDisplay.IsEmpty())
+    {
+        // Avoid rendering a blank field while waiting for the replicated/session value.
+        CommonTextBlock_InviteCode->SetText(InviteCodeHiddenMaskText);
+    }
+    else
+    {
+        CommonTextBlock_InviteCode->SetText(FText::FromString(CodeToDisplay));
+    }
+
+    RefreshInviteCodeToggleState();
+}
+
+void UEMRGameplayMenuWidget::RefreshInviteCodeToggleState()
+{
+    if (!CommonButton_ToggleInviteCode)
     {
         return;
     }
 
-    const AEMRNightShiftGameState* RunGameState = ResolveRunGameState();
-    CommonTextBlock_InviteCode->SetText(FText::FromString(RunGameState ? RunGameState->GetSessionInviteCode() : FString()));
+    CommonButton_ToggleInviteCode->SetButtonText(
+        bIsInviteCodeVisible ? InviteCodeHideButtonText : InviteCodeShowButtonText);
 }
 
 void UEMRGameplayMenuWidget::RefreshInviteSteamState()
@@ -262,6 +308,50 @@ void UEMRGameplayMenuWidget::HandleLocalMicActivityChanged(bool bIsMicActive)
 void UEMRGameplayMenuWidget::HandleRunSessionInviteCodeChanged(const FString& NewInviteCode)
 {
     (void)NewInviteCode;
+    RefreshSessionInviteCode();
+}
+
+FString UEMRGameplayMenuWidget::ResolveSessionInviteCodeForDisplay() const
+{
+    const AEMRNightShiftGameState* RunGameState = ResolveRunGameState();
+    FString InviteCodeValue = RunGameState ? RunGameState->GetSessionInviteCode().TrimStartAndEnd() : FString();
+    if (!InviteCodeValue.IsEmpty())
+    {
+        return InviteCodeValue;
+    }
+
+    if (const UEMRLobbyInviteCodeSubsystem* InviteCodeSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UEMRLobbyInviteCodeSubsystem>() : nullptr)
+    {
+        FString SessionSettingsInviteCode;
+        if (InviteCodeSubsystem->GetCurrentSessionInviteCode(SessionSettingsInviteCode))
+        {
+            return SessionSettingsInviteCode;
+        }
+    }
+
+    return FString();
+}
+
+void UEMRGameplayMenuWidget::HandleToggleInviteCodeClicked()
+{
+    bIsInviteCodeVisible = !bIsInviteCodeVisible;
+
+    if (bIsInviteCodeVisible)
+    {
+        const FString InviteCodeValue = ResolveSessionInviteCodeForDisplay();
+        if (InviteCodeValue.IsEmpty())
+        {
+            const AEMRNightShiftGameState* RunGameState = ResolveRunGameState();
+            const FString GameStateCode = RunGameState ? RunGameState->GetSessionInviteCode().TrimStartAndEnd() : FString();
+            UE_LOG(
+                LogTemp,
+                Warning,
+                TEXT("[GameMenuInviteCode] Reveal requested but invite code is unavailable. RunGameState=%s GameStateCodeLen=%d"),
+                *GetNameSafe(RunGameState),
+                GameStateCode.Len());
+        }
+    }
+
     RefreshSessionInviteCode();
 }
 
