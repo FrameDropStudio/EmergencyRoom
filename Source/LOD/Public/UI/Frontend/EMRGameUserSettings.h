@@ -7,6 +7,7 @@
 #include "EMRGameUserSettings.generated.h"
 
 class UEMRFPSCounterWidget;
+class UEMRGameplayKeybindHelperWidget;
 
 /**
  * 
@@ -49,6 +50,14 @@ public:
 
 	UFUNCTION()
 	void SetShowFPSCounter(bool bInShowFPSCounter);
+
+	UFUNCTION()
+	bool GetShowKeybindHelper() const { return bShowKeybindHelper; }
+
+	UFUNCTION()
+	void SetShowKeybindHelper(bool bInShowKeybindHelper);
+
+	void ApplyShowKeybindHelper();
 
 	UFUNCTION()
 	FString GetColorBlindMode() const { return ColorBlindMode; }
@@ -243,6 +252,9 @@ private:
 	bool bShowFPSCounter;
 
 	UPROPERTY(Config)
+	bool bShowKeybindHelper;
+
+	UPROPERTY(Config)
 	FString ColorBlindMode;
 	//***** Gameplay Collection Tab *****//
 	
@@ -350,6 +362,9 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UEMRFPSCounterWidget>> ActiveFPSCounterWidgets;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UEMRGameplayKeybindHelperWidget>> ActiveKeybindHelperWidgets;
 
 	UPROPERTY(Config)
 	FString StartupShaderOptimizationKey;

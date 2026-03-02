@@ -305,6 +305,23 @@ void UEMROptionsDataRegistry::InitGameplayCollectionTab()
 			
 			GeneralCategoryCollection->AddChildListData(ShowFPSCounter);
 		}
+
+		// Show keybind helper
+		{
+			UEMRListDataObjectStringBool* ShowKeybindHelper = NewObject<UEMRListDataObjectStringBool>();
+			if (!ShowKeybindHelper) return;
+
+			ShowKeybindHelper->SetDataID(FName("ShowKeybindHelper"));
+			ShowKeybindHelper->SetDataDisplayName(FText::FromString(TEXT("Show keybind helper")));
+			ShowKeybindHelper->SetDescriptionRichText(FText::FromString(TEXT("Display the on-screen keybind helper during gameplay sessions.")));
+
+			ShowKeybindHelper->SetTrueAsDefaultValue();
+			ShowKeybindHelper->SetDataDynamicGetter(MAKE_OPTIONS_DATA_CONTROL(GetShowKeybindHelper));
+			ShowKeybindHelper->SetDataDynamicSetter(MAKE_OPTIONS_DATA_CONTROL(SetShowKeybindHelper));
+			ShowKeybindHelper->SetShouldApplySettingsImmediately(true);
+
+			GeneralCategoryCollection->AddChildListData(ShowKeybindHelper);
+		}
 		
 		// Color Blind Mode
 		{

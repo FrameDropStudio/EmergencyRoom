@@ -3472,6 +3472,17 @@ void AEMRPlayerCharacter::StartCarriedItemRefreshTimer()
     }
 }
 
+void AEMRPlayerCharacter::NotifyCarriedItemStateChanged()
+{
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+
+	StartCarriedItemRefreshTimer();
+	RefreshFirstPersonCarriedItem();
+}
+
 
 void AEMRPlayerCharacter::StopCarriedItemRefreshTimer()
 {

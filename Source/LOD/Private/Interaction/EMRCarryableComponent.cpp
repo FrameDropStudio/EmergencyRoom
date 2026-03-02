@@ -120,6 +120,11 @@ void UEMRCarryableComponent::AttachToMesh(USkeletalMeshComponent* TargetMesh, co
     UE_LOG(LogTemp, Verbose, TEXT("[Carryable] AttachToMesh result: %s"), bAttached ? TEXT("Success") : TEXT("Fail"));
     
     ApplyLocalCarrierMeshVisibility();
+
+    if (AEMRPlayerCharacter* CarrierCharacter = Cast<AEMRPlayerCharacter>(CurrentCarrierActor.Get()))
+    {
+        CarrierCharacter->NotifyCarriedItemStateChanged();
+    }
 }
 
 
@@ -141,6 +146,11 @@ void UEMRCarryableComponent::DropAtLocation(const FVector& TargetLocation)
     bIsCarried = false;
     NotifyCarrierLocalItemInteractionSound(false);
     RestoreLocalCarrierMeshVisibility();
+
+    if (AEMRPlayerCharacter* CarrierCharacter = Cast<AEMRPlayerCharacter>(CurrentCarrierActor.Get()))
+    {
+        CarrierCharacter->NotifyCarriedItemStateChanged();
+    }
 
     OwnerActor->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
     OwnerActor->SetActorLocation(TargetLocation, false, nullptr, ETeleportType::TeleportPhysics);
@@ -279,6 +289,7 @@ void UEMRCarryableComponent::OnRep_Carried()
 
     if (!bIsCarried)
     {
+        AEMRPlayerCharacter* PreviousCarrierCharacter = Cast<AEMRPlayerCharacter>(CurrentCarrierActor.Get());
         if (AActor* OwnerActor = GetOwner())
         {
             if (!bLockedInPlace)
@@ -290,6 +301,10 @@ void UEMRCarryableComponent::OnRep_Carried()
         CurrentCarrierActor = nullptr;
         CurrentCarrierSocketName = NAME_None;
         UpdateCollisionResponses();
+        if (PreviousCarrierCharacter)
+        {
+            PreviousCarrierCharacter->NotifyCarriedItemStateChanged();
+        }
                 return;
     }
 
@@ -322,9 +337,13 @@ void UEMRCarryableComponent::OnRep_Carried()
     {
         const bool bAttached = OwnerActor->AttachToComponent(CarrierMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, CurrentCarrierSocketName);
         OwnerActor->SetReplicateMovement(false);
-            }
+    }
 
     ApplyLocalCarrierMeshVisibility();
+    if (AEMRPlayerCharacter* CarrierCharacter = Cast<AEMRPlayerCharacter>(CurrentCarrierActor.Get()))
+    {
+        CarrierCharacter->NotifyCarriedItemStateChanged();
+    }
 }
 
 void UEMRCarryableComponent::OnRep_LockedInPlace()

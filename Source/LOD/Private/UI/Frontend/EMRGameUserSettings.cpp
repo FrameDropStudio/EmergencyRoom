@@ -2,6 +2,9 @@
 
 
 #include "UI/Frontend/EMRGameUserSettings.h"
+#include "Characters/Player/EMRPlayerController.h"
+#include "Framework/EMRNightShiftGameState.h"
+#include "UI/Common/Screens/GameHud/EMRGameplayKeybindHelperWidget.h"
 #include "UI/Frontend/EMRFPSCounterWidget.h"
 #include "UI/Frontend/EMRFrontendDeveloperSettings.h"
 
@@ -71,6 +74,32 @@ namespace
 		}
 
 		return UEMRFPSCounterWidget::StaticClass();
+	}
+
+	TSubclassOf<UEMRGameplayKeybindHelperWidget> ResolveGameplayKeybindHelperWidgetClass()
+	{
+		if (const UEMRFrontendDeveloperSettings* FrontendSettings = GetDefault<UEMRFrontendDeveloperSettings>())
+		{
+			if (!FrontendSettings->GameplayKeybindHelperWidgetClass.IsNull())
+			{
+				if (TSubclassOf<UEMRGameplayKeybindHelperWidget> LoadedClass = FrontendSettings->GameplayKeybindHelperWidgetClass.LoadSynchronous())
+				{
+					return LoadedClass;
+				}
+			}
+		}
+
+		return nullptr;
+	}
+
+	int32 ResolveGameplayKeybindHelperWidgetZOrder()
+	{
+		if (const UEMRFrontendDeveloperSettings* FrontendSettings = GetDefault<UEMRFrontendDeveloperSettings>())
+		{
+			return FrontendSettings->GameplayKeybindHelperZOrder;
+		}
+
+		return 4200;
 	}
 
 	FString NormalizeUpscalerString(const FString& InUpscaler)
@@ -625,6 +654,7 @@ UEMRGameUserSettings::UEMRGameUserSettings()
 	CurrentGameDifficulty = TEXT("Standard");
 	CurrentLanguage = FInternationalization::Get().GetCurrentCulture()->GetName();
 	bShowFPSCounter = false;
+	bShowKeybindHelper = true;
 	ColorBlindMode = TEXT("Off");
 	MicrophoneMode = TEXT("PushToTalk");
 	PreferredMicrophoneInputDevice = TEXT("");
@@ -681,6 +711,12 @@ void UEMRGameUserSettings::ApplyImmediateSettingByDataID(const FName& DataID)
 	if (IsID(TEXT("ShowFPSCounter")))
 	{
 		ApplyShowFPSCounter();
+		return;
+	}
+
+	if (IsID(TEXT("ShowKeybindHelper")))
+	{
+		ApplyShowKeybindHelper();
 		return;
 	}
 
@@ -869,6 +905,11 @@ void UEMRGameUserSettings::SetCurrentLanguage(const FString& InNewLanguage)
 void UEMRGameUserSettings::SetShowFPSCounter(bool bInShowFPSCounter)
 {
 	bShowFPSCounter = bInShowFPSCounter;
+}
+
+void UEMRGameUserSettings::SetShowKeybindHelper(bool bInShowKeybindHelper)
+{
+	bShowKeybindHelper = bInShowKeybindHelper;
 }
 
 
@@ -1126,6 +1167,7 @@ void UEMRGameUserSettings::ApplyGameplaySettings()
 	CVarEMRMicrophoneMode->Set(*MicrophoneMode, ECVF_SetByGameSetting);
 
 	ApplyShowFPSCounter();
+	ApplyShowKeybindHelper();
 	ApplyColorBlindMode();
 }
 
@@ -1274,6 +1316,97 @@ void UEMRGameUserSettings::ApplyShowFPSCounter()
 
 	bAppliedShowFPSCounter = true;
 	bHasAppliedShowFPSCounterState = true;
+}
+
+void UEMRGameUserSettings::ApplyShowKeybindHelper()
+{
+	ActiveKeybindHelperWidgets.RemoveAll([](const TObjectPtr<UEMRGameplayKeybindHelperWidget>& Widget)
+	{
+		return !IsValid(Widget);
+	});
+
+	const TSubclassOf<UEMRGameplayKeybindHelperWidget> KeybindHelperWidgetClass = ResolveGameplayKeybindHelperWidgetClass();
+
+	if (!bShowKeybindHelper || !KeybindHelperWidgetClass)
+	{
+		for (UEMRGameplayKeybindHelperWidget* Widget : ActiveKeybindHelperWidgets)
+		{
+			if (Widget)
+			{
+				Widget->RemoveFromParent();
+			}
+		}
+
+		ActiveKeybindHelperWidgets.Reset();
+		return;
+	}
+
+	const int32 KeybindHelperWidgetZOrder = ResolveGameplayKeybindHelperWidgetZOrder();
+
+	ForEachGameWorld([this, KeybindHelperWidgetClass, KeybindHelperWidgetZOrder](UWorld* World)
+	{
+		if (!World)
+		{
+			return;
+		}
+
+		UEMRGameplayKeybindHelperWidget* ExistingWidgetForWorld = nullptr;
+		for (UEMRGameplayKeybindHelperWidget* ExistingWidget : ActiveKeybindHelperWidgets)
+		{
+			if (ExistingWidget && ExistingWidget->GetWorld() == World)
+			{
+				ExistingWidgetForWorld = ExistingWidget;
+				break;
+			}
+		}
+
+		const AEMRNightShiftGameState* RunGameState = World->GetGameState<AEMRNightShiftGameState>();
+		const bool bShouldDisplayInWorld = RunGameState && RunGameState->GetRunPhase() == EER_RunPhase::InNightShift;
+
+		if (!bShouldDisplayInWorld)
+		{
+			if (ExistingWidgetForWorld)
+			{
+				ExistingWidgetForWorld->RemoveFromParent();
+				ActiveKeybindHelperWidgets.RemoveAll([ExistingWidgetForWorld](const TObjectPtr<UEMRGameplayKeybindHelperWidget>& Widget)
+				{
+					return Widget == ExistingWidgetForWorld;
+				});
+			}
+
+			return;
+		}
+
+		if (ExistingWidgetForWorld)
+		{
+			if (!ExistingWidgetForWorld->IsInViewport())
+			{
+				ExistingWidgetForWorld->AddToViewport(KeybindHelperWidgetZOrder);
+			}
+			return;
+		}
+
+		AEMRPlayerController* LocalGameplayController = nullptr;
+		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+		{
+			if (AEMRPlayerController* PlayerController = Cast<AEMRPlayerController>(It->Get()); PlayerController && PlayerController->IsLocalController())
+			{
+				LocalGameplayController = PlayerController;
+				break;
+			}
+		}
+
+		if (!LocalGameplayController)
+		{
+			return;
+		}
+
+		if (UEMRGameplayKeybindHelperWidget* NewWidget = CreateWidget<UEMRGameplayKeybindHelperWidget>(LocalGameplayController, KeybindHelperWidgetClass))
+		{
+			NewWidget->AddToViewport(KeybindHelperWidgetZOrder);
+			ActiveKeybindHelperWidgets.Add(NewWidget);
+		}
+	});
 }
 
 void UEMRGameUserSettings::ApplyColorBlindMode()

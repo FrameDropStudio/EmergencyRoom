@@ -44,6 +44,7 @@ public:
 	virtual bool EMRReturnToAnchorFromTrace_Implementation(const AActor* RequestingActor, const FVector& ViewLocation, const FVector& ViewDirection, float TraceDistance) override;
 	virtual void EMRReturnToAnchor_Implementation() override;
 	virtual bool EMRIsCarriedBy_Implementation(const AActor* Actor) const override;
+	virtual bool IsInteractableEnabled_Implementation() const override;
 
 protected:
 	virtual void BeginPlay() override;
@@ -51,6 +52,7 @@ protected:
 private:
 	void SyncAnchorTraceToFixedAnchor(bool bForce);
 	void UpdateAnchorTraceCollision(bool bEnableBlocking);
+	void RefreshPatientCardWorldWidgetVisibility();
 	void RefreshPatientCardWidget();
 	UEMRTriagePatientCard* ResolvePatientCardWidget();
 	void SetFolderEnabled(bool bEnabled);

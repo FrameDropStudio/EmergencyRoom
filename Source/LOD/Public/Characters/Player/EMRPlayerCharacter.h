@@ -148,6 +148,7 @@ public:
 
     void HandleToggleWatchAbility();
 	void SetWatchSocketLookActive(bool bEnabled);
+	void NotifyCarriedItemStateChanged();
 
     UFUNCTION(Server, Reliable)
     void ServerSetIsSeated(bool bInIsSeated);

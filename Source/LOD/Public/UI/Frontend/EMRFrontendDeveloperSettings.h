@@ -7,6 +7,7 @@
 
 class UEMRFrontendCommonActivatableWidgetBase;
 class UEMRFPSCounterWidget;
+class UEMRGameplayKeybindHelperWidget;
 /**
  * 
  */
@@ -24,4 +25,10 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "EMR|Debug UI")
 	TSoftClassPtr<UEMRFPSCounterWidget> FPSStatsWidgetClass;
+
+	UPROPERTY(Config, EditAnywhere, Category = "EMR|Gameplay UI")
+	TSoftClassPtr<UEMRGameplayKeybindHelperWidget> GameplayKeybindHelperWidgetClass;
+
+	UPROPERTY(Config, EditAnywhere, Category = "EMR|Gameplay UI")
+	int32 GameplayKeybindHelperZOrder = 4200;
 };

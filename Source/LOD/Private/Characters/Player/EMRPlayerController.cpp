@@ -27,6 +27,7 @@
 #include "UI/Hub/EMRCommonHubNightShiftSelectionWidget.h"
 #include "UI/Dev/EMRDeveloperToolsWidget.h"
 #include "UI/Frontend/Core/EMRFrontendCommonActivatableWidgetBase.h"
+#include "UI/Frontend/EMRGameUserSettings.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "Interaction/EMRReceptionMachine.h"
 #include "UI/Frontend/Core/EMRCommonPrimaryLayoutWidget.h"
@@ -128,6 +129,11 @@ void AEMRPlayerController::BeginPlay()
         }
 
         EnsureGameHudRootWidget();
+
+        if (UEMRGameUserSettings* UserSettings = UEMRGameUserSettings::Get())
+        {
+            UserSettings->ApplyShowKeybindHelper();
+        }
 
         if (UEMRLobbyCharacterSelectionSubsystem* SelectionSubsystem = GetLocalPlayer() ? GetLocalPlayer()->GetSubsystem<UEMRLobbyCharacterSelectionSubsystem>() : nullptr)
         {
@@ -1567,6 +1573,10 @@ void AEMRPlayerController::UnbindFromRunState()
 
 void AEMRPlayerController::HandleRunPhaseChanged(EER_RunPhase NewPhase, EER_RunPhase PreviousPhase)
 {
+    if (UEMRGameUserSettings* UserSettings = UEMRGameUserSettings::Get())
+    {
+        UserSettings->ApplyShowKeybindHelper();
+    }
     
     if (NewPhase != EER_RunPhase::Hub)
     {

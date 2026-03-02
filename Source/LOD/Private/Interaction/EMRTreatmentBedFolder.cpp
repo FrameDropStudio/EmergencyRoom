@@ -13,6 +13,7 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Containers/Array.h"
+#include "GameFramework/Pawn.h"
 
 AEMRTreatmentBedFolder::AEMRTreatmentBedFolder()
 {
@@ -81,6 +82,7 @@ void AEMRTreatmentBedFolder::Tick(float DeltaSeconds)
 
 	// Keep the confirm trace target pinned to the fixed world anchor.
 	SyncAnchorTraceToFixedAnchor(false);
+	RefreshPatientCardWorldWidgetVisibility();
 
 	if (!HasAuthority())
 	{
@@ -381,16 +383,39 @@ UEMRTriagePatientCard* AEMRTreatmentBedFolder::ResolvePatientCardWidget()
 
 void AEMRTreatmentBedFolder::SetFolderEnabled(bool bEnabled)
 {
-	if (PatientCardWidgetComponent)
-	{
-		PatientCardWidgetComponent->SetHiddenInGame(!bEnabled);
-		PatientCardWidgetComponent->SetVisibility(bEnabled);
-	}
+	RefreshPatientCardWorldWidgetVisibility();
 
 	if (UEMRInteractableComponent* Interactable = FindComponentByClass<UEMRInteractableComponent>())
 	{
 		Interactable->SetEnabled(bEnabled);
 	}
+}
+
+void AEMRTreatmentBedFolder::RefreshPatientCardWorldWidgetVisibility()
+{
+	if (!PatientCardWidgetComponent)
+	{
+		return;
+	}
+
+	const bool bHasPatient = AssignedPatient != nullptr;
+	const APawn* CarrierPawn = Cast<APawn>(GetAttachParentActor());
+	const bool bHideForLocalCarrier = CarrierPawn && CarrierPawn->IsLocallyControlled();
+
+	const bool bShouldShow = bHasPatient && !bHideForLocalCarrier;
+	PatientCardWidgetComponent->SetHiddenInGame(!bShouldShow);
+	PatientCardWidgetComponent->SetVisibility(bShouldShow);
+}
+
+bool AEMRTreatmentBedFolder::IsInteractableEnabled_Implementation() const
+{
+	if (!Super::IsInteractableEnabled_Implementation())
+	{
+		return false;
+	}
+
+	const UEMRCarryableComponent* Carryable = GetCarryableComponent();
+	return !(Carryable && Carryable->IsCarried());
 }
 
 bool AEMRTreatmentBedFolder::GetFirstPersonCarryWidgetSettings_Implementation(FEMRFirstPersonCarryWidgetSettings& OutSettings) const
