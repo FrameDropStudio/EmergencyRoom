@@ -55,6 +55,9 @@ private:
     TObjectPtr<UTextBlock> Text_PlayerName = nullptr;
 
     UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional, AllowPrivateAccess = true))
+    TObjectPtr<UTextBlock> Text_PlayerPing = nullptr;
+
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional, AllowPrivateAccess = true))
     TObjectPtr<UAnalogSlider> Slider_PlayerVolume = nullptr;
 
     UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional, AllowPrivateAccess = true))

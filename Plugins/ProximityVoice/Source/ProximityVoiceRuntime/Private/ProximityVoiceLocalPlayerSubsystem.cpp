@@ -97,6 +97,22 @@ namespace
         const float Alpha = (Distance - SafeFull) / (SafeMax - SafeFull);
         return 1.0f - FMath::Clamp(Alpha, 0.0f, 1.0f);
     }
+
+    int32 ResolveRoundedPingMs(const APlayerState* PlayerState)
+    {
+        if (!PlayerState)
+        {
+            return INDEX_NONE;
+        }
+
+        const float PingMs = PlayerState->GetPingInMilliseconds();
+        if (!FMath::IsFinite(PingMs) || PingMs <= 0.0f)
+        {
+            return INDEX_NONE;
+        }
+
+        return FMath::RoundToInt(PingMs);
+    }
 }
 
 void UProximityVoiceLocalPlayerSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -312,7 +328,7 @@ TArray<FProximityVoiceInputDevice> UProximityVoiceLocalPlayerSubsystem::GetAvail
 TArray<FProximityVoiceRemotePlayerView> UProximityVoiceLocalPlayerSubsystem::GetRemotePlayersView() const
 {
     TArray<FProximityVoiceRemotePlayerView> Views;
-    Views.Reserve(RemoteTalkersById.Num());
+    Views.Reserve(RemoteTalkersById.Num() + 1);
 
     for (const TPair<FString, FRemoteTalkerRuntimeData>& Pair : RemoteTalkersById)
     {
@@ -323,9 +339,23 @@ TArray<FProximityVoiceRemotePlayerView> UProximityVoiceLocalPlayerSubsystem::Get
         NewView.Preference = GetPreferenceFor(Pair.Key);
         NewView.bIsTalking = RuntimeData.bWasTalking;
         NewView.VoiceLevel = RuntimeData.LastAmplitude;
+        NewView.PingMs = RuntimeData.LastPingMs;
+        NewView.bIsLocalPlayer = false;
 
         const APlayerState* PlayerState = RuntimeData.PlayerState.Get();
         NewView.DisplayName = PlayerState ? FText::FromString(PlayerState->GetPlayerName()) : FText::FromString(Pair.Key);
+    }
+
+    if (APlayerState* LocalPlayerState = ResolveLocalPlayerState())
+    {
+        FProximityVoiceRemotePlayerView& LocalView = Views.AddDefaulted_GetRef();
+        LocalView.PlayerId = GetRemotePlayerId(LocalPlayerState);
+        LocalView.DisplayName = FText::FromString(LocalPlayerState->GetPlayerName());
+        LocalView.bIsTalking = bLocalMicActive;
+        LocalView.VoiceLevel = 0.0f;
+        LocalView.PingMs = CachedLocalPingMs;
+        LocalView.bIsLocalPlayer = true;
+        LocalView.Preference = FProximityVoiceRemotePreference{};
     }
 
     Views.Sort([](const FProximityVoiceRemotePlayerView& A, const FProximityVoiceRemotePlayerView& B)
@@ -418,6 +448,7 @@ void UProximityVoiceLocalPlayerSubsystem::ResetVoiceStateAfterWorldTransition()
     bNetworkedVoiceActive = false;
     bForceRemoteTalkerReregistration = true;
     bPendingInputDeviceApply = !PreferredInputDeviceId.IsEmpty();
+    CachedLocalPingMs = INDEX_NONE;
     SetLocalMicActive(false);
 }
 
@@ -590,12 +621,20 @@ void UProximityVoiceLocalPlayerSubsystem::UpdateTalkingStateAndVolumes()
     APlayerController* LocalPlayerController = GetLocalPlayer() ? GetLocalPlayer()->GetPlayerController(GetWorld()) : nullptr;
     APawn* LocalPawn = LocalPlayerController ? LocalPlayerController->GetPawn() : nullptr;
     const FVector LocalPawnLocation = LocalPawn ? LocalPawn->GetActorLocation() : FVector::ZeroVector;
+    bool bVoiceRosterViewChanged = false;
 
     for (TPair<FString, FRemoteTalkerRuntimeData>& Pair : RemoteTalkersById)
     {
         FRemoteTalkerRuntimeData& RuntimeData = Pair.Value;
 
         APlayerState* PlayerState = RuntimeData.PlayerState.Get();
+        const int32 NewPingMs = ResolveRoundedPingMs(PlayerState);
+        if (RuntimeData.LastPingMs != NewPingMs)
+        {
+            RuntimeData.LastPingMs = NewPingMs;
+            bVoiceRosterViewChanged = true;
+        }
+
         UProximityVoiceTalkerComponent* Talker = RuntimeData.Talker.Get();
         if (PlayerState && Talker)
         {
@@ -636,6 +675,19 @@ void UProximityVoiceLocalPlayerSubsystem::UpdateTalkingStateAndVolumes()
     }
 
     SetLocalMicActive(bLocalTalkingNow);
+
+    const int32 NewLocalPingMs = ResolveRoundedPingMs(LocalPlayerController ? LocalPlayerController->PlayerState : nullptr);
+    if (CachedLocalPingMs != NewLocalPingMs)
+    {
+        CachedLocalPingMs = NewLocalPingMs;
+        bVoiceRosterViewChanged = true;
+    }
+
+    if (bVoiceRosterViewChanged)
+    {
+        OnVoiceRosterChangedNative.Broadcast();
+        OnVoiceRosterChangedDynamic.Broadcast();
+    }
 }
 
 void UProximityVoiceLocalPlayerSubsystem::ApplyVoiceSettingsToTalker(APlayerState* PlayerState, UProximityVoiceTalkerComponent* Talker) const
@@ -680,6 +732,12 @@ USceneComponent* UProximityVoiceLocalPlayerSubsystem::ResolveAttachComponent(con
     }
 
     return Pawn->GetRootComponent();
+}
+
+APlayerState* UProximityVoiceLocalPlayerSubsystem::ResolveLocalPlayerState() const
+{
+    APlayerController* LocalPlayerController = GetLocalPlayer() ? GetLocalPlayer()->GetPlayerController(GetWorld()) : nullptr;
+    return LocalPlayerController ? LocalPlayerController->PlayerState : nullptr;
 }
 
 FString UProximityVoiceLocalPlayerSubsystem::GetRemotePlayerId(const APlayerState* PlayerState) const

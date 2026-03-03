@@ -13,6 +13,8 @@ void UEMRVoiceRosterEntryData::Initialize(UProximityVoiceLocalPlayerSubsystem* I
     bIsTalking = InPlayerView.bIsTalking;
     Volume = FMath::Clamp(InPlayerView.Preference.Volume, 0.0f, 2.0f);
     bMuted = InPlayerView.Preference.bMuted;
+    PingMs = InPlayerView.PingMs;
+    bIsLocalPlayer = InPlayerView.bIsLocalPlayer;
     InitDataObject();
 }
 
@@ -46,6 +48,18 @@ void UEMRVoiceRosterEntryData::UpdateFromPlayerView(const FProximityVoiceRemoteP
     if (bMuted != bNewMuted)
     {
         bMuted = bNewMuted;
+        bHasChanges = true;
+    }
+
+    if (PingMs != InPlayerView.PingMs)
+    {
+        PingMs = InPlayerView.PingMs;
+        bHasChanges = true;
+    }
+
+    if (bIsLocalPlayer != InPlayerView.bIsLocalPlayer)
+    {
+        bIsLocalPlayer = InPlayerView.bIsLocalPlayer;
         bHasChanges = true;
     }
 

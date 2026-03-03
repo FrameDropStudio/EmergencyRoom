@@ -102,7 +102,11 @@ void UEMRVoiceRosterEntryWidget::NativeOnRemovedFromFocusPath(const FFocusEvent&
 
 void UEMRVoiceRosterEntryWidget::HandleVolumeChanged(float InValue)
 {
-    if (bApplyingVolume || !CachedEntryData || !CachedEntryData->GetVoiceSubsystem() || CachedEntryData->GetPlayerId().IsEmpty())
+    if (bApplyingVolume
+        || !CachedEntryData
+        || !CachedEntryData->GetVoiceSubsystem()
+        || CachedEntryData->GetPlayerId().IsEmpty()
+        || CachedEntryData->IsLocalPlayer())
     {
         return;
     }
@@ -127,6 +131,11 @@ void UEMRVoiceRosterEntryWidget::ResolveNamedWidgetsByName()
     if (!Text_PlayerName)
     {
         Text_PlayerName = WidgetTree->FindWidget<UTextBlock>(TEXT("Text_PlayerName"));
+    }
+
+    if (!Text_PlayerPing)
+    {
+        Text_PlayerPing = WidgetTree->FindWidget<UTextBlock>(TEXT("Text_PlayerPing"));
     }
 
     if (!Slider_PlayerVolume)
@@ -169,9 +178,28 @@ void UEMRVoiceRosterEntryWidget::ApplyEntryData()
         return;
     }
 
+    const int32 SafePingMs = CachedEntryData->GetPingMs() >= 0 ? CachedEntryData->GetPingMs() : 0;
+    const FText PingText = FText::FromString(FString::Printf(TEXT("%d ms"), SafePingMs));
+
     if (Text_PlayerName)
     {
-        Text_PlayerName->SetText(CachedEntryData->GetDisplayName());
+        if (Text_PlayerPing)
+        {
+            Text_PlayerName->SetText(CachedEntryData->GetDisplayName());
+        }
+        else
+        {
+            const FString NameWithPing = FString::Printf(
+                TEXT("%s (%s)"),
+                *CachedEntryData->GetDisplayName().ToString(),
+                *PingText.ToString());
+            Text_PlayerName->SetText(FText::FromString(NameWithPing));
+        }
+    }
+
+    if (Text_PlayerPing)
+    {
+        Text_PlayerPing->SetText(PingText);
     }
 
     if (Slider_PlayerVolume)
@@ -179,6 +207,17 @@ void UEMRVoiceRosterEntryWidget::ApplyEntryData()
         bApplyingVolume = true;
         Slider_PlayerVolume->SetValue(CachedEntryData->GetVolume());
         bApplyingVolume = false;
+        Slider_PlayerVolume->SetIsEnabled(!CachedEntryData->IsLocalPlayer());
+    }
+
+    if (CommonButton_MuteToggle)
+    {
+        CommonButton_MuteToggle->SetIsEnabled(!CachedEntryData->IsLocalPlayer());
+    }
+
+    if (Button_MuteToggle)
+    {
+        Button_MuteToggle->SetIsEnabled(!CachedEntryData->IsLocalPlayer());
     }
 
     RefreshMuteLabel();
@@ -192,7 +231,9 @@ void UEMRVoiceRosterEntryWidget::RefreshMuteLabel() const
         return;
     }
 
-    const FText MuteText = CachedEntryData->IsMuted() ? FText::FromString(TEXT("Unmute")) : FText::FromString(TEXT("Mute"));
+    const FText MuteText = CachedEntryData->IsLocalPlayer()
+        ? FText::FromString(TEXT("Local"))
+        : (CachedEntryData->IsMuted() ? FText::FromString(TEXT("Unmute")) : FText::FromString(TEXT("Mute")));
     if (CommonButton_MuteToggle)
     {
         CommonButton_MuteToggle->SetButtonText(MuteText);
@@ -251,7 +292,10 @@ void UEMRVoiceRosterEntryWidget::RefreshSliderFocusFeedback()
 
 void UEMRVoiceRosterEntryWidget::ToggleMute()
 {
-    if (!CachedEntryData || !CachedEntryData->GetVoiceSubsystem() || CachedEntryData->GetPlayerId().IsEmpty())
+    if (!CachedEntryData
+        || !CachedEntryData->GetVoiceSubsystem()
+        || CachedEntryData->GetPlayerId().IsEmpty()
+        || CachedEntryData->IsLocalPlayer())
     {
         return;
     }

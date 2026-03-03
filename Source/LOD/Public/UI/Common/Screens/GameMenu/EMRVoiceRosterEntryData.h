@@ -22,6 +22,8 @@ public:
     bool IsTalking() const { return bIsTalking; }
     float GetVolume() const { return Volume; }
     bool IsMuted() const { return bMuted; }
+    int32 GetPingMs() const { return PingMs; }
+    bool IsLocalPlayer() const { return bIsLocalPlayer; }
 
     void SetVolume(float InVolume) { Volume = FMath::Clamp(InVolume, 0.0f, 2.0f); }
     void SetMuted(bool bInMuted) { bMuted = bInMuted; }
@@ -44,4 +46,10 @@ private:
 
     UPROPERTY(Transient)
     bool bMuted = false;
+
+    UPROPERTY(Transient)
+    int32 PingMs = INDEX_NONE;
+
+    UPROPERTY(Transient)
+    bool bIsLocalPlayer = false;
 };

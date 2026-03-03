@@ -45,6 +45,12 @@ struct PROXIMITYVOICERUNTIME_API FProximityVoiceRemotePlayerView
     float VoiceLevel = 0.0f;
 
     UPROPERTY(BlueprintReadOnly, Category = "EMR|Voice")
+    int32 PingMs = INDEX_NONE;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Voice")
+    bool bIsLocalPlayer = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "EMR|Voice")
     FProximityVoiceRemotePreference Preference;
 };
 

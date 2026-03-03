@@ -75,6 +75,7 @@ private:
         TWeakObjectPtr<UProximityVoiceTalkerComponent> Talker;
         TSharedPtr<const FUniqueNetId> UniqueNetId;
         float LastAmplitude = 0.0f;
+        int32 LastPingMs = INDEX_NONE;
         bool bWasTalking = false;
     };
 
@@ -89,6 +90,7 @@ private:
 
     void ApplyVoiceSettingsToTalker(APlayerState* PlayerState, UProximityVoiceTalkerComponent* Talker) const;
     USceneComponent* ResolveAttachComponent(const APlayerState* PlayerState) const;
+    APlayerState* ResolveLocalPlayerState() const;
 
     FString GetRemotePlayerId(const APlayerState* PlayerState) const;
     TSharedPtr<const FUniqueNetId> GetRemoteUniqueNetId(const APlayerState* PlayerState) const;
@@ -108,6 +110,7 @@ private:
 
     TMap<FString, FRemoteTalkerRuntimeData> RemoteTalkersById;
     TMap<FString, FProximityVoiceRemotePreference> RemotePreferencesByPlayerId;
+    int32 CachedLocalPingMs = INDEX_NONE;
 
     mutable TWeakObjectPtr<class USoundAttenuation> CachedVoiceAttenuation;
     mutable TWeakObjectPtr<class USoundEffectSourcePresetChain> CachedVoiceSourceEffects;
