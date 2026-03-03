@@ -78,13 +78,6 @@ void UEMRPlayerWatchWidget::NativeTick(const FGeometry& MyGeometry, float InDelt
         if (!FMath::IsNearlyEqual(Remaining, CachedRemainingTime) || bDurationChanged)
         {
             CachedRemainingTime = Remaining;
-            UE_LOG(
-                LogTemp,
-                Log,
-                TEXT("[Watch][Tick] Remaining=%.2f Duration=%.2f RunPhase=%d"),
-                CachedRemainingTime,
-                CachedNightShiftDuration,
-                static_cast<int32>(RunGS->GetRunPhase()));
             UpdateWatchTime(Remaining, CachedNightShiftDuration);
         }
 
@@ -116,13 +109,6 @@ void UEMRPlayerWatchWidget::InitializeFromRunState()
         CachedNightShiftDuration = FMath::Max(CachedNightShiftDuration, 1.0f);
 
         CachedRemainingTime = RunGS->GetRemainingTimeInNightShift();
-        UE_LOG(
-            LogTemp,
-            Log,
-            TEXT("[Watch][Init] Remaining=%.2f Duration=%.2f RunPhase=%d"),
-            CachedRemainingTime,
-            CachedNightShiftDuration,
-            static_cast<int32>(RunGS->GetRunPhase()));
         UpdateWatchTime(CachedRemainingTime, CachedNightShiftDuration);
 
         UpdateCycleQuota(RunGS->GetCurrentCycleQuota());

@@ -102,6 +102,7 @@ protected:
     void RegisterReputationListener();
     void HandleTeamReputationChanged(const FOnAttributeChangeData& Data);
     void HandleNightShiftFailureByReputation();
+    void PlayWatchReputationFailureAlertForAllPlayers() const;
 
     bool TravelToHubLevel();
     void NotifyControllersOfPendingTravel(const FString& TravelURL);

@@ -272,6 +272,9 @@ public:
     UFUNCTION(Client, Reliable)
     void Client_PlayWorldSoundAtLocation(USoundBase* Sound, FVector_NetQuantize Location);
 
+    UFUNCTION(Client, Reliable)
+    void Client_PlayWatchReputationFailureSound();
+
     void PlayWorldSoundForAllPlayers(USoundBase* Sound, FVector_NetQuantize Location) const;
 
 
@@ -463,6 +466,9 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|Audio")
 	TObjectPtr<USoundBase> WatchSpecialEventAlertSound = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|Audio")
+	TObjectPtr<USoundBase> WatchReputationFailureSound = nullptr;
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Watch|ThirdPerson")
 	FName ThirdPersonWatchSocketName = NAME_None;

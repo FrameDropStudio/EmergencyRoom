@@ -2432,6 +2432,26 @@ void AEMRPlayerCharacter::Client_PlayWorldSoundAtLocation_Implementation(USoundB
     UGameplayStatics::PlaySoundAtLocation(this, Sound, Location);
 }
 
+void AEMRPlayerCharacter::Client_PlayWatchReputationFailureSound_Implementation()
+{
+    if (!IsLocallyControlled())
+    {
+        return;
+    }
+
+    if (!WatchReputationFailureSound)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[WatchReputationFailureCue] Missing WatchReputationFailureSound on %s"), *GetNameSafe(this));
+        return;
+    }
+
+    const FVector SoundLocation = (WatchWidgetComponent
+        ? WatchWidgetComponent->GetComponentLocation()
+        : (ThirdPersonWatchMesh ? ThirdPersonWatchMesh->GetComponentLocation() : GetActorLocation()));
+
+    UGameplayStatics::PlaySoundAtLocation(this, WatchReputationFailureSound, SoundLocation);
+}
+
 void AEMRPlayerCharacter::PlayWorldSoundForAllPlayers(USoundBase* Sound, FVector_NetQuantize Location) const
 {
     if (!HasAuthority())

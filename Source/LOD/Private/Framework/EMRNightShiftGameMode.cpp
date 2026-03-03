@@ -719,6 +719,8 @@ void AEMRNightShiftGameMode::HandleNightShiftFailureByReputation()
     RunGS->SetNightShiftFailedByReputation(true);
     RunGS->SetReputationLockedAtZero(true);
 
+    PlayWatchReputationFailureAlertForAllPlayers();
+
     if (UAbilitySystemComponent* TeamASC = RunGS->GetAbilitySystemComponent())
     {
         TeamASC->SetNumericAttributeBase(UEMRTeamAttributeSet::GetReputationAttribute(), 0.f);
@@ -738,6 +740,28 @@ void AEMRNightShiftGameMode::HandleNightShiftFailureByReputation()
     SyncRunStateToSubsystem();
 
     BeginNightShiftFinish();
+}
+
+void AEMRNightShiftGameMode::PlayWatchReputationFailureAlertForAllPlayers() const
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    for (TActorIterator<AEMRPlayerCharacter> It(World); It; ++It)
+    {
+        if (AEMRPlayerCharacter* PlayerCharacter = *It)
+        {
+            PlayerCharacter->Client_PlayWatchReputationFailureSound();
+        }
+    }
 }
 
 void AEMRNightShiftGameMode::BuildAndPublishNightShiftSummary()
