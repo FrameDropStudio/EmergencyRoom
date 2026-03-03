@@ -208,6 +208,7 @@ void UEMRRunProgressionSubsystem::ResetCachedState()
     CachedState = FEMRRunProgressionState();
     bHasCachedState = false;
     PendingNightShiftForTravel.Reset();
+    PendingHubertOutcomeAnnouncements.Reset();
     ResolvedNightShiftDefinitions.Reset();
 }
 
@@ -351,4 +352,21 @@ void UEMRRunProgressionSubsystem::RestoreNightShiftStartEconomy(AEMRNightShiftGa
     NightShiftGameState->SetTotalRevenue(CachedState.NightShiftStartTotalRevenue);
 
     CacheFromGameState(NightShiftGameState);
+}
+
+void UEMRRunProgressionSubsystem::QueueHubertOutcomeAnnouncement(const EEMRHubertOutcomeAnnouncement Announcement)
+{
+    PendingHubertOutcomeAnnouncements.Add(Announcement);
+    UE_LOG(LogTemp, Log, TEXT("[Hubert] Queue outcome announcement type=%d pending=%d"), static_cast<int32>(Announcement), PendingHubertOutcomeAnnouncements.Num());
+}
+
+void UEMRRunProgressionSubsystem::ConsumeHubertOutcomeAnnouncements(TArray<EEMRHubertOutcomeAnnouncement>& OutAnnouncements)
+{
+    OutAnnouncements = PendingHubertOutcomeAnnouncements;
+    PendingHubertOutcomeAnnouncements.Reset();
+}
+
+void UEMRRunProgressionSubsystem::ClearHubertOutcomeAnnouncements()
+{
+    PendingHubertOutcomeAnnouncements.Reset();
 }

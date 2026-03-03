@@ -6,6 +6,7 @@
 #include "Data/EMRRunUpgradeDefinition.h"
 #include "Developer/EMRDeveloperToolsTypes.h"
 #include "Framework/EMRAssetManager.h"
+#include "Framework/EMRHubertDirector.h"
 #include "Framework/EMRHubGameState.h"
 #include "Framework/EMRHubPlayerSlot.h"
 #include "Framework/EMRNightShiftGameState.h"
@@ -20,6 +21,7 @@
 #include "Subsystems/EMRLobbyInviteCodeSubsystem.h"
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "TimerManager.h"
@@ -182,6 +184,11 @@ void AEMRHubGameMode::BeginPlay()
 
     AssignSlotsForExistingPlayers();
     TryAssignPendingPlayers();
+
+    if (AEMRHubertDirector* ResolvedHubertDirector = ResolveHubertDirector())
+    {
+        ResolvedHubertDirector->StartHubRuntime();
+    }
 }
 
 void AEMRHubGameMode::PostLogin(APlayerController* NewPlayer)
@@ -1823,6 +1830,55 @@ void AEMRHubGameMode::HandleRestoredRunState()
         UE_LOG(LogTemp, Log, TEXT("[NightShiftFlow][HubGameMode] Resuming phase %d"), static_cast<int32>(RunGS->GetRunPhase()));
         break;
     }
+}
+
+AEMRHubertDirector* AEMRHubGameMode::ResolveHubertDirector()
+{
+    if (!HasAuthority())
+    {
+        return nullptr;
+    }
+
+    if (AEMRHubertDirector* ExistingDirector = HubertDirector.Get())
+    {
+        return ExistingDirector;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return nullptr;
+    }
+
+    for (TActorIterator<AEMRHubertDirector> It(World); It; ++It)
+    {
+        if (AEMRHubertDirector* FoundDirector = *It)
+        {
+            HubertDirector = FoundDirector;
+            return FoundDirector;
+        }
+    }
+
+    if (!HubertDirectorClass)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[Hubert] HubGameMode has no HubertDirectorClass and no placed director in map."));
+        return nullptr;
+    }
+
+    FActorSpawnParameters SpawnParameters;
+    SpawnParameters.Owner = this;
+    SpawnParameters.Instigator = nullptr;
+    SpawnParameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+    AEMRHubertDirector* SpawnedDirector = World->SpawnActor<AEMRHubertDirector>(HubertDirectorClass, FTransform::Identity, SpawnParameters);
+    if (!SpawnedDirector)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[Hubert] HubGameMode failed to spawn director class=%s"), *GetNameSafe(HubertDirectorClass));
+        return nullptr;
+    }
+
+    HubertDirector = SpawnedDirector;
+    return SpawnedDirector;
 }
 
 AEMRHubGameState* AEMRHubGameMode::GetHubGameState() const

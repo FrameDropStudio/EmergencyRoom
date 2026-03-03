@@ -19,6 +19,7 @@ class AEMRHubPlayerSlot;
 class AController;
 class APlayerState;
 class UEMRRunUpgradeDefinition;
+class AEMRHubertDirector;
 struct FEMRDeveloperToolUpgradeOption;
 enum class EER_RunPhase : uint8;
 
@@ -88,6 +89,7 @@ protected:
     void RemovePendingPlayerState(APlayerState* PlayerState);
     void TryAssignPendingPlayers();
     bool IsRunPhaseEligibleForHubSlotAssignment(EER_RunPhase InRunPhase) const;
+    AEMRHubertDirector* ResolveHubertDirector();
 
     AEMRHubGameState* GetHubGameState() const;
 
@@ -121,6 +123,9 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category="EMR|Travel", meta=(ClampMin="0.0"))
     float EndSessionReturnDelaySeconds = 4.0f;
 
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Hubert")
+    TSubclassOf<AEMRHubertDirector> HubertDirectorClass;
+
 private:
     const UEMRLobbyCharacterCatalog* GetPlayerCharacterCatalog() const;
 
@@ -148,5 +153,8 @@ private:
     FTimerHandle EndSessionReturnTimerHandle;
     FTimerHandle HubUpgradeVoteTimerHandle;
     bool bEndSessionReturnPending = false;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRHubertDirector> HubertDirector;
 };
 

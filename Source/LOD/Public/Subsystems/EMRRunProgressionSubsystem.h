@@ -10,6 +10,15 @@ DECLARE_LOG_CATEGORY_EXTERN(LogEMRRunProgression, Log, Log);
 
 class UEMRNightShiftDefinition;
 
+UENUM()
+enum class EEMRHubertOutcomeAnnouncement : uint8
+{
+    NightShiftWin,
+    NightShiftLose,
+    CycleWin,
+    CycleLose
+};
+
 /**
  * Keeps run progression data alive across level travels (Hub <-> NightShift).
  * This is a purely server-side cache used by GameModes to rehydrate GameStates.
@@ -108,6 +117,10 @@ public:
     void RestoreNightShiftStartEconomy(AEMRNightShiftGameState* NightShiftGameState);
     float GetNightShiftStartTotalRevenue() const { return CachedState.NightShiftStartTotalRevenue; }
 
+    void QueueHubertOutcomeAnnouncement(EEMRHubertOutcomeAnnouncement Announcement);
+    void ConsumeHubertOutcomeAnnouncements(TArray<EEMRHubertOutcomeAnnouncement>& OutAnnouncements);
+    void ClearHubertOutcomeAnnouncements();
+
 private:
     UEMRNightShiftDefinition* ResolveNightShiftDefinition(const TSoftObjectPtr<UEMRNightShiftDefinition>& NightShiftRef) const;
 
@@ -119,6 +132,9 @@ private:
 
     UPROPERTY()
     TWeakObjectPtr<UEMRNightShiftDefinition> PendingNightShiftForTravel;
+
+    UPROPERTY()
+    TArray<EEMRHubertOutcomeAnnouncement> PendingHubertOutcomeAnnouncements;
 
     mutable TMap<TSoftObjectPtr<UEMRNightShiftDefinition>, TWeakObjectPtr<UEMRNightShiftDefinition>> ResolvedNightShiftDefinitions;
 };

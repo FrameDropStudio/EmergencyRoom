@@ -1,5 +1,6 @@
 #include "Environment/EMRHospitalExit.h"
 
+#include "Characters/Player/EMRPlayerCharacter.h"
 #include "Components/ArrowComponent.h"
 #include "Components/SphereComponent.h"
 #include "Characters/Patient/EMRPatient.h"
@@ -43,6 +44,11 @@ void AEMRHospitalExit::HandleExitOverlap(UPrimitiveComponent* OverlappedComponen
     if (!HasAuthority())
     {
         return;
+    }
+
+    if (AEMRPlayerCharacter* PlayerCharacter = Cast<AEMRPlayerCharacter>(OtherActor))
+    {
+        PlayerExitOverlapDelegate.Broadcast(PlayerCharacter);
     }
 
     AEMRPatient* Patient = Cast<AEMRPatient>(OtherActor);

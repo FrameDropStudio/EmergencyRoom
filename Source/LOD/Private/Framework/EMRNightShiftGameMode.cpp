@@ -10,6 +10,7 @@
 #include "Data/EMRNightShiftDefinition.h"
 #include "Data/EMRSpecialEventDefinition.h"
 #include "Framework/EMRAssetManager.h"
+#include "Framework/EMRHubertDirector.h"
 #include "Framework/EMRNightShiftGameState.h"
 #include "Lobby/EMRLobbyCharacterCatalog.h"
 #include "Subsystems/EMRRunRulesSubsystem.h"
@@ -221,6 +222,11 @@ void AEMRNightShiftGameMode::BeginPlay()
 
 void AEMRNightShiftGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    if (AEMRHubertDirector* ResolvedHubertDirector = HubertDirector.Get())
+    {
+        ResolvedHubertDirector->StopHubertRuntime();
+    }
+
     UnregisterTelemetryListeners();
     if (UWorld* World = GetWorld())
     {
@@ -299,6 +305,55 @@ UEMRRunRulesSubsystem* AEMRNightShiftGameMode::GetRunRulesSubsystem() const
 
     RunRulesSubsystem = GetGameInstance()->GetSubsystem<UEMRRunRulesSubsystem>();
     return RunRulesSubsystem.Get();
+}
+
+AEMRHubertDirector* AEMRNightShiftGameMode::ResolveHubertDirector()
+{
+    if (!HasAuthority())
+    {
+        return nullptr;
+    }
+
+    if (AEMRHubertDirector* ExistingDirector = HubertDirector.Get())
+    {
+        return ExistingDirector;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return nullptr;
+    }
+
+    for (TActorIterator<AEMRHubertDirector> It(World); It; ++It)
+    {
+        if (AEMRHubertDirector* FoundDirector = *It)
+        {
+            HubertDirector = FoundDirector;
+            return FoundDirector;
+        }
+    }
+
+    if (!HubertDirectorClass)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[Hubert] NightShiftGameMode has no HubertDirectorClass and no placed director in map."));
+        return nullptr;
+    }
+
+    FActorSpawnParameters SpawnParameters;
+    SpawnParameters.Owner = this;
+    SpawnParameters.Instigator = nullptr;
+    SpawnParameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+    AEMRHubertDirector* SpawnedDirector = World->SpawnActor<AEMRHubertDirector>(HubertDirectorClass, FTransform::Identity, SpawnParameters);
+    if (!SpawnedDirector)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[Hubert] NightShiftGameMode failed to spawn director class=%s"), *GetNameSafe(HubertDirectorClass));
+        return nullptr;
+    }
+
+    HubertDirector = SpawnedDirector;
+    return SpawnedDirector;
 }
 
 const UEMRDifficultyTuningData* AEMRNightShiftGameMode::GetDifficultyTuning() const
@@ -536,6 +591,11 @@ void AEMRNightShiftGameMode::BeginNightShiftFinish()
 
     bNightShiftFinishPending = true;
 
+    if (AEMRHubertDirector* ResolvedHubertDirector = HubertDirector.Get())
+    {
+        ResolvedHubertDirector->StopHubertRuntime();
+    }
+
     ClearSpecialEventRuntimeState();
     UnregisterTelemetryListeners();
 
@@ -628,6 +688,28 @@ void AEMRNightShiftGameMode::HandleNightShiftFinished()
     }
 
     BuildAndPublishNightShiftSummary();
+
+    if (UEMRRunProgressionSubsystem* ProgressionSubsystem = GetRunProgressionSubsystem())
+    {
+        const bool bNightShiftLose = bNightShiftEndedByReputation || RunGS->IsNightShiftFailedByReputation();
+        ProgressionSubsystem->QueueHubertOutcomeAnnouncement(
+            bNightShiftLose ? EEMRHubertOutcomeAnnouncement::NightShiftLose : EEMRHubertOutcomeAnnouncement::NightShiftWin);
+
+        const bool bCycleQuotaReached = RunGS->GetTotalRevenue() >= RunGS->GetCurrentCycleQuota();
+        bool bCycleOutcomeResolved = bCycleQuotaReached;
+        if (!bCycleOutcomeResolved && RunRules)
+        {
+            bCycleOutcomeResolved = RunGS->GetNightShiftIndexInCycle() >= RunRules->GetNightShiftsPerCycle();
+        }
+
+        if (bCycleOutcomeResolved)
+        {
+            const bool bCycleWin = RunGS->GetRunPhase() != EER_RunPhase::RunFinished;
+            ProgressionSubsystem->QueueHubertOutcomeAnnouncement(
+                bCycleWin ? EEMRHubertOutcomeAnnouncement::CycleWin : EEMRHubertOutcomeAnnouncement::CycleLose);
+        }
+    }
+
     SyncRunStateToSubsystem();
 
     const bool bTravelTriggered = TravelToHubLevel();
@@ -1239,6 +1321,11 @@ void AEMRNightShiftGameMode::StartNightShiftRuntimeSystems(UEMRNightShiftDefinit
     }
 
     ScheduleSpecialEvent(NightShiftDefinition);
+
+    if (AEMRHubertDirector* ResolvedHubertDirector = ResolveHubertDirector())
+    {
+        ResolvedHubertDirector->StartNightShiftRuntime();
+    }
 }
 
 void AEMRNightShiftGameMode::ApplyRunUpgradesToNightShiftActors()

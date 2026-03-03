@@ -21,6 +21,7 @@ class UEMRDifficultyTuningData;
 class UEMRSpecialEventDefinition;
 class UWorld;
 class USoundBase;
+class AEMRHubertDirector;
 struct FOnAttributeChangeData;
 class UEMRLobbyCharacterCatalog;
 
@@ -92,6 +93,7 @@ public:
     void HandlePatientOutOfPatience(AEMRPatient* Patient);
 
     float GetPatienceReputationPenalty() const;
+    bool IsNightShiftFinishPending() const { return bNightShiftFinishPending; }
 
 protected:
     AEMRNightShiftGameState* GetNightShiftGameState() const;
@@ -111,6 +113,7 @@ protected:
     void CompleteNightShiftFinish();
     void HandleNightShiftFinished();
     void HandleRestoredRunState();
+    AEMRHubertDirector* ResolveHubertDirector();
 
     void StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* NightShiftDefinition);
     void ApplyRunUpgradesToNightShiftActors();
@@ -177,6 +180,9 @@ protected:
 
     UPROPERTY(EditDefaultsOnly, Category="EMR|Patients")
     TSubclassOf<AEMRPatient> DefaultPatientBlueprintClass;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Hubert")
+    TSubclassOf<AEMRHubertDirector> HubertDirectorClass;
 
 private:
     struct FEMRNightShiftTelemetryAccumulator
@@ -248,4 +254,7 @@ private:
     FEMRSpecialEventRuntimeState SpecialEventRuntimeState;
     TWeakObjectPtr<const UEMRNightShiftDefinition> ActiveNightShiftForSpecialEvent;
     TWeakObjectPtr<const UEMRSpecialEventDefinition> ActiveSpecialEventDefinition;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<AEMRHubertDirector> HubertDirector;
 };
