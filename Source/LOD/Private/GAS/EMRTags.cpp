@@ -200,6 +200,7 @@ namespace EMRTags
     {
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(Root, "EMR.RunUpgrade", "Run upgrade root tag");
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(CoffeeMachine, "EMR.RunUpgrade.CoffeeMachine", "Coffee machine upgrade unlocked for current run");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(OxygenMachine, "EMR.RunUpgrade.OxygenMachine", "Oxygen machine upgrade unlocked for current run");
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(SnackMachine, "EMR.RunUpgrade.SnackMachine", "Snack machine upgrade unlocked for current run");
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(MagicBox, "EMR.RunUpgrade.MagicBox", "Magic box upgrade unlocked for current run");
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(ItemDispenserSales, "EMR.RunUpgrade.ItemDispenserSales", "Item dispenser sales upgrade unlocked for current run");

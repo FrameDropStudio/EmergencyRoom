@@ -105,3 +105,27 @@ int32 UEMRDifficultyTuningData::GetMaxMagicBoxUpgradeCountForNightShift(const UE
 
     return 0;
 }
+
+int32 UEMRDifficultyTuningData::GetMaxOxygenMachineCountForNightShift(const UEMRNightShiftDefinition* NightShiftDefinition) const
+{
+    if (!NightShiftDefinition)
+    {
+        return 1;
+    }
+
+    const FSoftObjectPath SelectedHospitalLevelPath = NightShiftDefinition->HospitalLevel.ToSoftObjectPath();
+    if (!SelectedHospitalLevelPath.IsValid())
+    {
+        return 1;
+    }
+
+    for (const FEMROxygenMachineUpgradeMapCapacity& Entry : OxygenMachineUpgradeMapCapacities)
+    {
+        if (Entry.HospitalLevel.ToSoftObjectPath() == SelectedHospitalLevelPath)
+        {
+            return FMath::Max(Entry.MaxOxygenMachineCount, 1);
+        }
+    }
+
+    return 1;
+}

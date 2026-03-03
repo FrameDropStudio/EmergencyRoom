@@ -206,6 +206,7 @@ namespace EMRTags
     {
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(Root);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(CoffeeMachine);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(OxygenMachine);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(SnackMachine);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(MagicBox);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(ItemDispenserSales);

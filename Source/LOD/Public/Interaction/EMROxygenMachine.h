@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "GameplayTagContainer.h"
 #include "Interfaces/EMRInteractableInterface.h"
 #include "EMROxygenMachine.generated.h"
 
@@ -45,9 +46,13 @@ public:
     bool TryReturnMaskFromTrace(AEMRPlayerCharacter* Player, const FVector& ViewLocation, const FVector& ViewDirection, float TraceDistance);
     bool IsMaskWithinDistanceLimit(const FVector& MaskWorldLocation) const;
     bool IsMaskPlacementSocketAimed(const AEMRPatient* Patient, const FHitResult& HitResult) const;
+    void SetOxygenMachineEnabledByUpgrade(bool bEnabled);
 
     bool IsMoving() const { return CurrentMover != nullptr; }
     bool IsMaskInUse() const;
+    bool IsEnabledByUpgrade() const { return bOxygenMachineEnabledByUpgrade; }
+    int32 GetRequiredUpgradeStackCount() const { return FMath::Max(RequiredUpgradeStackCount, 0); }
+    FGameplayTag GetRequiredUpgradeTag() const { return RequiredUpgradeTag; }
 
     AEMRPlayerCharacter* GetCurrentMover() const { return CurrentMover; }
     USceneComponent* GetMaskHomeAnchor() const { return MaskHomeAnchor; }
@@ -97,6 +102,12 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Oxygen|Mask", meta = (ClampMin = "0.0"))
     float MaskPlacementToleranceRadius = 8.0f;
 
+    UPROPERTY(EditAnywhere, Category = "EMR|Oxygen|Upgrade", meta = (Categories = "EMR.RunUpgrade"))
+    FGameplayTag RequiredUpgradeTag;
+
+    UPROPERTY(EditAnywhere, Category = "EMR|Oxygen|Upgrade", meta = (ClampMin = "0", DisplayName = "Unlock At Oxygen Upgrade Count"))
+    int32 RequiredUpgradeStackCount = 1;
+
     UPROPERTY(EditAnywhere, Category = "EMR|Oxygen|Mask", meta = (ClampMin = "0.0"))
     float MaxMaskDistanceFromMachine = 350.0f;
 
@@ -142,12 +153,18 @@ protected:
     UPROPERTY(ReplicatedUsing = OnRep_TreatmentActive)
     bool bTreatmentActive = false;
 
+    UPROPERTY(ReplicatedUsing = OnRep_OxygenMachineEnabledByUpgrade)
+    bool bOxygenMachineEnabledByUpgrade = true;
+
 private:
     UFUNCTION()
     void OnRep_CurrentMover();
 
     UFUNCTION()
     void OnRep_TreatmentActive();
+
+    UFUNCTION()
+    void OnRep_OxygenMachineEnabledByUpgrade();
 
     UFUNCTION(NetMulticast, Reliable)
     void Multicast_PlayTreatmentCompletedSound();
@@ -158,8 +175,11 @@ private:
     FVector ComputeMoverFollowTarget(const AEMRPlayerCharacter* Player) const;
     void ApplySweepMoveWithSlide(const FVector& DesiredDelta);
     void SetMoverCollisionIgnore(AEMRPlayerCharacter* Player, bool bIgnore);
+    AEMROxygenMask* GetOwnedMaskActor() const;
+    void ResolveMaskActorBinding();
 
     void UpdateMaskCable();
+    void ApplyMachineEnabledState();
     void RefreshInteractableState();
     void SetTreatmentActive(bool bNewActive);
     void RefreshTreatmentLoopAudioPlayback();

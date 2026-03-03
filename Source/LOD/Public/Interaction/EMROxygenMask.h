@@ -39,7 +39,8 @@ public:
 
     void SetOwningMachine(AEMROxygenMachine* Machine) { OwningMachine = Machine; }
 
-    UPROPERTY(EditInstanceOnly, Category = "EMR|Oxygen")
+    // Runtime owner derived from the machine's MaskActor binding (single source of truth).
+    UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "EMR|Oxygen")
     TObjectPtr<AEMROxygenMachine> OwningMachine = nullptr;
 
 protected:

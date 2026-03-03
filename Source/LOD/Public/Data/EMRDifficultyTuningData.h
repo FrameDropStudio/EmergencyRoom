@@ -261,6 +261,18 @@ struct FEMRMagicBoxUpgradeMapCapacity
     int32 MaxMagicBoxUpgradeCount = 0;
 };
 
+USTRUCT(BlueprintType)
+struct FEMROxygenMachineUpgradeMapCapacity
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|OxygenMachine")
+    TSoftObjectPtr<UWorld> HospitalLevel;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|OxygenMachine", meta = (ClampMin = "1"))
+    int32 MaxOxygenMachineCount = 1;
+};
+
 /**
  * Global tuning asset to centralize per-difficulty scalars.
  * Replaces integer-indexed curves for coarse tuning (spawn, patience drain, rewards...).
@@ -395,6 +407,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades|MagicBox")
     int32 GetMaxMagicBoxUpgradeCountForNightShift(const UEMRNightShiftDefinition* NightShiftDefinition) const;
 
+    UFUNCTION(BlueprintPure, Category = "EMR|Difficulty|Upgrades|OxygenMachine")
+    int32 GetMaxOxygenMachineCountForNightShift(const UEMRNightShiftDefinition* NightShiftDefinition) const;
+
     /** Difficulty -> spawn rate multiplier (applied on top of curves). */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty")
     FEMRDifficultyScalarMap SpawnRateMultipliers;
@@ -504,4 +519,8 @@ public:
     /** Per-map capacity for magic-box upgrade stacks. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|MagicBox")
     TArray<FEMRMagicBoxUpgradeMapCapacity> MagicBoxUpgradeMapCapacities;
+
+    /** Per-map total oxygen machine count (includes the baseline oxygen machine). */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "EMR|Difficulty|Upgrades|OxygenMachine")
+    TArray<FEMROxygenMachineUpgradeMapCapacity> OxygenMachineUpgradeMapCapacities;
 };

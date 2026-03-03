@@ -22,6 +22,7 @@
 #include "Subsystems/EMRLobbyInviteCodeSubsystem.h"
 #include "Interaction/EMRBaseMachine.h"
 #include "Interaction/EMRCoffeeMachineActor.h"
+#include "Interaction/EMROxygenMachine.h"
 #include "Interaction/EMRTreatmentBed.h"
 #include "Environment/EMRMagicBoxActor.h"
 #include "Environment/EMRSnackMachineActor.h"
@@ -212,6 +213,7 @@ void AEMRNightShiftGameMode::BeginPlay()
     }
     ApplyRunUpgradesToNightShiftActors();
     ValidateCoffeeMachinePlacementForActiveUpgrade();
+    ValidateOxygenMachinePlacementForActiveUpgrade();
     ValidateSnackMachinePlacementForActiveUpgrade();
     ValidateMagicBoxPlacementForActiveUpgrade();
     ValidateTreatmentBedPlacementForActiveUpgrade();
@@ -1323,6 +1325,38 @@ void AEMRNightShiftGameMode::ApplyRunUpgradesToNightShiftActors()
         SnackMachineCount,
         EnabledSnackMachineCount);
 
+    const int32 OxygenMachineUpgradeStackCount = RunGS->GetActiveRunUpgradeStackCount(EMRTags::RunUpgrade::OxygenMachine);
+    int32 OxygenMachineCount = 0;
+    int32 EnabledOxygenMachineCount = 0;
+    for (TActorIterator<AEMROxygenMachine> It(GetWorld()); It; ++It)
+    {
+        AEMROxygenMachine* OxygenMachine = *It;
+        if (!OxygenMachine)
+        {
+            continue;
+        }
+
+        ++OxygenMachineCount;
+        const FGameplayTag RequiredUpgradeTag = OxygenMachine->GetRequiredUpgradeTag();
+        const int32 RequiredStackCount = OxygenMachine->GetRequiredUpgradeStackCount();
+        const bool bShouldEnableMachine = !RequiredUpgradeTag.IsValid()
+            || RunGS->GetActiveRunUpgradeStackCount(RequiredUpgradeTag) >= RequiredStackCount;
+        OxygenMachine->SetOxygenMachineEnabledByUpgrade(bShouldEnableMachine);
+        if (bShouldEnableMachine)
+        {
+            ++EnabledOxygenMachineCount;
+        }
+    }
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s NightShiftGameMode ApplyRunUpgradesToNightShiftActors oxygenUpgradeStacks=%d machineCount=%d enabledMachineCount=%d"),
+        NightShiftGameModeUpgradesFlowLogPrefix,
+        OxygenMachineUpgradeStackCount,
+        OxygenMachineCount,
+        EnabledOxygenMachineCount);
+
     const int32 MagicBoxUpgradeStackCount = RunGS->GetActiveRunUpgradeStackCount(EMRTags::RunUpgrade::MagicBox);
     int32 MagicBoxCount = 0;
     int32 EnabledMagicBoxCount = 0;
@@ -1448,6 +1482,89 @@ void AEMRNightShiftGameMode::ValidateCoffeeMachinePlacementForActiveUpgrade() co
             CoffeeUpgradeStackCount,
             *GetWorld()->GetMapName());
     }
+}
+
+void AEMRNightShiftGameMode::ValidateOxygenMachinePlacementForActiveUpgrade() const
+{
+    if (!HasAuthority())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ValidateOxygenMachinePlacement ignored: no authority."), NightShiftGameModeUpgradesFlowLogPrefix);
+        return;
+    }
+
+    const AEMRNightShiftGameState* RunGS = GetNightShiftGameState();
+    if (!RunGS)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("%s NightShiftGameMode ValidateOxygenMachinePlacement skipped: RunGS missing."), NightShiftGameModeUpgradesFlowLogPrefix);
+        return;
+    }
+
+    const int32 OxygenUpgradeStackCount = RunGS->GetActiveRunUpgradeStackCount(EMRTags::RunUpgrade::OxygenMachine);
+    int32 TotalMachineCount = 0;
+    int32 BaselineMachineCount = 0;
+    int32 UpgradeControlledMachineCount = 0;
+    for (TActorIterator<AEMROxygenMachine> It(GetWorld()); It; ++It)
+    {
+        const AEMROxygenMachine* OxygenMachine = *It;
+        if (!OxygenMachine)
+        {
+            continue;
+        }
+
+        ++TotalMachineCount;
+        if (OxygenMachine->GetRequiredUpgradeTag() == EMRTags::RunUpgrade::OxygenMachine
+            && OxygenMachine->GetRequiredUpgradeStackCount() > 0)
+        {
+            ++UpgradeControlledMachineCount;
+        }
+        else if (!OxygenMachine->GetRequiredUpgradeTag().IsValid() || OxygenMachine->GetRequiredUpgradeStackCount() <= 0)
+        {
+            ++BaselineMachineCount;
+        }
+    }
+
+    if (TotalMachineCount == 0)
+    {
+        UE_LOG(
+            LogTemp,
+            Error,
+            TEXT("[Upgrade][OxygenMachine] Content bug: map contains no oxygen machine placement. Map=%s"),
+            *GetWorld()->GetMapName());
+        return;
+    }
+
+    if (BaselineMachineCount <= 0)
+    {
+        UE_LOG(
+            LogTemp,
+            Error,
+            TEXT("[Upgrade][OxygenMachine] Content bug: map has no baseline oxygen machine placement (non-upgrade-gated). Map=%s"),
+            *GetWorld()->GetMapName());
+        return;
+    }
+
+    if (UpgradeControlledMachineCount < OxygenUpgradeStackCount)
+    {
+        UE_LOG(
+            LogTemp,
+            Error,
+            TEXT("[Upgrade][OxygenMachine] Content bug: oxygen-machine upgrade stacks exceed stack-gated placements. Stacks=%d Placements=%d Map=%s"),
+            OxygenUpgradeStackCount,
+            UpgradeControlledMachineCount,
+            *GetWorld()->GetMapName());
+        return;
+    }
+
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("%s NightShiftGameMode ValidateOxygenMachinePlacement success totalCount=%d baselineCount=%d stackControlledCount=%d stacks=%d map=%s"),
+        NightShiftGameModeUpgradesFlowLogPrefix,
+        TotalMachineCount,
+        BaselineMachineCount,
+        UpgradeControlledMachineCount,
+        OxygenUpgradeStackCount,
+        *GetWorld()->GetMapName());
 }
 
 void AEMRNightShiftGameMode::ValidateSnackMachinePlacementForActiveUpgrade() const

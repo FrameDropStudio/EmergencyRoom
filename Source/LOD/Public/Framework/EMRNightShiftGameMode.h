@@ -115,6 +115,7 @@ protected:
     void StartNightShiftRuntimeSystems(UEMRNightShiftDefinition* NightShiftDefinition);
     void ApplyRunUpgradesToNightShiftActors();
     void ValidateCoffeeMachinePlacementForActiveUpgrade() const;
+    void ValidateOxygenMachinePlacementForActiveUpgrade() const;
     void ValidateSnackMachinePlacementForActiveUpgrade() const;
     void ValidateMagicBoxPlacementForActiveUpgrade() const;
     void ValidateTreatmentBedPlacementForActiveUpgrade() const;

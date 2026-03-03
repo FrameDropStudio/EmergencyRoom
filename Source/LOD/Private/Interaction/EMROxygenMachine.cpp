@@ -76,6 +76,44 @@ AEMROxygenMachine::AEMROxygenMachine()
     TreatmentLoopAudioComponent->bAutoActivate = false;
 }
 
+AEMROxygenMask* AEMROxygenMachine::GetOwnedMaskActor() const
+{
+    AEMROxygenMask* CandidateMask = MaskActor.Get();
+    if (!CandidateMask)
+    {
+        return nullptr;
+    }
+
+    if (!CandidateMask->OwningMachine || CandidateMask->OwningMachine == this)
+    {
+        return CandidateMask;
+    }
+
+    return nullptr;
+}
+
+void AEMROxygenMachine::ResolveMaskActorBinding()
+{
+    AEMROxygenMask* CandidateMask = MaskActor.Get();
+    if (!CandidateMask)
+    {
+        return;
+    }
+
+    if (CandidateMask->OwningMachine && CandidateMask->OwningMachine != this)
+    {
+        OXY_LOG(
+            "ResolveMaskActorBinding: Machine '%s' references mask '%s' already owned by '%s'. Clearing binding to avoid cross-machine ownership.",
+            *GetNameSafe(this),
+            *GetNameSafe(CandidateMask),
+            *GetNameSafe(CandidateMask->OwningMachine));
+        MaskActor = nullptr;
+        return;
+    }
+
+    CandidateMask->SetOwningMachine(this);
+}
+
 void AEMROxygenMachine::BeginPlay()
 {
     Super::BeginPlay();
@@ -100,15 +138,8 @@ void AEMROxygenMachine::BeginPlay()
         }
     }
 
-    if (MaskActor)
-    {
-        MaskActor->SetOwningMachine(this);
-        if (HasAuthority())
-        {
-            MaskActor->AttachToMachineHome();
-        }
-    }
-    else if (HasAuthority())
+    ResolveMaskActorBinding();
+    if (!MaskActor && HasAuthority())
     {
         UE_LOG(LogTemp, Warning, TEXT("[OxygenMachine] Missing MaskActor on %s"), *GetNameSafe(this));
     }
@@ -116,6 +147,26 @@ void AEMROxygenMachine::BeginPlay()
     if (TreatmentLoopAudioComponent)
     {
         TreatmentLoopAudioComponent->SetSound(TreatmentLoopSound);
+    }
+
+    if (HasAuthority())
+    {
+        const bool bUsesUpgradeGate = RequiredUpgradeTag.IsValid();
+        bool bShouldEnableByUpgrade = true;
+        if (bUsesUpgradeGate)
+        {
+            const AEMRNightShiftGameState* RunGS = GetWorld() ? GetWorld()->GetGameState<AEMRNightShiftGameState>() : nullptr;
+            const int32 UpgradeStackCount = RunGS ? RunGS->GetActiveRunUpgradeStackCount(RequiredUpgradeTag) : 0;
+            bShouldEnableByUpgrade = UpgradeStackCount >= GetRequiredUpgradeStackCount();
+        }
+
+        SetOxygenMachineEnabledByUpgrade(bShouldEnableByUpgrade);
+    }
+    else
+    {
+        // Keep baseline machines (without upgrade tag or with stack-0 requirement) visible before replication arrives.
+        bOxygenMachineEnabledByUpgrade = !RequiredUpgradeTag.IsValid() || GetRequiredUpgradeStackCount() <= 0;
+        ApplyMachineEnabledState();
     }
 
     UpdateMaskCable();
@@ -132,11 +183,13 @@ void AEMROxygenMachine::Tick(float DeltaSeconds)
 
     if (MaskReturnTraceSphere)
     {
+        const AEMROxygenMask* EffectiveMask = GetOwnedMaskActor();
         const bool bEnableReturnTrace =
-            HasAuthority()
-            && MaskActor
-            && MaskActor->IsMaskCarried()
-            && !MaskActor->IsMaskAttached();
+            bOxygenMachineEnabledByUpgrade
+            && HasAuthority()
+            && EffectiveMask
+            && EffectiveMask->IsMaskCarried()
+            && !EffectiveMask->IsMaskAttached();
 
         MaskReturnTraceSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
         MaskReturnTraceSphere->SetGenerateOverlapEvents(false);
@@ -182,11 +235,17 @@ void AEMROxygenMachine::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
     DOREPLIFETIME(AEMROxygenMachine, CurrentMover);
     DOREPLIFETIME(AEMROxygenMachine, CurrentPatient);
     DOREPLIFETIME(AEMROxygenMachine, bTreatmentActive);
+    DOREPLIFETIME(AEMROxygenMachine, bOxygenMachineEnabledByUpgrade);
 }
 
 FGameplayEventData AEMROxygenMachine::GetInteractionEventData_Implementation(AActor* InterActor) const
 {
     FGameplayEventData EventData;
+
+    if (!bOxygenMachineEnabledByUpgrade)
+    {
+        return EventData;
+    }
 
     if (CurrentMover && InterActor && CurrentMover != InterActor)
     {
@@ -212,12 +271,17 @@ FText AEMROxygenMachine::GetInteractableDisplayName_Implementation() const
 
 bool AEMROxygenMachine::IsInteractableEnabled_Implementation() const
 {
+    if (!bOxygenMachineEnabledByUpgrade)
+    {
+        return false;
+    }
+
     if (InteractableComponent && !InteractableComponent->IsEnabled())
     {
         return false;
     }
 
-    if (!MaskActor)
+    if (!GetOwnedMaskActor())
     {
         return false;
     }
@@ -232,7 +296,7 @@ bool AEMROxygenMachine::IsInteractableEnabled_Implementation() const
 
 void AEMROxygenMachine::ToggleMove(AEMRPlayerCharacter* Player)
 {
-    if (!Player)
+    if (!Player || !bOxygenMachineEnabledByUpgrade)
     {
         return;
     }
@@ -248,12 +312,12 @@ void AEMROxygenMachine::ToggleMove(AEMRPlayerCharacter* Player)
 
 void AEMROxygenMachine::TryStartMove(AEMRPlayerCharacter* Player)
 {
-    if (!HasAuthority() || !Player)
+    if (!HasAuthority() || !Player || !bOxygenMachineEnabledByUpgrade)
     {
         return;
     }
 
-    if (!MaskActor)
+    if (!GetOwnedMaskActor())
     {
         return;
     }
@@ -371,6 +435,12 @@ void AEMROxygenMachine::OnRep_ReplicatedMovement()
 void AEMROxygenMachine::OnRep_TreatmentActive()
 {
     RefreshTreatmentLoopAudioPlayback();
+}
+
+void AEMROxygenMachine::OnRep_OxygenMachineEnabledByUpgrade()
+{
+    ApplyMachineEnabledState();
+    RefreshInteractableState();
 }
 
 void AEMROxygenMachine::AttachToMover(AEMRPlayerCharacter* Player)
@@ -511,6 +581,11 @@ void AEMROxygenMachine::SetMoverCollisionIgnore(AEMRPlayerCharacter* Player, boo
 
 bool AEMROxygenMachine::TryAttachMaskToPatient(AEMRPlayerCharacter* Player, AEMRPatient* Patient, const FHitResult& HitResult)
 {
+    if (!bOxygenMachineEnabledByUpgrade)
+    {
+        return false;
+    }
+
     if (!HasAuthority() || !Player || !Patient)
     {
         OXY_LOG("TryAttachMaskToPatient: Invalid authority or actors. HasAuthority=%d Player=%s Patient=%s.",
@@ -528,30 +603,31 @@ bool AEMROxygenMachine::TryAttachMaskToPatient(AEMRPlayerCharacter* Player, AEMR
         return false;
     }
 
-    if (!MaskActor || MaskActor->IsMaskAttached())
+    AEMROxygenMask* EffectiveMask = GetOwnedMaskActor();
+    if (!EffectiveMask || EffectiveMask->IsMaskAttached())
     {
         OXY_LOG("TryAttachMaskToPatient: Mask missing or already attached. Mask=%s Attached=%d.",
-            *GetNameSafe(MaskActor),
-            MaskActor ? MaskActor->IsMaskAttached() : 0);
+            *GetNameSafe(EffectiveMask),
+            EffectiveMask ? EffectiveMask->IsMaskAttached() : 0);
         return false;
     }
 
-    if (!MaskActor->IsCarriedBy(Player))
+    if (!EffectiveMask->IsCarriedBy(Player))
     {
         OXY_LOG("TryAttachMaskToPatient: Mask not carried by player. Player=%s Mask=%s AttachParent=%s.",
             *GetNameSafe(Player),
-            *GetNameSafe(MaskActor),
-            MaskActor ? *GetNameSafe(MaskActor->GetAttachParentActor()) : TEXT("None"));
+            *GetNameSafe(EffectiveMask),
+            EffectiveMask ? *GetNameSafe(EffectiveMask->GetAttachParentActor()) : TEXT("None"));
         return false;
     }
 
-    if (!IsMaskWithinDistanceLimit(MaskActor->GetActorLocation()))
+    if (!IsMaskWithinDistanceLimit(EffectiveMask->GetActorLocation()))
     {
         OXY_LOG("TryAttachMaskToPatient: Mask is too far from machine. Machine=%s Mask=%s Limit=%.2f Distance=%.2f.",
             *GetNameSafe(this),
-            *GetNameSafe(MaskActor),
+            *GetNameSafe(EffectiveMask),
             MaxMaskDistanceFromMachine,
-            FVector::Dist(GetActorLocation(), MaskActor->GetActorLocation()));
+            FVector::Dist(GetActorLocation(), EffectiveMask->GetActorLocation()));
         return false;
     }
 
@@ -610,7 +686,7 @@ bool AEMROxygenMachine::TryAttachMaskToPatient(AEMRPlayerCharacter* Player, AEMR
         return false;
     }
 
-    MaskActor->AttachToPatient(PatientMesh, PatientMaskSocketName, MaskAttachOffset);
+    EffectiveMask->AttachToPatient(PatientMesh, PatientMaskSocketName, MaskAttachOffset);
     CurrentPatient = Patient;
     SetCurrentPatientPatienceDrainSuppressed(true);
     SetTreatmentActive(true);
@@ -618,19 +694,20 @@ bool AEMROxygenMachine::TryAttachMaskToPatient(AEMRPlayerCharacter* Player, AEMR
     OXY_LOG("TryAttachMaskToPatient: Success. Player=%s Patient=%s Mask=%s.",
         *GetNameSafe(Player),
         *GetNameSafe(Patient),
-        *GetNameSafe(MaskActor));
+        *GetNameSafe(EffectiveMask));
     ForceNetUpdate();
     return true;
 }
 
 bool AEMROxygenMachine::TryReturnMaskFromTrace(AEMRPlayerCharacter* Player, const FVector& ViewLocation, const FVector& ViewDirection, float TraceDistance)
 {
-    if (!HasAuthority() || !Player || !MaskActor || !MaskReturnTraceSphere)
+    AEMROxygenMask* EffectiveMask = GetOwnedMaskActor();
+    if (!bOxygenMachineEnabledByUpgrade || !HasAuthority() || !Player || !EffectiveMask || !MaskReturnTraceSphere)
     {
         return false;
     }
 
-    if (MaskActor->IsMaskAttached() || !MaskActor->IsCarriedBy(Player))
+    if (EffectiveMask->IsMaskAttached() || !EffectiveMask->IsCarriedBy(Player))
     {
         return false;
     }
@@ -655,7 +732,7 @@ bool AEMROxygenMachine::TryReturnMaskFromTrace(AEMRPlayerCharacter* Player, cons
     const FVector TraceEnd = ViewLocation + (SafeViewDirection * TraceDistance);
     FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(OxygenMaskReturnTrace), false, Player);
     QueryParams.AddIgnoredActor(Player);
-    QueryParams.AddIgnoredActor(MaskActor);
+    QueryParams.AddIgnoredActor(EffectiveMask);
 
     TInlineComponentArray<UPrimitiveComponent*> PrimitiveComponents(this);
     for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
@@ -675,23 +752,24 @@ bool AEMROxygenMachine::TryReturnMaskFromTrace(AEMRPlayerCharacter* Player, cons
         return false;
     }
 
-    MaskActor->ReturnToMachine();
+    EffectiveMask->ReturnToMachine();
     return true;
 }
 
 bool AEMROxygenMachine::IsMaskInUse() const
 {
-    if (!MaskActor)
+    const AEMROxygenMask* EffectiveMask = GetOwnedMaskActor();
+    if (!EffectiveMask)
     {
         return false;
     }
 
-    if (MaskActor->IsMaskAttached())
+    if (EffectiveMask->IsMaskAttached())
     {
         return true;
     }
 
-    if (UEMRCarryableComponent* Carryable = MaskActor->GetCarryableComponent())
+    if (UEMRCarryableComponent* Carryable = EffectiveMask->GetCarryableComponent())
     {
         if (Carryable->IsCarried())
         {
@@ -699,17 +777,18 @@ bool AEMROxygenMachine::IsMaskInUse() const
         }
     }
 
-    return MaskActor->IsMaskCarried();
+    return EffectiveMask->IsMaskCarried();
 }
 
 void AEMROxygenMachine::UpdateMaskCable()
 {
-    if (!MaskCable || !MaskActor)
+    AEMROxygenMask* EffectiveMask = GetOwnedMaskActor();
+    if (!bOxygenMachineEnabledByUpgrade || !MaskCable || !EffectiveMask)
     {
         return;
     }
 
-    UStaticMeshComponent* MaskMesh = MaskActor->FindComponentByClass<UStaticMeshComponent>();
+    UStaticMeshComponent* MaskMesh = EffectiveMask->FindComponentByClass<UStaticMeshComponent>();
     if (!MaskMesh)
     {
         return;
@@ -724,13 +803,88 @@ void AEMROxygenMachine::UpdateMaskCable()
     MaskCable->EndLocation = FVector::ZeroVector;
 }
 
+void AEMROxygenMachine::ApplyMachineEnabledState()
+{
+    SetActorHiddenInGame(!bOxygenMachineEnabledByUpgrade);
+    SetActorEnableCollision(bOxygenMachineEnabledByUpgrade);
+
+    if (MachineMesh)
+    {
+        MachineMesh->SetCollisionEnabled(
+            bOxygenMachineEnabledByUpgrade
+            ? ECollisionEnabled::QueryAndPhysics
+            : ECollisionEnabled::NoCollision);
+    }
+
+    if (MaskReturnTraceSphere)
+    {
+        MaskReturnTraceSphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        MaskReturnTraceSphere->SetGenerateOverlapEvents(false);
+    }
+
+    AEMROxygenMask* EffectiveMask = GetOwnedMaskActor();
+    if (EffectiveMask)
+    {
+        EffectiveMask->SetActorHiddenInGame(!bOxygenMachineEnabledByUpgrade);
+        EffectiveMask->SetActorEnableCollision(bOxygenMachineEnabledByUpgrade);
+
+        if (HasAuthority()
+            && !bOxygenMachineEnabledByUpgrade
+            && !IsMaskInUse())
+        {
+            EffectiveMask->AttachToMachineHome();
+        }
+    }
+}
+
 void AEMROxygenMachine::RefreshInteractableState()
 {
+    const AEMROxygenMask* EffectiveMask = GetOwnedMaskActor();
     if (InteractableComponent)
     {
-        const bool bEnabled = MaskActor && !IsMaskInUse();
+        const bool bEnabled = bOxygenMachineEnabledByUpgrade && EffectiveMask && !IsMaskInUse();
         InteractableComponent->SetEnabled(bEnabled);
     }
+}
+
+void AEMROxygenMachine::SetOxygenMachineEnabledByUpgrade(const bool bEnabled)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (bOxygenMachineEnabledByUpgrade == bEnabled)
+    {
+        AEMROxygenMask* EffectiveMask = GetOwnedMaskActor();
+        if (bOxygenMachineEnabledByUpgrade
+            && EffectiveMask
+            && !IsMaskInUse())
+        {
+            EffectiveMask->AttachToMachineHome();
+        }
+
+        ApplyMachineEnabledState();
+        RefreshInteractableState();
+        return;
+    }
+
+    bOxygenMachineEnabledByUpgrade = bEnabled;
+    if (bOxygenMachineEnabledByUpgrade)
+    {
+        if (AEMROxygenMask* EffectiveMask = GetOwnedMaskActor(); EffectiveMask && !IsMaskInUse())
+        {
+            EffectiveMask->AttachToMachineHome();
+        }
+    }
+    else
+    {
+        StopMove(nullptr);
+        CancelTreatment();
+    }
+
+    OnRep_OxygenMachineEnabledByUpgrade();
+    ForceNetUpdate();
 }
 
 void AEMROxygenMachine::StartTreatmentTimer()
@@ -807,9 +961,9 @@ void AEMROxygenMachine::HandleTreatmentComplete()
     CurrentPatient = nullptr;
     ClearTreatmentTimer();
 
-    if (MaskActor)
+    if (AEMROxygenMask* EffectiveMask = GetOwnedMaskActor())
     {
-        MaskActor->ReturnToMachine();
+        EffectiveMask->ReturnToMachine();
     }
 
     ForceNetUpdate();
@@ -838,9 +992,9 @@ void AEMROxygenMachine::CancelTreatment()
     CurrentPatient = nullptr;
     ClearTreatmentTimer();
 
-    if (MaskActor)
+    if (AEMROxygenMask* EffectiveMask = GetOwnedMaskActor())
     {
-        MaskActor->ReturnToMachine();
+        EffectiveMask->ReturnToMachine();
     }
 
     ForceNetUpdate();

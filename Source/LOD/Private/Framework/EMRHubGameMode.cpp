@@ -701,6 +701,10 @@ void AEMRHubGameMode::StartHubUpgradeVote(UEMRNightShiftDefinition* SelectedNigh
     const int32 SelectedMapMagicBoxUpgradeCapacity = (DifficultyTuning && SelectedNightShift)
         ? DifficultyTuning->GetMaxMagicBoxUpgradeCountForNightShift(SelectedNightShift)
         : 0;
+    const int32 SelectedMapOxygenMachineTotalCount = (DifficultyTuning && SelectedNightShift)
+        ? DifficultyTuning->GetMaxOxygenMachineCountForNightShift(SelectedNightShift)
+        : 1;
+    const int32 SelectedMapOxygenMachineUpgradeCapacity = FMath::Max(0, SelectedMapOxygenMachineTotalCount - 1);
     const float ItemDispenserSalesDiscountPctPerStack = DifficultyTuning
         ? FMath::Max(0.0f, DifficultyTuning->GetItemDispenserSalesUpgradeTuning().DiscountPercentPerStack)
         : 0.0f;
@@ -819,6 +823,26 @@ void AEMRHubGameMode::StartHubUpgradeVote(UEMRNightShiftDefinition* SelectedNigh
                         HubGameModeUpgradesFlowLogPrefix,
                         CurrentPurchaseCount,
                         SelectedMapMagicBoxUpgradeCapacity,
+                        EffectiveMaxPurchase,
+                        *GetNameSafe(SelectedNightShift));
+                    continue;
+                }
+            }
+
+            if (UpgradeDefinition->UpgradeTag == EMRTags::RunUpgrade::OxygenMachine)
+            {
+                const int32 EffectiveMaxPurchase = UpgradeDefinition->MaxPurchaseCount > 0
+                    ? FMath::Min(UpgradeDefinition->MaxPurchaseCount, SelectedMapOxygenMachineUpgradeCapacity)
+                    : SelectedMapOxygenMachineUpgradeCapacity;
+                if (CurrentPurchaseCount >= EffectiveMaxPurchase)
+                {
+                    UE_LOG(
+                        LogTemp,
+                        Warning,
+                        TEXT("%s StartHubUpgradeVote skipping oxygen-machine upgrade at effective cap current=%d totalMapCount=%d effectiveMax=%d map=%s"),
+                        HubGameModeUpgradesFlowLogPrefix,
+                        CurrentPurchaseCount,
+                        SelectedMapOxygenMachineTotalCount,
                         EffectiveMaxPurchase,
                         *GetNameSafe(SelectedNightShift));
                     continue;
