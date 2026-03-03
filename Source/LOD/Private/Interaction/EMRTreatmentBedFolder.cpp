@@ -322,6 +322,8 @@ void AEMRTreatmentBedFolder::RefreshPatientCardWidget()
 		return;
 	}
 
+	ConfigurePatientCard(CardWidget);
+
 	if (CachedPatientCardPatient.Get() == AssignedPatient && PatientCardUIController)
 	{
 		return;
@@ -379,6 +381,18 @@ UEMRTriagePatientCard* AEMRTreatmentBedFolder::ResolvePatientCardWidget()
 
 	CachedPatientCardWidget = CardWidget;
 	return CardWidget;
+}
+
+void AEMRTreatmentBedFolder::ConfigurePatientCard(UEMRTriagePatientCard* CardWidget) const
+{
+	if (!CardWidget)
+	{
+		return;
+	}
+
+	CardWidget->SetLabAnalyzerWaitingPathologyOverride(
+		bEnableLabAnalyzerWaitingPathologyOverride,
+		LabAnalyzerWaitingPathologyText);
 }
 
 void AEMRTreatmentBedFolder::SetFolderEnabled(bool bEnabled)
@@ -456,6 +470,8 @@ void AEMRTreatmentBedFolder::UpdateFirstPersonCarryWidget_Implementation(UUserWi
 	{
 		return;
 	}
+
+	ConfigurePatientCard(CardWidget);
 
 	const bool bHasPatient = AssignedPatient != nullptr;
 	if (!bHasPatient)

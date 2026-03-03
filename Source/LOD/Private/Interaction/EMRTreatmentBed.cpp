@@ -14,7 +14,7 @@
 #include "Engine/EngineTypes.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
-#include "UI/Machines/TreatmentBed/EMRTreatmentScreenWidget.h"
+#include "UI/Machines/TreatmentBed/DEPRECATEDEMRTreatmentScreenWidget.h"
 #include "UI/Patient/EMRPatientUIController.h"
 #include "Animation/AnimInstance.h"
 #include "Interaction/EMRTreatmentBedFolder.h"
@@ -236,12 +236,12 @@ void AEMRTreatmentBed::UpdateScreenDisplay()
 {
 	if (!TreatmentScreenComponent || !PatientUIController) return;
 
-	UEMRTreatmentScreenWidget* ScreenWidget = Cast<UEMRTreatmentScreenWidget>(TreatmentScreenComponent->GetWidget());
+	UDEPRECATEDEMRTreatmentScreenWidget* ScreenWidget = Cast<UDEPRECATEDEMRTreatmentScreenWidget>(TreatmentScreenComponent->GetWidget());
 
 	if (!ScreenWidget && TreatmentScreenWidgetClass)
 	{
 		TreatmentScreenComponent->SetWidgetClass(TreatmentScreenWidgetClass);
-		ScreenWidget = Cast<UEMRTreatmentScreenWidget>(TreatmentScreenComponent->GetWidget());
+		ScreenWidget = Cast<UDEPRECATEDEMRTreatmentScreenWidget>(TreatmentScreenComponent->GetWidget());
 	}
 
 	if (ScreenWidget)

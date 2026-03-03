@@ -26,6 +26,7 @@ class LOD_API UEMRTriagePatientCard : public UCommonUserWidget
 public:
 	void InitializeCard(AEMRPatient* InPatient, UEMRPatientUIController* InUIController);
 	void ResetCard();
+	void SetLabAnalyzerWaitingPathologyOverride(bool bEnabled, const FText& InText);
 
 protected:
 	virtual void NativeDestruct() override;
@@ -34,6 +35,8 @@ private:
 	void Cleanup();
 	void UpdateSeverityBorder();
 	void SetPatienceLevelVisual(float InNormalizedValue);
+	bool ShouldShowLabAnalyzerWaitingPathologyOverride() const;
+	FText GetLabAnalyzerWaitingPathologyText() const;
 
 	UFUNCTION()
 	void HandleVitalStatsUpdated(const FEMRPatientUIData& UIData);
@@ -89,4 +92,6 @@ private:
 
 	TWeakObjectPtr<AEMRPatient> Patient;
 	bool bIsShowingUnregisteredState = false;
+	bool bLabAnalyzerWaitingPathologyOverrideEnabled = false;
+	FText LabAnalyzerWaitingPathologyOverrideText;
 };

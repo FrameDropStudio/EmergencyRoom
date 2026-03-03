@@ -4,14 +4,14 @@
 #include "Blueprint/UserWidget.h"
 #include "GameplayTagContainer.h"
 
-#include "EMRTreatmentScreenWidget.generated.h"
+#include "DEPRECATEDEMRTreatmentScreenWidget.generated.h"
 
 class UEMRPatientFolderWidget;
 class UEMRPatientUIController;
 struct FEMRPatientUIData;
 
 UCLASS()
-class LOD_API UEMRTreatmentScreenWidget : public UUserWidget
+class LOD_API UDEPRECATEDEMRTreatmentScreenWidget : public UUserWidget
 {
 	GENERATED_BODY()
 

@@ -1,24 +1,24 @@
 ﻿
-#include "UI/Machines/TreatmentBed/EMRTreatmentScreenWidget.h"
+#include "UI/Machines/TreatmentBed/DEPRECATEDEMRTreatmentScreenWidget.h"
 
 #include "UI/Patient/EMRPatientFolderWidget.h"
 #include "UI/Patient/EMRPatientUIController.h"
 
 
-void UEMRTreatmentScreenWidget::NativeConstruct()
+void UDEPRECATEDEMRTreatmentScreenWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 }
 
 
-void UEMRTreatmentScreenWidget::NativeDestruct()
+void UDEPRECATEDEMRTreatmentScreenWidget::NativeDestruct()
 {
 	ClearPatientData();
 	Super::NativeDestruct();
 }
 
 
-void UEMRTreatmentScreenWidget::BindToPatient(UEMRPatientUIController* InUIController)
+void UDEPRECATEDEMRTreatmentScreenWidget::BindToPatient(UEMRPatientUIController* InUIController)
 {
 	if (!InUIController)
 	{
@@ -43,7 +43,7 @@ void UEMRTreatmentScreenWidget::BindToPatient(UEMRPatientUIController* InUIContr
 }
 
 
-void UEMRTreatmentScreenWidget::ClearPatientData()
+void UDEPRECATEDEMRTreatmentScreenWidget::ClearPatientData()
 {
 	if (UIController)
 	{

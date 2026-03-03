@@ -4,6 +4,7 @@
 #include "UI/Machines/Triage/EMRTriagePatientCard.h"
 
 #include "AnalogSlider.h"
+#include "AbilitySystemComponent.h"
 #include "Characters/Patient/EMRPatient.h"
 #include "Characters/Patient/EMRPatientData.h"
 #include "CommonLazyImage.h"
@@ -33,6 +34,12 @@ void UEMRTriagePatientCard::InitializeCard(AEMRPatient* InPatient, UEMRPatientUI
 
 	HandleVitalStatsUpdated(UIController->GetPatientUIData());
 	UpdateSeverityBorder();
+}
+
+void UEMRTriagePatientCard::SetLabAnalyzerWaitingPathologyOverride(bool bEnabled, const FText& InText)
+{
+	bLabAnalyzerWaitingPathologyOverrideEnabled = bEnabled;
+	LabAnalyzerWaitingPathologyOverrideText = InText;
 }
 
 void UEMRTriagePatientCard::ResetCard()
@@ -96,6 +103,68 @@ void UEMRTriagePatientCard::Cleanup()
 	SetPatienceLevelVisual(0.0f);
 }
 
+bool UEMRTriagePatientCard::ShouldShowLabAnalyzerWaitingPathologyOverride() const
+{
+	if (!bLabAnalyzerWaitingPathologyOverrideEnabled)
+	{
+		return false;
+	}
+
+	const AEMRPatient* PatientPtr = Patient.Get();
+	if (!PatientPtr)
+	{
+		return false;
+	}
+
+	const UAbilitySystemComponent* ASC = PatientPtr->GetAbilitySystemComponent();
+	if (!ASC || !ASC->HasMatchingGameplayTag(EMRTags::Patient::Phase::WaitingExam))
+	{
+		return false;
+	}
+
+	FGameplayTagContainer OwnedTags;
+	ASC->GetOwnedGameplayTags(OwnedTags);
+
+	bool bHasLabAnalyzerQueueTag = false;
+	bool bHasOtherExamQueueTag = false;
+
+	TArray<FGameplayTag> OwnedTagArray;
+	OwnedTags.GetGameplayTagArray(OwnedTagArray);
+	for (const FGameplayTag& OwnedTag : OwnedTagArray)
+	{
+		if (!OwnedTag.IsValid() || !OwnedTag.MatchesTag(EMRTags::Patient::ExamQueue::Root))
+		{
+			continue;
+		}
+
+		if (OwnedTag.MatchesTagExact(EMRTags::Patient::ExamQueue::Root))
+		{
+			continue;
+		}
+
+		if (OwnedTag.MatchesTag(EMRTags::Patient::ExamQueue::WaitingForLabAnalyzer))
+		{
+			bHasLabAnalyzerQueueTag = true;
+		}
+		else
+		{
+			bHasOtherExamQueueTag = true;
+		}
+	}
+
+	return bHasLabAnalyzerQueueTag && !bHasOtherExamQueueTag;
+}
+
+FText UEMRTriagePatientCard::GetLabAnalyzerWaitingPathologyText() const
+{
+	if (!LabAnalyzerWaitingPathologyOverrideText.IsEmpty())
+	{
+		return LabAnalyzerWaitingPathologyOverrideText;
+	}
+
+	return FText::FromString(TEXT("Waiting for Lab Analyzer"));
+}
+
 void UEMRTriagePatientCard::SetPatienceLevelVisual(float InNormalizedValue)
 {
 	const float ClampedValue = FMath::Clamp(InNormalizedValue, 0.0f, 1.0f);
@@ -132,19 +201,19 @@ void UEMRTriagePatientCard::UpdateSeverityBorder()
 		{
 			const FGameplayTag SeverityTag = PatientData->GetSeverity();
 
-			if (SeverityTag.MatchesTagExact(EMRTags::Patient::Severity::Red))
+			if (SeverityTag.MatchesTag(EMRTags::Patient::Severity::Red))
 			{
 				BorderColor = SeverityRedColor;
 			}
-			else if (SeverityTag.MatchesTagExact(EMRTags::Patient::Severity::Yellow))
+			else if (SeverityTag.MatchesTag(EMRTags::Patient::Severity::Yellow))
 			{
 				BorderColor = SeverityYellowColor;
 			}
-			else if (SeverityTag.MatchesTagExact(EMRTags::Patient::Severity::Green))
+			else if (SeverityTag.MatchesTag(EMRTags::Patient::Severity::Green))
 			{
 				BorderColor = SeverityGreenColor;
 			}
-			else if (SeverityTag.MatchesTagExact(EMRTags::Patient::Severity::Black))
+			else if (SeverityTag.MatchesTag(EMRTags::Patient::Severity::Black))
 			{
 				BorderColor = SeverityBlackColor;
 			}
@@ -161,6 +230,11 @@ void UEMRTriagePatientCard::HandleVitalStatsUpdated(const FEMRPatientUIData& UID
 		UE_LOG(LogTemp, Warning, TEXT("[TriagePatientCard] Received invalid UIData"));
 		return;
 	}
+
+	const bool bShowLabAnalyzerWaitingPathology = ShouldShowLabAnalyzerWaitingPathologyOverride();
+	const FText LabAnalyzerWaitingPathologyText = bShowLabAnalyzerWaitingPathology
+		? GetLabAnalyzerWaitingPathologyText()
+		: FText::GetEmpty();
 
 	if (!UIData.bFolderDisplayRegistered)
 	{
@@ -194,7 +268,7 @@ void UEMRTriagePatientCard::HandleVitalStatsUpdated(const FEMRPatientUIData& UID
 
 		if (CommonTextBlock_Pathologies)
 		{
-			CommonTextBlock_Pathologies->SetText(FText::GetEmpty());
+			CommonTextBlock_Pathologies->SetText(LabAnalyzerWaitingPathologyText);
 		}
 
 		SetPatienceLevelVisual(0.0f);
@@ -247,9 +321,16 @@ void UEMRTriagePatientCard::HandleVitalStatsUpdated(const FEMRPatientUIData& UID
 
 	if (CommonTextBlock_Pathologies)
 	{
-		TArray<FGameplayTag> PathologiesArray;
-		UIData.Pathologies.GetGameplayTagArray(PathologiesArray);
-		CommonTextBlock_Pathologies->SetText(LocalizationSubsystem->GetLocalizedList(PathologiesArray));
+		if (bShowLabAnalyzerWaitingPathology)
+		{
+			CommonTextBlock_Pathologies->SetText(LabAnalyzerWaitingPathologyText);
+		}
+		else
+		{
+			TArray<FGameplayTag> PathologiesArray;
+			UIData.Pathologies.GetGameplayTagArray(PathologiesArray);
+			CommonTextBlock_Pathologies->SetText(LocalizationSubsystem->GetLocalizedList(PathologiesArray));
+		}
 	}
 
 	SetPatienceLevelVisual(UIData.GetPatienceRatio());

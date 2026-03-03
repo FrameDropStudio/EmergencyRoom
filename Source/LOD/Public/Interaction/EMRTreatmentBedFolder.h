@@ -55,6 +55,7 @@ private:
 	void RefreshPatientCardWorldWidgetVisibility();
 	void RefreshPatientCardWidget();
 	UEMRTriagePatientCard* ResolvePatientCardWidget();
+	void ConfigurePatientCard(UEMRTriagePatientCard* CardWidget) const;
 	void SetFolderEnabled(bool bEnabled);
 
 	virtual bool GetFirstPersonCarryWidgetSettings_Implementation(FEMRFirstPersonCarryWidgetSettings& OutSettings) const override;
@@ -70,6 +71,12 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "EMR|Treatment")
 	TSubclassOf<UUserWidget> PatientCardWidgetClass;
+
+	UPROPERTY(EditAnywhere, Category = "EMR|Treatment|PatientCard")
+	bool bEnableLabAnalyzerWaitingPathologyOverride = true;
+
+	UPROPERTY(EditAnywhere, Category = "EMR|Treatment|PatientCard")
+	FText LabAnalyzerWaitingPathologyText;
 
 	UPROPERTY(VisibleAnywhere, Category = "EMR|Treatment")
 	TObjectPtr<UEMRFixedPlacementComponent> FixedPlacementComponent = nullptr;
