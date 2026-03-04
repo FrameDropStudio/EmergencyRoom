@@ -19,12 +19,14 @@
 #include "GameFramework/PlayerState.h"
 #include "GAS/EMRTags.h"
 #include "Navigation/PathFollowingComponent.h"
+#include "PhysicsEngine/PhysicsAsset.h"
+#include "PhysicsEngine/SkeletalBodySetup.h"
 #include "Sound/SoundBase.h"
 #include "Subsystems/EMRRunProgressionSubsystem.h"
 
 namespace
 {
-const TCHAR* HubertStateToString(const EEMRHubertState State)
+const TCHAR* HubertStateToString_Director(const EEMRHubertState State)
 {
     switch (State)
     {
@@ -101,6 +103,7 @@ void AEMRHubertDirector::StartHubRuntime()
     ActivePatrolPoint.Reset();
     ActiveWindowPoint.Reset();
     EscaperActionEndTimestampSeconds = 0.0;
+    ResetEscaperPhysicalThrowRuntime();
     ExitBindings.Reset();
 
     if (AEMRHubertCharacter* SpawnedHubert = EnsureHubertCharacter(true))
@@ -151,7 +154,7 @@ void AEMRHubertDirector::StartHubRuntime()
 
     SetActorTickEnabled(true);
     UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] Hub runtime started state=%s pendingAnnouncements=%d"),
-        HubertStateToString(CurrentState),
+        HubertStateToString_Director(CurrentState),
         PendingOutcomeAnnouncements.Num());
 }
 
@@ -181,6 +184,7 @@ void AEMRHubertDirector::StartNightShiftRuntime()
     LastGlobalPenaltyTimestampSeconds = -1.0;
     LastChaseRefreshTimestampSeconds = 0.0;
     EscaperActionEndTimestampSeconds = 0.0;
+    ResetEscaperPhysicalThrowRuntime();
 
     BindHospitalExits();
 
@@ -221,7 +225,7 @@ void AEMRHubertDirector::StartNightShiftRuntime()
     EnterState(EEMRHubertState::NightPatrol);
     SetActorTickEnabled(true);
     UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] NightShift runtime started state=%s patrolPoints=%d windowPoints=%d"),
-        HubertStateToString(CurrentState),
+        HubertStateToString_Director(CurrentState),
         PatrolRoutePoints.Num(),
         WindowWatchPoints.Num());
 }
@@ -252,6 +256,7 @@ void AEMRHubertDirector::StopHubertRuntime()
     ActivePatrolPoint.Reset();
     ActiveWindowPoint.Reset();
     EscaperActionEndTimestampSeconds = 0.0;
+    ResetEscaperPhysicalThrowRuntime();
 
     if (bWasNightRuntime)
     {
@@ -330,11 +335,15 @@ void AEMRHubertDirector::EnterState(const EEMRHubertState NewState)
     const EEMRHubertState PreviousState = CurrentState;
     CurrentState = NewState;
     EscaperActionEndTimestampSeconds = 0.0;
+    if (NewState != EEMRHubertState::ReturnEscaper)
+    {
+        ResetEscaperPhysicalThrowRuntime();
+    }
 
     UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] EnterState director=%s from=%s to=%s activeEscaper=%s"),
         *GetNameSafe(this),
-        HubertStateToString(PreviousState),
-        HubertStateToString(NewState),
+        HubertStateToString_Director(PreviousState),
+        HubertStateToString_Director(NewState),
         *GetNameSafe(ActiveEscaper.Get()));
 
     AEMRHubertCharacter* SpawnedHubert = HubertCharacter.Get();
@@ -468,22 +477,14 @@ void AEMRHubertDirector::EnterState(const EEMRHubertState NewState)
         }
         break;
     case EEMRHubertState::ReturnEscaper:
-    {
-        ExecuteEscaperEnforcement(ActiveEscaper.Get());
-        ActiveEscaper.Reset();
-        TryStartNextEscaperChase();
-        if (!ActiveEscaper.IsValid())
-        {
-            EnterState(EEMRHubertState::NightPatrol);
-        }
-        return;
-    }
+        StopHubertMovement();
+        break;
     default:
         break;
     }
 
     UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] EnterState complete current=%s"),
-        HubertStateToString(CurrentState));
+        HubertStateToString_Director(CurrentState));
 }
 
 void AEMRHubertDirector::UpdateHubRuntime(float DeltaSeconds)
@@ -550,6 +551,9 @@ void AEMRHubertDirector::UpdateNightRuntime(float DeltaSeconds)
         break;
     case EEMRHubertState::ThrowEscaper:
         UpdateThrowEscaperState();
+        break;
+    case EEMRHubertState::ReturnEscaper:
+        UpdateReturnEscaperState();
         break;
     default:
         break;
@@ -818,13 +822,135 @@ void AEMRHubertDirector::UpdateThrowEscaperState()
         *GetNameSafe(Escaper),
         CurrentServerTime,
         EscaperActionEndTimestampSeconds);
-    ExecuteEscaperEnforcement(Escaper);
-
-    ActiveEscaper.Reset();
-    TryStartNextEscaperChase();
-    if (!ActiveEscaper.IsValid())
+    if (BeginEscaperPhysicalThrow(Escaper))
     {
-        EnterState(EEMRHubertState::NightPatrol);
+        ApplyEscapeRevenuePenalty(Escaper);
+        PerPlayerPenaltyTimestampSeconds.FindOrAdd(Escaper) = CurrentServerTime;
+        EnterState(EEMRHubertState::ReturnEscaper);
+        return;
+    }
+
+    ExecuteEscaperEnforcement(Escaper);
+}
+
+void AEMRHubertDirector::UpdateReturnEscaperState()
+{
+    AEMRPlayerCharacter* Escaper = ActiveEscaper.Get();
+    if (!Escaper)
+    {
+        ActiveEscaper.Reset();
+        ResetEscaperPhysicalThrowRuntime();
+        TryStartNextEscaperChase();
+        if (!ActiveEscaper.IsValid())
+        {
+            EnterState(EEMRHubertState::NightPatrol);
+        }
+        return;
+    }
+
+    const double CurrentServerTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+    if (EscaperThrowStartTimestampSeconds <= 0.0)
+    {
+        EscaperThrowStartTimestampSeconds = CurrentServerTime;
+    }
+
+    if (CurrentServerTime - EscaperThrowStartTimestampSeconds >= FMath::Max(ThrowFallbackTimeoutSeconds, 0.05f))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] ReturnEscaper fallback timeout escaper=%s elapsed=%.3f"),
+            *GetNameSafe(Escaper),
+            CurrentServerTime - EscaperThrowStartTimestampSeconds);
+        FinalizeEscaperPhysicalThrow(Escaper, true);
+        return;
+    }
+
+    const bool bFlightTimeElapsed =
+        CurrentServerTime - EscaperThrowStartTimestampSeconds >= FMath::Max(ThrowMinFlightTimeBeforeSettleSeconds, 0.0f);
+    if (!bFlightTimeElapsed)
+    {
+        return;
+    }
+
+    if (IsEscaperVelocityBelowThreshold(Escaper))
+    {
+        if (EscaperLowVelocityWindowStartTimestampSeconds <= 0.0)
+        {
+            EscaperLowVelocityWindowStartTimestampSeconds = CurrentServerTime;
+            UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] ReturnEscaper low-velocity window started escaper=%s time=%.3f"),
+                *GetNameSafe(Escaper),
+                CurrentServerTime);
+        }
+
+        if (EscaperSettledTimestampSeconds <= 0.0
+            && CurrentServerTime - EscaperLowVelocityWindowStartTimestampSeconds >= FMath::Max(ThrowLowVelocityWindowSeconds, 0.0f))
+        {
+            EscaperSettledTimestampSeconds = CurrentServerTime;
+            UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] ReturnEscaper settled escaper=%s windowDuration=%.3f"),
+                *GetNameSafe(Escaper),
+                CurrentServerTime - EscaperLowVelocityWindowStartTimestampSeconds);
+        }
+    }
+    else
+    {
+        if (EscaperLowVelocityWindowStartTimestampSeconds > 0.0)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] ReturnEscaper low-velocity window reset escaper=%s elapsed=%.3f"),
+                *GetNameSafe(Escaper),
+                CurrentServerTime - EscaperLowVelocityWindowStartTimestampSeconds);
+        }
+        EscaperLowVelocityWindowStartTimestampSeconds = 0.0;
+        EscaperSettledTimestampSeconds = 0.0;
+    }
+
+    if (EscaperSettledTimestampSeconds > 0.0
+        && CurrentServerTime - EscaperSettledTimestampSeconds >= FMath::Max(ThrowRecoveryDelaySeconds, 0.0f))
+    {
+        bool bUseTeleportFallback = false;
+        if (ReturnInsideAnchor && ThrowSuccessDistanceFromReturnAnchor > 0.0f)
+        {
+            FVector EscaperReferenceLocation = Escaper->GetActorLocation();
+            FName PhysicsBoneForDistance = NAME_None;
+            if (USkeletalMeshComponent* EscaperMesh = ResolveEscaperMeshForCarry(Escaper))
+            {
+                PhysicsBoneForDistance = ResolveEscaperThrowPhysicsBone(EscaperMesh);
+                if (PhysicsBoneForDistance != NAME_None)
+                {
+                    EscaperReferenceLocation = EscaperMesh->GetBoneLocation(PhysicsBoneForDistance);
+                }
+            }
+
+            const float DistanceToInsideAnchor = FVector::Dist(EscaperReferenceLocation, ReturnInsideAnchor->GetActorLocation());
+            bUseTeleportFallback = DistanceToInsideAnchor > ThrowSuccessDistanceFromReturnAnchor;
+            UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] ReturnEscaper finalize distance check escaper=%s actorLocation=%s referenceLocation=%s referenceBone=%s distance=%.2f tolerance=%.2f fallback=%d"),
+                *GetNameSafe(Escaper),
+                *Escaper->GetActorLocation().ToCompactString(),
+                *EscaperReferenceLocation.ToCompactString(),
+                *PhysicsBoneForDistance.ToString(),
+                DistanceToInsideAnchor,
+                ThrowSuccessDistanceFromReturnAnchor,
+                bUseTeleportFallback ? 1 : 0);
+        }
+
+        FinalizeEscaperPhysicalThrow(Escaper, bUseTeleportFallback);
+    }
+
+    if (CurrentServerTime >= EscaperNextThrowDebugLogTimestampSeconds)
+    {
+        if (USkeletalMeshComponent* EscaperMesh = ResolveEscaperMeshForCarry(Escaper))
+        {
+            const FName PhysicsBone = ResolveEscaperThrowPhysicsBone(EscaperMesh);
+
+            const FVector Velocity = PhysicsBone == NAME_None
+                ? FVector::ZeroVector
+                : EscaperMesh->GetPhysicsLinearVelocity(PhysicsBone);
+            UE_LOG(LogTemp, Verbose, TEXT("[HUBERT_FLOW] ReturnEscaper debug escaper=%s speed=%.2f bone=%s lowWindowStart=%.3f settled=%.3f"),
+                *GetNameSafe(Escaper),
+                Velocity.Size(),
+                *PhysicsBone.ToString(),
+                EscaperLowVelocityWindowStartTimestampSeconds,
+                EscaperSettledTimestampSeconds);
+        }
+
+        EscaperNextThrowDebugLogTimestampSeconds = CurrentServerTime + 0.25;
     }
 }
 
@@ -1343,6 +1469,66 @@ USkeletalMeshComponent* AEMRHubertDirector::ResolveEscaperMeshForCarry(const AEM
     return MutableEscaper->FindComponentByClass<USkeletalMeshComponent>();
 }
 
+FName AEMRHubertDirector::ResolveEscaperThrowPhysicsBone(const USkeletalMeshComponent* EscaperMesh) const
+{
+    if (!EscaperMesh)
+    {
+        return NAME_None;
+    }
+
+    TArray<FName> CandidateBones;
+    if (ThrowRagdollStartBone != NAME_None)
+    {
+        CandidateBones.Add(ThrowRagdollStartBone);
+    }
+    if (EscaperCarryResolvedRagdollBone != NAME_None && EscaperCarryResolvedRagdollBone != ThrowRagdollStartBone)
+    {
+        CandidateBones.Add(EscaperCarryResolvedRagdollBone);
+    }
+    if (EscaperCarryRagdollStartBone != NAME_None
+        && EscaperCarryRagdollStartBone != ThrowRagdollStartBone
+        && EscaperCarryRagdollStartBone != EscaperCarryResolvedRagdollBone)
+    {
+        CandidateBones.Add(EscaperCarryRagdollStartBone);
+    }
+
+    for (const FName CandidateBone : CandidateBones)
+    {
+        if (EscaperMesh->GetBoneIndex(CandidateBone) == INDEX_NONE)
+        {
+            continue;
+        }
+
+        if (EscaperMesh->GetBodyInstance(CandidateBone))
+        {
+            return CandidateBone;
+        }
+    }
+
+    if (const UPhysicsAsset* PhysicsAsset = EscaperMesh->GetPhysicsAsset())
+    {
+        for (const USkeletalBodySetup* BodySetup : PhysicsAsset->SkeletalBodySetups)
+        {
+            if (!BodySetup || BodySetup->BoneName == NAME_None)
+            {
+                continue;
+            }
+
+            if (EscaperMesh->GetBoneIndex(BodySetup->BoneName) == INDEX_NONE)
+            {
+                continue;
+            }
+
+            if (EscaperMesh->GetBodyInstance(BodySetup->BoneName))
+            {
+                return BodySetup->BoneName;
+            }
+        }
+    }
+
+    return NAME_None;
+}
+
 void AEMRHubertDirector::ApplyEscaperGrabCarryOverrides(AEMRPlayerCharacter* Escaper, AEMRHubertCharacter* SpawnedHubert)
 {
     if (!Escaper || !SpawnedHubert)
@@ -1519,6 +1705,192 @@ void AEMRHubertDirector::RestoreEscaperGrabCarryOverrides(AEMRPlayerCharacter* E
     bEscaperCarryMeshBlendPhysicsSaved = false;
 }
 
+bool AEMRHubertDirector::BeginEscaperPhysicalThrow(AEMRPlayerCharacter* Escaper)
+{
+    if (!Escaper || !ReturnInsideAnchor)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] BeginEscaperPhysicalThrow failed escaper=%s returnAnchor=%s"),
+            *GetNameSafe(Escaper),
+            *GetNameSafe(ReturnInsideAnchor));
+        return false;
+    }
+
+    USkeletalMeshComponent* EscaperMesh = ResolveEscaperMeshForCarry(Escaper);
+    if (!EscaperMesh)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] BeginEscaperPhysicalThrow failed due to missing mesh escaper=%s"),
+            *GetNameSafe(Escaper));
+        return false;
+    }
+
+    Escaper->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+    if (UCharacterMovementComponent* EscaperMovement = Escaper->GetCharacterMovement())
+    {
+        EscaperMovement->DisableMovement();
+    }
+
+    const FName PhysicsBone = ResolveEscaperThrowPhysicsBone(EscaperMesh);
+    if (PhysicsBone == NAME_None)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] BeginEscaperPhysicalThrow failed due to missing valid physics body escaper=%s requestedThrowBone=%s carryResolvedBone=%s carryRagdollBone=%s"),
+            *GetNameSafe(Escaper),
+            *ThrowRagdollStartBone.ToString(),
+            *EscaperCarryResolvedRagdollBone.ToString(),
+            *EscaperCarryRagdollStartBone.ToString());
+        return false;
+    }
+
+    EscaperMesh->SetAllBodiesBelowSimulatePhysics(PhysicsBone, true, true);
+    EscaperMesh->SetAllBodiesBelowPhysicsBlendWeight(PhysicsBone, 1.0f, false, true);
+    EscaperMesh->bBlendPhysics = true;
+    if (EscaperMesh->GetCollisionEnabled() == ECollisionEnabled::NoCollision)
+    {
+        EscaperMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    }
+
+    const FVector ThrowSourceLocation = HubertCharacter.IsValid()
+        ? HubertCharacter->GetActorLocation()
+        : Escaper->GetActorLocation();
+    const FVector ThrowTargetLocation = ReturnInsideAnchor->GetActorLocation();
+    FVector ThrowDirection = ThrowTargetLocation - ThrowSourceLocation;
+    if (!ThrowDirection.Normalize())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] BeginEscaperPhysicalThrow failed due to zero throw direction escaper=%s source=%s target=%s"),
+            *GetNameSafe(Escaper),
+            *ThrowSourceLocation.ToCompactString(),
+            *ThrowTargetLocation.ToCompactString());
+        return false;
+    }
+
+    EscaperMesh->WakeAllRigidBodies();
+    EscaperMesh->SetAllPhysicsLinearVelocity(FVector::ZeroVector);
+    EscaperMesh->SetAllPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+    const FVector ThrowImpulse =
+        ThrowDirection * FMath::Max(ThrowImpulseStrength, 0.0f)
+        + FVector::UpVector * ThrowUpwardImpulse;
+    EscaperMesh->AddImpulseToAllBodiesBelow(ThrowImpulse, PhysicsBone, true, true);
+    EscaperMesh->WakeAllRigidBodies();
+
+    const FVector VelocityAfterImpulse = EscaperMesh->GetPhysicsLinearVelocity(PhysicsBone);
+    const float LaunchSpeed = VelocityAfterImpulse.Size();
+    const float MinLaunchSpeed = FMath::Max(ThrowMinLaunchSpeed, 0.0f);
+    if (LaunchSpeed < MinLaunchSpeed)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] BeginEscaperPhysicalThrow low launch speed escaper=%s speed=%.2f min=%.2f (continuing with physical throw; fallback handled in ReturnEscaper)"),
+            *GetNameSafe(Escaper),
+            LaunchSpeed,
+            MinLaunchSpeed);
+    }
+
+    EscaperThrowStartTimestampSeconds = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+    EscaperLowVelocityWindowStartTimestampSeconds = 0.0;
+    EscaperSettledTimestampSeconds = 0.0;
+    EscaperNextThrowDebugLogTimestampSeconds = EscaperThrowStartTimestampSeconds;
+
+    UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] BeginEscaperPhysicalThrow started escaper=%s source=%s target=%s direction=%s impulse=%s launchVelocity=%s speed=%.2f bone=%s"),
+        *GetNameSafe(Escaper),
+        *ThrowSourceLocation.ToCompactString(),
+        *ThrowTargetLocation.ToCompactString(),
+        *ThrowDirection.ToCompactString(),
+        *ThrowImpulse.ToCompactString(),
+        *VelocityAfterImpulse.ToCompactString(),
+        LaunchSpeed,
+        *PhysicsBone.ToString());
+    return true;
+}
+
+bool AEMRHubertDirector::IsEscaperVelocityBelowThreshold(const AEMRPlayerCharacter* Escaper) const
+{
+    if (!Escaper)
+    {
+        return false;
+    }
+
+    USkeletalMeshComponent* EscaperMesh = ResolveEscaperMeshForCarry(Escaper);
+    if (!EscaperMesh)
+    {
+        return false;
+    }
+
+    const FName PhysicsBone = ResolveEscaperThrowPhysicsBone(EscaperMesh);
+
+    if (PhysicsBone == NAME_None)
+    {
+        return false;
+    }
+
+    const FVector Velocity = EscaperMesh->GetPhysicsLinearVelocity(PhysicsBone);
+    return Velocity.Size() <= FMath::Max(ThrowLowVelocityThreshold, 0.0f);
+}
+
+void AEMRHubertDirector::FinalizeEscaperPhysicalThrow(AEMRPlayerCharacter* Escaper, const bool bTeleportFallback)
+{
+    if (!Escaper)
+    {
+        ActiveEscaper.Reset();
+        ResetEscaperPhysicalThrowRuntime();
+        TryStartNextEscaperChase();
+        if (!ActiveEscaper.IsValid())
+        {
+            EnterState(EEMRHubertState::NightPatrol);
+        }
+        return;
+    }
+
+    if (bTeleportFallback)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] FinalizeEscaperPhysicalThrow using teleport fallback escaper=%s"),
+            *GetNameSafe(Escaper));
+        ReturnEscaperInside(Escaper);
+    }
+    else if (AEMRHubertCharacter* SpawnedHubert = HubertCharacter.Get())
+    {
+        if (USkeletalMeshComponent* EscaperMesh = ResolveEscaperMeshForCarry(Escaper))
+        {
+            const FName PhysicsBone = ResolveEscaperThrowPhysicsBone(EscaperMesh);
+
+            if (PhysicsBone != NAME_None)
+            {
+                const FVector LandingLocation = EscaperMesh->GetBoneLocation(PhysicsBone);
+                Escaper->SetActorLocation(LandingLocation, false, nullptr, ETeleportType::TeleportPhysics);
+                UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] FinalizeEscaperPhysicalThrow aligned actor to ragdoll landing escaper=%s bone=%s location=%s"),
+                    *GetNameSafe(Escaper),
+                    *PhysicsBone.ToString(),
+                    *LandingLocation.ToCompactString());
+            }
+        }
+
+        UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] FinalizeEscaperPhysicalThrow successful physical throw escaper=%s"),
+            *GetNameSafe(Escaper));
+        if (USoundBase* EscapeVoice = ResolveVoiceLineFromArray(EscapeVoiceLines, TEXT("EscapeEnforcement")))
+        {
+            SpawnedHubert->PlayVoiceLineForAllPlayers(EscapeVoice);
+        }
+    }
+
+    RestoreEscaperGrabCarryOverrides(Escaper, HubertCharacter.Get());
+    if (UCharacterMovementComponent* EscaperMovement = Escaper->GetCharacterMovement())
+    {
+        EscaperMovement->SetMovementMode(MOVE_Walking);
+    }
+
+    ActiveEscaper.Reset();
+    ResetEscaperPhysicalThrowRuntime();
+    TryStartNextEscaperChase();
+    if (!ActiveEscaper.IsValid())
+    {
+        EnterState(EEMRHubertState::NightPatrol);
+    }
+}
+
+void AEMRHubertDirector::ResetEscaperPhysicalThrowRuntime()
+{
+    EscaperThrowStartTimestampSeconds = 0.0;
+    EscaperLowVelocityWindowStartTimestampSeconds = 0.0;
+    EscaperSettledTimestampSeconds = 0.0;
+    EscaperNextThrowDebugLogTimestampSeconds = 0.0;
+}
+
 void AEMRHubertDirector::ExecuteEscaperEnforcement(AEMRPlayerCharacter* Escaper)
 {
     if (!Escaper)
@@ -1541,6 +1913,14 @@ void AEMRHubertDirector::ExecuteEscaperEnforcement(AEMRPlayerCharacter* Escaper)
     RestoreEscaperGrabCarryOverrides(Escaper, HubertCharacter.Get());
     ApplyEscapeRevenuePenalty(Escaper);
     PerPlayerPenaltyTimestampSeconds.FindOrAdd(Escaper) = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+
+    ActiveEscaper.Reset();
+    ResetEscaperPhysicalThrowRuntime();
+    TryStartNextEscaperChase();
+    if (!ActiveEscaper.IsValid())
+    {
+        EnterState(EEMRHubertState::NightPatrol);
+    }
 }
 
 void AEMRHubertDirector::ReturnEscaperInside(AEMRPlayerCharacter* Escaper)

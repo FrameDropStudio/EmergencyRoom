@@ -10,7 +10,7 @@
 
 namespace
 {
-const TCHAR* HubertStateToString(const EEMRHubertState State)
+const TCHAR* HubertStateToString_Character(const EEMRHubertState State)
 {
     switch (State)
     {
@@ -64,7 +64,7 @@ void AEMRHubertCharacter::BeginPlay()
     UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] HubertCharacter BeginPlay actor=%s authority=%d initialState=%s"),
         *GetNameSafe(this),
         HasAuthority() ? 1 : 0,
-        HubertStateToString(HubertState));
+        HubertStateToString_Character(HubertState));
     PushStateToAnimInstance();
 }
 
@@ -86,15 +86,15 @@ void AEMRHubertCharacter::SetHubertState(const EEMRHubertState NewState)
     if (HubertState == NewState)
     {
         UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] SetHubertState ignored (already %s) actor=%s"),
-            HubertStateToString(NewState),
+            HubertStateToString_Character(NewState),
             *GetNameSafe(this));
         return;
     }
 
     UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] SetHubertState actor=%s from=%s to=%s"),
         *GetNameSafe(this),
-        HubertStateToString(HubertState),
-        HubertStateToString(NewState));
+        HubertStateToString_Character(HubertState),
+        HubertStateToString_Character(NewState));
     HubertState = NewState;
     OnRep_HubertState();
     ForceNetUpdate();
@@ -121,7 +121,7 @@ void AEMRHubertCharacter::OnRep_HubertState()
 {
     UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] OnRep_HubertState actor=%s replicatedState=%s"),
         *GetNameSafe(this),
-        HubertStateToString(HubertState));
+        HubertStateToString_Character(HubertState));
     PushStateToAnimInstance();
 }
 
@@ -162,7 +162,7 @@ void AEMRHubertCharacter::PushStateToAnimInstance() const
         UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] PushStateToAnimInstance actor=%s animInstance=%s state=%s"),
             *GetNameSafe(this),
             *GetNameSafe(HubertAnimInstance),
-            HubertStateToString(HubertState));
+            HubertStateToString_Character(HubertState));
         HubertAnimInstance->SetHubertState(HubertState);
     }
     else if (MeshComponent->GetAnimClass())

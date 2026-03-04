@@ -5,7 +5,7 @@
 
 namespace
 {
-const TCHAR* HubertStateToString(const EEMRHubertState State)
+const TCHAR* HubertStateToString_Anim(const EEMRHubertState State)
 {
     switch (State)
     {
@@ -91,8 +91,8 @@ void UEMRHubertAnimInstance::SetHubertState(const EEMRHubertState InState)
     UE_LOG(LogTemp, Warning, TEXT("[HUBERT_FLOW] AnimInstance SetHubertState animInstance=%s owner=%s from=%s to=%s"),
         *GetNameSafe(this),
         *GetNameSafe(HubertCharacter),
-        HubertStateToString(HubertState),
-        HubertStateToString(InState));
+        HubertStateToString_Anim(HubertState),
+        HubertStateToString_Anim(InState));
     HubertState = InState;
     RefreshStateFlags();
 }

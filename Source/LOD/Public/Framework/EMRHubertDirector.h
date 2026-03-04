@@ -47,6 +47,7 @@ private:
     void UpdateGrabEscaperState();
     void UpdateCarryEscaperState();
     void UpdateThrowEscaperState();
+    void UpdateReturnEscaperState();
 
     AEMRHubertCharacter* EnsureHubertCharacter(bool bHubContext);
     bool MoveHubertToLocation(const FVector& TargetLocation, float AcceptanceRadius);
@@ -69,9 +70,14 @@ private:
     void TryStartNextEscaperChase();
     void ClearInvalidEscaperQueue();
     USkeletalMeshComponent* ResolveEscaperMeshForCarry(const AEMRPlayerCharacter* Escaper) const;
+    FName ResolveEscaperThrowPhysicsBone(const USkeletalMeshComponent* EscaperMesh) const;
     void ApplyEscaperGrabCarryOverrides(AEMRPlayerCharacter* Escaper, AEMRHubertCharacter* SpawnedHubert);
     void RestoreEscaperGrabCarryOverrides(AEMRPlayerCharacter* Escaper, AEMRHubertCharacter* SpawnedHubert);
     void ExecuteEscaperEnforcement(AEMRPlayerCharacter* Escaper);
+    bool BeginEscaperPhysicalThrow(AEMRPlayerCharacter* Escaper);
+    bool IsEscaperVelocityBelowThreshold(const AEMRPlayerCharacter* Escaper) const;
+    void FinalizeEscaperPhysicalThrow(AEMRPlayerCharacter* Escaper, bool bTeleportFallback);
+    void ResetEscaperPhysicalThrowRuntime();
     void ReturnEscaperInside(AEMRPlayerCharacter* Escaper);
     void ApplyEscapeRevenuePenalty(AEMRPlayerCharacter* Escaper);
     void TryPlayPendingOutcomeAnnouncement();
@@ -136,6 +142,36 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Hubert|Escape", meta = (ClampMin = "0.0"))
     float ThrowAnimationDurationSeconds = 0.6f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Hubert|Escape", meta = (ClampMin = "0.0"))
+    float ThrowImpulseStrength = 1400.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Hubert|Escape")
+    float ThrowUpwardImpulse = 220.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Hubert|Escape")
+    FName ThrowRagdollStartBone = TEXT("pelvis");
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Hubert|Escape", meta = (ClampMin = "0.0"))
+    float ThrowLowVelocityThreshold = 80.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Hubert|Escape", meta = (ClampMin = "0.0"))
+    float ThrowLowVelocityWindowSeconds = 0.2f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Hubert|Escape", meta = (ClampMin = "0.0"))
+    float ThrowMinFlightTimeBeforeSettleSeconds = 0.2f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Hubert|Escape", meta = (ClampMin = "0.0"))
+    float ThrowMinLaunchSpeed = 120.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Hubert|Escape", meta = (ClampMin = "0.0"))
+    float ThrowRecoveryDelaySeconds = 0.45f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Hubert|Escape", meta = (ClampMin = "0.0"))
+    float ThrowFallbackTimeoutSeconds = 2.5f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "EMR|Hubert|Escape", meta = (ClampMin = "0.0"))
+    float ThrowSuccessDistanceFromReturnAnchor = 900.0f;
 
     UPROPERTY(EditDefaultsOnly, Category = "EMR|Hubert|Escape")
     FName GrabAttachSocketName = NAME_None;
@@ -216,6 +252,10 @@ private:
     double LastGlobalPenaltyTimestampSeconds = -1.0;
     double LastChaseRefreshTimestampSeconds = 0.0;
     double EscaperActionEndTimestampSeconds = 0.0;
+    double EscaperThrowStartTimestampSeconds = 0.0;
+    double EscaperLowVelocityWindowStartTimestampSeconds = 0.0;
+    double EscaperSettledTimestampSeconds = 0.0;
+    double EscaperNextThrowDebugLogTimestampSeconds = 0.0;
     double HubRuntimeStartTimestampSeconds = 0.0;
     double NextOutcomeAnnouncementTimestampSeconds = 0.0;
 };
